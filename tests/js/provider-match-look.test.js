@@ -111,48 +111,67 @@ describe("The table of Media Server Episodes", () => {
     // leaves the card wider.
     const cardAt1280 = 1008 / 16;
 
-    // File Holds and It Shows each take this share of the table.
-    const share = 10;
+    // The share of the table that The Media Server Shows takes.
+    const shows = 19;
 
-    it("fits its card at 1280 pixels, so the table does not scroll sideways and each row's Hide button is in view", () => {
+    const rule = (selector) => {
+        const style = document.createElement("style");
+        style.textContent = CSS;
+        document.head.append(style);
+        const found = Array.from(style.sheet.cssRules).find((each) => each.selectorText === selector);
+        const values = found === undefined ? null : Object.fromEntries(Array.from(found.style).map((name) => [name, found.style.getPropertyValue(name)]));
+        style.remove();
+
+        return values;
+    };
+
+    it("fits its card at 1280 pixels, so the table does not scroll sideways and each row's buttons are in view", () => {
         expect(remWidths("min-width")["pm-wrong-table"]).toBeLessThanOrEqual(cardAt1280);
     });
 
-    // A usual series name with its year, a name of about sixteen letters and a year in brackets,
-    // measured up to 168 pixels, and the cell's padding takes 24 more, so the name stays on one line.
-    // A wider window gives Series a share of the table, so a longer name such as
-    // "The Great British Bake Off (2010)" stays on one line there too.
-    it("gives Series room for a usual name and year on one line, and a share of a wider table", () => {
-        expect(remWidths("width")["pm-wrong-col--series"]).toBeGreaterThanOrEqual((168 + 24) / 16);
-        expect(CSS).toMatch(/\.pm-wrong-frame \{[^}]*container-type: inline-size;/);
-        expect(CSS).toMatch(/@container \(width >= 1150px\) \{\s*\.pm-wrong-col--series \{\s*width: 18%;/);
-    });
-
-    // An episode number such as S12E104 measured 46 pixels in the table's monospaced font, and the cell's padding takes 24 more.
-    it("gives Episode room for its number and no more", () => {
-        expect(remWidths("width")["pm-wrong-col--episode"]).toBeGreaterThanOrEqual((46 + 24) / 16);
-        expect(remWidths("width")["pm-wrong-col--episode"]).toBeLessThan(5);
-    });
-
-    it("gives File the room the set widths of the other columns leave, and at least 8rem", () => {
+    // At 1280 pixels the old table gave File 138 pixels, so a long name lost the end of the tail
+    // MiddleCut keeps whole, 24 characters that measured about 190 pixels in the file's caption type.
+    it("gives On Disk, which holds the file's name, the room the set widths leave, at least 30rem at 1280 pixels and 16rem at the table's narrowest", () => {
         const widths = remWidths("width");
-        const shared = (remWidths("min-width")["pm-wrong-table"] * share) / 100;
-        const set = ["series", "episode", "server", "status", "act"].map((column) => widths[`pm-wrong-col--${column}`]).concat([shared, shared]);
-        const view = readFileSync(path.join(process.cwd(), "src/Web/Views/partials/review-matches-wrong.php"), "utf8");
+        const set = widths["pm-wrong-col--episode"] + widths["pm-wrong-col--act"] + (cardAt1280 * shows) / 100;
 
-        expect(set.every((width) => width > 0)).toBe(true);
-        expect(widths["pm-wrong-col--file"]).toBeUndefined();
-        expect(view).toContain("<th>File</th>");
-        expect(CSS).toMatch(new RegExp(String.raw`\.pm-wrong-col--holds \{\s*width: ${share}%;`));
-        expect(CSS).toMatch(new RegExp(String.raw`\.pm-wrong-col--shows \{\s*width: ${share}%;`));
-        expect(remWidths("min-width")["pm-wrong-table"] - set.reduce((sum, width) => sum + width, 0)).toBeGreaterThanOrEqual(8);
+        expect(CSS).toMatch(new RegExp(String.raw`\.pm-wrong-col--shows \{\s*width: ${shows}%;`));
+        expect(cardAt1280 - set).toBeGreaterThanOrEqual(30);
+        expect((remWidths("min-width")["pm-wrong-table"] * (100 - shows)) / 100 - widths["pm-wrong-col--episode"] - widths["pm-wrong-col--act"]).toBeGreaterThanOrEqual(16);
     });
 
-    // The small badge of the longer kind, Shows Another Episode, measured 133 pixels in Chrome on
-    // Windows, and the cell's padding takes 24 more, so a narrower column lets the badge run over
-    // the row's Open button.
-    it("gives Status room for the badge of the longer kind", () => {
-        expect(remWidths("width")["pm-wrong-col--status"]).toBeGreaterThanOrEqual((133 + 24) / 16);
+    // An episode number such as S12E104 measured 58 pixels in its code token, and the cell's padding takes 24 more.
+    it("gives Episode room for its number in its code token and no more", () => {
+        expect(remWidths("width")["pm-wrong-col--episode"]).toBeGreaterThanOrEqual((58 + 24) / 16);
+        expect(remWidths("width")["pm-wrong-col--episode"]).toBeLessThan(6.5);
+    });
+
+    // Open and Hide are two small icon buttons of 28 pixels with 4 between them, and the cell's
+    // padding takes 12 on the left and the table's inset 24 on the right, so a narrower column lets
+    // the buttons run past the cell and out of line with Hide All above them.
+    it("gives the buttons room for Open and Hide, so the row's Hide ends where the series' Hide All does", () => {
+        expect(remWidths("width")["pm-wrong-col--act"]).toBeGreaterThanOrEqual((28 + 4 + 28 + 12 + 24) / 16);
+        expect(rule(".pm-wrong-head__hide")?.["margin-left"]).toBe("auto");
+    });
+
+    // A table cell keeps 4px above and below its content, so the least height of the two lines makes
+    // each file's row 52px, the height of a series' heading row.
+    it("keeps every row two lines tall, each value on one line", () => {
+        expect(rule(".pm-wrong-disk")?.["min-height"]).toBe("44px");
+        expect(rule(".data-table .pm-wrong-head > th")?.height).toBe("52px");
+        for (const selector of [".pm-wrong-holds", ".pm-wrong-file", ".pm-wrong-shows__text", ".pm-wrong-head__name"]) {
+            expect(rule(selector)?.["white-space"], selector).toBe("nowrap");
+        }
+    });
+
+    // The owner asked for the series' name at the size of a title on To Decide.
+    it("names each series at the size of a title on To Decide", () => {
+        expect(rule(".pm-wrong-head__name")?.["font-size"]).toBe(rule(".pm-row-title")?.["font-size"]);
+    });
+
+    it("draws another episode in the warning color and no episode muted", () => {
+        expect(rule(".pm-wrong-shows")?.color).toBe("var(--warning-text)");
+        expect(rule(".pm-wrong-shows--none")?.color).toBe("var(--text-muted)");
     });
 });
 

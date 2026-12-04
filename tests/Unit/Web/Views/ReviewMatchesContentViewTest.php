@@ -170,9 +170,9 @@ final class ReviewMatchesContentViewTest extends TestCase
     /**
      * Hidden lists the files a person hid on Media Server Episodes under its Files switch, each
      * with Unhide, and names the list it shows, Hidden Files or Hidden Titles, with that list's own
-     * count. Each file's row names the
-     * file on one line, cut in the middle so its end shows, with its whole name in the tooltip, and the kind stands in a
-     * Status column of its own, so It Shows holds only what the server shows.
+     * count. Each file's row names the episode the file holds over the file's name, which stays on
+     * one line, cut in the middle so its end shows, with its whole name in the tooltip, and the
+     * series' heading has no Hide All, because its files are hidden already.
      */
     public function testHiddenListsTheHiddenFilesWithUnhideAndCountsThemWithTheTitles(): void
     {
@@ -190,13 +190,13 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('<h2 class="pm-view-name">Hidden Titles <span class="pm-view-count" id="review-matches-total">0</span></h2>', $titles);
         self::assertStringContainsString('hx-post="/ui/wrong-episodes/41/unhide"', $files);
         self::assertStringNotContainsString('/ui/wrong-episodes/41/hide"', $files);
-        self::assertStringContainsString('<td class="pm-wrong-file" title="' . htmlspecialchars($name, ENT_QUOTES) . '">', $files);
-        self::assertMatchesRegularExpression('~<td class="pm-wrong-file"[^>]*><span class="data-table__cut"><span class="data-table__cut-head">Star Harbor[^<]*</span><span class="data-table__cut-tail">[^<]*\]-GROUP\.mkv</span>~', $files, 'Two files of one episode differ near the end, as a release group does, so the name is cut in the middle and its end shows.');
-        self::assertStringContainsString('<th class="pm-wrong-col--status">Status</th>', $files);
-        self::assertMatchesRegularExpression('~<td><span class="badge[^"]*"[^>]*title="Tabularr found this [^"]+\.">Not Matched</span></td>~', $files, 'The kind has a column of its own, with the time Tabularr found it in the badge\'s tooltip, so the row stays one line.');
-        self::assertStringNotContainsString('pm-wrong-since', $files);
-        self::assertStringContainsString('<table class="data-table data-table--inset data-table--fixed data-table--roomy pm-wrong-table">', $files, 'A row of two or three lines keeps 12px above and below its text.');
-        self::assertStringContainsString('<span class="data-table__muted">No episode</span>', $files);
+        self::assertStringNotContainsString('/wrong-episodes/hide"', $files, 'Hidden offers no Hide All.');
+        self::assertStringContainsString('<span class="pm-wrong-holds" title="Salt and Copper">Salt and Copper</span>', $files);
+        self::assertStringContainsString('<span class="pm-wrong-file" title="' . htmlspecialchars($name, ENT_QUOTES) . '">', $files);
+        self::assertMatchesRegularExpression('~<span class="pm-wrong-file"[^>]*><span class="data-table__cut"><span class="data-table__cut-head">Star Harbor[^<]*</span><span class="data-table__cut-tail">[^<]*\]-GROUP\.mkv</span>~', $files, 'Two files of one episode differ near the end, as a release group does, so the name is cut in the middle and its end shows.');
+        self::assertStringNotContainsString('Status</th>', $files, 'The kind is in the tooltip of what the server shows, not in a column of badges.');
+        self::assertMatchesRegularExpression('~<span class="pm-wrong-shows pm-wrong-shows--none" title="Plex Main matches the file to no episode\. Not Matched, found [^"]+\.">~', $files);
+        self::assertStringContainsString('<table class="data-table data-table--inset data-table--fixed pm-wrong-table">', $files);
         self::assertStringNotContainsString('sure match', $files, 'The sentence over the table names no state.');
         self::assertStringNotContainsString('id="review-matches-kinds"', $files, 'Files have no kind of title.');
         self::assertMatchesRegularExpression('~aria-pressed="true"[^>]*>Files <span class="segmented-control__count">3</span>~', $files);
@@ -204,23 +204,46 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
-     * Emby names an episode it could not match after its file, so It Shows would print the file's
-     * whole name. When the name the server shows is the file's own name, the cell says No episode,
-     * muted, with the server and the whole name in its tooltip, and a name the server gave of its own, such as
-     * Plex's "Episode 43", stays as it is.
+     * Emby names an episode it could not match after its file, so what the server shows would be
+     * the file's whole name. When the name the server shows is the file's own name, the cell says
+     * No episode, muted, with the server and the whole name in its tooltip, and a name the server
+     * gave of its own, such as Plex's "Episode 43", stays as it is, in the warning color, after the
+     * server's logo.
      */
     public function testItShowsSaysWhenTheServerShowsTheFilesOwnName(): void
     {
         $name = 'Pokemon (1997) - S25E43 - [HDTV-1080p][8bit][x265][AAC 2.0] - The Road Most Traveled';
         $emby = new ShownEpisodeRow(41, 5, 'Pokemon', 1997, 'emby', 'Emby Main', 4, '7', '702', ShownEpisodeKind::Unmatched, 25, 43, 'The Road Most Traveled', $name, null, '2026-11-24 12:00:00', $name . '.mkv');
-        $plex = new ShownEpisodeRow(42, 5, 'Pokemon', 1997, 'plex', 'Plex Main', 3, '7', '703', ShownEpisodeKind::Unmatched, 25, 43, 'The Road Most Traveled', 'Episode 43', null, '2026-11-24 12:00:00', $name . '.mkv');
+        $plex = new ShownEpisodeRow(42, 5, 'Pokemon', 1997, 'plex', 'Plex Main', 3, '7', '703', ShownEpisodeKind::Another, 25, 43, 'The Road Most Traveled', 'Episode 43', null, '2026-11-24 12:00:00', $name . '.mkv');
         $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
-            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [['row' => $emby, 'link' => ''], ['row' => $plex, 'link' => '']], 'groups' => ['another' => 0, 'unmatched' => 2], 'series' => '', 'total' => 2, 'page' => 1, 'pages' => 1, 'label' => 'Wrong Episodes', 'error' => ''],
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [['row' => $emby, 'link' => ''], ['row' => $plex, 'link' => '']], 'groups' => ['another' => 1, 'unmatched' => 1], 'series' => '', 'total' => 2, 'page' => 1, 'pages' => 1, 'label' => 'Wrong Episodes', 'error' => ''],
             'query' => new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS),
         ]);
 
-        self::assertStringContainsString('<td><span class="data-table__muted" title="' . htmlspecialchars('Emby shows the file name, ' . $name . ', rather than an episode.', ENT_QUOTES) . '">No episode</span></td>', $html, 'The Media Server column names the server, so the cell says No episode alone.');
-        self::assertStringContainsString('<td>Episode 43</td>', $html);
+        self::assertMatchesRegularExpression('~<span class="pm-wrong-shows pm-wrong-shows--none" title="' . preg_quote(htmlspecialchars('Emby shows the file name, ' . $name . ', rather than an episode.', ENT_QUOTES), '~') . '[^"]*">\s*<span class="settings-mark[^"]*"[^>]*><span class="logo settings-mark__logo" data-logo="emby"[^>]*></span></span>\s*<span class="pm-wrong-shows__text">No episode</span>~', $html);
+        self::assertMatchesRegularExpression('~<span class="pm-wrong-shows" title="Plex Main shows Episode 43\. Shows Another Episode, found [^"]+\.">\s*<span class="settings-mark[^"]*"[^>]*><span class="logo settings-mark__logo" data-logo="plex"[^>]*></span></span>\s*<span class="pm-wrong-shows__text">Episode 43</span>~', $html);
+    }
+
+    /**
+     * The table names each series once, in a heading row over its files, with how many files of
+     * it the whole view holds, read across every page, and Hide All, which hides the files of the
+     * kind the view lists. A series whose files the page's order parts has a heading over each run.
+     */
+    public function testEachSeriesHasAHeadingWithItsWholeCountAndHideAll(): void
+    {
+        $row = static fn(int $id, int $titleId, string $title, int $number): ShownEpisodeRow => new ShownEpisodeRow($id, $titleId, $title, 2020, 'plex', 'Plex', 3, '7', 'r' . $id, ShownEpisodeKind::Unmatched, 1, $number, 'Episode ' . $number, '', null, '2026-11-24 12:00:00', $title . ' S01E0' . $number . '.mkv');
+        $wrong = [['row' => $row(1, 5, 'Harbor Lights', 1), 'link' => ''], ['row' => $row(2, 5, 'Harbor Lights', 2), 'link' => ''], ['row' => $row(3, 6, 'Cold Water', 1), 'link' => ''], ['row' => $row(4, 5, 'Harbor Lights', 3), 'link' => '']];
+        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => $wrong, 'seriesFiles' => [5 => 40, 6 => 1], 'groups' => ['another' => 0, 'unmatched' => 41], 'series' => '', 'total' => 41, 'page' => 1, 'pages' => 2, 'label' => 'Wrong Episodes', 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, group: 'unmatched', providers: self::PROVIDERS),
+        ]);
+
+        self::assertSame(3, substr_count($html, '<tr class="pm-wrong-head">'), 'Harbor Lights, Cold Water, then Harbor Lights again.');
+        self::assertSame(2, substr_count($html, '>Harbor Lights (2020)</a>'));
+        self::assertSame(2, substr_count($html, '<span class="pm-wrong-head__count">40 files</span>'), 'The count is the whole view\'s, not the page\'s run.');
+        self::assertStringContainsString('<span class="pm-wrong-head__count">1 file</span>', $html);
+        self::assertStringContainsString('hx-post="/ui/title/5/wrong-episodes/hide" hx-vals="' . htmlspecialchars('{"from":"review","group":"unmatched"}', ENT_QUOTES) . '"', $html);
+        self::assertStringContainsString('<code class="code-token code-token--clip"><span class="pm-wrong-code">S01E02</span></code>', $html);
     }
 
     /**

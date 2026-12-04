@@ -4,39 +4,59 @@ declare(strict_types=1);
 
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\TitlePage;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\Json;
 use App\Core\Utils\SettingsPath;
 use App\Core\Utils\TitleYear;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRow;
 use App\Web\Config\Icon;
-use App\Web\Presenters\Badge;
-use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\MiddleCut;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\RowMenu;
+use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\ViewEscape;
 
 /**
  * The views of Media Server Episodes in Metadata Matches: the files a media server shows as another episode or
  * matched to none, and Hidden's list of the files a person hid there, which offers Unhide in place of Hide.
- * The kind toggle and Export Table as CSV are in the toolbar the content partial draws. The
- * table's columns keep set widths and short text never wraps, so a narrow window scrolls the
- * table inside its card. The file's name stays on one line, cut in the middle with its whole name
- * in the tooltip, because two files of one episode, such as two copies in two libraries, differ only by
- * it. The Status column holds the kind as a badge, orange, the one color kept for a media server
- * that shows files wrong, with the time Tabularr found it in the badge's tooltip, so It Shows holds
- * only what the server shows, and a file the server matched to no episode says No episode there
- * with the name the server shows in its tooltip. A usual row is one line.
+ * The kind toggle and Export Table as CSV are in the toolbar the content partial draws.
  *
- * @var array{wrong: list<array{row: ShownEpisodeRow, link: string}>, groups: array<string, int>, series: string} $review
+ * The table reads as a list of episodes under their series. A heading row names each series once,
+ * at the size of a title on To Decide, with how many files of it the view holds, which `seriesFiles`
+ * counts across every page, and Hide All at the right edge, in line with each row's Hide. A series
+ * whose files the page's order parts has a heading over each run of them. Each file is one row:
+ * its season and episode number in a code token, then the name of the episode the file holds, in
+ * bold, over the file's name in small muted type, then what the media server shows, after the
+ * server's logo. The file's name stays on one line, cut in the middle with its whole name in the
+ * tooltip, because two files of one episode, such as two copies in two libraries, differ only by
+ * it. What the server shows is in orange, the one color kept for a media server that shows files
+ * wrong, when it is another episode, and "No episode" in muted italics when the server matched the
+ * file to none, with the server, the kind, and the time Tabularr found it in the tooltip. Open and
+ * Hide are icon buttons with their names in their tooltips, so every row is the same height.
+ *
+ * @var array{wrong: list<array{row: ShownEpisodeRow, link: string}>, seriesFiles?: array<int, int>, groups: array<string, int>, series: string} $review
  * @var ReviewMatchesQuery $query
  * @var \App\Core\Utils\DateFormatter|null $dateFormatter
  */
 
 $dateFormatter = $dateFormatter ?? null;
 $hiddenFiles = $query->isHiddenFiles();
+$seriesFiles = $review['seriesFiles'] ?? [];
+// The page's files in runs of one series, in the page's order.
+/** @var list<list<array{row: ShownEpisodeRow, link: string}>> $runs */
+$runs = [];
+foreach ($review['wrong'] as $item) {
+    $last = array_key_last($runs);
+    if ($last !== null && $runs[$last][0]['row']->titleId === $item['row']->titleId) {
+        $runs[$last][] = $item;
+        continue;
+    }
+    $runs[] = [$item];
+}
+$hideAllVals = Json::encodeValue(['from' => 'review', 'group' => $query->group]) ?? '{}';
 ?>
 <?php if ($review['series'] !== ''): ?>
     <p class="pm-narrowed" id="review-matches-narrowed">
@@ -59,45 +79,77 @@ $hiddenFiles = $query->isHiddenFiles();
     ?>
     <?= EmptyState::html($emptyTitle, $emptyHint, icon: Icon::ReviewMatches) ?>
 <?php else: ?>
-    <p class="pm-sub"><?= OptionName::html('File Holds') ?> names the episode at the file's season and episode number, as Tabularr matched it on TMDB or TVDB, and <?= OptionName::html('It Shows') ?> names the episode the media server shows for the file.</p>
+    <p class="pm-sub"><?= OptionName::html('On Disk') ?> names the episode at the file's season and episode number, as Tabularr matched it on TMDB or TVDB, over the file's name, and <?= OptionName::html('The Media Server Shows') ?> names the episode the media server shows for the file, after the server's logo.</p>
     <div class="card card--flush pm-table-card">
-        <div class="pm-wrong-frame">
-        <table class="data-table data-table--inset data-table--fixed data-table--roomy pm-wrong-table">
-            <thead><tr><th class="pm-wrong-col--series">Series</th><th class="pm-wrong-col--episode">Episode</th><th>File</th><th class="pm-wrong-col--holds">File Holds</th><th class="pm-wrong-col--server">Media Server</th><th class="pm-wrong-col--shows">It Shows</th><th class="pm-wrong-col--status">Status</th><th class="data-table__actions pm-wrong-col--act"></th></tr></thead>
-            <tbody>
-            <?php foreach ($review['wrong'] as ['row' => $row, 'link' => $link]): ?>
-                <tr<?= RowMenu::row('review-title', $row->title . ' ' . $row->numberLabel()) ?>>
-                    <td><a class="pm-link" href="<?= ViewEscape::escape(TitlePage::path($row->titleId, $row->title)) ?>"><?= ViewEscape::escape(TitleYear::name($row->title, $row->year)) ?></a></td>
-                    <td class="data-table__mono"><?= ViewEscape::escape($row->numberLabel()) ?></td>
-                    <?php if ($row->fileName !== ''): ?>
-                        <td class="pm-wrong-file" title="<?= ViewEscape::escape($row->fileName) ?>"><?= MiddleCut::html($row->fileName) ?></td>
-                    <?php else: ?>
-                        <td class="data-table__muted" title="The media server names no file Tabularr knows for this episode">Not known</td>
-                    <?php endif; ?>
-                    <td><?= ViewEscape::escape($row->holds) ?></td>
-                    <td><?= ViewEscape::escape($row->connectionName) ?></td>
-                    <?php if ($row->showsFileName()): ?>
-                        <td><span class="data-table__muted" title="<?= ViewEscape::escape(ConnectionTypeCatalog::label($row->service) . ' shows the file name, ' . $row->shows . ', rather than an episode.') ?>">No episode</span></td>
-                    <?php else: ?>
-                        <td><?= $row->shows !== '' ? ViewEscape::escape($row->shows) : '<span class="data-table__muted">No episode</span>' ?></td>
-                    <?php endif; ?>
-                    <td><?= Badge::html($row->kind->label(), BadgeTone::Warning, small: true, attributes: ['title' => 'Tabularr found this ' . ($dateFormatter !== null ? $dateFormatter->event($row->since) : $row->since) . '.']) ?></td>
-                    <td class="data-table__actions">
-                        <?php if ($link !== ''): ?>
-                            <a class="btn btn--sm" href="<?= ViewEscape::escape($link) ?>" target="_blank" rel="noreferrer noopener" data-row-action="open" data-row-label="<?= ViewEscape::escape('Open in ' . $row->connectionName) ?>">Open</a>
-                        <?php endif; ?>
-                        <?php if ($hiddenFiles): ?>
-                            <button type="button" class="btn btn--sm" data-row-action="hide" data-row-icon="preview" hx-post="/ui/wrong-episodes/<?= (int) $row->rowId ?>/unhide" hx-target="closest tr" hx-swap="outerHTML"
-                                    title="List this file on Wrong Episodes or Waiting for Episode Matching again">Unhide</button>
-                        <?php else: ?>
-                            <button type="button" class="btn btn--sm" data-row-action="hide" data-row-icon="hide-hidden" hx-post="/ui/wrong-episodes/<?= (int) $row->rowId ?>/hide" hx-target="closest tr" hx-swap="outerHTML"
-                                    title="Keep it off this list while the media server shows it wrong in the same way">Hide</button>
-                        <?php endif; ?>
-                    </td>
+        <table class="data-table data-table--inset data-table--fixed pm-wrong-table">
+            <colgroup><col class="pm-wrong-col--episode"><col><col class="pm-wrong-col--shows"><col class="pm-wrong-col--act"></colgroup>
+            <thead><tr><th scope="col">Episode</th><th scope="col">On Disk</th><th scope="col">The Media Server Shows</th><th scope="col" class="data-table__actions"><span class="sr-only">Open or hide the file</span></th></tr></thead>
+            <?php foreach ($runs as $run): ?>
+                <?php
+                $head = $run[0]['row'];
+                $seriesName = TitleYear::name($head->title, $head->year);
+                ?>
+                <tbody class="pm-wrong-series">
+                <tr class="pm-wrong-head">
+                    <th colspan="4" scope="rowgroup">
+                        <div class="pm-wrong-head__in">
+                            <a class="pm-wrong-head__name" href="<?= ViewEscape::escape(TitlePage::path($head->titleId, $head->title)) ?>" title="<?= ViewEscape::escape($seriesName) ?>"><?= ViewEscape::escape($seriesName) ?></a>
+                            <span class="pm-wrong-head__count"><?= ViewEscape::escape(CountFormatter::withNoun($seriesFiles[$head->titleId] ?? count($run), 'file', 'files')) ?></span>
+                            <?php if (!$hiddenFiles): ?>
+                                <button type="button" class="btn btn--sm btn--ghost pm-wrong-head__hide" hx-post="/ui/title/<?= (int) $head->titleId ?>/wrong-episodes/hide" hx-vals="<?= ViewEscape::escape($hideAllVals) ?>"
+                                        hx-target="closest tbody" hx-swap="outerHTML"
+                                        title="<?= ViewEscape::escape('Hide every file of ' . $seriesName . ' listed here while the media server shows it wrong in the same way') ?>"><?= Icon::HideHidden->html() ?> Hide All</button>
+                            <?php endif; ?>
+                        </div>
+                    </th>
                 </tr>
+                <?php foreach ($run as ['row' => $row, 'link' => $link]): ?>
+                    <?php
+                    $another = $row->kind === ShownEpisodeKind::Another && $row->shows !== '' && !$row->showsFileName();
+                    $found = $dateFormatter !== null ? $dateFormatter->event($row->since) : $row->since;
+                    $showsTip = match (true) {
+                        $another => $row->connectionName . ' shows ' . $row->shows . '. ' . $row->kind->label() . ', found ' . $found . '.',
+                        $row->showsFileName() => ConnectionTypeCatalog::label($row->service) . ' shows the file name, ' . $row->shows . ', rather than an episode. ' . $row->kind->label() . ', found ' . $found . '.',
+                        default => $row->connectionName . ' matches the file to no episode. ' . $row->kind->label() . ', found ' . $found . '.',
+                    };
+                    ?>
+                    <tr<?= RowMenu::row('review-title', $row->title . ' ' . $row->numberLabel()) ?>>
+                        <td><code class="code-token code-token--clip"><span class="pm-wrong-code"><?= ViewEscape::escape($row->numberLabel()) ?></span></code></td>
+                        <td>
+                            <div class="pm-wrong-disk">
+                                <span class="pm-wrong-holds" title="<?= ViewEscape::escape($row->holds) ?>"><?= ViewEscape::escape($row->holds) ?></span>
+                                <?php if ($row->fileName !== ''): ?>
+                                    <span class="pm-wrong-file" title="<?= ViewEscape::escape($row->fileName) ?>"><?= MiddleCut::html($row->fileName) ?></span>
+                                <?php else: ?>
+                                    <span class="pm-wrong-file">The media server names no file Tabularr knows for this episode.</span>
+                                <?php endif; ?>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="pm-wrong-shows<?= $another ? '' : ' pm-wrong-shows--none' ?>" title="<?= ViewEscape::escape($showsTip) ?>">
+                                <?= ServiceMark::html($row->service, 'sm') ?>
+                                <span class="pm-wrong-shows__text"><?= ViewEscape::escape($another ? $row->shows : 'No episode') ?></span>
+                            </span>
+                        </td>
+                        <td class="data-table__actions">
+                            <span class="pm-wrong-act">
+                                <?php if ($link !== ''): ?>
+                                    <a class="btn btn--sm btn--icon btn--ghost" href="<?= ViewEscape::escape($link) ?>" target="_blank" rel="noreferrer noopener" data-row-action="open"
+                                       title="<?= ViewEscape::escape('Open in ' . $row->connectionName) ?>" aria-label="<?= ViewEscape::escape('Open in ' . $row->connectionName) ?>"><?= Icon::OpenOnSite->html() ?></a>
+                                <?php endif; ?>
+                                <?php if ($hiddenFiles): ?>
+                                    <button type="button" class="btn btn--sm btn--icon btn--ghost" data-row-action="hide" data-row-icon="preview" hx-post="/ui/wrong-episodes/<?= (int) $row->rowId ?>/unhide" hx-target="closest tr" hx-swap="outerHTML"
+                                            title="List this file on Wrong Episodes or Waiting for Episode Matching again" aria-label="Unhide"><?= Icon::Preview->html() ?></button>
+                                <?php else: ?>
+                                    <button type="button" class="btn btn--sm btn--icon btn--ghost" data-row-action="hide" data-row-icon="hide-hidden" hx-post="/ui/wrong-episodes/<?= (int) $row->rowId ?>/hide" hx-target="closest tr" hx-swap="outerHTML"
+                                            title="Hide this file while the media server shows it wrong in the same way" aria-label="Hide"><?= Icon::HideHidden->html() ?></button>
+                                <?php endif; ?>
+                            </span>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
             <?php endforeach; ?>
-            </tbody>
         </table>
-        </div>
     </div>
 <?php endif; ?>
