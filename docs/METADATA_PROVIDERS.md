@@ -1199,6 +1199,10 @@ with no name or date of its own. Only the Aired row keeps names and dates.
   also where the stored answer is current.
 - The best order is the best of TMDB's. The app holds one order of TheTVDB, the one it asked for, so
   the two are not compared, and the Order tab shows both counts.
+- Of orders whose files fit equally, one that a Plex server of a connection in use offers for the
+  series ranks first, because only that one can be set in Plex too. `EpisodeOrderRepository` reads it
+  as `server_offers` from `remote_episode_orders_json`, and `StoredEpisodeOrder::byFit()` ranks by it
+  after the reviews and the files without a match, so the stored list and the one counted now agree.
 - A title matched to another record loses its orders with the record.
 - `newest_episode_fits` on the title row says whether the file of the highest season and number
   stands at its own number. A continuing series whose newest file does not will not match the next
@@ -1236,12 +1240,22 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   row alone: use the order that fits and set it in Plex, write `.plexmatch` files, add an episode
   group on TMDB, and rename the files. Each way is the best one, open, or out, with the reason, so
   the page needs no request to say why a way is out. Rename is out while a media manager manages the
-  series, because the manager would rename the files back.
+  series, because the manager would rename the files back. A way out carries a mark where the row
+  does not need it, Not needed, such as `.plexmatch` files once Plex can use an order that fits, or
+  where Tabularr does not offer it, Not offered. When orders Plex does not offer fit as well as the
+  one chosen, the first way names them.
+- Use on a row saves the choice and draws the row again through `EpisodeOrderController::useOnCard()`,
+  with a line that says what changed and an Undo that posts the order and the first source the series
+  had before to `undo-use`, which `EpisodeOrderChoices::undoUse()` puts back. `EpisodeOrderReview::rowFor()`
+  reads the one row, and a series that left its group answers with the line alone.
 - Each row says what each media server shows of the series, which
   `ShownEpisodeRepository::seriesOnServers()` counts per connection with the same judged servers
   and kinds as Media Server Episodes, so the two never disagree.
 - The season table of each row has a row for On Disk, each counted TMDB order, and TheTVDB Aired, and
-  each row names the keys of the comparison picker it answers to. `app/review-matches-seasons` marks
+  each row names the keys of the comparison picker it answers to. Beside the seasons it says how many
+  files each order holds at their own number and whether Plex offers it. The name of each order opens
+  a menu of Use in Tabularr, Set in Plex…, and Compare Episodes, which `app/review-matches-seasons`
+  pins to the name, and Set in Plex… is grayed out with its reason where Plex cannot take the order. `app/review-matches-seasons` marks
   the seasons where the second choice differs from the first without a request, and keeps the pair
   in the browser. Against On Disk, a season differs only where it holds more files than the order
   lists, because a missing file is no difference in the order. The same module marks a table's box
