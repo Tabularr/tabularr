@@ -268,10 +268,10 @@ update as the rest of the file, so it moves the count once, as before.
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_change_journal` in the main database, where triggers write
-the id of each file, media item, and title whose row changes in a column a Folder view's filter can
+the ID of each file, media item, and title whose row changes in a column a Folder view's filter can
 read, numbered by an AUTOINCREMENT sequence. A trigger writes a row only when an update gives one
-of those columns a new value, and a delete writes the id it removes. A new file writes no row,
-because a reader takes every `media_files` id above the highest it saw, and so a scan's inserts take
+of those columns a new value, and a delete writes the ID it removes. A new file writes no row,
+because a reader takes every `media_files` ID above the highest it saw, and so a scan's inserts take
 no statement journal for a trigger. V290 creates the table and its triggers, and a fresh database
 gets them from `CurrentSchema`. The journal stays in the main database because a trigger cannot
 write to another one.

@@ -495,7 +495,7 @@ class KeptFolderViews implements RunEndCount
             if ($rows === null || $viewId === 0 || !$this->forgetRows([$viewId])) {
                 return false;
             }
-            $offset = $this->ok($this->runner->fetchScalarInt('SELECT COALESCE(MAX(id), 0) FROM "runtime"."kept_folder_dirs"', [], 'kept folder view folder ids', $category));
+            $offset = $this->ok($this->runner->fetchScalarInt('SELECT COALESCE(MAX(id), 0) FROM "runtime"."kept_folder_dirs"', [], 'kept folder view folder IDs', $category));
             $totals = $this->ok($this->runner->fetchOne('SELECT COALESCE(SUM(files), 0) AS total_files, COUNT(*) AS total_dirs FROM temp.' . self::BUILD_DIRS, [], 'kept folder view totals', $category));
             if ($offset === null || $totals === null) {
                 return false;

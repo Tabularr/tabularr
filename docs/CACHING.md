@@ -160,7 +160,7 @@ Folder view page opened while a scan runs counted its view again, about 2 second
 library of a million files. `KeptFolderViews` keeps such a view instead: `runtime.db` holds the
 number of the view's files in each folder, spelled byte for byte, and the folder each of its files
 was counted in. A page reads the files that changed since the view was last read from the change
-journal, which DATABASE.md "Change journal" describes, and from the `media_files` ids above the
+journal, which DATABASE.md "Change journal" describes, and from the `media_files` IDs above the
 highest the view saw, runs only those files through the view's filter again with
 `FolderGroupQueryBuilder::buildMembershipQuery()`, and moves each file that left the view, joined
 it, or moved to another folder, so the totals equal those of a full count. The page then reads its
