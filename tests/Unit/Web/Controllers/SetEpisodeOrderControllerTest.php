@@ -294,7 +294,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $html = $this->series(['wish' => 'order:tvdbDvd']);
 
         self::assertStringContainsString('both of its libraries', $html);
-        self::assertStringContainsString('title="Library 1, Library 2">Library 1, Library 2</span>', $html);
+        self::assertStringContainsString('title="Library 1, Library 2" data-title-value>Library 1, Library 2</span>', $html);
         self::assertStringContainsString('data-set-order-library="901"', $html);
     }
 
