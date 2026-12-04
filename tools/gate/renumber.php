@@ -81,11 +81,13 @@ final class GateRenumber
      * Renumbers the branch's steps and merges them with the trunk, or answers null when the trunk
      * holds none of their numbers.
      *
-     * A merge that conflicts in a file other than the migrators is refused, unless `$leavesConflicts`
-     * asks for the conflicts, as `php tools/gate.php renumber` does: `tree` is then null, `conflicts`
-     * names the files, and `migrators` holds the text of each migrator the merge is to have.
+     * Where both sides add lines at the same place of a file {@see GateSchemaJoin::FILES} names,
+     * the merge holds the trunk's lines and then the branch's, and `joined` names each such file.
+     * A merge that conflicts in any other way is refused, unless `$leavesConflicts` asks for the
+     * conflicts, as `php tools/gate.php renumber` does: `tree` is then null, `conflicts` names each
+     * file left with why, and `written` holds the text of each file the gate wrote for the merge.
      *
-     * @return array{commit: string, tree: string|null, renamed: array<string,string>, conflicts: list<string>, migrators: array<string,string>}|null
+     * @return array{commit: string, tree: string|null, renamed: array<string,string>, joined: list<string>, conflicts: array<string,string>, written: array<string,string>}|null
      *         `commit` is the renumbering on the tip, `tree` that commit merged with the head, and
      *         `renamed` each step's old class name with its new one
      * @throws GateRefusal when the branch cannot be renumbered safely, with the reason
@@ -111,27 +113,43 @@ final class GateRenumber
         $commit = self::renumbered($repository, $base, $head, $tip, $branch, $target, $renamed, $shifts);
         $merged = self::mergedTree($repository, $base, $head, $commit, $renamed, $shifts);
         if ($merged['conflicts'] !== [] && !$leavesConflicts) {
+            $files = [];
+            foreach ($merged['conflicts'] as $path => $why) {
+                $files[] = $path . ($why === '' ? '' : ', because ' . $why);
+            }
             throw self::refusal(
-                'it conflicts with ' . $target . ' ' . substr($head, 0, 9) . " in\n  " . implode("\n  ", $merged['conflicts'])
+                'it conflicts with ' . $target . ' ' . substr($head, 0, 9) . " in\n  " . implode("\n  ", $files)
                 . "\nwhich renumbering its steps does not settle. `php tools/gate.php renumber` in the branch's worktree renumbers the steps, merges "
                 . $target . ', and leaves only these files to settle. Then submit the branch again.',
             );
         }
 
-        return ['commit' => $commit, 'tree' => $merged['conflicts'] === [] ? $merged['tree'] : null, 'renamed' => $renamed, 'conflicts' => $merged['conflicts'], 'migrators' => $merged['migrators']];
+        return [
+            'commit' => $commit,
+            'tree' => $merged['conflicts'] === [] ? $merged['tree'] : null,
+            'renamed' => $renamed,
+            'joined' => $merged['joined'],
+            'conflicts' => $merged['conflicts'],
+            'written' => $merged['written'],
+        ];
     }
 
     /**
-     * One line for each renumbered step, as a merge message's trailer and a summary name them.
+     * One line for each renumbered step and each joined file, as a merge message's trailer and a
+     * summary name them.
      *
      * @param array<string,string> $renamed
+     * @param list<string> $joined
      * @return list<string>
      */
-    public static function lines(array $renamed): array
+    public static function lines(array $renamed, array $joined = []): array
     {
         $lines = [];
         foreach ($renamed as $old => $new) {
             $lines[] = 'Renumbered: ' . $old . ' to ' . $new;
+        }
+        foreach ($joined as $path) {
+            $lines[] = 'Joined: ' . $path;
         }
 
         return $lines;
@@ -305,12 +323,14 @@ final class GateRenumber
 
     /**
      * The tree of the renumbered commit merged with the head. The migrators are written here rather
-     * than merged, because the trunk's steps and the branch's end the same list.
+     * than merged, because the trunk's steps and the branch's end the same list, and a schema file
+     * that conflicts is joined where both sides only add lines at the same place.
      *
      * @param array<string,string> $renamed
      * @param array<string, array{base: int, trunk: int, tip: int, shift: int, classes: list<string>}> $shifts
-     * @return array{tree: string, conflicts: list<string>, migrators: array<string,string>} `conflicts` names the
-     *         files other than the migrators that conflict, and the tree then holds their conflict markers
+     * @return array{tree: string, joined: list<string>, conflicts: array<string,string>, written: array<string,string>}
+     *         `conflicts` names each file that still conflicts with why, and the tree then holds its
+     *         conflict markers; `written` holds the text of each file the gate wrote
      */
     private static function mergedTree(string $repository, string $base, string $head, string $commit, array $renamed, array $shifts): array
     {
@@ -320,16 +340,32 @@ final class GateRenumber
             throw new GateRefusal('git merge-tree failed: ' . trim($merged['err'] . ' ' . $merged['out']));
         }
         $migrators = array_map(static fn(string $kind): string => self::KINDS[$kind]['migrator'], array_keys($shifts));
-        $conflicts = $merged['exit'] === 1 ? array_values(array_diff(array_unique(array_filter(array_slice($lines, 1))), $migrators)) : [];
         $entries = [];
         $texts = [];
         foreach ($shifts as $kind => $at) {
             $path = self::KINDS[$kind]['migrator'];
             $texts[$path] = self::migrator($repository, $base, $head, $commit, $path, array_map(static fn(string $class): string => $renamed[$class], $at['classes']), $at['trunk'] + count($at['classes']));
-            $entries[] = '100644 ' . GateGit::out($repository, ['hash-object', '-w', '--stdin'], [], $texts[$path]) . "\t" . $path;
+        }
+        $conflicts = [];
+        $joined = [];
+        foreach ($merged['exit'] === 1 ? array_values(array_diff(array_unique(array_filter(array_slice($lines, 1))), $migrators)) : [] as $path) {
+            if (!in_array($path, GateSchemaJoin::FILES, true)) {
+                $names = array_map(static fn(string $file): string => str_ends_with($file, '.php') ? basename($file, '.php') : $file, GateSchemaJoin::FILES);
+                $conflicts[$path] = 'the gate joins additions only in ' . implode(', ', array_slice($names, 0, -1)) . ', and ' . end($names);
+                continue;
+            }
+            try {
+                $texts[$path] = GateSchemaJoin::join($repository, $base, $head, $commit, $path);
+                $joined[] = $path;
+            } catch (GateRefusal $refusal) {
+                $conflicts[$path] = $refusal->getMessage();
+            }
+        }
+        foreach ($texts as $path => $text) {
+            $entries[] = '100644 ' . GateGit::out($repository, ['hash-object', '-w', '--stdin'], [], $text) . "\t" . $path;
         }
 
-        return ['tree' => self::treeWith($repository, $lines[0], $entries), 'conflicts' => $conflicts, 'migrators' => $texts];
+        return ['tree' => self::treeWith($repository, $lines[0], $entries), 'joined' => $joined, 'conflicts' => $conflicts, 'written' => $texts];
     }
 
     /**
@@ -554,5 +590,180 @@ final class GateRenumberedFile
     private function isSchemaPlace(): bool
     {
         return $this->stepKind !== null || preg_match(GateRenumber::SCHEMA_PLACES, $this->path) === 1;
+    }
+}
+
+/**
+ * Joins what the trunk and a branch both add at the same place of a schema file.
+ *
+ * Two branches that each add a table usually add its statements, its id floor, and its paragraph
+ * right after the newest one, so their merge conflicts in the files {@see self::FILES} names, though
+ * neither changed a line the other wrote. The join puts the trunk's whole addition first and then the
+ * branch's, each as its own diff against the merge base gives it, rather than as git's conflict cuts
+ * them, because git shares the lines both additions start or end with, such as a closing `}` or the
+ * `/**` of a docblock, and joining its two halves would lose one of them. Every other edit of either
+ * side is merged as git merges it. A join refuses a place where either side changes or deletes a
+ * line of the merge base, and a place where both add the same lines, and a joined PHP file must pass
+ * `php -l` before the merge is tested.
+ */
+final class GateSchemaJoin
+{
+    /** The files whose additions at one place a landing joins. Any other file that conflicts is refused. */
+    public const array FILES = [
+        'src/Core/Database/Schema/CurrentSchema.php',
+        'src/Core/Database/Schema/RuntimeSchema.php',
+        'src/Core/Database/IdSequenceFloor.php',
+        'docs/DATABASE.md',
+    ];
+
+    /**
+     * The file with the edits of both sides, the trunk's additions first where both add at one place.
+     *
+     * @throws GateRefusal with the reason when the file cannot be joined
+     */
+    public static function join(string $repository, string $base, string $head, string $commit, string $path): string
+    {
+        $from = self::blob($repository, $base, $path);
+        $ours = self::edits($repository, $from, self::blob($repository, $head, $path));
+        $theirs = self::edits($repository, $from, self::blob($repository, $commit, $path));
+        $edits = [];
+        $taken = [];
+        foreach ($ours as $edit) {
+            foreach ($theirs as $index => $other) {
+                if (!self::meet($edit, $other)) {
+                    continue;
+                }
+                if ($edit['count'] !== 0 || $other['count'] !== 0) {
+                    throw new GateRefusal('at line ' . max(1, min($edit['start'], $other['start'])) . ' of the merge base one side changes or deletes a line the other adds beside');
+                }
+                if ($edit['lines'] === $other['lines']) {
+                    throw new GateRefusal('both sides add the same lines after line ' . $edit['start'] . ' of the merge base');
+                }
+                $edit['lines'] = [...$edit['lines'], ...$other['lines']];
+                $taken[$index] = true;
+            }
+            $edits[] = $edit;
+        }
+        foreach ($theirs as $index => $other) {
+            if (!isset($taken[$index])) {
+                $edits[] = $other;
+            }
+        }
+        // From the end, so an edit leaves the lines of every edit before it where they were.
+        usort($edits, static fn(array $one, array $two): int => ($two['start'] + ($two['count'] === 0 ? 0.5 : 0)) <=> ($one['start'] + ($one['count'] === 0 ? 0.5 : 0)));
+        $lines = preg_split('/(?<=\n)/', self::text($repository, $from), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        foreach ($edits as $edit) {
+            array_splice($lines, $edit['count'] === 0 ? $edit['start'] : $edit['start'] - 1, $edit['count'], $edit['lines']);
+        }
+        $text = implode('', $lines);
+        if (str_ends_with($path, '.php')) {
+            self::lint($path, $text);
+        }
+
+        return $text;
+    }
+
+    /**
+     * Whether two edits of the merge base touch: two additions at one place, an addition beside or
+     * inside a change, or two changes that overlap or follow each other.
+     *
+     * @param array{start: int, count: int, lines: list<string>} $one
+     * @param array{start: int, count: int, lines: list<string>} $two
+     */
+    private static function meet(array $one, array $two): bool
+    {
+        if ($one['count'] === 0 && $two['count'] === 0) {
+            return $one['start'] === $two['start'];
+        }
+        if ($one['count'] === 0 || $two['count'] === 0) {
+            [$added, $changed] = $one['count'] === 0 ? [$one, $two] : [$two, $one];
+
+            return $added['start'] >= $changed['start'] - 1 && $added['start'] <= $changed['start'] + $changed['count'] - 1;
+        }
+
+        return $two['start'] <= $one['start'] + $one['count'] && $one['start'] <= $two['start'] + $two['count'];
+    }
+
+    /**
+     * The edits from one blob to another, as `git diff -U0` gives them: a change of `count` lines from
+     * line `start` of the first, or with `count` 0 lines added after line `start`.
+     *
+     * @return list<array{start: int, count: int, lines: list<string>}>
+     */
+    private static function edits(string $repository, string $from, string $to): array
+    {
+        $diff = GateGit::run($repository, ['diff', '-U0', '--no-color', '--no-ext-diff', '--indent-heuristic', '--diff-algorithm=myers', $from, $to]);
+        if ($diff['exit'] !== 0) {
+            throw new GateRefusal('git could not compare ' . substr($from, 0, 9) . ' with ' . substr($to, 0, 9) . ': ' . trim($diff['err']));
+        }
+        $edits = [];
+        $last = null;
+        foreach (explode("\n", $diff['out']) as $line) {
+            if (preg_match('/^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@/', $line, $match) === 1) {
+                $edits[] = ['start' => (int) $match[1], 'count' => isset($match[2]) && $match[2] !== '' ? (int) $match[2] : 1, 'lines' => []];
+                $last = null;
+            } elseif ($edits !== [] && str_starts_with($line, '+') && !str_starts_with($line, '+++ ')) {
+                $edits[array_key_last($edits)]['lines'][] = substr($line, 1) . "\n";
+                $last = '+';
+            } elseif ($edits !== [] && str_starts_with($line, '-') && !str_starts_with($line, '--- ')) {
+                $last = '-';
+            } elseif ($last === '+' && str_starts_with($line, '\\')) {
+                $index = array_key_last($edits);
+                $lines = $edits[$index]['lines'];
+                $lines[array_key_last($lines)] = rtrim((string) end($lines), "\n");
+                $edits[$index]['lines'] = $lines;
+            }
+        }
+
+        return $edits;
+    }
+
+    private static function blob(string $repository, string $commit, string $path): string
+    {
+        $found = GateGit::run($repository, ['rev-parse', '--verify', '-q', $commit . ':' . $path]);
+        if ($found['exit'] !== 0) {
+            throw new GateRefusal(substr($commit, 0, 9) . ' has no ' . $path . ' to join');
+        }
+
+        return trim($found['out']);
+    }
+
+    private static function text(string $repository, string $blob): string
+    {
+        $shown = GateGit::run($repository, ['cat-file', 'blob', $blob]);
+        if ($shown['exit'] !== 0) {
+            throw new GateRefusal('git could not read ' . $blob . ': ' . trim($shown['err']));
+        }
+
+        return $shown['out'];
+    }
+
+    /** Refuses a joined PHP file that PHP cannot parse, before a test runs on it. */
+    private static function lint(string $path, string $text): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'gate-join-');
+        if ($file === false) {
+            throw new GateRefusal('could not create a temporary file.');
+        }
+        try {
+            file_put_contents($file, $text);
+            $out = tmpfile();
+            if ($out === false) {
+                throw new GateRefusal('could not create a temporary file.');
+            }
+            $process = proc_open([PHP_BINARY, '-n', '-l', $file], [['pipe', 'r'], $out, $out], $pipes);
+            if (is_resource($process)) {
+                fclose($pipes[0]);
+            }
+            $exit = is_resource($process) ? proc_close($process) : -1;
+            rewind($out);
+            $said = trim(str_replace($file, $path, (string) stream_get_contents($out)));
+            fclose($out);
+        } finally {
+            @unlink($file);
+        }
+        if ($exit !== 0) {
+            throw new GateRefusal('the joined file is not valid PHP: ' . $said);
+        }
     }
 }

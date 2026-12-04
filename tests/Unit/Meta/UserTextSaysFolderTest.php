@@ -9,6 +9,7 @@ use RecursiveCallbackFilterIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use Tests\Support\ReadsFolders;
 
 /**
  * Fails on text a person reads that says "directory" or "directories" where Tabularr says "folder".
@@ -28,6 +29,18 @@ use SplFileInfo;
  * line by line without its code spans, fenced blocks, and comments. JSON is read by its string
  * values. CODING_STANDARDS "Prose — text the user reads" states the rule.
  */
+#[ReadsFolders(
+    'deploy/debian',
+    'deploy/linux',
+    'deploy/windows',
+    'desktop/src',
+    'site/content',
+    'site/public/assets',
+    'site/src',
+    'site/templates',
+    'web/assets/js/app',
+    'web/assets/templates',
+)]
 final class UserTextSaysFolderTest extends TestCase
 {
     private const string ROOT = __DIR__ . '/../../..';

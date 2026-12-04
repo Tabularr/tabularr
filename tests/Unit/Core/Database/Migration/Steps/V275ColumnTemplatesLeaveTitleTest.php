@@ -23,6 +23,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationDatabaseSnapshot;
 use Tests\Support\MigrationFailureConnection;
 use Tests\Support\MigrationStates;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -37,6 +38,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * A preset with one change, a renamed one, and the two templates that keep their Title column keep
  * their text, and a second run changes nothing more.
  */
+#[ReadsFolders('web/assets/templates/column')]
 final class V275ColumnTemplatesLeaveTitleTest extends TestCase
 {
     use CreatesTemporaryDirectories;

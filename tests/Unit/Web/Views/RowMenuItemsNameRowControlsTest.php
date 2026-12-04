@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 
 /**
  * Every item a row's right-click menu declares names a control that the list's own rows carry.
@@ -19,6 +20,7 @@ use PHPUnit\Framework\TestCase;
  * A list's rows are the views and the modules that name the list in `data-row-menu`, or through
  * `RowMenu::row()`, and each declared action must be marked in one of them.
  */
+#[ReadsFolders('src/Web', 'web/assets/js/app')]
 final class RowMenuItemsNameRowControlsTest extends TestCase
 {
     private const string DECLARATIONS = __DIR__ . '/../../../../web/assets/js/app/row-menu-lists.js';

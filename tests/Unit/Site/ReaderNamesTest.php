@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use Tests\Support\ReadsFolders;
 
 /**
  * Holds three wordings off the manual, the site's data files, and the text Tabularr shows: the
@@ -22,6 +23,17 @@ use SplFileInfo;
  * task's result are written there. Comments, code names, setting keys, and addresses are not
  * text a person reads, and an address is lowercase, so none of them can trip the test.
  */
+#[ReadsFolders(
+    'feedback/templates',
+    'presets/templates',
+    'site/content/api',
+    'site/content/changelog',
+    'site/content/guides',
+    'site/content/manual',
+    'site/data',
+    'site/templates',
+    'web/assets/js',
+)]
 final class ReaderNamesTest extends TestCase
 {
     private const string REPO_ROOT = __DIR__ . '/../../..';

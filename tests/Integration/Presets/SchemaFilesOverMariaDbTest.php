@@ -7,11 +7,13 @@ namespace Tests\Integration\Presets;
 use PresetSite\Database\Database;
 use PresetSite\Database\Schema;
 use Tests\Support\Presets\MariaDbTestCase;
+use Tests\Support\ReadsFolders;
 
 /**
  * Holds that a file of presets/database that an operator runs again, after a run that stopped between its statements
  * or after one that finished, makes what is missing and loses no row.
  */
+#[ReadsFolders('presets/database')]
 final class SchemaFilesOverMariaDbTest extends MariaDbTestCase
 {
     /** The files whose first lines say that a run that stopped is finished by running the file again. */

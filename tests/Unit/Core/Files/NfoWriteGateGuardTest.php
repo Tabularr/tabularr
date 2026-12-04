@@ -6,6 +6,7 @@ namespace Tests\Unit\Core\Files;
 
 use App\Tasks\Contracts\WritesNfoFiles;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 
 /**
  * Every change Tabularr makes to the bytes of an NFO file passes {@see \App\Core\Files\NfoWriteGate}, so the
@@ -18,6 +19,7 @@ use PHPUnit\Framework\TestCase;
  * test fails for each such file under `src/` that is not listed here with the reason it changes no NFO
  * file outside the gate, and for each task that uses the NFO writer without saying it writes NFO files.
  */
+#[ReadsFolders('src/Tasks')]
 final class NfoWriteGateGuardTest extends TestCase
 {
     /** PHP's calls that write, truncate, replace, or delete a file. `fopen()` counts in any mode but reading. */

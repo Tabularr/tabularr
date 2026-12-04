@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Web\NativeTitleScanner;
 
 /**
@@ -21,6 +22,7 @@ use Tests\Support\Web\NativeTitleScanner;
  * `tabularr/no-native-title` lint rule is the same guard for the scripts.
  * docs/STYLE_GUIDELINES.md "Help tooltip" has the rule.
  */
+#[ReadsFolders('src/Web')]
 final class NativeTitleGuardTest extends TestCase
 {
     private const string ROOT = __DIR__ . '/../../../..';

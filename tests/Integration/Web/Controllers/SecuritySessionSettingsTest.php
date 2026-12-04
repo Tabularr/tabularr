@@ -21,9 +21,11 @@ use DOMXPath;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\AssertsResults;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Web\SettingsControllerFixture;
 
 /** Pins Security form persistence and the policy read after a settings reload. */
+#[ReadsFolders('src/Web/Views')]
 final class SecuritySessionSettingsTest extends SettingsControllerFixture
 {
     use AssertsResults;
