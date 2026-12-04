@@ -82,9 +82,10 @@ final class GateEarlyTest extends TestCase
     #[DataProvider('failures')]
     public function testALandingIsRejectedAtItsFirstConfirmedFailure(array $files, string $named): void
     {
-        $this->commit(['node_modules/vitest/vitest.mjs' => self::VITEST, 'tests/js/one.test.js' => "// passes\n"], 'JavaScript');
+        // On develop with a time, so it runs with the rest, which the confirmed failure ends.
+        $this->commit(['node_modules/vitest/vitest.mjs' => self::VITEST, 'tests/js/one.test.js' => "// passes\n", 'tests/Unit/ThreeTest.php' => "<?php // SLEEPS\n"], 'JavaScript');
         $head = $this->head();
-        $this->branch('a', $files + ['tests/Unit/AsleepTest.php' => "<?php // SLEEPS\n"]);
+        $this->branch('a', $files);
 
         $result = $this->land('a', '--no-verify');
 
@@ -93,9 +94,33 @@ final class GateEarlyTest extends TestCase
         self::assertStringContainsString('These had not run to their end: ', $result['out']);
         self::assertStringContainsString(' slow classes', $result['out']);
         self::assertSame($head, $this->head());
-        self::assertFileDoesNotExist($this->root . '/runs-AsleepTest.php');
+        self::assertFileDoesNotExist($this->root . '/runs-ThreeTest.php');
         // What ran by then says nothing that a later landing may go by.
         self::assertSame([], glob($this->state('records') . '/tests.*.json'));
+        self::assertSame(['rejected'], array_column(\GateFile::tail($this->state('history.jsonl'), 5), 'result'));
+    }
+
+    public function testARejectedLandingNamesEveryFailureOfItsFirstPhase(): void
+    {
+        // On develop with a time, so it runs with the rest, which the landing still ends early.
+        $this->commit(['tests/Unit/ThreeTest.php' => "<?php // SLEEPS\n"], 'a sleeper');
+        // A file that holds glob( walks folders, so both are guards. The second hangs in its first run,
+        // so it is still at work when the first is confirmed, and it fails when it starts again.
+        $this->branch('a', [
+            'tests/Unit/GuardOneTest.php' => "<?php // FAILS glob('*')\n",
+            'tests/Unit/GuardTwoTest.php' => "<?php // HANGS 1 FAILS glob('*')\n",
+            'tests/Unit/GuardThreeTest.php' => "<?php // HANGS 1 FAILS glob('*')\n",
+        ]);
+        \GateFile::write($this->state('red.json'), ['Tests\Unit\GuardThreeTest::testIt' => ['since' => 'then', 'times' => 1]]);
+
+        $result = $this->land('a', '--no-verify');
+
+        self::assertSame(1, $result['exit'], $result['out']);
+        self::assertStringContainsString("1 failure the target branch does not have:\n\nTests\Unit\GuardOneTest::testIt\nit fails", $result['out']);
+        self::assertStringContainsString("These also failed in the first phase, which ran to its end, and did not run again alone:\n\n", $result['out']);
+        self::assertStringContainsString("Tests\Unit\GuardTwoTest::testIt\ndevelop is not known to fail it.\nit fails", $result['out']);
+        self::assertStringContainsString("Tests\Unit\GuardThreeTest::testIt\ndevelop is known to fail it.\nit fails", $result['out']);
+        self::assertFileDoesNotExist($this->root . '/runs-ThreeTest.php');
         self::assertSame(['rejected'], array_column(\GateFile::tail($this->state('history.jsonl'), 5), 'result'));
     }
 

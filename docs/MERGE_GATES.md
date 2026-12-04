@@ -119,8 +119,8 @@ The summary of a landing, `status`, and the `outcome.json` of a run give how man
 landing kept busy, and how many the whole machine did over the same seconds. They are near each other
 when nothing else works.
 
-A branch that moved while it waited exits 3, and so does one that another landing already brought
-to the trunk.
+A branch that moved while it waited exits 3, unless it was submitted again, and so does one that
+another landing already brought to the trunk.
 
 A landing and everything it starts run below normal CPU priority, so the desktop stays responsive.
 The check of a session runs idle, so it takes only the cores a landing leaves free, and so does
@@ -380,13 +380,24 @@ report while they run, and asks a failure as soon as it sees one.
    on the trunk when it fails there too. A problem of PHPStan, ESLint, or Stylelint is the same each
    time. It decides at once when the entry for the trunk's commit tells, and nothing is ended for it.
    Else it comes to this step at once.
-3. When it fails alone and the trunk passes it, the landing is rejected. The message names the one
-   failure, what had not run to its end, and what else failed and did not run again.
+3. When it fails alone and the trunk passes it, the landing is rejected once its first phase is done,
+   as the next paragraphs describe. The message names the failure, every other failure of the first
+   phase, what had not run to its end, and what else failed and did not run again.
 4. A test that passes alone there also rejects the branch when the branch adds or edits its file and no
    other branch is on record in `flaky.jsonl` with it. It has then failed three times beside the rest, so
    it collides with other work, and it comes with the branch.
 5. Else the processes that were ended start again. A failure that passed alone is recorded as one
    that passed alone, and one the trunk has too as the trunk's.
+
+The first phase is what "What starts first" puts first: the tools, the list of tests, the guards, the
+new and changed classes, and those of the repository-wide list. It takes about a minute. When a
+failure is confirmed as the branch's while a part of the first phase still waits or runs, the
+processes that were ended start again, no other failure is run again, and the landing ends when the
+first phase is done. The rest is ended then, as before. The message names each other failure of the
+first phase with its output, under "These also failed in the first phase", and says whether the trunk
+is on record to fail it, as step 4 of "Failures" records. None of them ran again alone, so whose each one is stays
+unknown, but a branch with two broken guards learns of both in one landing. A session's check does
+not wait for its first phase, because `--keep-going` lists every failure.
 
 A run is ended like this three times at most, and then goes on to its end. A failure that the trunk is
 on record for ends nothing. Neither does one that met a limit, one that no
@@ -423,6 +434,22 @@ itself, so no other landing starts meanwhile.
 On Windows a landing puts itself and everything it starts in a job object on its turn, so a
 landing that is killed leaves no process behind. The job needs the FFI extension. Without it, and
 off Windows, a crash can leave what the landing started.
+
+### Submitting a branch again
+
+A branch that waits in the line keeps its place when `land` runs again for it, such as after a
+schema step is renumbered. The second command refuses a conflict and a page left unreviewed as any
+landing does, and then gives the waiting place its new tip, message, and options, says `the place of
+<branch> in the line now lands <tip>`, and exits 0. The command that took the place lands the new tip
+on its turn and says how it went, because it reads the request from the place's file in
+`<git dir>/gate/queue/` when its turn comes, and a newer gate that takes the landing over reads the
+same file. Both write and read under the queue's `order.lock`, so the landing gets one request or the
+other whole.
+
+Once the turn of a place has come, it is marked as taken, and its landing keeps the tip it read. A
+command for that branch then takes a new place at the end of the line. A branch that moved and was not
+submitted again is refused at its turn, so the gate never lands a tip that nobody submitted. A place
+written by an earlier gate holds the same keys, and one without a trunk lands on `develop`.
 
 ## The move of the trunk
 

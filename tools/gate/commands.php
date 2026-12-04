@@ -94,6 +94,10 @@ final class GateCommands
     /**
      * Queues a request and lands it on its turn.
      *
+     * A branch that already waits in the line keeps its place: its details take the new request,
+     * and the command that took the place lands it. That command reads the request again on its
+     * turn, so it lands the tip submitted last.
+     *
      * @param array{branch: string, tip: string, message: string, no_verify: bool, docs_reviewed: list<string>, fewer_tests: int|null} $request
      */
     public static function inTurn(GateRepository $repository, array $request, string $lane = GateQueue::ORDINARY): int
@@ -106,7 +110,13 @@ final class GateCommands
         foreach (GateQueue::schemaClaims($repository->common, $request['branch'], $request['tip'], $head, GateQueue::live($folder)) as $line) {
             echo $line, "\n";
         }
-        $ticket = GateQueue::join($folder, ['branch' => $request['branch'], 'tip' => $request['tip'], 'request' => $request, 'into' => $repository->target], $lane);
+        $details = ['branch' => $request['branch'], 'tip' => $request['tip'], 'request' => $request, 'into' => $repository->target];
+        if (GateQueue::renew($folder, $details, $lane) !== null) {
+            echo 'gate: the place of ', $request['branch'], ' in the line now lands ', substr($request['tip'], 0, 9), ". The command that took the place lands it and says how it went.\n";
+
+            return 0;
+        }
+        $ticket = GateQueue::join($folder, $details, $lane);
         try {
             $ahead = [];
             foreach (GateQueue::live($folder) as $waiting) {
@@ -122,8 +132,12 @@ final class GateCommands
             if ($ahead !== []) {
                 echo 'gate: its turn came after ', gate_seconds(microtime(true) - $waited), ".\n";
             }
+            $taken = self::requestOf($ticket->take()) ?? $request;
+            if ($taken['tip'] !== $request['tip']) {
+                echo 'gate: ', $request['branch'], ' was submitted again while it waited, so this place lands ', substr($taken['tip'], 0, 9), ".\n";
+            }
 
-            return self::onTurn($repository, $request, $ticket);
+            return self::onTurn($repository, $taken, $ticket);
         } finally {
             $ticket->leave();
         }
@@ -188,8 +202,7 @@ final class GateCommands
     {
         $folder = $repository->state('queue');
         $place = preg_match('/^\d-\d+-\d+$/', $id) === 1 ? GateFile::read($folder . '/' . $id . '.json') : [];
-        $request = $place['request'] ?? null;
-        if (!is_array($request) || !isset($request['branch'], $request['tip'], $request['message'], $request['no_verify'], $request['docs_reviewed'])) {
+        if (self::requestOf($place) === null) {
             throw new GateRefusal('there is no landing ' . $id . ' in the line.');
         }
         // A place in the line from a gate without `--into` names no trunk, and moved the one it knew.
@@ -199,17 +212,38 @@ final class GateCommands
         }
         $ticket = GateQueue::inPlaceOf($folder, $id);
         try {
-            return self::onTurn($repository, [
-                'branch' => (string) $request['branch'],
-                'tip' => (string) $request['tip'],
-                'message' => (string) $request['message'],
-                'no_verify' => $request['no_verify'] === true,
-                'docs_reviewed' => array_map(strval(...), array_values((array) $request['docs_reviewed'])),
-                'fewer_tests' => is_int($request['fewer_tests'] ?? null) ? $request['fewer_tests'] : null,
-            ], $ticket);
+            // The process that holds the place took the request before it handed the turn on, so it is final.
+            $request = self::requestOf($ticket->take()) ?? throw new GateRefusal('there is no landing ' . $id . ' in the line.');
+
+            return self::onTurn($repository, $request, $ticket);
         } finally {
             $ticket->leave();
         }
+    }
+
+    /**
+     * The request a place in the line holds, as `inTurn()` wrote it, or null when it holds none.
+     *
+     * A place written by an earlier gate holds the same keys, and one without `fewer_tests` lands with none.
+     *
+     * @param array<array-key,mixed> $place
+     * @return array{branch: string, tip: string, message: string, no_verify: bool, docs_reviewed: list<string>, fewer_tests: int|null}|null
+     */
+    private static function requestOf(array $place): ?array
+    {
+        $request = $place['request'] ?? null;
+        if (!is_array($request) || !isset($request['branch'], $request['tip'], $request['message'], $request['no_verify'], $request['docs_reviewed'])) {
+            return null;
+        }
+
+        return [
+            'branch' => (string) $request['branch'],
+            'tip' => (string) $request['tip'],
+            'message' => (string) $request['message'],
+            'no_verify' => $request['no_verify'] === true,
+            'docs_reviewed' => array_map(strval(...), array_values((array) $request['docs_reviewed'])),
+            'fewer_tests' => is_int($request['fewer_tests'] ?? null) ? $request['fewer_tests'] : null,
+        ];
     }
 
     /**
