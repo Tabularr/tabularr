@@ -188,6 +188,12 @@ final class RunAppPowerShellSharedPortTest extends TestCase
             'The exit that follows is logged as the stop it was.',
         );
         self::assertStringContainsString('$StartupIssueWaitingLine', $sharing, 'The reason says that the Server starts by itself.');
+        // The window showed "Tabularr does not share its port, so it stopped." beside the line that
+        // says Tabularr Server is waiting, on guest 821 on 2026-12-03, so the reason says only that it
+        // waits for the port.
+        self::assertSame(1, preg_match('/Write-StartupIssue \$DataDir "(Another program is using port [^"]*)"/', $sharing, $issue));
+        self::assertStringNotContainsString('stopped', $issue[1], 'A reason that ends with the waiting line says only that Tabularr waits for the port.');
+        self::assertStringContainsString('Tabularr does not share its port. Close that program.$([Environment]::NewLine)$StartupIssueWaitingLine', $issue[1]);
         self::assertMatchesRegularExpression(
             '/if \(-not \$stoppedForSharing\) \{\n\s*\$consecutiveFailedStarts\+\+\n/',
             $source,
