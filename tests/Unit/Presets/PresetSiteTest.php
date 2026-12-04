@@ -11,6 +11,7 @@ use PresetSite\Http\WebRequest;
 use PresetSite\PresetApp;
 use PresetSite\View\GalleryView;
 use PresetSite\View\Pages;
+use Site\Http\Request;
 use Site\Http\Response;
 use Site\View\SiteUrls;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -82,7 +83,7 @@ final class PresetSiteTest extends TestCase
     {
         $body = $this->get('/p/aaaaaaaa/hdr-colors')->body;
 
-        foreach (['<h1>HDR Colors</h1>', 'Tabularr 0.1.0-beta, invented library', "<h3>Made with</h3>\n            <p>Tabularr 0.1.0-beta</p>", 'Copy for import', 'Download file', 'Copy link', 'AGPL-3.0-or-later', 'Edit style presets…', 'ui-button">Review…</span>', 'ui-button">Save</span>', 'data-src="/preview/aaaaaaaa/table"', 'data-src="/preview/aaaaaaaa/marks"'] as $text) {
+        foreach (['<h1>HDR Colors</h1>', 'Tabularr 0.1.0-beta, invented library', "<h3>Made with</h3>\n            <p>Tabularr 0.1.0-beta</p>", 'Copy for import', 'Download file', 'Copy link', 'AGPL-3.0-or-later', 'Edit style presets…', 'ui-button">Review…</span>', 'ui-button">Save</span>', 'data-src="/preview/aaaaaaaa/0123abcdef/table"', 'data-src="/preview/aaaaaaaa/0123abcdef/marks"'] as $text) {
             self::assertStringContainsString($text, $body);
         }
         self::assertStringContainsString('<title>HDR Colors · Presets · Tabularr</title>', $body);
@@ -183,6 +184,37 @@ final class PresetSiteTest extends TestCase
         self::assertStringContainsString("frame-ancestors 'none'", $this->get('/')->headers['Content-Security-Policy']);
     }
 
+    /**
+     * A drawing's address carries the fingerprint of what it draws, so a browser keeps it for a year and asks
+     * again only when the build draws it anew. An address with another fingerprint or none is asked again
+     * each time, and a browser that holds the drawing it answers is told so without the drawing.
+     */
+    public function testADrawingWithItsFingerprintIsKeptForAYear(): void
+    {
+        $kept = $this->get('/preview/aaaaaaaa/0123abcdef/table', ['theme' => 'light']);
+        self::assertSame(200, $kept->status);
+        self::assertSame('<html data-theme="light">drawing</html>', $kept->body);
+        self::assertSame('public, max-age=31536000, immutable', $kept->headers['Cache-Control'] ?? '');
+        self::assertStringStartsWith("default-src 'none'", $kept->headers['Content-Security-Policy']);
+        $tag = $kept->headers['ETag'] ?? '';
+        self::assertMatchesRegularExpression('~^"[0-9a-f]{16}"$~D', $tag);
+        self::assertNotSame($tag, $this->get('/preview/aaaaaaaa/0123abcdef/table')->headers['ETag'] ?? '', 'Each theme is a drawing of its own.');
+
+        foreach (['/preview/aaaaaaaa/table', '/preview/aaaaaaaa/fedcba9876/table'] as $path) {
+            $asked = $this->get($path, ['theme' => 'light']);
+            self::assertSame([200, 'no-cache', $tag], [$asked->status, $asked->headers['Cache-Control'] ?? '', $asked->headers['ETag'] ?? ''], $path);
+        }
+
+        $same = $this->app->handle(new WebRequest(new Request('GET', '/preview/aaaaaaaa/table', ['theme' => 'light']), headers: ['if-none-match' => $tag]));
+        self::assertSame([304, ''], [$same->status, $same->body]);
+        self::assertSame($tag, $same->headers['ETag'] ?? '');
+        $other = $this->app->handle(new WebRequest(new Request('GET', '/preview/aaaaaaaa/table', ['theme' => 'dark']), headers: ['if-none-match' => $tag]));
+        self::assertSame(200, $other->status);
+        foreach (['/preview/aaaaaaaa/0123abcde/table', '/preview/aaaaaaaa/0123ABCDEF/table', '/preview/ffffffff/0123abcdef/table'] as $path) {
+            self::assertSame(404, $this->get($path)->status, $path);
+        }
+    }
+
     public function testEveryFrameIsSandboxedAndNoPageHasInlineScriptOrStyle(): void
     {
         foreach (['/', '/p/aaaaaaaa/hdr-colors', '/p/bbbbbbbb/4k', '/nothing'] as $path) {
@@ -220,7 +252,7 @@ final class PresetSiteTest extends TestCase
     {
         $presets = [
             ['id' => 'bbbbbbbb', 'slug' => '4k', 'kind' => 'filter', 'name' => '4K', 'category' => 'Video', 'description' => 'Finds 4K.', 'file' => 'filter-preset-4k.json', 'json' => '{}', 'made_with' => 'Tabularr 0.1.0-beta', 'search' => "4k\nfinds 4k.", 'matches' => 3, 'marks' => 0, 'rules' => [['field' => 'Video · Width', 'operator' => '≥', 'values' => '3840', 'join' => 'OR'], ['field' => 'Video · Height', 'operator' => 'is empty', 'values' => '', 'join' => '']], 'columns' => [], 'empty' => ['Height']],
-            ['id' => 'aaaaaaaa', 'slug' => 'hdr-colors', 'kind' => 'style', 'name' => 'HDR Colors', 'category' => 'Video', 'description' => 'Colors HDR.', 'file' => 'style-preset-hdr-colors.json', 'json' => '{"name": "<HDR>"}', 'made_with' => 'Tabularr 0.1.0-beta', 'search' => "hdr colors\ncolors hdr.\ndolby vision", 'matches' => null, 'marks' => 120, 'rules' => [], 'columns' => [], 'empty' => []],
+            ['id' => 'aaaaaaaa', 'slug' => 'hdr-colors', 'kind' => 'style', 'name' => 'HDR Colors', 'category' => 'Video', 'description' => 'Colors HDR.', 'file' => 'style-preset-hdr-colors.json', 'json' => '{"name": "<HDR>"}', 'made_with' => 'Tabularr 0.1.0-beta', 'search' => "hdr colors\ncolors hdr.\ndolby vision", 'matches' => null, 'marks' => 120, 'rules' => [], 'columns' => [], 'empty' => [], 'print' => '0123abcdef'],
         ];
         for ($i = 0; $i < 28; $i++) {
             $presets[] = ['id' => sprintf('%08x', $i), 'slug' => "filter-{$i}", 'kind' => 'filter', 'name' => "Filter {$i}", 'category' => 'Audio', 'description' => 'Finds files.', 'file' => "filter-preset-filter-{$i}.json", 'json' => '{}', 'made_with' => 'Tabularr 0.1.0-beta', 'search' => "filter {$i}", 'matches' => 1, 'marks' => 0, 'rules' => [], 'columns' => [], 'empty' => []];

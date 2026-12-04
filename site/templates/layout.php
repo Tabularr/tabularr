@@ -37,6 +37,9 @@ use Site\View\SiteUrls;
 <?php endif; ?>
 <?php endif; ?>
 <link rel="preload" href="/assets/fonts/IBMPlexSansVar-Roman-Latin1.woff2" as="font" type="font/woff2" crossorigin>
+<?php foreach ($view->preloads as $preload): ?>
+<link rel="preload" href="<?= Html::e($preload) ?>" as="style">
+<?php endforeach; ?>
 <link rel="icon" href="<?= Html::e(Logo::FAVICON_PNG) ?>" sizes="32x32" type="image/png">
 <link rel="icon" href="<?= Html::e(Logo::FAVICON) ?>" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/site.css">

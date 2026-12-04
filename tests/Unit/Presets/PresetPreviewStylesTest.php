@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Presets;
 
+use App\Core\Utils\StoredColor;
+use Dom\HTMLDocument;
 use PHPUnit\Framework\TestCase;
+use PresetSite\Catalog\Catalog;
 use PresetSite\Preview\CatalogBuilder;
 use PresetSite\Preview\CatalogBuilderFactory;
 use PresetSite\Preview\PreviewAssets;
@@ -15,6 +18,7 @@ use PresetSite\Preview\StrictLogger;
  * drawing loads, and the stylesheets keep the app's own layers.
  *
  * @phpstan-import-type CatalogArray from \PresetSite\Catalog\Catalog
+ * @phpstan-import-type PresetArray from \PresetSite\Catalog\Preset
  */
 final class PresetPreviewStylesTest extends TestCase
 {
@@ -33,9 +37,157 @@ final class PresetPreviewStylesTest extends TestCase
     /** @var array{data: CatalogArray, drawings: array<string, string>} */
     private static array $built;
 
+    /** @var list<PresetArray> The presets as drawn, before the tree's folder took the mark's place. */
+    private static array $marked;
+
     public static function setUpBeforeClass(): void
     {
-        self::$built = CatalogBuilderFactory::create(self::ROOT . '/presets', self::ROOT, new StrictLogger(), 1_800_000_000)->build('1.2.3', '/preview-assets/x', []);
+        $drawn       = CatalogBuilderFactory::create(self::ROOT . '/presets', self::ROOT, new StrictLogger(), 1_800_000_000)->build('1.2.3', Catalog::ASSETS_MARK, []);
+        self::$marked = $drawn['data']['presets'];
+        self::$built  = CatalogBuilder::placed($drawn, '/preview-assets/x');
+    }
+
+    /**
+     * Each preset's fingerprint is of its drawings as the tree holds them, so a drawing drawn anew or a
+     * folder of the previews' files of another name gives it another address.
+     */
+    public function testEveryPresetHasTheFingerprintOfItsDrawings(): void
+    {
+        foreach (self::$built['data']['presets'] as $position => $preset) {
+            self::assertMatchesRegularExpression('~^[0-9a-f]{10}$~D', $preset['print'] ?? '', $preset['name']);
+            self::assertNotSame(self::$marked[$position]['print'] ?? '', $preset['print'] ?? '', $preset['name']);
+        }
+        self::assertSame('/preview-assets/x', self::$built['data']['assets']);
+        foreach (self::$built['drawings'] as $name => $html) {
+            self::assertStringNotContainsString(Catalog::ASSETS_MARK, $html, $name);
+        }
+    }
+
+    /**
+     * The previews' stylesheet holds every rule that matches an element of a drawing, in its own layer,
+     * and every custom property such a rule or a drawing's own style reads. The browser's own selector
+     * engine, through `Dom\HTMLDocument`, decides what matches, and a rule's state, such as `:hover` or
+     * `::before`, counts as matching.
+     */
+    public function testTheStylesheetKeepsEveryRuleADrawingUses(): void
+    {
+        $assets  = new PreviewAssets(self::ROOT, self::ROOT . '/presets');
+        $full    = self::rules($assets->files()['preview.css']);
+        $trimmed = $assets->files(PreviewAssets::rulesFor(self::$built['drawings'], []))['preview.css'];
+        $kept    = array_fill_keys(self::rules($trimmed), true);
+        // Drawings of one shape use the same rules, so one of each shape is enough.
+        $documents = [];
+        foreach (self::$built['drawings'] as $name => $html) {
+            $document = HTMLDocument::createFromString(str_replace(Catalog::THEME_MARK, 'data-theme="light"', $html), LIBXML_NOERROR);
+            $shape    = [];
+            foreach ($document->getElementsByTagName('*') as $element) {
+                $shape[$element->tagName . '.' . $element->getAttribute('class') . '[' . implode(',', array_map(static fn($a): string => $a->name, iterator_to_array($element->attributes))) . ']'] = true;
+            }
+            ksort($shape);
+            $documents[md5(implode("\n", array_keys($shape)))] ??= $document;
+        }
+        self::assertGreaterThan(10, count($documents));
+
+        $missing = [];
+        foreach ($full as $rule) {
+            [$layer, $selector] = explode("\t", $rule, 2);
+            $selector = (string) preg_replace('~::?(?:before|after|placeholder|marker|selection|hover|focus-visible|focus-within|focus|active|visited|link|first-letter|first-line|-webkit-[\w-]+|-moz-[\w-]+)\b~', '', strtok($selector, '{') ?: '');
+            // A rule of custom properties alone is held by what reads them, below.
+            if (trim($selector) === '' || str_contains($selector, '@') || str_ends_with($rule, '{}')) {
+                continue;
+            }
+            foreach ($documents as $document) {
+                try {
+                    $matches = $document->querySelector($selector) !== null;
+                } catch (\Throwable) {
+                    // A state taken out of :not() or :is() leaves a selector the engine refuses.
+                    continue 2;
+                }
+                if ($matches) {
+                    isset($kept[$rule]) || $missing[] = $rule;
+                    break;
+                }
+            }
+        }
+        self::assertSame([], array_slice($missing, 0, 10), count($missing) . ' rules a drawing uses are missing.');
+        self::assertLessThan(0.45 * strlen($assets->files()['preview.css']), strlen($trimmed), 'The stylesheet still holds much that no drawing uses.');
+
+        preg_match_all('~var\(\s*(--[\w-]+)~', $trimmed . implode('', self::$built['drawings']) . $assets->files()['frame.css'], $read);
+        // The themes and tokens give every element their properties. A property another rule gives is held with that rule above.
+        preg_match_all('~(?:^|[}\s])(?::root|:host|html|\[data-theme)[^{,]*\{([^}]*)\}~', $assets->files()['preview.css'], $themes);
+        preg_match_all('~(--[\w-]+)\s*:~', implode(';', $themes[1]), $definedInFull);
+        preg_match_all('~(--[\w-]+)\s*:~', $trimmed, $defined);
+        self::assertSame([], array_values(array_diff(array_intersect(array_unique($read[1]), $definedInFull[1]), $defined[1])), 'A property that is read lost its value.');
+    }
+
+    /** A submitted preset can name any icon and any color of Tabularr's, which no drawing of the build may show. */
+    public function testTheStylesheetKeepsEveryIconAndColorAPresetCanName(): void
+    {
+        $assets  = new PreviewAssets(self::ROOT, self::ROOT . '/presets');
+        $trimmed = $assets->files(PreviewAssets::rulesFor([], ['fa-dragon', 'fa-hippo']))['preview.css'];
+
+        self::assertStringContainsString('.fa-dragon:before', $trimmed);
+        self::assertStringContainsString('.fa-hippo:before', $trimmed);
+        self::assertStringNotContainsString('.fa-otter:before', $trimmed);
+        foreach (StoredColor::PALETTE as $color) {
+            self::assertMatchesRegularExpression('~--' . $color . '-fill\s*:~', $trimmed, $color);
+        }
+        self::assertMatchesRegularExpression('~--warning-icon\s*:~', $trimmed);
+    }
+
+    /**
+     * Every style rule of a stylesheet, as its layer, a tab, and its text with no space around its parts.
+     *
+     * @return list<string>
+     */
+    private static function rules(string $css): array
+    {
+        $css   = (string) preg_replace('~/\*.*?\*/~s', '', $css);
+        $rules = [];
+        $layer = '';
+        $depth = 0;
+        $open  = [];
+        $start = 0;
+        $end   = strlen($css);
+        for ($at = 0; $at < $end; $at++) {
+            $char = $css[$at];
+            if ($char === '"' || $char === "'") {
+                $close = strpos($css, $char, $at + 1);
+                $at    = $close === false ? $end : $close;
+            } elseif ($char === ';' ) {
+                $start = $at + 1;
+            } elseif ($char === '{') {
+                $prelude = trim(substr($css, $start, $at - $start));
+                $open[]  = [$prelude, $at];
+                if (preg_match('~^@layer\s+(\w+)$~', $prelude, $m) === 1) {
+                    $layer = $m[1];
+                }
+                $start = $at + 1;
+            } elseif ($char === '}') {
+                [$prelude, $from] = array_pop($open) ?? ['', $at];
+                if (!str_starts_with($prelude, '@') && !str_contains(substr($css, $from + 1, $at - $from - 1), '{') && !self::insideKeyframes($open)) {
+                    $body    = implode(';', array_filter(array_map(trim(...), explode(';', substr($css, $from + 1, $at - $from - 1))), static fn(string $part): bool => $part !== '' && !str_starts_with($part, '--')));
+                    $rules[] = $layer . "\t" . preg_replace('~\s+~', ' ', $prelude) . '{' . $body . '}';
+                }
+                $start = $at + 1;
+            }
+        }
+
+        return array_values(array_unique($rules));
+    }
+
+    /**
+     * @param list<array{string, int}> $open
+     */
+    private static function insideKeyframes(array $open): bool
+    {
+        foreach ($open as [$prelude]) {
+            if (str_starts_with($prelude, '@keyframes') || str_starts_with($prelude, '@font-face')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function testEveryClassOfADrawingHasARule(): void
