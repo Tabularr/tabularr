@@ -25,11 +25,9 @@ if (PHP_SAPI !== 'cli-server') {
 $requestUri = $_SERVER['REQUEST_URI'] ?? '';
 $uri = urldecode(parse_url(is_string($requestUri) ? $requestUri : '', PHP_URL_PATH) ?: '/');
 
-// Dev-only: cover images proxy to remote Servarr/TMDB, which hang on an
-// offline box and (on the single-threaded built-in server) deadlock every
-// other request. Short-circuit them so the page stays responsive.
-$lowerUri = strtolower($uri);
-if (str_starts_with($lowerUri, '/mediacover/') || str_starts_with($lowerUri, '/.well-known/mercure')) {
+// Dev-only: the Mercure hub is not served here, and on the single-threaded built-in
+// server a request held open for it would deadlock every other request.
+if (str_starts_with(strtolower($uri), '/.well-known/mercure')) {
     http_response_code(204);
     return true;
 }

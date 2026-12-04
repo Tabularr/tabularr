@@ -673,8 +673,24 @@ import {setValueTitle} from "app/value-title";
         }
         const logEl = popup.querySelector(".tcp-log-value");
         if (logEl) {
-            logEl.textContent = String(card.log || "—");
+            logEl.innerHTML = logWordsHtml(String(card.log || "—"));
         }
+    }
+
+    /**
+     * The log line with each word in a box of its own. The line is a sentence, so it wraps only
+     * between words, and a word wider than the popover, such as a long file name, ends in an
+     * ellipsis rather than breaking in the middle.
+     *
+     * @param {string} text
+     * @returns {string}
+     */
+    function logWordsHtml(text) {
+        return text.split(/(\s+)/).filter(function (part) {
+            return part !== "";
+        }).map(function (part) {
+            return /^\s+$/.test(part) ? " " : '<span class="tcp-log-word">' + escapeHtml(part) + "</span>";
+        }).join("");
     }
 
     /** @param {TaskCard} card */
@@ -707,7 +723,7 @@ import {setValueTitle} from "app/value-title";
             + "</div>"
             + '<div class="tcp-field">'
             + '<div class="tcp-field-label">Log</div>'
-            + '<div class="tcp-field-value tcp-log-value">' + escapeHtml(String(card.log || "—")) + "</div>"
+            + '<div class="tcp-field-value tcp-log-value">' + logWordsHtml(String(card.log || "—")) + "</div>"
             + "</div>"
             + "</div>"
             + '<div class="tcp-actions">'

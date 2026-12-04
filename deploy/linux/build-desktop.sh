@@ -56,10 +56,17 @@ command -v podman >/dev/null || die "podman not found (apt-get install podman)"
 [ "$(id -u)" -eq 0 ] || die "run this as root, for rootful Podman"
 [ -f "$APP_ROOT/desktop/Cargo.lock" ] || die "no desktop/Cargo.lock under $APP_ROOT"
 
+# The compiler is the one desktop/rust-toolchain.toml pins, which the Windows and macOS builds
+# read too. The image installs it, and the build names it in RUSTUP_TOOLCHAIN, which rustup puts
+# ahead of the file, so the targets the file lists for the other systems are never downloaded here.
+RUST_TOOLCHAIN="$(sed -n 's/^channel *= *"\([0-9][0-9.]*\)"$/\1/p' "$APP_ROOT/desktop/rust-toolchain.toml" 2>/dev/null || true)"
+[ -n "$RUST_TOOLCHAIN" ] || die "desktop/rust-toolchain.toml names no channel of the form 1.2.3"
+
 # Host networking, because WSL's resolver address is not reachable from Podman's own network
 # namespace, and apt and crates.io then fail to resolve anything.
-log "building the image $IMAGE"
-podman build --quiet --network host --tag "$IMAGE" --file "$LINUX_DIR/desktop-build.Containerfile" "$LINUX_DIR" >/dev/null \
+log "building the image $IMAGE with Rust $RUST_TOOLCHAIN"
+podman build --quiet --network host --build-arg RUST_TOOLCHAIN="$RUST_TOOLCHAIN" --tag "$IMAGE" \
+    --file "$LINUX_DIR/desktop-build.Containerfile" "$LINUX_DIR" >/dev/null \
     || die "the build image did not build"
 
 mkdir -p "$OUTPUT_DIR"
@@ -71,7 +78,8 @@ mkdir -p "$OUTPUT_DIR"
 # A warning in Tabularr's own crate stops the build. Code that only Windows calls warns only
 # here, so this is where an unmarked one is caught. `cargo rustc` hands `-D warnings` to the
 # crate itself and not to its dependencies, whose lints Cargo caps. The refusal is safe because
-# the image pins the compiler, so a new Rust release cannot add a warning between two builds.
+# desktop/rust-toolchain.toml pins the compiler, so a new Rust release cannot add a warning between
+# two builds.
 log "compiling desktop/ in $IMAGE"
 podman run --rm --network host \
     --volume "$APP_ROOT/desktop:/src:ro" \
@@ -79,6 +87,7 @@ podman run --rm --network host \
     --volume tabularr-desktop-registry:/usr/local/cargo/registry \
     --volume tabularr-desktop-target:/build/target \
     --env BINARY_NAME="$BINARY_NAME" \
+    --env RUSTUP_TOOLCHAIN="$RUST_TOOLCHAIN" \
     "$IMAGE" bash -euo pipefail -c '
         mkdir -p /build/desktop
         ( cd /src && tar -cf - --exclude=./target . ) | ( cd /build/desktop && tar -xf - )

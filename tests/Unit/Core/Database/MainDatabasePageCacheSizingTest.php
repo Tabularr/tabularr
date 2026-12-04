@@ -98,6 +98,7 @@ final class MainDatabasePageCacheSizingTest extends TestCase
             $swap = SqliteFileSwap::swapIntoPlace($staging, $this->dbPath);
         }
         self::assertTrue($swap->isSuccess(), $swap->getMessage());
+        SqliteFileSwap::releaseStaging($staging);
         self::assertTrue($epoch->bump()->isSuccess());
 
         self::assertTrue($library->reopenIfReplaced());

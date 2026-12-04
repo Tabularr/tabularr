@@ -7,6 +7,7 @@ namespace App\Web\Services;
 use App\Web\Presenters\NewSubtitleAlert;
 use App\Web\Presenters\NewSubtitleRowText;
 use App\Web\Presenters\NewSubtitlesView;
+use App\Web\Services\SubtitleManager\SubtitleAction;
 use App\Web\Services\SubtitleManager\SubtitleTree;
 use App\Web\Templating\ViewRenderer;
 
@@ -53,6 +54,10 @@ readonly class NewSubtitleStrip
      * whole sentence of why the row waits again, and both are empty for a row that does not
      * wait, whose `state` says that it is checked or ignored.
      *
+     * `steps` is every step of Edit Subtitles that fixes one of the row's alerts, the alert of
+     * why it waits again with them, by {@see SubtitleAction}'s value, which the dialog marks in
+     * its bar, and is empty for a row that does not wait.
+     *
      * `syncSpeed` and `syncOffset` are the Basic Sync change the row's timing comparison found,
      * which the strip's Basic Sync button opens Basic Sync with, and are empty and null when the
      * comparison found none.
@@ -71,7 +76,7 @@ readonly class NewSubtitleStrip
      * @param bool $readMissing Whether to read the facts of a subtitle nothing has read yet.
      * @param list<int> $walk The rows of the dialog's walk, or none when Review did not open it.
      * @param int $missing How many subtitles of the selection Review was pressed on the dialog could not show.
-     * @return array{newSubtitleId: int, alerts: list<NewSubtitleAlert>, reason: string, state: string, waiting: bool, stillInSync: bool, done: string, syncSpeed: string, syncOffset: int|null, manager: string, offersReject: bool, offersResync: bool, request: string, refusal: string, walk: list<int>, left: int, total: int, missing: int}|null
+     * @return array{newSubtitleId: int, alerts: list<NewSubtitleAlert>, steps: list<string>, reason: string, state: string, waiting: bool, stillInSync: bool, done: string, syncSpeed: string, syncOffset: int|null, manager: string, offersReject: bool, offersResync: bool, request: string, refusal: string, walk: list<int>, left: int, total: int, missing: int}|null
      */
     public function fields(int $newSubtitleId, string $done = '', bool $readMissing = false, array $walk = [], int $missing = 0): ?array
     {
@@ -91,6 +96,7 @@ readonly class NewSubtitleStrip
         return [
             'newSubtitleId' => $newSubtitleId,
             'alerts' => $waiting ? $row->alerts->asking() : [],
+            'steps' => $waiting ? array_map(static fn(SubtitleAction $step): string => $step->value, $row->alerts->steps()) : [],
             'reason' => $waiting ? $row->alerts->reason : '',
             'state' => match ($row->status) {
                 NewSubtitlesView::Checked => 'This subtitle is marked as checked on the New Subtitles page.',

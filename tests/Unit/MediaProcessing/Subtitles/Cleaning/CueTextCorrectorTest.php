@@ -95,6 +95,55 @@ final class CueTextCorrectorTest extends TestCase
         ];
     }
 
+    /**
+     * The number and the timing of another cue, left inside a cue's text when that cue's block
+     * was malformed, are removed, and the text on each side of them stays.
+     */
+    #[DataProvider('malformedTimingLineProvider')]
+    public function testAMalformedTimingLineInsideACueIsRemoved(string $text, string $expected): void
+    {
+        $corrected = $this->corrector->correctText($text, 40, [CueTextCorrection::MalformedTimingLines]);
+
+        self::assertSame($expected, $corrected['text']);
+        self::assertSame([CueTextCorrection::MalformedTimingLines], $corrected['applied']);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function malformedTimingLineProvider(): array
+    {
+        return [
+            'a number, a broken time, and a time inside a line' => ['We waited by the river ? 412 00:31: 00:31:07,250 ?And then the boat came back ?', 'We waited by the river ? ?And then the boat came back ?'],
+            'a whole timing line on rows of its own' => ["Where did you go?\n57\n00:04:01,200 --> 00:04:03,900\nI was right here.", "Where did you go?\nI was right here."],
+            'a whole timing line inside a line' => ['Wait 57 00:04:01,200 --> 00:04:03,900 for me', 'Wait for me'],
+            'a timing line that ends the cue' => ['Hold on 88 00:10:11,000', 'Hold on'],
+            'a timing line that starts the cue' => ['88 00:10:11.000 --> 00:10: Hold on', 'Hold on'],
+            'a time without its cue number' => ['Hold 00:10:11,000 --> 00:10:13,500 on', 'Hold on'],
+        ];
+    }
+
+    /** A cue that only mentions a time or a number keeps its text, because no timing line holds it. */
+    #[DataProvider('timeOrNumberProvider')]
+    public function testACueThatOnlyMentionsATimeOrANumberIsKept(string $text): void
+    {
+        self::assertSame(['text' => $text, 'applied' => []], $this->corrector->correctText($text, 40, CueTextCorrection::cases()));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function timeOrNumberProvider(): array
+    {
+        return [
+            'a time of day' => ['Meet me at 10:30'],
+            'a room number' => ['Room 299'],
+            'a room and a time' => ['Room 299 at 10:30.'],
+            'a time with seconds' => ['The train leaves at 12:00:00 sharp.'],
+            'a race time' => ['He ran it in 1:02:03 flat.'],
+            'a score and a count' => ['It was 2:1 after 90 minutes.'],
+            'a version number' => ['Version 1.2.3, released in 2011.'],
+            'a WebVTT karaoke time tag' => ['Karaoke <00:00:05.500>word'],
+            'a karaoke time tag after a number' => ['Count 3 <00:00:05.500>three'],
+        ];
+    }
+
     public function testTheStrayNumberWindowFloorsAtZero(): void
     {
         self::assertSame('Hello', $this->corrector->correctText("Hello\n0", 1, [CueTextCorrection::StrayCueNumbers])['text']);

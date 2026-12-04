@@ -193,10 +193,24 @@ if ($actionNote !== '') {
                             <?php endif; ?>
                         </div>
                         <?php if ($issue->hasAction() && $held === null): ?>
-                            <a class="status-health-action" href="<?= ViewEscape::escape($issue->actionUrl) ?>">
-                                <?= ViewEscape::escape($issue->actionLabel) ?> <i
-                                        class="<?= Icon::Forward->classes() ?>" aria-hidden="true"></i>
-                            </a>
+                            <?php
+                            // An action on another site, such as a release's notes, opens in a new
+                            // tab with the icon and the title that say so, because it leaves Tabularr.
+                            $actionHost = $issue->externalHost();
+                            ?>
+                            <?php if ($actionHost !== ''): ?>
+                                <a class="status-health-action" href="<?= ViewEscape::escape($issue->actionUrl) ?>"
+                                   target="_blank" rel="noopener noreferrer"
+                                   data-tooltip="<?= ViewEscape::escape('Opens ' . $actionHost . ' in a new tab') ?>">
+                                    <?= ViewEscape::escape($issue->actionLabel) ?> <i
+                                            class="<?= Icon::OpenOnSite->classes() ?>" aria-hidden="true"></i>
+                                </a>
+                            <?php else: ?>
+                                <a class="status-health-action" href="<?= ViewEscape::escape($issue->actionUrl) ?>">
+                                    <?= ViewEscape::escape($issue->actionLabel) ?> <i
+                                            class="<?= Icon::Forward->classes() ?>" aria-hidden="true"></i>
+                                </a>
+                            <?php endif; ?>
                         <?php endif; ?>
                         <?php if ($held?->removal !== null): ?>
                             <span class="status-health-action held-libraries-answers">

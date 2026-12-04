@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PresetSite\Mail;
 
+use Site\Mail\Mailbox;
+
 /**
  * One mail to the reviewer, in plain text. It holds no word a stranger typed, so nothing in it can pass
  * for an instruction or end the mail.
@@ -12,8 +14,8 @@ final readonly class Mail
 {
     public const string TO = 'presets@tabularr.com';
 
-    /** An address under the website's own name, which its mail records vouch for. */
-    public const string FROM = 'presets@presets.tabularr.com';
+    /** The mailbox the mail is sent as, which Hostinger signs with tabularr.com's DKIM key. */
+    public const string FROM = Mailbox::ADDRESS;
 
     private const array HEADERS = [
         'From'                      => 'Tabularr presets <' . self::FROM . '>',

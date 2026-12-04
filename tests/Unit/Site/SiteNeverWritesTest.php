@@ -13,7 +13,8 @@ use PHPUnit\Framework\TestCase;
  * the one writer, and it runs on the development machine. The feedback website's ledger writes its
  * counts, and `FeedbackLedgerTest` holds what is in them. The preset website's log, in its `Host`
  * folder, and its `DrawSeal` write above the web root. `PresetHostTest` holds what is in the log, and
- * `SubmittingOverMariaDbTest` that nothing anyone sends is a file.
+ * `SubmittingOverMariaDbTest` that nothing anyone sends is a file. {@see NETWORK_WRITES} names the one write
+ * that goes to a network connection rather than a file.
  */
 final class SiteNeverWritesTest extends TestCase
 {
@@ -60,6 +61,14 @@ final class SiteNeverWritesTest extends TestCase
         'feedback/autoload.php'      => 1,
     ];
 
+    /**
+     * The writes that go to a network connection, by file, each with its reason. `Mailbox` writes the SMTP
+     * commands and the mail to its TLS connection to the mail server, which is no file.
+     */
+    private const array NETWORK_WRITES = [
+        'site/src/Mail/Mailbox.php' => ['fwrite'],
+    ];
+
     /** Functions that write to the file system, or keep state between requests. */
     private const array WRITERS = [
         'file_put_contents', 'fopen', 'fwrite', 'fputs', 'fputcsv', 'ftruncate', 'flock',
@@ -76,7 +85,11 @@ final class SiteNeverWritesTest extends TestCase
             $files = $this->phpFiles(self::ROOT . '/' . $path);
             self::assertGreaterThanOrEqual($floor, count($files), "{$path} yielded too few PHP files, so this gate is checking nothing.");
             foreach ($files as $file) {
+                $relative = str_replace('\\', '/', substr($file, strlen(self::ROOT) + 1));
                 foreach ($this->writersIn((string) file_get_contents($file)) as [$name, $line]) {
+                    if (in_array($name, self::NETWORK_WRITES[$relative] ?? [], true)) {
+                        continue;
+                    }
                     $offenders[] = sprintf('%s:%d calls %s()', substr($file, strlen(self::ROOT) + 1), $line, $name);
                 }
             }

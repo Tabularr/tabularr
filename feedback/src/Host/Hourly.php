@@ -6,9 +6,10 @@ namespace FeedbackSite\Host;
 
 use FeedbackSite\Mail\Mail;
 use FeedbackSite\Mail\MailSender;
-use FeedbackSite\Mail\PhpMailSender;
+use FeedbackSite\Mail\SmtpMailSender;
 use FeedbackSite\Store\Database;
 use FeedbackSite\Store\DatabaseFailure;
+use Site\Mail\Mailbox;
 
 /**
  * The work of every hour: one mail that says how many messages arrived, when any did.
@@ -36,7 +37,7 @@ final class Hourly
 
                 return 0;
             }
-            print self::work($database, $config, $sender ?? new PhpMailSender(), $now);
+            print self::work($database, $config, $sender ?? new SmtpMailSender(new Mailbox($config->mailPassword)), $now);
             $database->freeLock(self::LOCK);
         } catch (DatabaseFailure $failure) {
             print 'The hour\'s work stopped. ' . $failure->getMessage() . "\n";
@@ -63,8 +64,9 @@ final class Hourly
         }
         $held  = $database->number('SELECT COUNT(*) FROM messages');
         $named = Mail::count($count, 'new message');
-        if (!$sender->send(Mail::notice($count, $held, $config->inbox()))) {
-            return "The mail server did not take the notice of {$named}. The next hour tries again.\n";
+        $problem = $sender->send(Mail::notice($count, $held, $config->inbox()));
+        if ($problem !== null) {
+            return "The mail server did not take the notice of {$named}. {$problem} The next hour tries again.\n";
         }
         $database->change(
             'INSERT INTO notices (id, last_message, sent_at) VALUES (1, ?, ?) ON DUPLICATE KEY UPDATE last_message = VALUES(last_message), sent_at = VALUES(sent_at)',

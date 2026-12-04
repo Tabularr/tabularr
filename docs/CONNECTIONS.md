@@ -284,7 +284,7 @@ the class in its module's `services()`.
 | Media manager | `MediaManagerWebhookReader` | `App\MediaManager` | `MediaManagerWebhookReaders` | `TriggerHookController` and Settings, Security | No |
 | Media manager | `MediaManagerWebhookSetup` | `App\MediaManager` | `MediaManagerWebhookSetups` | `SetupTriggers`, for Setup's Automation step, which tests the app's webhook and adds it | No |
 | Media manager | `MediaManagerDeepLink` | `App\MediaManager` | `MediaManagerDeepLinks` | `MediaRowEnricher::buildMediaManagerLink()` | No |
-| Media manager | `MediaManagerArtworkSource` | `App\MediaManager` | `MediaManagerArtworkSources` | `MediaArtworkController` and `MediaCoverController`, the cover route | No |
+| Media manager | `MediaManagerArtworkSource` | `App\MediaManager` | `MediaManagerArtworkSources` | `MediaArtworkController`, the artwork route | No |
 | Media manager | `MediaManagerTitleRescan` | `App\MediaManager` | `MediaManagerTitleRescans` | `MediaManagerTitles` for [Ask Connections to Rescan](../site/content/manual/connection-tasks/ask-connections-to-rescan.md) and the rename tasks, `UnlistedFileRescans` | No |
 | Media manager | `MediaManagerTitleListing` | `App\MediaManager` | `MediaManagerTitleListings` | `MovedTitleClaims`, which the library scan runs before a slice's files resolve their titles | No |
 | Media manager | `MediaManagerLibraryRescan` | `App\MediaManager` | `MediaManagerLibraryRescans` | `ConnectionsController`, the library rescan of the connections table | No |

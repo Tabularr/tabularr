@@ -27,7 +27,7 @@ Come here when the top bar shows a warning badge, or when something stopped work
 
 Each item is a problem Tabularr checked for and found, with a sentence on what it affects and a link to the page where you fix it. The top bar's badge counts the same items. An item clears by itself once its cause is gone, usually within a minute.
 
-A blue item is a reminder rather than a problem. It names a choice you may keep on purpose, such as using Tabularr without a password on a network you trust, and you can dismiss it. The top bar's badge doesn't count a reminder as a problem: it counts the problems alone, and while only reminders are listed it shows their count in blue. The line under *Health* counts the reminders apart from the items that need attention.
+A blue item is a reminder rather than a problem. It names a choice you may keep on purpose, such as using Tabularr without a password on a network you trust, or running an older version while a newer one is out, and you can dismiss it. The top bar's badge doesn't count a reminder as a problem: it counts the problems alone, and while only reminders are listed it shows their count in blue. The line under *Health* counts the reminders apart from the items that need attention.
 
 The checks cover, among others:
 
@@ -36,6 +36,7 @@ The checks cover, among others:
 - A connection that is missing from `config.json`, with what Tabularr still has from it, which [Connections](connections.md#a-connection-marked-missing) explains.
 - A metadata provider such as TMDB that refused its key, or kept answering 429 Too Many Requests, in its last pass. The item clears after a pass that finishes without that happening.
 - An update feed whose signature doesn't check out.
+- A newer release of Tabularr, as a reminder that names the new version and the one you run. Its link opens the release notes on the website in a new tab. A dismissed reminder comes back when a still newer release is found, and it goes away once you install the update.
 - A task that failed or finished with errors, and one that failed only because a server on the internet didn't answer.
 - The trash or [Staged Files](../tasks/staged-files.md) past the size you set on {page:Settings.Trash} and {page:Settings.Tasks}.
 - A media tool that doesn't work, and one of Tabularr's own folders it can't write to.
@@ -89,7 +90,7 @@ Updates follows a release feed, and it is laid out like *Version*, one row for e
 - *Scheduled Check* says when {task:67c2f357} runs, which {page:Settings.SystemSchedules} changes or turns off.
 - *What It Sends* says that the request names no version, account, or library.
 
-*Check Now* under the rows asks the feed right away. When a newer release is out, the button beside it, or the steps under it, say what to do on this system. If the installer refuses on Windows, a *Last Update* row keeps showing the reason until the next update. A release that was withdrawn disappears from the card at the next check. [Privacy](../reference/privacy.md) says what the check sends and how to turn it off.
+*Check Now* under the rows asks the feed right away. When a newer release is out, the button beside it, or the steps under it, say what to do on this system, and the top bar's badge shows a reminder on every page until you install it or dismiss the reminder. If the installer refuses on Windows, a *Last Update* row keeps showing the reason until the next update. A release that was withdrawn disappears from the card at the next check. [Privacy](../reference/privacy.md) says what the check sends and how to turn it off.
 
 | System | What the card gives |
 |---|---|

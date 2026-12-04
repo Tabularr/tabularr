@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagVerdict;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFinding;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
+use App\MediaProcessing\Subtitles\Facts\SubtitleTextLanguage;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMatch;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMethod;
@@ -17,6 +19,8 @@ use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\NewSubtitleAlert;
 use App\Web\Presenters\NewSubtitleAlerts;
 use App\Web\Presenters\NewSubtitleRowText;
+use App\Web\Services\SubtitleManager\SubtitleAction;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -143,6 +147,77 @@ final class NewSubtitleAlertsTest extends TestCase
 
         self::assertCount(2, $alerts->alerts);
         self::assertStringNotContainsString($off->sentence(), $alerts->alerts[0]->sentence);
+    }
+
+    /**
+     * Every alert New Subtitles can show names the step of Edit Subtitles that fixes what it
+     * found, which a click on the alert opens and which Review marks, and an alert that no step
+     * fixes, such as one that says Tabularr has not read the subtitle yet, names none.
+     */
+    #[DataProvider('everyAlertProvider')]
+    public function testEveryAlertNamesTheStepThatFixesIt(NewSubtitleReason $reason, SubtitleRowFacts $facts, string $label, ?SubtitleAction $step): void
+    {
+        $alerts = NewSubtitleAlerts::of($reason, $facts);
+        $shown = array_values(array_filter($alerts->alerts, static fn(NewSubtitleAlert $alert): bool => $alert->label === $label));
+
+        self::assertCount(1, $shown, 'The row shows ' . $label . ' among ' . implode(', ', array_map(static fn(NewSubtitleAlert $alert): string => $alert->label, $alerts->alerts)) . '.');
+        self::assertSame($step, $shown[0]->step);
+    }
+
+    /** @return array<string, array{NewSubtitleReason, SubtitleRowFacts, string, SubtitleAction|null}> */
+    public static function everyAlertProvider(): array
+    {
+        $fits = self::facts(2_522_000, 0);
+        $content = static fn(SubtitleContentCheck $check): SubtitleRowFacts => SubtitleRowFacts::describe(
+            new SubtitleContentFacts(400, 1_000, 2_522_000, 0, '', '', null, [new SubtitleContentFinding($check, 3, 'An example.')]),
+            self::EPISODE_MS,
+            23.976,
+        );
+        $language = static fn(LanguageTagVerdict $verdict): SubtitleRowFacts => SubtitleRowFacts::describe(
+            new SubtitleContentFacts(15, 60_000, 2_522_000, 0, '', ''),
+            self::EPISODE_MS,
+            23.976,
+            language: new SubtitleTextLanguage($verdict, $verdict === LanguageTagVerdict::Untagged ? '' : 'English', 'Spanish'),
+        );
+        $compared = static fn(SubtitleComparison $comparison): SubtitleRowFacts => SubtitleRowFacts::describe(new SubtitleContentFacts(15, 60_000, 2_522_000, 0, '', ''), self::EPISODE_MS, 23.976, comparison: $comparison);
+
+        return [
+            'video changed' => [NewSubtitleReason::VideoChanged, $fits, 'Video changed', SubtitleAction::Sync],
+            'video cut' => [NewSubtitleReason::VideoCut, $fits, 'Video cut', SubtitleAction::Sync],
+            'timing changed' => [NewSubtitleReason::TimingChanged, $fits, 'Timing changed', SubtitleAction::Sync],
+            'file replaced' => [NewSubtitleReason::SubtitleReplaced, $fits, 'File replaced', null],
+            'ends late' => [NewSubtitleReason::New, self::facts(self::EPISODE_MS + 44_000, 0), 'Ends 44 s late', SubtitleAction::Sync],
+            'a frame rate speed' => [NewSubtitleReason::New, self::facts((int) (self::EPISODE_MS * 25 / 23.976), 0, 25.0), 'Speed 23.976 to 25', SubtitleAction::Sync],
+            'starts after the video' => [NewSubtitleReason::New, SubtitleRowFacts::describe(new SubtitleContentFacts(15, self::EPISODE_MS + 60_000, self::EPISODE_MS + 600_000, 0, '', ''), self::EPISODE_MS, 23.976), 'Starts after video', SubtitleAction::Sync],
+            'ends early' => [NewSubtitleReason::New, self::facts(600_000, 0), 'Stops at 23%', SubtitleAction::Sync],
+            'a comparison that found the timing off' => [NewSubtitleReason::New, $compared(self::comparison(4_000)), self::comparison(4_000)->label(), SubtitleAction::Sync],
+            'a comparison that waits' => [NewSubtitleReason::New, $compared(SubtitleComparison::pending()), 'Timing check waiting', null],
+            'no cues' => [NewSubtitleReason::New, SubtitleRowFacts::describe(new SubtitleContentFacts(0, null, null, 0, '', ''), self::EPISODE_MS, 23.976), 'No cues', null],
+            'no video length' => [NewSubtitleReason::New, SubtitleRowFacts::describe(new SubtitleContentFacts(15, 60_000, 2_522_000, 0, '', ''), null, null), 'Video not measured', null],
+            'not read yet' => [NewSubtitleReason::New, SubtitleRowFacts::describe(null, self::EPISODE_MS, 23.976), 'Not read yet', null],
+            'a wrong language' => [NewSubtitleReason::New, $language(LanguageTagVerdict::Mislabeled), 'Reads as Spanish', SubtitleAction::Label],
+            'no language tag' => [NewSubtitleReason::New, $language(LanguageTagVerdict::Untagged), 'Reads as Spanish', SubtitleAction::Label],
+            'ads found' => [NewSubtitleReason::New, self::facts(2_522_000, 2), 'Ads found', SubtitleAction::Clean],
+            'long lines' => [NewSubtitleReason::New, $content(SubtitleContentCheck::LongLines), 'Long lines', SubtitleAction::Fix],
+            'text errors' => [NewSubtitleReason::New, $content(SubtitleContentCheck::TextErrors), 'Text errors', SubtitleAction::Fix],
+        ];
+    }
+
+    /**
+     * Review marks every step that fixes one of the row's alerts, once each and in the order the
+     * dialog's bar lists them, and a row whose alerts no step fixes marks none.
+     */
+    public function testTheStepsAreEveryStepThatFixesAnAlertOnceEach(): void
+    {
+        $content = new SubtitleContentFacts(400, 1_000, self::EPISODE_MS + 44_000, 2, '', '', null, [
+            new SubtitleContentFinding(SubtitleContentCheck::LongLines, 3, 'An example.'),
+            new SubtitleContentFinding(SubtitleContentCheck::TextErrors, 2, 'Another example.'),
+        ]);
+        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::VideoChanged, SubtitleRowFacts::describe($content, self::EPISODE_MS, 23.976));
+
+        self::assertSame([SubtitleAction::Clean, SubtitleAction::Fix, SubtitleAction::Sync], $alerts->steps());
+        self::assertSame([], NewSubtitleAlerts::of(NewSubtitleReason::New, SubtitleRowFacts::describe(null, self::EPISODE_MS, 23.976))->steps());
+        self::assertSame([], NewSubtitleAlerts::of(NewSubtitleReason::New, self::facts(2_522_000, 0))->steps());
     }
 
     private static function comparison(int $offsetMs): SubtitleComparison
