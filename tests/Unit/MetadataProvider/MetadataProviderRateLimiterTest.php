@@ -75,6 +75,29 @@ final class MetadataProviderRateLimiterTest extends TestCase
         }
     }
 
+    /**
+     * A provider pass sends its requests in batches of {@see SettingsRegistry::METADATA_PROVIDER_CONCURRENCY},
+     * and two batches go out within one second only when together they fit the limit, so a batch
+     * size that does not divide the limit leaves the rest of each second unused. With batches of 12
+     * at 20 a second each batch waited a whole second, and every pass sent 12 requests a second. A
+     * pass of 600 requests whose round trips take 100 ms must take the 30 s the limit allows.
+     */
+    public function testBatchesOfTheConcurrencyKeepTheWholeRate(): void
+    {
+        $clock = new RecordingSleeper();
+        $limiter = (new MetadataProviderRateLimiters($clock->now(...), $clock->sleep(...)))->for(TmdbModule::TYPE);
+        $requests = 30 * MetadataProviderRateLimiter::REQUESTS_PER_SECOND;
+        $sent = 0;
+        while ($sent < $requests) {
+            $batch = min(SettingsRegistry::METADATA_PROVIDER_CONCURRENCY, $requests - $sent);
+            $limiter->waitTurns($batch);
+            $sent += $batch;
+            $clock->advanceMilliseconds(100);
+        }
+
+        self::assertLessThanOrEqual(30_000_000 + 1_000_000, $clock->now(), 'The pass took longer than 600 requests at the limit allow.');
+    }
+
     /** A batch larger than the limit waits for a second with no request in it. */
     public function testABatchLargerThanTheLimitWaitsForAnEmptySecond(): void
     {
