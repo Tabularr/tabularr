@@ -88,8 +88,8 @@ $groupCell = static fn(TagViewTagRow $row): string => $row->groupName === null |
             'ttag-group-peek',
         ) . '</span>';
 $direction = static fn(string $direction): string => match ($direction) {
-    'bidirectional' => '<span class="ttag-link-direction" role="img" aria-label="Both ways" title="Both ways">' . Icon::TagLinkBothWays->html() . '</span>',
-    'outbound' => '<span class="ttag-link-direction" role="img" aria-label="Pushes to the linked app" title="Pushes to the linked app">' . Icon::TagLinkPushes->html() . '</span>',
+    'bidirectional' => '<span class="ttag-link-direction" role="img" aria-label="Both ways" data-tooltip="Both ways">' . Icon::TagLinkBothWays->html() . '</span>',
+    'outbound' => '<span class="ttag-link-direction" role="img" aria-label="Pushes to the linked app" data-tooltip="Pushes to the linked app">' . Icon::TagLinkPushes->html() . '</span>',
     default => '',
 };
 $workspaces = is_array($workspaces ?? null) ? $workspaces : [];
@@ -286,9 +286,9 @@ $menuData = static function (TagViewTagRow $row, ?UiPreset $workspace): array {
                                     <?php $heldNote = $link->appName === ''
                                         ? sprintf('%s no longer has tag %s. This link sends and pulls nothing until you link another app tag or unlink it in the tag editor.', $link->connectionName, $link->remoteKey)
                                         : sprintf('%s now names tag %s “%s”. This link sends and pulls nothing until you keep it or link another app tag in the tag editor.', $link->connectionName, $link->remoteKey, $link->appName); ?>
-                                    <span class="ttag-app-link ttag-app-link--held" title="<?= ViewEscape::escape($heldNote) ?>"><?= ServiceMark::html($link->connectionType, 'sm') ?><span class="ttag-app-link-name"><?= ViewEscape::escape($link->remoteName) ?></span><span class="ttag-app-link-held" role="img" aria-label="<?= ViewEscape::escape($heldNote) ?>"><?= Icon::StatusWarning->html() ?></span></span>
+                                    <span class="ttag-app-link ttag-app-link--held" data-tooltip="<?= ViewEscape::escape($heldNote) ?>"><?= ServiceMark::html($link->connectionType, 'sm') ?><span class="ttag-app-link-name"><?= ViewEscape::escape($link->remoteName) ?></span><span class="ttag-app-link-held" role="img" aria-label="<?= ViewEscape::escape($heldNote) ?>"><?= Icon::StatusWarning->html() ?></span></span>
                                 <?php else: ?>
-                                    <span class="ttag-app-link" title="<?= ViewEscape::escape($link->connectionName . ': ' . $link->remoteName) ?>"><?= ServiceMark::html($link->connectionType, 'sm') ?><span class="ttag-app-link-name"><?= ViewEscape::escape($link->remoteName) ?></span><?= $direction($link->direction) ?></span>
+                                    <span class="ttag-app-link" data-tooltip="<?= ViewEscape::escape($link->connectionName . ': ' . $link->remoteName) ?>"><?= ServiceMark::html($link->connectionType, 'sm') ?><span class="ttag-app-link-name"><?= ViewEscape::escape($link->remoteName) ?></span><?= $direction($link->direction) ?></span>
                                 <?php endif; ?>
                             <?php endforeach; ?>
                             <?php if (count($row->links) > $linksShown): ?>

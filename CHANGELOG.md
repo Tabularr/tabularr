@@ -16,6 +16,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Help on buttons, badges, and headers shows in Tabularr's own tooltip.** About 440 hints
+  that the browser showed late, in its own font, on one long line, such as the Column Builder's
+  sort button, now open in Tabularr's tooltip after a short pause, at once on a keyboard focus,
+  and wrapped to fit. The browser's own hover stays only for a value cut off at its edge, such as
+  a long file name, and a test fails when a page shows one anywhere else.
 - **Docs — Every install guide's compose file is the compose file that comes with Tabularr.** The
   compose files of Install with Docker, Behind a Reverse Proxy, and the two Docker Desktop guides
   now carry every line of `deploy/docker/compose.yaml` in its order, with `init: false`, the

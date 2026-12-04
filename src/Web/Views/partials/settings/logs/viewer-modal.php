@@ -31,13 +31,13 @@ use App\Web\Presenters\ViewEscape;
         <div class="modal-header modal-header--sm modal-header--wrap">
             <?= ModalChrome::title('Log Viewer', Icon::LogsPage, 'logs-viewer-title') ?>
             <div class="logs-viewer-filters">
-                <div id="logs-file-combo" class="logs-viewer-file" title="File"
+                <div id="logs-file-combo" class="logs-viewer-file" data-tooltip="File"
                      data-combo="<?= ViewEscape::jsonAttribute([
                          'options' => $fileOptions,
                          'value' => $defaultFile,
                          'className' => 'combobox--sm',
                      ]) ?>"></div>
-                <div id="logs-level-combo" class="logs-viewer-level" title="Minimum level"
+                <div id="logs-level-combo" class="logs-viewer-level" data-tooltip="Minimum level"
                      data-combo="<?= ViewEscape::jsonAttribute([
                          'options' => $levelOptions,
                          'value' => $defaultLevel,

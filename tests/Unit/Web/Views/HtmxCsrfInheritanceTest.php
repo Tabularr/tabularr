@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Every `/ui/*` endpoint validates CSRF, and HTMX gets its token from exactly one
@@ -67,7 +67,7 @@ final class HtmxCsrfInheritanceTest extends TestCase
      */
     public function testTheReswappedScanButtonCarriesNoTokenOfItsOwn(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $partial = $renderer->render('partials/scan-button.php', ['scanActive' => false]);
 
         $button = $this->element($this->xpath($partial), '//*[@hx-post]');
@@ -87,7 +87,7 @@ final class HtmxCsrfInheritanceTest extends TestCase
         $_SERVER['DOCUMENT_ROOT'] = $projectRoot . '/web';
 
         try {
-            return (new ViewRenderer($projectRoot . '/src/Web/Views'))->render('layout.php', [
+            return (new CheckedViewRenderer($projectRoot . '/src/Web/Views'))->render('layout.php', [
                 'activeNav' => 'none',
                 'contentHtml'   => '',
                 'csrfToken' => $token,

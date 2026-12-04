@@ -50,6 +50,6 @@ $operatorCombo = [
     <div data-combo="<?= ViewEscape::jsonAttribute($operatorCombo) ?>" data-ttag-filter-operator></div>
     <input type="text" class="control" name="filters[<?= ViewEscape::escape((string) $filterIndex) ?>][value]" value="<?= ViewEscape::escape($filterValue) ?>"
            aria-label="Value" placeholder="Value" autocomplete="off" spellcheck="false">
-    <button type="button" class="btn btn--icon btn--sm btn--ghost" title="Remove filter" aria-label="Remove filter"
+    <button type="button" class="btn btn--icon btn--sm btn--ghost" data-tooltip="Remove filter" aria-label="Remove filter"
             data-action="ttag-editor.remove-filter">&times;</button>
 </div>

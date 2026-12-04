@@ -26,6 +26,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Pins event filters, paging, settings and the rendered history. */
 final class SettingsEventsControllerTest extends TestCase
@@ -264,7 +265,7 @@ final class SettingsEventsControllerTest extends TestCase
     /** Renders production templates with a temporary settings document. */
     private function controller(): SettingsEventsController
     {
-        $this->views = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->views = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer = self::createStub(ViewRenderer::class);
         $renderer->method('render')->willReturnCallback($this->renderTemplate(...));
         $csrf = self::createStub(CsrfService::class);

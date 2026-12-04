@@ -48,7 +48,7 @@ export function columnTriggerHtml(catalog, columns, {attributes, empty, title}) 
             + `<span class="columns-picker-trigger-field"><bdi>${escapeHtml(first.field)}</bdi></span>`;
     const more = columns.length > 1 ? badgeHtml("+" + formatCount(columns.length - 1), {tone: "accent", small: true}) : "";
     return `<button class="columns-picker-trigger${columns.length === 0 ? " is-empty" : ""}" type="button" ${attributes}
-        aria-haspopup="dialog" aria-expanded="false" title="${escapeHtml(names.join("\n") || title)}">`
+        aria-haspopup="dialog" aria-expanded="false" data-tooltip="${escapeHtml(names.join("\n") || title)}">`
         + `<span class="columns-picker-trigger-label">${label}</span>${more}<i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>`;
 }
 
@@ -108,7 +108,7 @@ export function openColumnPicker({
     /** @param {string} value @param {string} label @param {number} count @param {{title?: string}} [options] */
     const sourceButton = (value, label, count, {title = ""} = {}) => '<button type="button" class="columns-picker-source'
         + (value === source ? " is-active" : "") + '" data-columns-source="' + escapeHtml(value) + '"'
-        + ' aria-pressed="' + (value === source) + '"' + (title !== "" ? ` title="${escapeHtml(title)}"` : "") + ">"
+        + ' aria-pressed="' + (value === source) + '"' + (title !== "" ? ` data-tooltip="${escapeHtml(title)}"` : "") + ">"
         + '<span class="columns-picker-source-label">' + escapeHtml(label) + "</span>"
         + (count > 0 ? badgeHtml(formatCount(count), {tone: "accent", small: true}) : "") + "</button>";
 
@@ -140,7 +140,7 @@ export function openColumnPicker({
         const title = refused || option.title || "";
         const attributes = 'data-columns-field="' + escapeHtml(key) + '"' + (refused === "" ? "" : " disabled");
         const row = '<div class="columns-picker-field' + (refused === "" ? "" : " is-disabled") + (option.optClass ? " " + escapeHtml(option.optClass) : "") + '"'
-            + (title !== "" ? ` title="${escapeHtml(title)}"` : "") + ">";
+            + (title !== "" ? ` data-tooltip="${escapeHtml(title)}"` : "") + ">";
         if (!multiple) {
             return row + `<button type="button" class="columns-picker-choice${checked ? " is-active" : ""}" ${attributes}${checked ? ' aria-current="true"' : ""}>`
                 + escapeHtml(label) + "</button></div>";

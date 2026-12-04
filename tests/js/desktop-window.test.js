@@ -17,9 +17,9 @@ const BAR = `
   <div class="topbar-actions"><a href="/tasks" class="topbar-tasks-btn"><span>Tasks</span></a>
     <div class="menu" role="menu"><span class="menu-note">Restart</span></div></div>
   <div class="topbar-window-controls" data-window-controls role="group">
-    <button type="button" data-window-action="minimize" title="Minimize" aria-label="Minimize"></button>
-    <button type="button" data-window-action="maximize" title="Maximize" aria-label="Maximize"></button>
-    <button type="button" data-window-action="close" title="Close" aria-label="Close"></button>
+    <button type="button" data-window-action="minimize" data-tooltip="Minimize" aria-label="Minimize"></button>
+    <button type="button" data-window-action="maximize" data-tooltip="Maximize" aria-label="Maximize"></button>
+    <button type="button" data-window-action="close" data-tooltip="Close" aria-label="Close"></button>
   </div>
 </header>`;
 
@@ -248,7 +248,7 @@ describe("installDesktopWindow", () => {
         current.isMaximized.mockResolvedValue(false);
         resized.forEach((handler) => handler());
         await vi.waitFor(() => expect(controls.classList.contains("is-maximized")).toBe(false));
-        expect(button.getAttribute("title")).toBe("Maximize");
+        expect(button.getAttribute("data-tooltip")).toBe("Maximize");
     });
 
     it("sets the window's theme and follows a theme change without a navigation", async () => {

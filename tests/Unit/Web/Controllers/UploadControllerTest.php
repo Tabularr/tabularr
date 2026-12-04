@@ -42,6 +42,7 @@ use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TitleTagPolicyFixture;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The chunk endpoint reads `php://input`, which is empty under the CLI, so every chunk here
@@ -258,7 +259,7 @@ final class UploadControllerTest extends TestCase
     #[DataProvider('dialogFolders')]
     public function testDialogRendersItsDestinationAndRefusal(bool $chosen): void
     {
-        $this->dialogViews = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->dialogViews = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer = self::createStub(ViewRenderer::class);
         $renderer->method('render')->willReturnCallback($this->renderDialog(...));
         $response = $this->controller(null, renderer: $renderer)->dialogPartial(new Request('GET', '/', ['folder_path' => $chosen ? $this->folder : '']));
@@ -277,7 +278,7 @@ final class UploadControllerTest extends TestCase
      */
     public function testDialogRefusesAShareOutsideEveryLibraryWithoutAskingIt(): void
     {
-        $this->dialogViews = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->dialogViews = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer = self::createStub(ViewRenderer::class);
         $renderer->method('render')->willReturnCallback($this->renderDialog(...));
         $disk = new \Tests\Support\Files\InProcessDiskQuestions();

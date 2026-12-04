@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Core\Utils\Cast;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -38,7 +39,7 @@ require __DIR__ . '/_path-display.php';
                 class="menu-item"
                 data-action="path-nav-go"
                 data-path="<?= ViewEscape::path($fullPath) ?>"
-                title="<?= ViewEscape::escape($showPath($fullPath)) ?>">
+               <?= ValueTitle::attribute($showPath($fullPath)) ?>>
             <i class="fa-solid fa-folder jump-list-icon" aria-hidden="true"></i>
             <span class="menu-item-label"><?= ViewEscape::escape($folder) ?></span>
         </button>

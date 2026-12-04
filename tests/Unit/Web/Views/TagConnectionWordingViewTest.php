@@ -22,10 +22,10 @@ use App\Web\Query\TagConnectionSummary;
 use App\Web\Query\TagPageSummary;
 use App\Web\Query\TagViewPage;
 use App\Web\Query\TagViewRemoteRow;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\FakeConnectionModule;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The connection's tag noun reaches its cards, panes and sync dialog without changing today's text. */
 final class TagConnectionWordingViewTest extends TestCase
@@ -72,7 +72,7 @@ final class TagConnectionWordingViewTest extends TestCase
     /** The linked tags of an Off connection keep syncing, so its card names a failed sync as any other card does. */
     public function testAnOffCardShowsTheFailedSyncOfItsLinkedTags(): void
     {
-        $card = fn(int $links, ?string $error): string => (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/tags/apps.php', [
+        $card = fn(int $links, ?string $error): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/tags/apps.php', [
             'summary' => new TagPageSummary(0, 0, 0, 0, 0, [], [], 0, [new TagConnectionSummary(1, 'Sonarr', 'sonarr', TagSyncMode::Off, '2026-11-23 00:00:00', $error, 5, $links, null, null)], 0, 0, 0),
         ]);
 
@@ -86,7 +86,7 @@ final class TagConnectionWordingViewTest extends TestCase
     /** A card counts the app's own tags that are linked, not the links whose tag the app lacks. */
     public function testACardCountsOnlyTheLinkedTagsTheAppHas(): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/tags/apps.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/tags/apps.php', [
             'summary' => new TagPageSummary(0, 0, 0, 0, 0, [], [], 0, [new TagConnectionSummary(1, 'Radarr', 'radarr', TagSyncMode::Automatic, null, null, 2, 3, null, null, 1)], 0, 0, 0),
         ]);
 
@@ -100,7 +100,7 @@ final class TagConnectionWordingViewTest extends TestCase
      */
     public function testDeletedInSaysWhenAnAppThatNumbersItsTagsCountsATagAsDeleted(): void
     {
-        $dialog = fn(string $type, string $name): string => (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/tags/sync-dialog.php', [
+        $dialog = fn(string $type, string $name): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/tags/sync-dialog.php', [
             'connection' => new TagSyncConnection(1, $name, $type, TagSyncSettings::defaults(1)), 'linkCount' => 1,
             'membershipComesFromLibrarySync' => false, 'live' => [], 'intervals' => [360], 'csrfToken' => 'token',
         ]);
@@ -119,7 +119,7 @@ final class TagConnectionWordingViewTest extends TestCase
             'connection_id' => 1, 'sync_kind' => 'off', 'direction_kind' => 'pull', 'schedule_kind' => 'with_app',
             'scope_kind' => 'all', 'remote_delete_kind' => 'archive', 'last_error' => 'Sonarr refused the API key.',
         ], TagSyncSettings::defaults(1)->filters);
-        $dialog = fn(int $links): string => (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/tags/sync-dialog.php', [
+        $dialog = fn(int $links): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/tags/sync-dialog.php', [
             'connection' => new TagSyncConnection(1, 'Sonarr', 'sonarr', $settings), 'linkCount' => $links,
             'membershipComesFromLibrarySync' => false, 'live' => [], 'intervals' => [360], 'csrfToken' => 'token',
         ]);
@@ -132,7 +132,7 @@ final class TagConnectionWordingViewTest extends TestCase
     /** Every string that chooses a remote tag noun is rendered with singular and plural counts. */
     private function assertWording(string $type, string $app, string $noun, string $plural, bool $librarySync): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $settings = TagSyncSettings::defaults(1);
         $connection = new TagSyncConnection(1, $app, $type, $settings);
         $presenter = new TagSyncDialogPresenter(new TagNameSmartCaseConverter());

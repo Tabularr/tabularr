@@ -47,12 +47,12 @@ use App\Web\Services\MediaManagerTriggerWebhook;
 use App\Web\Services\SubtitleManagerTriggerWebhook;
 use App\Web\Setup\AddressCheckCode;
 use App\Web\Setup\AppReachCheck;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\WebhookReadersFactory;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\UnusedTempPath;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Triggers page's controller over the real schema: the wizard saves each source, the
@@ -117,7 +117,7 @@ final class TriggerControllerTest extends TestCase
             $this->presets,
             $this->tokens,
             $readers,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             $csrf,
             $resultHandler,
             $logger,

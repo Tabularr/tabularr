@@ -9,6 +9,7 @@
 
 import {getComboboxFromElement} from "app/combobox";
 import {escapeHtml} from "app/core";
+import {valueTitleHtml} from "app/value-title";
 
 /** The keys that open a closed combobox. */
 const OPENING_KEYS = new Set(["ArrowDown", "ArrowUp", "Enter"]);
@@ -44,7 +45,7 @@ export function restingComboboxHtml({options, value, className, title = "", disa
     return `<div class="combobox ${escapeHtml(className)}${disabled ? " combobox--disabled" : ""}${title !== "" ? " has-prefix" : ""}" data-combobox-rest${freeText ? '="text"' : ""}>`
         + (title !== "" ? `<span class="combobox-title">${escapeHtml(title)}</span>` : "")
         + '<input class="combobox-input" type="text" readonly autocomplete="off" spellcheck="false" aria-haspopup="listbox" aria-expanded="false"'
-        + ` value="${escapeHtml(label)}"${freeText ? "" : ` title="${escapeHtml(label)}"`}${ariaLabel !== "" ? ` aria-label="${escapeHtml(ariaLabel)}"` : ""}${off}>`
+        + ` value="${escapeHtml(label)}"${freeText ? "" : valueTitleHtml(label)}${ariaLabel !== "" ? ` aria-label="${escapeHtml(ariaLabel)}"` : ""}${off}>`
         + `<button class="combobox-toggle" type="button" aria-label="Show options"${off}><i class="fa-solid fa-chevron-down"></i></button></div>`;
 }
 

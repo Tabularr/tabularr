@@ -6,8 +6,8 @@ namespace Tests\Unit\Web\Views\Partials;
 
 use App\Core\Utils\DateFormatter;
 use App\Web\Services\SettingsSearchIndex;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Verifies the read-only MediaInfo History row under File History in the Storage card. */
 final class DatabaseSizeMediaInfoHistoryTest extends TestCase
@@ -81,7 +81,7 @@ final class DatabaseSizeMediaInfoHistoryTest extends TestCase
     /** @param array{files: int, count: string, size: string, oldest: string|null}|null $snapshots */
     private function render(?array $snapshots, int $days): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/settings-database-size.php', [
+        return (new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/settings-database-size.php', [
             'rows' => [],
             'total' => '6.18 GB',
             'history' => ['versions' => 1, 'count' => '1 earlier version', 'share' => '0.1%', 'size' => '1 KB'],

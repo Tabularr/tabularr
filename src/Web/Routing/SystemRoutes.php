@@ -73,6 +73,8 @@ final class SystemRoutes
         $router->get('/settings/logs', fn(Request $r): Response => $settingsLogsController->index($r));
         $router->get('/settings/events', fn(Request $r): Response => $settingsEventsController->index($r));
         $router->get('/settings/events/table', fn(Request $r): Response => $settingsEventsController->table($r));
+        // app/tooltip reports a native title outside a clipped value here while development_mode is on.
+        $router->post('/settings/events/native-title', fn(Request $r): Response => $settingsEventsController->reportNativeTitle($r));
         $router->get('/settings/trash', fn(Request $r): Response => $settingsTrashController->index($r));
         $router->get('/settings/trash/table', fn(Request $r): Response => $settingsTrashController->table($r));
         $router->get('/settings/trash/empty-count', fn(Request $r): Response => $settingsTrashController->emptyCount($r));

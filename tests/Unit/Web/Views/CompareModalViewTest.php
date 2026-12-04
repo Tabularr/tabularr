@@ -7,8 +7,8 @@ namespace Tests\Unit\Web\Views;
 use App\MediaProcessing\Subtitles\Cues\Cue;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\Web\Presenters\Diff\SubtitleCompareDiff;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The compare dialog and the History buttons that open it. */
 final class CompareModalViewTest extends TestCase
@@ -27,7 +27,7 @@ final class CompareModalViewTest extends TestCase
         self::assertStringContainsString('data-action="diff-view.show-all">Show All</button>', $html);
 
         self::assertStringContainsString('<h2 class="modal-title" id="compare-modal-title">Compare</h2>', $html);
-        self::assertMatchesRegularExpression('~<span class="compare-files__side">Before <span class="badge[^"]*">v1</span></span>\s*<span class="compare-files__name" title="Episode.en.srt">Episode.en.srt</span>\s*<span class="compare-files__meta"><span>In trash</span><span>71 KB</span><span>2026-11-01</span></span>~', $html);
+        self::assertMatchesRegularExpression('~<span class="compare-files__side">Before <span class="badge[^"]*">v1</span></span>\s*<span class="compare-files__name" title="Episode.en.srt" data-title-value>Episode.en.srt</span>\s*<span class="compare-files__meta"><span>In trash</span><span>71 KB</span><span>2026-11-01</span></span>~', $html);
         self::assertStringContainsString('<span>Current file</span><span>70 KB</span><span>Clean Subtitle Files</span><span>2026-11-03</span>', $html, 'The After names the task that made it.');
         self::assertStringContainsString('data-on-mount="diff-view.mount" data-diff-mount="subtitle-compare"', $html);
         self::assertStringContainsString('<div class="compare-scroll">', $html);
@@ -51,7 +51,7 @@ final class CompareModalViewTest extends TestCase
 
     public function testHistoryPutsCompareOnTheTaskAndOnAVersionReplacedOutsideTheApp(): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/history-file-table.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/history-file-table.php', [
             'historyRows' => [
                 ['id' => 3, 'is_live' => true, 'version_number' => 3, 'status_key' => 'live', 'filename' => 'Episode.en.srt', 'tasks' => [
                     ['task_label' => 'Clean Subtitle Files', 'result_label' => 'Changed', 'compare_before' => 2, 'compare_title' => 'Compare v2 with v3'],
@@ -62,15 +62,15 @@ final class CompareModalViewTest extends TestCase
             'scopePath' => '/library/Show/Episode.en.srt',
         ]);
 
-        self::assertMatchesRegularExpression('~<span class="history-v-result">Changed</span>\s*<button type="button" class="btn btn--xs btn--quiet" title="Compare v2 with v3" hx-get="/partials/files/2/compare/3" hx-target="#task-log-modal-anchor" hx-swap="innerHTML"><i class="fa-solid fa-code-compare" aria-hidden="true"></i><span>Compare</span></button>~', $html);
-        self::assertMatchesRegularExpression('~<span class="history-v-actions">\s*<button type="button" class="btn btn--xs btn--quiet" title="Compare v1 with v2" hx-get="/partials/files/1/compare/2"~', $html);
+        self::assertMatchesRegularExpression('~<span class="history-v-result">Changed</span>\s*<button type="button" class="btn btn--xs btn--quiet" data-tooltip="Compare v2 with v3" hx-get="/partials/files/2/compare/3" hx-target="#task-log-modal-anchor" hx-swap="innerHTML"><i class="fa-solid fa-code-compare" aria-hidden="true"></i><span>Compare</span></button>~', $html);
+        self::assertMatchesRegularExpression('~<span class="history-v-actions">\s*<button type="button" class="btn btn--xs btn--quiet" data-tooltip="Compare v1 with v2" hx-get="/partials/files/1/compare/2"~', $html);
         self::assertSame(2, substr_count($html, '<span>Compare</span>'));
     }
 
     /** @param array{diff: \App\Web\Presenters\Diff\CueDiff|null, error: string} $state */
     private function render(array $state): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/compare-modal.php', ['compare' => [
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/compare-modal.php', ['compare' => [
             'before' => ['id' => 1, 'version_number' => 1, 'filename' => 'Episode.en.srt', 'is_live' => false, 'file_size_label' => '71 KB', 'file_mtime_label' => '2026-11-01'],
             'after' => ['id' => 2, 'version_number' => 2, 'filename' => 'Episode.en.srt', 'is_live' => true, 'file_size_label' => '70 KB', 'file_mtime_label' => '2026-11-03'],
             'task' => 'Clean Subtitle Files',

@@ -39,8 +39,11 @@ final class HoverOverlapScanner
     private const string TITLE_ATTRIBUTE = '(?<![\w-])title\s*=';
     private const string HELP_ATTRIBUTE = '(?<![\w-])(?:data-tooltip\s*=|data-help(?=[\s>\/"\'=]|$))';
 
-    /** A `title=` or tooltip written inside a string literal, with or without an escaped quote. */
-    private const string TITLE_IN_CODE = '/(?<![\w-])title=\\\\?["\']/';
+    /**
+     * A `title=` or tooltip written inside a string literal, with or without an escaped quote,
+     * or a clipped value's title from app/value-title's `valueTitleHtml`.
+     */
+    private const string TITLE_IN_CODE = '/(?<![\w-])title=\\\\?["\']|\bvalueTitleHtml\s*\(/';
     private const string HELP_IN_CODE = '/(?<![\w-])data-(?:tooltip=\\\\?["\']|help\b(?!-))|[\'"]data-tooltip[\'"]\s*=>/';
 
     /** How far apart, in lines, a script's two property writes on one name may be. */

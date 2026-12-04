@@ -393,7 +393,7 @@ $filterRows = $settings->filters->filters();
                             hx-vals='{"from":"settings"}'
                             hx-target="#ttag-sync-preview-layer"
                             hx-swap="innerHTML"
-                            <?= $selectedMode === TagSyncMode::Off ? 'disabled title="Choose Review or Automatic to preview a sync."' : '' ?>><?= Icon::Preview->html() ?> Preview</button>
+                            <?= $selectedMode === TagSyncMode::Off ? 'disabled data-tooltip="Choose Review or Automatic to preview a sync."' : '' ?>><?= Icon::Preview->html() ?> Preview</button>
                     <button type="submit" class="btn btn--primary"<?= $holdCommit ? ' disabled' : '' ?>>Save</button>
                 </div>
             </div>

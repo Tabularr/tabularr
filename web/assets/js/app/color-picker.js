@@ -332,7 +332,7 @@ export function renderColorSwatches(current, dataAttrs, shade = "") {
         const background = shade === "" ? colorCssValue(color) : shade === "text" ? textCssValue(color) : fillCssValue(color, soft);
         return `<button class="color-swatch${selected ? " is-selected" : ""}" type="button"`
             + ` data-color="${color}"${extra}`
-            + ` title="${escapeHtml(name)}" aria-label="${escapeHtml(name)}" aria-pressed="${selected}"`
+            + ` data-tooltip="${escapeHtml(name)}" aria-label="${escapeHtml(name)}" aria-pressed="${selected}"`
             + ` style="background:${background}"></button>`;
     };
     const group = (/** @type {string} */ label, /** @type {string} */ swatches) => `<div class="color-group-label">${label}</div>`
@@ -392,7 +392,7 @@ export function renderColorPopoverBody() {
         + '<div class="color-hex-row">'
         + '<input class="color-hex-input" type="text" placeholder="Color" aria-label="Color name or hex value" autocomplete="off" spellcheck="false">'
         + '<button class="btn color-reset" type="button" data-action="reset-color"'
-        + ' title="Clear the color">&times;</button>'
+        + ' data-tooltip="Clear the color">&times;</button>'
         + "</div>";
 }
 

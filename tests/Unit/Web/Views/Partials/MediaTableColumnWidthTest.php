@@ -46,9 +46,9 @@ final class MediaTableColumnWidthTest extends TestCase
     {
         $html = $this->renderCatalogTable(['video.format', 'audio.format', 'file.filename']);
 
-        self::assertStringContainsString('<span class="media-table-header-label" title="Video: Format">V:Format</span>', $html);
-        self::assertStringContainsString('<span class="media-table-header-label" title="Audio: Format">A:Format</span>', $html);
-        self::assertStringContainsString('<span class="media-table-header-label" title="File: Filename">Filename</span>', $html);
+        self::assertStringContainsString('<span class="media-table-header-label" data-tooltip="Video: Format">V:Format</span>', $html);
+        self::assertStringContainsString('<span class="media-table-header-label" data-tooltip="Audio: Format">A:Format</span>', $html);
+        self::assertStringContainsString('<span class="media-table-header-label" data-tooltip="File: Filename">Filename</span>', $html);
         self::assertDoesNotMatchRegularExpression(
             '/<th\b[^>]*\stitle=/',
             $html,
@@ -92,10 +92,10 @@ final class MediaTableColumnWidthTest extends TestCase
     {
         $html = $this->renderCatalogTable(['video.format', 'audio.format'], ['audio.format' => 'Sound Format']);
 
-        self::assertStringContainsString('<span class="media-table-header-label" title="Audio: Format">Sound Format</span>', $html);
+        self::assertStringContainsString('<span class="media-table-header-label" data-tooltip="Audio: Format">Sound Format</span>', $html);
         self::assertStringNotContainsString('A:Format', $html);
         self::assertStringContainsString(
-            '<span class="media-table-header-label" title="Video: Format">Format</span>',
+            '<span class="media-table-header-label" data-tooltip="Video: Format">Format</span>',
             $html,
             'With the clash renamed away, the remaining Format column has nothing to disambiguate against.',
         );
@@ -123,7 +123,7 @@ final class MediaTableColumnWidthTest extends TestCase
             [$catalog['file.filename']],
         );
 
-        self::assertStringContainsString('<span class="media-table-header-label" title="Task run values: Fixed">Fixed</span>', $html);
+        self::assertStringContainsString('<span class="media-table-header-label" data-tooltip="Task run values: Fixed">Fixed</span>', $html);
         self::assertStringNotContainsString(
             '>task_result.fixed_count<',
             $html,

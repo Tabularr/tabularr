@@ -183,7 +183,7 @@ describe("shared icon picker", () => {
         expect(panel.querySelector('[data-icon-picker-tab="recommended"]').classList).toContain("is-active");
         expect(panel.querySelectorAll(".icon-search-item").length).toBeGreaterThan(90);
         expect(panel.querySelector(".icon-search-item-label")).toBeNull();
-        expect(panel.querySelector(".icon-search-item").hasAttribute("title")).toBe(true);
+        expect(panel.querySelector(".icon-search-item").hasAttribute("data-tooltip")).toBe(true);
     });
 
     it("searches all bundled solid icons and commits a non-quick choice", () => {

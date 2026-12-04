@@ -68,6 +68,6 @@ final class IconSpecRendererTest extends TestCase
     public function testUtfSpecsKeepTheirTextAndFlagTitle(): void
     {
         self::assertSame('<span class="utf-icon">&lt;</span>', IconSpecRenderer::render('utf:<'));
-        self::assertStringContainsString('title="English &amp; French"', IconSpecRenderer::render('utf:🇺🇸', 'English & French'));
+        self::assertStringContainsString('data-tooltip="English &amp; French"', IconSpecRenderer::render('utf:🇺🇸', 'English & French'));
     }
 }

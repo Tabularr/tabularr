@@ -30,7 +30,7 @@ if (!($entry instanceof TrashLedgerEntry) || !$entry->hasTaskLog()) {
 }
 ?>
 <button type="button" class="btn btn--sm btn--ghost btn--icon" data-row-action="log"
-        title="Open the task log for this file"
+        data-tooltip="Open the task log for this file"
         aria-label="Open the task log for this file"
         <?= TaskLogLink::attributes((int) $entry->logJobId, (int) $entry->mediaFileId, (int) $entry->logFileHistoryId) ?>>
     <?= Icon::ViewLog->html(); ?>

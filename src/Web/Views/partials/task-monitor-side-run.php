@@ -59,17 +59,17 @@ $taskPage = LearnMore::html(HelpTopic::task($job->taskKey), $helpTopics ?? null)
         <?php endif; ?>
         <?php if ($job->retryOfJobId !== null): ?>
             <dt>Retry of</dt>
-            <dd><button class="btn btn--link" type="button" title="Open run #<?= (int) $job->retryOfJobId ?>"
+            <dd><button class="btn btn--link" type="button" data-tooltip="Open run #<?= (int) $job->retryOfJobId ?>"
                         data-action="task-monitor.open-task" data-job-id="<?= (int) $job->retryOfJobId ?>">#<?= (int) $job->retryOfJobId ?></button></dd>
         <?php endif; ?>
         <?php if ($job->realRunOfJobId !== null): ?>
             <dt>Real run of</dt>
-            <dd><button class="btn btn--link" type="button" title="Open run #<?= (int) $job->realRunOfJobId ?>"
+            <dd><button class="btn btn--link" type="button" data-tooltip="Open run #<?= (int) $job->realRunOfJobId ?>"
                         data-action="task-monitor.open-task" data-job-id="<?= (int) $job->realRunOfJobId ?>">#<?= (int) $job->realRunOfJobId ?></button></dd>
         <?php endif; ?>
         <?php if ($retryIds !== []): ?>
             <dt>Retried as</dt>
-            <dd class="tm-side-run-links"><?php foreach ($retryIds as $retryId): ?><button class="btn btn--link" type="button" title="Open run #<?= (int) $retryId ?>"
+            <dd class="tm-side-run-links"><?php foreach ($retryIds as $retryId): ?><button class="btn btn--link" type="button" data-tooltip="Open run #<?= (int) $retryId ?>"
                         data-action="task-monitor.open-task" data-job-id="<?= (int) $retryId ?>">#<?= (int) $retryId ?></button><?php endforeach; ?></dd>
         <?php endif; ?>
         <?php if ($taskPage !== ''): ?>

@@ -64,7 +64,7 @@ $channelChoices = is_array($channelChoices ?? null) ? array_values($channelChoic
                 <span class="settings-row-desc">This folder holds the config file, and the databases, logs, and backups that no other setting places in another folder. The TABULARR_DATA_DIR environment variable sets it before Tabularr starts.</span>
             </div>
             <div class="settings-row-value">
-                <div class="control-affix control-affix--readonly settings-readonly" title="Read only">
+                <div class="control-affix control-affix--readonly settings-readonly" data-tooltip="Read only">
                     <input type="text" class="control control--mono settings-input-path" value="<?= ViewEscape::escape($dataDir) ?>"
                            readonly aria-label="Data folder" data-visual-nondeterministic="value">
                     <span class="control-affix__lock" aria-label="Read only"><i class="<?= Icon::Locked->classes() ?>" aria-hidden="true"></i></span>

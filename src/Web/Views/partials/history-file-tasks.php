@@ -71,7 +71,7 @@ $errorMessage = trim(Cast::toString($errorMessage ?? ''));
                         </td>
                         <?php // Reader-facing word, matching the timeline and the task monitor
                               // badge, and the raw storage status is the tooltip.?>
-                        <td class="data-table__fit data-table__muted" title="<?= ViewEscape::escape(Cast::toString($task['result_status'] ?? 'unknown')); ?>"><?= ViewEscape::escape(ucfirst(Cast::toString($task['result_label'] ?? $task['result_status'] ?? 'unknown'))); ?></td>
+                        <td class="data-table__fit data-table__muted" data-tooltip="<?= ViewEscape::escape(Cast::toString($task['result_status'] ?? 'unknown')) ?>"><?= ViewEscape::escape(ucfirst(Cast::toString($task['result_label'] ?? $task['result_status'] ?? 'unknown'))); ?></td>
                         <td class="data-table__num data-table__muted"><?= ViewEscape::escape(isset($task['task_job_id']) ? '#' . Cast::toString($task['task_job_id']) : '—'); ?></td>
                         <td class="data-table__fit data-table__muted history-task-created"><?= ViewEscape::escape(Cast::toString($task['created_at_label'] ?? '—')); ?></td>
                     </tr>

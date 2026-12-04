@@ -10,6 +10,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\TaskMessageText;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -113,8 +114,8 @@ $stateWord = static function (StageState $state) use ($runOver): string {
         ?>
         <li class="tms-stage is-<?= ViewEscape::escape($stage->state->value) ?>" data-stage-key="<?= ViewEscape::escape($stage->key) ?>">
             <i class="tms-stage-icon <?= ViewEscape::escape($stateIcon($stage->state)) ?>" data-stage-icon></i>
-            <span class="tms-stage-label" title="<?= ViewEscape::escape($stage->label) ?>"><?= ViewEscape::escape($stage->label) ?></span>
-            <span class="tms-stage-detail" data-stage-detail title="<?= ViewEscape::escape($detail) ?>"><?= ViewEscape::escape($detail) ?></span>
+            <span class="tms-stage-label"<?= ValueTitle::attribute($stage->label) ?>><?= ViewEscape::escape($stage->label) ?></span>
+            <span class="tms-stage-detail" data-stage-detail<?= ValueTitle::attribute($detail) ?>><?= ViewEscape::escape($detail) ?></span>
             <span class="tms-stage-count" data-stage-count><?= ViewEscape::escape($count) ?></span>
             <span class="tms-stage-elapsed" data-stage-elapsed><?= ViewEscape::escape($stage->elapsedLabel()) ?></span>
         </li>

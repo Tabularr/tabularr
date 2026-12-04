@@ -24,7 +24,7 @@ final class SiteIdLink
         }
 
         return '<a class="pm-link" href="' . ViewEscape::escape($url) . '" target="_blank" rel="noreferrer noopener" aria-label="Open ' . $named
-            . '" title="Opens ' . $named . ' in a new tab">' . ViewEscape::escape($site) . '</a> ' . ViewEscape::escape($id);
+            . '" data-tooltip="Opens ' . $named . ' in a new tab">' . ViewEscape::escape($site) . '</a> ' . ViewEscape::escape($id);
     }
 
     /**
@@ -40,7 +40,7 @@ final class SiteIdLink
         $named = ViewEscape::escape($site . ' ' . $id);
 
         return '<a class="pm-link" href="' . ViewEscape::escape($url) . '" target="_blank" rel="noreferrer noopener" aria-label="Open ' . $named
-            . '" title="Opens ' . $named . ' in a new tab">' . ViewEscape::escape($site) . '</a>';
+            . '" data-tooltip="Opens ' . $named . ' in a new tab">' . ViewEscape::escape($site) . '</a>';
     }
 
     /**
@@ -56,7 +56,7 @@ final class SiteIdLink
         $named = ViewEscape::escape($site . ' ' . $id);
 
         return ViewEscape::escape($id) . ' <a class="btn btn--xs btn--quiet btn--icon pm-links-open" href="' . ViewEscape::escape($url)
-            . '" target="_blank" rel="noreferrer noopener" aria-label="Open ' . $named . '" title="Opens ' . $named . ' in a new tab">'
+            . '" target="_blank" rel="noreferrer noopener" aria-label="Open ' . $named . '" data-tooltip="Opens ' . $named . ' in a new tab">'
             . Icon::OpenOnSite->html('button-icon') . '</a>';
     }
 }

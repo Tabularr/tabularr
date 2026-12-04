@@ -65,7 +65,7 @@ describe('the Edit Subtitles modal', () => {
 
         expect(document.querySelector('[data-subtitle-status]').textContent).toBe('Nothing selected');
         expect(button('clean').disabled).toBe(true);
-        expect(button('clean').title).toBe('Select subtitles first');
+        expect(button('clean').dataset.tooltip).toBe('Select subtitles first');
         expect(document.querySelector('[data-action="subtitles.clear"]').disabled).toBe(true);
         expect(document.querySelector('[data-subtitle-select-hint]').hidden).toBe(false);
     });
@@ -97,7 +97,7 @@ describe('the Edit Subtitles modal', () => {
         expect(button('name').querySelector('[data-subtitle-part]').hidden).toBe(true);
         expect(button('clean').disabled).toBe(false);
         expect(button('clean').querySelector('[data-subtitle-part]').textContent).toBe('2/3');
-        expect(button('clean').title).toBe('1 subtitle will be left out.\nS01E01 Track 5: Image-based subtitles have no text.');
+        expect(button('clean').dataset.tooltip).toBe('1 subtitle will be left out.\nS01E01 Track 5: Image-based subtitles have no text.');
         expect(button('convert').querySelector('[data-subtitle-part]').textContent).toBe('1/3');
     });
 
@@ -107,7 +107,7 @@ describe('the Edit Subtitles modal', () => {
         chip('1-c').click();
 
         expect(button('clean').disabled).toBe(true);
-        expect(button('clean').title).toBe('None of the selected subtitles can be cleaned.\nS01E01 Track 5: Image-based subtitles have no text.');
+        expect(button('clean').dataset.tooltip).toBe('None of the selected subtitles can be cleaned.\nS01E01 Track 5: Image-based subtitles have no text.');
     });
 
     it('enables More when any of its actions can take the selection', () => {
@@ -169,7 +169,7 @@ describe('the Edit Subtitles modal', () => {
         const menu = document.querySelector('[data-subtitle-more]').parentElement.querySelector('.sm-menu');
         expect(Array.from(menu.querySelectorAll('[data-subtitle-action]')).map((item) => item.dataset.subtitleAction))
             .toEqual(['convert', 'extract', 'embed', 'trash']);
-        expect(button('trash').title).toBe('Select subtitles first');
+        expect(button('trash').dataset.tooltip).toBe('Select subtitles first');
         chip('1-a').click();
         expect(button('trash').title).toBe('');
         expect(button('trash').disabled).toBe(false);

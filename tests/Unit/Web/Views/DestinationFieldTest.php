@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The destination input carries Browse, Recent and Favorites at its end, over one lazy list region. */
 final class DestinationFieldTest extends TestCase
@@ -62,7 +62,7 @@ final class DestinationFieldTest extends TestCase
     /** @param list<string> $favoritePaths */
     private function render(string $inputId, array $favoritePaths): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/ctx-dialog-dest-field.php', [
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/ctx-dialog-dest-field.php', [
             'destInputId' => $inputId,
             'destStatusId' => 'status',
             'prefillPath' => '/media/Movies',

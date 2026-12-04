@@ -16,9 +16,9 @@ use App\MediaProcessing\Subtitles\Received\ReceivedSubtitleStaging;
 use App\Web\Controllers\ReceivedSubtitleController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 final class ReceivedSubtitleControllerTest extends TestCase
 {
@@ -86,7 +86,7 @@ final class ReceivedSubtitleControllerTest extends TestCase
 
     public function testReceivedRowEscapesTheDroppedName(): void
     {
-        $renderer = new ViewRenderer(__DIR__ . '/../../../../src/Web/Views');
+        $renderer = new CheckedViewRenderer(__DIR__ . '/../../../../src/Web/Views');
         $html = $renderer->render('partials/subtitle-received-row.php', [
             'analysis' => [
                 'id' => str_repeat('a', 32), 'name' => '<img src=x>.srt',
@@ -101,7 +101,7 @@ final class ReceivedSubtitleControllerTest extends TestCase
 
     public function testAReceivedRowShowsTheTextLanguageOnlyWhenTheDetectorIsSure(): void
     {
-        $renderer = new ViewRenderer(__DIR__ . '/../../../../src/Web/Views');
+        $renderer = new CheckedViewRenderer(__DIR__ . '/../../../../src/Web/Views');
         $row = static fn(bool $reliable): string => $renderer->render('partials/subtitle-received-row.php', [
             'analysis' => [
                 'id' => str_repeat('a', 32), 'name' => 'subs_final.srt', 'video_id' => 9,
@@ -128,7 +128,7 @@ final class ReceivedSubtitleControllerTest extends TestCase
             self::unused(SubtitleInventoryService::class),
             self::unused(LibraryPathGuard::class),
             self::unused(LanguageUtils::class),
-            new ViewRenderer(__DIR__ . '/../../../../src/Web/Views'),
+            new CheckedViewRenderer(__DIR__ . '/../../../../src/Web/Views'),
             new ResultHandler($logger),
             $logger,
         );

@@ -5,7 +5,7 @@
  */
 use App\Web\Presenters\HelpIcon;
 use App\Web\Presenters\StateDot;
-use App\Web\Presenters\StateDotTone;
+use App\Web\Presenters\ValueTitle;
 
 $rowTitle = static fn(string $reason): string => ' title="' . $reason . '"';
 $helpAttributes = ' data-tooltip="Help"';
@@ -23,7 +23,7 @@ $helpAttributes = ' data-tooltip="Help"';
 </label>
 <?= '<span title="Value">' . HelpIcon::popover('Help', 'Help') . '</span>' ?> <!-- overlap -->
 <span title="Value"><b<?= $helpAttributes ?>>x</b></span> <!-- overlap -->
-<button data-tooltip="Help"><?= StateDot::html(StateDotTone::Live, 'Live') ?></button> <!-- overlap -->
+<button data-tooltip="Help"><span<?= ValueTitle::attribute('Value') ?>>x</span></button> <!-- overlap -->
 
 <span title="Value">x</span><button data-tooltip="Help"></button>
 <button data-tooltip="Help"><?= StateDot::html(attributes: ['hidden' => true]) ?></button>

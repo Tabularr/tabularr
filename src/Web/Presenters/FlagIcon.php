@@ -57,7 +57,7 @@ final class FlagIcon
 
         $titleAttr = '';
         if ($named && !$nameBeside) {
-            $titleAttr = ' title="' . ViewEscape::escape($title) . '"';
+            $titleAttr = ' data-tooltip="' . ViewEscape::escape($title) . '"';
         }
 
         return sprintf(

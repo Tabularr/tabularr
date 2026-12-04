@@ -35,4 +35,4 @@ if ($stale) {
 }
 ?>
 <?= Badge::html($word, $stale ? BadgeTone::Muted : BadgeTone::Accent, dot: !$stale,
-    attributes: ['id' => 'scheduler-status', 'title' => $detail, 'data-visual-nondeterministic' => true]) ?>
+    attributes: ['id' => 'scheduler-status', 'data-tooltip' => $detail, 'data-visual-nondeterministic' => true]) ?>

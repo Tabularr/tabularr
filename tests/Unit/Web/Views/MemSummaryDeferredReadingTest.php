@@ -15,12 +15,12 @@ use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandLine;
 use App\Core\Utils\ByteFormatter;
-use App\Web\Templating\ViewRenderer;
 use Override;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Process\NoNativeWindowsProcesses;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The layout never takes the memory reading itself, and the chip's own request never asks
@@ -76,7 +76,7 @@ final class MemSummaryDeferredReadingTest extends TestCase
         $_SERVER['DOCUMENT_ROOT'] = $projectRoot . '/web';
 
         try {
-            $renderer = new ViewRenderer($projectRoot . '/src/Web/Views');
+            $renderer = new CheckedViewRenderer($projectRoot . '/src/Web/Views');
 
             return $renderer->render('layout.php', [
                 'activeNav'       => 'general',
@@ -104,7 +104,7 @@ final class MemSummaryDeferredReadingTest extends TestCase
 
         self::assertSame(0, $reader->calls, 'the render must not enumerate the process table');
         self::assertStringContainsString('hx-get="/partials/mem-summary"', $html);
-        self::assertMatchesRegularExpression('/id="mem-summary"[^>]*title="Tabularr memory"/', $html);
+        self::assertMatchesRegularExpression('/id="mem-summary"[^>]*data-tooltip="Tabularr memory"/', $html);
     }
 
     /** A reading already inside the memo window is free, so there is nothing to fetch. */
@@ -133,7 +133,7 @@ final class MemSummaryDeferredReadingTest extends TestCase
     public function testTheFetchedChipCarriesNoRequestOfItsOwn(): void
     {
         $projectRoot = dirname(__DIR__, 4);
-        $renderer = new ViewRenderer($projectRoot . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer($projectRoot . '/src/Web/Views');
 
         $html = $renderer->render('partials/mem-summary.php', [
             'memSummary' => '300 MB',

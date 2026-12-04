@@ -818,10 +818,10 @@ function columnRowHtml(columnConfig, index) {
     const sortButton = columnSortButtonState(columnConfig);
     return `<div class="column-builder-row shared-builder-row${isPinned ? " is-pinned" : ""}${sourceUnavailable ? " is-source-unavailable" : ""}" data-rule-id="${columnId(columnConfig)}">
             <div class="shared-builder-row-ctl">
-                <label class="shared-builder-enabled-label" title="Enable/disable column">
+                <label class="shared-builder-enabled-label" data-tooltip="Enable/disable column">
                     <input class="shared-builder-enabled-check" type="checkbox" data-action="toggle-enabled"${columnConfig.enabled !== false ? " checked" : ""}>
                 </label>
-                <button class="shared-builder-drag-handle" title="Drag to reorder" aria-label="Drag to reorder" type="button" tabindex="-1" draggable="true">⣿</button>
+                <button class="shared-builder-drag-handle" data-tooltip="Drag to reorder" aria-label="Drag to reorder" type="button" tabindex="-1" draggable="true">⣿</button>
                 <span class="shared-builder-row-num">${index + 1}</span>
             </div>
             <div class="column-builder-column" data-role="column">${columnTriggerHtml(columnPickerCatalogFor(column), isWholeColumn(column) ? [column] : [], {
@@ -831,12 +831,12 @@ function columnRowHtml(columnConfig, index) {
             <div class="column-builder-width-combobox shared-builder-labeled" data-role="width-combo">${cellLabelHtml("Width")}${restingComboboxHtml(widthComboboxConfig(columnConfig))}</div>
             <input class="column-builder-label" data-role="label" type="text" value="${escapeHtml(columnConfig.label || "")}" placeholder="Custom column name" aria-label="Name">
             <button class="btn btn--icon column-builder-icon-button${isPinned ? " btn--active" : ""}" data-tooltip="${isPinned ? "Unpins this column and all columns below." : "Pins this column and all columns above."}" aria-label="${isPinned ? "Unpin column" : "Pin column"}" type="button" data-action="toggle-pin"><i class="${iconClasses("pin")}"></i></button>
-            <button class="btn btn--icon column-builder-icon-button${columnConfig.highlight ? " btn--active" : ""}" title="${columnConfig.highlight ? "Remove highlight" : "Highlight column"}" aria-label="${columnConfig.highlight ? "Remove highlight" : "Highlight column"}" type="button" data-action="toggle-highlight"><i class="${iconClasses("highlight-column")}"></i></button>
-            <button class="btn btn--icon column-builder-icon-button${sortButton.active ? " btn--active" : ""}" title="${escapeHtml(sortButton.title)}" aria-label="${escapeHtml(sortButton.title)}" type="button" data-action="cycle-sort"${sortButton.disabled ? " disabled" : ""}><i class="${iconClasses(sortButton.icon)}"></i></button>
+            <button class="btn btn--icon column-builder-icon-button${columnConfig.highlight ? " btn--active" : ""}" data-tooltip="${columnConfig.highlight ? "Remove highlight" : "Highlight column"}" aria-label="${columnConfig.highlight ? "Remove highlight" : "Highlight column"}" type="button" data-action="toggle-highlight"><i class="${iconClasses("highlight-column")}"></i></button>
+            <button class="btn btn--icon column-builder-icon-button${sortButton.active ? " btn--active" : ""}" data-tooltip="${escapeHtml(sortButton.tooltip)}" aria-label="${escapeHtml(sortButton.label)}" type="button" data-action="cycle-sort"${sortButton.disabled ? " disabled" : ""}><i class="${iconClasses(sortButton.icon)}"></i></button>
             <div class="shared-builder-row-actions">
-                <button class="shared-builder-row-action shared-builder-row-remove" title="Remove" aria-label="Remove" type="button" data-action="remove">−</button>
-                <button class="shared-builder-row-action shared-builder-row-duplicate" title="Duplicate row" aria-label="Duplicate row" type="button" data-action="duplicate">◻</button>
-                <button class="shared-builder-row-action shared-builder-row-add" title="Add row below" aria-label="Add row below" type="button" data-action="insert-after">+</button>
+                <button class="shared-builder-row-action shared-builder-row-remove" data-tooltip="Remove" aria-label="Remove" type="button" data-action="remove">−</button>
+                <button class="shared-builder-row-action shared-builder-row-duplicate" data-tooltip="Duplicate row" aria-label="Duplicate row" type="button" data-action="duplicate">◻</button>
+                <button class="shared-builder-row-action shared-builder-row-add" data-tooltip="Add row below" aria-label="Add row below" type="button" data-action="insert-after">+</button>
             </div>
         </div>`;
 }
@@ -997,27 +997,32 @@ function buildWidthCombobox(host, column) {
     return combobox;
 }
 
-const SORT_NOTE = "In Folder View, the sort applies to the files within each folder. A click on a header in the table sorts the folders too.";
+/**
+ * What a sort does in Folder View, which closes each tooltip of a row's sort button, so the
+ * button says in one sentence what it does and where.
+ */
+const SORT_SCOPE = ", within each folder in Folder View, where a click on a table header sorts the folders";
 
 /**
- * What a row's sort button draws: its icon, its title, whether it is lit, and whether the
- * column can sort at all. A hidden column, or one whose metadata has no sort key, cannot.
+ * What a row's sort button draws: its icon, its name, its tooltip, whether it is lit, and
+ * whether the column can sort at all. A hidden column, or one whose metadata has no sort key,
+ * cannot. The name says the state, and the tooltip says what the sort does.
  *
  * @param {ColumnBuilderColumn} column
- * @returns {{icon: string, title: string, active: boolean, disabled: boolean}}
+ * @returns {{icon: string, label: string, tooltip: string, active: boolean, disabled: boolean}}
  */
 function columnSortButtonState(column) {
     const sortable = column.enabled !== false && String(getColumnMeta(column.key)?.sort_key || "") !== "";
     if (!sortable) {
-        return {icon: "column-sort-none", title: "Cannot sort by this column", active: false, disabled: true};
+        return {icon: "column-sort-none", label: "Cannot sort by this column", tooltip: "Tabularr cannot sort the files by this column.", active: false, disabled: true};
     }
     if (column.sort === "asc") {
-        return {icon: "column-sort-asc", title: "Sorted ascending. " + SORT_NOTE, active: true, disabled: false};
+        return {icon: "column-sort-asc", label: "Sorted ascending", tooltip: "Sorts the files in ascending order" + SORT_SCOPE + ".", active: true, disabled: false};
     }
     if (column.sort === "desc") {
-        return {icon: "column-sort-desc", title: "Sorted descending. " + SORT_NOTE, active: true, disabled: false};
+        return {icon: "column-sort-desc", label: "Sorted descending", tooltip: "Sorts the files in descending order" + SORT_SCOPE + ".", active: true, disabled: false};
     }
-    return {icon: "column-sort-none", title: "Sort files by this column. " + SORT_NOTE, active: false, disabled: false};
+    return {icon: "column-sort-none", label: "Sort files by this column", tooltip: "Sorts the files by this column" + SORT_SCOPE + ".", active: false, disabled: false};
 }
 
 /**

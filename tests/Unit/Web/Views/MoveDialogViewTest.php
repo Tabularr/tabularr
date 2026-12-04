@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Pins the compact single-folder move hierarchy rendered by the shared dialog.
@@ -14,7 +14,7 @@ final class MoveDialogViewTest extends TestCase
 {
     public function testSingleFolderMoveUsesCompactModeAndAlignedPathRows(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $titlePath = '/media/Series/ANIME/Akane-banashi (2026)';
         $seasonPath = $titlePath . '/Season 01';
 
@@ -128,7 +128,7 @@ final class MoveDialogViewTest extends TestCase
 
     public function testCopyDialogUsesTheSameExplicitOperationModes(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $sourcePath = '/media/Series/Show/episode.mkv';
 
         $html = $renderer->render('partials/ctx-dialog-path-copy.php', [
@@ -253,7 +253,7 @@ final class MoveDialogViewTest extends TestCase
             ];
         }
 
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/ctx-dialog-path-' . $dialog . '.php', [
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/ctx-dialog-path-' . $dialog . '.php', [
             'fileIds' => [],
             'folderPaths' => [$folder],
             'prefillPath' => '',

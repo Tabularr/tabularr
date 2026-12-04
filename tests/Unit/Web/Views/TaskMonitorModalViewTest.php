@@ -9,11 +9,11 @@ use App\MediaServer\MetadataLocks\LockedCounts;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Jobs\TaskJob;
 use App\Web\Help\HelpTopics;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Pins the task monitor's transition from a running finder to its result set. */
 final class TaskMonitorModalViewTest extends TestCase
@@ -61,7 +61,7 @@ final class TaskMonitorModalViewTest extends TestCase
 
     public function testFinishedRunKeepsTheStagedNoticeAndMovesItsLinkToTheFooter(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $render = fn(string $status): string => $renderer->render('partials/task-monitor-progress.php', [
             'jobId' => 42,
             'job' => $this->job($status),
@@ -84,7 +84,7 @@ final class TaskMonitorModalViewTest extends TestCase
     /** The counters read the tab counts while the job's own columns lag, and a file in flight is not done. */
     public function testTheCountersReadTheTabCountsWhileTheJobLags(): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-monitor-progress.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-monitor-progress.php', [
             'jobId' => 42,
             'job' => $this->job('running'),
             'tabCounts' => ['all' => 10, 'changed' => 3, 'unchanged' => 2, 'staged' => 1, 'skipped' => 1, 'failed' => 1],
@@ -120,7 +120,7 @@ final class TaskMonitorModalViewTest extends TestCase
     /** A queued watch scan the running scan takes in says so where a queued run waits for a worker. */
     public function testAQueuedWatchScanTheRunningScanTakesInSaysSo(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('partials/task-monitor-modal.php', [
             'jobId' => 42,
             'job' => $this->job('queued'),
@@ -383,7 +383,7 @@ final class TaskMonitorModalViewTest extends TestCase
     /** @param list<int> $retryIds */
     private function renderFiles(string $status, ?int $retryOfJobId = null, array $retryIds = [], ?HelpTopics $helpTopics = null, ?int $realRunOfJobId = null, ?LockedCounts $undoLocks = null): string
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         return $renderer->render('partials/task-monitor-files.php', [
             'jobId' => 42,
@@ -449,7 +449,7 @@ final class TaskMonitorModalViewTest extends TestCase
      */
     private function render(string $status, bool $dryRun = false, array $definition = ['label' => 'Find example files', 'category' => 'find', 'result_profile' => 'finder'], bool $libraryReadOnly = false, array $paths = ['/media']): string
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('libraryReadOnly', $libraryReadOnly);
 
         return $renderer->render('partials/task-monitor-modal.php', [

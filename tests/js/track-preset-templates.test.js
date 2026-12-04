@@ -202,7 +202,7 @@ describe("the shared template list", () => {
         document.body.innerHTML = html;
 
         expect(document.querySelector("h3").textContent).toBe("<i>");
-        expect(document.querySelector("button").title).toBe("<b>");
+        expect(document.querySelector("button").dataset.tooltip).toBe("<b>");
         expect([document.querySelector("input").checked, document.querySelector("input").disabled]).toEqual([true, true]);
     });
 

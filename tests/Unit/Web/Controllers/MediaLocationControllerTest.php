@@ -18,10 +18,10 @@ use App\Tasks\System\ChangeMediaLocationSystemTask;
 use App\Web\Controllers\MediaLocationController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Change Media Location dialog's three endpoints: the preview partial, the launch of the
@@ -61,7 +61,7 @@ final class MediaLocationControllerTest extends TestCase
         self::assertStringContainsString('Records to Update', $html);
         self::assertMatchesRegularExpression('#<dt class="stat-tile__label">Files</dt><dd class="stat-tile__value">704,342</dd>#', $html);
         self::assertStringContainsString('Other records: 2 library paths.', $html);
-        self::assertStringContainsString('<li title="/srv/library/media/TV moves to Z:/TV">TV</li>', $html);
+        self::assertStringContainsString('<li title="/srv/library/media/TV moves to Z:/TV" data-title-value>TV</li>', $html);
         self::assertStringContainsString('395&nbsp;of 400&nbsp;sampled files are at the new location', $html);
         self::assertStringContainsString('<code>Z:/TV/Show/missing.mkv</code>', $html);
         self::assertStringContainsString('241&nbsp;paths reach 260&nbsp;characters', $html);
@@ -231,7 +231,7 @@ final class MediaLocationControllerTest extends TestCase
             $mover ?? self::createStub(MediaLocationMover::class),
             $taskHandler ?? self::createStub(TaskHandler::class),
             $registry,
-            new ViewRenderer(__DIR__ . '/../../../../src/Web/Views'),
+            new CheckedViewRenderer(__DIR__ . '/../../../../src/Web/Views'),
             new ResultHandler($logger),
             $logger,
         );

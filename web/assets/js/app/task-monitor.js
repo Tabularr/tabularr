@@ -24,6 +24,7 @@ import {iconClasses, iconGlyph} from "app/icons";
 import {addMercureTopicsFromUrl, isMercureLive, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
 import {openMenu} from "app/menu-controller";
 import {morphChildren, morphElement} from "app/dom-morph";
+import {setValueTitle} from "app/value-title";
 
 const log = createLogger("task-monitor", "Task monitor lifecycle, refreshes and live events");
 
@@ -410,7 +411,7 @@ function applyProgressFromMercure(payload) {
         if (isTerminal) {
             if (message !== "") {
                 logEl.style.display = "";
-                logEl.title = message;
+                setValueTitle(logEl, message);
                 let terminalIcon = iconGlyph("status-success");
                 let terminalIconClass = "tm-log-icon--success";
                 if (status === "failed") {
@@ -426,7 +427,7 @@ function applyProgressFromMercure(payload) {
             }
         } else if (message !== "") {
             logEl.style.display = "";
-            logEl.title = message;
+            setValueTitle(logEl, message);
     const icon = logEl.querySelector(`i.${iconGlyph("busy-spinner")}`);
             if (icon) {
                 logEl.textContent = "";
@@ -1332,7 +1333,7 @@ function renderSidePanel(hidden) {
     content?.classList.toggle("is-side-hidden", hidden);
     if (toggle) {
         toggle.setAttribute("aria-pressed", hidden ? "false" : "true");
-        toggle.title = hidden ? "Show the run info" : "Hide the run info";
+        toggle.dataset.tooltip = hidden ? "Show the run info" : "Hide the run info";
     }
 
     const covers = !hidden && sidePanelCovers();
@@ -1727,7 +1728,7 @@ function markPendingRestores() {
         row.querySelectorAll(".tmr-restore-btn").forEach((button) => {
             button.setAttribute("aria-disabled", "true");
             button.removeAttribute("hx-post");
-            button.setAttribute("title", "Tabularr is restoring the original");
+            button.setAttribute("data-tooltip", "Tabularr is restoring the original");
         });
         if (!row.querySelector("[data-restoring-mark]")) {
             const mark = document.createElement("div");

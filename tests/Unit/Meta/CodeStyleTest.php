@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Meta;
 
 use App\Core\Process\ProcessEnvironment;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * PHP source follows PER Coding Style 3.0, as `.php-cs-fixer.dist.php` defines it.
@@ -245,7 +245,7 @@ final class CodeStyleTest extends TestCase
         self::assertStringContainsString('use App\Core\Utils\Cast as ValueCast;', $fixed);
         self::assertStringContainsString('use App\Web\Config\Icon as Cast;', $fixed);
         self::assertStringContainsString("echo ValueCast::toString(Cast::Save->name);", $fixed);
-        self::assertSame('before:Save', (new ViewRenderer($root . '/src/Web/Views'))->render('probe.php'));
+        self::assertSame('before:Save', (new CheckedViewRenderer($root . '/src/Web/Views'))->render('probe.php'));
     }
 
     public function testIncludedTemplatesResolveTheirOwnImports(): void
@@ -284,7 +284,7 @@ final class CodeStyleTest extends TestCase
             $root,
         );
         self::assertSame(0, $exit, $stdout . $stderr);
-        self::assertSame('parent:SaveSave:after', (new ViewRenderer($views))->render('probe.php'));
+        self::assertSame('parent:SaveSave:after', (new CheckedViewRenderer($views))->render('probe.php'));
     }
 
     /** A copy of the config beside one probe template and one plain class, in a scratch directory. */

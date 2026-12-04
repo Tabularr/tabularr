@@ -6,12 +6,12 @@ namespace Tests\Unit\Web\Views;
 
 use App\Config\SettingsRegistry;
 use App\Tasks\Execution\TaskRegistry;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The list under each run option switch on Settings → Tasks shows every task that has the
@@ -116,7 +116,7 @@ final class TaskOptionValuesViewTest extends TestCase
     /** @param array<string, string> $values */
     private function page(array $values): DOMXPath
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('pages/settings/tasks.php', [
             'values' => $values,
             'defaults' => SettingsRegistry::SETTING_DEFAULTS,
