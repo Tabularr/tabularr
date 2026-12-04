@@ -236,7 +236,7 @@ pub async fn pick_directory(
 ) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
 
-    let mut picker = app.dialog().file().set_title("Choose directory");
+    let mut picker = app.dialog().file().set_title("Choose a folder");
     if let Some(initial) = initial_directory.filter(|path| !path.trim().is_empty()) {
         let native = PathBuf::from(native_separators(initial.trim()));
         if native.is_dir() {
@@ -249,7 +249,7 @@ pub async fn pick_directory(
     };
     let path = selected
         .into_path()
-        .map_err(|_| String::from("The selected directory is not a local path."))?;
+        .map_err(|_| String::from("The folder you picked is not on this computer."))?;
 
     Ok(Some(path.to_string_lossy().into_owned()))
 }

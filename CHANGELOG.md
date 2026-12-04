@@ -74,6 +74,9 @@ All notable changes to this project are documented here. The format follows
   word. Each now writes one Warning on the Events page for each such path, with the byte shown as
   `\0`. Playing, streaming, or downloading a file whose stored path holds the byte now answers that the
   file is not on disk before asking the disk, and logs the same Warning.
+- **Desktop — The folder picker of the desktop app is titled "Choose a folder".** The picker that
+  the folder button beside a path field opens, as in Add Library Path, was titled "Choose
+  directory", with no article and with a word the operating system's own picker does not use.
 - **Library — After a metadata provider is turned on, later Library Scans reach every title it
   still owes.** A plain Library Scan asks the provider about at most 1,000 of the titles it still
   owes, the ones that waited longest first. A title it could not answer, such as one no source
