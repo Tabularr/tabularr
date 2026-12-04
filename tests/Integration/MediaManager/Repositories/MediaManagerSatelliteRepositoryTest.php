@@ -6,11 +6,9 @@ namespace Tests\Integration\MediaManager\Repositories;
 
 use App\Core\Cache\CacheVersionRepository;
 use App\Core\Cache\VersionedCache;
-use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\DatabaseEpoch;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Models\Result;
-use App\Core\Utils\ResultHandler;
 use App\Library\Identity\MediaIdentityRepository;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use PHPUnit\Framework\Attributes\DataProvider;

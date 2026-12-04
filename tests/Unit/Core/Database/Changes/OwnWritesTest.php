@@ -83,7 +83,10 @@ final class OwnWritesTest extends LibraryMutationDatabaseTest
         self::assertSame(['files' => 2, 'titles' => 2], $this->reads, "The scan's worker counts the count of files again as the scan ends.");
     }
 
-    /** A request that wrote only a table no stored count read asks no source for its counts. */
+    /**
+     * A request that wrote only a counted table no stored count read asks no source for its counts,
+     * and one that wrote a table a stored count read asks the sources.
+     */
     public function testARequestThatWroteATableNoStoredCountReadAsksNoSource(): void
     {
         $counts = $this->sharedCounts($this->main, $this->logger, true);
@@ -92,6 +95,10 @@ final class OwnWritesTest extends LibraryMutationDatabaseTest
 
         $writes->settling(fn(): bool => $this->main->getDb()->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (2, 'C', '/m/C', 'movie', 'now', 'now')"));
         self::assertSame(['files' => 1, 'titles' => 2], $this->reads);
+        self::assertSame(1, $this->asked);
+
+        self::assertTrue($writes->settling(fn(): bool => $this->main->getDb()->exec("INSERT INTO media_title_details (media_title_id, status) VALUES (2, 'Ended')")));
+        self::assertSame(1, $this->asked, 'A write to a counted table no stored count read asks no source.');
 
         $writes->settling(fn(): bool => $this->main->getDb()->exec("INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ('/m/C/c.mkv', 'c.mkv', 'mkv', 1, 1, 'now')"));
         self::assertSame(['files' => 2, 'titles' => 2], $this->reads);
@@ -116,7 +123,10 @@ final class OwnWritesTest extends LibraryMutationDatabaseTest
 
     private function source(SharedCounts $counts): SharedCountSource
     {
-        return new class (fn() => $this->storedCounts($counts)) implements SharedCountSource {
+        return new class (function () use ($counts): void {
+            $this->asked++;
+            $this->storedCounts($counts);
+        }) implements SharedCountSource {
             public function __construct(private readonly \Closure $read) {}
 
             public function refreshSharedCounts(): void
