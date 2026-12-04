@@ -86,6 +86,10 @@ final class GateSession
         }
         $work = self::workFolder($tree, sys_get_temp_dir());
         GateFile::removeTree($work);
+        $emptied = GateTests::boundCompiled($tree);
+        if ($emptied !== null) {
+            echo 'gate: ', $emptied, "\n";
+        }
         $check = new GateCheck($tree, $work, $repository->state(), self::PROCESSES, room: static fn(): int => self::PROCESSES);
         [$only, $of] = $args === [] ? self::chosen($check->tests, $tree, $changes, (int) (GateFile::read($repository->state('limits.json'))['named'] ?? self::NAMED_FILES)) : [array_values($args), 'named on the command line'];
         echo 'gate: ', count($changes), ' files differ from ', $repository->target, ' ', substr($base, 0, 9), '. ', count($only), ' test files: ', $of, '. ', self::PROCESSES, ' processes, ', $priority, ".\n";

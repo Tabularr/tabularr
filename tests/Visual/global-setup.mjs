@@ -15,13 +15,14 @@
  * every one is refused only after Node has walked its whole tree. The pile stops growing
  * because of the redirection, and this only chips at what is already there.
  *
- * The folders of other trees that have not run the suite for a day go too, through
- * {@link pruneTreeDirectories}, because a deleted worktree leaves its folder with no other owner.
+ * The folders of other trees that have not run the suite for a day go too, their browser
+ * profiles and their fixture data roots, through {@link pruneTreeDirectories}, because a deleted
+ * worktree leaves its folders with no other owner.
  */
 
 import fs from "node:fs";
 import path from "node:path";
-import {browserTempDir, browserTempRoot, childrenOf, PROFILE_PREFIX, redirectTempToRunDirectory, removeQuietly, systemTempDir} from "./fixture-paths.mjs";
+import {browserTempDir, browserTempRoot, childrenOf, fixtureTempRoot, fixtureTreeDir, PROFILE_PREFIX, redirectTempToRunDirectory, removeQuietly, systemTempDir} from "./fixture-paths.mjs";
 import {PRUNE_BUDGET_MS, pruneTreeDirectories} from "./fixture-temp.mjs";
 
 /** Profile directories older than this are certainly not in use by a live run. */
@@ -82,8 +83,10 @@ export default function globalSetup() {
         process.stdout.write(`Pruned ${removed} abandoned browser profile director${removed === 1 ? "y" : "ies"} from ${systemTempDir}.\n`);
     }
 
-    const retired = pruneTreeDirectories(browserTempRoot, path.basename(browserTempDir));
-    if (retired > 0) {
-        process.stdout.write(`Pruned ${retired} retired tree director${retired === 1 ? "y" : "ies"} from ${browserTempRoot}.\n`);
+    for (const [root, own] of [[browserTempRoot, browserTempDir], [fixtureTempRoot, fixtureTreeDir]]) {
+        const retired = pruneTreeDirectories(root, path.basename(own));
+        if (retired > 0) {
+            process.stdout.write(`Pruned ${retired} retired tree director${retired === 1 ? "y" : "ies"} from ${root}.\n`);
+        }
     }
 }

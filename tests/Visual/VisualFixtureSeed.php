@@ -160,10 +160,11 @@ final class VisualFixtureSeed
             // The one mount that makes this fixture's on-disk files photographable. The bulk-rename
             // dialog drops any file `is_file()` cannot find, so two of the four media_files have to be
             // real files, and the only place this fixture may create one is its own data root, which
-            // sits inside the checkout. The Media Table prints the directory of every file it lists,
-            // so those two rows put `…/.claude/worktrees/<name>/var/visual-regression/…` into
-            // media-table.png and media-detail-panel.png, and a baseline carrying it could only ever
-            // match in the worktree that produced it.
+            // sits under the system temp in a folder named for the tree's fixture port and the worker
+            // slot. The Media Table prints the directory of every file it lists, so those two rows put
+            // `…/Temp/tabularr-visual-fixture/tree-<port>/slot-<n>/…` into media-table.png and
+            // media-detail-panel.png, and a baseline carrying it could only ever match on the machine,
+            // in the tree, and on the slot that produced it.
             //
             // Path Translation is the app's own single authority for showing a path as something else
             // (App\Web\Presenters\PathDisplay), so the fixture aliases that directory to a fixed client

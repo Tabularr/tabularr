@@ -111,6 +111,9 @@ final class CliTaskRunner
             foreach ($this->taskOptionArgParser->malformed($rawOptions) as $bad) {
                 $this->logger->warning('Ignoring malformed --option (expected key=value): ' . $bad, LogCategory::forClass(self::class));
             }
+            foreach ($this->taskOptionArgParser->nulByteRefusals($rawOptions) as $refusal) {
+                $refusal->log($this->resultHandler, __METHOD__);
+            }
 
             $this->logger->debug('run: task=' . ($taskName ?? 'null') . ' help=' . ($showHelp ? '1' : '0') . ' list=' . ($showList ? '1' : '0')
                 . ' options=' . implode(',', array_keys($this->taskOptionArgParser->parse($rawOptions))), LogCategory::forClass(self::class));
