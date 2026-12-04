@@ -1,6 +1,9 @@
 ---
 covers:
   - src/Backup/BackupService.php
+  - src/Backup/Recovery/NewerDataRestore.php
+  - src/Backup/Recovery/PreUpdateBackupName.php
+  - src/Web/Services/RestoreOfferGate.php
   - src/Backup/LandingBackup.php
   - src/Backup/RestoreLock.php
   - src/Backup/WaitingRestore.php
@@ -455,6 +458,11 @@ the check of a file above says. Retention deletes a `.db` or `.db.gz` directly i
 database. A row that names any other file takes no place among the backups kept, and both the row
 and the file stay. Backups in an earlier backup folder are such files.
 
+The newest backup whose name says an update made it, `pre_update_`, takes no place among the
+backups kept and is never deleted, until the next update makes another, because it is the backup an
+older version offers to restore. The Backups page marks its row Kept and says why. An older one
+counts like any other backup.
+
 ### The backup list describes the files
 
 A backup's row is written before `VACUUM INTO`, with `status = 'creating'` and size 0, so a
@@ -803,6 +811,54 @@ journal and before its rename has nothing to put back, so the start finishes it.
 because it has no database to land them in, and its log files hold what it did. Root's run starts
 the command again as the account that owns the data root, through `App\Core\Process\DataRootAccount`, so it
 leaves no log, lock, or database that the app cannot write.
+
+## Going back to an older version
+
+An older version that starts on a `tabularr.db` or a `config.json` a newer version wrote changes
+nothing by itself, and offers to restore the backup the update made before it changed the
+database. Every version from 0.2.0-beta has the offer, so it is the oldest version a user can come
+back to this way. `App\Backup\Recovery\NewerDataRestore` finds the backup and restores it, and
+`App\Web\Services\RestoreOfferGate` serves the page.
+
+| What the start finds | Where the offer answers |
+|---|---|
+| A `tabularr.db` above `SchemaMigrator::SCHEMA_VERSION` | `Bootstrap` reads the schema read-only before anything opens the file, records `too_new`, and holds the start. `WebKernel::newerDatabaseResponse()` answers without the request pipeline, whose first step opens the database |
+| A `config.json` above `ConfigSchema::VERSION` | `WebKernel::configSchemaResponse()`, before the app's own container exists, with a container of its own from `Bootstrap::restoreOfferContainer()`, whose `Config` reads the newer document only for the folders it names |
+
+Nothing on either path opens the newer database, because Windows refuses to move a file a
+connection holds, and a held start looks at the file again at every request, so a restored
+database is picked up without a restart. A command still meets the refusal in `SchemaMigrator`.
+
+The offer is the newest backup whose name `App\Backup\Recovery\PreUpdateBackupName` reads as one an
+update made, `pre_update_<version>_from_v<schema>_<date>_<time>.db` or `.db.gz`, from a schema at or
+above `MIN_SUPPORTED_VERSION` and at or below this version's. The name is read rather than the
+`system_backups` index, because the index is in the newer database. A backup still waiting beside
+the database counts too.
+
+A restore runs under `DatabaseRecoveryLock` and looks at the files again first, then:
+
+1. stages the backup beside the database and judges it as every restore does, so a refused backup
+   changes nothing;
+2. when `config.json` is newer, reads the settings file the backup carries from its own newest
+   `system_backups` row, and refuses a backup that carries none this version reads;
+3. ends the runs that waited in the backup and raises its id sequences above the newer database's;
+4. moves `tabularr.db` and `runtime.db` aside to `.set-aside-` names, or neither, and puts the
+   backup in place;
+5. when `config.json` is newer, moves it aside too and writes the backup's settings file in its
+   place, exactly as it was, so the next start converts it. A settings file this version reads
+   stays, because it holds the libraries and connections as they are now.
+
+Nothing is deleted, and `runtime.db` starts empty, because a newer version's runtime tables may not
+be this version's. The migration state is cleared, the restore leaves the report the next start
+shows, and that start converts the backup behind the progress page.
+
+The newest backup an update made stays outside Retention Count, as [Retention deletes only
+backups](#retention-deletes-only-backups) says, so the offer still has it weeks later. Windows
+Setup asks before it installs an older version over newer data, and its downgrade check names the
+backup the older version will offer, as [deploy/windows/README.md](../deploy/windows/README.md)
+says. The `.deb`, `.rpm`, and Arch packages install an older version and log a line, and a Docker
+image or the Mac app starts the older version as it is, so every install shape reaches the offer.
+[SECURITY.md](SECURITY.md#the-restore-offer) has who may confirm it.
 
 ## Damage while the app runs
 

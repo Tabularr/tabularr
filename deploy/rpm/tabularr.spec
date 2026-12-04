@@ -454,7 +454,7 @@ else
         # this app, the server about to be replaced, so a check here would report a conflict
         # on every upgrade.
         if [ -n "$PREVIOUS_BUILD" ] && [ -n "$BUILD" ] && [ "$PREVIOUS_BUILD" -gt "$BUILD" ]; then
-            log "this is an older version than the one that was installed. If it cannot read the database, the page says so and changes nothing."
+            log "this is an older version than the one that was installed. If a newer version changed the data, the page offers the backup from before that update and changes nothing until you confirm."
         fi
         log "restarting the service"
         systemctl try-restart tabularr.service || true

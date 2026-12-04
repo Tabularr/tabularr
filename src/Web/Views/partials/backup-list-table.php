@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Backup\BackupStatus;
+use App\Backup\Recovery\PreUpdateBackupName;
 use App\Backup\SystemBackup;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
@@ -70,6 +71,16 @@ foreach ($items as $item) {
     }
 }
 $count = count($items);
+
+// The newest backup an update made stays outside Retention Count, as BackupService keeps it, and
+// its row says so. The rows come newest first.
+$keptId = 0;
+foreach ($items as $item) {
+    if ($item->isRestorable() && PreUpdateBackupName::parse(basename($item->backupPath)) !== null) {
+        $keptId = $item->id;
+        break;
+    }
+}
 ?>
 <?php if ($error !== ''): ?>
     <div class="settings-section-rows">
@@ -98,6 +109,9 @@ $count = count($items);
                               // Without it, a backup that reads as a quarter of the
                               // database looks truncated.?>
                         <?= Badge::html('gz', BadgeTone::Muted, attributes: ['title' => 'Compressed with gzip']) ?>
+                    <?php endif; ?>
+                    <?php if ($item->id === $keptId): ?>
+                        <?= Badge::html('Kept', BadgeTone::Info, attributes: ['title' => 'The newest backup made before an update. Tabularr keeps it outside Retention Count until the next update makes another, because an older version of Tabularr offers to restore it when you go back.']) ?>
                     <?php endif; ?>
                 </td>
                 <td class="data-table__num"><?= ViewEscape::escape($formatBytes($item->backupSizeBytes)) ?></td>

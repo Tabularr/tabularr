@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 /**
  * Checks existing data before Windows Setup replaces an installed build.
- * Exit 0 permits replacement, 3 means newer data, and 2 means the check could not finish.
+ *
+ * Exit 0 permits replacement, 3 means newer data, and 2 means the check could not finish. On
+ * newer data the report also says whether a backup an update made before it changed the database
+ * is there for the target version to offer, and what restoring it loses, because Setup asks the
+ * person whether to install the older version anyway, and the older version then offers that
+ * backup. docs/DATABASE_RESTORE.md "Going back to an older version" has the whole path.
  */
 
 $arguments = [];
@@ -52,13 +57,42 @@ if ($configSchema === null) {
     fwrite(STDOUT, "Cannot read the config schema version from {$shown($configPath)}.\n");
     exit(2);
 }
+$global = $config['global_config'];
+
+// What the older version offers on newer data: the newest backup an update made before it changed
+// the database, from a schema the target opens. The installer runs this file without the app's
+// autoloader, so the name is read with the pattern of App\Backup\Recovery\PreUpdateBackupName,
+// which DowngradePreflightTest holds to the same names.
+$configuredBackups = is_string($global['db_backup_dir'] ?? null) ? trim($global['db_backup_dir']) : '';
+$offerSentence = static function (string $effectiveDataRoot) use ($configuredBackups, $targetDatabaseSchema, $targetVersion, $shown): string {
+    $backupDirectory = $configuredBackups !== '' ? rtrim($configuredBackups, '/\\') : $effectiveDataRoot . '/backups';
+    $newest = null;
+    foreach (glob($backupDirectory . '/pre_update_*') ?: [] as $path) {
+        if (preg_match('/^pre_update_(v\d[^_]*)_from_v(\d+)_(\d{8})_(\d{6})\.db(?:\.gz)?$/', basename($path), $parts) !== 1
+            || (int) $parts[2] > $targetDatabaseSchema || !is_file($path)) {
+            continue;
+        }
+        $madeAt = $parts[3] . $parts[4];
+        if ($newest === null || $madeAt > $newest['madeAt']) {
+            $newest = ['name' => basename($path), 'updatedBy' => $parts[1], 'madeAt' => $madeAt];
+        }
+    }
+    if ($newest === null) {
+        return "No backup from before that update was found in {$shown($backupDirectory)}, so {$targetVersion} cannot open this data, and installing it leaves Tabularr on a page that says so. To keep your data, install the newer version again instead.";
+    }
+    $when = substr($newest['madeAt'], 0, 4) . '-' . substr($newest['madeAt'], 4, 2) . '-' . substr($newest['madeAt'], 6, 2)
+        . ' ' . substr($newest['madeAt'], 8, 2) . ':' . substr($newest['madeAt'], 10, 2) . ' UTC';
+
+    return "After {$targetVersion} is installed, Tabularr offers to restore {$newest['name']}, the backup made on {$when} before the update to {$newest['updatedBy']} changed the database. It restores it only when you confirm. Everything Tabularr recorded since then is lost, and your media files are not touched.";
+};
+
+$configuredDataRoot = $global['data_dir'] ?? '';
+$rootForBackups = is_string($configuredDataRoot) && trim($configuredDataRoot) !== '' ? rtrim(trim($configuredDataRoot), '/\\') : $dataRoot;
 if ($configSchema > $targetConfigSchema) {
-    fwrite(STDOUT, "The settings file {$shown($configPath)} was changed by a newer version of Tabularr (schema v{$configSchema}), and {$targetVersion} reads up to schema v{$targetConfigSchema}. Restore a compatible backup before downgrading.\n");
+    fwrite(STDOUT, "The settings file {$shown($configPath)} was changed by a newer version of Tabularr (schema v{$configSchema}), and {$targetVersion} reads up to schema v{$targetConfigSchema}. {$offerSentence($rootForBackups)}\n");
     exit(3);
 }
 
-$global = $config['global_config'];
-$configuredDataRoot = $global['data_dir'] ?? '';
 if (!is_string($configuredDataRoot)) {
     fwrite(STDOUT, "The data directory in {$shown($configPath)} is invalid.\n");
     exit(2);
@@ -153,7 +187,7 @@ foreach ($databasePaths as $path) {
         exit(2);
     }
     if ($schema > $targetDatabaseSchema) {
-        fwrite(STDOUT, "The database {$shown($path)} was changed by a newer version of Tabularr (schema v{$schema}), and {$targetVersion} reads up to schema v{$targetDatabaseSchema}. Restore a compatible backup before downgrading.\n");
+        fwrite(STDOUT, "The database {$shown($path)} was changed by a newer version of Tabularr (schema v{$schema}), and {$targetVersion} reads up to schema v{$targetDatabaseSchema}. {$offerSentence($effectiveDataRoot)}\n");
         exit(3);
     }
     $schemas[] = 'v' . $schema;

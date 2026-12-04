@@ -826,6 +826,9 @@ services:
                 - App\Config\Writing\ConfigJsonStore
                 - App\Core\Lifecycle\PowerIntentFile
                 - App\Core\Diagnostics\AppProcessTableCache
+                # The restore offer writes the settings file a backup carries beside config.json
+                # and renames it over, as ConfigJsonStore does, without this version's schema.
+                - App\Backup\Recovery\NewerDataRestore
                 # A cached catalog icon under the data root, not a media file. Two workers
                 # may fetch the same icon at once, so the entry is written beside itself
                 # and renamed over, or a reader opens half an icon.
@@ -926,6 +929,7 @@ services:
                 # record of the webhooks an app may have saved late, the metadata providers' shared
                 # turns, the addresses of the Plex connections' host names, the names of this computer that
                 # only the resolver gives, and the data root's own folders.
+                - App\Backup\Recovery\NewerDataRestore
                 - App\Config\Deployment\ClaimCodeFile
                 - App\Config\Deployment\ListenScopeNotice
                 - App\Config\Deployment\PortChangeNotice

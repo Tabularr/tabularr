@@ -1,0 +1,285 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Web;
+
+use App\Config\AppDataRoot;
+use App\Config\ConfigSchema;
+use App\Config\Loading\ConfigDocumentLoader;
+use App\Core\Background\BackgroundSupervisor;
+use App\Core\Database\Migration\SchemaMigrator;
+use App\Core\Database\SqliteConnection;
+use App\Core\Logging\BootError;
+use App\Kernel\Bootstrap;
+use App\Web\Http\Request;
+use App\Web\Http\Response;
+use App\Web\Services\DatabaseRecoveryCodes;
+use App\Web\Services\RestoreOfferGate;
+use App\Web\WebKernel;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\MigrationV81Fixture;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * An older version of Tabularr started on data a newer version wrote, through the real kernel.
+ *
+ * A browser gets the restore offer, which names the newest backup an update made from a schema
+ * this version opens. Nothing changes until a person confirms, a visitor on another computer
+ * proves with the recovery code that they own this install, and the restore moves the newer
+ * files aside and never deletes them. Separate processes keep the session and the data root out
+ * of the rest of the run, and the background runner stays off.
+ */
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState(false)]
+final class RestoreOfferTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private const string BACKUP = 'pre_update_v0.3.0.20000-beta_from_v81_20261204_101500.db';
+
+    private string $root;
+
+    protected function setUp(): void
+    {
+        $this->root = $this->createTemporaryDirectory('restore-offer');
+        foreach (['log', 'db', 'runtime', 'backups'] as $directory) {
+            mkdir($this->root . '/' . $directory);
+        }
+        putenv('TABULARR_DB_PATH');
+        putenv(BackgroundSupervisor::DISABLED_ENV . '=1');
+        putenv(AppDataRoot::ENV_VAR . '=' . $this->root);
+        AppDataRoot::resetForTests();
+        BootError::setStderrSink(static function (string $line): void {});
+        $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+        $this->newerDatabase();
+    }
+
+    protected function tearDown(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_destroy();
+        }
+        BootError::setStderrSink(null);
+        putenv(BackgroundSupervisor::DISABLED_ENV);
+        putenv(AppDataRoot::ENV_VAR);
+        AppDataRoot::resetForTests();
+    }
+
+    public function testThePageNamesTheBackupAndWhatIsLost(): void
+    {
+        $this->writeConfig();
+        $this->backup(self::BACKUP);
+        // Made from a schema newer than this version opens, so it is never the one offered.
+        $this->backup('pre_update_v0.4.0.30000-beta_from_v' . (SchemaMigrator::SCHEMA_VERSION + 1) . '_20261205_101500.db');
+
+        $page = $this->kernel()->handle(new Request('GET', '/'));
+
+        self::assertSame(503, $page->getStatusCode());
+        $text = $this->text($page);
+        self::assertStringContainsString('This Data Comes from a Newer Version', $text);
+        self::assertStringContainsString(self::BACKUP, $text);
+        self::assertStringContainsString('Before the update to v0.3.0.20000-beta changed the database', $text);
+        self::assertStringContainsString('2026-12-04', $text, 'The page says when the backup was made.');
+        self::assertStringContainsString('recorded since then is lost', $text);
+        self::assertStringContainsString('Your media files are not touched', $text);
+        self::assertStringNotContainsString('from_v' . (SchemaMigrator::SCHEMA_VERSION + 1), $text);
+    }
+
+    public function testWithoutABackupThePageSaysToInstallTheNewerVersion(): void
+    {
+        $this->writeConfig();
+
+        $text = $this->text($this->kernel()->handle(new Request('GET', '/')));
+
+        self::assertStringContainsString('No Backup to Go Back To', $text);
+        self::assertStringContainsString('Install the newer version of Tabularr again', $text);
+        self::assertStringNotContainsString('Restore Backup', $text);
+    }
+
+    /** Nothing on the path holds the newer database open, so Windows lets the restore move it. */
+    public function testThePageLeavesTheNewerDatabaseClosed(): void
+    {
+        $this->writeConfig();
+        $this->backup(self::BACKUP);
+        $kernel = $this->kernel();
+        $kernel->warmRuntimeBootstrap();
+        $kernel->ensureBackgroundServices();
+        $kernel->handle(new Request('GET', '/'));
+        $kernel->handle(new Request('GET', '/api/health'));
+        $kernel->handle(new Request('GET', '/migration-status'));
+
+        self::assertTrue(rename($this->root . '/db/tabularr.db', $this->root . '/db/moved.db'), 'No connection holds the newer database.');
+        self::assertFileDoesNotExist($this->root . '/db/tabularr.db-wal');
+    }
+
+    public function testAnotherComputerNeedsTheRecoveryCode(): void
+    {
+        $this->writeConfig();
+        $this->backup(self::BACKUP);
+        $kernel = $this->kernel();
+        $_SERVER['REMOTE_ADDR'] = '192.168.1.50';
+        $headers = ['Host' => '192.168.1.10:7676'];
+        $page = $kernel->handle(new Request('GET', '/', [], $headers));
+        $codePath = $this->root . '/runtime/' . DatabaseRecoveryCodes::CODE_FILE_NAME;
+        self::assertFileExists($codePath, 'The page issues the code into the runtime folder.');
+        $code = (string) file_get_contents($codePath);
+        self::assertStringNotContainsString($code, $page->getBody(), 'The code is never in the page.');
+        self::assertStringNotContainsString(str_replace('\\', '/', $this->root), str_replace('\\', '/', $page->getBody()), 'Another computer reads no folder of this one.');
+        $token = $this->formToken($page);
+
+        $refused = $kernel->handle($this->post(['form_token' => $token, 'backup' => self::BACKUP, 'understood' => '1', 'recovery_code' => 'AAAAAAAAAA'], $headers));
+        self::assertSame(403, $refused->getStatusCode());
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION + 1, $this->schemaOf($this->root . '/db/tabularr.db'), 'A wrong code changes nothing.');
+
+        $restored = $kernel->handle($this->post(['form_token' => $token, 'backup' => self::BACKUP, 'understood' => '1', 'recovery_code' => $code], $headers));
+        self::assertSame(303, $restored->getStatusCode(), $this->text($restored));
+        self::assertSame(81, $this->schemaOf($this->root . '/db/tabularr.db'));
+        self::assertFileDoesNotExist($codePath, 'A restore that succeeded removes the code.');
+    }
+
+    public function testNothingIsRestoredUntilThePersonConfirms(): void
+    {
+        $this->writeConfig();
+        $this->backup(self::BACKUP);
+        $kernel = $this->kernel();
+        $token = $this->formToken($kernel->handle(new Request('GET', '/')));
+
+        $unconfirmed = $kernel->handle($this->post(['form_token' => $token, 'backup' => self::BACKUP]));
+        $forged = $kernel->handle($this->post(['form_token' => 'forged', 'backup' => self::BACKUP, 'understood' => '1']));
+
+        self::assertSame([422, 403], [$unconfirmed->getStatusCode(), $forged->getStatusCode()]);
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION + 1, $this->schemaOf($this->root . '/db/tabularr.db'));
+        self::assertSame([], glob($this->root . '/db/*.set-aside-*') ?: []);
+    }
+
+    /** A browser on this computer confirms without the code, and nothing newer is deleted. */
+    public function testTheRestoreMovesTheNewerFilesAside(): void
+    {
+        $this->writeConfig();
+        $this->backup(self::BACKUP);
+        $runtime = new SqliteConnection($this->root . '/db/runtime.db');
+        $runtime->exec('CREATE TABLE job_logs (id INTEGER PRIMARY KEY)');
+        $runtime->close();
+        $kernel = $this->kernel();
+        $token = $this->formToken($kernel->handle(new Request('GET', '/')));
+
+        $restored = $kernel->handle($this->post(['form_token' => $token, 'backup' => self::BACKUP, 'understood' => '1']));
+
+        self::assertSame(303, $restored->getStatusCode(), $this->text($restored));
+        self::assertSame(81, $this->schemaOf($this->root . '/db/tabularr.db'));
+        $databases = glob($this->root . '/db/tabularr.db.set-aside-*') ?: [];
+        self::assertCount(1, $databases);
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION + 1, $this->schemaOf($databases[0]), 'The newer database is kept.');
+        self::assertCount(1, glob($this->root . '/db/runtime.db.set-aside-*') ?: [], 'The newer runtime database is kept.');
+        self::assertFileDoesNotExist($this->root . '/db/runtime.db', 'The next start begins a new runtime database.');
+        self::assertFileExists($this->root . '/backups/' . self::BACKUP, 'The backup stays a backup.');
+    }
+
+    /** A settings file a newer version wrote is put back from the backup, and kept. */
+    public function testANewerSettingsFileComesBackFromTheBackup(): void
+    {
+        $this->writeConfig(ConfigSchema::VERSION + 1);
+        $newer = (string) file_get_contents($this->root . '/config.json');
+        $this->backup(self::BACKUP, withSettings: true);
+        $kernel = $this->kernel();
+
+        $page = $kernel->handle(new Request('GET', '/'));
+        self::assertStringContainsString('The database and the settings file were changed by a newer version', $this->text($page));
+        $restored = $kernel->handle($this->post(['form_token' => $this->formToken($page), 'backup' => self::BACKUP, 'understood' => '1']));
+
+        self::assertSame(303, $restored->getStatusCode(), $this->text($restored));
+        $put = json_decode((string) file_get_contents($this->root . '/config.json'), true);
+        self::assertIsArray($put);
+        self::assertSame(ConfigSchema::VERSION, $put['schema_version'] ?? null);
+        $kept = glob($this->root . '/config.json.set-aside-*') ?: [];
+        self::assertCount(1, $kept);
+        self::assertSame($newer, file_get_contents($kept[0]), 'The newer settings file is kept as it was.');
+        self::assertSame(81, $this->schemaOf($this->root . '/db/tabularr.db'));
+    }
+
+    private function kernel(): WebKernel
+    {
+        return new WebKernel(new Bootstrap());
+    }
+
+    private function newerDatabase(): void
+    {
+        $db = new SqliteConnection($this->root . '/db/tabularr.db');
+        MigrationV81Fixture::load($db);
+        self::assertTrue($db->exec('PRAGMA user_version = ' . (SchemaMigrator::SCHEMA_VERSION + 1)));
+        $db->close();
+    }
+
+    /** A backup of the v81 fixture under `$name`, carrying the settings file this version reads when `$withSettings`. */
+    private function backup(string $name, bool $withSettings = false): void
+    {
+        $db = new SqliteConnection($this->root . '/backups/' . $name);
+        MigrationV81Fixture::load($db);
+        if ($withSettings) {
+            $settings = $this->configDocument(ConfigSchema::VERSION);
+            self::assertTrue($db->exec('ALTER TABLE system_backups ADD COLUMN config_json TEXT'));
+            $insert = $db->prepare("INSERT INTO system_backups (backup_name, backup_path, status, config_json) VALUES ('backup', 'backup.db', 'completed', :config)");
+            self::assertNotFalse($insert);
+            $insert->bindValue(':config', (string) json_encode($settings), SQLITE3_TEXT);
+            self::assertNotFalse($insert->execute());
+            $insert->close();
+        }
+        $db->close();
+    }
+
+    private function schemaOf(string $path): int
+    {
+        $db = new SqliteConnection($path, SQLITE3_OPEN_READONLY);
+        $version = (int) $db->querySingle('PRAGMA user_version');
+        $db->close();
+
+        return $version;
+    }
+
+    /** @param array<string, string> $body @param array<string, string> $headers */
+    private function post(array $body, array $headers = []): Request
+    {
+        return new Request('POST', RestoreOfferGate::ACTION_PATH, [], ['Content-Type' => 'application/x-www-form-urlencoded'] + $headers, $body);
+    }
+
+    private function formToken(Response $page): string
+    {
+        self::assertSame(1, preg_match('/name="form_token" value="([0-9a-f]+)"/', $page->getBody(), $match), 'The page carries a form token.');
+
+        return $match[1] ?? '';
+    }
+
+    private function text(Response $response): string
+    {
+        return (string) preg_replace('/\s+/', ' ', strip_tags((string) preg_replace('#<(script|style)\b.*?</\1>#s', '', $response->getBody())));
+    }
+
+    private function writeConfig(int $schema = ConfigSchema::VERSION): void
+    {
+        file_put_contents($this->root . '/config.json', (string) json_encode($this->configDocument($schema), JSON_PRETTY_PRINT));
+    }
+
+    /** @return array<string, mixed> */
+    private function configDocument(int $schema): array
+    {
+        $template = (new ConfigDocumentLoader())->load(dirname(__DIR__, 3) . '/src/Config/.config.json.template');
+        if ($template->isFailure()) {
+            self::fail('The bundled config template is unreadable: ' . $template->getMessage());
+        }
+
+        $config = $template->getValue();
+        $global = is_array($config['global_config'] ?? null) ? $config['global_config'] : [];
+        $global['log_dir'] = $this->root . '/log';
+        $global['db_dir'] = $this->root . '/db';
+        $global['db_backup_dir'] = $this->root . '/backups';
+        $config['global_config'] = $global;
+        $config['libraries'] = [];
+        $config['connections'] = [];
+        $config['schema_version'] = $schema;
+
+        return $config;
+    }
+}

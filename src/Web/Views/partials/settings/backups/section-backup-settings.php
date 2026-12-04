@@ -60,7 +60,7 @@ $backupDirHint = SettingsDefaultHint::of(
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Retention Count</strong>
-                <span class="settings-row-desc">Once there are more backups than this, each new backup deletes the oldest one. It never deletes a file that another program wrote. 0 keeps every backup.</span>
+                <span class="settings-row-desc">Once there are more backups than this, each new backup deletes the oldest one. It never deletes a file that another program wrote. 0 keeps every backup. The newest backup made before an update is kept outside this count, marked Kept, until the next update makes another, because an older version of Tabularr offers to restore it when you go back.</span>
             </div>
             <div class="settings-row-value">
                 <div class="control-affix control-affix--with-unit">
