@@ -191,11 +191,11 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('hx-post="/ui/wrong-episodes/41/unhide"', $files);
         self::assertStringNotContainsString('/ui/wrong-episodes/41/hide"', $files);
         self::assertStringNotContainsString('/wrong-episodes/hide"', $files, 'Hidden offers no Hide All.');
-        self::assertStringContainsString('<span class="pm-wrong-holds" title="Salt and Copper">Salt and Copper</span>', $files);
-        self::assertStringContainsString('<span class="pm-wrong-file" title="' . htmlspecialchars($name, ENT_QUOTES) . '">', $files);
+        self::assertStringContainsString('<span class="pm-wrong-holds" data-tooltip="Salt and Copper">Salt and Copper</span>', $files);
+        self::assertStringContainsString('<span class="pm-wrong-file" data-tooltip="' . htmlspecialchars($name, ENT_QUOTES) . '">', $files);
         self::assertMatchesRegularExpression('~<span class="pm-wrong-file"[^>]*><span class="data-table__cut"><span class="data-table__cut-head">Star Harbor[^<]*</span><span class="data-table__cut-tail">[^<]*\]-GROUP\.mkv</span>~', $files, 'Two files of one episode differ near the end, as a release group does, so the name is cut in the middle and its end shows.');
-        self::assertStringNotContainsString('Status</th>', $files, 'The kind is in the tooltip of what the server shows, not in a column of badges.');
-        self::assertMatchesRegularExpression('~<span class="pm-wrong-shows pm-wrong-shows--none" title="Plex Main matches the file to no episode\. Not Matched, found [^"]+\.">~', $files);
+        self::assertStringNotContainsString('Status</th>', $files, 'The kind is in the color of what the server shows, not in a column of badges.');
+        self::assertMatchesRegularExpression('~<span class="pm-wrong-shows pm-wrong-shows--none" data-tooltip="Plex Main matches the file to no episode\. Found [^"]+\.">~', $files);
         self::assertStringContainsString('<table class="data-table data-table--inset data-table--fixed pm-wrong-table">', $files);
         self::assertStringNotContainsString('sure match', $files, 'The sentence over the table names no state.');
         self::assertStringNotContainsString('id="review-matches-kinds"', $files, 'Files have no kind of title.');
@@ -206,7 +206,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     /**
      * Emby names an episode it could not match after its file, so what the server shows would be
      * the file's whole name. When the name the server shows is the file's own name, the cell says
-     * No episode, muted, with the server and the whole name in its tooltip, and a name the server
+     * No episode, muted, and its hover says the server shows the file's name, and a name the server
      * gave of its own, such as Plex's "Episode 43", stays as it is, in the warning color, after the
      * server's logo.
      */
@@ -220,8 +220,8 @@ final class ReviewMatchesContentViewTest extends TestCase
             'query' => new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS),
         ]);
 
-        self::assertMatchesRegularExpression('~<span class="pm-wrong-shows pm-wrong-shows--none" title="' . preg_quote(htmlspecialchars('Emby shows the file name, ' . $name . ', rather than an episode.', ENT_QUOTES), '~') . '[^"]*">\s*<span class="settings-mark[^"]*"[^>]*><span class="logo settings-mark__logo" data-logo="emby"[^>]*></span></span>\s*<span class="pm-wrong-shows__text">No episode</span>~', $html);
-        self::assertMatchesRegularExpression('~<span class="pm-wrong-shows" title="Plex Main shows Episode 43\. Shows Another Episode, found [^"]+\.">\s*<span class="settings-mark[^"]*"[^>]*><span class="logo settings-mark__logo" data-logo="plex"[^>]*></span></span>\s*<span class="pm-wrong-shows__text">Episode 43</span>~', $html);
+        self::assertMatchesRegularExpression('~<span class="pm-wrong-shows pm-wrong-shows--none" data-tooltip="' . preg_quote(htmlspecialchars("Emby shows the file's name rather than an episode. Found ", ENT_QUOTES), '~') . '[^"]*">\s*<span class="settings-mark[^"]*"[^>]*><span class="logo settings-mark__logo" data-logo="emby"[^>]*></span></span>\s*<span class="pm-wrong-shows__text">No episode</span>~', $html);
+        self::assertMatchesRegularExpression('~<span class="pm-wrong-shows" data-tooltip="Plex Main shows Episode 43\. Found [^"]+\.">\s*<span class="settings-mark[^"]*"[^>]*><span class="logo settings-mark__logo" data-logo="plex"[^>]*></span></span>\s*<span class="pm-wrong-shows__text">Episode 43</span>~', $html);
     }
 
     /**
@@ -244,6 +244,9 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('<span class="pm-wrong-head__count">1 file</span>', $html);
         self::assertStringContainsString('hx-post="/ui/title/5/wrong-episodes/hide" hx-vals="' . htmlspecialchars('{"from":"review","group":"unmatched"}', ENT_QUOTES) . '"', $html);
         self::assertStringContainsString('<code class="code-token code-token--clip"><span class="pm-wrong-code">S01E02</span></code>', $html);
+        $table = substr($html, (int) strpos($html, '<table class="data-table data-table--inset data-table--fixed pm-wrong-table">'));
+        self::assertStringNotContainsString(' title="', substr($table, 0, (int) strpos($table, '</table>')), 'Every hover in the table is the tooltip of Tabularr, never a title of the browser.');
+        self::assertStringContainsString('data-tooltip="Hide every file of this series listed here"', $html);
     }
 
     /**
