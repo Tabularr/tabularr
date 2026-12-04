@@ -98,6 +98,11 @@ All notable changes to this project are documented here. The format follows
   until then. While Tabularr runs, it now writes the file again within a minute of a change. A
   Windows certificate store that cannot be read is named in a warning in the log, where it was left
   out without a word.
+- **Deploy — A root certificate added to or removed from Windows reaches the real-time updates
+  within two minutes.** The connection that sends live page updates to a Mercure hub at an https
+  address is used for many requests, and it kept the trusted roots it read at its first request for
+  24 hours, so a change to the file of trusted roots reached it only a day later. It now reads the
+  file again every 60 seconds, as often as Tabularr writes it.
 - **UI — A VobSub subtitle inside a video shows in the video player.** The player drew nothing for
   a VobSub track when it drew picture subtitles in the browser, because Tabularr sent every picture
   subtitle in the form that holds only PGS subtitles. Tabularr now sends a VobSub track in a
