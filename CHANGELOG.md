@@ -176,12 +176,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Media Table — A media manager column is read for each file by the file's own manager.** While
-  one media manager can be used and another one is turned on but cannot be, because its API key or
-  address is blank, the other manager's files take no style marks and match no filter condition
-  from what it stored earlier, and a notice above the table names it, as in "Not connected: Sonarr.
-  The styles on the media manager columns mark none of its files." The files of the manager that
-  can be used keep their marks, and a style and a filter read the same values.
+- **UI — A media manager column in the Media Table is read for each file by the file's own
+  manager.** While one media manager can be used and another one is turned on but cannot be,
+  because its API key or address is blank, the other manager's files take no style marks and match
+  no filter condition from what it stored earlier, and a notice above the table names it, as in
+  "Not connected: Sonarr. The styles on the media manager columns mark none of its files." The
+  files of the manager that can be used keep their marks, and a style and a filter read the same
+  values.
 
 - **Performance — An update that adds an index no longer slows metadata merges until that night's
   maintenance.** The database upgrade analyzes each table that gained an index, so the merge a

@@ -130,7 +130,7 @@ final class MediaTableServiceTest extends TestCase
         if ($mediaFilterRuleResolver === null) {
             $mediaFilterRuleResolver = self::createStub(MediaFilterRuleResolver::class);
             $mediaFilterRuleResolver->method('resolveFilterRulesWithErrorsFromContext')
-                ->willReturn(['rules' => [], 'errors' => [], 'missing' => [], 'missing_details' => [], 'unreadable' => []]);
+                ->willReturn(['rules' => [], 'errors' => [], 'missing' => [], 'missing_details' => [], 'unreadable' => [], 'unusable_managers' => []]);
         }
 
         return new MediaTableService(
@@ -1154,7 +1154,7 @@ final class MediaTableServiceTest extends TestCase
             ->willReturn([
                 'rules' => [],
                 'errors' => ['Invalid field comparison: Select a comparison field.'],
-                'missing' => [], 'missing_details' => [], 'unreadable' => [],
+                'missing' => [], 'missing_details' => [], 'unreadable' => [], 'unusable_managers' => [],
             ]);
 
         $result = $this->makeService(
@@ -1350,7 +1350,7 @@ final class MediaTableServiceTest extends TestCase
 
         $filterResolver = $this->createStub(MediaFilterRuleResolver::class);
         $filterResolver->method('resolveFilterRulesWithErrorsFromContext')
-            ->willReturn(['rules' => $rules, 'errors' => [], 'missing' => [], 'missing_details' => [], 'unreadable' => []]);
+            ->willReturn(['rules' => $rules, 'errors' => [], 'missing' => [], 'missing_details' => [], 'unreadable' => [], 'unusable_managers' => []]);
 
         $tableRepository = $this->createMock(MediaTableRepository::class);
         $tableRepository->expects(self::once())
