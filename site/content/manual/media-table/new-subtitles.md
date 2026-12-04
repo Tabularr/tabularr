@@ -94,10 +94,10 @@ Pressing an alert opens *Edit Subtitles* on the subtitle, already on the step th
 
 | Alert | Step it opens |
 |---|---|
-| Ads found | *Clean* |
-| Long lines, Text errors | *Fix* |
-| Reads as French, or *No language tag* | *Label* |
-| Stops at 79%, Starts after video, Ends 4 min 4 s late, Runs 1.4 s late, Speed 25 to 23.976, Video changed, Video cut, Timing changed | *Basic Sync*, with the offset or the speed filled in when the alert names one |
+| *Ads found* | *Clean* |
+| *Long lines*, *Text errors* | *Fix* |
+| *Reads as French*, or *No language tag* | *Label* |
+| *Stops at 79%*, *Starts after video*, *Ends 4 min 4 s late*, *Runs 1.4 s late*, *Speed 25 to 23.976*, *Video changed*, *Video cut*, *Timing changed* | *Basic Sync*, with the offset or the speed filled in when the alert names one |
 
 An alert that no step fixes, such as *Not read yet*, *No cues*, or *File replaced*, is a plain label, and *Review* opens *Edit Subtitles* on the subtitle as usual.
 
