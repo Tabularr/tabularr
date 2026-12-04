@@ -16,6 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\GzipFile;
+use App\Library\Libraries\Location\MediaLocationMoveRepository;
 
 /**
  * Builds a backup into a staging file beside the database and judges whether it may become it.
@@ -234,7 +235,73 @@ final readonly class BackupStaging
             )->withCategory(LogCategory::forClass(self::class));
         }
 
-        return null;
+        return $this->nulByteRefusal($backupPath, $stagingPath);
+    }
+
+    /**
+     * The refusal of a backup that holds a path with a NUL byte, or null when it holds none.
+     *
+     * No file name can hold the byte, and Tabularr refuses such a path wherever it takes one in,
+     * so neither database holds one and no read of a stored path checks for it, as docs/PATHS.md
+     * "Names with a NUL byte" says. A restore takes in a whole database, and it cannot leave one
+     * row out, because the identity chain keeps every row, so a backup that holds such a path is
+     * refused whole. It is a backup written by hand, by another program, or before those checks.
+     * The plain path columns of {@see MediaLocationMoveRepository::PATH_COLUMNS} in tabularr.db are
+     * read as bytes, and its JSON columns and the settings for the byte as JSON writes it,
+     * `\u0000`. On a copy of 1,076,730 files this read took about 10.5 seconds, beside the
+     * tens of seconds of `quick_check`. A table or a column an older backup lacks is passed by.
+     *
+     * @return Result<never>|null
+     */
+    private function nulByteRefusal(string $backupPath, string $stagingPath): ?Result
+    {
+        $columns = [];
+        foreach (MediaLocationMoveRepository::PATH_COLUMNS as [$table, $column]) {
+            if (!str_contains($table, '.')) {
+                $columns[] = [$table, $column, "instr(CAST(\"{$column}\" AS BLOB), x'00') > 0"];
+            }
+        }
+        foreach ([...MediaLocationMoveRepository::JSON_COLUMNS, ['app_settings', 'setting_key', 'setting_value']] as [$table, , $column]) {
+            $columns[] = [$table, $column, 'instr("' . $column . '", \'\u0000\') > 0'];
+        }
+
+        $staged = null;
+        $found = [];
+        $total = 0;
+
+        try {
+            $staged = new SqliteConnection($stagingPath, SQLITE3_OPEN_READONLY);
+            $staged->enableExceptions(true);
+            foreach ($columns as [$table, $column, $holdsTheByte]) {
+                $present = $staged->querySingle("SELECT COUNT(*) FROM pragma_table_info('{$table}') WHERE name = '{$column}'");
+                if (Cast::toInt($present) === 0) {
+                    continue;
+                }
+                $count = Cast::toInt($staged->querySingle("SELECT COUNT(*) FROM \"{$table}\" WHERE {$holdsTheByte}"));
+                if ($count > 0) {
+                    $found[] = number_format($count) . ' in ' . $table . '.' . $column;
+                    $total += $count;
+                }
+            }
+        } catch (\Throwable $e) {
+            return Result::runtimeFailure(
+                'The backup could not be read as a database (' . $e->getMessage()
+                . '): ' . $backupPath . '. Nothing was changed.',
+            )->withCategory(LogCategory::forClass(self::class));
+        } finally {
+            $staged?->close();
+        }
+        if ($found === []) {
+            return null;
+        }
+        $last = array_pop($found);
+
+        return Result::invalidArgumentFailure(
+            basename($backupPath) . ' holds ' . number_format($total) . ' paths or settings with a NUL byte, which no file name can hold: '
+            . ($found === [] ? $last : implode(', ', $found) . ' and ' . $last)
+            . '. It was not restored, so choose another backup. Nothing was changed.',
+            LogLevel::Warning,
+        )->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
