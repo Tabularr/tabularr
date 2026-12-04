@@ -67,6 +67,11 @@ mkdir -p "$OUTPUT_DIR"
 # The source is copied into the container rather than built in place. tauri-build writes
 # gen/schemas into the crate directory, and desktop/target on a Windows checkout holds the
 # Windows build, which this must neither read nor overwrite.
+#
+# A warning in Tabularr's own crate stops the build. Code that only Windows calls warns only
+# here, so this is where an unmarked one is caught. `cargo rustc` hands `-D warnings` to the
+# crate itself and not to its dependencies, whose lints Cargo caps. The refusal is safe because
+# the image pins the compiler, so a new Rust release cannot add a warning between two builds.
 log "compiling desktop/ in $IMAGE"
 podman run --rm --network host \
     --volume "$APP_ROOT/desktop:/src:ro" \
@@ -78,9 +83,9 @@ podman run --rm --network host \
         mkdir -p /build/desktop
         ( cd /src && tar -cf - --exclude=./target . ) | ( cd /build/desktop && tar -xf - )
         cd /build/desktop
-        CARGO_TARGET_DIR=/build/target cargo build --release --locked
+        CARGO_TARGET_DIR=/build/target cargo rustc --release --locked -- -D warnings
         install -m 0755 /build/target/release/TabularrShell "/out/$BINARY_NAME"
-    ' || die "cargo build failed in the container - see above"
+    ' || die "the crate did not compile in the container, or it warned - see above"
 
 BINARY="$OUTPUT_DIR/$BINARY_NAME"
 [ -x "$BINARY" ] || die "the build reported success but $BINARY is not there"
