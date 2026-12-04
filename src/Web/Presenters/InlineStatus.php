@@ -62,14 +62,17 @@ final readonly class InlineStatus
     }
 
     /**
-     * One status line whose message is markup, for a message that sets a few words apart, such as
-     * a warning whose advice follows it in the text color. The caller escapes every text in it.
+     * One status line whose message is markup, for a message that sets a few words apart. The
+     * caller escapes every text in it. `$advice` is what to do about what the message says, as
+     * text, which follows the message after a space in the same paragraph and in the text color, so
+     * the tone's color marks only what happened and the advice wraps under the message's text.
      *
      * @param string     $messageHtml The message, as HTML whose texts are escaped.
      * @param StatusTone $tone        The color and the icon the line leads with.
      * @param bool       $small       The caption size.
+     * @param string     $advice      What to do about it, as text, or '' for none.
      */
-    public static function markupHtml(string $messageHtml, StatusTone $tone = StatusTone::Neutral, bool $small = false): string
+    public static function markupHtml(string $messageHtml, StatusTone $tone = StatusTone::Neutral, bool $small = false, string $advice = ''): string
     {
         if ($messageHtml === '') {
             return self::html('', $tone, $small);
@@ -78,7 +81,9 @@ final readonly class InlineStatus
 
         return '<div class="' . ViewEscape::escape('inline-status' . ($small ? ' inline-status--sm' : '') . ($tone->modifier() === '' ? '' : ' ' . $tone->modifier())) . '">'
             . ($icon === null ? '' : $icon->html('inline-status__icon'))
-            . '<span class="inline-status__text">' . $messageHtml . '</span></div>';
+            . '<span class="inline-status__text">' . $messageHtml
+            . ($advice === '' ? '' : ' <span class="inline-status__advice">' . ViewEscape::escape($advice) . '</span>')
+            . '</span></div>';
     }
 
     /** An error line, announced as an alert. */

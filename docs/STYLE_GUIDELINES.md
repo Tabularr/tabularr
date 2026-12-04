@@ -2477,8 +2477,10 @@ line with an empty message, in the element its row needs, as
   `inline-status--sm` line in its tone rather than a callout, so the row draws no box.
 - `InlineStatus::markupHtml()` takes a message as markup whose texts the caller escaped, for a
   warning that sets a few words apart in bold, as the warning of a gone ID on Metadata Matches
-  does. Its advice follows the first sentence after a space in the same paragraph and color, so
-  it wraps under the text rather than under the icon.
+  does. A warning's color covers only the sentence that says what happened. What to do about it
+  goes in `advice`, which the line draws as `inline-status__advice` after a space in the same
+  paragraph and in the text color, so the advice wraps under the sentence's text rather than
+  under the icon and reads as the next sentence rather than as more of the warning.
 - A value that names a state, such as a row's status cell or a path check result, is not a
   status message.
 

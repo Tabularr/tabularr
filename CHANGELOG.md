@@ -31,6 +31,10 @@ All notable changes to this project are documented here. The format follows
   runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
   Kerberos used them and it already left that runtime, so the build no longer makes them and the
   notices, and the License tag of the .rpm, credit only what the runtime holds.
+- **Metadata Matches — The advice of a gone ID's warning is in the text color.** On *Missing
+  Titles*, the warning of a title whose ID TMDB or TVDB no longer holds keeps its orange for the
+  sentence that says what happened, and the advice after it, from "Search TMDB for the title it
+  was merged into" on, follows in the same paragraph in the ordinary text color.
 
 ### Fixed
 
