@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Services;
 
 use App\Core\Database\Changes\SharedCounts;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Database\TitleSearch;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -15,6 +18,7 @@ use App\Web\Services\MovedTitleReview;
 use ReflectionClass;
 use Tests\Support\Database\SharedCountsOnTheDatabase;
 use Tests\Support\LibraryMutationDatabaseTest;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Mirrors: src/Web/Services/MovedTitleReview.php
@@ -26,6 +30,7 @@ use Tests\Support\LibraryMutationDatabaseTest;
  */
 final class MovedTitleReviewTest extends LibraryMutationDatabaseTest
 {
+    use CreatesTemporaryDirectories;
     use SharedCountsOnTheDatabase;
 
     private int $reads = 0;
@@ -34,8 +39,15 @@ final class MovedTitleReviewTest extends LibraryMutationDatabaseTest
 
     private MediaTitleMovePairRepository $pairs;
 
+    /** The database file, so another connection to it stands for another worker. */
+    private string $path = '';
+
+    /** @var list<SqliteConnection> */
+    private array $otherConnections = [];
+
     protected function setUp(): void
     {
+        $this->path = $this->createTemporaryDirectory('moved-title-review') . '/main.db';
         parent::setUp();
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES
                      (20, 'Lab Show', '/media/A/Lab Show (2020)', 'series', 'now', 'now'),
@@ -128,11 +140,104 @@ final class MovedTitleReviewTest extends LibraryMutationDatabaseTest
         self::assertSame(2, $this->reads);
     }
 
+    /**
+     * A Keep Both that another worker records while this one reads the open pairs from the files
+     * stays kept: the open pairs this worker read are not written over it, and the next page reads
+     * them again, so the pair is not listed again with buttons that both say it is no longer offered.
+     */
+    public function testKeepBothDuringAReadOfTheOpenPairsStaysKept(): void
+    {
+        $other = $this->otherWorker();
+        $pairs = $this->pairsThatWriteDuringTheRead(function () use ($other): void {
+            self::assertSame(1, self::assertSucceeded($other->keepApart(1, 'now')));
+        });
+
+        $this->review(null, $pairs)->waiting();
+
+        self::assertSame(0, $this->scalar('SELECT open FROM media_title_move_pairs WHERE id = 1'), 'The kept pair stays closed.');
+        self::assertSame(0, $this->review()->waiting());
+    }
+
+    /** A pair a scan records while a worker reads the open pairs stays open, and the top bar counts it. */
+    public function testAPairRecordedDuringAReadOfTheOpenPairsStaysOpen(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES
+                     (22, 'Other Show', '/media/A/Other Show (2021)', 'series', 'now', 'now'),
+                     (23, 'Other Show', '/media/B/Other Show (2021)', 'series', 'now', 'now')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (22, 22, 'title', 'now', 'now'), (23, 23, 'title', 'now', 'now')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at, deleted_at, deleted_reason) VALUES
+                     (22, 22, '/media/A/Other Show (2021)/a.mkv', 'a.mkv', 'mkv', 1, 1, 'now', 'now', 'missing'),
+                     (23, 23, '/media/B/Other Show (2021)/a.mkv', 'a.mkv', 'mkv', 1, 1, 'now', NULL, NULL)");
+        $other = $this->otherWorker();
+        $pairs = $this->pairsThatWriteDuringTheRead(function () use ($other): void {
+            self::assertSame(1, self::assertSucceeded($other->record([[22, 23]], 'now')));
+        });
+
+        $this->review(null, $pairs)->waiting();
+
+        self::assertSame(2, $this->scalar('SELECT SUM(open) FROM media_title_move_pairs'), 'The recorded pair stays open.');
+        self::assertSame(2, $this->review()->waiting());
+    }
+
+    /**
+     * A repository whose first read of the open pairs from the files runs `$write` after it read
+     * them, as another worker's write that lands while this one reads.
+     *
+     * @param \Closure(): void $write
+     */
+    private function pairsThatWriteDuringTheRead(\Closure $write): MediaTitleMovePairRepository
+    {
+        return new class ($this->main, $this->logger, $this->factory, $write) extends MediaTitleMovePairRepository {
+            /** @param \Closure(): void $write */
+            public function __construct(\App\Core\Database\MainDatabase $main, \App\Core\Logging\LoggerInterface $logger, \App\Core\Database\SqliteRunnerFactory $factory, private ?\Closure $write)
+            {
+                parent::__construct($main, $logger, $factory);
+            }
+
+            public function openPairIds(): Result
+            {
+                $read = parent::openPairIds();
+                $write = $this->write;
+                $this->write = null;
+                if ($write !== null) {
+                    $write();
+                }
+
+                return $read;
+            }
+        };
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ($this->otherConnections as $connection) {
+            $connection->close();
+        }
+        parent::tearDown();
+    }
+
+    protected function databasePath(): string
+    {
+        return $this->path;
+    }
+
+    /** The moved title pairs as another worker, on a connection of its own, writes them. */
+    private function otherWorker(): MediaTitleMovePairRepository
+    {
+        $db = new SqliteConnection($this->path);
+        (new SqliteConnectionFactory())->configure($db, $this->logger);
+        $this->otherConnections[] = $db;
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($db);
+
+        return new MediaTitleMovePairRepository($main, $this->logger, $this->factory);
+    }
+
     /** A review on a store of its own, as a worker of its own holds one, which reads the same database. */
-    private function review(?SharedCounts $counts = null): MovedTitleReview
+    private function review(?SharedCounts $counts = null, ?MediaTitleMovePairRepository $pairs = null): MovedTitleReview
     {
         return new MovedTitleReview(
-            $this->pairs,
+            $pairs ?? $this->pairs,
             (new ReflectionClass(KeepAsOneTitleLauncher::class))->newInstanceWithoutConstructor(),
             new ArtworkProxyUrlBuilder(),
             new ResultHandler($this->logger),

@@ -30,6 +30,17 @@ All notable changes to this project are documented here. The format follows
   and the app reports that test as passed when any server answers it, so an address where a server
   other than Tabularr answers every request now reads as a server that did not answer as Tabularr, and
   gets no token and no webhook.
+- **Library — Keep Both on a moved title stays kept, and a moved title a scan finds stays offered,
+  when another page counts the moved titles at the same moment.** The count could write over a
+  decision made or a pair found while it read, so a kept pair came back on the Moved Titles view of
+  the Metadata Matches page with buttons that both said it was no longer offered, or a new pair was
+  never offered. The count now writes only when nothing it read has changed, and the next page counts
+  again otherwise.
+- **Performance — Every page answers a few milliseconds sooner on a library with many folders bound
+  to a media manager.** Each stored count a page shows read every table's change count again, which
+  took about a millisecond each time and twenty times a page with twenty library folders bound to
+  Sonarr, Radarr, or Lidarr. The change counts are now read again only when something could have
+  changed them.
 - **Library — A title that both TheTVDB and TMDB give a cast keeps both casts, and a Deep Scan &
   Update no longer writes them again every time.** Each provider replaces only the cast it gave, so a
   second Deep Scan & Update of a title that did not change writes no credit. The title shows the cast

@@ -126,11 +126,29 @@ final class SharedCountsTest extends LibraryMutationDatabaseTest
     {
         $given = [];
         foreach ([1, 2] as $page) {
-            self::assertSame(2, self::assertSucceeded($this->counts()->remember('titles', $this->titles(...), [], function (int $count) use (&$given): void {
+            self::assertSame(2, self::assertSucceeded($this->counts()->remember('titles', $this->titles(...), [], function (int $count) use (&$given): bool {
                 $given[] = $count;
+
+                return true;
             })), 'Page ' . $page);
         }
         self::assertSame([2], $given);
+    }
+
+    /** Counted work that fails drops the stored count, so the next page reads it and runs the work again. */
+    public function testCountedWorkThatFailsDropsTheStoredCount(): void
+    {
+        $given = [];
+        $work = function (int $count) use (&$given): bool {
+            $given[] = $count;
+
+            return count($given) > 1;
+        };
+        foreach ([1, 2, 3] as $page) {
+            self::assertSame(2, self::assertSucceeded($this->counts()->remember('titles', $this->titles(...), [], $work)), 'Page ' . $page);
+        }
+        self::assertSame([2, 2], $given);
+        self::assertSame(2, $this->reads);
     }
 
     public function testAFailedReadAndOneNoCountCoversAreNotStored(): void

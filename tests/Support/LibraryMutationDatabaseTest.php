@@ -27,12 +27,12 @@ abstract class LibraryMutationDatabaseTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->db = new SqliteConnection(':memory:');
+        $this->db = new SqliteConnection($this->databasePath());
         $this->logger = self::createStub(LoggerInterface::class);
         (new SqliteConnectionFactory())->configure($this->db, $this->logger);
         $this->main = self::createStub(MainDatabase::class);
         $this->main->method('getDb')->willReturn($this->db);
-        $this->main->method('getDatabasePath')->willReturn(':memory:');
+        $this->main->method('getDatabasePath')->willReturn($this->databasePath());
         $this->factory = new SqliteRunnerFactory();
         (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $this->logger)))->create();
         $this->transaction = new MediaWriteTransaction($this->main, $this->logger, $this->factory);
@@ -41,6 +41,15 @@ abstract class LibraryMutationDatabaseTest extends TestCase
     protected function tearDown(): void
     {
         $this->db->close();
+    }
+
+    /**
+     * The database the test opens, which is in memory unless a test names a file, as a test does
+     * whose second connection stands for another process.
+     */
+    protected function databasePath(): string
+    {
+        return ':memory:';
     }
 
     /** Executes fixture SQL and checks the seed before testing behavior. */

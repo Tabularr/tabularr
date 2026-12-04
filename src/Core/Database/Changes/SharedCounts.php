@@ -8,6 +8,7 @@ use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -41,6 +42,8 @@ class SharedCounts
 {
     private readonly SqliteStatementRunner $runner;
 
+    private readonly SqliteTransactionRunner $transactions;
+
     /** Whether {@see SharedCountRefresher} is counting the stale values again, see {@see refreshing()}. */
     private bool $refreshing = false;
 
@@ -54,6 +57,7 @@ class SharedCounts
         private readonly MemoRecounts $recounts,
     ) {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $this->logger, SqliteRetryPolicy::defaultWrite());
+        $this->transactions = $sqliteRunnerFactory->createTransactionRunner($mainDatabase->getDb(), $this->logger);
     }
 
     /**
@@ -65,12 +69,16 @@ class SharedCounts
      * as `main.media_title_move_pairs`, leaves the value current when only it changes, for a value
      * whose every writer of that table keeps what the value says itself. `$counted` runs with a
      * value that was read now, after it is stored, and never with one read from the store, so it
-     * may write what the value says, such as the stored state of the moved title pairs.
+     * may write what the value says, such as the stored state of the moved title pairs, and says
+     * whether it did. It runs in a write transaction, and only while no table the value read has
+     * changed since the read, an unwatched one included, so it never writes over what another
+     * writer wrote meanwhile, such as a Keep Both or a pair a scan recorded. When it cannot run, or
+     * fails, the stored value is dropped, so the next page reads it again.
      *
      * @template T
      * @param callable(): Result<T> $read
      * @param list<string> $unwatched
-     * @param (callable(T): void)|null $counted
+     * @param (callable(T): bool)|null $counted
      * @return Result<T>
      */
     public function remember(string $key, callable $read, array $unwatched = [], ?callable $counted = null): Result
@@ -84,12 +92,51 @@ class SharedCounts
                 return $stored['result'];
             }
         }
-        $result = $this->count($key, $read, $unwatched);
+        [$result, $readAt] = $this->count($key, $read, $unwatched);
         if ($counted !== null && $result->isSuccess()) {
-            $counted($result->getValue());
+            $this->settle($key, $result->getValue(), $readAt, $counted);
         }
 
         return $result;
+    }
+
+    /**
+     * Runs `$counted` with a value read now, in a write transaction, when no table the value read
+     * has changed since `$readAt`, and drops the stored value when it does not run or fails. A
+     * value no change count covers, or one read inside a transaction, has no `$readAt`, and then
+     * `$counted` runs as it is, because nothing tells whether a write landed since.
+     *
+     * @template T
+     * @param T $value
+     * @param array<string, int>|null $readAt
+     * @param callable(T): bool $counted
+     */
+    private function settle(string $key, mixed $value, ?array $readAt, callable $counted): void
+    {
+        if ($readAt === null) {
+            $counted($value);
+
+            return;
+        }
+        $settled = $this->transactions->runImmediate(function () use ($value, $readAt, $counted): bool {
+            $now = $this->probe->changeCounts();
+
+            return $now !== null && ConnectionChangeProbe::unchanged($readAt, $now) && $counted($value);
+        }, 'settle shared count');
+        if ($settled !== true) {
+            $this->forget($key);
+        }
+    }
+
+    /** Drops the stored value of `$key`, so the next page that asks reads it again. */
+    private function forget(string $key): void
+    {
+        $this->runner->execute(
+            'DELETE FROM "runtime"."cache_shared_counts" WHERE count_key = :key',
+            [':key' => [$key, SQLITE3_TEXT]],
+            'forget shared count',
+            LogCategory::forClass(self::class),
+        )->log($this->resultHandler, __METHOD__);
     }
 
     /**
@@ -111,14 +158,16 @@ class SharedCounts
     /**
      * Reads the value now and stores it under the change counts read before it, unless no count
      * covers what it read, the read failed, or this connection is inside a transaction, whose
-     * writes may yet be rolled back.
+     * writes may yet be rolled back. It returns the value with the change count, read before it,
+     * of every table it read, the unwatched ones included, or null in place of those counts when
+     * no count covers what it read.
      *
      * @template T
      * @param callable(): Result<T> $read
      * @param list<string> $unwatched
-     * @return Result<T>
+     * @return array{0: Result<T>, 1: array<string, int>|null}
      */
-    private function count(string $key, callable $read, array $unwatched): Result
+    private function count(string $key, callable $read, array $unwatched): array
     {
         $started = hrtime(true);
         $before = $this->probe->countsBefore();
@@ -128,17 +177,15 @@ class SharedCounts
         [$result, $texts] = $recorded;
         $this->recounts->add((hrtime(true) - $started) / 1_000_000);
         if ($result->isFailure() || $this->probe->inTransaction()) {
-            return $result;
+            return [$result, null];
         }
         $value = $result->getValue();
-        $watched = is_int($value) || is_array($value) ? $this->probe->watchedSince($before, $texts) : null;
-        if ($watched !== null) {
-            $watched = array_diff_key($watched, array_flip($unwatched));
-        }
+        $readAt = is_int($value) || is_array($value) ? $this->probe->watchedSince($before, $texts) : null;
+        $watched = $readAt === null ? null : array_diff_key($readAt, array_flip($unwatched));
         $valueJson = $watched === null ? null : Json::encodeValue($value);
         $watchedJson = $watched === null ? null : Json::encodeValue($watched);
         if ($valueJson === null || $watchedJson === null) {
-            return $result;
+            return [$result, $readAt];
         }
         $this->runner->execute(
             'INSERT INTO "runtime"."cache_shared_counts" (count_key, value_json, watched_json, counted_at) VALUES (:key, :value, :watched, :at)
@@ -153,7 +200,7 @@ class SharedCounts
             LogCategory::forClass(self::class),
         )->log($this->resultHandler, __METHOD__);
 
-        return $result;
+        return [$result, $readAt];
     }
 
     /**

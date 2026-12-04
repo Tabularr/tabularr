@@ -13,6 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Mirrors: src/Core/Database/Changes/ConnectionChangeProbe.php
@@ -23,6 +24,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class ConnectionChangeProbeTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private SqliteConnection $db;
 
     private ConnectionChangeProbe $probe;
@@ -161,6 +164,91 @@ final class ConnectionChangeProbeTest extends TestCase
     public function testAWriteToATempTableIsAllowed(): void
     {
         self::assertSame(['main.a' => ['n' => true]], $this->probe->readsOf(['INSERT INTO temp.tmp (n) SELECT n FROM a']));
+    }
+
+    /** The counts are read again only once something could have moved them, and are then the counts a fresh read gives. */
+    public function testTheCountsAreReadAgainOnlyAfterSomethingCouldHaveMovedThem(): void
+    {
+        $this->countTables();
+        self::assertTrue($this->readsTheCounts(), 'The first call reads them.');
+        self::assertFalse($this->readsTheCounts(), 'Nothing moved, so the second call reads none.');
+
+        self::assertTrue($this->db->exec('INSERT INTO a (n) VALUES (1)'));
+        self::assertTrue($this->readsTheCounts(), 'A write of this connection moves them.');
+        self::assertFalse($this->readsTheCounts());
+
+        self::assertTrue($this->db->exec('DROP TRIGGER app_table_changes_b_updated'));
+        $counts = $this->probe->changeCounts();
+        self::assertNotNull($counts);
+        self::assertArrayNotHasKey('main.b', $counts, 'A schema change of this connection is read, and a table without its triggers has no count.');
+
+        self::assertTrue($this->db->exec('DROP TABLE temp.' . ConnectionChangeProbe::COUNTS_MARKER));
+        self::assertTrue($this->readsTheCounts(), 'A connection that lost its TEMP tables was opened again, so nothing it remembers holds.');
+    }
+
+    /** A count read inside a transaction is never kept, because the transaction may roll back. */
+    public function testACountReadInsideATransactionIsNotKept(): void
+    {
+        $this->countTables();
+        $before = $this->probe->changeCounts();
+        self::assertNotNull($before);
+        self::assertTrue($this->db->exec('BEGIN'));
+        self::assertTrue($this->db->exec('INSERT INTO a (n) VALUES (1)'));
+        $inside = $this->probe->changeCounts();
+        self::assertTrue($this->db->exec('ROLLBACK'));
+
+        self::assertNotNull($inside);
+        self::assertNotSame($before['main.a']['count'], $inside['main.a']['count']);
+        self::assertSame($before, $this->probe->changeCounts());
+    }
+
+    /** A commit of another connection, to the main database or to runtime.db, is read. */
+    public function testACommitOfAnotherConnectionToEitherDatabaseIsRead(): void
+    {
+        $directory = $this->createTemporaryDirectory('change-probe');
+        $logger = self::createStub(LoggerInterface::class);
+        $open = static function () use ($directory): SqliteConnection {
+            $db = new SqliteConnection($directory . '/main.db');
+            self::assertTrue($db->exec("PRAGMA journal_mode = WAL; ATTACH DATABASE '" . $directory . "/runtime.db' AS runtime; PRAGMA runtime.journal_mode = WAL"));
+
+            return $db;
+        };
+        $mine = $open();
+        $other = $open();
+        try {
+            self::assertTrue($mine->exec('CREATE TABLE a (id INTEGER PRIMARY KEY AUTOINCREMENT, n INTEGER); CREATE TABLE runtime.r (k TEXT PRIMARY KEY, n INTEGER) WITHOUT ROWID'));
+            foreach ([
+                ...TableChangeCounts::statements(['a' => ['columns' => null, 'inserts' => false]]),
+                ...TableChangeCounts::statements(['r' => ['columns' => null, 'inserts' => true]], 'runtime'),
+            ] as $sql) {
+                self::assertTrue($mine->exec($sql), $sql);
+            }
+            $main = self::createStub(MainDatabase::class);
+            $main->method('getDb')->willReturn($mine);
+            $probe = new ConnectionChangeProbe($main, new SqliteRunnerFactory(), $logger, new ResultHandler($logger));
+            $start = $probe->changeCounts();
+            self::assertNotNull($start);
+            self::assertSame($start, $probe->changeCounts());
+
+            self::assertTrue($other->exec("INSERT INTO runtime.r (k, n) VALUES ('x', 1)"));
+            $runtime = $probe->changeCounts();
+            self::assertSame($start['runtime.r']['count'] + 1, $runtime['runtime.r']['count'], 'A commit to runtime.db alone is read.');
+
+            self::assertTrue($other->exec('INSERT INTO a (n) VALUES (1)'));
+            $both = $probe->changeCounts();
+            self::assertSame($start['main.a']['count'] + 1, $both['main.a']['count'], 'A commit to the main database is read.');
+        } finally {
+            $mine->close();
+            $other->close();
+        }
+    }
+
+    /** Whether a call of {@see ConnectionChangeProbe::changeCounts()} read the change counts from the database. */
+    private function readsTheCounts(): bool
+    {
+        [, $texts] = $this->db->recordingStatements(fn(): ?array => $this->probe->changeCounts());
+
+        return array_filter($texts, static fn(string $text): bool => str_contains($text, 'app_table_changes c')) !== [];
     }
 
     private function countTables(): void
