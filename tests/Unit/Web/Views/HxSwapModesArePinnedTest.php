@@ -426,6 +426,9 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-post=/ui/tasks/launch', 'none'],
             ['id=mediainfo-waiting', 'outerHTML'],
         ],
+        'partials/settings/libraries/move-path-modal.php' => [
+            ['id=move-path-form', 'innerHTML'],
+        ],
         'partials/settings/libraries/owed-refreshes.php' => [
             ['hx-target=#owed-refreshes', 'outerHTML'],
             ['id=owed-refreshes', 'outerHTML'],

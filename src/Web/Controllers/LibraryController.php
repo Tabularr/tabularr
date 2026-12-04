@@ -51,6 +51,7 @@ use App\Web\Http\QueuedReadEvent;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\MediaInfoWaitingCallout;
+use App\Web\Services\LibraryPathMoveFollowUp;
 use App\Web\Presenters\OwedRefreshCallout;
 use App\Web\Presenters\PathStatusPresenter;
 use App\Web\Presenters\ViewEscape;
@@ -126,6 +127,7 @@ class LibraryController
         private readonly LibraryPathMetadata                       $pathMetadata,
         private readonly RebuildTitleMetadataTaskLauncher                 $rebuildTitleMetadataTaskLauncher,
         private readonly MediaInfoWaitingCallout                   $mediaInfoWaiting,
+        private readonly LibraryPathMoveFollowUp                   $libraryPathMoveFollowUp,
     ) {}
 
     public function index(Request $request): Response
@@ -1664,7 +1666,8 @@ class LibraryController
      * media manager and media server rows. The path keeps its row and its first scan, see
      * {@see LibraryRepository::syncFromConfig()}. The save writes nothing on disk and sends
      * nothing to a connection, and the bracket around it queues no read of a connection that
-     * served the path before. The statistics of both libraries are marked stale.
+     * served the path before. {@see LibraryPathMoveFollowUp} marks the figures of both libraries
+     * stale and tells the open pages.
      */
     public function movePath(Request $request): Response
     {
@@ -1738,11 +1741,13 @@ class LibraryController
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
         }
         $queued = $this->connectionFirstFill->afterSave($servingBefore);
-        $this->libraryStatisticsService->markStale(array_values(array_filter([
+        $this->libraryPathMoveFollowUp->afterMove(array_values(array_filter([
             Cast::toInt($libraries[$sourceIndex]['id'] ?? 0),
             Cast::toInt($libraries[$targetIndex]['id'] ?? 0),
         ], static fn(int $id): bool => $id > 0)));
         $this->logger->info(sprintf('Moved the library path "%s" from the library "%s" to the library "%s".', $origPath, $libraryKey, $targetKey), LogCategory::forClass(self::class));
+        $targetName = Cast::toString($libraries[$targetIndex]['name'] ?? '');
+        $saved = sprintf('The path "%s" is moved to the library "%s"', Cast::toString($moved['path'] ?? $origPath), $targetName !== '' ? $targetName : $targetKey);
 
         $libraries = [];
         $libsResult = $this->libraryRepository->listLibrariesWithPaths();
@@ -1750,7 +1755,14 @@ class LibraryController
             $libraries = $this->mergeConfigOnlyKeys($libsResult->getValue());
         }
 
-        return $this->sayingWhatIsQueued(Response::html($this->libraryListHtml($libraries)), 'The path is moved', $queued);
+        // The dialog closes, so the page says what moved, and what was queued when anything was.
+        $events = QueuedReadEvent::of($saved, $queued, QueuedReadEvent::READ_PATH_LIBRARIES);
+
+        return JsonResponseHeader::apply(
+            Response::html($this->libraryListHtml($libraries)),
+            $events !== [] ? $events : [QueuedReadEvent::NAME => ['message' => $saved . '.']],
+            $this->logger,
+        );
     }
 
     /**

@@ -158,12 +158,13 @@ describe("settings and task modal lifecycle", () => {
         });
 
         expect(offenders).toEqual([]);
-        // A scan that matched nothing reports clean. These four dialogs are the
+        // A scan that matched nothing reports clean. These five dialogs are the
         // ones the rule exists for; if the tag scan stops seeing them, say so
         // here rather than pass silently.
         expect(inspected.sort()).toEqual([
             "src/Web/Views/partials/settings/connections/connection-modal.php#connection-form",
             "src/Web/Views/partials/settings/libraries/library-modal.php#library-form",
+            "src/Web/Views/partials/settings/libraries/move-path-modal.php#move-path-form",
             "src/Web/Views/partials/settings/libraries/path-modal.php#path-form",
             "src/Web/Views/partials/settings/schedules/schedule-modal.php#schedule-form",
         ]);

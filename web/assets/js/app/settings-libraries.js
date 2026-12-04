@@ -1605,6 +1605,49 @@ function openLibraryModal(cardEl) {
     gateFormCommit(/** @type {HTMLFormElement|null} */ (document.getElementById("library-form")), isEdit);
 }
 
+// --- Move to Library dialog ---
+
+/**
+ * The libraries a path of `libraryKey` can move to, as picker options, read from the list's
+ * library heads. The heads name libraries alone, so a work folder is never offered.
+ *
+ * @param {string} libraryKey the config key of the library the path is in
+ * @returns {Array<{value: string, label: string}>}
+ */
+export function moveTargetOptions(libraryKey) {
+    /** @type {Array<{value: string, label: string}>} */
+    const options = [];
+    document.querySelectorAll("#library-list .library-detail-name").forEach((el) => {
+        const key = /** @type {HTMLElement} */ (el).dataset.libId || "";
+        if (key !== "" && key !== libraryKey && !options.some((option) => option.value === key)) {
+            options.push({value: key, label: /** @type {HTMLElement} */ (el).dataset.libName || key});
+        }
+    });
+
+    return options;
+}
+
+/**
+ * Opens the Move to Library dialog for the path of `rowEl`, with the first other library chosen.
+ *
+ * @param {HTMLElement} rowEl the .library-path-row element
+ */
+function openMovePathModal(rowEl) {
+    const modal = document.getElementById("move-path-modal");
+    const libraryKey = rowEl.dataset.pathLibraryKey || "";
+    const path = rowEl.dataset.pathPath || "";
+    const options = moveTargetOptions(libraryKey);
+    if (!(modal instanceof HTMLElement) || libraryKey === "" || path === "" || options.length === 0) {
+        return;
+    }
+    /** @type {HTMLInputElement} */ (document.getElementById("move-path-library-key")).value = libraryKey;
+    /** @type {HTMLInputElement} */ (document.getElementById("move-path-orig-path")).value = path;
+    /** @type {HTMLInputElement} */ (document.getElementById("move-path-path")).value = forDisplay(path);
+    getCombobox("move-path-target-combo")?.setOptions(options, options[0].value);
+    setModalMessageEl(document.getElementById("move-path-modal-message"), "", "");
+    openModal(modal);
+}
+
 /**
  * The config key of the library whose part of the detail holds `el`. A library's head, its Paths
  * head, its row group and its danger card each carry it.
@@ -2585,6 +2628,11 @@ async function handlePathDropdownAction(pathId, libId, rowEl, action, comboId) {
             openMediaLocationDialog(path, undefined, {libraryId: libId, name: path});
             return;
         }
+        case "move-to-library": {
+            getCombobox(comboId)?.setValue("", true);
+            openMovePathModal(rowEl);
+            return;
+        }
         case "purge": {
             const pCb3 = getCombobox(comboId);
             if (pCb3) {
@@ -2870,6 +2918,13 @@ export function initLibrariesPage() {
             closeModal(libModal);
         });
     }
+    const moveModal = document.getElementById("move-path-modal");
+    if (moveModal) {
+        wireModalBackdropClose(moveModal, () => closeModal(moveModal));
+        ["close-move-path-modal", "cancel-move-path-modal"].forEach((id) => {
+            document.getElementById(id)?.addEventListener("click", () => closeModal(moveModal));
+        });
+    }
     if (pathModal) {
         wireModalBackdropClose(pathModal, function () {
             closeModal(pathModal);
@@ -3120,6 +3175,7 @@ export function initLibrariesPage() {
     (/** @type {HTMLElement} */ (document.body)).addEventListener("library-path-scan-refused", showRefusedPathScan);
     showQueuedReadsOf(document.getElementById("path-form"));
     showQueuedReadsOf(document.getElementById("library-form"));
+    showQueuedReadsOf(document.getElementById("move-path-form"));
     (/** @type {HTMLElement} */ (document.body)).addEventListener("htmx:afterSwap", initLibraryListAfterHtmx);
     (/** @type {HTMLElement} */ (document.body)).addEventListener("htmx:afterSettle", initLibraryListAfterHtmx);
     (/** @type {HTMLElement} */ (document.body)).addEventListener("htmx:load", initLibraryListAfterHtmx);

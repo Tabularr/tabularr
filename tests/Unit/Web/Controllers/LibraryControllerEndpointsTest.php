@@ -88,7 +88,7 @@ final class LibraryControllerEndpointsTest extends TestCase
     private LibraryRegistry $libraryRegistry;
     /** @var MockObject&LibraryDataPurger */
     private LibraryDataPurger $dataPurger;
-    /** @var MockObject&LibraryStatisticsService */
+    /** @var Stub&LibraryStatisticsService */
     private LibraryStatisticsService $statsService;
     private InstrumentedRootGuard $rootGuard;
 
@@ -108,6 +108,7 @@ final class LibraryControllerEndpointsTest extends TestCase
 
     private \App\Web\Services\ConnectionFirstFill&\PHPUnit\Framework\MockObject\Stub $firstFill;
     private \App\Web\Services\LibraryPathMetadata&\PHPUnit\Framework\MockObject\Stub $pathMetadata;
+    private \App\Web\Services\LibraryPathMoveFollowUp&MockObject $moveFollowUp;
 
     /** @var Result<array<string, string>>|null What the posted metadata choices read as, or null for what the request posts. */
     private ?Result $postedMetadata = null;
@@ -149,7 +150,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         $this->resultHandler = self::createStub(ResultHandler::class);
         $this->taskHandler = $this->createMock(TaskHandler::class);
 
-        $this->statsService = $this->createMock(LibraryStatisticsService::class);
+        $this->statsService = self::createStub(LibraryStatisticsService::class);
         // The Libraries partial reads each library's cached statistics, and a stub cannot
         // invent a final Result, so the cache answers empty here.
         $this->statsService->method('getStats')->willReturnCallback(
@@ -202,6 +203,7 @@ final class LibraryControllerEndpointsTest extends TestCase
                 new TaskRegistry(),
                 self::createStub(ResultHandler::class),
             ),
+            $this->moveFollowUp = $this->createMock(\App\Web\Services\LibraryPathMoveFollowUp::class),
         );
         $this->pathMetadata->method('posted')->willReturnCallback(fn(array $body): Result => $this->postedMetadata ?? Result::successWithArray(
             array_intersect_key($body, ['metadata_source' => 1, 'episode_order' => 1, 'provider_language' => 1, 'certification_country' => 1]),
@@ -733,7 +735,7 @@ final class LibraryControllerEndpointsTest extends TestCase
 
     /**
      * A move takes the path out of its library and adds it, with every setting it has, to the
-     * other library, in one save, and marks the figures of both libraries stale.
+     * other library, in one save, and tells what follows of both libraries.
      */
     public function testMovePathMovesThePathWithItsSettingsInOneSave(): void
     {
@@ -746,7 +748,7 @@ final class LibraryControllerEndpointsTest extends TestCase
                 return Result::success();
             },
         );
-        $this->statsService->expects(self::once())->method('markStale')->with([7, 8]);
+        $this->moveFollowUp->expects(self::once())->method('afterMove')->with([7, 8]);
         $this->viewRenderer->method('render')->willReturn('<div>libraries</div>');
 
         $response = $this->controller->movePath($this->mockRequest([
@@ -787,7 +789,7 @@ final class LibraryControllerEndpointsTest extends TestCase
     {
         $this->librariesToMoveBetween();
         $this->syncService->expects(self::never())->method('saveLibraries');
-        $this->statsService->expects(self::never())->method('markStale');
+        $this->moveFollowUp->expects(self::never())->method('afterMove');
 
         self::assertSame([$status, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => $error]], self::jsonSnapshot($this->controller->movePath($this->mockRequest($body))));
     }
@@ -805,13 +807,13 @@ final class LibraryControllerEndpointsTest extends TestCase
         );
     }
 
-    /** A save the library rules refuse, as a path that overlaps a path of the other library is, answers with the rule's message and marks nothing stale. */
+    /** A save the library rules refuse, as a path that overlaps a path of the other library is, answers with the rule's message and nothing follows. */
     public function testMovePathAnswersWithTheRefusalOfTheSave(): void
     {
         $this->librariesToMoveBetween();
         $overlap = 'Library path "/media/films" (Films) overlaps with "/media/films/4K" (Films). Paths must be globally unique and cannot be parent/child of another configured path.';
         $this->syncService->expects(self::once())->method('saveLibraries')->willReturn(Result::invalidArgumentFailure($overlap, \App\Core\Models\LogLevel::Warning));
-        $this->statsService->expects(self::never())->method('markStale');
+        $this->moveFollowUp->expects(self::never())->method('afterMove');
 
         self::assertSame(
             [400, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => $overlap]],

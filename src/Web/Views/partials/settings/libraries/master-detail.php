@@ -200,7 +200,8 @@ $serviceMark = static fn(string $service): string => ServiceMark::html($service,
  * reads of one source fold into a Get Latest Data submenu, and Deep Scan & Update, Re-read
  * Names, Re-read MediaInfo and Change Location into an Advanced submenu, so the menu stays
  * short. Purge and Delete stay at the top level, where a destructive action is seen before it
- * is chosen.
+ * is chosen. Move to Library sits with the path's settings, and only while there is another
+ * library to move the path to.
  *
  * A library splits the list over the places its detail already has: Edit is the head's
  * button, the scans and the Advanced submenu are the head's menu, and the destructive pair is
@@ -225,12 +226,15 @@ $deleteOptions = [
     'library' => ['value' => 'delete', 'label' => 'Delete Library', 'optClass' => 'menu-item--danger', 'icon' => Icon::DeleteItem->classes()],
     'path' => ['value' => 'delete', 'label' => 'Delete Path', 'optClass' => 'menu-item--danger', 'icon' => Icon::DeleteItem->classes()],
 ];
-$menuOptions = static function (array $deleteOption, array $serverTypes, bool $readsNfo = false) use ($enabledProviderServices, $mediaServerActions, $mediaServerOptions): array {
+// Move to Library needs a library to move the path to.
+$hasOtherLibrary = count($libraries) > 1;
+$menuOptions = static function (array $deleteOption, array $serverTypes, bool $readsNfo = false) use ($enabledProviderServices, $mediaServerActions, $mediaServerOptions, $hasOtherLibrary): array {
     /** @var list<string> $serverTypes */
     $options = [
             ['value' => 'edit', 'label' => 'Edit', 'icon' => Icon::EditItem->classes()],
             ['value' => 'metadata-settings', 'label' => 'Metadata Settings', 'icon' => Icon::MetadataChoices->classes()],
-            ['value' => 'title-folder-exceptions', 'label' => 'Title Folder Exceptions', 'icon' => Icon::FolderPath->classes(), 'separator' => true],
+            ['value' => 'title-folder-exceptions', 'label' => 'Title Folder Exceptions', 'icon' => Icon::FolderPath->classes()],
+            ['value' => 'move-to-library', 'label' => 'Move to Library…', 'icon' => Icon::MoveToLibrary->classes(), 'separator' => true],
             ['value' => 'scan', 'label' => 'Scan', 'icon' => Icon::Rescan->classes()],
             ['value' => 'scan-and-update', 'label' => 'Scan & Update', 'icon' => Icon::ScanAndUpdate->classes()],
             ['value' => 'deep-scan-and-update', 'label' => 'Deep Scan & Update', 'icon' => Icon::DeepScanAndUpdate->classes()],
@@ -246,8 +250,11 @@ $menuOptions = static function (array $deleteOption, array $serverTypes, bool $r
     $usableServerTypes = array_values(array_intersect(ConnectionRole::MediaServer->types(), $enabledProviderServices, $serverTypes));
     $options = array_values(array_filter(
             $options,
-            static function (array $option) use ($enabledProviderServices, $usableServerTypes, $mediaServerActions, $readsNfo): bool {
+            static function (array $option) use ($enabledProviderServices, $usableServerTypes, $mediaServerActions, $readsNfo, $hasOtherLibrary): bool {
                 $value = Cast::toString($option['value']);
+                if ($value === 'move-to-library') {
+                    return $hasOtherLibrary;
+                }
                 if ($value === 'force-nfo') {
                     return $readsNfo;
                 }
@@ -855,7 +862,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                                              'closeOnSelect' => true,
                                              'checkmark' => false,
                                              'options' => $nestedMenu($menuOptions($deleteOptions['path'], $pathServerTypes($path), $readsNfo), [
-                                             ['edit', 'metadata-settings', 'title-folder-exceptions'],
+                                             ['edit', 'metadata-settings', 'title-folder-exceptions', 'move-to-library'],
                                              ['scan', 'scan-and-update', 'get-latest', 'advanced'],
                                              ['purge', 'delete'],
                                      ], $advancedActions),
