@@ -83,7 +83,7 @@ $hideAllVals = Json::encodeValue(['from' => 'review', 'group' => $query->group])
     <div class="card card--flush pm-table-card">
         <table class="data-table data-table--inset data-table--fixed pm-wrong-table">
             <colgroup><col class="pm-wrong-col--episode"><col><col class="pm-wrong-col--shows"><col class="pm-wrong-col--act"></colgroup>
-            <thead><tr><th scope="col">Episode</th><th scope="col">On Disk</th><th scope="col">The Media Server Shows</th><th scope="col" class="data-table__actions"><span class="sr-only">Open or hide the file</span></th></tr></thead>
+            <thead><tr><th scope="col">Episode</th><th scope="col">On Disk</th><th scope="col">The Media Server Shows</th><th scope="col" class="data-table__actions"><span class="sr-only">Open or Hide the File</span></th></tr></thead>
             <?php foreach ($runs as $run): ?>
                 <?php
                 $head = $run[0]['row'];
