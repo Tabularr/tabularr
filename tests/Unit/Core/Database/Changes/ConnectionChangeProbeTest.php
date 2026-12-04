@@ -13,6 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Mirrors: src/Core/Database/Changes/ConnectionChangeProbe.php
@@ -23,6 +24,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class ConnectionChangeProbeTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private SqliteConnection $db;
 
     private ConnectionChangeProbe $probe;
@@ -202,8 +205,7 @@ final class ConnectionChangeProbeTest extends TestCase
     /** A commit of another connection, to the main database or to runtime.db, is read. */
     public function testACommitOfAnotherConnectionToEitherDatabaseIsRead(): void
     {
-        $directory = sys_get_temp_dir() . '/change-probe-' . bin2hex(random_bytes(6));
-        self::assertTrue(mkdir($directory));
+        $directory = $this->createTemporaryDirectory('change-probe');
         $logger = self::createStub(LoggerInterface::class);
         $open = static function () use ($directory): SqliteConnection {
             $db = new SqliteConnection($directory . '/main.db');
@@ -238,8 +240,6 @@ final class ConnectionChangeProbeTest extends TestCase
         } finally {
             $mine->close();
             $other->close();
-            array_map(unlink(...), glob($directory . '/*') ?: []);
-            rmdir($directory);
         }
     }
 

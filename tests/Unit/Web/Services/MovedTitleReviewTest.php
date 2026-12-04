@@ -18,6 +18,7 @@ use App\Web\Services\MovedTitleReview;
 use ReflectionClass;
 use Tests\Support\Database\SharedCountsOnTheDatabase;
 use Tests\Support\LibraryMutationDatabaseTest;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Mirrors: src/Web/Services/MovedTitleReview.php
@@ -29,6 +30,7 @@ use Tests\Support\LibraryMutationDatabaseTest;
  */
 final class MovedTitleReviewTest extends LibraryMutationDatabaseTest
 {
+    use CreatesTemporaryDirectories;
     use SharedCountsOnTheDatabase;
 
     private int $reads = 0;
@@ -45,7 +47,7 @@ final class MovedTitleReviewTest extends LibraryMutationDatabaseTest
 
     protected function setUp(): void
     {
-        $this->path = sys_get_temp_dir() . '/moved-title-review-' . bin2hex(random_bytes(6)) . '.db';
+        $this->path = $this->createTemporaryDirectory('moved-title-review') . '/main.db';
         parent::setUp();
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES
                      (20, 'Lab Show', '/media/A/Lab Show (2020)', 'series', 'now', 'now'),
@@ -212,11 +214,6 @@ final class MovedTitleReviewTest extends LibraryMutationDatabaseTest
             $connection->close();
         }
         parent::tearDown();
-        foreach (['', '-wal', '-shm'] as $suffix) {
-            if (is_file($this->path . $suffix)) {
-                unlink($this->path . $suffix);
-            }
-        }
     }
 
     protected function databasePath(): string
