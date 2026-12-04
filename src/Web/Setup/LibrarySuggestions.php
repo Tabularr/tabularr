@@ -109,6 +109,10 @@ class LibrarySuggestions
             foreach ($read['libraries'] as $held) {
                 foreach ($held->folders as $folder) {
                     $candidates = $mapper->toLocalCandidates($folder);
+                    if ($candidates === []) {
+                        // The mapper refused the folder, which holds a NUL byte, so it names nothing to suggest.
+                        continue;
+                    }
                     $candidatesByFolder[$read['connection']->id . "\0" . $folder] = [$folder, $candidates];
                     array_push($everyCandidate, ...$candidates);
                 }
