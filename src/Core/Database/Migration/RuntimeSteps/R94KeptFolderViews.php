@@ -19,11 +19,11 @@ use App\Core\Models\Result;
  * changed, see {@see \App\Web\Query\KeptFolderViews}. They start empty, so a view is kept from the
  * first time it is counted while a scan runs, or as a run ends.
  */
-final class R93KeptFolderViews implements RuntimeMigrationStep
+final class R94KeptFolderViews implements RuntimeMigrationStep
 {
     public function targetVersion(): int
     {
-        return 93;
+        return 94;
     }
 
     public function describe(): string

@@ -105,7 +105,7 @@ final class WebKernelRefusedDatabaseTest extends TestCase
         self::assertStringContainsString(
             $gateState === 'too_old'
                 ? sprintf('The database is at schema v%d, and the oldest schema this release updates is v%d.', $version, SchemaMigrator::MIN_SUPPORTED_VERSION)
-                : sprintf('The database is at schema v%d, and this release reads schemas up to v%d, so a newer release of Tabularr created it.', $version, SchemaMigrator::SCHEMA_VERSION),
+                : sprintf('is at schema v%d, and this version of Tabularr reads schemas up to v%d, so a newer version of Tabularr wrote it.', $version, SchemaMigrator::SCHEMA_VERSION),
             $warnings[0],
         );
         self::assertStringContainsString($databasePath, str_replace('\\', '/', $warnings[0]));
@@ -118,7 +118,7 @@ final class WebKernelRefusedDatabaseTest extends TestCase
         );
         self::assertSame(503, $page->getStatusCode());
         self::assertStringContainsString(
-            $gateState === 'too_old' ? 'This database is too old for this version' : 'This database comes from a newer release',
+            $gateState === 'too_old' ? 'This database is too old for this version' : 'This Data Comes from a Newer Version',
             $page->getBody(),
         );
         self::assertStringNotContainsString('fail', strtolower(strip_tags((string) preg_replace('#<script.*?</script>#s', '', $page->getBody()))), 'No step ran, so none failed.');

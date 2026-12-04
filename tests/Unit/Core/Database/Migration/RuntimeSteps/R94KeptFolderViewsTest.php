@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\RuntimeSteps;
 
-use App\Core\Database\Migration\RuntimeSteps\R93KeptFolderViews;
+use App\Core\Database\Migration\RuntimeSteps\R94KeptFolderViews;
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\SqliteConnection;
@@ -12,12 +12,12 @@ use App\Core\Logging\LoggerInterface;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Mirrors: src/Core/Database/Migration/RuntimeSteps/R93KeptFolderViews.php
+ * Mirrors: src/Core/Database/Migration/RuntimeSteps/R94KeptFolderViews.php
  *
  * The step creates the three tables of the kept Folder views as a fresh runtime.db has them, and a
  * second run changes nothing.
  */
-final class R93KeptFolderViewsTest extends TestCase
+final class R94KeptFolderViewsTest extends TestCase
 {
     public function testTheStepCreatesTheTablesAFreshRuntimeDatabaseHas(): void
     {
@@ -26,8 +26,8 @@ final class R93KeptFolderViewsTest extends TestCase
         (new RuntimeSchema())->ensure($fresh);
         $main = new SqliteConnection(':memory:');
         self::assertTrue($main->exec("ATTACH DATABASE ':memory:' AS runtime"));
-        $step = new R93KeptFolderViews();
-        self::assertSame(93, $step->targetVersion());
+        $step = new R94KeptFolderViews();
+        self::assertSame(94, $step->targetVersion());
 
         foreach ([1, 2] as $run) {
             self::assertTrue($step->apply($main, new RuntimeDdlOperations(), self::createStub(LoggerInterface::class))->isSuccess(), 'Run ' . $run);

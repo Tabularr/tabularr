@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadLookup;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadOutcome;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRefusal;
@@ -56,7 +57,7 @@ final readonly class BazarrSubtitleHistory
     /** Bazarr's sentence of a sync, as subsyncer.py writes it at 1.5.4 and 1.6.2. */
     private const string SYNC_WORDS = '/offset of (-?\d+(?:\.\d+)?) seconds and a framerate scale factor of (-?\d+(?:\.\d+)?)/';
 
-    public function __construct(private BazarrApi $api) {}
+    public function __construct(private BazarrApi $api, private ResultHandler $resultHandler) {}
 
     /**
      * The rows of the subtitle the lookup names, newest first, from the history of the first of
@@ -67,7 +68,7 @@ final readonly class BazarrSubtitleHistory
     public function rowsOf(Connection $connection, SubtitleDownloadLookup $lookup): Result
     {
         $series = $lookup->kind === MediaKind::Series;
-        $mapper = new PathMapper($connection->pathMappings);
+        $mapper = (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         $ofIds = $this->rowsUnderIds($connection, $lookup, $mapper);
         if ($ofIds->isFailure()) {
             return $ofIds;
@@ -105,7 +106,7 @@ final readonly class BazarrSubtitleHistory
      */
     public function rowsOfAll(Connection $connection, array $lookups, ?SubtitleReadDeadline $deadline = null): Result
     {
-        $mapper = new PathMapper($connection->pathMappings);
+        $mapper = (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         /** @var array<string, array<mixed>> $recentOf the newest rows of the whole history, by route */
         $recentOf = [];
         $found = [];

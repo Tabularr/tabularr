@@ -119,7 +119,7 @@ class LidarrArtistResolver
         ?PathMapper           $pathMapper = null,
     ): array {
         $progress ??= new NullWorkProgress();
-        $pathMapper ??= new PathMapper([]);
+        $pathMapper ??= (new PathMapper([]))->withRefusalLog($this->resultHandler, __METHOD__);
         $indexes = $this->buildIndexes($artistMap);
         $tagArtistIds = $this->mediaManagerSatelliteRepository->findTagAlbumArtistIds(
             array_map(static fn(array $titleRow): int => (int) ($titleRow['id'] ?? 0), $titles),
@@ -267,7 +267,7 @@ class LidarrArtistResolver
             return;
         }
 
-        $folders = $this->foldersOf($trackFiles, $pathMapper ?? new PathMapper([]));
+        $folders = $this->foldersOf($trackFiles, $pathMapper ?? (new PathMapper([]))->withRefusalLog($this->resultHandler, __METHOD__));
         if ($folders !== []) {
             $this->recordFolders($connectionId, $artistId, $folders, DbClock::now());
         }
@@ -409,7 +409,7 @@ class LidarrArtistResolver
                 $walkedArtistIds,
                 false,
                 $progress ?? new NullWorkProgress(),
-                $pathMapper ?? new PathMapper([]),
+                $pathMapper ?? (new PathMapper([]))->withRefusalLog($this->resultHandler, __METHOD__),
             );
             foreach ($found['resolved'] as $folder => $artistIds) {
                 $owners[$folder] = [...($owners[$folder] ?? []), ...$artistIds];

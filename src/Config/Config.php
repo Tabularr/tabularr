@@ -132,10 +132,15 @@ class Config
      *                                     or {data-root}/config.json, resolved by
      *                                     {@see AppDataRoot}. A test passes an explicit
      *                                     fixture.
+     * @param bool $readsNewerSchema  Whether a document a newer version wrote is read rather than
+     *                                     refused. Only the restore offer passes it, to find the
+     *                                     database and the backup folders that document names,
+     *                                     and nothing it builds writes the document.
      */
     public function __construct(
         array   $cliArguments = [],
         ?string $configJsonPath = null,
+        bool    $readsNewerSchema = false,
     ) {
         $configJsonPath ??= AppDataRoot::configJsonPath();
 
@@ -153,7 +158,7 @@ class Config
         }
         $this->jsonConfig = $documentResult->getValue();
         $schemaRefusal = ConfigSchemaGate::refusalForDocument($this->jsonConfig);
-        if ($schemaRefusal !== null) {
+        if ($schemaRefusal !== null && !$readsNewerSchema) {
             throw new \RuntimeException($schemaRefusal);
         }
         $this->configJsonPath = $configJsonPath;

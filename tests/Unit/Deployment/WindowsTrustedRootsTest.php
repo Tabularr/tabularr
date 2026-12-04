@@ -121,7 +121,7 @@ final class WindowsTrustedRootsTest extends TestCase
     {
         $supervisor = (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/run-app.ps1');
 
-        self::assertStringContainsString('$trustedRootsCheckSeconds = 60', $supervisor);
+        self::assertStringContainsString('$trustedRootsCheckSeconds = ' . SystemCertificateStore::CA_CACHE_SECONDS, $supervisor, 'a reused cURL handle reads the file again as often as the supervisor writes it');
         self::assertMatchesRegularExpression('/\$trustedRootsCheckedAt\.Elapsed\.TotalSeconds -ge \$trustedRootsCheckSeconds\) \{\s+\$trustedRootsCheckedAt\.Restart\(\)\s+Update-TrustedRoots \$FrankenPhp/', $supervisor);
         self::assertStringContainsString('Write-TabularrTrustedRoots -CaBundle $caBundle -Target $rootsFile -OnlyWhenChanged', $supervisor);
         if (PHP_OS_FAMILY !== 'Windows') {

@@ -211,7 +211,7 @@ final readonly class DatabaseRecovery
 
         $this->damageMarker->forget($this->databasePath());
         $this->consent->clear();
-        $this->leaveReport($backup, Cast::toInt($settled->getValue()));
+        self::leaveReport($this->databasePath(), $backup, Cast::toInt($settled->getValue()), $this->resultHandler);
 
         $message = 'Restored ' . $backup->name . '. ' . self::keptNote($setAside->getValue()) . $this->setAsideParkedRestore();
 
@@ -354,9 +354,9 @@ final readonly class DatabaseRecovery
      * That start realigns the schedules the backup brought, as {@see \App\Backup\PendingRestoreReport}
      * does for a restore that waited for a start, so the overdue ones do not all run at once. It
      * shows the report too. A report that cannot be written costs the dialog and the realignment,
-     * and the restore stands.
+     * and the restore stands. {@see NewerDataRestore} leaves the same report.
      */
-    private function leaveReport(BackupFile $backup, int $endedRuns): void
+    public static function leaveReport(string $dbPath, BackupFile $backup, int $endedRuns, ResultHandler $resultHandler): void
     {
         $outcome = new RestoreOutcome(
             backupId           : 0,
@@ -371,12 +371,12 @@ final readonly class DatabaseRecovery
             notes              : RestoreSettlement::endedRunsNotes($endedRuns),
         );
         $json = Json::encodeValue($outcome->toArray(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?? '';
-        if (!SqliteFileSwap::leaveLandedReport($this->databasePath(), $json)) {
+        if (!SqliteFileSwap::leaveLandedReport($dbPath, $json)) {
             Result::fileSystemFailure(
-                'The report of the restore could not be written to ' . SqliteFileSwap::applicableReportPath($this->databasePath())
+                'The report of the restore could not be written to ' . SqliteFileSwap::applicableReportPath($dbPath)
                 . ', so the next start does not realign the schedules.',
                 LogLevel::Warning,
-            )->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
+            )->withCategory(LogCategory::forClass(self::class))->log($resultHandler, __METHOD__);
         }
     }
 

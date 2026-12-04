@@ -54,6 +54,7 @@ final class WebKernelTest extends TestCase
 
     protected function tearDown(): void
     {
+        unset($_SERVER['REMOTE_ADDR']);
         // Close the session first: while it is active the handler holds the sess_*
         // file open, and on Windows an open file cannot be unlinked, so the tree
         // would survive the cleanup below.
@@ -124,12 +125,15 @@ final class WebKernelTest extends TestCase
         $bootstrap = $this->createMock(Bootstrap::class);
         $bootstrap->expects(self::once())->method('deferMigrationsToRunner');
         $bootstrap->expects(self::never())->method('initialize');
+        $bootstrap->method('restoreOfferContainer')->willReturn((new Bootstrap())->restoreOfferContainer());
+        // The browser is on this computer, because the offer refuses a request that names no client.
+        $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
 
         $response = (new WebKernel($bootstrap))->handle(new Request('GET', '/media'));
 
         self::assertSame(503, $response->getStatusCode());
-        self::assertStringContainsString('cannot read the configuration', $response->getBody());
-        self::assertStringContainsString('Install the Tabularr version that wrote it or a newer one', $response->getBody());
+        self::assertStringContainsString('This Data Comes from a Newer Version', $response->getBody());
+        self::assertStringContainsString('No Backup to Go Back To', $response->getBody());
         self::assertStringNotContainsString('Application Error', $response->getBody());
     }
 
@@ -140,7 +144,10 @@ final class WebKernelTest extends TestCase
             'schema_version' => ConfigSchema::VERSION + 1,
             'global_config'  => [],
         ], JSON_THROW_ON_ERROR));
-        $kernel = new WebKernel(self::createStub(Bootstrap::class));
+        $bootstrap = self::createStub(Bootstrap::class);
+        $bootstrap->method('restoreOfferContainer')->willReturn((new Bootstrap())->restoreOfferContainer());
+        $kernel = new WebKernel($bootstrap);
+        $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
 
         foreach ([
             'the uptime probe' => new Request('GET', '/api/health'),

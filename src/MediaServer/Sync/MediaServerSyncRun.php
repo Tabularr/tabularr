@@ -8,6 +8,7 @@ use App\Config\Model\PathMapper;
 use App\Connections\Registry\Connection;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\ResultHandler;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\MusicSectionMode;
 use App\MediaServer\Support\MediaServerSyncStats;
@@ -97,6 +98,7 @@ final readonly class MediaServerSyncRun
      *
      * @param list<string>|null $scopePaths
      * @param list<string> $servedPaths the library paths that name this connection
+     * @param ResultHandler $refusalLog where the mapper logs a path the server sent with a NUL byte
      */
     public static function start(
         Connection             $connection,
@@ -112,6 +114,7 @@ final readonly class MediaServerSyncRun
         bool                   $respectWatermark,
         MusicSectionMode       $musicSections,
         array                  $servedPaths,
+        ResultHandler          $refusalLog,
         bool                   $namesConnection = false,
         ?MediaServerWalkCover  $walkCover = null,
         bool                   $fenced = false,
@@ -122,7 +125,7 @@ final readonly class MediaServerSyncRun
             $service,
             $baseUrl,
             $token,
-            new PathMapper($connection->pathMappings, array_values($servedPaths)),
+            (new PathMapper($connection->pathMappings, array_values($servedPaths)))->withRefusalLog($refusalLog, __METHOD__),
             DbClock::now(),
             $stats,
             $progress,

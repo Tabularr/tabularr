@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Deployment;
 
+use App\Backup\Recovery\PreUpdateBackupName;
 use App\Core\Database\SqliteConnection;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
-/** The installer must refuse a build that cannot read the installed data. */
+/** The installer checks the installed data before it installs an older build, and asks before it goes on over newer data. */
 final class DowngradePreflightTest extends TestCase
 {
     use CreatesTemporaryDirectories;
@@ -109,9 +110,52 @@ final class DowngradePreflightTest extends TestCase
         );
         self::assertStringContainsString('Flags: dontcopy noencryption', $script);
         self::assertStringContainsString('ResultCode = 3', $script);
-        self::assertStringContainsString('Continue with the downgrade anyway?', $script);
+        self::assertStringContainsString('Continue with the downgrade anyway?', $script, 'A check that could not run still asks.');
         self::assertStringContainsString("CompareText(ParamStr(I), '/FORCEDOWNGRADE')", $script);
         self::assertStringContainsString('if WizardSilent then', $script);
+    }
+
+    /**
+     * On newer data the report names the backup the older version offers, which is the newest one
+     * an update made from a schema it opens, and says what restoring it loses.
+     */
+    public function testNewerDataNamesTheBackupTheOlderVersionOffers(): void
+    {
+        $root = $this->newerInstall();
+        mkdir($root . '/backups');
+        $offered = PreUpdateBackupName::stem('v0.3.0.300-beta', 76, (int) strtotime('2026-12-04 10:15:00 UTC')) . '.db.gz';
+        foreach ([
+            $offered,
+            PreUpdateBackupName::stem('v0.2.0.200-beta', 70, (int) strtotime('2026-11-01 08:00:00 UTC')) . '.db',
+            // Made from a schema the target cannot open, so never offered.
+            PreUpdateBackupName::stem('v0.4.0.400-beta', 77, (int) strtotime('2026-12-05 09:00:00 UTC')) . '.db',
+        ] as $name) {
+            file_put_contents($root . '/backups/' . $name, 'backup');
+        }
+
+        [$code, $report] = $this->report($root, 76, 3);
+
+        self::assertSame(3, $code);
+        self::assertStringContainsString('Tabularr offers to restore ' . $offered . ', the backup made on 2026-12-04 10:15 UTC before the update to v0.3.0.300-beta changed the database.', $report);
+        self::assertStringContainsString('Everything Tabularr recorded since then is lost, and your media files are not touched.', $report);
+    }
+
+    public function testNewerDataWithoutABackupSaysToInstallTheNewerVersion(): void
+    {
+        [$code, $report] = $this->report($this->newerInstall(), 76, 3);
+
+        self::assertSame(3, $code);
+        self::assertStringContainsString('No backup from before that update was found', $report);
+        self::assertStringContainsString('install the newer version again instead', $report);
+    }
+
+    /** Setup asks over newer data, with No as the default, rather than refusing it. */
+    public function testSetupAsksBeforeItInstallsOverNewerData(): void
+    {
+        $script = (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/windows/installer/tabularr.iss');
+
+        self::assertStringNotContainsString('Setup cannot safely downgrade this installation', $script);
+        self::assertSame(1, preg_match('/if ResultCode = 3 then\s+begin\s+if WizardSilent then.*?MsgBox\(.*?Install \{#AppName\} \{#AppVersion\} anyway\?\', mbConfirmation, MB_YESNO or MB_DEFBUTTON2\)/s', $script));
     }
 
     public function testDowngradeReportUsesUtf8(): void
@@ -130,6 +174,37 @@ final class DowngradePreflightTest extends TestCase
         self::assertStringContainsString('src\Config\ConfigSchema.php', $build);
         self::assertStringContainsString('/DDbSchemaVersion=$databaseSchemaVersion', $build);
         self::assertStringContainsString('/DConfigSchemaVersion=$configSchemaVersion', $build);
+    }
+
+    /** A data root whose database is at schema 77. */
+    private function newerInstall(): string
+    {
+        $root = $this->createTemporaryDirectory('downgrade-offer');
+        mkdir($root . '/databases');
+        file_put_contents($root . '/config.json', json_encode(['schema_version' => 3, 'global_config' => ['db_dir' => '']], JSON_THROW_ON_ERROR));
+        $database = new SqliteConnection($root . '/databases/tabularr.db');
+        $database->exec('CREATE TABLE sample (id INTEGER PRIMARY KEY)');
+        $database->exec('PRAGMA user_version = 77');
+        $database->close();
+
+        return $root;
+    }
+
+    /** @return array{int, string} The exit code and what the check printed. */
+    private function report(string $root, int $databaseSchema, int $configSchema): array
+    {
+        $process = proc_open(
+            [PHP_BINARY, dirname(__DIR__, 3) . '/bin/check-downgrade.php', $root, (string) $databaseSchema, (string) $configSchema, '0.2.0.1-beta'],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+        self::assertIsResource($process);
+        $output = (string) stream_get_contents($pipes[1]);
+        stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+
+        return [proc_close($process), $output];
     }
 
     private function check(string $root, int $databaseSchema, int $configSchema): int

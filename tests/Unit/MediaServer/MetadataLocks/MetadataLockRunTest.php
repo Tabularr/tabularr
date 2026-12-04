@@ -901,7 +901,7 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
             $this->records(),
             new LockPlanner(),
             new UnlockPlanner($this->records()),
-            new LockServerFactory(),
+            new LockServerFactory(new ResultHandler($this->logger)),
             new ResultHandler($this->logger),
             $this->writers(),
             new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused),

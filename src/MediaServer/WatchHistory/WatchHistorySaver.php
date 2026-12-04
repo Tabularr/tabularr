@@ -247,7 +247,7 @@ final class WatchHistorySaver
      */
     private function marks(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, WatchAccount $account, array $items, array $series): Result
     {
-        $mapper = new PathMapper($connection->pathMappings);
+        $mapper = (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         $marked = array_values(array_filter($items, static fn(WatchItem $item): bool => !$item->state->isEmpty() && $item->paths !== []));
         $paths = [];
         foreach ($marked as $item) {

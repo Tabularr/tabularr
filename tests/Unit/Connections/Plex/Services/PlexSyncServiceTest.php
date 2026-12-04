@@ -830,7 +830,7 @@ final class PlexSyncServiceTest extends TestCase
         }
     }
 
-    private function listingRun(?\App\Core\Progress\WorkProgressListener $progress = null, bool $sweep = true): \App\MediaServer\Sync\MediaServerSyncRun
+    private function listingRun(?\App\Core\Progress\WorkProgressListener $progress = null, bool $sweep = true, ?SpyLogger $refusals = null): \App\MediaServer\Sync\MediaServerSyncRun
     {
         return \App\MediaServer\Sync\MediaServerSyncRun::start(
             $this->plexConnection(),
@@ -845,6 +845,7 @@ final class PlexSyncServiceTest extends TestCase
             false,
             MusicSectionMode::Include,
             ['/media'],
+            new ResultHandler($refusals ?? new SpyLogger()),
         );
     }
 

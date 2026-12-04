@@ -97,8 +97,9 @@ a failed Result at Warning that names where the path came from and shows the byt
 
 | Where the path comes from | What happens |
 |---|---|
-| A connection's answer, through `PathMapper` | `localCandidatesOf()` refuses it, `toLocalCandidates()` answers an empty list, and `toLocal()` answers null. The Servarr file sync and the media server file writer log the refusal and leave the file out |
+| A connection's answer, through `PathMapper` | `localCandidatesOf()` refuses it, `toLocalCandidates()` answers an empty list, and `toLocal()` answers null. The Servarr file sync and the media server file writer log the refusal and leave the file out. Every other mapper Tabularr builds for a connection gets `withRefusalLog()` where it is built, so `toLocalCandidates()` and `toLocal()` log each refused path once at Warning, and `PathMapperRefusalLogTest` fails on a new mapper that maps a remote path without one |
 | A stored row asked about through `UnreachableRootGuard` | It gets a missing path's answer, false, and the refusal is logged once for each path |
+| A stored path that the player, streaming, or a download opens | `PlayableFileLocator` and `DownloadFileLocator` refuse it as not on disk before the disk is asked, and log the refusal, so no later log line carries the raw byte |
 | `DiskOps`, in a request or in the child that asks a share | Every question about it answers false |
 | `realpathAnyLength()`, `resolveReal()`, and `landingPath()` | False, as for a path that is not on disk |
 | A request's typed string read | Read as not sent, as `Request` reads any text with a NUL byte |

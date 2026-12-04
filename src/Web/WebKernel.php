@@ -76,6 +76,7 @@ use App\Web\Security\LoopbackRelay;
 use App\Web\Security\ResponseHeaderPolicy;
 use App\Web\Services\DatabaseRecoveryGate;
 use App\Web\Services\HealthResponse;
+use App\Web\Services\RestoreOfferGate;
 use App\Web\Services\WebRuntimeBootstrapper;
 use App\Web\Templating\ViewRenderer;
 use DI\Container;
@@ -214,6 +215,9 @@ class WebKernel
         $unavailable = $this->bootstrap->databaseUnavailable();
         if ($unavailable !== null) {
             return $this->databaseUnavailableResponse($container, $config, $request, $unavailable, $server);
+        }
+        if ($this->bootstrap->newerDatabaseRefused()) {
+            return $this->newerDatabaseResponse($container, $config, $request, $server);
         }
 
         // One nonce per request, minted here because this is the only frame that outlives
@@ -359,9 +363,51 @@ class WebKernel
         );
     }
 
-    /** Renders the pre-container config schema refusal. */
+    /**
+     * Answers while the start is held at a database a newer version wrote, which nothing opened.
+     *
+     * The migration gate answers its status, the health check and JSON, and a browser gets the
+     * restore offer in place of the gate's page, which applies the network rule and the host-name
+     * check itself. The network rule applies to the rest. Nothing on this path builds a service
+     * that opens the database, as {@see \App\Web\Security\HostNameGuard} does through the events
+     * it records, so the offer can move the file aside on Windows too.
+     *
+     * @param array<string, mixed> $server
+     */
+    private function newerDatabaseResponse(Container $container, Config $config, Request $request, array $server): Response
+    {
+        $cspNonce = ResponseHeaderPolicy::mintNonce();
+        $response = RestoreOfferGate::answers($request)
+            ? $this->resolve($container, RestoreOfferGate::class)->response($request, $cspNonce)
+            : $this->refuseOutsideTheNetwork($container, $request)
+                ?? $this->resolve($container, \App\Web\Services\MigrationGate::class)->blockingResponse($request, $cspNonce)
+                ?? HealthResponse::build('too_new', true, null);
+
+        return (new ResponseHeaderPolicy())->apply(
+            $response,
+            ForwardedProto::isHttps($server, IpRange::parseList($config->getSecurityTrustedProxies())),
+            $cspNonce,
+        );
+    }
+
+    /**
+     * Renders the pre-container config schema refusal, which a browser gets as the restore offer.
+     *
+     * The offer needs the folders the newer config.json names, so it gets a container of its own
+     * from {@see Bootstrap::restoreOfferContainer()}, which opens no database, and this process
+     * keeps none. The gate applies the network rule and the host-name check first, as the
+     * recovery page does.
+     */
     private function configSchemaResponse(Request $request, string $message): Response
     {
+        if (RestoreOfferGate::answers($request) && $request->getPath() !== '/api/health') {
+            $container = $this->bootstrap->restoreOfferContainer();
+            $cspNonce = ResponseHeaderPolicy::mintNonce();
+            $response = $this->resolve($container, RestoreOfferGate::class)->response($request, $cspNonce);
+
+            return (new ResponseHeaderPolicy())->apply($response, $this->isHttpsRequest(), $cspNonce);
+        }
+
         return $this->preContainerRefusalResponse(
             $request,
             $message,
@@ -726,6 +772,22 @@ class WebKernel
             $pid = getmypid();
             if (!$this->resolve($container, \App\Core\Process\ProcessBootLatch::class)->claim($pid === false ? 0 : $pid)) {
                 return false;
+            }
+
+            // A database a newer version wrote stays closed, because the restore offer moves it
+            // aside and Windows refuses to move a file a connection holds. So this banner names
+            // the version and the background services alone, and reads nothing from the database.
+            if ($this->bootstrap->newerDatabaseRefused()) {
+                $line = sprintf(
+                    '%s %s started. A newer version of %s wrote the database, so it stays closed until a person restores the backup the restore offer names or installs the newer version again. Background services %s.',
+                    AppVersion::NAME,
+                    AppVersion::display(),
+                    AppVersion::NAME,
+                    $backgroundServices,
+                );
+                \App\Core\Logging\BootError::logBlock([$line], $scriptName, 'INFO', ContainerData::current() === null ? null : [$line]);
+
+                return true;
             }
 
             $banner = $this->resolve($container, \App\Web\Services\StartupBannerBuilder::class);

@@ -57,6 +57,31 @@ class TitleHandoverRepository
     }
 
     /**
+     * The folder of each title.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, string>> title id => title path
+     */
+    public function titlePaths(array $titleIds): Result
+    {
+        $read = $this->fetchByIds(
+            $titleIds,
+            static fn(string $in): string => "SELECT id, title_path AS value FROM media_titles WHERE id IN ($in)",
+            [],
+            'findPathsOfHandedOverTitles',
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $paths = [];
+        foreach ($read->getValue() as $row) {
+            $paths[RowCast::int($row['id'] ?? null)] = RowCast::string($row['value'] ?? null);
+        }
+
+        return Result::successWithArray($paths);
+    }
+
+    /**
      * The titles of `$titleIds` that hold no live file.
      *
      * @param list<int> $titleIds

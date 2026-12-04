@@ -21,6 +21,9 @@ final readonly class Pages
     private const array STYLES = ['/assets/presets.css'];
     private const array SCRIPTS = ['/assets/presets.js'];
 
+    /** The pages that show previews, whose stylesheets each page starts loading before its first frame asks for them. */
+    private const array FRAMED = ['gallery', 'preset', 'person', 'collection'];
+
     private Templates $layout;
 
     private Templates $templates;
@@ -56,6 +59,7 @@ final readonly class Pages
             self::STYLES,
             self::SCRIPTS,
             $share,
+            in_array($template, self::FRAMED, true) ? [$this->catalog->assets . '/preview.css', $this->catalog->assets . '/frame.css'] : [],
         )));
     }
 
