@@ -857,7 +857,8 @@ The offer is the newest backup whose name `App\Backup\Recovery\PreUpdateBackupNa
 update made, `pre_update_<version>_from_v<schema>_<date>_<time>.db` or `.db.gz`, from a schema at or
 above `MIN_SUPPORTED_VERSION` and at or below this version's. The name is read rather than the
 `system_backups` index, because the index is in the newer database. A backup still waiting beside
-the database counts too.
+the database counts too, and then the page and Setup's downgrade check both name the
+`.backup-working` folder it waits in, because that is where a person who looks for it finds it.
 
 A restore runs under `DatabaseRecoveryLock` and looks at the files again first, then:
 

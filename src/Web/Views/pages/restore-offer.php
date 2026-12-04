@@ -24,7 +24,7 @@ use App\Web\Presenters\ViewEscape;
  * @var string $backupMadeAt    When it was made, in local time.
  * @var string $backupUpdatedBy The version whose update made it.
  * @var string $backupSize
- * @var string $backupDirectory The backup folder, or '' for a visitor who is not on this computer.
+ * @var string $backupDirectory The folder the offered backup is in, the backup folder when none is offered, or '' for a visitor who is not on this computer.
  * @var string $formToken
  * @var bool   $codeRequired    Whether the visitor proves they own this install with the recovery code.
  * @var string $codeFile        The recovery code's file name.

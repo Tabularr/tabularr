@@ -189,6 +189,9 @@ final class DowngradePreflightTest extends TestCase
         self::assertSame([3, 3], [$code, $configCode]);
         foreach ([$report, $configReport] as $answer) {
             self::assertStringContainsString('the backup made on 2026-12-04 10:15 UTC before the update to v0.3.0.300-beta changed the database.', $answer);
+            // The copy waits beside the database, so the person who looks for it finds it there.
+            $folder = $root . '/databases/.backup-working';
+            self::assertStringContainsString('That backup is in the folder ' . (preg_match('#^[A-Za-z]:#', $folder) === 1 ? str_replace('/', '\\', $folder) : $folder) . ',', $answer);
         }
     }
 
