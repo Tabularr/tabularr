@@ -150,7 +150,7 @@ final class FolderGroupQueryBuilder
         }
         $walks = $knownFiles !== null && $knownFiles > SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS;
         $indexedBy = $this->folderGroupIndexFor($state, $joinSql, $where->sql, false, $band !== null, $walks);
-        $extension = $after === null ? $this->narrowExtensionSeek($state, $where, $knownFiles) : null;
+        $extension = $this->narrowExtensionSeek($state, $where, $knownFiles);
         if ($extension !== null) {
             $scoped = new SqlFragment($scoped->sql . ' AND ' . $extension->sql, array_merge($scoped->bindings, $extension->bindings));
             $indexedBy = ' INDEXED BY ' . self::EXTENSION_INDEX;

@@ -328,7 +328,30 @@ final class FolderGroupIndexSelectionTest extends TestCase
             => ['source' => 'file', 'field' => 'library_id', 'operator' => $operator, 'values' => [$library], 'connector' => $connector];
 
         yield 'joined by or' => [[$rule('eq', '10', 'or'), $rule('eq', '11')]];
+        yield 'an or further down' => [[
+            $rule('eq', '10'),
+            ['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => ['mkv'], 'connector' => 'or'],
+            ['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => ['srt'], 'connector' => 'and'],
+        ]];
         yield 'is not' => [[$rule('neq', '10')]];
+        yield 'does not contain' => [[$rule('not_contains', '10')]];
+        yield 'turned off' => [[['enabled' => false] + $rule('eq', '10')]];
+    }
+
+    /**
+     * Two libraries that a rule names list their folders from the global index, as two libraries
+     * picked in the library picker do, because the folder list streams in folder order there and
+     * a seek of each library would sort every folder first.
+     */
+    public function testATwoLibraryRuleStructureKeepsTheGlobalIndexAsThePickerDoes(): void
+    {
+        $builder = new FolderGroupQueryBuilder();
+        $ruled = $builder->buildGroupStructureQuery($this->libraryRuleState([['10', '11']]));
+        $picked = $builder->buildGroupStructureQuery($this->makeState([10, 11]));
+
+        self::assertStringContainsString('INDEXED BY ' . self::GLOBAL_SORTED, $ruled->sql);
+        self::assertStringContainsString('INDEXED BY ' . self::GLOBAL_SORTED, $picked->sql);
+        self::assertSame($this->rowsForQuery($picked), $this->rowsForQuery($ruled));
     }
 
     /**
@@ -974,6 +997,24 @@ final class FolderGroupIndexSelectionTest extends TestCase
         self::assertSame($this->rowsForQuery($builder->buildGroupStructureQuery($state)), $this->rowsForQuery($sought));
     }
 
+    /** The folders after a given one, which a later page reads, come from the same seek and are the same folders. */
+    public function testANarrowExtensionRuleListsTheFoldersAfterOneFromTheExtensionIndex(): void
+    {
+        $state = $this->extensionState('mkv');
+        $builder = new FolderGroupQueryBuilder();
+
+        $sought = $builder->buildGroupStructureQuery($state, [], 2, '/media/film/Movie');
+
+        self::assertStringContainsString('INDEXED BY ' . self::EXTENSION, $sought->sql);
+        // A group holds every spelling of a folder by its capital letters, and either plan may
+        // name it by any of them, so the folders compare without case.
+        self::assertNotSame([], $this->rowsForQuery($sought));
+        self::assertSame(
+            $this->withoutCase($this->rowsForQuery($builder->buildGroupStructureQuery($state, [], null, '/media/film/Movie'))),
+            $this->withoutCase($this->rowsForQuery($sought)),
+        );
+    }
+
     /** How broad an extension rule is comes from the extension's index, which reads no file row. */
     public function testTheBreadthOfAnExtensionRuleCountsItsFilesInTheExtensionIndex(): void
     {
@@ -1078,6 +1119,17 @@ final class FolderGroupIndexSelectionTest extends TestCase
     private function planForQuery(BuiltQuery $query): array
     {
         return $this->planFor($this->inline($query));
+    }
+
+    /**
+     * Writes each folder of the rows in small letters, for plans that may name a group by any spelling.
+     *
+     * @param list<array{string, int}> $rows
+     * @return list<array{string, int}>
+     */
+    private function withoutCase(array $rows): array
+    {
+        return array_map(static fn(array $row): array => [strtolower($row[0]), $row[1]], $rows);
     }
 
     /** @return list<array{string, int}> */

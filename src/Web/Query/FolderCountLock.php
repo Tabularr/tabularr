@@ -18,8 +18,10 @@ use App\Config\AppDataRoot;
  * It is an advisory `flock()` on one of {@see self::STRIPES} files in the runtime directory, which
  * the view's count key picks, so the files stay few however many views are counted. Two views
  * that share a file wait for each other once, and the later one then counts its own view. The OS
- * releases a lock whose holder died. A lock file that cannot be opened runs the count unlocked,
- * because counting twice is the only cost.
+ * releases a lock whose holder died, and a request waits for a live holder only up to
+ * {@see self::WAIT_SECONDS}, after which it counts by itself, so a count that hangs never holds the
+ * page. A lock file that cannot be opened runs the count unlocked, because counting twice is the
+ * only cost.
  *
  * The lock is never taken again while held: the count it guards runs SQL alone.
  */
@@ -28,7 +30,20 @@ class FolderCountLock
     /** How many lock files the count keys share. */
     public const int STRIPES = 16;
 
-    public function __construct(private readonly string $directory) {}
+    /**
+     * How long a request waits for another worker's count before it counts by itself. The
+     * slowest count measured on a library of a million files took 2.2 s, so a count still running
+     * after this has most likely hung.
+     */
+    public const float WAIT_SECONDS = 5.0;
+
+    /** How often a waiting request tries the lock again, in microseconds. */
+    private const int RETRY_MICROSECONDS = 20_000;
+
+    public function __construct(
+        private readonly string $directory,
+        private readonly float $waitSeconds = self::WAIT_SECONDS,
+    ) {}
 
     public static function atDefaultPath(): self
     {
@@ -36,8 +51,8 @@ class FolderCountLock
     }
 
     /**
-     * Runs `$work` while holding the lock of `$countKey`, after waiting for any other holder,
-     * and returns what it returns.
+     * Runs `$work` while holding the lock of `$countKey`, after waiting for any other holder up
+     * to the time limit, and returns what it returns. Past the time limit `$work` runs unlocked.
      *
      * @template T
      * @param \Closure(): T $work
@@ -54,11 +69,17 @@ class FolderCountLock
             return $work();
         }
 
+        $deadline = hrtime(true) + (int) ($this->waitSeconds * 1e9);
+        while (!($locked = flock($handle, LOCK_EX | LOCK_NB)) && hrtime(true) < $deadline) {
+            usleep(self::RETRY_MICROSECONDS);
+        }
+
         try {
-            flock($handle, LOCK_EX);
             return $work();
         } finally {
-            flock($handle, LOCK_UN);
+            if ($locked) {
+                flock($handle, LOCK_UN);
+            }
             fclose($handle);
         }
     }
