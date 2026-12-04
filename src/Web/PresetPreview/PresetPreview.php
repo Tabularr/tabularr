@@ -156,7 +156,7 @@ final readonly class PresetPreview
 
         return Result::successWithArray(
             array_values(array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $read->getValue())),
-            'Preview ids read up to ' . $cap . '.',
+            'Read the files the preset finds, up to ' . $cap . ' and one more.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
