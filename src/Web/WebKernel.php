@@ -25,6 +25,7 @@ use App\Core\Net\IpRange;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\TitleNormalizer;
 use App\Kernel\Bootstrap;
 use App\Realtime\Mercure\Events\MemSummaryEvent;
 use App\Realtime\Mercure\MercurePublisher;
@@ -669,6 +670,23 @@ class WebKernel
         // an hour for one wrote "Application started" an hour late, past the repeat window, as
         // a second row beside the one its sibling workers had already counted.
         $this->resolve($this->bootstrap->getContainer(), \App\Core\Events\EventFlusher::class)->flush();
+    }
+
+    /**
+     * Work that belongs to a worker but would make a person wait if a page did it first, done
+     * once per worker after its first response has been sent, which is when FrankenPHP's loop
+     * runs this and nobody waits on it.
+     *
+     * It is not done at boot with {@see warmRuntimeBootstrap()}, because boot runs on every
+     * request under classic FrankenPHP and PHP's built-in server, where it would add the time to
+     * each one, and the loop runs only in worker mode.
+     *
+     * It compiles the title transliterator and loads ICU's tables for it, which took 84 ms of the
+     * first Title Matching page from a newly started worker. See {@see TitleNormalizer::warm()}.
+     */
+    public function warmBetweenRequests(): void
+    {
+        TitleNormalizer::warm();
     }
 
     /**

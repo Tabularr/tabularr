@@ -249,10 +249,17 @@ if (FrankenPhpRuntime::extensionAvailable()) {
 
     try {
         // frankenphp_handle_request() blocks until a request arrives, invokes the
-        // handler, then returns true to keep looping or false to shut down. The empty
-        // while body is intentional — the work happens inside the call.
+        // handler, then returns true to keep looping or false to shut down. The work
+        // happens inside the call, and the body warms the worker once after its first
+        // response, see WebKernel::warmBetweenRequests().
+        $warmedBetweenRequests = false;
         while (frankenphp_handle_request($workerHandler)) {
-            // Work happens inside the frankenphp_handle_request() call.
+            // Work happens inside the frankenphp_handle_request() call. The response is sent
+            // when it returns, so this runs once with nobody waiting, and only in worker mode.
+            if (!$warmedBetweenRequests) {
+                $warmedBetweenRequests = true;
+                $kernel->warmBetweenRequests();
+            }
         }
         $servedAsWorker = true;
     } catch (Throwable $throwable) {
