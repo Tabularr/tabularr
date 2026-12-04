@@ -256,6 +256,18 @@ function openImagePreviewModal(mediaFileId, filename) {
 }
 
 /**
+ * The container a bitmap track is streamed in, and the file name the browser renderer reads it
+ * by. FFmpeg's sup muxer takes only PGS, so VobSub and every other bitmap codec come as
+ * Matroska, which libbitsub reads as VobSub when the name ends in `.mks`.
+ *
+ * @param {string} format the track's MediaInfo format, in capitals
+ * @returns {{format: "sup"|"mks", fileName: string}}
+ */
+function bitmapStreamFor(format) {
+    return format === "PGS" ? {format: "sup", fileName: "track.sup"} : {format: "mks", fileName: "track.mks"};
+}
+
+/**
  * Opens the video player modal.
  *
  * It reads mediainfo for the duration and for an audio codec the browser cannot decode,
@@ -323,6 +335,7 @@ async function openVideoPreviewModal(mediaFileId, filename, ext, urlConfig = nul
                 const fmt = (t.format || "").toUpperCase();
                 const isAssFmt = fmt === "ASS" || fmt === "SSA";
                 const baseSrc = _fileBase + "/embedded-subtitle?track=" + t.index + playbackTokenParam();
+                const bitmapStream = (t.is_bitmap ?? false) ? bitmapStreamFor(fmt) : null;
                 return {
                     label: t.label,
                     title: t.title || "",
@@ -333,7 +346,8 @@ async function openVideoPreviewModal(mediaFileId, filename, ext, urlConfig = nul
                     trackIndex: Number.isFinite(Number(t.index)) ? Number(t.index) : null,
                     src: baseSrc,
                     rawSrc: isAssFmt ? baseSrc + "&format=ass" : null,
-                    rawBitmapSrc: (t.is_bitmap ?? false) ? (baseSrc + "&format=sup") : null,
+                    rawBitmapSrc: bitmapStream ? baseSrc + "&format=" + bitmapStream.format : null,
+                    bitmapFileName: bitmapStream?.fileName ?? null,
                     srclang: t.language || "und",
                     is_default: t.is_default ?? false,
                     is_bitmap: t.is_bitmap ?? false,
@@ -356,6 +370,7 @@ async function openVideoPreviewModal(mediaFileId, filename, ext, urlConfig = nul
                 src: s.vtt_url ?? "/ui/files/" + s.media_file_id + "/subtitle-vtt",
                 rawSrc: isAssFmt ? (s.raw_url ?? "/ui/files/" + s.media_file_id + "/serve") : null,
                 rawBitmapSrc: null,
+                bitmapFileName: null,
                 srclang: s.label.match(/\(([a-z]{2,3})\)/i)?.[1] ?? "und",
                 is_bitmap: false,
             };
@@ -648,7 +663,7 @@ async function openVideoPreviewModal(mediaFileId, filename, ext, urlConfig = nul
         if (selected.is_bitmap) {
             const mode = currentBitmapMode();
             if (mode === BITMAP_SUBTITLE_MODE_JS) {
-                return [{kind: "bitmap", url: selected.rawBitmapSrc || ""}];
+                return [{kind: "bitmap", url: selected.rawBitmapSrc || "", fileName: selected.bitmapFileName || undefined}];
             }
             const trackIndex = Number(selected.trackIndex);
             return isFinite(trackIndex) && trackIndex >= 0
