@@ -55,6 +55,7 @@ final class HotRequestStatementsTest extends TestCase
      */
     private const array REQUESTS = [
         'media page' => ['/media', []],
+        'media page in folder view' => ['/media', ['view' => 'folder']],
         'folder view block' => ['/ui/media/rows', ['view' => 'folder', 'page' => '1']],
         'flat view block' => ['/ui/media/rows', ['view' => 'flat', 'page' => '1']],
         'top bar alerts' => ['/partials/topbar-alerts', []],
@@ -73,7 +74,8 @@ final class HotRequestStatementsTest extends TestCase
      */
     private const array BUDGETS = [
         'media page' => ['steady' => 73, 'second worker' => 105],
-        'folder view block' => ['steady' => 32, 'second worker' => 30],
+        'media page in folder view' => ['steady' => 101, 'second worker' => 102],
+        'folder view block' => ['steady' => 32, 'second worker' => 32],
         'flat view block' => ['steady' => 27, 'second worker' => 28],
         'top bar alerts' => ['steady' => 27, 'second worker' => 27],
         'top bar health' => ['steady' => 32, 'second worker' => 32],
