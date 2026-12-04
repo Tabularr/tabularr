@@ -581,8 +581,7 @@ final class FolderGroupQueryBuilder
         }
 
         return new BuiltQuery(
-            'SELECT /* plan-audit-allow */ mf.id AS file_id, ' . self::GROUP_DIRECTORY_EXPRESSION_OF_MF . " AS directory
-                FROM {$from}"
+            sprintf('SELECT /* plan-audit-allow */ mf.id AS file_id, %s AS directory FROM %s', self::GROUP_DIRECTORY_EXPRESSION_OF_MF, $from)
             . $scoped->sql,
             $scoped->bindings,
         );
