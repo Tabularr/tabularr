@@ -95,6 +95,7 @@ final class TaskPartialsControllerTest extends TestCase
         $this->taskJobRepository = $this->createMock(TaskJobRepository::class);
         $this->taskJobRepository->method('retryIdsFor')->willReturn(Result::successWithArray([]));
         $this->taskJobRepository->method('laterSuccessesFor')->willReturn(Result::successWithArray([]));
+        $this->taskJobRepository->method('listJobsEndedSince')->willReturn(Result::successWithArray([]));
         $this->taskFileHistoryRepository = $this->createMock(TaskFileHistoryRepository::class);
         $this->taskPresetRepository = self::createStub(TaskPresetRepository::class);
         $this->taskRegistry = self::createStub(TaskRegistry::class);
@@ -328,6 +329,30 @@ final class TaskPartialsControllerTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertStringContainsString('ALL RANGE', $response->getBody());
+    }
+
+    /**
+     * Active Now turned off reaches the view, which then draws no card, and the history is read
+     * as it always is.
+     */
+    public function testTaskDashboardPassesActiveNowTurnedOffToTheView(): void
+    {
+        $request = new Request('GET', '/partials/task-dashboard', ['active_now' => 'off']);
+        $this->settingsConfig->method('getDatabaseSetting')->willReturn(null);
+        $this->taskJobRepository->method('countHistory')->willReturn(Result::successWithInt(0));
+        $this->taskJobRepository->method('listHistory')->willReturn(Result::successWithArray([]));
+        $this->taskJobRepository->method('summarizeHistory')->willReturn(Result::successWithObject(new TaskHistorySummary()));
+        $this->taskJobRepository->method('listActiveJobs')->willReturn(Result::successWithArray([]));
+        $this->taskRegistry->method('all')->willReturn([]);
+        $this->viewRenderer->expects($this->once())
+            ->method('render')
+            ->with(
+                'partials/task-dashboard-content.php',
+                $this->callback(static fn(array $data): bool => ($data['activeNowOn'] ?? null) === false && ($data['endedJobs'] ?? null) === []),
+            )
+            ->willReturn('<div>OFF</div>');
+
+        self::assertSame(200, $this->controller->taskDashboardPartial($request)->getStatusCode());
     }
 
     /** The kind filter reaches the list, its count and the status pills alike. */

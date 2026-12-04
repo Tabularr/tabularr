@@ -140,8 +140,8 @@ final class ProviderMatchController
      * The Suggested line of the area a query names: the suggestion of the area's card on the
      * overview, or for Compare Providers, which has no card, the sentence of the side it shows.
      * The line shows only while it points to another view than the one on screen, because on the
-     * view it describes it would only repeat the view's own heading and count, and it names the
-     * view it counts as a link that opens it, through {@see MatchesMenu::suggestionHtml()}. Hidden
+     * view it describes it would only repeat the view's own heading and count, and it ends with a
+     * button that opens the view it counts, through {@see MatchesMenu::suggestionHtml()}. Hidden
      * belongs to no area, so it shows none.
      *
      * @param array{figures: MatchesFigures, overview: MatchesOverviewModel, menu: MatchesMenu}|null $read
@@ -166,7 +166,7 @@ final class ProviderMatchController
             return '';
         }
 
-        return $menu?->suggestionHtml($suggestion, $opens) ?? ViewEscape::escape($suggestion);
+        return $menu?->suggestionHtml($suggestion, $opens) ?? '<span class="pm-suggestion__text">' . ViewEscape::escape($suggestion) . '</span>';
     }
 
     /** The layout around a Metadata Matches page, with the Matches list in the sidebar. */

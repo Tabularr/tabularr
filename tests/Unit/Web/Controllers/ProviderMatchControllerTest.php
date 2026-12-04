@@ -873,8 +873,9 @@ final class ProviderMatchControllerTest extends TestCase
      */
     /**
      * Media Server Episodes' Suggested line counts Wrong Episodes alone, so on Waiting for Episode
-     * Matching, which lists other files, it names that view as a link that opens it, and says the
-     * files are shown as the wrong episode or not matched, as the two tabs above the list name them.
+     * Matching, which lists other files, it ends with a button that opens that view and names it,
+     * and says the files are shown as the wrong episode or not matched, as the two tabs above the
+     * list name them.
      */
     public function testMediaServerEpisodesSuggestedLineNamesAndOpensTheViewItCounts(): void
     {
@@ -883,7 +884,7 @@ final class ProviderMatchControllerTest extends TestCase
             ->menu(new Request('GET', '/partials/metadata-matches/menu', ['view' => 'wrong-waiting']))->getBody();
 
         self::assertMatchesRegularExpression(
-            '~<p[^>]*id="review-matches-suggestion"[^>]*>.*Look at the 3&nbsp;files in <a class="reference-link" href="/metadata-matches/servers\?view=wrong">Wrong Episodes</a> that a media server shows as the wrong episode or has not matched\.~s',
+            '~<p[^>]*id="review-matches-suggestion"[^>]*>.*Look at the 3&nbsp;files in Wrong Episodes that a media server shows as the wrong episode or has not matched\.</span><a class="btn btn--sm pm-suggestion__go" href="/metadata-matches/servers\?view=wrong"[^>]*>Open Wrong Episodes</a>~s',
             $waiting,
         );
 

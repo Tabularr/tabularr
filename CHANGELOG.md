@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **UI — The Templates view of the preset builders links to the page where you share a preset.**
+  *Share a Preset on presets.tabularr.com*, beside *Back* at the bottom of *Templates* in the
+  column, filter, and style builders, opens presets.tabularr.com's form for sending a preset in a
+  new tab, where you can paste a preset's text from *Export*. It is there whether Online Presets is
+  on or off, because sharing asks nothing of it.
+
 ### Changed
 
 - **Performance — A decision on Metadata Matches while a library scan runs, and the counts of the
@@ -16,6 +24,22 @@ All notable changes to this project are documented here. The format follows
   match, of matched titles, and of the titles missing for each reason read the fetched records of
   each provider once, from a new index, so counting them all again takes about 560 milliseconds
   instead of about a second.
+- **Tasks — Active Now on the Task Dashboard waits a moment before it adds or removes a card, and
+  can be turned off.** A run shows its card once it has existed for 5 seconds, so a burst of short
+  runs no longer makes cards appear and vanish several times a second or the history under them jump
+  up and down, and a run whose card showed keeps it for 10 seconds after it ends, with how it ended
+  and how long it took. The *Active Now* switch beside *Run Task* hides the cards, and the browser
+  remembers it. The history, its *Active* filter, the *Task Activity* list, the task chips, and the
+  top bar's count still count every run from the moment it starts.
+- **UI — Every Suggested box on Metadata Matches opens the view it names.** The sentence on the
+  overview, in the head of each area, and on Compare Providers ends with a button such as *Open
+  Ready to Switch* or *Open To Decide*, so "Set the 135 series that fit a TMDB order in Plex" leads
+  to those series rather than leaving you to find them.
+- **Docs — Two pictures on the website's home page show new examples.** The Metadata Matches
+  picture shows Tom and Jerry waiting under *To Decide* with three close candidates and the details
+  of the first one open, so you see what its score is made of, and the Episode Orders picture shows
+  Slam Dunk, an anime whose sources number its episodes differently.
+
 - **Internal — Running `land` again for a branch that waits in the line keeps its place.** The
   second `php tools/gate.php land` checks the new tip for conflicts and docs, gives the waiting place
   the new tip and options, and exits, and the command that first submitted the branch lands the new
