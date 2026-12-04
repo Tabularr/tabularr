@@ -269,7 +269,7 @@ commits to other tables. A scan that finds a file changed writes its size and ti
 update as the rest of the file, so it moves the count once, as before.
 
 V292 adds `idx_metadataprovider_titles_fetched`, a partial index of the fetched rows of
-`metadataprovider_titles` with their connection, title, provider id, and TheTVDB and TMDB ids,
+`metadataprovider_titles` with their connection, title, provider ID, and TheTVDB and TMDB IDs,
 which the counts of Title Matching and Compare Providers read in place of a row of the table for
 each title. It leads with the connection, so a statement that names a title and a connection keeps
 the table's unique index, and a database whose statistics cover the table has it analyzed again
