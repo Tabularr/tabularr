@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Services;
 
 use App\Config\Config;
 use App\Core\Database\Changes\ConnectionChangeProbe;
-use App\Core\Database\Changes\UntilChangedMemo;
 use App\Core\Database\TitleSearch;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -25,6 +24,8 @@ use Tests\Support\LibraryMutationDatabaseTest;
  */
 final class WrongEpisodeReviewTest extends LibraryMutationDatabaseTest
 {
+    use \Tests\Support\Database\SharedCountsOnTheDatabase;
+
     public function testTheNoticeSaysTheServerShowsTheWrongEpisode(): void
     {
         self::assertSame('Plex shows the wrong episode for 2 files and no episode for 1 file.', WrongEpisodeReview::sentence('Plex', 2, 1));
@@ -44,7 +45,8 @@ final class WrongEpisodeReviewTest extends LibraryMutationDatabaseTest
         $state->reads = 0;
         $state->fails = false;
         $shown = self::createStub(ShownEpisodeRepository::class);
-        $shown->method('servers')->willReturnCallback(static function () use ($state): Result {
+        $shown->method('servers')->willReturnCallback(function () use ($state): Result {
+            $this->standInRead();
             $state->reads++;
 
             return $state->fails
@@ -55,7 +57,7 @@ final class WrongEpisodeReviewTest extends LibraryMutationDatabaseTest
             $shown,
             self::createStub(MediaRowEnricher::class),
             self::createStub(Config::class),
-            new UntilChangedMemo(new ConnectionChangeProbe($this->main, $this->factory, $this->logger, new ResultHandler($this->logger))),
+            $this->sharedCounts($this->main, $this->logger),
         );
 
         $first = $review->servers()->getValue();
@@ -86,7 +88,8 @@ final class WrongEpisodeReviewTest extends LibraryMutationDatabaseTest
         $state = new \stdClass();
         $state->reads = 0;
         $shown = self::createStub(ShownEpisodeRepository::class);
-        $shown->method('counts')->willReturnCallback(static function (?int $titleId = null, ?TitleSearch $search = null, ?ShownEpisodeSeries $series = null) use ($state): Result {
+        $shown->method('counts')->willReturnCallback(function (?int $titleId = null, ?TitleSearch $search = null, ?ShownEpisodeSeries $series = null) use ($state): Result {
+            $this->standInRead();
             $state->reads++;
 
             return Result::successWithArray(['another' => count($series->titleIds ?? []), 'unmatched' => 600]);
@@ -97,7 +100,7 @@ final class WrongEpisodeReviewTest extends LibraryMutationDatabaseTest
             $shown,
             self::createStub(MediaRowEnricher::class),
             $config,
-            new UntilChangedMemo(new ConnectionChangeProbe($this->main, $this->factory, $this->logger, new ResultHandler($this->logger))),
+            $this->sharedCounts($this->main, $this->logger),
         );
         $count = static fn(?ShownEpisodeSeries $series = null, ?int $titleId = null): array => $review->counts($titleId, null, $series)->getValue();
 
@@ -118,5 +121,15 @@ final class WrongEpisodeReviewTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (2, 'plex-2', 'Plex', 'plex')");
         $count();
         self::assertSame(7, $state->reads, 'A write to the database has the count read again.');
+    }
+
+    /**
+     * Reads the names of the connections, as a stand-in repository's count does in place of its
+     * own statements, so the stored count depends on a table a change count covers and a write to
+     * a connection leaves it stale.
+     */
+    private function standInRead(): void
+    {
+        self::assertTrue($this->factory->createStatementRunner($this->db, $this->logger)->fetchScalarInt("SELECT COUNT(*) FROM connections WHERE name <> ''", [], 'stand-in count')->isSuccess());
     }
 }

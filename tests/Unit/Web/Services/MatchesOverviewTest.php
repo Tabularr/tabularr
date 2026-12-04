@@ -173,6 +173,38 @@ final class MatchesOverviewTest extends TestCase
         self::assertSame(['count' => 3, 'name' => 'Metadata Matches, 3 series wait under Episode Matching'], $waiting);
     }
 
+    /**
+     * The refresher that runs as a task run ends, or after a request whose own writes moved a
+     * change count, has the overview read every count it and the top bar read, the whole figures
+     * and the few counts that can wait, so each one a write left stale is counted again and stored
+     * for every worker before any page asks for it.
+     */
+    public function testTheRefresherReadsTheFiguresAndTheCountsTheTopBarReads(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('available')->willReturn(false);
+        $wrong = self::createStub(WrongEpisodeReview::class);
+        $wrong->method('hiddenCount')->willReturn(Result::successWithInt(0));
+        $wrong->method('servers')->willReturn(Result::successWithArray([]));
+        $wrong->method('counts')->willReturn(Result::successWithArray([]));
+        $compare = $this->createMock(CompareProviders::class);
+        $compare->expects(self::once())->method('figures')->willReturn(Result::successWithNullableObject(null, CompareFigures::class));
+        $asked = [];
+        $titles = self::createStub(ProviderMatchReview::class);
+        $titles->method('titleFigures')->willReturnCallback(static function (bool $full = true) use (&$asked): Result {
+            $asked[] = $full;
+
+            return self::titleFigures();
+        });
+        $titles->method('matchingIsOn')->willReturn(true);
+        $overview = self::overview($titles, $orders, $wrong, $compare);
+
+        self::assertInstanceOf(\App\Core\Database\Changes\SharedCountSource::class, $overview);
+        $overview->refreshSharedCounts();
+
+        self::assertSame([true, false], $asked, 'The whole figures and the top bar\'s counts are read.');
+    }
+
     private static function overview(ProviderMatchReview $titles, EpisodeOrderReview $orders, WrongEpisodeReview $wrong, ?CompareProviders $compare = null): MatchesOverview
     {
         if ($compare === null) {

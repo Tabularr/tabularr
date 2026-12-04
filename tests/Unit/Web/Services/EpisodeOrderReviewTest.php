@@ -13,7 +13,7 @@ use App\Connections\Registry\ConnectionDataClearRepository;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypeChangePurge;
 use App\Core\Database\Changes\ConnectionChangeProbe;
-use App\Core\Database\Changes\UntilChangedMemo;
+use App\Core\Database\Changes\SharedCounts;
 use App\Core\Database\Migration\Steps\V282EpisodeOrderGroups;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\TitleSearch;
@@ -75,6 +75,8 @@ use Tests\Support\StubConnectionRegistry;
  */
 final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 {
+    use \Tests\Support\Database\SharedCountsOnTheDatabase;
+
     private const string NOW = '2026-11-24 12:00:00';
 
     private const string TMDB = 'themoviedb';
@@ -1105,7 +1107,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         return new MetadataProviderTitlesRegistry([self::TMDB => $this->tmdb, 'thetvdb' => $tvdb]);
     }
 
-    private function review(?UntilChangedMemo $memo = null): EpisodeOrderReview
+    private function review(?SharedCounts $memo = null): EpisodeOrderReview
     {
         $handler = new ResultHandler($this->logger);
         $config = self::createStub(Config::class);
@@ -1118,7 +1120,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $upkeep = new EpisodeOrderUpkeep($orders, $map, new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory), $providers);
 
         return new EpisodeOrderReview(
-            new EpisodeOrderReviewRepository($this->main, $this->logger, $this->factory, new EpisodeOrderGroupStore($this->main, $this->logger, $this->factory, $providers), $memo ?? new UntilChangedMemo(new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $handler))),
+            new EpisodeOrderReviewRepository($this->main, $this->logger, $this->factory, new EpisodeOrderGroupStore($this->main, $this->logger, $this->factory, $providers), $memo ?? $this->sharedCounts($this->main, $this->logger)),
             $orders,
             new EpisodeOrderLists($orders, $upkeep, $this->builder(), $providers, $handler),
             $upkeep,
@@ -1136,7 +1138,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
                 new \App\Library\EpisodeGuard\ShownEpisodeRepository($this->main, $this->logger, $this->factory, $providers),
                 self::createStub(\App\Web\Services\MediaRowEnricher::class),
                 $config,
-                new UntilChangedMemo(new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $handler)),
+                $this->sharedCounts($this->main, $this->logger),
             ),
             new \App\MetadataProvider\EpisodeRename\EpisodeRenameRepository($this->main, $this->factory, $this->logger),
             new \App\MediaServer\Plexmatch\PlexmatchReaders([]),
@@ -1175,7 +1177,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             $this->series($id, fits: 0);
         }
         $this->series(7, fits: 1);
-        $review = $this->review(new UntilChangedMemo(new ConnectionChangeProbe($this->main, $this->factory, $this->logger, new ResultHandler($this->logger))));
+        $review = $this->review($this->sharedCounts($this->main, $this->logger));
         [$counts, $countedBy] = $this->db->recordingStatements(static fn(): Result => $review->counts());
         self::assertSame(6, $counts->getValue()['needs']);
 

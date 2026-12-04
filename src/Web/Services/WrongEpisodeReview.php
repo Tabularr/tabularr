@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Services;
 
 use App\Config\Config;
-use App\Core\Database\Changes\UntilChangedMemo;
+use App\Core\Database\Changes\SharedCounts;
 use App\Core\Database\TitleSearch;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -27,7 +27,7 @@ class WrongEpisodeReview
         private readonly ShownEpisodeRepository $shown,
         private readonly MediaRowEnricher $links,
         private readonly Config $config,
-        private readonly UntilChangedMemo $kept,
+        private readonly SharedCounts $kept,
     ) {}
 
     /** @return list<ShownEpisodeKind> */
@@ -71,11 +71,11 @@ class WrongEpisodeReview
 
     /**
      * The files under each kind of every series, of a set of series, or of every series but a
-     * set, kept until the database changes, because the Matches list counts each view of Episodes
+     * set, stored until a table it read changes, because the Matches list counts each view of Episodes
      * on Servers on every page of Metadata Matches and one count takes about 70 ms on a large
-     * library. It reads only tables of the main database, which is what the memo watches.
+     * library. Each count is stored once for every worker in {@see SharedCounts}.
      *
-     * The memo keeps one count for each of the three shapes, so its entries stay three however
+     * The store keeps one count for each of the three shapes, so its rows stay three however
      * the set of series changes. Each kept count carries the series it was counted for, and a call
      * with another set is counted afresh and replaces nothing.
      *
@@ -125,7 +125,7 @@ class WrongEpisodeReview
 
     /**
      * How many files of the kinds that are on a person hid, which Hidden lists beside the hidden
-     * titles. Without a search the count is kept until the database changes, because the Matches
+     * titles. Without a search the count is stored until a table it read changes, because the Matches
      * list counts Hidden on every page of Metadata Matches.
      *
      * @return Result<int>
@@ -190,8 +190,8 @@ class WrongEpisodeReview
      *
      * The overview and the Matches list read it on every page of Metadata Matches, and the episodes
      * each server shows take about 165 ms to add up on a large library, so the answer is kept
-     * until the database changes. It reads only tables of the main database, which is what the
-     * memo watches, and the kinds that are on are part of its key.
+     * until a table it read changes, stored once for every worker in {@see SharedCounts}, and the
+     * kinds that are on are part of its key.
      *
      * @return Result<list<array{connectionId: int, name: string, shown: int, wrong: int}>>
      */

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Repositories;
 
-use App\Core\Database\Changes\UntilChangedMemo;
+use App\Core\Database\Changes\SharedCounts;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
@@ -33,7 +33,7 @@ class EpisodeOrderReviewRepository
 {
     private readonly SqliteStatementRunner $runner;
 
-    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory, private readonly EpisodeOrderGroupStore $store, private readonly UntilChangedMemo $kept)
+    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory, private readonly EpisodeOrderGroupStore $store, private readonly SharedCounts $kept)
     {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
     }

@@ -8,7 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypes;
-use App\Core\Database\Changes\UntilChangedMemo;
+use App\Core\Database\Changes\SharedCounts;
 use App\Core\Database\TitleSearch;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -49,7 +49,7 @@ class CompareProviders
         private readonly ConnectionRepository $connectionRepository,
         private readonly ArtworkProxyUrlBuilder $artworkUrls,
         private readonly ResultHandler $resultHandler,
-        private readonly UntilChangedMemo $kept,
+        private readonly SharedCounts $kept,
         private readonly ProviderMatchReview $titleMatching,
         private readonly MediaRowEnricher $links,
     ) {}
@@ -183,7 +183,7 @@ class CompareProviders
 
     /**
      * The count of Missing Titles on one side, or with `$state` Review the count of the titles
-     * that wait under To Decide instead, kept until the database changes for the same reason and
+     * that wait under To Decide instead, stored until a table it read changes for the same reason and
      * under the same rule as {@see self::recordsCounted()}.
      *
      * @return Result<int>
@@ -203,9 +203,9 @@ class CompareProviders
     /**
      * The counts of Unlinked Records on one side. The Matches list draws the count of the whole
      * view on every page of Metadata Matches, and it reads every title both sites hold, which takes
-     * about 140 ms on a large library, so that count is kept until a write lands in a table it
-     * reads. A count under a search is read each time, because a memo's key is never a person's
-     * input.
+     * about 140 ms on a large library, so that count is stored once for every worker in
+     * {@see SharedCounts} and kept until a write lands in a table it reads. A count under a search
+     * is read each time, because a stored count's key is never a person's input.
      *
      * @return Result<array{other: int, none: int}>
      */
@@ -222,7 +222,7 @@ class CompareProviders
     }
 
     /**
-     * The counts of Different Seasons, kept until the database changes for the same reason and
+     * The counts of Different Seasons, stored until a table they read changes for the same reason and
      * under the same rule as {@see self::recordsCounted()}.
      *
      * @return Result<array{differ: int, noOrder: int}>
