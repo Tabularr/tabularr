@@ -86,10 +86,22 @@ final readonly class Mailbox
             'peer_name'        => $this->host,
             'cafile'           => $this->authorities,
         ], static fn(mixed $value): bool => $value !== null)]);
-        $error      = '';
-        $connection = @stream_socket_client('ssl://' . $this->host . ':' . $this->port, $errno, $error, self::SECONDS, STREAM_CLIENT_CONNECT, $context);
+        // PHP says why a connection failed in several warnings, the certificate's among them, and the
+        // last one alone says only that it could not connect, so each is kept.
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = trim((string) preg_replace(['/^stream_socket_client\(\): /', '/\s+/'], ['', ' '], $message));
+
+            return true;
+        });
+        $error = '';
+        try {
+            $connection = stream_socket_client('ssl://' . $this->host . ':' . $this->port, $errno, $error, self::SECONDS, STREAM_CLIENT_CONNECT, $context);
+        } finally {
+            restore_error_handler();
+        }
         if ($connection === false) {
-            $reason = trim((string) (error_get_last()['message'] ?? '')) ?: trim($error);
+            $reason = implode(' ', array_unique(array_filter([...$warnings, trim($error)], static fn(string $part): bool => $part !== '')));
 
             return "The mail server at {$this->host} could not be reached over TLS on port {$this->port}" . ($reason === '' ? '.' : ": {$reason}");
         }
