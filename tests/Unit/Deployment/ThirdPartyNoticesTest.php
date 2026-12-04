@@ -98,7 +98,7 @@ final class ThirdPartyNoticesTest extends TestCase
     {
         preg_match('/^10\. Rust crates in the desktop window\n=+\n(.*?)^=+\n11\. /ms', self::read('THIRD-PARTY-NOTICES.txt'), $section);
         self::assertArrayHasKey(1, $section, 'The notices have no section 10 for the desktop crates.');
-        preg_match_all('/^  ([A-Za-z0-9_.-]+) ([0-9][0-9A-Za-z.+-]*)$/m', $section[1], $listed, PREG_SET_ORDER);
+        preg_match_all('/^  ([A-Za-z0-9_.-]+) ([0-9][0-9A-Za-z.+-]*)$/m', $section[1] ?? '', $listed, PREG_SET_ORDER);
         self::assertGreaterThan(100, count($listed), 'The crate lines of section 10 were not read.');
 
         preg_match_all('/^\[\[package\]\]\nname = "([^"]+)"\nversion = "([^"]+)"/m', self::read('desktop/Cargo.lock'), $locked, PREG_SET_ORDER);

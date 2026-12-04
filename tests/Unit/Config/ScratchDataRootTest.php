@@ -22,8 +22,10 @@ final class ScratchDataRootTest extends TestCase
     {
         $config = ScratchDataRoot::config(['global_config' => ['server.port' => 7676, 'db_dir' => ''], 'libraries' => []]);
 
-        self::assertSame(ScratchDataRoot::PORT, $config['global_config']['server.port'] ?? null);
-        self::assertSame('', $config['global_config']['db_dir'] ?? null);
+        $global = $config['global_config'] ?? null;
+        self::assertIsArray($global);
+        self::assertSame(ScratchDataRoot::PORT, $global['server.port'] ?? null);
+        self::assertSame('', $global['db_dir'] ?? null);
         self::assertSame([], $config['libraries'] ?? null);
         self::assertNotSame(SettingsRegistry::defaultInt('server.port'), ScratchDataRoot::PORT);
         self::assertSame('http://127.0.0.1:1/.well-known/mercure', MercureSettingsFactory::hubUrlForPort(ScratchDataRoot::PORT));

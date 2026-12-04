@@ -962,7 +962,8 @@ final class PrepareReleaseTest extends TestCase
         $formula = (string) file_get_contents($this->written() . '/tap/tabularr.rb');
 
         preg_match_all('/^  depends_on (?:"([^"]+)"|(\w+): :\w+)$/m', $formula, $matches, PREG_SET_ORDER);
-        $names = array_map(static fn(array $match): string => $match[1] !== '' ? $match[1] : $match[2], $matches);
+        // A quoted name leaves group 2 out, and a `macos:` one leaves group 1 empty.
+        $names = array_map(static fn(array $match): string => $match[2] ?? ($match[1] ?? ''), $matches);
         $sorted = $names;
         sort($sorted, SORT_STRING);
         self::assertContains('macos', $names);
