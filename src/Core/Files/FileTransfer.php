@@ -684,6 +684,22 @@ class FileTransfer
     }
 
     /**
+     * Whether {@see renameFolder()} can take `$folder` into `$destinationDirectory`, because both are
+     * on one device. A destination that does not exist yet is asked by the nearest folder above it
+     * that does, which is where the move would create it, and a device that no rung can tell is a
+     * no, because a folder is only ever renamed.
+     */
+    public function mayRenameFolderInto(string $folder, string $destinationDirectory): bool
+    {
+        $existing = PathNormalizer::normalize($destinationDirectory);
+        while (!is_dir(WindowsLongPath::forPhp($existing)) && dirname($existing) !== $existing) {
+            $existing = dirname($existing);
+        }
+
+        return is_dir(WindowsLongPath::forPhp($existing)) && $this->deviceIdentity->sameDevice(PathNormalizer::normalize($folder), $existing) === true;
+    }
+
+    /**
      * Renames a folder with everything in it, on one device. A link to a folder is refused, and so is
      * another device, because a copy of a folder that is stopped halfway leaves two parts of it.
      *

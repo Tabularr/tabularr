@@ -17,7 +17,8 @@ namespace App\Core\Health;
  * looking at it.
  *
  * A {@see self::Reminder} is not fine either, but it is no problem: it names a choice a person may
- * keep on purpose, such as no password on a trusted network, and they can dismiss it. The top bar
+ * keep on purpose, such as no password on a trusted network or an older release while a newer one
+ * is out, and they can dismiss it. The top bar
  * counts it apart from the problems, the API's status leaves it out, and a health notification
  * never sends it, because a new install would otherwise report a problem it does not have.
  *

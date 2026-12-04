@@ -383,6 +383,7 @@ App\Tasks\Triggers\TriggerRepository
 App\Tools\Provisioning\ArchiveExtractor
 App\Tools\Provisioning\HostPackageManager
 App\Tools\Provisioning\ToolDownloader
+App\Updates\UpdateAvailableHealthCheck
 App\Updates\UpdateFeed
 App\Updates\UpdateFeedHealthCheck
 App\Updates\UpdateFeedVerifier
@@ -424,7 +425,6 @@ App\Web\Controllers\ImportController
 App\Web\Controllers\LibraryController
 App\Web\Controllers\LibraryMaintenanceController
 App\Web\Controllers\LibraryStatsController
-App\Web\Controllers\MediaCoverController
 App\Web\Controllers\MediaDetailController
 App\Web\Controllers\MediaLocationController
 App\Web\Controllers\MediaTableController

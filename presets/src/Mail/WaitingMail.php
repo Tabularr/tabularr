@@ -49,8 +49,9 @@ final readonly class WaitingMail
         }
         $times  = array_filter([(string) ($waiting[0]['sent_at'] ?? ''), (string) ($sets[0]['made_at'] ?? ''), (string) ($reports[0]['made_at'] ?? '')], static fn(string $time): bool => $time !== '');
         $oldest = $times === [] ? '' : min($times);
-        if (!$this->sender->send(Mail::waiting(count($waiting), count($sets), count($reports), count($new) + count($newSets) + count($newOnes), $oldest, $this->config->url))) {
-            $this->log->write('The mail that presets wait was not taken by the host.');
+        $problem = $this->sender->send(Mail::waiting(count($waiting), count($sets), count($reports), count($new) + count($newSets) + count($newOnes), $oldest, $this->config->url));
+        if ($problem !== null) {
+            $this->log->write('The mail that presets wait was not taken. ' . $problem);
 
             return false;
         }

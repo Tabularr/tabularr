@@ -11,10 +11,11 @@ use PresetSite\Database\DatabaseFailure;
 use PresetSite\Drawings\DrawClient;
 use PresetSite\GitHub\CurlTransport;
 use PresetSite\Mail\MailSender;
-use PresetSite\Mail\PhpMailSender;
+use PresetSite\Mail\SmtpMailSender;
 use PresetSite\Mail\WaitingMail;
 use PresetSite\Releases\Redrawing;
 use PresetSite\Releases\ShownRelease;
+use Site\Mail\Mailbox;
 
 /**
  * The work of every hour: the counts of the limits that are over, the mail that something waits, and the
@@ -47,7 +48,7 @@ final class Hourly
 
                 return 0;
             }
-            print self::work($database, $config, new PhpMailSender(), new DrawClient($config, $root, $database, new CurlTransport(DrawClient::SECONDS, DrawClient::MAX_BYTES), $log, $now), Catalog::load($root), $log, $now);
+            print self::work($database, $config, new SmtpMailSender(new Mailbox($config->mailPassword)), new DrawClient($config, $root, $database, new CurlTransport(DrawClient::SECONDS, DrawClient::MAX_BYTES), $log, $now), Catalog::load($root), $log, $now);
         } catch (DatabaseFailure $failure) {
             return self::fail($log, 'The hour\'s work stopped. ' . $failure->getMessage());
         }

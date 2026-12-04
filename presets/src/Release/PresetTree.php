@@ -27,9 +27,9 @@ final readonly class PresetTree
     /** The scripts of `presets/bin/` that run on the host. */
     private const array SCRIPTS = ['check-host.php', 'hourly.php', 'nightly.php', 'weekly.php'];
 
-    /** The shell's classes, relative to `site/src/`. */
+    /** The shell's classes and the mailbox both websites send through, relative to `site/src/`. */
     private const array SHELL_CODE = [
-        'Brand/BrandKit.php', 'Http/Request.php', 'Http/Response.php', 'View/Html.php', 'View/LayoutView.php', 'View/Logo.php', 'View/ProductView.php', 'View/ShareCard.php', 'View/SiteUrls.php', 'View/SmallCaps.php', 'View/Templates.php',
+        'Brand/BrandKit.php', 'Http/Request.php', 'Http/Response.php', 'Mail/Mailbox.php', 'View/Html.php', 'View/LayoutView.php', 'View/Logo.php', 'View/ProductView.php', 'View/ShareCard.php', 'View/SiteUrls.php', 'View/SmallCaps.php', 'View/Templates.php',
     ];
 
     /** The shell's static files, which must be the same bytes on both hosts. */

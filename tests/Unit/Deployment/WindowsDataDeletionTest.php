@@ -484,7 +484,7 @@ final class WindowsDataDeletionTest extends TestCase
             PowerIntentFile::FILE_NAME, PowerIntentFile::FILE_NAME . '.tray-4120.tmp', StopRecord::FILE_NAME, MigrationLock::FILE_NAME,
             MigrationState::FILE_NAME, MigrationRunnerStartClaim::FILE_NAME, DatabaseDamageMarker::FILE_NAME, DatabaseEpoch::FILE_NAME,
             DatabaseOpenedRecord::FILE_NAME, DatabaseRecoveryLock::FILE_NAME, NewDatabaseConsent::FILE_NAME, DirectorySizeReport::FILE_NAME,
-            AppProcessTableCache::FILE_NAME, WebTierActivityStamp::FILE_NAME, KnownBrowser::KEY_FILE, LoginFormToken::KEY_FILE, ApiTokenFingerprint::KEY_FILE,
+            AppProcessTableCache::FILE_NAME, \App\Core\Process\SharedToolIdentityCheck::FILE_NAME, \App\Core\Process\SharedToolIdentityCheck::FILE_NAME . '.4120.0a1b2c3d.tmp', WebTierActivityStamp::FILE_NAME, KnownBrowser::KEY_FILE, LoginFormToken::KEY_FILE, ApiTokenFingerprint::KEY_FILE,
             AddressCheckCode::KEY_FILE, \App\Web\Security\DownloadTicket::KEY_FILE, \App\Web\Setup\UnconfirmedWebhookSaves::FILE_NAME, PresetSourceSeal::KEY_FILE, OnlinePresetTurn::FILE_NAME, LoopbackRelaySighting::FILE_NAME, PlainHttpVisitorSighting::FILE_NAME, RefusedHostNames::FILE_NAME,
             UntrustedProxySighting::FILE_NAME, ChangedFolderScanLock::FILE_NAME, WebhookPortMoveLock::FILE_NAME, CliViewerTurn::FILE_NAME, NotificationSenderLock::FILE_NAME,
             MediaLocationMoveJournal::FILE_NAME, ScriptTaskProbeRun::LOCK_FILE, ScriptTaskProbeRun::REQUEST_FILE, ListenScopeNotice::FILE_NAME, \App\Core\Net\ThisMachineNamesFile::FILE_NAME,
@@ -515,7 +515,7 @@ final class WindowsDataDeletionTest extends TestCase
             array_push($databases, $database, $database . '-wal', $database . '-shm', $database . '.lock');
         }
         foreach ([
-            SqliteFileSwap::APPLY_LOCK_SUFFIX, SqliteFileSwap::JOURNAL_SUFFIX, SqliteFileSwap::LANDED_LOCK_SUFFIX, SqliteFileSwap::PENDING_SUFFIX,
+            SqliteFileSwap::APPLY_LOCK_SUFFIX, SqliteFileSwap::JOURNAL_SUFFIX, SqliteFileSwap::LANDED_LOCK_SUFFIX, SqliteFileSwap::STAGING_LOCK_SUFFIX, SqliteFileSwap::PENDING_SUFFIX,
             SqliteFileSwap::PENDING_CONFIG_SUFFIX, SqliteFileSwap::PENDING_SERVING_SUFFIX, SqliteFileSwap::PENDING_REPORT_SUFFIX,
             SqliteFileSwap::APPLICABLE_CONFIG_SUFFIX, SqliteFileSwap::APPLICABLE_SERVING_SUFFIX, SqliteFileSwap::APPLICABLE_REPORT_SUFFIX,
             SqliteFileSwap::SET_ASIDE_INFIX . '20261123-101112-2-wal', '.swap-0123456789ab', SqliteFileSwap::STAGING_INFIX . '0123456789ab' . SqliteFileSwap::STAGING_SUFFIX,

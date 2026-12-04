@@ -49,18 +49,6 @@ final readonly class ServarrArtworkSource implements MediaManagerArtworkSource
             ? [$artistRemoteId, ServarrCoverScope::Artist]
             : [$titleRemoteId, ServarrCoverScope::Title];
 
-        return $this->coverClient->fetchCover($baseUrl, $type, (string) $coverId, ($kind === ArtworkKind::ClearLogo ? 'clearlogo.png' : $kind->value . '.jpg'), $apiKey, [], $scope, $original, $diagnostics, $outOfTime, $held);
-    }
-
-    public function fetchCoverFile(
-        string $type,
-        string $baseUrl,
-        #[\SensitiveParameter]
-        string $apiKey,
-        string $coverId,
-        string $fileName,
-        array $query,
-    ): ?CoverImage {
-        return $this->coverClient->fetchCover($baseUrl, $type, $coverId, $fileName, $apiKey, $query);
+        return $this->coverClient->fetchCover($baseUrl, $type, (string) $coverId, ($kind === ArtworkKind::ClearLogo ? 'clearlogo.png' : $kind->value . '.jpg'), $apiKey, $scope, $original, $diagnostics, $outOfTime, $held);
     }
 }

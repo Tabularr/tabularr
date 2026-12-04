@@ -242,7 +242,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         }
         $planned = $this->sidecarFiles->plan($realPath, basename($newFile))->log($this->resultHandler, __METHOD__);
         $sidecarMoves = array_values(array_filter(
-            $planned->isSuccess() ? $planned->getValue() : [],
+            [...($planned->isSuccess() ? $planned->getValue() : []), ...$this->sidecarFiles->folderMoves($realPath, $newFile)],
             fn(SidecarMove $move): bool => !$this->sidecarFiles->isTaken($move),
         ));
 
@@ -274,31 +274,36 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         if ($owed->isFailure()) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($owed);
         }
-        $renamed = $this->fileTransfer->rename($realPath, $newFile)->log($this->resultHandler, __METHOD__);
-        if ($renamed->isFailure()) {
-            $this->sidecarFiles->settle($owed->getValue());
+        try {
+            $renamed = $this->fileTransfer->rename($realPath, $newFile)->log($this->resultHandler, __METHOD__);
+            if ($renamed->isFailure()) {
+                $this->sidecarFiles->settle($owed->getValue());
 
-            return Result::fileSystemFailure('Could not rename the file')->withCause($renamed);
+                return Result::fileSystemFailure('Could not rename the file')->withCause($renamed);
+            }
+            $this->shortenedTo[PathNormalizer::onDiskKey($newFile)] = basename($realPath);
+
+            $this->logger->verbose('The task succeeds.');
+
+            $sidecars = $this->sidecarFiles->renameWith($realPath, $newFile, LongNameMode::FitFileNames)->log($this->resultHandler, __METHOD__);
+            $this->sidecarFiles->followed($owed->getValue());
+            $moved = $sidecars->isSuccess() ? $sidecars->getValue() : [];
+
+            return Result::successWithObject(
+                (new ProcessOutcomeBuilder())
+                    ->markChanged()
+                    ->markNeedsUpdate()
+                    ->withOutputs([
+                        new OutputFile($newFile, OutputKind::Move),
+                        ...OutputFile::movedSidecars($moved),
+                    ])
+                    ->report(RenameReport::withSidecars($this->shortenedReport($fit, false), $moved))
+                    ->build(),
+            );
+        } finally {
+            // A step that threw leaves no row under this worker, which may go on to other jobs.
+            $this->sidecarFiles->release($owed->getValue());
         }
-        $this->shortenedTo[PathNormalizer::onDiskKey($newFile)] = basename($realPath);
-
-        $this->logger->verbose('The task succeeds.');
-
-        $sidecars = $this->sidecarFiles->renameWith($realPath, $newFile, LongNameMode::FitFileNames)->log($this->resultHandler, __METHOD__);
-        $this->sidecarFiles->followed($owed->getValue());
-        $moved = $sidecars->isSuccess() ? $sidecars->getValue() : [];
-
-        return Result::successWithObject(
-            (new ProcessOutcomeBuilder())
-                ->markChanged()
-                ->markNeedsUpdate()
-                ->withOutputs([
-                    new OutputFile($newFile, OutputKind::Move),
-                    ...OutputFile::movedSidecars($moved),
-                ])
-                ->report(RenameReport::withSidecars($this->shortenedReport($fit, false), $moved))
-                ->build(),
-        );
     }
 
     /**

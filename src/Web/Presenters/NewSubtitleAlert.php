@@ -6,16 +6,21 @@ namespace App\Web\Presenters;
 
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
+use App\Web\Services\SubtitleManager\SubtitleAction;
 
 /**
  * One alert in the Alerts column of New Subtitles: a short label in its tone, with its whole
  * sentence in the label's tooltip. A frame rate alert carries the Basic Sync speed that its
  * button opens Edit Subtitles with, and a timing comparison's alert the offset as well.
+ *
+ * An alert that a step of Edit Subtitles fixes names that step, such as Fix for Long lines, so a
+ * click on the alert opens the dialog on the step and Review marks it in the dialog's bar.
  */
 final readonly class NewSubtitleAlert
 {
     /**
      * @param int|null $offsetMs the Basic Sync offset the button fills in, in milliseconds, or null
+     * @param SubtitleAction|null $step the step of Edit Subtitles that fixes what the alert found, or null when none does
      */
     public function __construct(
         public string $label,
@@ -23,7 +28,14 @@ final readonly class NewSubtitleAlert
         public BadgeTone $tone,
         public ?SubtitleSpeed $speed = null,
         public ?int $offsetMs = null,
+        public ?SubtitleAction $step = null,
     ) {}
+
+    /** The sentence a click on the alert ends its tooltip with, which names the step it opens, or empty when no step fixes it. */
+    public function stepSentence(): string
+    {
+        return $this->step === null ? '' : 'Click the alert to open ' . $this->step->label() . ' in Edit Subtitles.';
+    }
 
     /** Whether the alert asks for a look, which every alert but a plain note in the neutral color does. */
     public function asksForALook(): bool

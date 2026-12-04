@@ -115,7 +115,7 @@ The folder belongs to the account Tabularr runs as, as the rest of the data fold
 $ sudo install -o tabularr -g tabularr -m 0640 FindSampleFiles.php /var/lib/tabularr/tasks/
 ```
 
-On Windows the folder takes the data folder's permissions, so copy a file in from an administrator's account. In Docker, copy it into `tasks` in the data folder on the host. The container gives the folder to the account it runs as at each start. Docker Desktop copies a file in with `docker cp FindSampleFiles.php tabularr:/data/tasks/`, and rootless Podman with `podman cp FindSampleFiles.php tabularr:/data/tasks/`.
+On Windows the folder takes the data folder's permissions, so copy a file in from an administrator's account. Docker and Docker Desktop copy a file in with `docker cp FindSampleFiles.php tabularr:/data/tasks/`, and rootless Podman with `podman cp FindSampleFiles.php tabularr:/data/tasks/`. The container gives the folder to the account it runs as at each start.
 
 ## Copy in the example
 

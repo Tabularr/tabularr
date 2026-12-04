@@ -20,6 +20,7 @@ use App\MediaManager\MediaManagerFileRenamers;
 use App\MediaManager\MediaManagerTitles;
 use App\MediaManager\Models\MediaManagerRenameAdjustments;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
@@ -82,6 +83,7 @@ class RenameTemporaryEpisodeNames extends AbstractMediaManagerRename
         RemoteRenameWait                $remoteRenameWait,
         RenamedNameFitter               $renamedNameFitter,
         private readonly TaskRunOptions $taskRunOptions,
+        StoppedMoveLibraryRows          $libraryRows,
     ) {
         parent::__construct(
             $config,
@@ -94,6 +96,7 @@ class RenameTemporaryEpisodeNames extends AbstractMediaManagerRename
             $fileTransfer,
             $remoteRenameWait,
             $renamedNameFitter,
+            $libraryRows,
         );
     }
 

@@ -221,8 +221,46 @@ class EpisodeOrderReview
         if ($listed->isFailure() || $listed->getValue() === []) {
             return $listed->isFailure() ? $listed : Result::successWithArray([], 'Nothing in this group.', LogLevel::Debug);
         }
+
+        return $this->rowsOf($listed->getValue(), $tmdb);
+    }
+
+    /**
+     * One series as its card shows it now, in the group it is in now, or null for a series with
+     * no files. A card draws itself again from it after Use and Undo, so the next step stays in
+     * reach and the card says what changed.
+     *
+     * @return Result<EpisodeOrderReviewRow|null>
+     */
+    public function rowFor(int $titleId): Result
+    {
+        $tmdb = $this->service(ExternalIdScheme::Tmdb);
+        $found = $this->review->find($tmdb, $this->service(ExternalIdScheme::Tvdb), $titleId);
+        if ($found->isFailure()) {
+            return $found;
+        }
+        $row = $found->getValue();
+        if (!is_array($row)) {
+            return Result::successWithNullableObject(null, EpisodeOrderReviewRow::class, 'No series with files.', LogLevel::Debug);
+        }
+        $rows = $this->rowsOf([$row], $tmdb);
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        return Result::successWithNullableObject($rows->getValue()[0] ?? null, EpisodeOrderReviewRow::class, 'Series read.', LogLevel::Debug);
+    }
+
+    /**
+     * The cards of these grouped rows, read 500 series at a time.
+     *
+     * @param list<array<string, mixed>> $listed
+     * @return Result<list<EpisodeOrderReviewRow>>
+     */
+    private function rowsOf(array $listed, string $tmdb): Result
+    {
         $rows = [];
-        foreach (array_chunk($listed->getValue(), 500) as $chunk) {
+        foreach (array_chunk($listed, 500) as $chunk) {
             $ids = array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $chunk);
             $orders = $this->orders->ordersOf($ids, $tmdb);
             $seasons = $this->review->seasons($ids);

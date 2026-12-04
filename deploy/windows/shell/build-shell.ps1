@@ -38,10 +38,11 @@
     -SkipWindow can build both on a machine with no Rust.
 
     Rust is an expected input rather than a download, as FrankenPHP, WinSW and the VC++
-    redistributable are in build-installer.ps1. The build expects to find it and names how to
-    get it when it is absent:
+    redistributable are in build-installer.ps1. The build expects to find rustup's cargo and
+    names how to get it when it is absent, and rustup installs the version that
+    desktop\rust-toolchain.toml pins on the first build:
 
-        rustup toolchain install stable-x86_64-pc-windows-msvc
+        winget install Rustlang.Rustup
 
     The MSVC linker comes from Visual Studio Build Tools, under "Desktop development with
     C++". The first build needs crates.io, Cargo.lock is committed so the versions are pinned,
@@ -102,7 +103,7 @@ if (-not $SkipWindow -and (-not $Cargo -or -not (Test-Path $Cargo))) {
     throw ("cargo was not found. The app's window cannot be built without the Rust toolchain." +
         [Environment]::NewLine + "Get it with:" + [Environment]::NewLine +
         "    winget install Rustlang.Rustup" + [Environment]::NewLine +
-        "    rustup toolchain install stable-x86_64-pc-windows-msvc" + [Environment]::NewLine +
+        "rustup installs the version desktop\rust-toolchain.toml pins on the first build." + [Environment]::NewLine +
         "The MSVC linker comes from Visual Studio Build Tools (Desktop development with C++)." +
         [Environment]::NewLine + "Then re-run, or pass -Cargo.")
 }
@@ -158,6 +159,12 @@ function Invoke-Csc {
 # line in an ErrorRecord, which is what makes it fatal under 'Stop', so capturing the
 # diagnostics would reintroduce the trap. Cargo's errors go to the console, where they are
 # readable.
+#
+# A warning in Tabularr's own crate stops the build, as it does in deploy/linux/build-desktop.sh.
+# `cargo rustc` hands `-D warnings` to the crate itself and not to its dependencies, whose lints
+# Cargo caps. The refusal is safe because desktop\rust-toolchain.toml pins the compiler, and the
+# rustup proxy that `cargo` on the PATH is reads that file in desktop\, so a new Rust release
+# cannot add a warning between two builds.
 $appRoot = (Resolve-Path (Join-Path $shellDir '..\..\..')).Path
 if (-not $SkipWindow) {
     $desktopDir = Join-Path $appRoot 'desktop'
@@ -174,7 +181,7 @@ if (-not $SkipWindow) {
     $ErrorActionPreference = 'Continue'
     try {
         Set-Location -LiteralPath $desktopDir
-        & $Cargo build --release
+        & $Cargo rustc --release --locked -- -D warnings
         $cargoExit = $LASTEXITCODE
     } finally {
         Set-Location -LiteralPath $previousLocation
@@ -182,8 +189,8 @@ if (-not $SkipWindow) {
     }
 
     if ($cargoExit -ne 0) {
-        throw ("Building TabularrShell.exe failed (cargo exit $cargoExit). " +
-            "Cargo's diagnostics are above this message.")
+        throw ("Building TabularrShell.exe failed (cargo exit $cargoExit), because the crate did not " +
+            "compile or it warned. Cargo's diagnostics are above this message.")
     }
 
     # Cargo names the binary from Cargo.toml's [[bin]], and a rename there leaves this copy

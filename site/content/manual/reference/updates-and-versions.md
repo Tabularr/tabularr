@@ -16,7 +16,7 @@ covers:
 
 Every version can use the data of the versions before it, so you can update from any version to any newer one. An older version may not open a newer one's data, so it offers the backup Tabularr made before the update, which is how you go back.
 
-{page:Settings.Status} shows the version you run and says when a newer one is out.
+{page:Settings.Status} shows the version you run and says when a newer one is out. While one is out, the badge in the top bar of every page shows a reminder that names the new version and links to its release notes, and you can dismiss the reminder until a still newer version comes out.
 
 ## What the number tells you
 

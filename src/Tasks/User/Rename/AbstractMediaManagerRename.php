@@ -26,6 +26,7 @@ use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResult;
@@ -112,6 +113,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         private readonly FileTransfer             $fileTransfer,
         private readonly RemoteRenameWait         $remoteRenameWait,
         private readonly RenamedNameFitter        $renamedNameFitter,
+        private readonly StoppedMoveLibraryRows   $libraryRows,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -271,48 +273,69 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         if ($owed->isFailure()) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($owed);
         }
-        $renamed = $renameInApp
-            ? $this->renameInApp($rename)
-            : $this->renameInMediaManager($this->renamer, $this->title, $rename);
-        if ($renamed->isRuntimeFailure()) {
-            $renamed->log($this->resultHandler, __METHOD__);
-            // A rename the media manager did not finish may still finish, so the moves go to the
-            // next run, which moves the sidecars only when the video has its new name by then.
-            $this->sidecarFiles->handOver($owed->getValue());
-
-            return ItemResult::skipped(TaskSkip::of(self::RENAME_UNFINISHED)->withDetail(FileReportDetail::output((string) $renamed->getCause()?->getMessage())));
-        }
-        if ($renamed->isFailure()) {
-            // A media manager that says it renamed the video, which this host does not see yet, hands
-            // the sidecars to the next run, which moves them once it does.
-            if ($renamed->isFileNotFoundFailure()) {
+        try {
+            $renamed = $renameInApp
+                ? $this->renameInApp($rename)
+                : $this->renameInMediaManager($this->renamer, $this->title, $rename);
+            if ($renamed->isRuntimeFailure()) {
+                $renamed->log($this->resultHandler, __METHOD__);
+                // A rename the media manager did not finish may still finish, so the moves go to the
+                // next run, which moves the sidecars only when the video has its new name by then.
                 $this->sidecarFiles->handOver($owed->getValue());
-            } else {
-                $this->sidecarFiles->settle($owed->getValue());
+
+                return ItemResult::skipped(TaskSkip::of(self::RENAME_UNFINISHED)->withDetail(FileReportDetail::output((string) $renamed->getCause()?->getMessage())));
+            }
+            if ($renamed->isFailure()) {
+                // A media manager that says it renamed the video, which this host does not see yet, hands
+                // the sidecars to the next run, which moves them once it does.
+                if ($renamed->isFileNotFoundFailure()) {
+                    $this->sidecarFiles->handOver($owed->getValue());
+                } else {
+                    $this->sidecarFiles->settle($owed->getValue());
+                }
+
+                return $renamed;
             }
 
-            return $renamed;
+            $this->renamedAny = true;
+            $this->followMadeElsewhere($owed->getValue());
+            $sidecars = $this->sidecarFiles->renameWith($taskRunFile->getRealPath(), $rename->newPath, $override)->log($this->resultHandler, __METHOD__);
+            $this->sidecarFiles->followed($owed->getValue());
+            $moved = $sidecars->isSuccess() ? $sidecars->getValue() : [];
+
+            return Result::successWithObject(
+                (new ProcessOutcomeBuilder())
+                    ->markChanged()
+                    ->markNeedsUpdate()
+                    ->withOutputs([
+                        new OutputFile($rename->newPath, OutputKind::Move),
+                        ...OutputFile::movedSidecars($moved),
+                    ])
+                    ->report(RenameReport::withSidecars(
+                        ShortenedNameReport::withShortened($this->report($newName, false), $requestedName, $newName, $override),
+                        $moved,
+                    ))
+                    ->build(),
+            );
+        } finally {
+            // A step that threw leaves no row under this worker, which may go on to other jobs.
+            $this->sidecarFiles->release($owed->getValue(), mayStillMove: !$renameInApp);
         }
+    }
 
-        $this->renamedAny = true;
-        $sidecars = $this->sidecarFiles->renameWith($taskRunFile->getRealPath(), $rename->newPath, $override)->log($this->resultHandler, __METHOD__);
-        $this->sidecarFiles->followed($owed->getValue());
-        $moved = $sidecars->isSuccess() ? $sidecars->getValue() : [];
-
-        return Result::successWithObject(
-            (new ProcessOutcomeBuilder())
-                ->markChanged()
-                ->markNeedsUpdate()
-                ->withOutputs([
-                    new OutputFile($rename->newPath, OutputKind::Move),
-                    ...OutputFile::movedSidecars($moved),
-                ])
-                ->report(RenameReport::withSidecars(
-                    ShortenedNameReport::withShortened($this->report($newName, false), $requestedName, $newName, $override),
-                    $moved,
-                ))
-                ->build(),
-        );
+    /**
+     * Has the library row of each sidecar that Sonarr or Radarr renamed with the video follow it,
+     * as the recovery of a stopped run has them follow, because Sonarr renames every file named
+     * after the video that it knows of, and the next library scan would otherwise count each one
+     * as missing. The sidecars the task renames itself are outputs of the rename instead.
+     */
+    private function followMadeElsewhere(int $owed): void
+    {
+        foreach ($this->sidecarFiles->madeElsewhere($owed) as $made) {
+            foreach ($made->isFolder ? SidecarFiles::filesOf($made) : [$made->oldPath => $made->newPath] as $oldPath => $newPath) {
+                $this->libraryRows->follow($oldPath, $newPath);
+            }
+        }
     }
 
     #[\Override]

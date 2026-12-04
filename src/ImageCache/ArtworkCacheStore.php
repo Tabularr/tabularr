@@ -13,8 +13,7 @@ use Throwable;
 
 /**
  * On-disk cache for proxied artwork, and the one home for whether upstream has already
- * been asked for an image. {@see \App\Web\Controllers\MediaArtworkController} and
- * {@see \App\Web\Controllers\MediaCoverController} share it.
+ * been asked for an image. {@see \App\Web\Controllers\MediaArtworkController} uses it.
  *
  * It caches misses as well as hits, which is why it exists. Writing a cache file only on
  * success re-runs the full upstream walk for an artwork-less title on every page load.
@@ -577,8 +576,7 @@ final class ArtworkCacheStore
     {
         $safe = preg_replace('/[^A-Za-z0-9._-]/', '_', $key) ?? '';
 
-        // A long key, and MediaCoverController folds a whole query string into one, would
-        // pass the filesystem's name limit, so an oversized key carries a hash of the
+        // A long key would pass the filesystem's name limit, so an oversized key carries a hash of the
         // original instead, which is still one to one and shorter.
         return strlen($safe) <= 100 ? $safe : substr($safe, 0, 60) . '_' . sha1($key);
     }

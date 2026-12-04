@@ -278,7 +278,7 @@ mapper lays them under a run's own options.
 | Group | Options | Effect when off |
 |---|---|---|
 | Text Corrections | Advertisements | No cue is removed or flagged, and every pattern, string, and number below is folded away |
-| Text Corrections | Fix Music Notes, Repair Broken Characters, Remove Escape Codes, Remove Stray Cue Numbers | The cue keeps the text the file holds |
+| Text Corrections | Fix Music Notes, Repair Broken Characters, Remove Escape Codes, Remove Stray Cue Numbers, Remove Malformed Timing Lines | The cue keeps the text the file holds |
 | Text Corrections, under Advanced | Strings to Keep, Strings to Remove | A person's own strings, each a whole value that may hold a comma |
 | Keep List Patterns | Keep Company Credits, Keep Company Websites, Keep Sponsor Phrases | Their lines are scored like any other |
 | Always Warn Patterns | Flag Credit Words, Flag Promotion Phrases | Their lines are no longer flagged |
@@ -287,7 +287,13 @@ mapper lays them under a run's own options.
 
 - `Cleaning\CueTextCorrector` applies the corrections in a fixed order before scoring, so a
   pattern reads the text the file is written with. An ASS file takes none, because `\h` is
-  its hard space.
+  its hard space. Remove Malformed Timing Lines runs first: it removes the number and the
+  timing of another cue that a malformed block left inside a cue's text, such as
+  `299 00:15: 00:15:14,145`, which holds at least one whole time with its milliseconds, so a
+  cue that only mentions a time or a number keeps its text. A fix cleans before it wraps, so
+  such a cue is never wrapped, and New Subtitles counts it as a text error rather than a long
+  line, because `SubtitleFixChecks` runs the fixer with the cleaner's text corrections and
+  without its ad checks.
 - The VTT and SRT conversions and the SRT trimmer run every correction, and the Convert
   preview does the same. ASS to SRT runs none.
 - The patterns live in `src/MediaProcessing/Subtitles/Cleaning/SubtitleCleanerRegex.php`,
@@ -1024,6 +1030,36 @@ show the file as the step left it, and the player, which the column keeps for th
 at its play position. It then clears the note and asks `GET /partials/new-subtitles/strip/{id}` for
 the row its `data-new-subtitle-id` names, which reads the facts of a subtitle version nothing has
 read yet, so after Clean the strip no longer says Ads found or offers a Basic Sync that is done.
+
+### From an alert to its step
+
+Each `NewSubtitleAlert` names the step of Edit Subtitles that fixes what it found, a
+`SubtitleAction` that `NewSubtitleAlerts::stepOf()` picks by the fact's kind, or null when no step
+fixes it. `NewSubtitleAlertsTest` holds the step of every alert the page shows.
+
+| Alert | Step |
+|---|---|
+| Ads found (`clean`) | Clean |
+| Long lines, Text errors (`check:long_lines`, `check:text_errors`) | Fix |
+| Reads as French, as a warning or a note (`language`) | Label |
+| Ends late, Starts after video, Stops early, a timing comparison that found a change, Video changed, Video cut, Timing changed | Basic Sync |
+| Not read yet, No cues, Cues unreadable, Video not measured, a comparison that waits or is not sure, File replaced | None |
+
+An alert with a step draws as a button, `.ns-opens-step`, whose tooltip ends with
+`NewSubtitleAlert::stepSentence()`. On the row it opens `NewSubtitlePageRow::reviewUrl()` with
+`step` added, and the speed and the offset of a timing alert, and `SubtitleManagerController::dialog()`
+passes the step as `data-open-step`, which `subtitles.mount` opens once the tree has checked the
+subtitle, as it opens Basic Sync for `data-open-speed`. In the strip it runs `subtitles.open-step`
+on the subtitle the dialog already checked.
+
+`NewSubtitleAlerts::steps()` is every step that fixes one of the row's alerts, the alert of why it
+waits again with them, in the bar's order, and `NewSubtitleStrip::fields()` passes it as `steps`,
+which the strip writes in `data-alert-steps`. `markAlertSteps()` of `new-subtitle-walk.js` puts
+`is-alert-step` on those steps of the bar, and on More when Basic Sync, which sits in its menu, is
+one of them, and starts each marked step's tooltip with the alerts it answers. It runs when the
+dialog mounts and after each drawing of the strip, so the next subtitle of the walk marks its own
+steps. `buttons.css` and `menu.css` draw the mark in the `--accent-highlight` edge and wash, with no
+glow.
 
 ### The walk of Checked
 
