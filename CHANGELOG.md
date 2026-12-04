@@ -209,6 +209,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
+  When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
+  movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`
+  or a subtitle could land on a name that the library still listed for a file that was no longer
+  there. The library now sets that record aside as missing, as a library scan does, and the
+  sidecar's own record follows it to the new name with its MediaInfo, so the next scan finds
+  nothing missing. When the file at the new name is the one the library lists there, both records
+  stay for the next library scan, as before.
 - **Backup — The next start deletes the copy of a backup that a stopped restore left.** A restore
   that was stopped after it copied the backup beside the database, such as by a power cut or a
   killed process, left a file named like `tabularr.db.restore-<hex>.tmp`, the size of the whole

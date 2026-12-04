@@ -11,6 +11,8 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
+use App\Library\Files\DeleteReason;
+use App\Library\Files\LiveFileSnapshotRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Release\MediaFileReleaseRepository;
 use App\Library\Services\ProcessedFileLineageService;
@@ -29,10 +31,18 @@ use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
  * finished rename and the library scan keeps them for a rename it finds. The next library scan
  * then finds every file where the library has it, rather than a row it counts as missing.
  *
+ * A live row the library already holds at the new path, such as one an earlier run of the same
+ * rename left at the standard name, lists a file that is gone from the disk when the file now at
+ * that path is the moved one, which differs from it in size or time. That row is set aside as
+ * missing, as the library scan sets aside a file it no longer finds, and the moved file's row
+ * then follows it there. No title, volume, entry, or item changes, because the scan would leave
+ * them as they are too.
+ *
  * A file is left to the next library scan when the library has no live row at its old path, or
- * already has one at its new path, or when the file at the new path differs in size or time from
- * the row, as a new version that a task installed under a new name does, because its MediaInfo
- * has to be read again. A failure is logged and changes nothing about the files.
+ * has one at its new path whose size and time are those of the file there, or when the file at
+ * the new path differs in size or time from the old row, as a new version that a task installed
+ * under a new name does, because its MediaInfo has to be read again. A failure is logged and
+ * changes nothing about the files.
  */
 class StoppedMoveLibraryRows
 {
@@ -43,6 +53,7 @@ class StoppedMoveLibraryRows
         private readonly MediaManagerSatelliteRepository $mediaManagerSatellites,
         private readonly MediaFileReleaseRepository      $releases,
         private readonly RegenerableFileDataCleaner      $regenerableCleaner,
+        private readonly LiveFileSnapshotRepository      $liveFiles,
         private readonly ResultHandler                   $resultHandler,
         private readonly LoggerInterface                 $logger,
     ) {}
@@ -53,7 +64,7 @@ class StoppedMoveLibraryRows
         $category = LogCategory::forClass(self::class);
         $old = $this->mediaFiles->findLiveFileByPath($oldPath)->log($this->resultHandler, __METHOD__);
         $new = $this->mediaFiles->findLiveFileByPath($newPath)->log($this->resultHandler, __METHOD__);
-        if ($old->isFailure() || $new->isFailure() || $old->getValue() === null || $new->getValue() !== null) {
+        if ($old->isFailure() || $new->isFailure() || $old->getValue() === null) {
             return false;
         }
         $oldId = RowCast::int($old->getValue()['media_file_id'] ?? 0);
@@ -66,6 +77,10 @@ class StoppedMoveLibraryRows
         if ((int) $stat['size'] !== $file->fileSize || (int) $stat['mtime'] !== $file->fileMtime) {
             $this->logger->verbose('The library keeps ' . $oldPath . ' for the next library scan, because the file at ' . $newPath . ' differs from it in size or time.', $category);
 
+            return false;
+        }
+        $stale = $new->getValue();
+        if ($stale !== null && !$this->setAsideRowOfAGoneFile(RowCast::int($stale['media_file_id'] ?? 0), $newPath, (int) $stat['size'], (int) $stat['mtime'])) {
             return false;
         }
 
@@ -81,6 +96,35 @@ class StoppedMoveLibraryRows
         $carried = $this->releases->carryOverAndMerge($oldId, $newId, basename($oldPath), basename($newPath), $now)->log($this->resultHandler, __METHOD__);
         $this->regenerableCleaner->purgeReplaced($oldId, $carried->isSuccess())->log($this->resultHandler, __METHOD__);
         $this->logger->verbose('The library row of ' . $oldPath . ' follows the file to ' . $newPath . ' (old=' . $oldId . ' new=' . $newId . ').', $category);
+
+        return true;
+    }
+
+    /**
+     * Sets the live row at `$newPath` aside as missing when the file it lists is gone, which it is
+     * when the file at that path differs from it in size or time, and says whether the path is
+     * free for the moved file's row. It runs the soft delete and the cleanup of the regenerable
+     * data that the library scan runs for a file it no longer finds.
+     */
+    private function setAsideRowOfAGoneFile(int $staleId, string $newPath, int $size, int $mtime): bool
+    {
+        $category = LogCategory::forClass(self::class);
+        $row = $staleId > 0 ? $this->mediaFiles->findFileById($staleId)->log($this->resultHandler, __METHOD__) : null;
+        $stale = $row?->isSuccess() === true ? $row->getValue() : null;
+        if ($stale === null) {
+            return false;
+        }
+        if ($stale->fileSize === $size && $stale->fileMtime === $mtime) {
+            $this->logger->verbose('The library keeps both rows of ' . $newPath . ' for the next library scan, because the file there has the size and time of the row already at that path.', $category);
+
+            return false;
+        }
+        $missing = $this->liveFiles->markMissingLivePathsDeleted([$newPath], DbClock::now(), DeleteReason::MISSING)->log($this->resultHandler, __METHOD__);
+        if ($missing->isFailure() || $missing->getValue() !== 1) {
+            return false;
+        }
+        $this->regenerableCleaner->purgeByScope([], [$newPath])->log($this->resultHandler, __METHOD__);
+        $this->logger->verbose('The library row ' . $staleId . ' at ' . $newPath . ' is set aside as missing, because the file it lists is gone and the moved file is there now.', $category);
 
         return true;
     }
