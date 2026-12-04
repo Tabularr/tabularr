@@ -82,7 +82,7 @@ parameters and a `page`. A block is one page of the server's result.
 
 - `MediaQueryState` pages every request in `MediaTableMetadata::GRID_BLOCK_ROWS`, 200 rows.
   No setting and no query parameter changes it.
-- A block is `{total_rows, total_files, total_matches, page, per_page, column_keys, rows}`.
+- A block is `{total_rows, total_files, total_matches, counted, page, per_page, column_keys, rows}`.
   A row is `{id, kind, attrs, cells}`, which `MediaGridRows` builds. `kind` is `file`,
   `folder` or, in the tree view, `message`. `cells` is each visible column's HTML, which
   `MediaRowPresenter` renders as the one authority for a cell.
@@ -108,6 +108,20 @@ parameters and a `page`. A block is one page of the server's result.
   "The index a filtered page reads" describes. `MediaQueryState` accepts the value only on an HTMX or XMLHttpRequest request, so a
   bookmarked URL cannot pin a total. A block request is abandoned after `BLOCK_TIMEOUT_MS`,
   45 s.
+- A Folder view table that renders with no count of its view kept shows its first page before
+  the view is counted, because the count of a broad filter on a large library takes seconds and
+  the first page's folders take a fraction of that. The controller sets
+  `MediaQueryState::$countsAfterPage`, and `FolderInterleavedPaginator::fetch()` then lists the
+  window's folders alone and reports `counted: false`, with `total_rows` the rows its folders
+  reach, so the scroll ends at the first page until the count arrives. The grid starts with
+  `recountPending` set and refreshes its blocks, so the frame asks for the first page again with no
+  `known_total_rows`, as a reload does. That request counts the view and keeps the count in
+  `cache_folder_counts`, and its block sizes the scroll and fills in the footer, which said
+  "Tabularr is counting the files." until then. A count that fails or never answers leaves the
+  first page drawn and usable, the footer says that Tabularr could not count the files and is
+  trying again, and `GridBlocks` asks again after its wait. A first page whose folders end before
+  the page does read the whole view, so it reports itself counted, and an Also Show mode counts
+  first, because its footer counts the matches beside the files.
 
 The tree view lists its rows instead of paging them. Its first block carries `source: "list"`
 and every row the tree shows, and `app/grid-tree` asks `GET /ui/media/tree/rows` for a folder's
