@@ -497,6 +497,9 @@ class SchemaMigrator
     {
         $startedAt = $this->monotonicClock->now();
         $this->buildFailure = null;
+        // A run answers for the database it reads now, so a refusal an earlier run in this
+        // process recorded goes, as when a start runs again on a database that reads again.
+        $this->refusal = null;
 
         // The version gate skips the whole block when the header is already current. This is
         // the hot path, because a task-worker subprocess is spawned per webhook and a long-lived

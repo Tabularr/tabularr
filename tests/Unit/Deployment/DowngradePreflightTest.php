@@ -136,8 +136,28 @@ final class DowngradePreflightTest extends TestCase
         [$code, $report] = $this->report($root, 76, 3);
 
         self::assertSame(3, $code);
-        self::assertStringContainsString('Tabularr offers to restore ' . $offered . ', the backup made on 2026-12-04 10:15 UTC before the update to v0.3.0.300-beta changed the database.', $report);
+        self::assertStringContainsString('Tabularr offers to restore the backup made on 2026-12-04 10:15 UTC before the update to v0.3.0.300-beta changed the database.', $report);
         self::assertStringContainsString('Everything Tabularr recorded since then is lost, and your media files are not touched.', $report);
+        // Setup's message box breaks a long word that shares a line with a sentence, so the file
+        // name, which has no space to break at, is a line of its own after the sentences.
+        $lines = array_map(trim(...), preg_split('/\R/', trim($report)) ?: []);
+        self::assertSame($offered, end($lines), $report);
+        self::assertSame(1, substr_count($report, $offered), 'The sentence names the backup by its date and update, not by its file name.');
+    }
+
+    /** Setup shows the report's lines as lines, so the file name keeps the line of its own. */
+    public function testSetupKeepsTheLinesOfTheReport(): void
+    {
+        $script = (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/windows/installer/tabularr.iss');
+        $start = strpos($script, 'function DowngradeCompatibilityError');
+        self::assertNotFalse($start);
+        $end = strpos($script, "
+end;", $start);
+        self::assertNotFalse($end);
+        $check = substr($script, $start, $end - $start);
+
+        self::assertStringNotContainsString("Detail := Detail + Trim(Lines[I]) + ' ';", $check, 'Joining the lines with spaces puts the file name back in the sentence.');
+        self::assertStringContainsString('Detail := Detail + Trim(Lines[I]) + #13#10;', $check);
     }
 
     public function testNewerDataWithoutABackupSaysToInstallTheNewerVersion(): void

@@ -207,7 +207,10 @@ who gets the grant and what other accounts see.
 Setup checks the database and configuration before a downgrade replaces any files. When a newer
 version changed them, `bin/check-downgrade.php` exits 3 and its report names the backup the older
 version will offer to restore, which is the newest one an update made from a schema the older version
-opens, or says that there is none, and what restoring it loses. An interactive install shows the
+opens, or says that there is none, and what restoring it loses. The report names that backup by when it
+was made and by the update that made it, and gives its file name last, on a line of its own, because
+the message box breaks a word with no space in it wherever the line ends, and Setup keeps the
+report's lines. An interactive install shows the
 report and asks whether to install anyway, with No as the default, and the older version then shows
 the restore offer that docs/DATABASE_RESTORE.md "Going back to an older version" describes. An
 interactive install also asks when the check itself cannot run. A silent install stops in both cases

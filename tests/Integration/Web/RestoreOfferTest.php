@@ -198,6 +198,9 @@ final class RestoreOfferTest extends TestCase
     /** A settings file a newer version wrote is put back from the backup, and kept. */
     public function testANewerSettingsFileComesBackFromTheBackup(): void
     {
+        // The restore runs in a container of its own, which must log as the kernel does and print
+        // nothing, because a web request sends what is printed ahead of its own answer.
+        $this->expectOutputString('');
         $this->writeConfig(ConfigSchema::VERSION + 1);
         $newer = (string) file_get_contents($this->root . '/config.json');
         $this->backup(self::BACKUP, withSettings: true);

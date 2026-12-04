@@ -83,7 +83,10 @@ $offerSentence = static function (string $effectiveDataRoot) use ($configuredBac
     $when = substr($newest['madeAt'], 0, 4) . '-' . substr($newest['madeAt'], 4, 2) . '-' . substr($newest['madeAt'], 6, 2)
         . ' ' . substr($newest['madeAt'], 8, 2) . ':' . substr($newest['madeAt'], 10, 2) . ' UTC';
 
-    return "After {$targetVersion} is installed, Tabularr offers to restore {$newest['name']}, the backup made on {$when} before the update to {$newest['updatedBy']} changed the database. It restores it only when you confirm. Everything Tabularr recorded since then is lost, and your media files are not touched.";
+    // The file name has no space to break at, so it ends the report on a line of its own, where
+    // Setup's message box does not break it inside a sentence.
+    return "After {$targetVersion} is installed, Tabularr offers to restore the backup made on {$when} before the update to {$newest['updatedBy']} changed the database. It restores it only when you confirm. Everything Tabularr recorded since then is lost, and your media files are not touched.\n\n"
+        . "The file name of that backup is:\n{$newest['name']}";
 };
 
 $configuredDataRoot = $global['data_dir'] ?? '';

@@ -401,7 +401,12 @@ class WebKernel
     private function configSchemaResponse(Request $request, string $message): Response
     {
         if (RestoreOfferGate::answers($request) && $request->getPath() !== '/api/health') {
-            $container = $this->bootstrap->restoreOfferContainer();
+            $container = $this->bootstrap->restoreOfferContainer([
+                'silent'     => true,
+                'formatting' => false,
+                'write-log-file' => true,
+                'log-reasoning' => false,
+            ]);
             $cspNonce = ResponseHeaderPolicy::mintNonce();
             $response = $this->resolve($container, RestoreOfferGate::class)->response($request, $cspNonce);
 
