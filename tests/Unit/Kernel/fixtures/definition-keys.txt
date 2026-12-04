@@ -486,6 +486,7 @@ App\Web\Presenters\LogViewerToolbar
 App\Web\Presenters\TaskDefinitionPresenter
 App\Web\PresetBrowser\LibraryDrawTurn
 App\Web\Query\FilterConditionBuilder
+App\Web\Query\FolderCountLock
 App\Web\Query\FolderGroupQueryBuilder
 App\Web\Query\MediaTableQueryBuilder
 App\Web\Query\MediaTableTitleTagRuleMatcher

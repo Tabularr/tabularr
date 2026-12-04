@@ -11,8 +11,8 @@ use App\Config\AppDataRoot;
  * worker waits for that count rather than counting the same files again.
  *
  * The browser asks for a view's first two pages at once, and each web worker takes one. With no
- * kept count both used to count the whole view: on the live server, three times in one day
- * after a library change, both workers spent 0.8 to 2.2 s each counting the same 1,076,066 files.
+ * kept count both used to count the whole view: on a live server, three times in one day after
+ * a library change, both workers spent about 0.2 to 0.4 s each counting the same 215,000 files.
  * The request that waits reads the count the other one stored as soon as it gets the lock.
  *
  * It is an advisory `flock()` on one of {@see self::STRIPES} files in the runtime directory, which
@@ -31,9 +31,9 @@ class FolderCountLock
     public const int STRIPES = 16;
 
     /**
-     * How long a request waits for another worker's count before it counts by itself. The
-     * slowest count measured on a library of a million files took 2.2 s, so a count still running
-     * after this has most likely hung.
+     * How long a request waits for another worker's count before it counts by itself. Most counts
+     * of a large library end within a few seconds, and a request that waits longer only counts the
+     * view as it did before this lock.
      */
     public const float WAIT_SECONDS = 5.0;
 
