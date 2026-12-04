@@ -63,7 +63,7 @@ use App\Web\Presenters\ViewEscape;
  *                                             automatically assigned chip on the detail panel.
  *     - `ui.external_ids_compact_in_detail`: "0" | "1", drop the id numbers from the detail
  *                                             panel's external link chips.
- *     - `ui.media_panel_band`:              "full" | "slim", the 122 px band or the 44 px line.
+ *     - `ui.media_panel_band`:              "full" | "slim", the 122 px band or the 44 px line, in every view of the panel.
  *     - `ui.media_panel_ratings`:           "0" | "1", ratings on the band's title line.
  *     - `ui.media_panel_title_tags`:        "0" | "1", title tags on the band's title line.
  *     - `ui.media_panel_location`:          "short" | "full" | "off", the band's folder line.

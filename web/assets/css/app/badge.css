@@ -29,7 +29,7 @@
     min-width: 20px;
     height: 20px;
     padding: 0 var(--space-4);
-    border: 1px solid var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius-pill);
     background: var(--bg-elevated);
     color: var(--text);
@@ -170,7 +170,7 @@ a.badge:focus-visible {
 }
 
 .badge--tone {
-    border-color: var(--badge-tone-border, var(--border));
+    border-color: var(--badge-tone-border, var(--edge));
     background: var(--badge-tone-fill, var(--badge-tone-bg, var(--bg-elevated)));
     color: var(--badge-tone-text, var(--text));
 }

@@ -234,7 +234,7 @@ final class RouteCsrfCoverageTest extends TestCase
             // guard, explaining where they run.
             '$this->releaseSessionLockForSafeMethod(' => 'a refused request would release the session lock',
             '$this->ensureBackgroundRunner('          => 'a refused request would spawn the background runner',
-            '$router->dispatch('               => 'the handler would already have run',
+            '$this->dispatchSettlingOwnWrites(' => 'the handler would already have run',
         ];
 
         foreach ($after as $needle => $consequence) {

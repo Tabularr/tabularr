@@ -126,7 +126,7 @@
     gap: var(--space-4);
     margin: var(--space-5) 0;
     padding: var(--space-3) var(--space-5);
-    border: 1px solid var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius-pill);
     background: var(--bg-elevated);
     list-style: none;

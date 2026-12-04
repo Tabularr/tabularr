@@ -33,10 +33,19 @@
     /* A toned badge on a tinted row keeps the card as its ground, where its text reads. */
     --badge-row-ground: var(--bg-elevated);
 
-    /* Borders. A field's or a button's edge, --ctl-border, stays a step stronger, so a
-       control still reads as one. */
-    --border: oklch(29.5% 0.010 250);
-    --border-muted: oklch(26.0% 0.008 250);
+    /* Borders. A panel's edge, --border, stays faint, so a card or a container looks almost
+       borderless, and --edge below holds the edges that must show. */
+    --border: oklch(32.0% 0.010 250);
+    --border-muted: oklch(28.5% 0.008 250);
+    /* The edge of a control, a chip, a pill or a badge, and a menu's or a table's separator, a
+       step stronger than a panel's --border, so it reads on the dark grounds a panel's edge fades
+       into. At 1.5 to 1 on a menu or a field it stays a quiet line rather than an outline. */
+    --edge: oklch(37.5% 0.010 250);
+    /* A task row on the Run Task dialog's Recently Used tray takes about a third of the tray's
+       5% accent tint and the tray's own faint accent edge, so the tray reads as one set apart
+       from the category list without glowing. */
+    --task-picker-recent-bg: color-mix(in oklab, var(--accent) 1.5%, var(--bg-surface));
+    --task-picker-recent-border: var(--accent-border-muted);
     --border-hover: oklch(58.0% 0.085 185);
 
     /* Text */
@@ -163,10 +172,9 @@
      * is a band below the row, which neither a hover nor a selection draws. */
     --table-folder-text-dim: oklch(61.0% 0.010 251);
     --table-folder-bg-shaded: oklch(18.0% 0.010 252);
-    /* See light.css.  --ctl-border (L=32.5%) is only ~11 points off this row
-     * (L=21%) while the value beside it sits at L=93%, so it vanishes; mixing a
-     * fixed step off the row background lands at L≈43%, between --ctl-border
-     * and --text-muted (L=59%). */
+    /* See light.css. --ctl-border, at L=37.5%, is only about 16 points off this row (L=21%)
+     * while the value beside it sits at L=93%, so it fades. A fixed step off the row background
+     * lands at about L=43%, between --ctl-border and --text-muted (L=59%). */
     --table-divider: color-mix(in oklch, var(--table-text) 30%, var(--table-bg) 70%);
 
     /* Style decoration palette (hand-tuned per theme for table-row legibility) */
@@ -475,7 +483,7 @@
     /* Neutral control (filled, default) */
     --ctl-bg: var(--bg-elevated);
     --ctl-text: var(--text-emphasis);
-    --ctl-border: color-mix(in oklch, oklch(32.5% 0.010 250) 95%, var(--theme-fg-target));
+    --ctl-border: var(--edge);
     --ctl-text-hover: var(--text-emphasis);
     --ctl-border-hover: var(--border-hover);
 
@@ -517,7 +525,7 @@
     /* Ghost / secondary (transparent idle) */
     --ctl-ghost-bg: transparent;
     --ctl-ghost-text: var(--text);
-    --ctl-ghost-border: oklch(32.5% 0.010 250);
+    --ctl-ghost-border: var(--edge);
     --ctl-ghost-bg-hover: transparent;
     --ctl-ghost-text-hover: var(--text-emphasis);
     --ctl-ghost-border-hover: var(--accent);
@@ -526,7 +534,7 @@
        red is too dark to read as text here, so the label takes the red text. */
     --ctl-danger-bg: transparent;
     --ctl-danger-text: var(--danger-text);
-    --ctl-danger-border: oklch(32.5% 0.010 250);
+    --ctl-danger-border: var(--edge);
     --ctl-danger-bg-hover: transparent;
     --ctl-danger-text-hover: var(--danger-text);
     --ctl-danger-border-hover: var(--danger);

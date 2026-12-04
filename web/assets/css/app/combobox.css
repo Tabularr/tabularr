@@ -480,7 +480,7 @@
 
 /* Sentinel separator in combobox dropdowns */
 .combobox-option--sentinel {
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--edge);
     margin-bottom: var(--space-1);
     padding-bottom: calc(var(--space-3) + 2px);
 }
@@ -501,7 +501,7 @@
     height: var(--ctl-height);
     margin: 0;
     padding: 0;
-    border: 1px solid var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius-lg);
     background: var(--bg-elevated);
     color: var(--text-emphasis);
