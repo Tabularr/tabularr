@@ -10,6 +10,7 @@ use App\Config\Loading\ConfigDocumentLoader;
 use App\Core\Background\BackgroundSupervisor;
 use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteFileSwap;
 use App\Core\Logging\BootError;
 use App\Kernel\Bootstrap;
 use App\Web\Http\Request;
@@ -209,6 +210,11 @@ final class RestoreOfferTest extends TestCase
         self::assertCount(1, glob($this->root . '/db/runtime.db.set-aside-*') ?: [], 'The newer runtime database is kept.');
         self::assertFileDoesNotExist($this->root . '/db/runtime.db', 'The next start begins a new runtime database.');
         self::assertFileExists($this->root . '/backups/' . self::BACKUP, 'The backup stays a backup.');
+        self::assertSame([], glob(SqliteFileSwap::stagingGlob($this->root . '/db/tabularr.db')) ?: [], 'No staging copy is left.');
+        $lock = fopen(SqliteFileSwap::stagingLockPath($this->root . '/db/tabularr.db'), 'c');
+        self::assertIsResource($lock);
+        self::assertTrue(flock($lock, LOCK_EX | LOCK_NB), 'The restore holds no staging copy from the next start.');
+        fclose($lock);
     }
 
     /** A settings file a newer version wrote is put back from the backup, and kept. */

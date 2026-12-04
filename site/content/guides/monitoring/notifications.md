@@ -156,7 +156,7 @@ A *Script* target runs a file from the data folder's `scripts` folder for each e
 |---|---|
 | Linux package | `/var/lib/tabularr/scripts` |
 | Windows | `C:\ProgramData\Tabularr\scripts` |
-| Docker | `scripts` in the folder you mount at `/data` |
+| Docker | `/data/scripts` in the container, which `docker cp notify.sh tabularr:/data/scripts/` copies a file into |
 | Docker Desktop | `/data/scripts` in the container, which `docker cp notify.sh tabularr:/data/scripts/` copies a file into |
 | Rootless Podman | `/data/scripts` in the container, which `podman cp notify.sh tabularr:/data/scripts/` copies a file into |
 

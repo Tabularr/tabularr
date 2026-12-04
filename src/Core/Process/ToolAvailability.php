@@ -31,7 +31,9 @@ use App\Core\Utils\SettingsPath;
  * next caller to repeat.
  *
  * A found program is then asked for its version once per tool and cache generation, through
- * {@see ToolIdentityCheck}. A program that runs and is not the tool, such as a wrong file at
+ * {@see ToolIdentityCheck}, whose answer {@see SharedToolIdentityCheck} keeps for every process of
+ * the app, so a newly started worker reads the pass another one stored rather than running the
+ * program again. A program that runs and is not the tool, such as a wrong file at
  * the FFmpeg path, counts as unavailable with that reason, so every task that needs the tool
  * is refused the same way. Each tool is asked only when something needs it, so a process
  * that uses FFmpeg alone spawns one version check.

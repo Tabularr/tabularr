@@ -20,13 +20,19 @@ use App\Core\Utils\Json;
  * with a pid. Two surfaces disagreeing about whether a process exists is worse than a widget
  * that says it cannot measure.
  *
- * Windows has no `/proc`, and PHP exposes no API for another process's working set, so a
- * subprocess is the only way to ask. Measured on a Windows host under PHP 8.5 with 428
- * processes, per call:
+ * Windows has no `/proc`, and PHP has no function for another process's working set, so the
+ * table is read through kernel32 and ntdll over FFI by {@see Kernel32ProcessTable}, which takes
+ * at most a few tens of milliseconds and starts no program. A process whose FFI cannot reach
+ * them, such as PHP's built-in web server under `ffi.enable=preload`, asks CIM through
+ * PowerShell instead, which took
+ * 0.7 to 1.4 s from the dev preview and held the web worker that asked for the top bar's memory
+ * figure. Measured per call on a Windows host under PHP 8.5, the FFI read with about 700 processes
+ * and the others with 428:
  *
  * | source                                  | cost    | verdict                             |
  * |-----------------------------------------|---------|-------------------------------------|
- * | `Get-CimInstance Win32_Process` as JSON | 310 ms  | used                                |
+ * | kernel32 and ntdll over FFI             | 25 to 30 ms | used                            |
+ * | `Get-CimInstance Win32_Process` as JSON | 310 ms  | used without FFI                    |
  * | `wmic process get`                      | 270 ms  | WMIC is deprecated and absent by default |
  * | `tasklist /FO CSV`                      | 400 ms  | no command line, so no roles        |
  * | plain `cmd /c exit`, the spawn floor    | 16 ms   |                                     |
@@ -34,10 +40,11 @@ use App\Core\Utils\Json;
  * Only PHP processes are asked for, through {@see query()}, because a process that runs one of
  * the app's scripts is a PHP interpreter, as the last paragraph says.
  *
- * The floor is the WMI connection rather than the spawn, and no cheaper source gives both
- * the command line, which names the role, and the memory. Three hundred milliseconds is too
- * much for a figure the layout renders on every page, which is why {@see AppMemoryProbe}
- * memoizes a Windows snapshot for
+ * The FFI read's cost is the process snapshot, which grows with the number of processes on the
+ * machine. It took 25 to 30 ms with about 700 processes on the development host, and the whole
+ * memory figure took 9 to 22 ms on a newly installed Windows 11 machine. The CIM query's floor is
+ * the WMI connection rather than the spawn. Three hundred milliseconds is too much for a figure the
+ * layout renders on every page, which is why {@see AppMemoryProbe} memoizes a Windows snapshot for
  * {@see SettingsRegistry::APP_MEMORY_SNAPSHOT_TTL_SECONDS_WINDOWS} rather than
  * the two seconds the free `/proc` read gets.
  *
@@ -77,11 +84,19 @@ final class WindowsProcessTable implements SpawnedProcessTable
 
     private readonly HostPlatform $platform;
 
+    private readonly WindowsProcessSource $native;
+
+    /**
+     * The native source is a parameter for the reason the platform is: a test on a Windows host
+     * that drives the PowerShell branch gives a source that cannot answer.
+     */
     public function __construct(
         private readonly CommandOutputReader $reader,
         ?HostPlatform $platform = null,
+        ?WindowsProcessSource $native = null,
     ) {
         $this->platform = $platform ?? HostPlatform::current();
+        $this->native = $native ?? new Kernel32ProcessTable($this->platform);
     }
 
     /**
@@ -112,6 +127,13 @@ final class WindowsProcessTable implements SpawnedProcessTable
     {
         if (!$this->isSupported()) {
             return [];
+        }
+
+        // kernel32 answers in milliseconds without starting a program, so PowerShell is asked
+        // only by a process whose FFI cannot reach it.
+        $rows = $this->native->phpProcesses($selfPid, basename(PHP_BINARY));
+        if ($rows !== null) {
+            return $this->select($rows, $binDir, $selfPid);
         }
 
         $output = $this->reader->read(
@@ -164,12 +186,21 @@ final class WindowsProcessTable implements SpawnedProcessTable
     public function parse(string $json, string $binDir, int $selfPid): array
     {
         $decoded = Json::decodeValue($json, $jsonError);
-        if (!is_array($decoded)) {
-            return [];
-        }
 
+        return is_array($decoded) ? $this->select($decoded, $binDir, $selfPid) : [];
+    }
+
+    /**
+     * This app's rows out of a list of process rows, as CIM or {@see WindowsProcessSource} gives
+     * them.
+     *
+     * @param array<mixed> $rows
+     * @return array<int, array{cmdline: string, bytes: int}>
+     */
+    private function select(array $rows, string $binDir, int $selfPid): array
+    {
         $found = [];
-        foreach ($decoded as $row) {
+        foreach ($rows as $row) {
             if (!is_array($row)) {
                 continue;
             }

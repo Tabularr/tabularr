@@ -90,6 +90,17 @@ Each row names the subtitle, its episode, its language, and its flags, which say
 
 *Alerts* says what Tabularr measured that asks for a look, each as a short label of at most three words whose tooltip holds the whole sentence, with its counts and an example. A row with many alerts wraps them onto more lines inside the column. A green check means nothing asks for a look, and its tooltip says what was measured.
 
+Pressing an alert opens *Edit Subtitles* on the subtitle, already on the step that fixes what the alert found, and the alert's tooltip ends with the name of that step:
+
+| Alert | Step it opens |
+|---|---|
+| *Ads found* | *Clean* |
+| *Long lines*, *Text errors* | *Fix* |
+| Reads as French, or *No language tag* | *Label* |
+| Stops at 79%, *Starts after video*, Ends 4 min 4 s late, Runs 1.4 s late, Speed 25 to 23.976, *Video changed*, *Video cut*, *Timing changed* | *Basic Sync*, with the offset or the speed filled in when the alert names one |
+
+An alert that no step fixes, such as *Not read yet*, *No cues*, or *File replaced*, is a plain label, and *Review* opens *Edit Subtitles* on the subtitle as usual.
+
 | Alert | Means |
 |---|---|
 | Stops at 79% | The last line ends at 79% of the video's length, well before the video does, which a subtitle for another release often does. A forced subtitle, or a track of signs and songs, shows only some lines, so it may end early and never raises this alert |
@@ -100,7 +111,7 @@ Each row names the subtitle, its episode, its language, and its flags, which say
 | Reads as French | The subtitle's name says it is English, but its text reads as French. Tabularr reads the text with the same language detection, and the same certainty, as {task:1a61c5be}, so the page and the task always agree. When the subtitle has no language at all, the same label is a note in a plain color beside the green check, which says what language to give it and asks for no look. A language whose name is too long for a label shows *Wrong language*, or *No language tag* for the note, and the tooltip names the language. A subtitle too short to tell and an image subtitle never show it |
 | Ads found | The subtitle holds advertisements, such as a subtitle site's address or a request to rate the subtitle, which *Clean* in *Edit Subtitles* removes and *Fix* removes too. The tooltip says how many, with one of them as an example. A credit for the people or the company that made the subtitle, such as a captioning company's line, is not an advertisement, so it raises no alert. The green check's tooltip, or this alert's, counts the credits apart, because *Clean* removes them and *Fix* keeps them unless *Remove Subtitle Credits* is on |
 | Long lines | The subtitle holds cues with a line longer than the wrap length, which *Fix* in *Edit Subtitles* wraps when *Wrap Long Lines* is on. *Fix* leaves brackets, quotation marks, and music notes out of a line's length, so a line of 82 characters with two brackets is not long. The tooltip says how many, with one of them as an example. Tabularr checks this once when a subtitle file arrives, for SRT files |
-| Text errors | The subtitle holds cues with a mistake that no correct subtitle holds, such as a character that a wrong encoding broke, an escape code such as `&amp;`, or an italic tag that is never closed. *Fix* in *Edit Subtitles* repairs them when *Repair Text Errors* is on. The tooltip says how many, with one of them as an example. A subtitle from a disc or a streaming service raises it only when it holds such a mistake. A letter that a scan of English text misread, such as a lone lowercase i that stands for I, counts only in a subtitle whose text reads as English or is too short to tell. Tabularr checks this once when a subtitle file arrives, for SRT files |
+| Text errors | The subtitle holds cues with a mistake that no correct subtitle holds, such as a character that a wrong encoding broke, an escape code such as `&amp;`, an italic tag that is never closed, or the number and timing line of another cue left inside a cue's text, such as `299 00:15: 00:15:14,145`. *Fix* in *Edit Subtitles* repairs them when *Repair Text Errors* and *Subtitle Cleaning* are on, and it removes such a timing line before it measures the line, so the cue is never wrapped or counted as a long line. The tooltip says how many, with one of them as an example. A subtitle from a disc or a streaming service raises it only when it holds such a mistake. A letter that a scan of English text misread, such as a lone lowercase i that stands for I, counts only in a subtitle whose text reads as English or is too short to tell. Tabularr checks this once when a subtitle file arrives, for SRT files |
 | No cues | The subtitle holds no lines at all |
 | Not read yet | Tabularr has not read the subtitle's lines yet |
 | Cues unreadable | Tabularr could not read the subtitle's lines, and the tooltip says why |
@@ -151,7 +162,9 @@ Tabularr keeps each answer until the video changes, until the subtitle file it w
 *Review* on a row opens *Edit Subtitles* on the subtitle with its video, so you can play the video with it. A strip at the bottom of *Edit Subtitles* shows only what asks for a look:
 
 - The sentence of why a checked subtitle waits again, such as "The video changed since you checked this subtitle."
-- The row's alerts, as the same short labels, each with its whole sentence in its tooltip.
+- The row's alerts, as the same short labels, each with its whole sentence in its tooltip. Pressing one opens the step that fixes it, as on the row.
+
+Every step that fixes one of the subtitle's alerts is highlighted in the bar under the list, such as *Clean* for *Ads found* and *Fix* for *Long lines*, and the tooltip of each highlighted step names the alerts it answers. *Basic Sync* sits in the *More* menu, so *More* is highlighted too when *Basic Sync* is. When *Checked* moves on to the next subtitle, the highlight follows that subtitle's alerts.
 
 When nothing asks for a look, the strip shows no text. Below it, a row of buttons holds *Back to New Subtitles* at the far left, and *Ignore* and then *Checked* at the far right, so you can decide without going back to the list. For a subtitle file in Bazarr's history, the strip also holds *Ask Bazarr to Sync* and, unless someone uploaded the subtitle in Bazarr, *Delete and Blacklist*, which [Asking Bazarr about a subtitle](#asking-bazarr-about-a-subtitle) describes. The *X* at the top closes the dialog.
 

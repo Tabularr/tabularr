@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MetadataProvider\EpisodeOrders;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
@@ -32,6 +33,16 @@ class EpisodeOrderRepository
 {
     private const string COLUMNS = 'o.id, o.media_title_id, o.connection_id, o.service, o.episode_order, o.order_id, o.name, o.seasons_json,
                     o.at_number, o.at_another, o.needs_review, o.without_match, o.newest_fits, o.failure, o.failures, o.next_try_at';
+
+    /**
+     * 1 when a media server in use offers the order for the series, as Plex lists the TMDB orders it
+     * offers for a show, else 0. Among orders that fit equally the one a server offers comes first,
+     * so the order Tabularr suggests is one a person can also set in Plex.
+     */
+    private const string SERVER_OFFERS = "EXISTS (SELECT 1 FROM mediaserver_titles x, json_each(x.remote_episode_orders_json) j
+                    WHERE x.media_title_id = o.media_title_id AND x.remote_episode_orders_json IS NOT NULL AND x.matched_another_work = 0
+                      AND +x.connection_id IN " . ConnectionInUseSql::IN_USE_IDS . "
+                      AND json_extract(j.value, '$.tmdb') = CASE o.order_id WHEN '' THEN o.episode_order ELSE o.order_id END)";
 
     /** An order that answered holds a season, and one that only ever failed holds none. */
     private const string ANSWERED = "o.seasons_json <> '{}'";
@@ -350,12 +361,12 @@ class EpisodeOrderRepository
         $in = SqlFragment::inList('o.media_title_id', $titleIds, new SqlPlaceholderAllocator());
 
         return $this->read(
-            'SELECT ' . self::COLUMNS . ($members ? ', o.members_json' : '') . "
+            'SELECT ' . self::COLUMNS . ', ' . self::SERVER_OFFERS . ' AS server_offers' . ($members ? ', o.members_json' : '') . "
                FROM metadataprovider_episode_orders o
               WHERE " . $in->sql . ' AND o.service = :service AND ' . self::ANSWERED . "
                 AND o.connection_id = (SELECT MIN(x.connection_id) FROM metadataprovider_episode_orders x WHERE x.media_title_id = o.media_title_id AND x.service = o.service AND x.seasons_json <> '{}'
                                        AND " . MetadataProviderWinningRow::connectionIsOn('x.connection_id') . ")
-              ORDER BY o.media_title_id, COALESCE(o.at_number, 0) DESC, COALESCE(o.needs_review, 0) + COALESCE(o.without_match, 0),
+              ORDER BY o.media_title_id, COALESCE(o.at_number, 0) DESC, COALESCE(o.needs_review, 0) + COALESCE(o.without_match, 0), server_offers DESC,
                        CASE o.episode_order WHEN 'aired' THEN 0 WHEN 'alternate' THEN 1 WHEN 'dvd' THEN 2 ELSE 3 END, o.id",
             $in->bindings + [':service' => [$service, SQLITE3_TEXT]],
         );

@@ -1724,8 +1724,10 @@ DATABASE_RESTORE.md "Going back to an older version" has what the older build th
 
 `deploy/macos/build-app.sh --payload <tarball>` builds `Tabularr.app` and
 `Tabularr-<version>.dmg` on a Mac, from the macOS server tarball and the window. It builds the
-window with cargo unless `--window` names one. The window links against the macOS SDK, whose
-license ties it to Apple hardware, so the whole step runs on a Mac.
+window with cargo unless `--window` names one, with the Rust version `desktop/rust-toolchain.toml`
+pins, and stops on a warning in Tabularr's own crate, as DESKTOP.md "The Rust toolchain" says.
+The window links against the macOS SDK, whose license ties it to Apple hardware, so the whole
+step runs on a Mac.
 
 - The bundle is `Contents/MacOS/Tabularr`, the window, `Contents/Resources/server`, the
   tarball's `tabularr/` folder, and `Contents/Resources/Tabularr.icns`, the tarball's server
@@ -1889,7 +1891,7 @@ check someone pressed for ends red.
 | `updates.channel`, Update Channel | Empty means the build's own channel, `AppVersion::channelKey()`. It is chosen in the This Install section of Settings → General, which shows it only while a feed is configured. |
 | [Check for Updates](../site/content/manual/system-tasks/check-for-updates.md) | A daily system schedule at 06:00 and a button. It reads the feed and records `updates.state.*` rows. Disabling the schedule row is how an operator turns checking off. |
 | [Install Update](../site/content/manual/system-tasks/install-update.md) | Never scheduled. It re-reads the feed and its signature, refuses while another task runs, downloads to `<data root>/runtime/updates/`, verifies the SHA-256, and launches `setup.exe /VERYSILENT /NORESTART`. |
-| Settings → Status | One line, and one dot beside the version in the settings sidebar. Nothing else announces an update. Where the app cannot install the release, `HostPackageManager::appUpdate()` gives this host's commands. An install of the package whose own apt, dnf, or zypper configuration has the package repository turned on, which `AppPackageRepository` reads at each call, gets its package manager's. Any other gets commands that start with `cd "$(mktemp -d)"`, so the download lands in a folder only the person's account can write to and the file that is checked stays the file that is installed, then the exact file the feed names, and a command that compares the download with the SHA-256 the feed names before it installs it, joined to the install by `&&`, so a host that serves another file installs nothing. The last check keeps that SHA-256 in `updates.state.file_sha256`, and a record without one names the download page in place of commands. |
+| Settings → Status | One line, one dot beside the version in the settings sidebar, and a dismissable reminder in the top bar's health badge on every page, which `UpdateAvailableHealthCheck` gives with a link to the release's notes, or to the website's changelog when the feed names none. Its fingerprint is the new version, so a dismissal holds until a check finds a newer release, and an installed update clears it. Where the app cannot install the release, `HostPackageManager::appUpdate()` gives this host's commands. An install of the package whose own apt, dnf, or zypper configuration has the package repository turned on, which `AppPackageRepository` reads at each call, gets its package manager's. Any other gets commands that start with `cd "$(mktemp -d)"`, so the download lands in a folder only the person's account can write to and the file that is checked stays the file that is installed, then the exact file the feed names, and a command that compares the download with the SHA-256 the feed names before it installs it, joined to the install by `&&`, so a host that serves another file installs nothing. The last check keeps that SHA-256 in `updates.state.file_sha256`, and a record without one names the download page in place of commands. |
 
 - Both requests pass `secure_transport` to `HttpClient`, which verifies the certificate
   whatever the TLS setting says and pins every redirect to HTTPS.

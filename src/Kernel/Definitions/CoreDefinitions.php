@@ -103,6 +103,7 @@ use App\Core\Process\ManagedToolLocations;
 use App\Core\Process\ProcessBootLatch;
 use App\Core\Process\ProcessDesktopSpawner;
 use App\Core\Process\ProcessLeaseRepository;
+use App\Core\Process\SharedToolIdentityCheck;
 use App\Core\Process\ToolIdentityCheck;
 use App\Core\Process\VersionBannerCheck;
 use App\Core\Process\XdgMimeTypeLookup;
@@ -430,7 +431,14 @@ final class CoreDefinitions
             // default: the installation gets the one that starts the program, and a test
             // gets one that records, because there is no third answer worth having.
             DesktopSpawner::class      => autowire(ProcessDesktopSpawner::class),
-            ToolIdentityCheck::class   => autowire(VersionBannerCheck::class),
+            // The version banner a found program is asked for, remembered for every process in one
+            // file of the runtime directory, so a newly started worker does not run all six banners
+            // before its first page. See SharedToolIdentityCheck.
+            ToolIdentityCheck::class   => static fn(MonotonicClock $clock, ResultHandler $resultHandler): ToolIdentityCheck => new SharedToolIdentityCheck(
+                new VersionBannerCheck($clock),
+                AppDataRoot::runtimeDir() . '/' . SharedToolIdentityCheck::FILE_NAME,
+                $resultHandler,
+            ),
             // The type lookup is optional in the constructor, so it is named here. An opener
             // without one refuses every file it would hand to xdg-open.
             DesktopTypeLookup::class   => autowire(XdgMimeTypeLookup::class),
@@ -607,6 +615,7 @@ final class CoreDefinitions
                         self::resolve($container, ScriptChangedHealthCheck::class),
                         self::resolve($container, \App\Core\Database\DatabaseDamageHealthCheck::class),
                         self::resolve($container, \App\Updates\UpdateFeedHealthCheck::class),
+                        self::resolve($container, \App\Updates\UpdateAvailableHealthCheck::class),
                         self::resolve($container, \App\Backup\WaitingRestoreHealthCheck::class),
                     ],
                     self::resolve($container, NoticeRepository::class),

@@ -25,7 +25,6 @@ use App\Web\Controllers\FolderPickerController;
 use App\Web\Controllers\ImportController;
 use App\Web\Controllers\LibraryController;
 use App\Web\Controllers\LibraryMaintenanceController;
-use App\Web\Controllers\MediaCoverController;
 use App\Web\Controllers\MediaDetailController;
 use App\Web\Controllers\MediaTableController;
 use App\Web\Controllers\MediaTablePresetController;
@@ -464,7 +463,6 @@ final class WebDefinitions
             \App\Web\Controllers\DesktopOpenController::class    => autowire(),
             \App\Web\Controllers\TrayActivityController::class   => autowire(),
             \App\Web\Security\MigrationGateVisitor::class        => autowire(),
-            MediaCoverController::class                       => autowire(),
             FileActionsController::class                      => autowire(),
             FileServeController::class                        => autowire(),
             FileStreamController::class                       => autowire(),

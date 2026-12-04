@@ -15,30 +15,8 @@
     min-width: 0;
 }
 
-.so-facts {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: var(--space-6);
-    margin: 0;
-}
-
-.so-facts dt {
-    color: var(--text-muted);
-    font-size: var(--text-caption);
-}
-
-.so-facts dd {
-    margin: 2px 0 0;
-    color: var(--text-emphasis);
-}
-
 .so-new {
     width: 100%;
-}
-
-/* The new order takes two columns of the facts, so the name of a long order fits its menu. */
-.so-facts__new {
-    grid-column: span 2;
 }
 
 /* Scoped to the toolbar, so it outranks the full width every list in a dialog has. The menu is as
@@ -85,22 +63,26 @@
     align-items: baseline;
 }
 
-/* The accounts on one line, cut where they do not fit, and each mix as a badge on a line of its
-   own, so every row of one kind is as tall as the next. */
+/* A mix comes first as a badge and the accounts after it on the same line, cut where they do not
+   fit, so every row is one line tall. */
 .so-watch {
     min-width: 190px;
     font-size: var(--text-caption);
 }
 
-.so-watch__stack {
-    display: grid;
-    gap: var(--space-2);
-    justify-items: start;
-    max-width: 260px;
+.so-watch__line {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    min-width: 0;
+}
+
+.so-watch__line > .badge {
+    flex: none;
 }
 
 .so-watch__names {
-    max-width: 100%;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -204,6 +186,137 @@
 
     .so-series .so-again > .so-read {
         justify-content: center;
+    }
+}
+
+/* One series in the dialog. Its settings stand in a strip over the list, each over the column it
+   changes, and the dialog's body does not scroll: only the list does, so the strip, the toolbar,
+   Preserve Watch History, and the status stay in sight below and above it. */
+.so-body--one {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.so-body--one > .so-stack,
+.so-body--one [data-set-order-series],
+.so-body--one .so-one {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--space-7);
+    min-height: 0;
+}
+
+.so-body--one > .so-stack > *,
+.so-body--one .so-one > * {
+    flex: none;
+}
+
+.so-body--one > .so-stack > [data-set-order-series],
+.so-body--one .so-one > .so-scroll {
+    flex: 1 1 auto;
+}
+
+/* The list scrolls in a box of its own with no top padding, so its head meets the box's top
+   edge. The gutter is kept while the rows fit, so the columns do not move when they stop fitting. */
+.so-scroll {
+    --sticky-top: 0px;
+
+    min-height: 0;
+    overflow-y: auto;
+    overflow-anchor: none;
+    scrollbar-gutter: stable;
+}
+
+.so-plan {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--space-6);
+}
+
+.so-plan__cell {
+    display: grid;
+    gap: var(--space-2);
+    align-content: start;
+    min-width: 0;
+}
+
+.so-plan__label {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.so-plan__value {
+    overflow: hidden;
+    color: var(--text-emphasis);
+    line-height: var(--ctl-height-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.so-plan__help {
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.so-toolbar__group {
+    display: inline-flex;
+    gap: var(--space-4);
+    align-items: center;
+}
+
+.so-toolbar__end > .so-read {
+    white-space: nowrap;
+}
+
+/* Where the columns fit, the strip shares the list's columns, so Order Now stands over Plex Shows
+   Now and New Order over Plex Will Show, and every column of the list keeps its width from row
+   to row and from series to series, with each cell on one line and the whole text on hover. */
+@container (width >= 960px) {
+    .so-plan {
+        grid-template-columns: 6rem repeat(3, minmax(0, 1fr)) 8.5rem 15rem;
+        gap: 0;
+        overflow: hidden;
+        scrollbar-gutter: stable;
+    }
+
+    .so-plan__cell {
+        padding-inline: var(--space-4);
+    }
+
+    .so-plan__series,
+    .so-plan__new {
+        grid-column: span 2;
+    }
+
+    .so-episodes {
+        table-layout: fixed;
+    }
+
+    .so-episodes__file {
+        width: 6rem;
+    }
+
+    .so-episodes__result {
+        width: 8.5rem;
+    }
+
+    .so-episodes__watch {
+        width: 15rem;
+    }
+
+    .so-episodes > tbody > tr > td {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .so-episodes .so-watch {
+        min-width: 0;
     }
 }
 
