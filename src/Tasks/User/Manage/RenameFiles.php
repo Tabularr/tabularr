@@ -639,6 +639,11 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
             $newPath = dirname($realPath) . '/' . $newName;
             $sidecars = self::retargeted($sidecars, $videoName, $newName);
         }
+        // The video's own folders follow the name it gets in the end, as Rename to Episode Order
+        // takes them along. An undo names the folders it brings back in its own list.
+        if ($plan->renameSidecars && $plan->undoOf === 0) {
+            $sidecars = [...$sidecars, ...$this->sidecarFiles->folderMoves($realPath, $newPath)];
+        }
         $taken = $this->takenSidecar($sidecars);
         if ($taken !== null) {
             $this->logger->info('The sidecar target name is already in use, so the file is skipped.', $logCategory);
@@ -695,86 +700,91 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
         if ($owed->isFailure()) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($owed)->withCategory($logCategory);
         }
-        // The ledger takes the rename last of all, once no check can refuse it. A rename that was
-        // written down and then refused would stand in the ledger as made.
-        if ($renumberRun !== null && !$renumberRun->moving($realPath, $newPath)) {
-            $this->sidecarFiles->settle($owed->getValue());
-
-            return Result::fileSystemFailure('The data folder took no note of the rename')->withCategory($logCategory);
-        }
-        // Written first, because the process may end right after the rename. A rename the list
-        // did not take is not made, because Undo could not find it.
-        $listed = RenameMoveList::record(
-            $resultRecorder,
-            $realPath,
-            $newPath,
-            $item?->getValue() ?? 0,
-            array_intersect_key($plexmatch['places'] ?? [], [$realPath => true] + $entry->plexPlaces),
-        );
-        if (!$listed) {
-            $renumberRun?->stayed();
-            $this->sidecarFiles->settle($owed->getValue());
-
-            return Result::fileSystemFailure('The data folder took no note of the rename')->withCategory($logCategory);
-        }
-        $renamed = null;
         try {
-            $renamed = $this->renamed($taskRunFile, $realPath, $newPath)->log($this->resultHandler, __METHOD__);
-        } finally {
-            // A step that threw short of the new name leaves no entry for the undo to list.
-            if ($renamed === null && RenameMoveList::dropLastUnlessMade($resultRecorder, $newPath)) {
-                $renumberRun?->stayed();
+            // The ledger takes the rename last of all, once no check can refuse it. A rename that was
+            // written down and then refused would stand in the ledger as made.
+            if ($renumberRun !== null && !$renumberRun->moving($realPath, $newPath)) {
+                $this->sidecarFiles->settle($owed->getValue());
+
+                return Result::fileSystemFailure('The data folder took no note of the rename')->withCategory($logCategory);
             }
-        }
-        if ($renamed->isFailure()) {
-            RenameMoveList::dropLast($resultRecorder);
-            $renumberRun?->stayed();
-            $this->sidecarFiles->settle($owed->getValue());
-            return Result::fileSystemFailure(
-                'Could not rename the file',
-            )->withCause($renamed)->withCategory($logCategory);
-        }
+            // Written first, because the process may end right after the rename. A rename the list
+            // did not take is not made, because Undo could not find it.
+            $listed = RenameMoveList::record(
+                $resultRecorder,
+                $realPath,
+                $newPath,
+                $item?->getValue() ?? 0,
+                array_intersect_key($plexmatch['places'] ?? [], [$realPath => true] + $entry->plexPlaces),
+            );
+            if (!$listed) {
+                $renumberRun?->stayed();
+                $this->sidecarFiles->settle($owed->getValue());
 
-        $this->logger->info('Renamed ' . $realPath . ' to ' . $newName, $logCategory);
-        $renumberRun?->moved($realPath, $newPath, $fileId);
-        $this->folderListing?->moved($realPath, $newPath);
+                return Result::fileSystemFailure('The data folder took no note of the rename')->withCategory($logCategory);
+            }
+            $renamed = null;
+            try {
+                $renamed = $this->renamed($taskRunFile, $realPath, $newPath)->log($this->resultHandler, __METHOD__);
+            } finally {
+                // A step that threw short of the new name leaves no entry for the undo to list.
+                if ($renamed === null && RenameMoveList::dropLastUnlessMade($resultRecorder, $newPath)) {
+                    $renumberRun?->stayed();
+                }
+            }
+            if ($renamed->isFailure()) {
+                RenameMoveList::dropLast($resultRecorder);
+                $renumberRun?->stayed();
+                $this->sidecarFiles->settle($owed->getValue());
+                return Result::fileSystemFailure(
+                    'Could not rename the file',
+                )->withCause($renamed)->withCategory($logCategory);
+            }
 
-        $this->landedChanges[] = ['kind' => 'file', 'oldPath' => $realPath, 'newPath' => $newPath];
+            $this->logger->info('Renamed ' . $realPath . ' to ' . $newName, $logCategory);
+            $renumberRun?->moved($realPath, $newPath, $fileId);
+            $this->folderListing?->moved($realPath, $newPath);
 
-        $builder = (new ProcessOutcomeBuilder())->markChanged();
-        if ($markNeedsUpdate) {
-            $builder->markNeedsUpdate();
-        }
-        $builder->withOutput(new OutputFile($newPath, OutputKind::Move, plexPlaces: $entry->plexPlaces));
+            $this->landedChanges[] = ['kind' => 'file', 'oldPath' => $realPath, 'newPath' => $newPath];
 
-        // Each sidecar's move names its video's new path, so Undo moves it back with the video.
-        $landed = $folder === dirname($realPath) && !array_any($sidecars, static fn(SidecarMove $move): bool => $move->isFolder) ? $this->sidecarFiles->move($sidecars) : $this->followingSidecars->move($sidecars);
-        if ($folder !== dirname($realPath)) {
-            $this->fileTransfer->removeCreatedFolders([dirname($realPath)]);
-        }
-        foreach ($landed as $move) {
-            $this->logger->info('Renamed sidecar ' . $move->oldPath . ' to ' . basename($move->newPath), $logCategory);
-            RenameMoveList::recordSidecar($resultRecorder, $move->oldPath, $move->newPath, $newPath);
-            $this->folderListing?->moved($move->oldPath, $move->newPath);
-            array_map($builder->withOutput(...), OutputFile::movedSidecars([$move]));
-        }
-        $this->sidecarFiles->followed($owed->getValue());
-        $failed = array_values(array_filter($sidecars, static fn(SidecarMove $move): bool => !in_array($move, $landed, true)));
-        $report = $this->renameReport($plan, $presetName, $newName, $resolved['skippedEdits']);
-        if (($plexmatch['foreign'] ?? false) && !isset($this->foreignPlexmatch[$titlePath])) {
-            $this->foreignPlexmatch[$titlePath] = true;
-            $report = $report->withDetail(FileReportDetail::text(basename($titlePath) . ': ' . RenameReport::FOREIGN_PLEXMATCH));
-        }
+            $builder = (new ProcessOutcomeBuilder())->markChanged();
+            if ($markNeedsUpdate) {
+                $builder->markNeedsUpdate();
+            }
+            $builder->withOutput(new OutputFile($newPath, OutputKind::Move, plexPlaces: $entry->plexPlaces));
 
-        return Result::successWithObject(
-            $builder
-                ->report($this->withSidecars(
-                    ShortenedNameReport::withShortened($report, $requestedName, $newName, $override),
-                    $landed,
-                    $failed,
-                ))
-                ->build(),
-        );
+            // Each sidecar's move names its video's new path, so Undo moves it back with the video.
+            $landed = $folder === dirname($realPath) && !array_any($sidecars, static fn(SidecarMove $move): bool => $move->isFolder) ? $this->sidecarFiles->move($sidecars) : $this->followingSidecars->move($sidecars);
+            if ($folder !== dirname($realPath)) {
+                $this->fileTransfer->removeCreatedFolders([dirname($realPath)]);
+            }
+            foreach ($landed as $move) {
+                $this->logger->info('Renamed sidecar ' . $move->oldPath . ' to ' . basename($move->newPath), $logCategory);
+                RenameMoveList::recordSidecar($resultRecorder, $move->oldPath, $move->newPath, $newPath);
+                $this->folderListing?->moved($move->oldPath, $move->newPath);
+                array_map($builder->withOutput(...), OutputFile::movedSidecars([$move]));
+            }
+            $this->sidecarFiles->followed($owed->getValue());
+            $failed = array_values(array_filter($sidecars, static fn(SidecarMove $move): bool => !in_array($move, $landed, true)));
+            $report = $this->renameReport($plan, $presetName, $newName, $resolved['skippedEdits']);
+            if (($plexmatch['foreign'] ?? false) && !isset($this->foreignPlexmatch[$titlePath])) {
+                $this->foreignPlexmatch[$titlePath] = true;
+                $report = $report->withDetail(FileReportDetail::text(basename($titlePath) . ': ' . RenameReport::FOREIGN_PLEXMATCH));
+            }
+
+            return Result::successWithObject(
+                $builder
+                    ->report($this->withSidecars(
+                        ShortenedNameReport::withShortened($report, $requestedName, $newName, $override),
+                        $landed,
+                        $failed,
+                    ))
+                    ->build(),
+            );
+        } finally {
+            // A step that threw leaves no row under this worker, which may go on to other jobs.
+            $this->sidecarFiles->release($owed->getValue());
+        }
     }
 
     /**

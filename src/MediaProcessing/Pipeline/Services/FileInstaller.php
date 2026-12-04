@@ -419,60 +419,65 @@ class FileInstaller
         if ($owed->isFailure()) {
             return Result::fileSystemFailure($owed->getMessage());
         }
+        try {
 
-        $installResult = $this->fileTransfer->installNewVersion(
-            $originalPath,
-            $tempFile,
-            $trashFile,
-            $newVersionPath,
-            $taskRunFile->getTransferProgressCallback(),
-            $keepOutput,
-        )
-            ->log($this->resultHandler, __METHOD__);
+            $installResult = $this->fileTransfer->installNewVersion(
+                $originalPath,
+                $tempFile,
+                $trashFile,
+                $newVersionPath,
+                $taskRunFile->getTransferProgressCallback(),
+                $keepOutput,
+            )
+                ->log($this->resultHandler, __METHOD__);
 
-        // The one place a claimed output temp path is released. It is here rather than in
-        // each processor because seven processors issue one and two release it. The engine
-        // either installed the temp file or discarded it, so unless it is kept the path is
-        // gone from disk and its `runtime.temp_files` row is wrong. The sweeper does not
-        // clear that row for a day, because it waits for the issuing PID to die first.
-        // Under a long-lived worker those rows accumulate, and `outstandingBytes()` stats
-        // every one of them on each render of the trash settings page. Processors keep
-        // their own releases for the paths they abandon before reaching here.
-        // An output a failed install kept is still the caller's.
-        if ($installResult->isSuccess() || !$keepOutput) {
-            $this->outputTempPathProvider->release($tempFile);
+            // The one place a claimed output temp path is released. It is here rather than in
+            // each processor because seven processors issue one and two release it. The engine
+            // either installed the temp file or discarded it, so unless it is kept the path is
+            // gone from disk and its `runtime.temp_files` row is wrong. The sweeper does not
+            // clear that row for a day, because it waits for the issuing PID to die first.
+            // Under a long-lived worker those rows accumulate, and `outstandingBytes()` stats
+            // every one of them on each render of the trash settings page. Processors keep
+            // their own releases for the paths they abandon before reaching here.
+            // An output a failed install kept is still the caller's.
+            if ($installResult->isSuccess() || !$keepOutput) {
+                $this->outputTempPathProvider->release($tempFile);
+            }
+
+            if ($installResult->isFailure()) {
+                $this->sidecarFiles->settle($owed->getValue());
+
+                return Result::fileSystemFailure($installResult->getMessage());
+            }
+            if ($linked) {
+                $taskRunFile->recordBrokenHardLink((int) @filesize(WindowsLongPath::forPhp($newVersionPath)));
+            }
+
+            // A link keeps its own time, because touch() would change the file it leads to, and so
+            // does a file with other hard links, because they would take the new time.
+            if (!$linked && !is_link(WindowsLongPath::forPhp($trashFile)) && file_exists(WindowsLongPath::forPhp($trashFile))) {
+                // Only the file's owner may set its time, and a copy whose time stays is in the trash all the same.
+                @touch(WindowsLongPath::forPhp($trashFile));
+            }
+            // `media_file_trash_entries` records this copy for the superseded version, so the trash
+            // copy ledger leaves it out and the file's event keeps it for File History.
+            $taskRunFile->addTrashFile('original', $this->trashPathProvider->toTrashRelative($trashFile), originalPath: $originalPath);
+
+            // The file header already names a file that kept its path.
+            if ($newVersionPath !== $originalPath) {
+                $this->logger->info('New file: ' . $newVersionPath, LogCategory::forClass(self::class));
+            }
+            $restoreCommand = $this->restoreCommand($trashFile, $originalPath, $newVersionPath);
+            $this->logger->verbose(': POSIX shell: ' . CommandRedactor::redact($restoreCommand), ConsoleLabel::TO_RESTORE);
+
+            $sidecarMoves = $this->renameSidecars($originalPath, $newVersionPath, $consumedSidecars);
+            $this->sidecarFiles->followed($owed->getValue());
+
+            return $this->record($taskRunFile, FileReplacement::make($originalPath, $newVersionPath, $trashFile, $sidecarMoves, $planned->requestedPath));
+        } finally {
+            // A step that threw leaves no row under this worker, which may go on to other jobs.
+            $this->sidecarFiles->release($owed->getValue());
         }
-
-        if ($installResult->isFailure()) {
-            $this->sidecarFiles->settle($owed->getValue());
-
-            return Result::fileSystemFailure($installResult->getMessage());
-        }
-        if ($linked) {
-            $taskRunFile->recordBrokenHardLink((int) @filesize(WindowsLongPath::forPhp($newVersionPath)));
-        }
-
-        // A link keeps its own time, because touch() would change the file it leads to, and so
-        // does a file with other hard links, because they would take the new time.
-        if (!$linked && !is_link(WindowsLongPath::forPhp($trashFile)) && file_exists(WindowsLongPath::forPhp($trashFile))) {
-            // Only the file's owner may set its time, and a copy whose time stays is in the trash all the same.
-            @touch(WindowsLongPath::forPhp($trashFile));
-        }
-        // `media_file_trash_entries` records this copy for the superseded version, so the trash
-        // copy ledger leaves it out and the file's event keeps it for File History.
-        $taskRunFile->addTrashFile('original', $this->trashPathProvider->toTrashRelative($trashFile), originalPath: $originalPath);
-
-        // The file header already names a file that kept its path.
-        if ($newVersionPath !== $originalPath) {
-            $this->logger->info('New file: ' . $newVersionPath, LogCategory::forClass(self::class));
-        }
-        $restoreCommand = $this->restoreCommand($trashFile, $originalPath, $newVersionPath);
-        $this->logger->verbose(': POSIX shell: ' . CommandRedactor::redact($restoreCommand), ConsoleLabel::TO_RESTORE);
-
-        $sidecarMoves = $this->renameSidecars($originalPath, $newVersionPath, $consumedSidecars);
-        $this->sidecarFiles->followed($owed->getValue());
-
-        return $this->record($taskRunFile, FileReplacement::make($originalPath, $newVersionPath, $trashFile, $sidecarMoves, $planned->requestedPath));
     }
 
     /**
@@ -645,24 +650,29 @@ class FileInstaller
                 return Result::fileSystemFailure('Failed to rename ' . $originalPath . ' -> ' . $newVersionPath . ': ' . $owed->getMessage())
                     ->withCategory(LogCategory::forClass(self::class));
             }
-            // rename(), not move(): the version-tag bump renames a file to a sibling name in
-            // its own folder, so a cross-device answer here means the path was computed
-            // somewhere the caller never intended. That is a failure, not a slower copy.
-            $renamed = $this->fileTransfer->rename($originalPath, $newVersionPath)
-                ->log($this->resultHandler, __METHOD__);
-            if ($renamed->isFailure()) {
-                $this->sidecarFiles->settle($owed->getValue());
+            try {
+                // rename(), not move(): the version-tag bump renames a file to a sibling name in
+                // its own folder, so a cross-device answer here means the path was computed
+                // somewhere the caller never intended. That is a failure, not a slower copy.
+                $renamed = $this->fileTransfer->rename($originalPath, $newVersionPath)
+                    ->log($this->resultHandler, __METHOD__);
+                if ($renamed->isFailure()) {
+                    $this->sidecarFiles->settle($owed->getValue());
 
-                return Result::fileSystemFailure(sprintf(
-                    'Failed to rename %s -> %s: %s',
-                    $originalPath,
-                    $newVersionPath,
-                    $renamed->getMessage(),
-                ))->withCategory(LogCategory::forClass(self::class));
+                    return Result::fileSystemFailure(sprintf(
+                        'Failed to rename %s -> %s: %s',
+                        $originalPath,
+                        $newVersionPath,
+                        $renamed->getMessage(),
+                    ))->withCategory(LogCategory::forClass(self::class));
+                }
+                $this->logger->info('New file: ' . $newVersionPath, LogCategory::forClass(self::class));
+                $sidecarMoves = $this->renameSidecars($originalPath, $newVersionPath);
+                $this->sidecarFiles->followed($owed->getValue());
+            } finally {
+                // A step that threw leaves no row under this worker, which may go on to other jobs.
+                $this->sidecarFiles->release($owed->getValue());
             }
-            $this->logger->info('New file: ' . $newVersionPath, LogCategory::forClass(self::class));
-            $sidecarMoves = $this->renameSidecars($originalPath, $newVersionPath);
-            $this->sidecarFiles->followed($owed->getValue());
         }
 
         return $this->record($taskRunFile, FileReplacement::make($originalPath, $newVersionPath, null, $sidecarMoves, $planned->requestedPath));

@@ -213,7 +213,7 @@ final class ShortenFilenamesTest extends TestCase
         $results = self::createStub(TaskResultRepository::class);
         $results->method('groupListItemsStartingWith')->willReturn(Result::successWithArray([]));
         $logger = new SpyLogger();
-        $moved = (new StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger))->finish();
+        $moved = (new StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class)))->finish();
 
         $newStem = $dir . '/' . substr($video[0], 0, -4);
         self::assertSame(4, $moved);
@@ -248,7 +248,7 @@ final class ShortenFilenamesTest extends TestCase
         $results = self::createStub(TaskResultRepository::class);
         $results->method('groupListItemsStartingWith')->willReturn(Result::successWithArray([]));
         $logger = new SpyLogger();
-        $moved = (new StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger))->finish();
+        $moved = (new StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class)))->finish();
 
         self::assertSame(1, $moved);
         self::assertFileDoesNotExist($stem . '.en.srt');
@@ -714,6 +714,52 @@ final class ShortenFilenamesTest extends TestCase
         self::assertTrue($batch->getOutcome($video)?->changed);
         self::assertSame([], array_values(array_filter($logger->messagesAt(LogLevel::Warning), static fn(string $line): bool => str_contains($line, 'without claimFileForMutation()'))));
         self::assertSame([[basename($video->getRealPath()), [basename($subtitle->getRealPath())]]], $claimed, 'the video holds its subtitle');
+    }
+
+    /**
+     * The video's `.trickplay` folder and its folder in `Subs` follow its shorter name, as Rename to
+     * Episode Order takes them along, the claim holds the files in them, and a dry run names them.
+     * Before, they kept the old name, which no video had any more.
+     */
+    public function testTheVideosOwnFoldersFollowItsShorterName(): void
+    {
+        $dir = $this->createTemporaryDirectory('shorten-folders');
+        // Windows keeps no folder name that ends in a dot or a space, so a tag follows the title
+        // and the shorter name ends in the tag, not in the dots of the cut.
+        $stem = 'Show - S01E01 - ' . str_repeat('Long Episode Description ', 4) . 'End [1080p]';
+        file_put_contents($dir . '/' . $stem . '.mkv', 'video');
+        file_put_contents($dir . '/' . $stem . '.en.srt', 'subtitle');
+        $video = new TaskRunFile($dir . '/' . $stem . '.mkv');
+        $subtitle = new TaskRunFile($dir . '/' . $stem . '.en.srt');
+        $batch = new BatchContext([$subtitle, $video]);
+        $target = strlen($dir) + strlen('/Show - S01E01 - [1080p].mkv') + strlen('.en.forced') + 40;
+        mkdir($dir . '/' . $stem . '.trickplay/320 - 10x10', 0o777, true);
+        file_put_contents($dir . '/' . $stem . '.trickplay/320 - 10x10/0.jpg', 'tile');
+        mkdir($dir . '/Subs/' . $stem, 0o777, true);
+        file_put_contents($dir . '/Subs/' . $stem . '/2_English.srt', 'english');
+
+        self::assertTrue($this->runTask('', true, ['target_path_length' => $target], batch: $batch)->isSuccess());
+        $details = array_map(static fn($detail): array => $detail->toArray(), $batch->getOutcome($video)->report->details ?? []);
+        $newStem = substr($details[0]['items'][0]['text'] ?? '', 0, -4);
+        self::assertSame([$newStem . '.en.srt', $newStem . '.trickplay', $newStem], array_column($details[1]['items'] ?? [], 'text'), 'A dry run names the folders.');
+
+        $claimed = [];
+        $claims = self::createStub(\App\Tasks\Jobs\TaskQueueRepository::class);
+        $claims->method('tryClaimFileForProcessing')->willReturnCallback(static function (int $jobId, int $mediaFileId, ?string $path, array $along = []) use (&$claimed): Result {
+            $claimed = array_map(static fn(mixed $file): string => is_string($file) ? basename($file) : '', $along);
+
+            return Result::successWithBool(true);
+        });
+        $claims->method('releaseFileClaim')->willReturn(Result::successWithInt(1));
+        $batch = new BatchContext([$subtitle, $video]);
+        $batch->setFileMutationClaim(new \App\Tasks\Batch\Locking\FileMutationClaim($claims, new SpyLogger(), 7, new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock())));
+        self::assertTrue($this->runTask('', false, ['target_path_length' => $target], batch: $batch)->isSuccess());
+
+        self::assertSame([basename($subtitle->getRealPath()), '0.jpg', '2_English.srt'], $claimed, 'The claim holds the files in the folders.');
+        self::assertSame('tile', file_get_contents($dir . '/' . $newStem . '.trickplay/320 - 10x10/0.jpg'));
+        self::assertSame('english', file_get_contents($dir . '/Subs/' . $newStem . '/2_English.srt'));
+        self::assertDirectoryDoesNotExist($dir . '/' . $stem . '.trickplay');
+        self::assertDirectoryDoesNotExist($dir . '/Subs/' . $stem);
     }
 
     /** A dry run names the subtitle under Sidecars on the video's row with the name it would get. */

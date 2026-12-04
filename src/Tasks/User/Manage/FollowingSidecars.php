@@ -42,11 +42,13 @@ final class FollowingSidecars
     ) {}
 
     /**
-     * The sidecars that follow the video at `$videoPath` to `$newVideoPath` and are free to.
+     * The sidecars that follow the video at `$videoPath` to `$newVideoPath` and are free to. A move
+     * takes the video's `.trickplay` folder and its folder in `Subs` too, when the folder they go to
+     * is on the same drive, because a folder is only ever renamed. A copy takes no folder.
      *
      * @return list<SidecarMove>
      */
-    public function plan(string $videoPath, string $newVideoPath, PlanInterface $plan): array
+    public function plan(string $videoPath, string $newVideoPath, PlanInterface $plan, bool $withFolders = false): array
     {
         if ($this->heldPlan !== $plan) {
             $this->heldPlan = $plan;
@@ -56,9 +58,21 @@ final class FollowingSidecars
         if ($planned->isFailure()) {
             return [];
         }
+        $folders = [];
+        foreach ($withFolders ? $this->sidecarFiles->folderMoves($videoPath, $newVideoPath) : [] as $folder) {
+            if ($this->fileTransfer->mayRenameFolderInto($folder->oldPath, dirname($folder->newPath))) {
+                $folders[] = $folder;
+                continue;
+            }
+            $this->resultHandler->log(
+                Result::success('The folder ' . $folder->oldPath . ' stays, because ' . dirname($folder->newPath) . ' is on another drive, and a folder is only ever renamed, never copied.', LogLevel::Info)
+                    ->withCategory(LogCategory::forClass(self::class)),
+                __METHOD__,
+            );
+        }
 
         $free = [];
-        foreach ($planned->getValue() as $move) {
+        foreach ([...$planned->getValue(), ...$folders] as $move) {
             if ($this->sidecarFiles->isTaken($move)) {
                 $this->resultHandler->log(
                     Result::fileSystemFailure('The sidecar ' . $move->oldPath . ' stays, because ' . $move->newPath . ' is taken.', LogLevel::Warning)
@@ -108,6 +122,12 @@ final class FollowingSidecars
     public function followed(int $owed): void
     {
         $this->sidecarFiles->followed($owed);
+    }
+
+    /** Settles or hands over what {@see writeDown()} wrote, in a `finally`, as {@see SidecarFiles::release()} does. */
+    public function release(int $owed): void
+    {
+        $this->sidecarFiles->release($owed);
     }
 
     /**

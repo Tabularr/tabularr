@@ -1618,6 +1618,31 @@ final class RenameFilesTest extends TestCase
         self::assertSame([['text' => 'Film-poster.jpg', 'title' => 'From Movie-poster.jpg'], ['text' => 'Film.en.srt', 'title' => 'From Movie.en.srt']], $outcome->report->details[0]->items);
     }
 
+    /**
+     * The video's `.trickplay` folder and its folder in `Subs` follow its new name, as Rename to
+     * Episode Order takes them along, and Undo's list records them with the video. A dry run names
+     * them. Before, a rename left them at the old name, which no video had any more.
+     */
+    public function testTheVideosOwnFoldersFollowItsNewName(): void
+    {
+        $src = $this->makeFile('Movie.mkv');
+        mkdir($this->tmp . '/Movie.trickplay/320 - 10x10', 0o777, true);
+        mkdir($this->tmp . '/Subs/Movie', 0o777, true);
+        $this->makeFile('Movie.trickplay/320 - 10x10/0.jpg');
+        $this->makeFile('Subs/Movie/2_English.srt');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'rename_sidecars' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'Film.mkv'],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+
+        self::assertFileExists($this->tmp . '/Film.trickplay/320 - 10x10/0.jpg');
+        self::assertFileExists($this->tmp . '/Subs/Film/2_English.srt');
+        self::assertDirectoryDoesNotExist($this->tmp . '/Movie.trickplay');
+        self::assertDirectoryDoesNotExist($this->tmp . '/Subs/Movie');
+        self::assertSame([['text' => 'Film.trickplay', 'title' => 'From Movie.trickplay'], ['text' => 'Film', 'title' => 'From Movie']], $outcome->report?->details[0]->items);
+    }
+
     /** A sidecar one video's rename gives a later video's stem follows that video in the same run. */
     public function testALaterVideoInTheFolderPlansFromTheNamesTheRunMoved(): void
     {

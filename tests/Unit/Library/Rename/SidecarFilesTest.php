@@ -369,6 +369,7 @@ final class SidecarFilesTest extends TestCase
             self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class),
             new ResultHandler($logger),
             $logger,
+            self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class),
         );
         self::assertSame(1, $recovered->finish());
         self::assertFileExists($dir . '/Film.en.srt');
@@ -642,6 +643,148 @@ final class SidecarFilesTest extends TestCase
         ], SidecarFiles::trickplayFiles($dir . '/Show.S01E02.mkv'));
         self::assertSame([], SidecarFiles::trickplayFiles($dir . '/Show.S01E02.srt'));
         self::assertSame([], SidecarFiles::trickplayFiles($dir . '/Show.S01E03.mkv'));
+    }
+
+    /**
+     * A rename that writes its sidecars down and renames them after the video takes the video's
+     * `.trickplay` folder and its folder in `Subs` along, as Rename to Episode Order does, so
+     * Shorten Long Filenames, Rename from MediaInfo, Replace Special Characters, Rename Files in
+     * Media Manager, and the installs of a new version leave no folder at the old name.
+     */
+    public function testAVideosOwnFoldersFollowEveryRenameThatWritesItsSidecarsDown(): void
+    {
+        $dir = $this->season(['Show.S01E02.mkv', 'Show.S01E02.en.srt', 'Show.S01E02.trickplay/320 - 10x10/0.jpg', 'Subs/Show.S01E02/2_English.srt']);
+        $owed = new OwedSidecarMovesFactory();
+        $sidecars = new SidecarFiles(FileTransferFactory::sameDevice(), new ResultHandler(self::createStub(LoggerInterface::class)), FixedLongNameConfig::policy(), $owed->repository);
+        $old = $dir . '/Show.S01E02.mkv';
+        $new = $dir . '/Show.S01E02 Pilot.mkv';
+
+        $planned = $sidecars->wouldRenameWith($old, $new);
+        $written = $sidecars->writeDown($old, $new);
+        self::assertTrue($written->isSuccess(), $written->getMessage());
+        self::assertEquals([
+            new SidecarMove($dir . '/Show.S01E02.en.srt', $dir . '/Show.S01E02 Pilot.en.srt'),
+            new SidecarMove($dir . '/Show.S01E02.trickplay', $dir . '/Show.S01E02 Pilot.trickplay', true),
+            new SidecarMove($dir . '/Subs/Show.S01E02', $dir . '/Subs/Show.S01E02 Pilot', true),
+        ], $owed->repository->all()->getValue()[0]->moves, 'The folders are written down with the files.');
+        self::assertEquals($owed->repository->all()->getValue()[0]->moves, $planned->getValue(), 'A dry run names the same moves.');
+        self::assertTrue(rename($old, $new));
+
+        $moved = $sidecars->renameWith($old, $new);
+        $sidecars->followed($written->getValue());
+
+        self::assertCount(3, $moved->getValue());
+        self::assertFileExists($dir . '/Show.S01E02 Pilot.trickplay/320 - 10x10/0.jpg');
+        self::assertFileExists($dir . '/Subs/Show.S01E02 Pilot/2_English.srt');
+        self::assertDirectoryDoesNotExist($dir . '/Show.S01E02.trickplay');
+        self::assertDirectoryDoesNotExist($dir . '/Subs/Show.S01E02');
+        self::assertSame(0, $owed->count());
+    }
+
+    /**
+     * A video that keeps its stem, as one installed with another extension or one whose own name
+     * stays while its sidecars' endings are cleaned, keeps its folders where they are.
+     */
+    public function testAVideoThatKeepsItsStemKeepsItsFolders(): void
+    {
+        $dir = $this->season(['Show.S01E02.mkv', 'Show.S01E02.trickplay/0.jpg', 'Subs/Show.S01E02/1.srt']);
+
+        self::assertSame([], $this->folderSidecars()->wouldRenameWith($dir . '/Show.S01E02.mkv', $dir . '/Show.S01E02.mp4')->getValue());
+        self::assertSame([], $this->folderSidecars()->wouldRenameWith($dir . '/Show.S01E02.mkv', $dir . '/Show.S01E02.mkv')->getValue());
+        self::assertSame([], $this->folderSidecars()->folderMoves($dir . '/Show.S01E02.mkv', $dir . '/Show.S01E02.mp4'));
+    }
+
+    /**
+     * A folder in Subs is named exactly as the video's stem, and Windows keeps no folder name that
+     * ends in a dot or a space, so the folder stays when a cut leaves the stem ending in `...`,
+     * while the `.trickplay` folder, whose name ends in its own word, follows.
+     */
+    public function testAFolderInSubsStaysWhenTheNewStemEndsInADot(): void
+    {
+        $dir = $this->season(['Show.S01E02 Long Title.mkv', 'Show.S01E02 Long Title.trickplay/0.jpg', 'Subs/Show.S01E02 Long Title/1.srt']);
+
+        self::assertEquals(
+            [new SidecarMove($dir . '/Show.S01E02 Long Title.trickplay', $dir . '/Show.S01E02 Long....trickplay', true)],
+            $this->folderSidecars()->folderMoves($dir . '/Show.S01E02 Long Title.mkv', $dir . '/Show.S01E02 Long....mkv'),
+        );
+    }
+
+    /**
+     * A folder whose rename failed after the video moved keeps the row for the next run, as a
+     * file whose rename failed does, so the folder does not stay at a name no video has.
+     */
+    public function testAFolderThatCouldNotFollowTheVideoIsLeftToTheNextRun(): void
+    {
+        $dir = $this->season(['Show.S01E02.mkv', 'Show.S01E02.trickplay/0.jpg']);
+        $owed = new OwedSidecarMovesFactory();
+        $refusing = $this->createStub(FileTransfer::class);
+        $refusing->method('renameFolder')->willReturn(Result::fileSystemFailure('The folder is in use by another program.'));
+        $refusing->method('sameFileUnderAnotherCase')->willReturn(false);
+        $sidecars = new SidecarFiles($refusing, new ResultHandler(self::createStub(LoggerInterface::class)), FixedLongNameConfig::policy(), $owed->repository);
+        $written = $sidecars->writeDown($dir . '/Show.S01E02.mkv', $dir . '/Show.S01E03.mkv');
+        self::assertTrue(rename($dir . '/Show.S01E02.mkv', $dir . '/Show.S01E03.mkv'));
+        self::assertSame([], $sidecars->renameWith($dir . '/Show.S01E02.mkv', $dir . '/Show.S01E03.mkv')->getValue());
+
+        $sidecars->followed($written->getValue());
+
+        self::assertSame(1, $owed->count(), 'The folder waits for the next run.');
+    }
+
+    /**
+     * The moves of a row that something else made before the task's own sidecar renames, as Sonarr
+     * or Radarr renames the files it knows of with the video, so the task has the library rows of
+     * those files follow them. A move still owed and one whose new name nothing holds are not made.
+     */
+    public function testTheMovesAMediaManagerMadeItselfAreTheOnesAtTheirNewName(): void
+    {
+        $dir = $this->season(['Show.S01E02.mkv', 'Show.S01E02.en.srt', 'Show.S01E02.nfo', 'Show.S01E02-thumb.jpg', 'Show.S01E02.trickplay/0.jpg']);
+        $owed = new OwedSidecarMovesFactory();
+        $sidecars = new SidecarFiles(FileTransferFactory::sameDevice(), new ResultHandler(self::createStub(LoggerInterface::class)), FixedLongNameConfig::policy(), $owed->repository);
+        $written = $sidecars->writeDown($dir . '/Show.S01E02.mkv', $dir . '/Show.S01E03.mkv');
+        foreach (['.mkv', '.en.srt', '-thumb.jpg'] as $ending) {
+            rename($dir . '/Show.S01E02' . $ending, $dir . '/Show.S01E03' . $ending);
+        }
+        unlink($dir . '/Show.S01E02.nfo');
+
+        self::assertEqualsCanonicalizing([
+            new SidecarMove($dir . '/Show.S01E02.en.srt', $dir . '/Show.S01E03.en.srt'),
+            new SidecarMove($dir . '/Show.S01E02-thumb.jpg', $dir . '/Show.S01E03-thumb.jpg'),
+        ], $sidecars->madeElsewhere($written->getValue()));
+        self::assertSame([], $sidecars->madeElsewhere(0));
+    }
+
+    /**
+     * A task that throws after it wrote the moves down releases the row in a `finally`: a video
+     * that never moved owes nothing, so the row goes, and a video that moved hands its row to the
+     * next run, which moves the sidecars though the worker that threw goes on to other jobs. A row
+     * a step already settled, followed, or handed over is left as that step left it.
+     */
+    public function testARowAThrowLeftOpenIsSettledOrHandedOver(): void
+    {
+        $dir = $this->season(['Show.S01E02.mkv', 'Show.S01E02.en.srt', 'Show.S01E03.mkv', 'Show.S01E03.en.srt', 'Show.S01E04.mkv', 'Show.S01E04.en.srt']);
+        $owed = new OwedSidecarMovesFactory();
+        $sidecars = new SidecarFiles(FileTransferFactory::sameDevice(), new ResultHandler(self::createStub(LoggerInterface::class)), FixedLongNameConfig::policy(), $owed->repository);
+
+        $stayed = $sidecars->writeDown($dir . '/Show.S01E02.mkv', $dir . '/Show.S01E12.mkv')->getValue();
+        $sidecars->release($stayed);
+        self::assertSame(0, $owed->count(), 'The video never moved, so nothing is owed.');
+
+        $moved = $sidecars->writeDown($dir . '/Show.S01E03.mkv', $dir . '/Show.S01E13.mkv')->getValue();
+        rename($dir . '/Show.S01E03.mkv', $dir . '/Show.S01E13.mkv');
+        $sidecars->release($moved);
+        self::assertTrue($owed->repository->find($moved)->getValue()?->isHandedOver(), 'The video moved, so the next run moves the sidecars.');
+
+        $settled = $sidecars->writeDown($dir . '/Show.S01E04.mkv', $dir . '/Show.S01E14.mkv')->getValue();
+        $sidecars->handOver($settled);
+        $sidecars->release($settled);
+        self::assertTrue($owed->repository->find($settled)->getValue()?->isHandedOver(), 'A row a step handed over stays handed over.');
+        $sidecars->settle($settled);
+        $sidecars->release($settled);
+        self::assertNull($owed->repository->find($settled)->getValue());
+
+        $waiting = $sidecars->writeDown($dir . '/Show.S01E02.mkv', $dir . '/Show.S01E22.mkv')->getValue();
+        $sidecars->release($waiting, mayStillMove: true);
+        self::assertTrue($owed->repository->find($waiting)->getValue()?->isHandedOver(), 'A media manager may still move the video.');
     }
 
     private function folderSidecars(): SidecarFiles
