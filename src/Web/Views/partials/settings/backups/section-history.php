@@ -29,7 +29,7 @@ ob_start();
         data-status-target="backup-actions-status"
         hx-post="/partials/settings/backup-create"
         hx-target="#backup-actions-status" hx-swap="outerHTML"
-        hx-confirm="This creates a database backup in the configured backup directory."
+        hx-confirm="This creates a database backup in the configured backup folder."
         data-confirm-title="Create Backup" data-confirm-variant="primary"
         data-confirm-ok="Create Backup"
         hx-indicator="#backup-spinner">

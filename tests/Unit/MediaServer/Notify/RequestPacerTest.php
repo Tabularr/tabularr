@@ -421,7 +421,7 @@ final class RequestPacerTest extends TestCase
     {
         mkdir($this->directory, 0775, true);
         $blocker = $this->directory . '/blocker';
-        file_put_contents($blocker, 'not a directory');
+        file_put_contents($blocker, 'not a folder');
 
         return $blocker . '/pacing';
     }
@@ -485,7 +485,7 @@ final class RequestPacerTest extends TestCase
         self::assertSame(
             [
                 'Spacing media server requests within this process only: '
-                . 'the pacing directory could not be created under ' . $directory . '. '
+                . 'the pacing folder could not be created under ' . $directory . '. '
                 . 'Other task workers will not wait behind it.',
             ],
             $this->logger->messagesAt(LogLevel::Warning),

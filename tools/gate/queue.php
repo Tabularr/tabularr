@@ -163,6 +163,71 @@ final class GateQueue
     }
 
     /**
+     * What a branch would clash with among the places in the line: a schema version that another
+     * place raises too, and the files a merge with another place would conflict in. Two branches
+     * that each take the next schema number conflict at the second one's turn, after its wait, so
+     * a check and a landing say it when the branch is submitted. It blocks nothing, because a
+     * branch ahead may still be rejected.
+     *
+     * @param list<array<string,mixed>> $places as {@see live()} answers them
+     * @return list<string> one line for each clash
+     */
+    public static function schemaClaims(string $repository, string $branch, string $tip, string $head, array $places): array
+    {
+        $base = self::schemaVersions($repository, $head);
+        $mine = self::schemaVersions($repository, $tip);
+        $raised = array_filter($mine, static fn(?int $version, string $kind): bool => $version !== null && $version > ($base[$kind] ?? 0), ARRAY_FILTER_USE_BOTH);
+        if ($raised === []) {
+            return [];
+        }
+        $lines = [];
+        foreach ($places as $place) {
+            $other = (string) ($place['branch'] ?? '');
+            $theirs = (string) ($place['tip'] ?? '');
+            if ($other === '' || $other === $branch || $theirs === '' || $theirs === $tip) {
+                continue;
+            }
+            $versions = self::schemaVersions($repository, $theirs);
+            $clashed = false;
+            foreach ($raised as $kind => $version) {
+                $taken = $versions[$kind] ?? null;
+                if ($taken !== null && $taken > ($base[$kind] ?? 0)) {
+                    $lines[] = 'gate: ' . $kind . (($base[$kind] ?? 0) + 1) . ' is also taken by ' . $other . ', which is in the line. If it lands first, renumber after it does.';
+                    $clashed = true;
+                }
+            }
+            if ($clashed) {
+                $merged = GateGit::run($repository, ['merge-tree', '--write-tree', '--name-only', '--no-messages', $tip, $theirs]);
+                $files = array_slice(array_values(array_filter(array_map(trim(...), explode("\n", $merged['out'])))), 1);
+                if ($merged['exit'] === 1 && $files !== []) {
+                    $lines[] = 'gate: it would conflict with ' . $other . ' in ' . implode(', ', $files) . '.';
+                }
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * The schema versions a commit declares, of the main database as V and of runtime.db as R, or
+     * null for a file the commit does not have.
+     *
+     * @return array{V: int|null, R: int|null}
+     */
+    private static function schemaVersions(string $repository, string $commit): array
+    {
+        $versions = ['V' => null, 'R' => null];
+        foreach (['V' => 'SchemaMigrator.php', 'R' => 'RuntimeSchemaMigrator.php'] as $kind => $file) {
+            $shown = GateGit::run($repository, ['show', $commit . ':src/Core/Database/Migration/' . $file]);
+            if ($shown['exit'] === 0 && preg_match('/\bSCHEMA_VERSION\s*=\s*(\d+)\s*;/', $shown['out'], $match) === 1) {
+                $versions[$kind] = (int) $match[1];
+            }
+        }
+
+        return $versions;
+    }
+
+    /**
      * Does something while no landing is at work, and nothing when one is.
      *
      * @param Closure(): void $do

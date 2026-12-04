@@ -374,7 +374,7 @@
     justify-content: center;
     width: 22px;
     height: 22px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius-pill);
     color: var(--text-muted);
     font-size: var(--text-micro);
@@ -515,7 +515,7 @@
 .data-table .pm-wrong-head > th {
     height: 52px;
     padding-block: 0;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--edge);
     background: var(--bg-surface);
     color: var(--text);
     font-size: var(--text-label);
@@ -998,7 +998,7 @@ a.pm-link:hover {
 /* A rule under the headings marks where the rows start. */
 .pm-details thead th {
     padding-bottom: var(--space-3);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--edge);
     color: var(--text-muted);
     font-weight: 600;
     white-space: nowrap;
@@ -1375,7 +1375,7 @@ a.pm-link:hover {
     justify-content: center;
     width: 28px;
     height: 28px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius-pill);
     color: var(--text-muted);
     font-size: var(--text-sm);
@@ -1617,7 +1617,7 @@ col.pm-w--grow {
    and the head reads as one band over both pairs. */
 .data-table thead .pm-links-gap {
     border-top: 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--edge);
     background: var(--bg-surface);
 }
 

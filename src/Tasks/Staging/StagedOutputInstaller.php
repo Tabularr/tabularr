@@ -679,7 +679,7 @@ class StagedOutputInstaller
         $archiveDir = dirname($file->finalPath);
         $folder = $this->fileTransfer->createDirectory($archiveDir)->log($this->resultHandler, __METHOD__);
         if ($folder->isFailure()) {
-            return Result::fileSystemFailure('Directory "' . $archiveDir . '" was not created.')->withCause($folder);
+            return Result::fileSystemFailure('Folder "' . $archiveDir . '" was not created.')->withCause($folder);
         }
 
         // The time goes with the file, because a file that goes to the trash with a split's

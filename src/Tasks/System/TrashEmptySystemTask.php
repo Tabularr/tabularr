@@ -89,7 +89,7 @@ final class TrashEmptySystemTask implements ExecutableTask
         if ($counts['deleted'] > 0) {
             $measured = $this->launcher->measure();
             if ($measured->isFailureOrNoOp()) {
-                $this->logger->warning('The directory measurement after Empty Trash could not be queued: ' . $measured->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->warning('The folder measurement after Empty Trash could not be queued: ' . $measured->getMessage(), LogCategory::forClass(self::class));
             }
         }
 

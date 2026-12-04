@@ -83,7 +83,7 @@ class SessionFileSweeper
     {
         $directory = AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . 'sessions';
         if (!is_dir($directory)) {
-            return Result::successWithInt(0, 'No session directory to sweep.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithInt(0, 'No session folder to sweep.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         $now = ($this->now)();

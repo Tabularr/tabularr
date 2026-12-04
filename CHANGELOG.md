@@ -32,6 +32,37 @@ All notable changes to this project are documented here. The format follows
   of the first one open, so you see what its score is made of, and the Episode Orders picture shows
   Slam Dunk, an anime whose sources number its episodes differently.
 
+- **Internal — A check and a landing say when a branch in the line takes the same schema number.**
+  `php tools/gate.php check` and `land` name the branch in the line that raises the same schema
+  version and the files the two would conflict in, so a session renumbers its step before the wait
+  rather than after a rejected landing.
+- **Internal — A check runs the tests that list every table when a branch changes the schema.**
+  A branch that adds or changes a table now runs, in `php tools/gate.php check`, every test that
+  checks a rule against the whole schema, such as the names of tables and the list of what a new
+  database starts over, so a problem a landing would find shows in the check first.
+- **Performance — A Folder View opened while a library scan runs opens in about 300 ms.** Each
+  batch of files a scan saves used to make Tabularr count the whole view again, so on a library
+  of a million files a filtered Folder View, such as one that shows only series, took 1 to 2.5
+  seconds a page for as long as the scan ran. Tabularr now keeps the files and folders of each
+  Folder View opened during a scan and counts again only the files that changed since, so every
+  page after the first opens in about 300 ms and shows the same counts a full count does. The
+  first page of each view during a scan takes 1 to 5 seconds, because it reads the whole view
+  once.
+- **UI — The slim band covers the library band too, so the media table stays where it is.** With
+  Band Height set to Slim, the band above the media table was one 44 px line for a file or a
+  selection but went back to the 122 px library band whenever nothing was selected, so the table
+  jumped 78 px each time you clicked a row or went back to the library. The library band is now a
+  44 px line too, with the library's name, its titles, files, and size on disk, the titles added in
+  the last 30 days, and Explore Library, which still opens the drawer under it. The shelf of recent
+  posters shows only with Full.
+
+- **UI — Edges read more clearly in the dark theme.** A panel's edge is a little stronger, and
+  the edge of a field, a button, a chip, a pill, or a badge, a divider inside a menu or a combo
+  menu, and the rule under a table's head are a step stronger than a panel's, so each control
+  reads as one thing while cards and containers stay quiet. The light theme looks as it did.
+- **UI — The Recently Used section of the Run Task dialog stands apart in the dark theme.** Its
+  task rows take a faint teal ground and a faint teal edge, so the section reads as set apart
+  from the categories below it, and a row still lights up under the pointer.
 - **Internal — The development tools keep their temp files under the system temp directory.**
   The visual suite's browser profiles, table benchmark snapshots, the private preview's data root,
   the dev server's rendered files, a gate check's output, and Infection's working files no longer
@@ -42,6 +73,26 @@ All notable changes to this project are documented here. The format follows
   while its window was open opened a second window exactly over the first, on the home page. The
   window that is open now comes to the front, restored if it was minimized, and a window opens only
   when none is open, as on a Mac. Ctrl+N, the window's New Window command, opens a second window.
+- **UI — Tabularr says folder where it said directory.** The settings call their folders Backup
+  Folder, Temp Folder, Trash Folder, Transcode Folder, Log Folder, Database Folder, and Data
+  Folder, the Settings → Tasks page has a Working Folder section with a Custom Folder choice, the
+  folder buttons say "Choose a folder", and the messages, the Events page, the Storage section of
+  the Status page, the command-line tools, and the manual say folder too, as Windows, macOS, and
+  the library pages do. Every name a program reads stays as it was, such as `trash_dir`, the keys
+  of config.json, the environment variables, the API, and the addresses of the settings pages, so
+  no configuration, script, or saved link changes.
+- **Desktop — On Linux, opening Tabularr again while its window is open brings that window to the
+  front.** Opening Tabularr from the app menu or a dock while its window was open opened a second
+  window exactly over the first, on the home page. The window that is open now comes to the front,
+  restored if it was minimized, and a window opens only when none is open, as on a Mac. The tray
+  icon's New Window and Ctrl+N open a second window.
+- **Desktop — On Windows, the tray icon and the taskbar button's menu have New Window.** Every
+  launch of Tabularr on Windows opens a new window, from the Start menu, the desktop icon, or
+  Shift+click on the taskbar button, as Chrome, Edge, and File Explorer do, while a plain click on
+  the taskbar button switches to the open window. The tray icon's menu and the menu that a
+  right-click on the taskbar button opens now offer New Window as well, which the Linux and macOS
+  tray icons already did, and windows opened from the Start menu and from the desktop icon share
+  one taskbar button.
 - **Performance — The preset website draws its previews sooner.** A preview frame on
   presets.tabularr.com loaded the whole stylesheet of Tabularr, 357 KB, and each card was asked
   for again on every visit. A frame now loads only the rules a preview uses, about 130 KB, which
@@ -255,11 +306,12 @@ All notable changes to this project are documented here. The format follows
   24 hours, so a change to the file of trusted roots reached it only a day later. It now reads the
   file again every 60 seconds, as often as Tabularr writes it.
 - **Deploy — A Mercure hub whose root certificate was removed from Windows stops being trusted
-  within about two minutes.** The connection that sends live page updates to a hub at an https
+  within about a minute.** The connection that sends live page updates to a hub at an https
   address stays open and resumes its encrypted session, and neither is checked against the trusted
   roots again, so a hub whose root was removed stayed trusted for as long as Tabularr kept sending.
-  Tabularr now opens a new connection to the hub every minute, which checks the hub's certificate
-  in full.
+  Tabularr now opens a new connection to the hub as soon as it writes the change to its file of
+  trusted roots, which it does within a minute, and at least every minute, and the new connection
+  checks the hub's certificate in full.
 - **UI — A VobSub subtitle inside a video shows in the video player.** The player drew nothing for
   a VobSub track when it drew picture subtitles in the browser, because Tabularr sent every picture
   subtitle in the form that holds only PGS subtitles. Tabularr now sends a VobSub track in a

@@ -66,7 +66,7 @@
     min-height: var(--ctl-height-sm);
     padding: 0;
     background: var(--ttag-swatch-color, transparent);
-    border: 1px solid var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius-sm);
     cursor: pointer;
 }
@@ -94,7 +94,7 @@
     width: 12px;
     height: 12px;
     background: var(--ttag-swatch-color, transparent);
-    border: 1px solid var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--radius-sm);
 }
 

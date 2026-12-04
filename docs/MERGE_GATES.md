@@ -91,6 +91,13 @@ The command refuses these before it waits, because each is known at once.
   it again.
 - A merge that does not change `CHANGELOG.md`, unless `--no-verify` is passed.
 
+A landing also warns, and refuses nothing, when a branch already in the line raises the same schema
+version, `SCHEMA_VERSION` of `SchemaMigrator` (V) or of `RuntimeSchemaMigrator` (R), and names the
+files a merge with that branch would conflict in. Two branches that take the next number each
+conflict at the second one's turn, after its wait, so the warning comes when the branch is
+submitted, and a session's check says the same before its tests start. A branch ahead may still be
+rejected, so the branch keeps its place, and is renumbered once the other lands.
+
 A landing then works in this order.
 
 1. It waits for its turn, as "The queue" describes.
@@ -162,12 +169,18 @@ Git does not ignore counts too. It then runs these.
   quotes, such as `src/Web/Views`, at the second level of the tree or below, and walks folders itself or
   through a class of `tests/Support` it names, as `FormsWithSecretsPostTest` reads every view through
   `SecretFormScanner`. They run with the guards, so the limit below never leaves them out.
+- The test files that list every table of a database, when a changed file is under
+  `src/Core/Database/Schema` or `src/Core/Database/Migration`. Such a test queries `sqlite_master`
+  for every table rather than one by its name, and checks a rule against the whole schema, as
+  `SchemaNamingTest`, `NewDatabaseConfirmTest`, `SupportExportSanitizerTest`, and
+  `IdSequenceFloorTest` do, so a new table can fail it however few tests name what changed. About
+  20 files, which take about 35 seconds together, run with the guards for such a change.
 - The code style check, PHPStan, ESLint, and Stylelint on the changed files, and the Vitest files that
   reach a changed script, stylesheet, or JSON file. PHPStan also reads the files that name a
   connection type the change adds, as the paragraph about connection types below describes.
 - The long share path tests among those test files.
 
-With test files named, it runs those in place of the first four. When more than 200 test files name
+With test files named, it runs those in place of the first five. When more than 200 test files name
 what changed, the check says so and runs none of them, because the landing runs every one. It asks PHP
 CS Fixer about the changed files itself, so it leaves `CodeStyleTest` out, unless the change edits the
 fixer's configuration.

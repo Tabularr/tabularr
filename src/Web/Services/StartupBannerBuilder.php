@@ -75,7 +75,7 @@ final class StartupBannerBuilder
                 'Log Timezone'        => $this->logClock->now()->format('e (P)'),
                 'Data Root'           => $this->dataRoot(),
                 'Config File'         => $this->resolved($this->config->getConfigJsonPath()),
-                'Log Directory'       => $this->resolved($this->config->getLogDir()),
+                'Log Folder'       => $this->resolved($this->config->getLogDir()),
                 'Database'            => $this->resolved($this->mainDatabase->getDatabasePath()),
                 'Schema'              => $this->schema(),
                 'Background Services' => $backgroundServices,

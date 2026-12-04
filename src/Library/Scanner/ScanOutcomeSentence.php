@@ -510,7 +510,7 @@ final class ScanOutcomeSentence
         return sprintf(
             '%s could not be read (check ownership/permissions): %s. Nothing inside %s was indexed this run; rows'
             . ' already indexed there were kept, not deleted.',
-            CountFormatter::withNoun($count, 'directory', 'directories'),
+            CountFormatter::withNoun($count, 'folder', 'folders'),
             $list,
             $count === 1 ? 'it' : 'them',
         );
@@ -589,7 +589,7 @@ final class ScanOutcomeSentence
         return sprintf(
             '%s could not be read because %s path is %s bytes or longer, the most Linux opens: %s. Shorten the folder names.'
             . ' Nothing inside %s was indexed this run; rows already indexed there were kept, not deleted.',
-            CountFormatter::withNoun($count, 'directory', 'directories'),
+            CountFormatter::withNoun($count, 'folder', 'folders'),
             $count === 1 ? 'its' : 'their',
             CountFormatter::format(FileChangeClassifier::LINUX_PATH_MAX),
             ListWords::firstAndMore($directories),
@@ -615,7 +615,7 @@ final class ScanOutcomeSentence
         return sprintf(
             '%s could not be read: %s. %s Nothing inside %s was indexed this run; rows already indexed'
             . ' there were kept, not deleted.',
-            CountFormatter::withNoun($count, 'directory', 'directories'),
+            CountFormatter::withNoun($count, 'folder', 'folders'),
             ListWords::firstAndMore($directories),
             PathReachability::privacyAdvice($directories[0], $count),
             $count === 1 ? 'it' : 'them',

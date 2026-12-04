@@ -233,7 +233,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         self::assertStringContainsString('ownership/permissions', $sentence);
         self::assertStringContainsString('/media/Series/Locked', $sentence);
         // One directory could not be read for permissions, not two.
-        self::assertStringContainsString('1 directory could not be read', $sentence);
+        self::assertStringContainsString('1 folder could not be read', $sentence);
     }
 
     /**
@@ -249,7 +249,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $sentence = (string) ScanOutcomeSentence::forStats($stats);
 
         self::assertStringContainsString(
-            '1 directory could not be read: /Volumes/Media. macOS has not allowed Tabularr to read it.',
+            '1 folder could not be read: /Volumes/Media. macOS has not allowed Tabularr to read it.',
             $sentence,
         );
         self::assertStringContainsString('Network Volumes for a share', $sentence);
@@ -267,7 +267,7 @@ final class ScanOutcomeSentenceTest extends TestCase
 
         $sentence = (string) ScanOutcomeSentence::forStats($stats);
 
-        self::assertStringContainsString('1 directory could not be read because its path is 4,096 bytes or longer, the most Linux opens: ' . $deep . '. Shorten the folder names.', $sentence);
+        self::assertStringContainsString('1 folder could not be read because its path is 4,096 bytes or longer, the most Linux opens: ' . $deep . '. Shorten the folder names.', $sentence);
         self::assertStringContainsString('could not be read (check ownership/permissions): /media/Series/Locked.', $sentence);
         self::assertStringNotContainsString('permissions): ' . $deep, $sentence);
     }
@@ -807,7 +807,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $sentence = (string) ScanOutcomeSentence::forStats($stats);
 
         $this->assertStringStartsWith('Completed, but', $sentence);
-        $this->assertStringContainsString('1 directory could not be read', $sentence);
+        $this->assertStringContainsString('1 folder could not be read', $sentence);
         $this->assertStringContainsString('(check ownership/permissions)', $sentence);
         $this->assertStringContainsString('/mnt/tank/media', $sentence);
     }
@@ -834,7 +834,7 @@ final class ScanOutcomeSentenceTest extends TestCase
 
         $sentence = (string) ScanOutcomeSentence::forStats($stats);
 
-        $this->assertStringContainsString('2 directories could not be read', $sentence);
+        $this->assertStringContainsString('2 folders could not be read', $sentence);
         $this->assertStringContainsString('/mnt/tank/movies', $sentence);
         $this->assertStringContainsString('/mnt/tank/tv', $sentence);
     }
@@ -851,7 +851,7 @@ final class ScanOutcomeSentenceTest extends TestCase
 
         $sentence = (string) ScanOutcomeSentence::forStats($stats);
 
-        $this->assertStringContainsString('14 directories could not be read', $sentence);
+        $this->assertStringContainsString('14 folders could not be read', $sentence);
         $this->assertStringContainsString('/mnt/tank/media/show-1, /mnt/tank/media/show-2, /mnt/tank/media/show-3, and 11 more.', $sentence);
         $this->assertStringNotContainsString('/mnt/tank/media/show-4', $sentence);
     }

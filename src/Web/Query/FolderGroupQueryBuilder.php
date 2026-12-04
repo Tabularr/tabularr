@@ -43,6 +43,10 @@ final class FolderGroupQueryBuilder
     private const string GROUP_DIRECTORY_EXPRESSION
         = "COALESCE(substr(file_path, 1, length(file_path) - length(filename) - 1), '')";
 
+    /** {@see GROUP_DIRECTORY_EXPRESSION} read from the row of `mf`, byte for byte, through no index. */
+    private const string GROUP_DIRECTORY_EXPRESSION_OF_MF
+        = "COALESCE(substr(mf.file_path, 1, length(mf.file_path) - length(mf.filename) - 1), '')";
+
     /**
      * The number of folders in a group, which differ only in capital letters.
      *
@@ -539,6 +543,60 @@ final class FolderGroupQueryBuilder
      */
     public function buildGroupCountQuery(MediaQueryState $state, array $visibleColumnKeys = [], ?int $expectedFiles = null): BuiltQuery
     {
+        ['from' => $from, 'where' => $scoped, 'indexedBy' => $indexedBy] = $this->countSource($state, $visibleColumnKeys, $expectedFiles);
+        $dirExprForIndex = self::GROUP_DIRECTORY_EXPRESSION;
+
+        // COALESCE on SUM: an empty result set yields SUM(cnt) = NULL, not 0.
+        return new BuiltQuery(
+            "SELECT /* plan-audit-allow */ COALESCE(SUM(cnt), 0) AS total_files,
+                       COALESCE(SUM(spellings), 0) AS total_dirs
+                FROM (SELECT COUNT(1) AS cnt, " . self::spellingCount($indexedBy) . "
+                      FROM {$from}"
+            . $scoped->sql
+            . " GROUP BY {$dirExprForIndex} COLLATE NOCASE)",
+            $scoped->bindings,
+        );
+    }
+
+    /**
+     * Every file {@see buildGroupCountQuery()} counts, one row each with its id as `file_id` and its
+     * folder, spelled byte for byte, as `directory`, read with the count's own joins, filter, and
+     * plan, so the files and folders of the rows are the count's. A count kept across a scan's
+     * writes is built from it, see {@see KeptFolderViews}.
+     *
+     * With `$changedOnly` the rows are those of the files whose ids {@see KeptFolderViews} put in
+     * the TEMP table it names, and the planner seeks each one by its id, so the query reads only
+     * the files that changed. Each rule then tests the row of each file, as a folder slice's rules
+     * do, rather than listing every item it matches: a title's kind listed 734,000 items of a
+     * series in about 220 ms for each page during a scan.
+     *
+     * @param string[] $visibleColumnKeys
+     */
+    public function buildMembershipQuery(MediaQueryState $state, array $visibleColumnKeys = [], ?int $expectedFiles = null, bool $changedOnly = false): BuiltQuery
+    {
+        ['from' => $from, 'where' => $scoped, 'indexedBy' => $indexedBy] = $this->countSource($state, $visibleColumnKeys, $expectedFiles, $changedOnly);
+        if ($changedOnly) {
+            $from = $indexedBy === '' ? $from : str_replace('media_files mf' . $indexedBy, 'media_files mf', $from);
+            $scoped = new SqlFragment($scoped->sql . ' AND mf.id IN (SELECT id FROM temp.' . KeptFolderViews::CHANGED_TABLE . ')', $scoped->bindings);
+        }
+
+        return new BuiltQuery(
+            sprintf('SELECT /* plan-audit-allow */ mf.id AS file_id, %s AS directory FROM %s', self::GROUP_DIRECTORY_EXPRESSION_OF_MF, $from)
+            . $scoped->sql,
+            $scoped->bindings,
+        );
+    }
+
+    /**
+     * The FROM, the joins, and the WHERE of the group count and of the files it counts, with the
+     * index the count reads. `$knownFiles` builds the rules for a few files named by id, see
+     * {@see MediaTableWhereBuilder::buildWhere()}.
+     *
+     * @param string[] $visibleColumnKeys
+     * @return array{from: string, where: SqlFragment, indexedBy: string}
+     */
+    private function countSource(MediaQueryState $state, array $visibleColumnKeys, ?int $expectedFiles, bool $knownFiles = false): array
+    {
         $alloc = new SqlPlaceholderAllocator();
         $filter = $this->inlineGeneralCountFilter($state, $alloc);
         $scope = $state;
@@ -560,7 +618,7 @@ final class FolderGroupQueryBuilder
         // Second, `$forCount = true` makes a filter over two or more libraries seek the
         // library-scoped index rather than scanning the global sorted one. The structure
         // query keeps its single-library rule.
-        $where = $this->whereBuilder->buildWhere($scope, $dependencies, $alloc, everyFile: true);
+        $where = $this->whereBuilder->buildWhere($scope, $dependencies, $alloc, everyFile: true, knownFiles: $knownFiles);
         if ($filter !== null) {
             $where = new SqlFragment($where->sql . ' AND ' . $filter->sql, array_merge($where->bindings, $filter->bindings));
         }
@@ -589,19 +647,9 @@ final class FolderGroupQueryBuilder
             $scoped = new SqlFragment($scoped->sql . ' AND ' . $extension->sql, array_merge($scoped->bindings, $extension->bindings));
             $indexedBy = ' INDEXED BY ' . self::EXTENSION_INDEX;
         }
-        $dirExprForIndex = self::GROUP_DIRECTORY_EXPRESSION;
 
-        // COALESCE on SUM: an empty result set yields SUM(cnt) = NULL, not 0.
-        return new BuiltQuery(
-            "SELECT /* plan-audit-allow */ COALESCE(SUM(cnt), 0) AS total_files,
-                       COALESCE(SUM(spellings), 0) AS total_dirs
-                FROM (SELECT COUNT(1) AS cnt, " . self::spellingCount($indexedBy) . "
-                      FROM media_files mf{$indexedBy}
-                      {$joinSql}"
-            . $scoped->sql
-            . " GROUP BY {$dirExprForIndex} COLLATE NOCASE)",
-            $scoped->bindings,
-        );
+        return ['from' => "media_files mf{$indexedBy}
+                      {$joinSql}", 'where' => $scoped, 'indexedBy' => $indexedBy];
     }
 
     /**

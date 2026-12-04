@@ -103,6 +103,9 @@ final class GateCommands
         GateLanding::merge($repository, $head, $request['tip'], 'trial', !$request['no_verify']);
 
         $folder = $repository->state('queue');
+        foreach (GateQueue::schemaClaims($repository->common, $request['branch'], $request['tip'], $head, GateQueue::live($folder)) as $line) {
+            echo $line, "\n";
+        }
         $ticket = GateQueue::join($folder, ['branch' => $request['branch'], 'tip' => $request['tip'], 'request' => $request, 'into' => $repository->target], $lane);
         try {
             $ahead = [];

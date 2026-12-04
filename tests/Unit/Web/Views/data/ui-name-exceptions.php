@@ -161,8 +161,8 @@ return [
     ],
     [
         'name' => 'Trash',
-        'sentence' => 'Temp, Trash, or Transcode Directory',
-        'why' => 'The words shorten the three settings Temp Directory, Trash Directory, and Transcode Directory, so Trash alone names no control.',
+        'sentence' => 'Temp, Trash, or Transcode Folder',
+        'why' => 'The words shorten the three settings Temp Folder, Trash Folder, and Transcode Folder, so Trash alone names no control.',
     ],
     [
         'name' => 'Folder',

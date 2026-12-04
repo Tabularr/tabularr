@@ -59,7 +59,7 @@ For an MKV it needs mkvmerge to read the tracks, mkvextract to extract them, and
 
 ### Replace Existing Output Files
 
-The option is off by default. When it is off, an existing file keeps its name, and the track that would take that name is not extracted. A video whose tracks all have their files is skipped with "Already extracted". When it is on, the existing file moves to the trash and the extracted file takes its name. Outside every library and work folder, the trash is the trash directory set in {page:Settings.Trash}, or a hidden `.trash` folder in the folder that held the file. A video whose replaced file could not go to the trash fails before anything is extracted.
+The option is off by default. When it is off, an existing file keeps its name, and the track that would take that name is not extracted. A video whose tracks all have their files is skipped with "Already extracted". When it is on, the existing file moves to the trash and the extracted file takes its name. Outside every library and work folder, the trash is the trash folder set in {page:Settings.Trash}, or a hidden `.trash` folder in the folder that held the file. A video whose replaced file could not go to the trash fails before anything is extracted.
 
 ## What it skips
 

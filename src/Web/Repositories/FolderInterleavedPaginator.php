@@ -26,6 +26,7 @@ use App\Web\Query\FolderCountLock;
 use App\Web\Query\FolderGroupQueryBuilder;
 use App\Web\Query\FolderSetMaterializer;
 use App\Web\Query\FolderStructureKeeper;
+use App\Web\Query\KeptFolderViews;
 use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Query\TransientCountMemo;
 
@@ -60,6 +61,7 @@ class FolderInterleavedPaginator
         private readonly FolderSetMaterializer $folderSets,
         private readonly FolderStructureKeeper $structures,
         private readonly FolderCountLock $folderCountLock,
+        private readonly KeptFolderViews $keptFolderViews,
     ) {
         $this->db = $mainDatabase->getDb();
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
@@ -128,8 +130,11 @@ class FolderInterleavedPaginator
         $pos = 0;   // interleaved position of the current group's first header
         /** @var list<array{pos: int, label: string, count: int, spellings: int}> $groups The groups the window reaches. */
         $groups = [];
-        // A filtered view keeps its structure, so a later block reads its folders from it.
-        $kept = $this->structures->window(
+        // A view kept across writes reads its folders from the folders it keeps, which the count
+        // above read, and any other filtered view keeps its structure, so a later
+        // block reads its folders from it.
+        $keptWindow = $state->naturalSort || !$counted ? null : $this->keptFolderViews->window($state->cacheKey(), $totalFiles, $offset, $end);
+        $kept = $keptWindow !== null ? Result::successWithArray($keptWindow) : $this->structures->window(
             $state,
             fn(?string $after): \App\Core\Database\BuiltQuery => $this->folderGroupQueryBuilder->buildGroupStructureQuery($state, $visibleColumnKeys, $knownFiles, $after),
             $offset,
@@ -234,15 +239,16 @@ class FolderInterleavedPaginator
     /**
      * The files and folders of a view with no folder sort, read from the count kept of it when
      * that is current, and otherwise counted and kept for every worker, as a page that counts the
-     * view keeps it. {@see DefaultFolderViewCount} runs it as a task run ends.
+     * view keeps it. {@see DefaultFolderViewCount} runs it as a task run ends, with `$keep` true,
+     * so the view is also kept across the next run's writes, see {@see KeptFolderViews}.
      *
      * @return Result<array{files: int, folders: int, ms: float, counted: bool}>
      */
-    public function countView(MediaQueryState $state): Result
+    public function countView(MediaQueryState $state, bool $keep = false): Result
     {
         $this->resolvePathScopeShape($state);
 
-        return $this->groupTotals($state, []);
+        return $this->groupTotals($state, [], true, $keep);
     }
 
     /**
@@ -287,10 +293,14 @@ class FolderInterleavedPaginator
      * With `$countIfMissing` false a view no one kept a count of is not counted, and its totals
      * are zero with `counted` false, see {@see MediaQueryState::$countsAfterPage}.
      *
+     * Before any of those, a view of every file a filter keeps, with no search, folder, or path,
+     * reads the files and folders {@see KeptFolderViews} keeps of it across a scan's writes, which
+     * count only the files that changed since. `$keep` builds the kept view when there is none.
+     *
      * @param string[] $visibleColumnKeys
      * @return Result<array{files: int, folders: int, ms: float, counted: bool}>
      */
-    private function groupTotals(MediaQueryState $state, array $visibleColumnKeys, bool $countIfMissing = true): Result
+    private function groupTotals(MediaQueryState $state, array $visibleColumnKeys, bool $countIfMissing = true, bool $keep = false): Result
     {
         $countT0 = $this->monotonicClock->now();
         // A filter's dates that name a time from now are part of the key, see MediaQueryState::keptKey().
@@ -298,6 +308,12 @@ class FolderInterleavedPaginator
         // change counts is stored in its row under the view's own key, one row for each view.
         $cacheKey = $state->keptKey(time());
         $rowKey = $state->cacheKey();
+        if ($cacheKey === $rowKey && self::keepsAcrossWrites($state)) {
+            $kept = $this->keptTotals($state, $rowKey, $keep);
+            if ($kept !== null) {
+                return $this->totalsRead($kept, $countT0, 'Group count read from the kept view in %.2fms (files=%s dirs=%s).');
+            }
+        }
         $persistable = $state->isPersistable();
         $marks = null;
         $stamp = null;
@@ -364,6 +380,35 @@ class FolderInterleavedPaginator
 
             return $this->countLive($cacheKey, $rowKey, $persistable, $stamp, $marks, $countQuery, $countT0);
         });
+    }
+
+    /**
+     * Whether {@see KeptFolderViews} may keep the view: a Folder view of every file its filter
+     * keeps, in the libraries it names, with no search, folder, path, task results, Also Show mode,
+     * or list of removed files, each of which makes a view of its own that a person opens once.
+     */
+    private static function keepsAcrossWrites(MediaQueryState $state): bool
+    {
+        return $state->view === 'folder' && $state->folderSort === '' && $state->q === '' && $state->path === ''
+            && !$state->directChildrenOnly && $state->titleExtentPath === null && $state->taskResultJobId === null
+            && $state->filterMembership === null && $state->materializedFilterSets === [] && !$state->listsRemovedFiles();
+    }
+
+    /**
+     * The totals {@see KeptFolderViews} keeps of the view, read while this worker holds the view's
+     * count lock, or null when it keeps none.
+     *
+     * @return array{total_files: int, total_dirs: int}|null
+     */
+    private function keptTotals(MediaQueryState $state, string $rowKey, bool $keep): ?array
+    {
+        $kept = $this->folderCountLock->run($rowKey, fn(): ?array => $this->keptFolderViews->totals(
+            $rowKey,
+            fn(bool $changedOnly): BuiltQuery => $this->folderGroupQueryBuilder->buildMembershipQuery($state, [], null, $changedOnly),
+            $keep,
+        ));
+
+        return is_array($kept) ? ['total_files' => RowCast::int($kept['total_files'] ?? null), 'total_dirs' => RowCast::int($kept['total_dirs'] ?? null)] : null;
     }
 
     /**
@@ -703,7 +748,7 @@ class FolderInterleavedPaginator
         $hasDescendants = RowCast::int($row['has_descendants'] ?? 0) === 1;
         if ($isFile && $hasDescendants) {
             $this->logger->debug(sprintf(
-                'Path scope shape in %.2fms (unresolved: the path is both a live file and a directory prefix, '
+                'Path scope shape in %.2fms (unresolved: the path is both a live file and a folder prefix, '
                 . 'so an equality band would lose its subtree and the queries scan).',
                 ($this->monotonicClock->now() - $shapeT0) * 1000,
             ), LogCategory::forClass(self::class));

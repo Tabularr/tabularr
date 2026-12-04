@@ -431,7 +431,7 @@ class TrashRetentionSweeper
         if ($root === null) {
             return;
         }
-        $this->logger->warning('Trash directory stopped answering during the sweep (' . $root . '). Its copies are left '
+        $this->logger->warning('Trash folder stopped answering during the sweep (' . $root . '). Its copies are left '
             . 'for the next pass.', LogCategory::forClass(self::class));
         $roots[PathNormalizer::onDiskKey($root)] = null;
     }
@@ -462,7 +462,7 @@ class TrashRetentionSweeper
         }
         $answer = $this->locations->answerOf($root);
         if ($answer === PathAnswer::Silent) {
-            $this->logger->warning('Trash directory does not answer (' . $root . '). Its copies are left for the next pass.', LogCategory::forClass(self::class));
+            $this->logger->warning('Trash folder does not answer (' . $root . '). Its copies are left for the next pass.', LogCategory::forClass(self::class));
             return $roots[$key] = null;
         }
         if ($answer === PathAnswer::Unchecked) {
@@ -471,7 +471,7 @@ class TrashRetentionSweeper
         }
         $resolved = PathNormalizer::landingPath($root);
         if ($resolved === false || !is_dir(WindowsLongPath::forPhp($resolved))) {
-            $this->logger->warning('Trash directory is not reachable (' . $root . '). The sweep is skipped, so nothing is '
+            $this->logger->warning('Trash folder is not reachable (' . $root . '). The sweep is skipped, so nothing is '
                 . 'recorded as removed on the strength of an unmounted disk.', LogCategory::forClass(self::class));
             return $roots[$key] = null;
         }

@@ -77,7 +77,7 @@ $showAdvancedSettings = (bool) ($showAdvancedSettings ?? false);
 $shellSections = [
     'run-options'     => ['title' => 'Default Run Options', 'icon' => Icon::RunTask, 'description' => 'Defaults for tasks that do not set their own value.'],
     'file-use-checks' => ['title' => 'File Use Checks', 'icon' => 'fa-file-shield', 'description' => 'The checks that run while ' . OptionName::html('Skip Files in Use') . ' is on.', 'help' => HelpSubject::FileUseChecks->topic()],
-    'working-directory' => ['title' => 'Working Directory', 'icon' => Icon::FolderOpen, 'description' => 'Where a task writes its output before the file is replaced.'],
+    'working-directory' => ['title' => 'Working Folder', 'icon' => Icon::FolderOpen, 'description' => 'Where a task writes its output before the file is replaced.'],
     'health-alerts'   => ['title' => 'Health Alerts', 'icon' => Icon::StatusWarning, 'description' => 'Which warnings appear in the top bar and on ' . OptionName::html(SettingsPath::Status->value) . '.'],
     'scheduler'       => ['title' => 'Scheduler', 'icon' => Icon::Performance, 'description' => 'Limits and startup behavior for the built-in schedules and your own.'],
     'workers'         => ['title' => 'Workers', 'icon' => 'fa-gears', 'description' => 'How much runs at once.', 'tag' => 'Advanced', 'advanced' => true],
