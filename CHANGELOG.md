@@ -22,6 +22,14 @@ All notable changes to this project are documented here. The format follows
   Tabularr starts does, so the first page after it does not count them either. The "Slow request
   detail" line in the log now says how long a request waited for a busy worker before Tabularr
   started on it, and a page that a person waited for that long counts as slow.
+- **Performance — The Preview of the styles Recently Added and Missing IDs opens in a fraction of
+  the time.** A style's Preview tab in the preset browser counts the files the style marks. For
+  these two styles it read every file of the library and tested each one against every condition,
+  which took about 2 s on a library of a million files. It now reads the rows each condition names
+  from that condition's own table, such as the Plex episodes added this week or the series with no
+  TVDB ID, and counts the files those rows belong to, with the same count as before. The update
+  adds an index on the date each media server and Sonarr, Radarr, or Lidarr added a title, a season,
+  an episode, or a file, which takes a few seconds on a large library.
 
 ### Fixed
 
