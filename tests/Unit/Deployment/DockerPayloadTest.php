@@ -499,6 +499,37 @@ final class DockerPayloadTest extends TestCase
     }
 
     /**
+     * The artifact-hygiene row of `deploy/linux/verify-install.sh` passes a built image only
+     * when its `/app/deploy` holds exactly what this test's SHIPS list names. The harness keeps
+     * its own copy of the list in a `grep -Ev` pattern, and on 2026-12-03 that copy left out
+     * `notify-status.php`, so T2 failed every image the Dockerfile built correctly.
+     */
+    public function testTheHarnessExpectsExactlyTheDeployEntriesTheImageShips(): void
+    {
+        $harness = (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/linux/verify-install.sh');
+        $matched = preg_match('~ls -A /app/deploy\'[^\n]*\n\s*\| grep -Ev \'\^\(([^)]*)\)\$\'~', $harness, $match);
+        self::assertSame(
+            1,
+            $matched,
+            'verify-install.sh T2 no longer filters `ls -A /app/deploy` through one grep -Ev pattern, '
+            . 'so this test cannot read which deploy/ entries the harness expects in the image.',
+        );
+
+        $expected = array_map(static fn (string $name): string => str_replace('\\.', '.', $name), explode('|', $match[1]));
+        sort($expected);
+        $ships = self::SHIPS;
+        sort($ships);
+
+        self::assertSame(
+            $ships,
+            $expected,
+            'verify-install.sh T2 expects a different set of deploy/ entries in the image from the '
+            . 'set the Dockerfile keeps, so the row fails a correct image or passes a wrong one. '
+            . 'Make the grep -Ev pattern in T2 name exactly this test\'s SHIPS list.',
+        );
+    }
+
+    /**
  * The active directives of `.dockerignore`, with comments and blank lines removed.
  *
  * A substring search over the raw file passed with a directive deleted, because the
