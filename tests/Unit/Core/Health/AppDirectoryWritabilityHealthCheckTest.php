@@ -89,7 +89,7 @@ final class AppDirectoryWritabilityHealthCheckTest extends TestCase
         // Warning, never error: the library, the scan and everything else keep working, and
         // the row names the one feature that does not.
         self::assertSame(HealthSeverity::Warning, $issues[0]->severity);
-        self::assertSame('The transcode directory cannot be written', $issues[0]->title);
+        self::assertSame('The transcode folder cannot be written', $issues[0]->title);
         self::assertStringContainsString('C:/data/transcode', $issues[0]->message);
         self::assertStringContainsString('Permission denied', $issues[0]->message);
         self::assertStringContainsString('Playback that needs converting', $issues[0]->message);
@@ -111,11 +111,11 @@ final class AppDirectoryWritabilityHealthCheckTest extends TestCase
         }
 
         self::assertCount(1, $issues);
-        self::assertSame('Tabularr cannot delete files in the transcode directory', $issues[0]->title);
+        self::assertSame('Tabularr cannot delete files in the transcode folder', $issues[0]->title);
         self::assertStringStartsWith(
             'Tabularr can add files to C:/data/transcode but not delete them. The segments of playback that has'
             . ' ended are never removed, so the folder keeps growing until the disk is full. Give the account'
-            . ' Tabularr runs as permission to delete files there, or point the setting at a directory',
+            . ' Tabularr runs as permission to delete files there, or point the setting at a folder',
             $issues[0]->message,
         );
         self::assertStringNotContainsString('tried to write a test file', $issues[0]->message);
