@@ -40,9 +40,10 @@ final class V289ProviderCastPerConnectionTest extends LibraryMutationDatabaseTes
             array_column($this->rows("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'media_title_people' ORDER BY name"), 'name'),
             'The unique index over every provider together is gone.',
         );
-        self::assertTrue($this->db->exec($this->credit(11)), "TheTVDB credits the person TMDB credits.");
-        self::assertFalse(@$this->db->exec($this->credit(11)), 'A second credit of one connection is refused.');
-        self::assertFalse(@$this->db->exec($this->credit(0)), 'An NFO credit of a person Plex credits in the role is refused, as before.');
+        $first = $this->db->exec($this->credit(11));
+        $second = @$this->db->exec($this->credit(11));
+        $nfo = @$this->db->exec($this->credit(0));
+        self::assertSame([true, false, false], [$first, $second, $nfo], 'TheTVDB credits the person TMDB credits, once, and an NFO credit of a person Plex credits in the role is refused, as before.');
 
         $again = $step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger);
         self::assertTrue($again->isSuccess(), $again->getMessage());
