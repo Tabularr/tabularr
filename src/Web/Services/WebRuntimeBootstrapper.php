@@ -416,10 +416,10 @@ class WebRuntimeBootstrapper
 
         // Whether the sidebar's version link wears a dot saying a newer release exists.
         //
-        // This is the app's one unsolicited mention of an update, and it is a single dot
-        // on a single link. There is no modal, no banner and nothing to dismiss, so the
-        // notification sits where someone wondering what version they run already looks and
-        // says nothing until they click it.
+        // The dot sits where someone wondering what version they run already looks. It is
+        // not the only mention of an update, because a dot tells nobody what it means, so
+        // the top bar's health badge also carries a dismissable reminder, which
+        // UpdateAvailableHealthCheck gives from the same status.
         //
         // It reads persisted state only. {@see \App\Updates\UpdateService::status()} never
         // touches the network, so putting it in the layout costs one indexed row read and

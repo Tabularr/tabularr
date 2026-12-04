@@ -106,7 +106,7 @@ require __DIR__ . '/_jump-list-search.php';
                    href="<?= ViewEscape::escape($tagHref($tag)) ?>"
                    data-action="path-nav-tag-go"
                    data-tag-key="<?= ViewEscape::escape($tag->tagKey) ?>"
-                   title="<?= ViewEscape::escape($countTitle) ?>">
+                   data-tooltip="<?= ViewEscape::escape($countTitle) ?>">
                     <?= TitleTagChip::render($tag) ?>
                     <span class="path-nav-tag-count<?= $count === 0 ? ' is-empty' : '' ?>"><?= ViewEscape::escape(CountFormatter::format($count)) ?></span>
                 </a>
@@ -115,7 +115,7 @@ require __DIR__ . '/_jump-list-search.php';
                         data-action="path-nav-toggle-tag-pin"
                         data-tag-key="<?= ViewEscape::escape($tag->tagKey) ?>"
                         aria-pressed="<?= $isPinned ? 'true' : 'false' ?>"
-                        title="<?= $isPinned ? 'Unpin' : 'Pin' ?> <?= ViewEscape::escape($tag->label) ?>"
+                        data-tooltip="<?= $isPinned ? 'Unpin' : 'Pin' ?> <?= ViewEscape::escape($tag->label) ?>"
                         aria-label="<?= $isPinned ? 'Unpin' : 'Pin' ?> <?= ViewEscape::escape($tag->label) ?>">
                     <i class="<?= Icon::Pin->classes() ?>" aria-hidden="true"></i>
                 </button>

@@ -91,7 +91,7 @@ $percent = $job !== null ? max(0, min(100, $job->percent)) : 0;
                 <?= ModalChrome::title($taskLabel, id: 'task-monitor-title-text') ?>
                 <span class="task-monitor-job-id">Task #<?= $jobId ?></span>
                 <button class="btn btn--ghost btn--icon btn--xs btn--quiet task-monitor-job-id-copy" type="button"
-                        title="Copy task ID" aria-label="Copy task ID"
+                        data-tooltip="Copy task ID" aria-label="Copy task ID"
                         data-action="clipboard.copy" data-copy-text="<?= $jobId ?>">
                     <?= Icon::CopyAction->html() ?>
                 </button>
@@ -99,7 +99,7 @@ $percent = $job !== null ? max(0, min(100, $job->percent)) : 0;
                     <?= ScriptTaskBadge::html() ?>
                 <?php endif; ?>
                 <?php if ((bool) ($dryRun ?? false)): ?>
-                    <?= Badge::html('Dry run', BadgeTone::Info, icon: Icon::RunDry, attributes: ['title' => 'This run reports what it would do and changes no file.']) ?>
+                    <?= Badge::html('Dry run', BadgeTone::Info, icon: Icon::RunDry, attributes: ['data-tooltip' => 'This run reports what it would do and changes no file.']) ?>
                 <?php endif; ?>
             </div>
             <div class="modal-header__actions">
@@ -108,7 +108,7 @@ $percent = $job !== null ? max(0, min(100, $job->percent)) : 0;
                         id="tm-side-toggle"
                         aria-controls="tm-side"
                         aria-pressed="true"
-                        title="Hide the run info"
+                        data-tooltip="Hide the run info"
                         data-action="task-monitor.toggle-side">
                     <i class="<?= Icon::SidePanel->classes() ?>" aria-hidden="true"></i> Run Info
                 </button>

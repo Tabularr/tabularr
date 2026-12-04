@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Config\SettingsRegistry;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The filter options partial emits each switch's key, its home, its state and the footer link. */
 final class FilterOptionsMenuViewTest extends TestCase
@@ -85,7 +85,7 @@ final class FilterOptionsMenuViewTest extends TestCase
     {
         $defaults = array_fill_keys(array_column(self::SWITCHES, 0), true);
 
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
             ->render('partials/media-table/filter-options-menu.php', array_replace($defaults, $overrides));
     }
 }

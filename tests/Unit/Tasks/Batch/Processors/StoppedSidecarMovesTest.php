@@ -16,7 +16,9 @@ use App\Library\Rename\OwedSidecarMoves;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarMove;
 use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
+use App\Tasks\Batch\Processors\StoppedMoveUpdates;
 use App\Tasks\Batch\Processors\StoppedSidecarMoves;
+use App\Tasks\Batch\Results\MediaMutationFact;
 use App\Tasks\Execution\History\JobListedFileRepository;
 use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Rename\RenameMoveList;
@@ -79,7 +81,7 @@ final class StoppedSidecarMovesTest extends TestCase
         // This process wrote it and runs, as a run between its video and its sidecars does.
         $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt'], ProcessIdentity::current());
 
-        $moved = (new StoppedSidecarMoves($this->owed, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $this->results, self::createStub(StoppedMoveLibraryRows::class), new ResultHandler($this->logger), $this->logger))->finish();
+        $moved = (new StoppedSidecarMoves($this->owed, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $this->results, self::createStub(StoppedMoveLibraryRows::class), new ResultHandler($this->logger), $this->logger, self::createStub(StoppedMoveUpdates::class)))->finish();
 
         self::assertSame(0, $moved);
         self::assertSame(['Show - S01E01 New.mkv', 'Show - S01E01 Old.en.srt'], $this->names());
@@ -340,15 +342,119 @@ final class StoppedSidecarMovesTest extends TestCase
         $new = $this->folder . '/Show - S01E01 New';
         $followed = [];
         $rows = $this->createStub(StoppedMoveLibraryRows::class);
-        $rows->method('follow')->willReturnCallback(static function (string $from, string $to) use (&$followed): bool {
+        $rows->method('follow')->willReturnCallback(static function (string $from, string $to) use (&$followed): ?MediaMutationFact {
             $followed[] = [$from, $to];
 
-            return true;
+            return null;
         });
 
         $this->recovery(libraryRows: $rows)->finish();
 
         self::assertSame([[$old . '.mkv', $new . '.mkv'], [$old . '.nfo', $new . '.nfo'], [$old . '.en.srt', $new . '.en.srt']], $followed);
+    }
+
+    /**
+     * The recovery tells the media servers of the video and of every sidecar and folder that
+     * reached it, as a finished rename does, and an open Media Table gets the rows that followed,
+     * so neither shows the old names until its own scan.
+     */
+    public function testTheRecoverySendsTheMediaServerRefreshAndTheRowUpdatesAFinishedRenameSends(): void
+    {
+        $this->files(['Show - S01E01 New.mkv', 'Show - S01E01 Old.en.srt']);
+        mkdir($this->folder . '/Show - S01E01 Old.trickplay');
+        file_put_contents($this->folder . '/Show - S01E01 Old.trickplay/0.jpg', 'tile');
+        $old = $this->folder . '/Show - S01E01 Old';
+        $new = $this->folder . '/Show - S01E01 New';
+        $written = $this->owed->write($old . '.mkv', $new . '.mkv', [
+            new SidecarMove($old . '.en.srt', $new . '.en.srt'),
+            new SidecarMove($old . '.trickplay', $new . '.trickplay', true),
+        ], new ProcessIdentity(self::GONE, ''), self::NOW);
+        self::assertTrue($written->isSuccess());
+        $rows = $this->createStub(StoppedMoveLibraryRows::class);
+        $ids = 0;
+        $rows->method('follow')->willReturnCallback(static function (string $from, string $to) use (&$ids): MediaMutationFact {
+            $ids++;
+
+            return MediaMutationFact::relocated($ids, 100 + $ids, $from, $to);
+        });
+        $sent = [];
+        $updates = $this->createMock(StoppedMoveUpdates::class);
+        $updates->expects(self::once())->method('send')->willReturnCallback(static function (array $changes, array $facts, bool $askMediaServers, int $jobId) use (&$sent): void {
+            $sent = [$changes, count($facts), $askMediaServers, $jobId];
+        });
+
+        $this->recovery(libraryRows: $rows, updates: $updates)->finish(askMediaServers: true, jobId: 42);
+
+        self::assertSame([
+            [
+                ['kind' => 'file', 'oldPath' => $old . '.mkv', 'newPath' => $new . '.mkv'],
+                ['kind' => 'file', 'oldPath' => $old . '.en.srt', 'newPath' => $new . '.en.srt'],
+                ['kind' => 'folder', 'oldPath' => $old . '.trickplay', 'newPath' => $new . '.trickplay'],
+            ],
+            3,
+            true,
+            42,
+        ], $sent, 'The video, the subtitle, and the picture in the folder each had their library row follow.');
+        self::assertFileExists($new . '.trickplay/0.jpg');
+    }
+
+    public function testARecoveryThatMovedNothingSendsNothing(): void
+    {
+        $this->files(['Show - S01E01 Old.mkv', 'Show - S01E01 Old.en.srt']);
+        $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt']);
+        $updates = $this->createMock(StoppedMoveUpdates::class);
+        $updates->expects(self::never())->method('send');
+
+        $this->recovery(updates: $updates)->finish(askMediaServers: true);
+    }
+
+    /**
+     * A run that finds a row another live run holds leaves every file the row names out of its own
+     * files, so of two runs that start at once after a stop, the one that did not take the row
+     * never takes the sidecars that run moves as files of its own under the old name. A row that
+     * waits leaves out the sidecars it still owes a move.
+     */
+    public function testTheFilesOfARowAnotherLiveRunHoldsAreLeftOutOfThisRun(): void
+    {
+        $this->files(['Show - S01E01 New.mkv', 'Show - S01E01 Old.en.srt', 'Show - S01E02 New.mkv', 'Show - S01E02 Old.nfo']);
+        $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt'], new ProcessIdentity(7, 'live'));
+        $this->writtenDown('Show - S01E02 Old', 'Show - S01E02 New', ['.nfo']);
+        $recovery = $this->recovery(FileTransferFactory::refusingToRenameFrom($this->folder . '/Show - S01E02 Old.nfo'));
+
+        self::assertSame(0, $recovery->finish());
+
+        $one = $this->folder . '/Show - S01E01 ';
+        self::assertSame([$one . 'Old.mkv', $one . 'New.mkv', $one . 'Old.en.srt', $one . 'New.en.srt', $this->folder . '/Show - S01E02 Old.nfo'], $recovery->leftOut());
+        self::assertSame(['Show - S01E01 New.mkv', 'Show - S01E01 Old.en.srt', 'Show - S01E02 New.mkv', 'Show - S01E02 Old.nfo'], $this->names());
+        self::assertSame(
+            ['Another run is moving the sidecars of ' . $one . 'New.mkv that a stopped run left at ' . $one . 'Old.mkv, so this run leaves the video and those sidecars out of its own files.'],
+            array_values(array_filter($this->logger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_starts_with($line, 'Another run'))),
+        );
+    }
+
+    /**
+     * A dry run while a row waits names the moves the row owes as moves the run would make first,
+     * and leaves those sidecars out of its own files, because the real run moves them beside their
+     * video before it lists its files. Nothing moves and the row stays as it was.
+     */
+    public function testADryRunNamesTheMovesARowOwesAndLeavesTheirFilesOut(): void
+    {
+        $this->files(['Show - S01E01 New.mkv', 'Show - S01E01 Old.en.srt', 'Show - S01E01 Old-thumb.jpg']);
+        $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt', '-thumb.jpg']);
+        $before = $this->owed->all()->getValue();
+
+        $recovery = $this->recovery();
+        $recovery->wouldFinish();
+
+        self::assertSame(['Show - S01E01 New.mkv', 'Show - S01E01 Old-thumb.jpg', 'Show - S01E01 Old.en.srt'], $this->names());
+        self::assertEquals($before, $this->owed->all()->getValue());
+        $old = $this->folder . '/Show - S01E01 Old';
+        self::assertSame([$old . '.en.srt', $old . '-thumb.jpg'], $recovery->leftOut());
+        $would = array_values(array_filter($this->logger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_starts_with($line, 'Would move')));
+        self::assertSame([
+            'Would move ' . $old . '.en.srt, which a stopped run left at the old name of its video, to ' . $this->folder . '/Show - S01E01 New.en.srt beside the video, before this run\'s own files.',
+            'Would move ' . $old . '-thumb.jpg, which a stopped run left at the old name of its video, to ' . $this->folder . '/Show - S01E01 New-thumb.jpg beside the video, before this run\'s own files.',
+        ], $would);
     }
 
     public function testNoLibraryRowFollowsAVideoThatNeverMoved(): void
@@ -364,7 +470,7 @@ final class StoppedSidecarMovesTest extends TestCase
     /** The time the tests start at, as a Unix time. */
     private const int NOW = 1_800_000_000;
 
-    private function recovery(?FileTransfer $transfer = null, ?StoppedMoveLibraryRows $libraryRows = null, int $now = self::NOW): StoppedSidecarMoves
+    private function recovery(?FileTransfer $transfer = null, ?StoppedMoveLibraryRows $libraryRows = null, int $now = self::NOW, ?StoppedMoveUpdates $updates = null): StoppedSidecarMoves
     {
         return new StoppedSidecarMoves(
             $this->owed,
@@ -374,6 +480,7 @@ final class StoppedSidecarMovesTest extends TestCase
             $libraryRows ?? self::createStub(StoppedMoveLibraryRows::class),
             new ResultHandler($this->logger),
             $this->logger,
+            $updates ?? self::createStub(StoppedMoveUpdates::class),
             static fn(ProcessIdentity $writer): ProcessPresence => $writer->pid === self::GONE ? ProcessPresence::Gone : ProcessPresence::Running,
             static fn(): int => $now,
         );

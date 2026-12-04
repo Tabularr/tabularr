@@ -83,9 +83,10 @@ function sayWaiting(part, unread) {
  * without a cover, because a table part holds only rows.
  *
  * @param {HTMLElement|null} target
+ * @param {string} [note] the words beside the spinner
  * @returns {() => void} what takes the cover away again
  */
-function coverWhileReading(target) {
+function coverWhileReading(target, note = "Reading the new order from Plex…") {
     if (!target) {
         return () => {};
     }
@@ -96,7 +97,7 @@ function coverWhileReading(target) {
         cover.className = "so-loading";
         cover.setAttribute("role", "status");
         cover.innerHTML = "<span class=\"so-loading__note\">" + spinnerHtml() + "<span></span></span>";
-        /** @type {HTMLElement} */ (cover.querySelector(".so-loading__note > span:last-child")).textContent = "Reading the new order from Plex…";
+        /** @type {HTMLElement} */ (cover.querySelector(".so-loading__note > span:last-child")).textContent = note;
         target.append(cover);
     }
     return () => {
@@ -645,13 +646,37 @@ async function readAgain() {
     }
 }
 
-/** Read Again from Plex for one series. @param {HTMLElement} button */
+/**
+ * Read Again from Plex for one series. The button turns its arrows and stops taking presses, the
+ * words beside it say that the series is being read, and what is shown stays in sight under a
+ * cover until the answer takes its place, so a press that takes a few seconds shows that it was
+ * taken.
+ *
+ * @param {HTMLElement} button
+ */
 async function readOneAgain(button) {
     const root = dialog();
     const part = button.closest("[data-set-order-series]");
-    if (root && part instanceof HTMLElement && await forgetKept(root, [part])) {
-        void readOne(root, part, String(part.dataset.setOrderWish));
+    if (!root || !(part instanceof HTMLElement) || !await forgetKept(root, [part])) {
+        return;
     }
+    const pressed = /** @type {HTMLButtonElement} */ (button);
+    const when = button.parentElement?.querySelector(".data-table__muted");
+    const before = when?.textContent ?? "";
+    pressed.disabled = true;
+    button.querySelector("i")?.classList.add("fa-spin");
+    if (when) {
+        when.textContent = "Reading from Plex…";
+    }
+    const uncover = coverWhileReading(part, "Reading the series from Plex again…");
+    void readOne(root, part, String(part.dataset.setOrderWish)).finally(() => {
+        uncover();
+        pressed.disabled = false;
+        button.querySelector("i")?.classList.remove("fa-spin");
+        if (when) {
+            when.textContent = before;
+        }
+    });
 }
 
 /**
@@ -676,6 +701,7 @@ async function lookForNewOrders(button) {
     const problems = [];
     let refreshed = 0;
     let fetched = 0;
+    let allowed = false;
     for (const [index, part] of chosenParts.entries()) {
         say(root, "Looking for new orders of " + formatCount(index + 1) + " of " + formatCount(chosenParts.length) + " series…", {busy: true});
         const response = await requestJson("/ui/title/" + encodeURIComponent(String(part.dataset.setOrderSeries)) + "/set-episode-order/new-orders", {json: {connection: root.dataset.setOrderConnection}});
@@ -687,6 +713,7 @@ async function lookForNewOrders(button) {
             continue;
         }
         refreshed += response.data?.data?.refreshed ? 1 : 0;
+        allowed ||= Boolean(response.data?.data?.allowed);
         fetched += response.data?.data?.fetched ? 1 : 0;
         problems.push(...(response.data?.data?.problems ?? []));
         forget(part);
@@ -696,9 +723,7 @@ async function lookForNewOrders(button) {
     if (fetched > 0) {
         sentences.push("Tabularr fetched the orders of " + countText(fetched, "series", "series") + " from The Movie Database again.");
     }
-    sentences.push(refreshed > 0
-        ? "Tabularr asked Plex to refresh " + countText(refreshed, "series", "series") + ". Plex takes a few seconds for each series, so an order it adds after that shows when you press Read Again from Plex or open the dialog again."
-        : "Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection.");
+    sentences.push(refreshNote(refreshed, allowed));
     say(root, [...sentences, ...new Set(problems)].join(" "), {tone: problems.length > 0 ? "warning" : ""});
     sync(root);
     if (several) {
@@ -706,6 +731,23 @@ async function lookForNewOrders(button) {
     } else {
         void readOne(root, chosenParts[0], String(chosenParts[0].dataset.setOrderWish));
     }
+}
+
+/**
+ * What became of the refresh Look for New Orders asks Plex for. A connection that allows it but
+ * got no refresh means Plex did not take the request, and the problems that follow say why.
+ *
+ * @param {number} refreshed how many series Plex was asked to refresh
+ * @param {boolean} allowed whether the connection allows Tabularr to ask
+ * @returns {string}
+ */
+export function refreshNote(refreshed, allowed) {
+    if (refreshed > 0) {
+        return "Tabularr asked Plex to refresh " + countText(refreshed, "series", "series") + ". Plex takes a few seconds for each series, so an order it adds after that shows when you press Read Again from Plex or open the dialog again.";
+    }
+    return allowed
+        ? "Plex did not take the request to refresh the series."
+        : "Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection.";
 }
 
 /**

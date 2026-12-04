@@ -113,6 +113,23 @@ class LibraryChangeBroadcaster
     }
 
     /**
+     * Tells the media servers of the moves a run made for an earlier run that was stopped between a
+     * video and its sidecars, as a finished rename tells them, because the stopped run never did.
+     * The media managers are not asked, because the stopped run asked them about the video, or
+     * renamed it through them, and they find the sidecars at their next rescan of the title.
+     *
+     * @param list<array{kind: string, oldPath: string, newPath: string}> $pathChanges
+     */
+    public function afterStoppedMoves(array $pathChanges, bool $askMediaServers): void
+    {
+        if (!$askMediaServers || $pathChanges === []) {
+            return;
+        }
+        $this->withUpdate($pathChanges[0]['newPath'], true, fn() => $this->mediaServerNotifier->afterMoveOrRename($pathChanges, true));
+        $this->appChangeReads->record(array_column(array_filter($pathChanges, static fn(array $change): bool => $change['kind'] === 'file'), 'newPath'));
+    }
+
+    /**
      * Tells the media servers alone of titles whose files took other episode numbers. No media
      * manager holds such a title.
      *

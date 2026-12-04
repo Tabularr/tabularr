@@ -15,6 +15,7 @@ import {toast} from "app/toast";
 import {openMenu} from "app/menu-controller";
 import {countText} from "app/count-formatter";
 import {visibleChipCount} from "app/task-chip-fit";
+import {setValueTitle} from "app/value-title";
 
 // The memory diagnostic widget.
 (function memWidget() {
@@ -249,7 +250,7 @@ import {visibleChipCount} from "app/task-chip-fit";
         const clipped = label ? label.scrollWidth > /** @type {HTMLElement} */ (label).offsetWidth : false;
         btn.dataset.ellipsis = clipped ? "1" : "0";
         if (!clipped) {
-            btn.removeAttribute("title");
+            setValueTitle(btn, "");
         }
     });
 }());
@@ -361,7 +362,7 @@ import {visibleChipCount} from "app/task-chip-fit";
         const pct = Math.max(0, Math.min(100, card.percent || 0));
         const scope = card.scope === "system" ? "is-system" : "is-user";
         const waiting = String(card.status || "") === "queued" ? " is-waiting" : "";
-        return '<button class="task-chip ' + scope + waiting + '" type="button" title="' + escapeHtml(chipTitle(card)) + '">'
+        return '<button class="task-chip ' + scope + waiting + '" type="button" data-tooltip="' + escapeHtml(chipTitle(card)) + '">'
             + '<span class="task-chip-name">' + escapeHtml(String(card.title || "")) + "</span>"
             + progressHtml(pct, {small: true})
             + "</button>";
@@ -394,7 +395,7 @@ import {visibleChipCount} from "app/task-chip-fit";
             nameEl.textContent = String(card.title || "");
         }
         setProgress(chip.querySelector(".progress"), pct);
-        /** @type {HTMLElement} */ (chip).title = chipTitle(card);
+        /** @type {HTMLElement} */ (chip).dataset.tooltip = chipTitle(card);
         chip.classList.toggle("is-waiting", String(card.status || "") === "queued");
     }
 
@@ -483,7 +484,7 @@ import {visibleChipCount} from "app/task-chip-fit";
         if (name) {
             name.textContent = "+" + count;
         }
-        button.title = words;
+        button.dataset.tooltip = words;
         button.setAttribute("aria-label", words);
     }
 
@@ -672,8 +673,24 @@ import {visibleChipCount} from "app/task-chip-fit";
         }
         const logEl = popup.querySelector(".tcp-log-value");
         if (logEl) {
-            logEl.textContent = String(card.log || "—");
+            logEl.innerHTML = logWordsHtml(String(card.log || "—"));
         }
+    }
+
+    /**
+     * The log line with each word in a box of its own. The line is a sentence, so it wraps only
+     * between words, and a word wider than the popover, such as a long file name, ends in an
+     * ellipsis rather than breaking in the middle.
+     *
+     * @param {string} text
+     * @returns {string}
+     */
+    function logWordsHtml(text) {
+        return text.split(/(\s+)/).filter(function (part) {
+            return part !== "";
+        }).map(function (part) {
+            return /^\s+$/.test(part) ? " " : '<span class="tcp-log-word">' + escapeHtml(part) + "</span>";
+        }).join("");
     }
 
     /** @param {TaskCard} card */
@@ -706,7 +723,7 @@ import {visibleChipCount} from "app/task-chip-fit";
             + "</div>"
             + '<div class="tcp-field">'
             + '<div class="tcp-field-label">Log</div>'
-            + '<div class="tcp-field-value tcp-log-value">' + escapeHtml(String(card.log || "—")) + "</div>"
+            + '<div class="tcp-field-value tcp-log-value">' + logWordsHtml(String(card.log || "—")) + "</div>"
             + "</div>"
             + "</div>"
             + '<div class="tcp-actions">'

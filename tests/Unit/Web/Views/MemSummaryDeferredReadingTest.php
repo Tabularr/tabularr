@@ -15,18 +15,20 @@ use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandLine;
 use App\Core\Utils\ByteFormatter;
-use App\Web\Templating\ViewRenderer;
 use Override;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Process\NoNativeWindowsProcesses;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The layout never takes the memory reading itself, and the chip's own request never asks
  * for another one.
  *
- * Taking the reading has no free source on Windows, where it spawns PowerShell for the
- * Win32 process table, measured at 1,450 ms inside the installed app on 2026-09-20. A
+ * Taking the reading has no free source on Windows, where it reads the process table through
+ * kernel32, or spawns PowerShell for it when FFI is off, which took 1,450 ms inside the
+ * installed app. The tests here take the PowerShell path, so the reader counts each reading. A
  * layout that takes it puts that in front of every navigation, and a swapped-in chip that
  * still carries `hx-trigger="load"` asks for it again on arrival, forever.
  */
@@ -60,7 +62,7 @@ final class MemSummaryDeferredReadingTest extends TestCase
             new ProcessMemoryReader($this->absentProcRoot),
             $config,
             new SettableMonotonicClock(),
-            new WindowsProcessTable($reader, HostPlatform::Windows),
+            new WindowsProcessTable($reader, HostPlatform::Windows, new NoNativeWindowsProcesses()),
             new HostResources($this->absentProcRoot, $this->absentProcRoot),
             new AppProcessTableCache($this->tableCacheFile),
             new \App\Core\Utils\ResultHandler(self::createStub(\App\Core\Logging\LoggerInterface::class)),
@@ -74,7 +76,7 @@ final class MemSummaryDeferredReadingTest extends TestCase
         $_SERVER['DOCUMENT_ROOT'] = $projectRoot . '/web';
 
         try {
-            $renderer = new ViewRenderer($projectRoot . '/src/Web/Views');
+            $renderer = new CheckedViewRenderer($projectRoot . '/src/Web/Views');
 
             return $renderer->render('layout.php', [
                 'activeNav'       => 'general',
@@ -102,7 +104,7 @@ final class MemSummaryDeferredReadingTest extends TestCase
 
         self::assertSame(0, $reader->calls, 'the render must not enumerate the process table');
         self::assertStringContainsString('hx-get="/partials/mem-summary"', $html);
-        self::assertMatchesRegularExpression('/id="mem-summary"[^>]*title="Tabularr memory"/', $html);
+        self::assertMatchesRegularExpression('/id="mem-summary"[^>]*data-tooltip="Tabularr memory"/', $html);
     }
 
     /** A reading already inside the memo window is free, so there is nothing to fetch. */
@@ -131,7 +133,7 @@ final class MemSummaryDeferredReadingTest extends TestCase
     public function testTheFetchedChipCarriesNoRequestOfItsOwn(): void
     {
         $projectRoot = dirname(__DIR__, 4);
-        $renderer = new ViewRenderer($projectRoot . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer($projectRoot . '/src/Web/Views');
 
         $html = $renderer->render('partials/mem-summary.php', [
             'memSummary' => '300 MB',

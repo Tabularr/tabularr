@@ -394,6 +394,27 @@
     max-width: 100%;
 }
 
+/* An alert that a step of Edit Subtitles fixes is a button that opens the step, which draws as
+   the badge alone, with the pointer and a hairline ring on hover. */
+.ns-opens-step {
+    display: inline-flex;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+.ns-opens-step:hover {
+    box-shadow: 0 0 0 1px var(--ctl-border-hover);
+}
+
+.ns-opens-step:focus-visible {
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: 2px;
+}
+
 .ns-ok {
     color: var(--success-icon);
 }

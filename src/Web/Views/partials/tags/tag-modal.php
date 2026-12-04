@@ -94,7 +94,7 @@ $csrfEsc = ViewEscape::escape(Cast::toString($csrfToken ?? ''));
                     <span class="modal-form-label">Appearance</span>
                     <div class="modal-form-control title-tag-appearance-controls">
                         <button type="button" class="btn btn--icon color-trigger" id="ttag-color-trigger"
-                                title="Pick a color" aria-label="Pick a tag color">
+                                data-tooltip="Pick a color" aria-label="Pick a tag color">
                             <span class="color-trigger-symbol" id="ttag-color-trigger-symbol">
                             <?= Icon::StyleColor->html() ?>
                             </span>

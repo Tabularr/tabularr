@@ -9,11 +9,11 @@ use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Tasks\Execution\FailedTaskHealthCheck;
 use App\Tasks\Execution\HealthDismissReview;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Guards the Health island of Settings → Status: the whole section swaps, its header
@@ -48,7 +48,7 @@ final class StatusHealthViewTest extends TestCase
 
         $alone = $this->xpath($this->render([$reminder]));
         $row = '//li[contains(@class, "status-health-row--reminder")][@data-health-key="security.authentication_off"]';
-        self::assertSame(1, $this->queryCount($alone, $row . '/span[contains(@class, "status-health-icon")][@title="Reminder"]/i[contains(@class, "fa-circle-info")]'));
+        self::assertSame(1, $this->queryCount($alone, $row . '/span[contains(@class, "status-health-icon")][@data-tooltip="Reminder"]/i[contains(@class, "fa-circle-info")]'));
         self::assertSame(0, $this->queryCount($alone, '//li[contains(@class, "status-health-row--warning")]'));
         self::assertSame(1, $this->queryCount($alone, $row . '//button[contains(@class, "status-health-dismiss")][@aria-label="Dismiss this reminder"]'));
         self::assertStringStartsWith('Nothing needs attention. 1 reminder is listed below.', $this->text($alone, $description));
@@ -158,6 +158,29 @@ final class StatusHealthViewTest extends TestCase
             ['Dismiss Only', 'btn btn--secondary', 'keep'],
             ['Mark Reviewed', 'btn btn--primary', 'review'],
         ], $rows);
+    }
+
+    /** An action on another site opens in a new tab, which its tooltip and icon say, and one in Tabularr does not. */
+    public function testAnActionOnAnotherSiteOpensInANewTab(): void
+    {
+        $xpath = $this->xpath($this->render([
+            new HealthIssue('updates.available', HealthSeverity::Reminder, 'Tabularr 0.2.0 is available', 'Read about it.', 'https://www.tabularr.com/changelog', 'Read the changelog on tabularr.com', dismissable: true, fingerprint: '0.2.0'),
+            new HealthIssue('tool.mediainfo', HealthSeverity::Warning, 'MediaInfo was not found', 'Install it.', '/settings/tools', 'Install MediaInfo'),
+        ]));
+
+        $external = '//li[@data-health-key="updates.available"]//a[contains(@class, "status-health-action")]';
+        self::assertSame('https://www.tabularr.com/changelog', $xpath->evaluate('string(' . $external . '/@href)'));
+        self::assertSame(['_blank', 'noopener noreferrer', 'Opens tabularr.com in a new tab'], [
+            $xpath->evaluate('string(' . $external . '/@target)'),
+            $xpath->evaluate('string(' . $external . '/@rel)'),
+            $xpath->evaluate('string(' . $external . '/@data-tooltip)'),
+        ]);
+        self::assertSame(1, $this->queryCount($xpath, $external . '/i[contains(@class, "fa-up-right-from-square")]'));
+        self::assertSame('Read the changelog on tabularr.com', $this->text($xpath, $external));
+
+        $internal = '//li[@data-health-key="tool.mediainfo"]//a[contains(@class, "status-health-action")]';
+        self::assertSame(['', ''], [$xpath->evaluate('string(' . $internal . '/@target)'), $xpath->evaluate('string(' . $internal . '/@data-tooltip)')]);
+        self::assertSame(1, $this->queryCount($xpath, $internal . '/i[contains(@class, "fa-arrow-right")]'));
     }
 
     /** A remembered choice dismisses at once, so the button posts and no dialog renders. */
@@ -308,7 +331,7 @@ final class StatusHealthViewTest extends TestCase
      */
     private function render(array $issues, array $extra = []): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))
+        return (new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))
             ->render('partials/settings/status/health.php', $extra + ['healthIssues' => $issues]);
     }
 

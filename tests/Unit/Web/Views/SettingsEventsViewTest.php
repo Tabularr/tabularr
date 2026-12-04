@@ -9,6 +9,7 @@ use App\Core\Events\EventType;
 use App\Core\Utils\DateFormatter;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Pins the Events page markup: the named-container hx-include (never a bare input
@@ -22,7 +23,7 @@ final class SettingsEventsViewTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $this->renderer->setGlobal('dateFormatter', new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC'));
     }
 

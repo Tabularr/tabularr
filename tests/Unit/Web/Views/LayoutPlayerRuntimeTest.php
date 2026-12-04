@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The video player must not be on any page's critical path.
@@ -30,7 +30,7 @@ final class LayoutPlayerRuntimeTest extends TestCase
         $_SERVER['DOCUMENT_ROOT'] = $projectRoot . '/web';
 
         try {
-            $renderer = new ViewRenderer($projectRoot . '/src/Web/Views');
+            $renderer = new CheckedViewRenderer($projectRoot . '/src/Web/Views');
 
             return $renderer->render('layout.php', [
                 'activeNav' => 'none',

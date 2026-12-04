@@ -9,8 +9,13 @@
  * marked and the next one, or with 0 when none is left. The dialog then shows the next subtitle in
  * the tree and the preview, or closes. Each tree row whose subtitle is checked carries the Checked
  * label the strip's template holds, which is drawn again whenever the tree draws a row again.
+ *
+ * The strip also names, in `data-alert-steps`, every step of the dialog that fixes one of its
+ * subtitle's alerts, and each drawing of the strip marks those steps in the dialog's bar, so the
+ * next subtitle of the walk marks its own.
  */
 
+import {countNoun} from "app/count-formatter";
 import {managerRoot, showSource} from "app/subtitle-tree";
 
 /** The event the strip's Checked and Ignore raise once they marked their row. */
@@ -135,6 +140,62 @@ export function drawStrip(root = managerRoot()) {
     return htmx.ajax("GET", "/partials/new-subtitles/strip/" + id + (walk === "" ? "" : "?" + walk), {source: strip, target: "#new-subtitles-strip", swap: "outerHTML"});
 }
 
+/** The class that marks a step of the dialog's bar that fixes one of the subtitle's alerts. */
+export const ALERT_STEP_CLASS = "is-alert-step";
+
+/**
+ * The labels joined as a sentence lists them, such as "Long lines and Text errors".
+ *
+ * @param {string[]} labels
+ * @returns {string}
+ */
+function joined(labels) {
+    return labels.length < 2 ? labels.join("") : `${labels.slice(0, -1).join(", ")}${labels.length > 2 ? "," : ""} and ${labels[labels.length - 1]}`;
+}
+
+/**
+ * Marks every step of the dialog's bar that the strip names in `data-alert-steps`, and the bar's
+ * More button when a step it holds is marked, and takes the mark off every other step. A marked
+ * step's tooltip starts with the alerts it answers, which the strip's alerts name, and the step
+ * of an alert the strip does not show, such as Video changed, says that it answers an alert of
+ * the subtitle. A dialog without a strip marks nothing.
+ *
+ * @param {ParentNode | null} [root]
+ */
+export function markAlertSteps(root = managerRoot()) {
+    if (!root) {
+        return;
+    }
+    const strip = root.querySelector("#new-subtitles-strip");
+    const steps = strip instanceof HTMLElement ? String(strip.dataset.alertSteps || "").split(" ").filter((step) => step !== "") : [];
+    root.querySelectorAll("[data-subtitle-action]").forEach((button) => {
+        if (!(button instanceof HTMLElement)) {
+            return;
+        }
+        const action = String(button.dataset.subtitleAction || "");
+        const marked = steps.includes(action);
+        const labels = marked && strip
+            ? Array.from(strip.querySelectorAll("[data-step]")).filter((alert) => alert instanceof HTMLElement && alert.dataset.step === action).map((alert) => String(alert.textContent).trim())
+            : [];
+        const note = !marked ? "" : labels.length === 0
+            ? "This step answers an alert of this subtitle."
+            : `This step answers the ${countNoun(labels.length, "alert", "alerts")} ${joined(labels)}.`;
+        const before = String(button.dataset.alertNote || "");
+        button.classList.toggle(ALERT_STEP_CLASS, marked);
+        if (note === "") {
+            delete button.dataset.alertNote;
+        } else {
+            button.dataset.alertNote = note;
+        }
+        const lines = String(button.dataset.tooltip || "").split("\n").filter((line) => line !== "" && line !== before);
+        button.dataset.tooltip = [note, ...lines].filter((line) => line !== "").join("\n");
+    });
+    const more = root.querySelector("[data-subtitle-more]");
+    if (more instanceof HTMLElement) {
+        more.classList.toggle(ALERT_STEP_CLASS, more.parentElement?.querySelector(`[data-subtitle-action].${ALERT_STEP_CLASS}`) !== null);
+    }
+}
+
 /** Whether a drawing of the strip that a change made elsewhere asked for waits to be sent. */
 let stripOwed = false;
 
@@ -206,5 +267,6 @@ document.addEventListener("htmx:afterSettle", (event) => {
     const root = managerRoot();
     if (root && event.target instanceof Node && root.contains(event.target)) {
         labelCheckedRows(root);
+        markAlertSteps(root);
     }
 });

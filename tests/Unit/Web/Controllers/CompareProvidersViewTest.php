@@ -27,8 +27,8 @@ use App\Web\Services\MovedTitleReview;
 use App\Web\Services\ProviderMatchesNotifier;
 use App\Web\Services\ProviderMatchReview;
 use App\Web\Services\TitleModalArt;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Compare Providers over its real views: the side switch, each view's table or season table with
@@ -66,7 +66,7 @@ final class CompareProvidersViewTest extends TestCase
         self::assertStringContainsString('href="/metadata-matches/compare?view=compare-titles&amp;has=tmdb"', $body, 'The switch opens the same view on the other side.');
         self::assertStringContainsString('<article class="card card--sm pm-row" data-match-target>', $body);
         self::assertStringContainsString('<h2 class="pm-row-title">Famous Last Words (2025)</h2>', $body);
-        self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/467036" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 467036" title="Opens TVDB 467036 in a new tab">TVDB</a> 467036', $body);
+        self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/467036" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 467036" data-tooltip="Opens TVDB 467036 in a new tab">TVDB</a> 467036', $body);
         self::assertStringContainsString('<p class="pm-row-knows">Sonarr names TMDB 314622, so TMDB may list it under another name.</p>', $body);
         self::assertStringContainsString('href="https://www.themoviedb.org/search/tv?query=Famous%20Last%20Words"', $body);
         self::assertStringContainsString('href="https://www.themoviedb.org/login?redirect=%2Ftv%2Fnew"', $body);
@@ -108,7 +108,7 @@ final class CompareProvidersViewTest extends TestCase
         self::assertStringNotContainsString('pm-row-gone-advice', $body);
         self::assertStringNotContainsString('aria-label="Add to TMDB"', $body);
         self::assertStringContainsString('aria-label="Search TMDB"', $body);
-        self::assertMatchesRegularExpression('#<a class="btn btn--sm" href="http://sonarr\.example:8989/series/famous-last-words" target="_blank" rel="noreferrer noopener" title="Open in Sonarr" aria-label="Open in Sonarr">.*?Open in Sonarr</span></a>#s', $body, 'The row opens the title in the media manager it tells the person to change.');
+        self::assertMatchesRegularExpression('#<a class="btn btn--sm" href="http://sonarr\.example:8989/series/famous-last-words" target="_blank" rel="noreferrer noopener" data-tooltip="Open in Sonarr" aria-label="Open in Sonarr">.*?Open in Sonarr</span></a>#s', $body, 'The row opens the title in the media manager it tells the person to change.');
     }
 
     /** With two Sonarr connections on, Open in Sonarr says in its tooltip which one it opens. */
@@ -130,7 +130,7 @@ final class CompareProvidersViewTest extends TestCase
         );
         $body = $this->area(['titles' => [$row], 'total' => 1], ['view' => 'compare-titles']);
 
-        self::assertMatchesRegularExpression('#<a class="btn btn--sm" href="http://sonarr4k\.example:8989/series/famous-last-words" target="_blank" rel="noreferrer noopener" title="Open in Sonarr, the connection named Sonarr 4K" aria-label="Open in Sonarr, the connection named Sonarr 4K">.*?<span class="btn__fold-label">Open in Sonarr</span></a>#s', $body);
+        self::assertMatchesRegularExpression('#<a class="btn btn--sm" href="http://sonarr4k\.example:8989/series/famous-last-words" target="_blank" rel="noreferrer noopener" data-tooltip="Open in Sonarr, the connection named Sonarr 4K" aria-label="Open in Sonarr, the connection named Sonarr 4K">.*?<span class="btn__fold-label">Open in Sonarr</span></a>#s', $body);
     }
 
     /** The count beside a view's name is the whole view's on the side shown, and the line above the rows counts what a search finds. */
@@ -171,7 +171,7 @@ final class CompareProvidersViewTest extends TestCase
         self::assertStringContainsString('<th scope="colgroup" colspan="3" class="pm-links-pair">Links to TMDB</th>', $body);
         self::assertMatchesRegularExpression('~<th scope="col" class="pm-links-site"><img class="pm-details-logo" src="/assets/img/[^"]+" alt="TMDB"></th>~', $body);
         self::assertStringNotContainsString('pm-id', $body, 'No ID has a dot or the accent.');
-        self::assertMatchesRegularExpression('~<td class="pm-nowrap pm-links-id">44547 <a [^>]*href="https://www\.themoviedb\.org/tv/44547"[^>]*>.*?</a></td>\s*<td class="pm-links-arrow" title="Only this record names the other"><i[^>]*fa-arrow-right[^>]*></i></td>\s*<td class="pm-nowrap pm-links-id">178281</td>~', $body, 'The TMDB record names another TVDB record, one way.');
+        self::assertMatchesRegularExpression('~<td class="pm-nowrap pm-links-id">44547 <a [^>]*href="https://www\.themoviedb\.org/tv/44547"[^>]*>.*?</a></td>\s*<td class="pm-links-arrow" data-tooltip="Only this record names the other"><i[^>]*fa-arrow-right[^>]*></i></td>\s*<td class="pm-nowrap pm-links-id">178281</td>~', $body, 'The TMDB record names another TVDB record, one way.');
         self::assertStringContainsString('<td class="pm-nowrap pm-links-none">Names none</td>', $body);
         self::assertStringContainsString('href="https://www.themoviedb.org/tv/44547/edit?active_nav_item=external_ids"', $body);
         self::assertStringContainsString('Only series are listed, because the TMDB record of a movie has no place for a TVDB ID.', $body);
@@ -190,9 +190,9 @@ final class CompareProvidersViewTest extends TestCase
 
         self::assertStringNotContainsString('>44547</a>', $body, 'The number is not inside the link.');
         self::assertStringNotContainsString('>475054</a>', $body, 'The number is not inside the link.');
-        $tmdb = '<td class="pm-nowrap pm-links-id">44547 <a class="btn btn--xs btn--quiet btn--icon pm-links-open" href="https://www.themoviedb.org/tv/44547" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 44547" title="Opens TMDB 44547 in a new tab">';
+        $tmdb = '<td class="pm-nowrap pm-links-id">44547 <a class="btn btn--xs btn--quiet btn--icon pm-links-open" href="https://www.themoviedb.org/tv/44547" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 44547" data-tooltip="Opens TMDB 44547 in a new tab">';
         self::assertStringContainsString($tmdb, $body);
-        $tvdb = '<td class="pm-nowrap pm-links-id">475054 <a class="btn btn--xs btn--quiet btn--icon pm-links-open" href="https://thetvdb.com/dereferrer/series/475054" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 475054" title="Opens TVDB 475054 in a new tab">';
+        $tvdb = '<td class="pm-nowrap pm-links-id">475054 <a class="btn btn--xs btn--quiet btn--icon pm-links-open" href="https://thetvdb.com/dereferrer/series/475054" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 475054" data-tooltip="Opens TVDB 475054 in a new tab">';
         self::assertStringContainsString($tvdb, $body);
         self::assertStringContainsString('<td class="pm-nowrap pm-links-id">178281</td>', $body, 'An ID a record names has no button.');
     }
@@ -202,7 +202,7 @@ final class CompareProvidersViewTest extends TestCase
         $row = new CompareRecordRow(3, MediaKind::Movie, '1883: The Road West', 2022, '346655', 'https://thetvdb.com/dereferrer/movie/346655', '1180138', '1731267', 'https://www.themoviedb.org/movie/1731267', '', '');
         $body = $this->area(['records' => [$row], 'total' => 1, 'names' => ['other' => 1, 'none' => 0]], ['view' => 'compare-records', 'has' => 'tmdb']);
 
-        self::assertStringContainsString('href="https://thetvdb.com/dereferrer/movie/346655" target="_blank" rel="noreferrer noopener" title="Open on TVDB" aria-label="Open on TVDB"', $body);
+        self::assertStringContainsString('href="https://thetvdb.com/dereferrer/movie/346655" target="_blank" rel="noreferrer noopener" data-tooltip="Open on TVDB" aria-label="Open on TVDB"', $body);
         self::assertStringNotContainsString('aria-label="Edit on TVDB"', $body);
         self::assertStringContainsString('Where Tabularr does not know the address of a record\'s edit page on TVDB yet, Open on TVDB opens the record\'s page, where TVDB has its own Edit.', $body);
     }
@@ -237,8 +237,8 @@ final class CompareProvidersViewTest extends TestCase
         self::assertStringContainsString('href="https://www.themoviedb.org/tv/64441/edit?active_nav_item=episode_groups"', $body);
         self::assertStringContainsString('href="https://thetvdb.com/dereferrer/series/312964#seasons-official"', $body);
         self::assertStringContainsString('Tabularr reads only the aired order of TVDB', $body, 'The TMDB side says what it cannot tell.');
-        self::assertStringContainsString('<a class="pm-link" href="https://www.themoviedb.org/tv/64441" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 64441" title="Opens TMDB 64441 in a new tab">TMDB</a>', $body);
-        self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/312964" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 312964" title="Opens TVDB 312964 in a new tab">TVDB</a>', $body);
+        self::assertStringContainsString('<a class="pm-link" href="https://www.themoviedb.org/tv/64441" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 64441" data-tooltip="Opens TMDB 64441 in a new tab">TMDB</a>', $body);
+        self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/312964" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 312964" data-tooltip="Opens TVDB 312964 in a new tab">TVDB</a>', $body);
     }
 
     /**
@@ -365,7 +365,7 @@ final class CompareProvidersViewTest extends TestCase
 
         return new ProviderMatchController(
             $review,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             self::createStub(CsrfService::class),
             new MercureSettings('', null, null, false),
             new ResultHandler($logger),

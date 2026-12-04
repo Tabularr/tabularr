@@ -116,7 +116,7 @@ describe("parseCell", () => {
             shape: {kind: "bar", level: 84, color: "var(--style-teal)", hidden: false},
         });
         expect(shape("shape.behind")?.path).toBe("span.style-shape[data-style-shape=\"behind\"]{--style-deco-text-color:#112233}");
-        expect(shape("shape.stars")).toMatchObject({shape: {kind: "stars", level: 84, hidden: true}, tip: {title: "8.4"}});
+        expect(shape("shape.stars")).toMatchObject({shape: {kind: "stars", level: 84, hidden: true}, tip: {tooltip: "8.4"}});
         expect(shape("shape.meter")?.shape).toEqual({
             kind: "meter", level: 80, color: "color-mix(in oklch, var(--style-green) 68%, var(--style-amber))", hidden: false,
         });
@@ -242,13 +242,13 @@ describe("layoutCell", () => {
         expect(badge[0].tip).toEqual({tooltip: "5 of the 1,234 files in this folder match the filter."});
         expect(badge[0].w).toBeGreaterThan(0);
         const deco = layoutCell(runs("deco.icon_only"), env()).ops.filter((op) => op.t === "tip");
-        expect(deco).toEqual([expect.objectContaining({x: 0, tip: {title: "HEVC"}})]);
+        expect(deco).toEqual([expect.objectContaining({x: 0, tip: {tooltip: "HEVC"}})]);
         expect(parseCell("<span title=\"a\" data-tooltip=\"b\">x</span>")[0]).toMatchObject({k: "open", tip: {tooltip: "b"}});
     });
 
     it("lays a tip over a titled image, and none over an element with no hover text", () => {
         const tips = layoutCell(runs("deco.icon_flag"), env()).ops.filter((op) => op.t === "tip");
-        expect(tips).toEqual([{t: "tip", x: 0, w: 16, h: 16, tip: {title: "Chinese"}}]);
+        expect(tips).toEqual([{t: "tip", x: 0, w: 16, h: 16, tip: {tooltip: "Chinese"}}]);
         expect(runs("text.multi").some((run) => "tip" in run)).toBe(false);
         expect(layoutCell(parseCell("<span title=\" \">x</span>"), env()).ops.some((op) => op.t === "tip")).toBe(false);
     });
@@ -328,7 +328,7 @@ describe("layoutCell with a shape", () => {
     it("draws stars with no number, and keeps the number as the hover text", () => {
         const {ops, width} = layout("shape.stars");
         expect(ops.filter((op) => op.t === "text")).toEqual([]);
-        expect(ops.find((op) => op.t === "tip")).toMatchObject({tip: {title: "8.4"}, x: 0});
+        expect(ops.find((op) => op.t === "tip")).toMatchObject({tip: {tooltip: "8.4"}, x: 0});
         expect(width).toBe(88);
     });
 

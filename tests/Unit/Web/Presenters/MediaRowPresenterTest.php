@@ -682,7 +682,7 @@ final class MediaRowPresenterTest extends TestCase
         );
 
         self::assertSame(
-            '<span class="task-result-value task-result-match" data-result-state="match" title="Sonarr does not track this file">Untracked</span>',
+            '<span class="task-result-value task-result-match" data-result-state="match" data-tooltip="Sonarr does not track this file">Untracked</span>',
             $cell(['state' => TaskResultState::Match, 'report_summary' => 'Sonarr does not track this file']),
         );
         self::assertSame(
@@ -694,7 +694,7 @@ final class MediaRowPresenterTest extends TestCase
         self::assertStringContainsString('>Failed</span>', $cell(['state' => TaskResultState::Failed]));
         self::assertStringContainsString('>Not recorded</span>', $cell(['state' => TaskResultState::NotRecorded]));
         self::assertStringContainsString('data-result-state="not_checked">Not checked</span>', $cell(null));
-        self::assertStringContainsString('title="&lt;b&gt;"', $cell(['state' => TaskResultState::Skipped, 'report_summary' => '<b>']));
+        self::assertStringContainsString('data-tooltip="&lt;b&gt;"', $cell(['state' => TaskResultState::Skipped, 'report_summary' => '<b>']));
     }
 
     /** A style on a recorded value decorates its cell, and one on the Result column names the state, not the word. */
@@ -842,7 +842,7 @@ final class MediaRowPresenterTest extends TestCase
             [],
         );
 
-        self::assertStringContainsString('data-style-icon-only="true" title="mkv" aria-label="mkv"', $rendered);
+        self::assertStringContainsString('data-style-icon-only="true" data-tooltip="mkv" aria-label="mkv"', $rendered);
         self::assertStringContainsString('fa-star', $rendered);
         self::assertStringNotContainsString('>mkv<', $rendered);
     }
@@ -862,7 +862,7 @@ final class MediaRowPresenterTest extends TestCase
             [],
         );
 
-        self::assertStringContainsString('title="Movie &amp; More.mkv"', $rendered);
+        self::assertStringContainsString('data-tooltip="Movie &amp; More.mkv"', $rendered);
         self::assertStringContainsString('data-style-icon-only="true"', $rendered);
         self::assertStringContainsString('<span class="filename-cell-text"></span>', $rendered);
         self::assertStringNotContainsString('>Movie &amp; More.mkv<', $rendered);

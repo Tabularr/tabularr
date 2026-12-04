@@ -19,6 +19,15 @@ final class EpisodeOrderWays
     /** How many seasons a sentence names one by one before it gives only their count. */
     private const int NAMED_SEASONS = 4;
 
+    /** The mark of a way the series does not need, because a TMDB order fits. */
+    public const string NOT_NEEDED = 'Not needed';
+
+    /** The mark of a way Tabularr does not offer for the series. */
+    public const string NOT_OFFERED = 'Not offered';
+
+    /** The sentence of a way a TMDB order that fits makes unneeded. */
+    private const string ORDER_FITS = 'A TMDB order already holds every file at its own number.';
+
     /**
      * The four ways, or none for a group with nothing to do or a series not counted yet.
      *
@@ -53,6 +62,9 @@ final class EpisodeOrderWays
         // the row's server order names.
         $plex = $row->serverOrder !== '';
         $sentences = [$best->name() . ' holds ' . ($review === 0 ? self::all($total) : CountFormatter::format($score->fitting()) . ' of the ' . CountFormatter::withNoun($total, 'file', 'files')) . ' at their own numbers.'];
+        if ($plex) {
+            $sentences = [...$sentences, ...self::asWellNotOffered($row, $best)];
+        }
         if ($review > 0) {
             $sentences[] = $review === 1 ? 'Check the last file in Compare Episodes.' : 'Check the other ' . CountFormatter::format($review) . ' files in Compare Episodes.';
         }
@@ -82,10 +94,14 @@ final class EpisodeOrderWays
     {
         $name = 'Write .plexmatch Files';
         if (!$row->plexShows()) {
-            return new EpisodeOrderWay(Icon::EpisodeWayPlexmatch, $name, ['Only Plex reads these hints, and no Plex server shows this series.'], EpisodeOrderWayState::Out);
+            return new EpisodeOrderWay(Icon::EpisodeWayPlexmatch, $name, ['Only Plex reads these hints, and no Plex server shows this series.'], EpisodeOrderWayState::Out, mark: self::NOT_OFFERED);
         }
         if ($use->state === EpisodeOrderWayState::Best) {
-            return new EpisodeOrderWay(Icon::EpisodeWayPlexmatch, $name, ['Not needed once Plex uses ' . $best->name() . '.'], EpisodeOrderWayState::Out);
+            // The hints still help while Plex stays on another order, so the button stays.
+            return new EpisodeOrderWay(Icon::EpisodeWayPlexmatch, $name, [
+                'Plex shows the right episodes once it uses ' . $best->name() . ', so the hints would change nothing.',
+                'They still help while Plex stays on another order.',
+            ], EpisodeOrderWayState::Out, [EpisodeOrderWayAction::WritePlexmatch], self::NOT_NEEDED);
         }
         $total = $best->total();
         $sure = $best->score === null ? 0 : $best->score->fitting() + $best->score->other;
@@ -115,10 +131,10 @@ final class EpisodeOrderWays
     private static function addOrder(EpisodeOrderReviewRow $row, EpisodeOrderLine $best): EpisodeOrderWay
     {
         $name = 'Add an order on TMDB';
-        if (self::fits($best)) {
-            return new EpisodeOrderWay(Icon::EpisodeWayAddOrder, $name, ['Not needed, because a TMDB order fits.'], EpisodeOrderWayState::Out);
-        }
         $actions = $row->episodeGroupsUrl() === '' ? [] : [EpisodeOrderWayAction::EpisodeGroups];
+        if (self::fits($best)) {
+            return new EpisodeOrderWay(Icon::EpisodeWayAddOrder, $name, [self::ORDER_FITS], EpisodeOrderWayState::Out, $actions, self::NOT_NEEDED);
+        }
         $tvdb = $row->tvdbLine();
         $next = 'The next scan then offers it here as an order.';
         if ($tvdb === null) {
@@ -158,12 +174,11 @@ final class EpisodeOrderWays
         $name = 'Rename to Episode Order';
         if ($row->managedBy !== '') {
             return new EpisodeOrderWay(Icon::EpisodeWayRename, $name, [
-                'Not offered, because ' . $row->managedBy . ' manages this series.',
-                $row->managedBy . ' would rename the files back to the numbers of TVDB.',
-            ], EpisodeOrderWayState::Out);
+                $row->managedBy . ' manages this series, so it would rename the files back to the numbers of TVDB.',
+            ], EpisodeOrderWayState::Out, mark: self::NOT_OFFERED);
         }
         if (self::fits($best)) {
-            return new EpisodeOrderWay(Icon::EpisodeWayRename, $name, ['Not needed, because a TMDB order fits.'], EpisodeOrderWayState::Out);
+            return new EpisodeOrderWay(Icon::EpisodeWayRename, $name, [self::ORDER_FITS], EpisodeOrderWayState::Out, mark: self::NOT_NEEDED);
         }
         $inUse = array_find($row->lines, static fn(EpisodeOrderLine $line): bool => $line->inUse && $line->service === $best->service);
         $offered = 'Offered, because no media manager manages this series, so a rename lasts.';
@@ -181,6 +196,30 @@ final class EpisodeOrderWays
         $sentences[] = 'Every media server then shows the files as the right episodes.';
 
         return new EpisodeOrderWay(Icon::EpisodeWayRename, $name, $sentences, EpisodeOrderWayState::Open, [EpisodeOrderWayAction::Rename]);
+    }
+
+    /**
+     * The sentence that names the TMDB orders that fit as well as the best one but that Plex does
+     * not offer, which Tabularr ranks after it, or none. A person may still want one of them in
+     * Tabularr, so it says where to pick one.
+     *
+     * @return list<string>
+     */
+    private static function asWellNotOffered(EpisodeOrderReviewRow $row, EpisodeOrderLine $best): array
+    {
+        $same = static fn(EpisodeOrderLine $line): bool => $line->score !== null && $best->score !== null
+            && $line->score->fitting() === $best->score->fitting() && $line->score->other === $best->score->other
+            && $line->score->toReview() === $best->score->toReview() && $line->score->missing === $best->score->missing;
+        $names = array_map(
+            static fn(EpisodeOrderLine $line): string => $line->name(),
+            array_values(array_filter($row->tmdbLines(), static fn(EpisodeOrderLine $line): bool => $line !== $best && $line->offered === EpisodeOrderLine::NOT_OFFERED && $same($line))),
+        );
+
+        return match (count($names)) {
+            0 => [],
+            1 => [$names[0] . ' fits as well, but Plex does not offer it. Click its name in the table to use it in Tabularr instead.'],
+            default => [ListWords::joined($names) . ' fit as well, but Plex does not offer them. Click a name in the table to use one of them in Tabularr instead.'],
+        };
     }
 
     /** The sentence that says how close the best order comes, when none fits. */

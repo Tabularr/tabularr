@@ -16,8 +16,8 @@ use App\Web\Services\FeatureSwitches;
 use App\Web\Services\MatchesOverview;
 use App\Web\Services\NewSubtitlesPage;
 use App\Web\Services\TopbarCounts;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The top bar's alerts answer a count's change with the alerts, the Pages button, and the rows of
@@ -40,7 +40,7 @@ final class TopbarControllerTest extends TestCase
             new ResultHandler(self::createStub(LoggerInterface::class)),
         );
 
-        return new TopbarController($counts, new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'));
+        return new TopbarController($counts, new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'));
     }
 
     public function testACountReachesTheAlertThePagesButtonAndTheMenu(): void

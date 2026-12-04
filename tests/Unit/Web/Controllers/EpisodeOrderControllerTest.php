@@ -31,8 +31,8 @@ use App\Web\Services\NextEpisodeWarning;
 use App\Web\Services\ProviderMatchesNotifier;
 use App\Web\Services\TitleModalArt;
 use App\Web\Services\WrongEpisodeReview;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The episode order actions over their real views: what each answers with and the event it raises. */
 final class EpisodeOrderControllerTest extends TestCase
@@ -436,6 +436,66 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringNotContainsString('Undo First Source', $controller->useOrder($post)->getBody());
     }
 
+    /**
+     * Use on a card of Metadata Matches draws the card again rather than a line in its place, so
+     * Set in Plex stays one click away, and over it says what Use did with an Undo that names the
+     * order chosen before and the first source Use moved.
+     */
+    public function testUseOnACardDrawsTheCardAgainWithAnUndoOfTheOrderAndTheFirstSource(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
+        $choices = $this->createMock(EpisodeOrderChoices::class);
+        $choices->expects(self::once())->method('chosenValue')->with(1, 'themoviedb')->willReturn(Result::successWithString('aired:'));
+        $choices->expects(self::once())->method('choose')->with(1, 'themoviedb', 'alternate:g1')
+            ->willReturn(Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved. TMDB fetches this series\' episodes again in the background.', undo: 'thetvdb')));
+        $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'service' => 'themoviedb', 'order' => 'alternate:g1']))->getBody();
+
+        self::assertStringContainsString('<article class="card card--sm pm-row pm-row--episodes" data-match-target>', $body, 'The card stays.');
+        self::assertStringContainsString('Saved. TMDB fetches this series&#039; episodes again in the background.', $body);
+        self::assertStringContainsString('hx-post="/ui/title/1/episode-orders/undo-use" hx-vals="{&quot;service&quot;:&quot;themoviedb&quot;,&quot;order&quot;:&quot;aired:&quot;,&quot;first_source&quot;:&quot;thetvdb&quot;}"', $body);
+        self::assertStringContainsString('data-set-order-wish="best">Set in Plex…</button>', $body, 'Set in Plex is still there.');
+        self::assertStringNotContainsString('Undo First Source', $body);
+    }
+
+    /** Undo chooses the order chosen before and puts the first source back, and the card draws itself again with no Undo of its own. */
+    public function testUndoOnACardChoosesTheOrderBeforeAndDrawsTheCardAgain(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(self::card(), EpisodeOrderReviewRow::class, ''));
+        $choices = $this->createMock(EpisodeOrderChoices::class);
+        $choices->expects(self::once())->method('undoUse')->with(1, 'themoviedb', 'aired:', 'thetvdb')
+            ->willReturn(Result::successWithString('Undone. Tabularr numbers this series as it did before, and TMDB fetches its episodes again in the background.'));
+        $body = $this->controller($orders, choices: $choices)->undoUse($this->post(['service' => 'themoviedb', 'order' => 'aired:', 'first_source' => 'thetvdb']))->getBody();
+
+        self::assertStringContainsString('data-match-target', $body);
+        self::assertStringContainsString('Undone. Tabularr numbers this series as it did before', $body);
+        self::assertStringNotContainsString('episode-orders/undo-use', $body, 'An Undo is not undone again.');
+    }
+
+    /** A series that no longer has a card after Use, such as one whose last file went, says what Use did in a line. */
+    public function testUseOnACardWhoseSeriesHasNoCardNowSaysWhatItDidInALine(): void
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject(null, EpisodeOrderReviewRow::class, ''));
+        $choices = self::createStub(EpisodeOrderChoices::class);
+        $choices->method('chosenValue')->willReturn(Result::successWithString('auto'));
+        $choices->method('choose')->willReturn(Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved.')));
+        $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'service' => 'themoviedb', 'order' => 'alternate:g1']))->getBody();
+
+        self::assertStringContainsString('Saved.', $body);
+        self::assertStringNotContainsString('pm-seasons', $body);
+    }
+
+    /** A series ready to switch whose best order Plex offers, as a card draws it. */
+    private static function card(): EpisodeOrderReviewRow
+    {
+        return new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true),
+            new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true),
+        ], 'Plex: the library\'s default order', '', '', false, true, tmdbService: 'themoviedb', tmdbId: '7');
+    }
+
     private function controller(?EpisodeOrderReview $orders = null, ?WrongEpisodeReview $wrong = null, ?EpisodeOrderChoices $choices = null, ?NextEpisodeWarning $next = null, ?ProviderMatchesNotifier $notifier = null): EpisodeOrderController
     {
         $logger = self::createStub(LoggerInterface::class);
@@ -458,7 +518,7 @@ final class EpisodeOrderControllerTest extends TestCase
             $next,
             $choices ?? self::createStub(EpisodeOrderChoices::class),
             $wrong,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             new ResultHandler($logger),
             self::createStub(TitleModalArt::class),
             $logger,

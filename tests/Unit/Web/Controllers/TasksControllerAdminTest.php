@@ -52,6 +52,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The admin/history + preset half of TasksController. The endpoints the sibling
@@ -792,7 +793,7 @@ final class TasksControllerAdminTest extends TestCase
     public function testDashboardRendersTheStatusFilterInThePage(): void
     {
         $this->csrf->method('ensureSessionToken')->willReturn('dashboard-token');
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $response = $this->controller($renderer)->dashboard($this->get(['status' => ' FAILED ']));
 
         self::assertSame(200, $response->getStatusCode());
@@ -805,7 +806,7 @@ final class TasksControllerAdminTest extends TestCase
     public function testDashboardOpensOnTheRangeAndKindALinkNames(): void
     {
         $this->csrf->method('ensureSessionToken')->willReturn('dashboard-token');
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         foreach ([
             '?date_range=all&amp;kind=all' => ['date_range' => 'all', 'kind' => 'all'],
             '?date_range=all&amp;kind=system' => ['kind' => ' System '],
@@ -820,7 +821,7 @@ final class TasksControllerAdminTest extends TestCase
     public function testDashboardListsEveryRunBehindALinkedOne(): void
     {
         $this->csrf->method('ensureSessionToken')->willReturn('dashboard-token');
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $body = fn(string $job): string => $this->controller($renderer)->dashboard($this->get(['job' => $job]))->getBody();
 
         self::assertStringContainsString('hx-get="/partials/task-dashboard?date_range=all&amp;kind=all"', $body('41'));

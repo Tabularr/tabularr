@@ -25,7 +25,7 @@ export function logoHtml(key, options = {}) {
     const classes = "logo" + (mono ? " logo--mono" : "") + (className ? " " + className : "");
     const name = label ? `role="img" aria-label="${escapeHtml(label)}"` : 'aria-hidden="true"';
 
-    return `<span class="${escapeHtml(classes)}" data-logo="${escapeHtml(key)}" ${name}${title ? ` title="${escapeHtml(title)}"` : ""}></span>`;
+    return `<span class="${escapeHtml(classes)}" data-logo="${escapeHtml(key)}" ${name}${title ? ` data-tooltip="${escapeHtml(title)}"` : ""}></span>`;
 }
 
 /**

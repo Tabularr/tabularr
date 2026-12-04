@@ -8,7 +8,7 @@ export function readCellText(cell) {
     }
     const copy = /** @type {HTMLElement} */ (cell.cloneNode(true));
     copy.querySelectorAll('.style-deco[data-style-icon-only="true"]').forEach((decoration) => {
-        decoration.replaceWith(document.createTextNode(decoration.getAttribute("title") || ""));
+        decoration.replaceWith(document.createTextNode(decoration.getAttribute("data-tooltip") || decoration.getAttribute("title") || ""));
     });
     return String(copy.textContent || "").trim();
 }

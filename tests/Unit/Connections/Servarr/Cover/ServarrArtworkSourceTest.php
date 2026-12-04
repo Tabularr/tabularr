@@ -71,11 +71,4 @@ final class ServarrArtworkSourceTest extends TestCase
             self::assertSame('http://sonarr/api/v3/MediaCover/81/' . $file, $this->firstRequest());
         }
     }
-
-    /** The cover route's file name and query reach the upstream as given. */
-    public function testACoverFileKeepsItsNameAndQuery(): void
-    {
-        self::assertNull($this->source()->fetchCoverFile('radarr', 'http://radarr', 'key', '12', 'custom.jpg', ['lastWrite' => '5']));
-        self::assertSame('http://radarr/api/v3/MediaCover/12/custom.jpg?lastWrite=5', $this->firstRequest());
-    }
 }

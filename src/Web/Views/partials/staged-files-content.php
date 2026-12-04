@@ -18,6 +18,7 @@ use App\Web\Presenters\Progress;
 use App\Web\Presenters\RowMenu;
 use App\Web\Presenters\SearchField;
 use App\Web\Presenters\StagedFilesQuery;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -273,8 +274,8 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                         $part = 'Part ' . ($partNumber + 1);
                         ?>
                         <div class="sf-out-row">
-                            <span class="copy-slot"><span class="sf-out-name" title="<?= ViewEscape::escape($output['name']) ?>"><?= ViewEscape::escape($output['name']) ?></span><button type="button" class="copy-slot__button" data-action="clipboard.copy"
-                                    data-copy-text="<?= ViewEscape::escape($output['path']) ?>" title="Copy the full path" aria-label="Copy the full path of <?= ViewEscape::escape($output['name']) ?>"><?= Icon::CopyOutline->html() ?></button></span>
+                            <span class="copy-slot"><span class="sf-out-name"<?= ValueTitle::attribute($output['name']) ?>><?= ViewEscape::escape($output['name']) ?></span><button type="button" class="copy-slot__button" data-action="clipboard.copy"
+                                    data-copy-text="<?= ViewEscape::escape($output['path']) ?>" data-tooltip="Copy the full path" aria-label="Copy the full path of <?= ViewEscape::escape($output['name']) ?>"><?= Icon::CopyOutline->html() ?></button></span>
                             <span><?= ViewEscape::escape($output['start']) ?></span>
                             <span><?= ViewEscape::escape($output['length']) ?></span>
                             <span<?= $output['missing'] ? ' class="sf-out-missing"' : '' ?>><?= ViewEscape::escape($output['size']) ?></span>

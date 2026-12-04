@@ -64,15 +64,15 @@ final class LibraryStatsBreakdownModalTest extends TestCase
     {
         $html = $this->render();
 
-        // The class is what the CSS above hangs on; the title is the only way to
+        // The class is what the CSS above hangs on; the tooltip is the only way to
         // read a value the column just cut, and it has to be on the CELL because
         // a row whose label is not a filter link has no <a> to hang it on.
         self::assertStringContainsString(
-            '<td class="data-table__fill" title="Star Cinema – ABS-CBN Film Productions">',
+            '<td class="data-table__fill" data-tooltip="Star Cinema – ABS-CBN Film Productions">',
             $html,
         );
         self::assertStringContainsString(
-            '<td class="data-table__fill" title="Unlinked &amp; Long Value">',
+            '<td class="data-table__fill" data-tooltip="Unlinked &amp; Long Value">',
             $html,
         );
     }

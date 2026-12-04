@@ -352,7 +352,7 @@ describe('refreshPreview() — status / apply state', () => {
         }
 
         expect(root.querySelector('#br-apply').disabled).toBe(true);
-        expect(root.querySelector('#br-apply').title).toBe('Library Access is read only');
+        expect(root.querySelector('#br-apply').dataset.tooltip).toBe('Library Access is read only');
         refreshPreview(root);
         expect(root.querySelector('#br-apply').disabled).toBe(false);
         expect(root.querySelector('#br-apply').title).toBe('');
@@ -553,7 +553,7 @@ describe('refreshPreview() — long names', () => {
         expect(global.fetch.mock.calls[0][0]).toBe('/partials/ctx-dialog/bulk-rename/fitted-names');
         expect(JSON.parse(new URLSearchParams(global.fetch.mock.calls[0][1].body).get('names'))).toEqual([{id: 1, name: LONG}]);
         expect(row.querySelector('.br-new-name').textContent).toBe(FITTED);
-        expect(row.querySelector('.br-new-name').title).toBe('Shortened by Long Name Handling from ' + LONG);
+        expect(row.querySelector('.br-new-name').dataset.tooltip).toBe('Shortened by Long Name Handling from ' + LONG);
         expect(row.classList.contains('br-row--shortened')).toBe(true);
         expect(row.querySelector('.br-mark').textContent).toBe('…');
         expect(root.querySelector('#br-preview-meta').textContent).toContain('1 shortened');
@@ -568,7 +568,7 @@ describe('refreshPreview() — long names', () => {
 
         const row = root.querySelector('.br-row');
         expect(row.querySelector('.br-new-name').textContent).toBe('Skipped: the new name is too long');
-        expect(row.querySelector('.br-new-name').title).toBe('The name cannot be written. See Settings → File Naming → Long Name Handling.');
+        expect(row.querySelector('.br-new-name').dataset.tooltip).toBe('The name cannot be written. See Settings → File Naming → Long Name Handling.');
         expect(row.classList.contains('br-row--blocked')).toBe(true);
         expect(root.querySelector('#br-apply').disabled).toBe(true);
     });

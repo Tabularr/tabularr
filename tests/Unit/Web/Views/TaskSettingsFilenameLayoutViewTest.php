@@ -9,6 +9,7 @@ use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Filename layouts belong with the version tag they feed, not on Libraries.
@@ -25,7 +26,7 @@ final class TaskSettingsFilenameLayoutViewTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $_SESSION['_csrf_token'] = 'view-test-token';
     }
 

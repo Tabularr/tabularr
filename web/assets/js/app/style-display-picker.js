@@ -84,7 +84,7 @@ export function openStyleDisplayPicker({anchor, display, columns, number, onChan
     /** @param {string} name @param {string} label @param {Array<{value: string, label: string}>} choices @param {string} value */
     const segmented = (name, label, choices, value, extraClass = "") => `<div class="segmented-control segmented-control--sm segmented-control--fill${extraClass}" role="group" aria-label="${label}">`
         + choices.map((choice) => `<button type="button" class="segmented-control__item" data-display-${name}="${choice.value}"`
-            + (choice.description ? ` title="${escapeHtml(choice.description)}"` : "")
+            + (choice.description ? ` data-tooltip="${escapeHtml(choice.description)}"` : "")
             + ` aria-pressed="${choice.value === value}">${choice.label}</button>`).join("") + "</div>";
 
     /** The Bar Form choice, and a line under it that says what the chosen form draws. */
@@ -97,7 +97,7 @@ export function openStyleDisplayPicker({anchor, display, columns, number, onChan
 
     /** @param {string} color @param {number} index @param {string} label */
     const stopHtml = (color, index, label) => `<button type="button" class="style-display-stop" data-display-stop="${index}"`
-        + ` aria-expanded="${stop === index}" aria-label="${escapeHtml(label)}: ${escapeHtml(colorLabel(color))}" title="${escapeHtml(colorLabel(color))}"`
+        + ` aria-expanded="${stop === index}" aria-label="${escapeHtml(label)}: ${escapeHtml(colorLabel(color))}" data-tooltip="${escapeHtml(colorLabel(color))}"`
         + ` style="background:${escapeHtml(paintCssValue(current, color))}"></button>`;
 
     const colorsHtml = () => {
@@ -109,8 +109,8 @@ export function openStyleDisplayPicker({anchor, display, columns, number, onChan
         const ramps = scale.map((color, index) => (index === 0 ? "" : rampHtml(current, scale[index - 1], color)) + stopHtml(color, index, names[index])).join("");
         return `<div class="style-display-stops">${ramps}`
             + (scale.length < MAX_SCALE_COLORS
-                ? '<button type="button" class="btn btn--sm btn--icon" data-display-add title="Add a middle color" aria-label="Add a middle color">+</button>'
-                : '<button type="button" class="btn btn--sm btn--icon" data-display-remove title="Remove the middle color" aria-label="Remove the middle color">&minus;</button>')
+                ? '<button type="button" class="btn btn--sm btn--icon" data-display-add data-tooltip="Add a middle color" aria-label="Add a middle color">+</button>'
+                : '<button type="button" class="btn btn--sm btn--icon" data-display-remove data-tooltip="Remove the middle color" aria-label="Remove the middle color">&minus;</button>')
             + "</div>";
     };
 

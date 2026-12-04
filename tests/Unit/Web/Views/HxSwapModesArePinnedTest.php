@@ -324,8 +324,9 @@ final class HxSwapModesArePinnedTest extends TestCase
         'partials/review-matches-not-on.php' => [
             ['hx-target=closest [data-match-target]', 'outerHTML'],
         ],
-        'partials/review-matches-orders.php' => [
+        'partials/review-matches-order-card.php' => [
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
+            ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=next .pm-way__status', 'innerHTML'],
@@ -333,6 +334,10 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/review-matches-search.php' => [
             ['hx-target=#review-matches-search', 'outerHTML'],
+        ],
+        'partials/review-matches-seasons.php' => [
+            ['hx-target=closest [data-match-target]', 'outerHTML'],
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
         ],
         'partials/review-matches-wrong.php' => [
             ['hx-target=#review-matches', 'innerHTML'],

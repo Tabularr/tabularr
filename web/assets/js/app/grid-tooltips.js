@@ -2,12 +2,12 @@
  * The hover text of the canvas grid's cells, shown as the table's cells showed it.
  *
  * A table cell carried its hover text as attributes. The select cell's `data-tooltip` names
- * the lane's states, which app/tooltip shows beside the cell. A value cut by its ellipsis got
- * a `title` of its text, and an element such as an icon-only decoration or a flag carries a
- * `title`, which the browser shows at the pointer. An element such as a folder's badge
- * carries a `data-tooltip`. The canvas has no cells, so this module follows the grid's
- * hover. A `data-tooltip` goes on one anchor placed over the hovered cell or element, which
- * app/tooltip shows as it shows any other, and a `title` goes on the canvas, where the
+ * the lane's states, which app/tooltip shows beside the cell, and an element such as an
+ * icon-only decoration, a flag, or a folder's badge carries a `data-tooltip` too. A value cut
+ * by its ellipsis gets a `title` of its text, because that is a value rather than help. The
+ * canvas has no cells, so this module follows the grid's hover. A `data-tooltip` goes on one
+ * anchor placed over the hovered cell or element, which app/tooltip shows as it shows any
+ * other, and a clipped value's `title` goes on the canvas through app/value-title, where the
  * browser shows it at the pointer.
  *
  * The anchor takes no pointer events, so a press, a drag and a drop still land on the canvas.
@@ -17,6 +17,7 @@
 
 import {onMediaGrid} from "app/media-grid";
 import {laneRowForFile, laneTooltipText} from "app/row-status";
+import {setValueTitle} from "app/value-title";
 
 /**
  * @typedef {import("app/media-grid").MediaGrid} MediaGrid
@@ -24,8 +25,8 @@ import {laneRowForFile, laneTooltipText} from "app/row-status";
  * @typedef {{title?: string, tooltip?: string, rect?: DOMRect | null}} HoverText
  */
 
-/** The `title` of a folder row's checkbox, as the table's folder rows wrote it. */
-const FOLDER_CHECKBOX_TITLE = "Select all loaded files in this folder";
+/** The tooltip of a folder row's checkbox, as the table's folder rows wrote it. */
+const FOLDER_CHECKBOX_TOOLTIP = "Select all loaded files in this folder";
 
 let installed = false;
 
@@ -71,7 +72,7 @@ export function hoverTextFor(grid, hover) {
     }
     if (columnKey === "__select") {
         if (row.kind === "folder") {
-            return hover.part === "checkbox" ? {title: FOLDER_CHECKBOX_TITLE} : null;
+            return hover.part === "checkbox" ? {tooltip: FOLDER_CHECKBOX_TOOLTIP, rect: grid.cellRect(index, "__select")} : null;
         }
         const lane = row.kind === "file" ? laneRowForFile(row.id) : null;
         const text = lane ? laneTooltipText(lane) : "";
@@ -106,11 +107,7 @@ export function bindGridTooltips(grid) {
             return;
         }
         title = text;
-        if (text === "") {
-            grid.canvas.removeAttribute("title");
-        } else {
-            grid.canvas.setAttribute("title", text);
-        }
+        setValueTitle(grid.canvas, text);
     };
 
     const leave = () => {

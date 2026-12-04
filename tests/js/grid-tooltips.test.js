@@ -193,10 +193,11 @@ describe("a cell element's hover text", () => {
         expect(grid.canvas.hasAttribute("title")).toBe(false);
     });
 
-    it("gives a folder row's checkbox the title the table's checkbox had", () => {
+    it("gives a folder row's checkbox the tooltip the table's checkbox had", () => {
         const grid = fakeGrid();
         grid.hover(hover(0, {id: "/media/tv", kind: "folder", attrs: {}, cells: [""]}, {columnKey: "__select", part: "checkbox"}));
-        expect(grid.canvas.getAttribute("title")).toBe("Select all loaded files in this folder");
+        expect(anchor().dataset.tooltip).toBe("Select all loaded files in this folder");
+        expect(grid.canvas.hasAttribute("title")).toBe(false);
         grid.hover(hover(0, {id: "/media/tv", kind: "folder", attrs: {}, cells: [""]}, {columnKey: "__select", part: "lane"}));
         expect(grid.canvas.hasAttribute("title")).toBe(false);
     });

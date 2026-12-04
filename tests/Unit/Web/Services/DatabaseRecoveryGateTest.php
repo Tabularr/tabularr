@@ -39,12 +39,12 @@ use App\Web\Security\PublicRouteRegistry;
 use App\Web\Security\UntrustedProxySighting;
 use App\Web\Services\DatabaseRecoveryCodes;
 use App\Web\Services\DatabaseRecoveryGate;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Database\DatabaseFileFixtures;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * What every request gets while the start is held at a database that cannot be used, and
@@ -456,7 +456,7 @@ final class DatabaseRecoveryGateTest extends TestCase
                 new BackupFileProbe(new DatabaseFileInspector($logger)),
             ),
             $this->codes,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             new NetworkAccessGuard($policies, $config, new PublicRouteRegistry(), new UntrustedProxySighting($this->dir . '/sighting.json', '4242'), $logger, new PlainHttpVisitorSighting($this->dir . '/plain-http.json', '4242'), new LoopbackRelay(new ThisMachineNames(new SettableMonotonicClock(), static fn(): array => []), $config, true), new LoopbackRelaySighting($this->dir . '/loopback-relay.json', '4242')),
             $policies,
             $this->account,

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Web\Setup\SetupStep;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * What a person reads about a library that waits for its first scan: Setup's First Scan step
@@ -84,6 +84,6 @@ final class FirstScanWaitTextsViewTest extends TestCase
     /** @param array<string, mixed> $data */
     private function render(string $template, array $data): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($template, $data);
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($template, $data);
     }
 }

@@ -16,6 +16,59 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Help on buttons, badges, and headers shows in Tabularr's own tooltip.** About 440 hints
+  that the browser showed late, in its own font, on one long line, such as the Column Builder's
+  sort button, now open in Tabularr's tooltip after a short pause, at once on a keyboard focus,
+  and wrapped to fit. The browser's own hover stays only for a value cut off at its edge, such as
+  a long file name, and a test fails when a page shows one anywhere else.
+- **Docs — Every install guide's compose file is the compose file that comes with Tabularr.** The
+  compose files of Install with Docker, Behind a Reverse Proxy, and the two Docker Desktop guides
+  now carry every line of `deploy/docker/compose.yaml` in its order, with `init: false`, the
+  `user:` line turned off with a `#`, and the volume `tabularr-data` for `/data`, and a fold under
+  each file says what the lines a newcomer would not know do. A line a guide changes, such as the
+  image, the media folder, or Docker Desktop's `127.0.0.1`, says why in the guide.
+- **Deploy — The feedback website and the preset website send their mail through Hostinger's mail
+  server as noreply@tabularr.com.** The mail is signed with tabularr.com's DKIM key, so it passes
+  DMARC, where PHP's `mail()` sent it with the host's own address and no signature. Each website
+  reads the mailbox's password from `mail.password` in its `private/config.json`, and its host
+  check fails with a sentence that names that key until it is filled, so an upload waits for it.
+  The feedback website's host needs PHP's `openssl` and no longer `mail()`.
+- **Internal — The media manager's own cover address, `/MediaCover/`, is gone.** No page reached it,
+  because a file without a title has no Sonarr or Radarr title either, and every cover is drawn
+  through the artwork address of its title.
+- **Performance — The top bar's memory figure on Windows answers in milliseconds.** Tabularr read
+  its processes' memory on Windows by starting PowerShell, which took most of a second and kept a
+  web worker busy while it waited. It now reads them from Windows directly, so the figure took 9 to
+  22 ms on a new Windows 11 machine instead of 0.8 to 1 s, and starts no program.
+- **Performance — The first page after Tabularr starts waits for no media tool.** Every newly
+  started process of Tabularr asked each of the six media tools for its version again before it
+  ran one, so the first page from a web worker after a restart waited for six programs. Each tool
+  that answers is now remembered for every process of Tabularr, by its file's path, size, and
+  modification time, and asked again only when that file changes. The first Media page after a
+  restart took 607 to 634 ms on a Debian machine instead of 906 to 936 ms.
+- **Performance — Title Matching opens faster after Tabularr starts.** A web worker now prepares
+  the conversion of titles written in Chinese, Japanese, Korean, and Cyrillic to Latin letters
+  while it starts, before it takes a request, rather than during the first Title Matching page.
+  That page took 122 to 162 ms after a start instead of 210 to 264 ms.
+- **Desktop — Every build of the desktop window uses one pinned Rust version and refuses a
+  warning.** `desktop/rust-toolchain.toml` names Rust 1.99.1, which rustup installs on Windows and
+  on a Mac and which the Linux build image reads from the file. The Windows, macOS, and Linux
+  builds now stop on a warning in Tabularr's own code, as the Linux build already did.
+- **Diagnostics — A newer release shows as a reminder in the top bar on every page.** While the
+  last update check found a newer release, the health badge in the top bar shows a reminder that
+  names the new version and the one you run, says what the Updates section of the Status page in
+  Settings offers for it, and links to the release notes, or to the website's changelog when the
+  feed names none, in a new tab. The Media Table, the Tasks page, and other pages without the
+  Settings sidebar showed no sign of an update before. A dismissed reminder comes back when a newer
+  release is found, and installing the update clears it. The dot beside the version in the
+  Settings sidebar and the update card stay as they were.
+- **UI — An alert on New Subtitles opens the step of Edit Subtitles that fixes it.** Pressing
+  *Ads found* opens *Clean*, *Long lines* and *Text errors* open *Fix*, a language alert opens
+  *Label*, and a timing alert such as *Ends 44 s late* opens *Basic Sync*, on the subtitle and with
+  any offset or speed the alert names filled in, and each alert's tooltip names the step it opens.
+  *Review* highlights every step that fixes one of the subtitle's alerts in the bar under the list,
+  and *More* with them when *Basic Sync* is one, and each highlighted step's tooltip names the
+  alerts it answers. The alerts in the strip of *Edit Subtitles* open their steps too.
 - **Performance — A decision on Metadata Matches while a library scan runs, and the counts of the
   Metadata Matches pages, take less time.** A decision you make while a scan runs counts again only
   the counts that read what your decision changed, and leaves the rest of the counts the scan left
@@ -40,6 +93,16 @@ All notable changes to this project are documented here. The format follows
   of the first one open, so you see what its score is made of, and the Episode Orders picture shows
   Slam Dunk, an anime whose sources number its episodes differently.
 
+- **UI — The Episode Matching card shows what each order can do, and Set Episode Order in Plex keeps its settings over its list.**
+  The name of each order in a series' season table opens a menu with *Use in Tabularr*, *Set in
+  Plex…*, and *Compare Episodes*, and a note that you can close says so. The table says how many
+  files each order holds at their own number and whether Plex offers it. When several orders fit
+  equally well, Tabularr chooses the one Plex offers and names the others. *Use* keeps the card
+  with a line that says what changed and an *Undo* that puts back the order and the first source.
+  A way out the series doesn't need says *Not needed* and why. For one series, Set Episode Order
+  in Plex puts its libraries, its order now, and *New Order* over the columns they change, only its
+  list scrolls, each file takes one line, *Read Again from Plex* shows that it is reading, and
+  *Look for New Orders* says when Plex didn't take the refresh instead of blaming a permission.
 - **Internal — Running `land` again for a branch that waits in the line keeps its place.** The
   second `php tools/gate.php land` checks the new tip for conflicts and docs, gives the waiting place
   the new tip and options, and exits, and the command that first submitted the branch lands the new
@@ -86,6 +149,11 @@ All notable changes to this project are documented here. The format follows
   the dev server's rendered files, a gate check's output, and Infection's working files no longer
   land in the checkout. The table benchmark removes a snapshot nothing has used for 30 days, and a
   test fails when a tool names a new throwaway folder under the checkout.
+- **Internal — The license notices describe only the macOS runtime this project builds.** The
+  notices' inputs no longer hold a second description of FrankenPHP's own macOS release, which no
+  package ships, nor the sources of its libraries, so the sources archive is the Windows runtime's
+  alone and the notices build refuses a pin of that release. The notices and the archive are the
+  same as before.
 - **Desktop — Opening Tabularr again while its window is open brings that window to the front.**
   On Windows and Linux, opening Tabularr from the Start menu, the desktop icon, or the app menu
   while its window was open opened a second window exactly over the first, on the home page. The
@@ -176,6 +244,61 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Internal — The container image passes its install check again.** The check's artifact row
+  expects the status line sender the image keeps on purpose, and its PUID and PGID rows turn on
+  Merge and Split Cues, which Merge Duplicate Cues needs, so the three rows no longer fail an image
+  that writes into its media correctly.
+- **UI — The feedback website's notice of one message says "Read it in the Inbox:".** It said
+  "Read them" for one message too.
+- **Library — A video's `.trickplay` folder and its folder in `Subs` follow it in every task that
+  renames or moves it.** Rename Files, Rename from Template, Rename Files in Media Manager, Rename
+  Temporary Episode Names, Shorten Long Filenames, Rename from MediaInfo, Replace Special Characters
+  in Filenames, Move Files, and the tasks that install a new version of a file under a new name now
+  take the folder named after the video with `.trickplay` after it, and the folder named after the
+  video inside `Subs`, as Rename to Episode Order did, so a rename no longer leaves Jellyfin's seek
+  previews or a release's subtitles under a name no video has. Move Files takes them only to a
+  folder on the same disk, because a folder is only ever renamed, and the next run of a task that
+  changes files renames a folder a stopped run left behind. A run no longer lists the files inside
+  those folders as files of its own, which it then reported as not found once the folder had moved.
+- **Library — After Rename Files in Media Manager, the library follows the files Sonarr or Radarr
+  renamed itself.** Sonarr renames every file named after the video that it knows of, such as a
+  subtitle, an EDL file, and a thumbnail, and the library kept those files at their old names until
+  the next library scan, which counted each one as missing. Their library rows now follow them as
+  soon as Sonarr or Radarr answers.
+- **Library — Two runs that start at once after a stopped rename no longer take each other's
+  subtitles as files of their own.** A run that finds the subtitles and other files of a stopped
+  run being moved by another run, or still waiting for a later run, leaves them out of its own
+  files, so it never renames one under the old name of its video.
+- **Library — A dry run after a stopped rename shows the files beside the video as the real run
+  would leave them.** It names in its log each file the real run would move beside its video
+  first, and leaves those files out of its own list, rather than treating a thumbnail or a subtitle
+  that waits at the old name as a file of its own with a name the real run would not give it.
+- **Library — The run that finishes a stopped rename tells the media servers and the open Media
+  Table.** With Ask Connections to Rescan on, the media servers are asked to read the folder of the
+  video and its subtitles, as a finished rename asks them, so they no longer show the files at the
+  old name until their own scan, and an open Media Table shows the new names at once.
+- **Library — A rename task that fails partway no longer leaves its subtitles waiting for its worker
+  to end.** When a task stops with an error between writing down a video's subtitles and other files
+  and moving them, it hands them to the next run of a task that changes files at once, or forgets
+  them when the video never moved, rather than leaving them under a worker that may run other tasks
+  for a long time.
+
+- **Backup — The next start deletes the copy of a backup that a stopped restore left.** A restore
+  that was stopped after it copied the backup beside the database, such as by a power cut or a
+  killed process, left a file named like `tabularr.db.restore-<hex>.tmp`, the size of the whole
+  database, until the next restore or backup an hour later. The next start of Tabularr now deletes
+  it, and never a copy that a running restore still uses.
+- **UI — The log line of a task's popover wraps between words.** In the popover a running task's
+  chip opens, a narrow popover broke a word of the log line in the middle, as "r" and "eads". The
+  line now wraps between words, and a word wider than the popover ends in an ellipsis.
+- **Processing — The timing line of another cue left inside a cue's text is removed, not
+  wrapped.** A subtitle whose blocks were malformed can hold the number and timing of another cue
+  in a cue's text, such as `299 00:15: 00:15:14,145`. *Fix* wrapped the line as a long one, and New
+  Subtitles showed it as *Long lines*. The new text correction *Remove Malformed Timing Lines*, on
+  by default in the Clean and Fix tasks, removes the number and the timing before any line is
+  wrapped or measured, so New Subtitles counts such a cue as a *Text error* and *Fix* proposes no
+  wrap for it. A cue that only mentions a time or a number, such as "Meet me at 10:30" or "Room
+  299", keeps its text.
 - **Performance — An update that adds an index no longer slows metadata merges until that night's
   maintenance.** The database upgrade analyzes each table that gained an index, so the merge a
   scan runs for each title it changed plans from true figures at once. On a large library whose

@@ -71,7 +71,7 @@ final class FlagIconTest extends TestCase
         $html = FlagIcon::renderFlagImg('utf:🇺🇸', 'Ben & "Jerry"');
 
         self::assertNotNull($html);
-        self::assertStringContainsString('title="Ben &amp; &quot;Jerry&quot;"', $html);
+        self::assertStringContainsString('data-tooltip="Ben &amp; &quot;Jerry&quot;"', $html);
     }
 
     public function testAnEmptyTitleAddsNoTitleAttribute(): void
@@ -127,7 +127,7 @@ final class FlagIconTest extends TestCase
     public function testAFlagDrawnAloneKeepsItsEmojiAndNamesTheLanguageInItsTitle(): void
     {
         self::assertSame(
-            '<img src="/assets/flags/1f1fa-1f1f8.svg" alt="🇺🇸" class="utf-flag-img" title="English">',
+            '<img src="/assets/flags/1f1fa-1f1f8.svg" alt="🇺🇸" class="utf-flag-img" data-tooltip="English">',
             FlagIcon::renderFlagImg('utf:🇺🇸', 'English'),
         );
     }

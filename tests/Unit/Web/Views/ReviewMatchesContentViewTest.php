@@ -20,8 +20,8 @@ use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\ReviewMatchRow;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Metadata Matches as drawn: each view names and describes itself over its rows, each title's status
@@ -102,8 +102,26 @@ final class ReviewMatchesContentViewTest extends TestCase
         $needs = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Needs->value, providers: self::PROVIDERS), [$row(5, EpisodeOrderGroup::Needs)], ['needs' => 1]);
         $fits = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Fits->value, providers: self::PROVIDERS), [$row(6, EpisodeOrderGroup::Fits)], ['fits' => 1]);
 
-        self::assertStringContainsString('href="/metadata-matches/servers?view=wrong-waiting&amp;title=5" title="List these files under Waiting for Episode Matching"', $needs);
-        self::assertStringContainsString('href="/metadata-matches/servers?view=wrong&amp;title=6" title="List these files under Wrong Episodes"', $fits);
+        self::assertStringContainsString('href="/metadata-matches/servers?view=wrong-waiting&amp;title=5" data-tooltip="List these files under Waiting for Episode Matching"', $needs);
+        self::assertStringContainsString('href="/metadata-matches/servers?view=wrong&amp;title=6" data-tooltip="List these files under Wrong Episodes"', $fits);
+    }
+
+    /**
+     * A series no Plex server shows grays out Set in Plex… with a reason short enough for the one
+     * line a menu row's description takes, and its heading of the fit column wraps rather than run
+     * into Specials, which stands next to it without In Plex.
+     */
+    public function testASeriesNoPlexShowsSaysWhySetInPlexIsOffInOneLine(): void
+    {
+        $seasons = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$seasons], '', '', '', false, true, null, tmdbService: 'themoviedb', tmdbId: '7');
+
+        $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
+
+        self::assertStringContainsString('<span class="menu-item-label">Set in Plex…<span class="menu-item-description">No Plex server shows this series.</span></span>', $html);
+        self::assertStringNotContainsString('pm-seasons__plex', $html);
+        $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/provider-match.css');
+        self::assertMatchesRegularExpression('/\.pm-seasons th\.pm-seasons__fit \{[^}]*white-space: normal;/', $css);
     }
 
     /**
@@ -122,7 +140,15 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
-        self::assertMatchesRegularExpression('#<button type="button" class="pm-seasons__label pm-seasons__pick" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="order:tmdbGroup-g1"[^>]*>TMDB Seasons</button>#', $html);
+        self::assertStringContainsString('<button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--menu" aria-haspopup="menu" aria-expanded="false" aria-controls="pm-order-menu-5-1" data-action="review-matches.order-menu"><span class="pm-seasons__pick-name">TMDB Seasons</span>' . Icon::OpensMenu->html('pm-seasons__caret') . '</button>', $html, 'An order\'s name opens its menu, marked by a chevron.');
+        self::assertStringContainsString('<div class="menu menu--fixed pm-order-menu" id="pm-order-menu-5-1" role="menu" aria-label="TMDB Seasons" hidden>', $html);
+        self::assertStringContainsString('<button type="button" class="menu-item" role="menuitem" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="order:tmdbGroup-g1">Set in Plex…</button>', $html);
+        self::assertStringContainsString('hx-post="/ui/title/5/episode-orders/use"', substr($html, (int) strpos($html, 'id="pm-order-menu-5-1"')), 'Its menu uses the order in Tabularr.');
+        self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $html, 'The table says how many files each order holds at their own numbers.');
+        self::assertStringContainsString('<td class="pm-seasons__plex">Offered</td>', $html);
+        self::assertStringContainsString('data-help-tip="review-matches.order-names"', $html, 'A tip says the names open menus.');
+        self::assertStringContainsString('<h3 class="pm-ways-head">If That Is Not Enough</h3>', $html);
+        self::assertStringContainsString('hx-disabled-elt="this" hx-indicator="closest [data-match-target]"', $html, 'Use marks the card busy while it runs.');
         self::assertStringContainsString('data-set-order-wish="order:tvdbAiring"', $html);
         self::assertStringContainsString('<span class="pm-seasons__label">On Disk</span>', $html, 'On Disk is no order to set.');
         $marks = (int) strpos($html, 'class="pm-season-marks"');
@@ -131,7 +157,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringNotContainsString('class="pm-badges"', $html);
         self::assertStringContainsString('<span class="pm-way__mark">' . Icon::EpisodeWayUseOrder->html() . '</span>', $html);
         self::assertStringContainsString('<span class="pm-way__mark">' . Icon::EpisodeWayRename->html() . '</span>', $html);
-        self::assertStringContainsString('>Use TMDB Seasons in Tabularr</button>', $html);
+        self::assertStringContainsString(' Use TMDB Seasons in Tabularr</button>', $html);
         self::assertStringContainsString('<p class="pm-way__name">Use TMDB Seasons in Tabularr and in Plex', $html);
         self::assertStringContainsString('<span class="pm-shows__right">' . Icon::StatusCompleted->html('pm-shows__check') . ' ', $html);
     }
@@ -144,8 +170,8 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
-        self::assertStringContainsString('<a class="pm-link" href="https://www.themoviedb.org/tv/7" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 7" title="Opens TMDB 7 in a new tab">TMDB</a>', $html);
-        self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/312964" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 312964" title="Opens TVDB 312964 in a new tab">TVDB</a>', $html);
+        self::assertStringContainsString('<a class="pm-link" href="https://www.themoviedb.org/tv/7" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 7" data-tooltip="Opens TMDB 7 in a new tab">TMDB</a>', $html);
+        self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/312964" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 312964" data-tooltip="Opens TVDB 312964 in a new tab">TVDB</a>', $html);
     }
 
     /**
@@ -154,7 +180,7 @@ final class ReviewMatchesContentViewTest extends TestCase
      */
     public function testEpisodesOnServersCountsItsWholeViewAndNamesWhereItsKindsAreTurnedOn(): void
     {
-        $view = static fn(ReviewMatchesQuery $query, array $groups, int $total): string => (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+        $view = static fn(ReviewMatchesQuery $query, array $groups, int $total): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
             'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => $groups, 'series' => '', 'total' => $total, 'page' => 1, 'pages' => 1, 'label' => 'Wrong Episodes', 'error' => ''],
             'query' => $query,
         ]);
@@ -178,7 +204,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     {
         $name = 'Star Harbor - S01E02 - Salt and Copper [WEBDL-1080p][EAC3 5.1][x264]-GROUP.mkv';
         $file = new ShownEpisodeRow(41, 5, 'Star Harbor', 2024, 'plex', 'Plex Main', 4, '7', '702', ShownEpisodeKind::Unmatched, 1, 2, 'Salt and Copper', '', null, '2026-11-24 12:00:00', $name);
-        $view = static fn(ReviewMatchesQuery $query, array $wrong): string => (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+        $view = static fn(ReviewMatchesQuery $query, array $wrong): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
             'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => $wrong, 'groups' => ['titles' => 0, 'files' => 3], 'whole' => 3, 'series' => '', 'total' => count($wrong), 'page' => 1, 'pages' => 1, 'label' => 'Hidden', 'error' => ''],
             'query' => $query,
         ]);
@@ -215,7 +241,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $name = 'Pokemon (1997) - S25E43 - [HDTV-1080p][8bit][x265][AAC 2.0] - The Road Most Traveled';
         $emby = new ShownEpisodeRow(41, 5, 'Pokemon', 1997, 'emby', 'Emby Main', 4, '7', '702', ShownEpisodeKind::Unmatched, 25, 43, 'The Road Most Traveled', $name, null, '2026-11-24 12:00:00', $name . '.mkv');
         $plex = new ShownEpisodeRow(42, 5, 'Pokemon', 1997, 'plex', 'Plex Main', 3, '7', '703', ShownEpisodeKind::Another, 25, 43, 'The Road Most Traveled', 'Episode 43', null, '2026-11-24 12:00:00', $name . '.mkv');
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
             'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [['row' => $emby, 'link' => ''], ['row' => $plex, 'link' => '']], 'groups' => ['another' => 1, 'unmatched' => 1], 'series' => '', 'total' => 2, 'page' => 1, 'pages' => 1, 'label' => 'Wrong Episodes', 'error' => ''],
             'query' => new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS),
         ]);
@@ -233,7 +259,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     {
         $row = static fn(int $id, int $titleId, string $title, int $number): ShownEpisodeRow => new ShownEpisodeRow($id, $titleId, $title, 2020, 'plex', 'Plex', 3, '7', 'r' . $id, ShownEpisodeKind::Unmatched, 1, $number, 'Episode ' . $number, '', null, '2026-11-24 12:00:00', $title . ' S01E0' . $number . '.mkv');
         $wrong = [['row' => $row(1, 5, 'Harbor Lights', 1), 'link' => ''], ['row' => $row(2, 5, 'Harbor Lights', 2), 'link' => ''], ['row' => $row(3, 6, 'Cold Water', 1), 'link' => ''], ['row' => $row(4, 5, 'Harbor Lights', 3), 'link' => '']];
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
             'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => $wrong, 'seriesFiles' => [5 => 40, 6 => 1], 'groups' => ['another' => 0, 'unmatched' => 41], 'series' => '', 'total' => 41, 'page' => 1, 'pages' => 2, 'label' => 'Wrong Episodes', 'error' => ''],
             'query' => new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, group: 'unmatched', providers: self::PROVIDERS),
         ]);
@@ -335,7 +361,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     public function testToDecideSaysWhenTheAddressNamedAViewThatIsNotThere(): void
     {
         $line = 'The address names the Missing TVDB view, which is not there while TVDB is turned off, so To Decide is shown in its place.';
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
             'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => [], 'series' => '', 'total' => 0, 'page' => 1, 'pages' => 1, 'label' => 'To Decide', 'absent' => $line, 'error' => ''],
             'query' => new ReviewMatchesQuery('missing-thetvdb', providers: ['themoviedb']),
         ]);
@@ -356,7 +382,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     {
         $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
         $row = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 2], [$line], '', '', '', false, true, null);
-        $orders = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+        $orders = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
             'review' => ['rows' => [], 'pairs' => [], 'orders' => [$row], 'changes' => [], 'wrong' => [], 'groups' => ['needs' => 318], 'series' => '', 'total' => 318, 'page' => 1, 'pages' => 13, 'error' => ''],
             'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Needs->value, providers: self::PROVIDERS),
         ]);
@@ -372,7 +398,7 @@ final class ReviewMatchesContentViewTest extends TestCase
      */
     public function testAViewNarrowedToOneSeriesCountsTheWholeViewBesideItsNameAndTheSeriesOnItsKinds(): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
             'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => ['another' => 20, 'unmatched' => 0], 'whole' => 7631, 'series' => '2 Broke Girls (2011)', 'total' => 20, 'page' => 1, 'pages' => 1, 'label' => 'Waiting for Episode Matching', 'error' => ''],
             'query' => new ReviewMatchesQuery(ReviewMatchesQuery::WRONG_WAITING, providers: self::PROVIDERS, titleId: 5),
         ]);
@@ -473,7 +499,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     public function testARowSaysWhenTheTvdbMarksTheOrderAsRandomized(): void
     {
         $line = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(0, 0, 2, 0, null), true);
-        $render = static fn(bool $randomized): string => (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-orders.php', [
+        $render = static fn(bool $randomized): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-orders.php', [
             'review' => ['orders' => [new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 2], [$line], '', '', '', false, true, orderRandomized: $randomized)], 'changes' => [], 'groups' => ['needs' => 1]],
             'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, providers: self::PROVIDERS),
         ]);
@@ -489,7 +515,7 @@ final class ReviewMatchesContentViewTest extends TestCase
      */
     public function testToDecideLeadsWithTheSettingsThatChooseWhatItLists(): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
             'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => [], 'series' => '', 'total' => 0, 'page' => 1, 'pages' => 1, 'label' => 'To Decide', 'episodes' => true, 'error' => ''],
             'query' => new ReviewMatchesQuery(providers: self::PROVIDERS),
         ]);
@@ -532,12 +558,13 @@ final class ReviewMatchesContentViewTest extends TestCase
             ['what' => 'Title', 'cells' => [['text' => 'Heat', 'links' => [], 'state' => ''], ['text' => 'Heat', 'links' => [], 'state' => 'same'], ['text' => 'Heat', 'links' => [], 'state' => 'same']]],
             ['what' => 'Runtime', 'cells' => [['text' => '1h 40m', 'links' => [], 'state' => ''], ['text' => '1h 40m, the median of its episodes', 'links' => [], 'state' => 'same'], ['text' => 'Unknown', 'links' => [], 'state' => '']]],
         ];
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-comparison.php', ['row' => $row, 'comparison' => $comparison]);
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-comparison.php', ['row' => $row, 'comparison' => $comparison]);
 
         self::assertStringContainsString('<table class="pm-details pm-comparison pm-comparison--three pm-details-only">', $html);
         self::assertSame(2, substr_count($html, '<col class="pm-details-col--mark">'), 'A gap stands between each two sides.');
         self::assertMatchesRegularExpression('~<tr><th scope="row">Title</th>\s*<td class="pm-details-side">\s*Heat\s*</td>\s*<td class="pm-details-gap" aria-hidden="true"></td>~', $html);
-        self::assertStringContainsString('<td class="pm-details-side is-same pm-details-cut" title="1h 40m, the median of its episodes">', $html);
+        self::assertStringContainsString('<td class="pm-details-side is-same pm-details-cut">', $html);
+        self::assertStringContainsString('<span title="1h 40m, the median of its episodes" data-title-value>1h 40m, the median of its episodes</span>', $html);
     }
 
     /**
@@ -584,7 +611,7 @@ final class ReviewMatchesContentViewTest extends TestCase
     {
         $row = new ReviewMatchRow(7, 'thetvdb', 'TVDB', 'Towa no Quon', 'Towa no Quon (2011)', MediaKind::Series, 2011, '', new MatchEvidence(runtimeSeconds: 2940.0), [], [], 'matched', true, [], records: $records);
 
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-comparison.php', ['row' => $row, 'comparison' => $row->comparison()]);
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-comparison.php', ['row' => $row, 'comparison' => $row->comparison()]);
     }
 
     /** A link among a row's facts takes its own text only, and the dot before it stays outside it. */
@@ -594,7 +621,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $html = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [$row], 1);
 
         self::assertSame(1, preg_match('~<p class="pm-row-facts">(.*?)</p>~s', $html, $facts));
-        self::assertSame(2, preg_match_all('~<span><a class="pm-link" href="[^"]+" target="_blank" rel="noreferrer noopener" aria-label="Open [^"]+" title="Opens [^"]+">[^<]+</a> [^<]+</span>~', $facts[1] ?? ''), 'Each link sits in a span of its own, which takes the dot.');
+        self::assertSame(2, preg_match_all('~<span><a class="pm-link" href="[^"]+" target="_blank" rel="noreferrer noopener" aria-label="Open [^"]+" data-tooltip="Opens [^"]+">[^<]+</a> [^<]+</span>~', $facts[1] ?? ''), 'Each link sits in a span of its own, which takes the dot.');
         self::assertSame(0, preg_match('~(?<!<span>)<a ~', $facts[1] ?? ''), 'No link is itself an item of the row, because the dot would be part of it.');
     }
 
@@ -638,7 +665,7 @@ final class ReviewMatchesContentViewTest extends TestCase
      */
     private function renderOrders(ReviewMatchesQuery $query, array $orders, array $groups): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
             'review' => ['rows' => [], 'pairs' => [], 'orders' => $orders, 'changes' => [], 'wrong' => [], 'groups' => $groups, 'series' => '', 'total' => count($orders), 'page' => 1, 'pages' => 1, 'error' => ''],
             'query' => $query,
         ]);
@@ -651,7 +678,7 @@ final class ReviewMatchesContentViewTest extends TestCase
      */
     private function render(ReviewMatchesQuery $query, array $rows, int $total, string $label = 'To Decide', array $kinds = [], array $groups = []): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
             'review' => ['rows' => $rows, 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => $groups, 'series' => '', 'total' => $total, 'page' => 1, 'pages' => 1, 'label' => $label, 'kinds' => $kinds, 'error' => ''],
             'query' => $query,
         ]);

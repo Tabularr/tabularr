@@ -256,6 +256,8 @@ final class ViewEchoScanner
         'FileNameText::html' => \App\Web\Presenters\FileNameText::class,
         // A name cut in the middle escapes both of its parts.
         'MiddleCut::html' => \App\Web\Presenters\MiddleCut::class,
+        // A clipped value's title escapes the value, and the mark after it is fixed.
+        'ValueTitle::attribute' => \App\Web\Presenters\ValueTitle::class,
         // Only `render()`. Its sibling `plain()` takes two already-rendered-markup
         // parameters, so its call sites document what they pass instead.
         'TitleTagChip::render' => \App\Web\Presenters\TitleTagChip::class,

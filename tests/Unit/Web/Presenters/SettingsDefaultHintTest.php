@@ -139,7 +139,7 @@ final class SettingsDefaultHintTest extends TestCase
     {
         $hint = \App\Web\Presenters\SettingsDefaultHint::of('..UI.Temp..', ' <root> ');
         self::assertSame(' placeholder=" " aria-describedby="default-hint-ui-temp"', $hint->inputAttributesHtml);
-        self::assertSame(' title="&lt;root&gt;"', $hint->wrapperAttributesHtml);
+        self::assertSame(' title="&lt;root&gt;" data-title-value', $hint->wrapperAttributesHtml);
         self::assertSame('<span class="control-affix-hint" id="default-hint-ui-temp"><span class="control-affix-hint-value">&lt;root&gt;</span></span>', $hint->hintHtml);
         self::assertSame('<span class="control-affix-hint" id="default-hint-ui-temp" data-visual-nondeterministic><span class="control-affix-hint-value">&lt;root&gt;</span></span>', \App\Web\Presenters\SettingsDefaultHint::of('..UI.Temp..', '<root>', environmentDerived: true)->hintHtml);
     }

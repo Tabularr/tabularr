@@ -88,7 +88,7 @@ describe("the Show As popover", () => {
     it("names a scale's theme color as a person reads it, and takes that name back", () => {
         open({as: "meter", from: "0", to: "10", scale: ["style-red", "warning-icon", "style-green"]});
         const stop = picker().querySelector('[data-display-stop="1"]');
-        expect(stop.title).toBe("amber (deeper)");
+        expect(stop.dataset.tooltip).toBe("amber (deeper)");
         expect(stop.getAttribute("aria-label")).toMatch(/: amber \(deeper\)$/);
         stop.click();
         const hex = picker().querySelector(".color-hex-input");

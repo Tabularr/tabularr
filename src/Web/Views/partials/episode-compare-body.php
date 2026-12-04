@@ -12,6 +12,7 @@ use App\Web\Presenters\EpisodeCompareRow;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -61,7 +62,7 @@ $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => 
     <div class="list-toolbar__end">
         <?php if ($compared['setInPlex']): ?>
             <button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $titleId ?>" data-set-order-wish="<?= ViewEscape::escape($compared['wish']) ?>"
-                    title="Opens Set Episode Order in Plex for this series, with the compared order chosen if Plex has it."><?= Icon::EpisodeOrder->html() ?> Set in Plex…</button>
+                    data-tooltip="Opens Set Episode Order in Plex for this series, with the compared order chosen if Plex has it."><?= Icon::EpisodeOrder->html() ?> Set in Plex…</button>
         <?php endif; ?>
         <a class="btn btn--sm" href="/ui/title/<?= (int) $titleId ?>/episode-compare.csv?<?= ViewEscape::escape($query) ?>" download="episodes-<?= (int) $titleId ?>.csv" data-action="episode-compare.export"><?= Icon::Export->html() ?> Export Table as CSV</a>
     </div>
@@ -80,7 +81,7 @@ $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => 
     <tbody>
     <?php foreach ($compared['rows'] as $row): ?>
         <tr data-fit="<?= ViewEscape::escape($row->filter()->value ?? '') ?>"<?= $row->note() !== '' ? ' class="is-warning"' : '' ?>>
-            <td class="data-table__main eo-name" title="<?= ViewEscape::escape(trim($row->number . ' ' . $row->name)) ?>"><span class="eo-clip"><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::escape($row->name) ?></span></td>
+            <td class="data-table__main eo-name"<?= ValueTitle::attribute(trim($row->number . ' ' . $row->name)) ?>><span class="eo-clip"><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::escape($row->name) ?></span></td>
             <?php if ($shown['date']): ?><td class="data-table__muted data-table__end eo-date<?= $row->date === '' ? ' data-table__blank' : '' ?>" data-label="Aired"><?= ViewEscape::escape($row->date) ?></td><?php endif; ?>
             <td class="eo-episode<?= $row->state === EpisodeMatchState::Sure ? '' : ' eo-episode--choice' ?>" data-label="<?= ViewEscape::escape($compared['provider']) ?>">
                 <?php if ($row->state === EpisodeMatchState::Sure): ?>
@@ -120,7 +121,7 @@ $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => 
             </td>
             <?php if ($shown['orderDate']): ?><td class="data-table__muted eo-date<?= $row->orderDate === '' ? ' data-table__blank' : '' ?>" data-label="Aired"><?= ViewEscape::escape($row->orderDate) ?></td><?php endif; ?>
             <td class="data-table__end"><?= Badge::html($row->stateLabel(), $row->stateTone(), small: true) ?><?php if ($row->note() !== ''): ?> <span class="eo-note"><?= ViewEscape::escape($row->note()) ?></span><?php endif; ?></td>
-            <?php if ($shown['proofs']): ?><td class="data-table__muted eo-proofs<?= $row->proofs === [] ? ' data-table__blank' : '' ?>" data-label="Proofs"<?php if ($row->proofs !== []): ?> title="<?= ViewEscape::escape(implode(', ', $row->proofs)) ?>"<?php endif; ?>><span class="eo-clip"><?= ViewEscape::escape(implode(', ', $row->proofs)) ?></span></td><?php endif; ?>
+            <?php if ($shown['proofs']): ?><td class="data-table__muted eo-proofs<?= $row->proofs === [] ? ' data-table__blank' : '' ?>" data-label="Proofs"<?php if ($row->proofs !== []): ?><?= ValueTitle::attribute(implode(', ', $row->proofs)) ?><?php endif; ?>><span class="eo-clip"><?= ViewEscape::escape(implode(', ', $row->proofs)) ?></span></td><?php endif; ?>
         </tr>
     <?php endforeach; ?>
     </tbody>

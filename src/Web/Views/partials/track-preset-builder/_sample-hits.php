@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -23,7 +24,7 @@ use App\Web\Presenters\ViewEscape;
     <ul class="tpb-sample-hit-list" aria-label="Sample files">
         <?php foreach ($hits as $hit): ?>
             <li>
-                <button type="button" class="tpb-sample-hit" title="<?= ViewEscape::escape($hit['name']) ?>"
+                <button type="button" class="tpb-sample-hit"<?= ValueTitle::attribute($hit['name']) ?>
                         hx-post="/partials/ctx-dialog/edit-tracks/preset-builder/form" hx-include="#track-preset-form"
                         hx-vals="<?= ViewEscape::jsonAttribute(['_pick_sample' => $hit['id']]) ?>"
                         hx-swap="none" hx-sync="#track-preset-form:queue all">

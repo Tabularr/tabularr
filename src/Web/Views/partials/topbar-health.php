@@ -64,7 +64,7 @@ $count = $problems === [] ? $reminders : count($problems);
     <a id="topbar-health"<?= $oobAttr ?><?= $refreshAttr ?>
        href="<?= ViewEscape::escape(AppLink::url(SettingsDestination::Status, section: 'health')) ?>"
        class="topbar-health <?= $tone ?>"
-       title="<?= ViewEscape::escape($title) ?>">
+       data-tooltip="<?= ViewEscape::escape($title) ?>">
         <span class="btn-count-badge topbar-health-count" aria-hidden="true"><?= ViewEscape::escape(CountFormatter::format($count)) ?></span>
         <span class="sr-only"><?= ViewEscape::escape($spoken) ?>. Open <?= ViewEscape::escape(SettingsPath::Status->value) ?></span>
     </a>

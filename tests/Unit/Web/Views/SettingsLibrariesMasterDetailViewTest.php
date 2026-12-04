@@ -9,6 +9,7 @@ use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Libraries page's master and detail, as the settings shell contract draws it: a
@@ -23,7 +24,7 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $_SESSION['_csrf_token'] = 'view-test-token';
     }
 
@@ -166,7 +167,7 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
             $this->texts($xpath, $head . '//div[contains(concat(" ", normalize-space(@class), " "), " stat-tile ")]/div[@class="stat-tile__value"]'),
         );
         self::assertSame(1, $this->nodeCount($xpath, $head . '//div[contains(@class, "stat-tile--warning")]'));
-        self::assertSame(1, $this->nodeCount($xpath, $head . '//p[@title="No statistics yet: Movies and Music"][contains(normalize-space(), "4 libraries · 3 paths · statistics of 2 of 4 libraries")]'));
+        self::assertSame(1, $this->nodeCount($xpath, $head . '//p[@data-tooltip="No statistics yet: Movies and Music"][contains(normalize-space(), "4 libraries · 3 paths · statistics of 2 of 4 libraries")]'));
         self::assertSame(1, $this->nodeCount($xpath, $head . '//*[@id="scan-libraries-btn-wrap"][@hx-get="/partials/scan-button?size=sm"]//button[contains(@class, "btn--sm")]'));
         self::assertSame(1, $this->nodeCount($xpath, $head . '//*[@id="scan-libraries-menu" and @data-change-location]'));
         self::assertSame(0, $this->nodeCount($xpath, '//header[contains(@class, "settings-action-bar")]//*[@id="scan-libraries-btn"]'));
@@ -227,7 +228,7 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
         $xpath = $this->xpath($this->renderer->render('pages/settings/libraries.php', $this->payload($libraries)));
 
         $tile = static fn(string $key): string => '//button[contains(@class, "settings-master-item")][@data-library-key="' . $key . '"]/span[contains(@class, "icon-tile")]';
-        self::assertSame(1, $this->nodeCount($xpath, $tile('tv') . '[@data-media-type="mixed"][@title="More than one media type"][not(contains(@class, "icon-tile--neutral"))]'));
+        self::assertSame(1, $this->nodeCount($xpath, $tile('tv') . '[@data-media-type="mixed"][@data-tooltip="More than one media type"][not(contains(@class, "icon-tile--neutral"))]'));
         self::assertSame(1, $this->nodeCount($xpath, $tile('music') . '[@data-media-type="unknown"][contains(@class, "icon-tile--neutral")]'));
         self::assertSame(1, $this->nodeCount($xpath, $tile('anime') . '[@data-media-type="series"]'));
         self::assertSame(0, $this->nodeCount($xpath, $tile('') . '[contains(@class, "icon-tile--neutral")]'));
@@ -241,7 +242,7 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
         $xpath = $this->xpath($this->renderer->render('pages/settings/libraries.php', $this->payload($libraries)));
 
         $tile = '//button[contains(@class, "settings-master-item")][@data-library-key="music"]/span[contains(@class, "icon-tile")]';
-        self::assertSame(1, $this->nodeCount($xpath, $tile . '[@data-media-type="unknown"][@title="Other"]/i[contains(@class, "fa-shapes")]'));
+        self::assertSame(1, $this->nodeCount($xpath, $tile . '[@data-media-type="unknown"][@data-tooltip="Other"]/i[contains(@class, "fa-shapes")]'));
         self::assertSame(0, $this->nodeCount($xpath, '//*[@title="Unknown"]'));
 
         $combo = json_decode($this->element($xpath, '//div[@id="path-media-type-combo"]')->getAttribute('data-combo'), true, 512, JSON_THROW_ON_ERROR);
@@ -260,7 +261,7 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
         $xpath = $this->xpath($this->renderer->render('pages/settings/libraries.php', $this->payload($libraries)));
 
         $tile = '//button[contains(@class, "settings-master-item")][@data-library-key="music"]/span[contains(@class, "icon-tile")]';
-        self::assertSame(1, $this->nodeCount($xpath, $tile . '[contains(@class, "icon-tile--neutral")][@data-media-type="none"][@title="No paths yet"]/i[contains(@class, "fa-circle-question")]'));
+        self::assertSame(1, $this->nodeCount($xpath, $tile . '[contains(@class, "icon-tile--neutral")][@data-media-type="none"][@data-tooltip="No paths yet"]/i[contains(@class, "fa-circle-question")]'));
     }
 
     public function testThreeLibrariesOrFewerDrawTheStrip(): void
@@ -350,7 +351,7 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
         self::assertSame(1, $this->nodeCount($xpath, '//table//thead//th[6][contains(@class, "data-table__center")][normalize-space()="Servers"]'));
         $several = $anime . '/tr[2]/td[6][contains(@class, "data-table__center")]';
         self::assertSame(2, $this->nodeCount($xpath, $several . '//span[@class="library-path-server"]'));
-        self::assertSame(1, $this->nodeCount($xpath, $several . '//span[@class="library-path-server"][@title="Jellyfin"]//span[@data-logo="jellyfin"]'));
+        self::assertSame(1, $this->nodeCount($xpath, $several . '//span[@class="library-path-server"][@data-tooltip="Jellyfin"]//span[@data-logo="jellyfin"]'));
         self::assertSame(1, $this->nodeCount($xpath, $several . '//span[@class="sr-only" and normalize-space()="Plex Main"]'));
         self::assertSame(1, $this->nodeCount($xpath, $anime . '//tr[@data-path-media-servers="jf_main,plex_main"]'));
 
@@ -558,7 +559,7 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
         $html = $this->renderer->render('pages/settings/libraries.php', $this->payload($this->fourLibraries()));
 
         self::assertStringContainsString('<span class="library-path-text">/<wbr>media/<wbr>anime</span>', $html);
-        self::assertStringContainsString('title="/media/anime"', $html);
+        self::assertStringContainsString('data-tooltip="/media/anime"', $html);
 
         self::assertStringContainsString('class="data-table__fill data-table__wrap data-table__mono library-path-cell library-col-path"', $html);
         $libraries = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/settings-libraries.css');

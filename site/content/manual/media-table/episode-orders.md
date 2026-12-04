@@ -80,15 +80,25 @@ Each row has a table of the episodes in each season, with a column for each seas
 
 The marks above each table count the seasons that differ, such as “2 of 40 seasons differ,” and say *The specials differ* when the specials do. A mark beside them says which seasons hold your files. When one of the two choices is *On Disk*, a season is marked only where it holds more files than the order lists, because a file you don't have is no difference in the order, and the marks say which seasons hold more files than the order lists. Specials are left out of how many episodes fit.
 
-The name of an order that Plex offers for the series is a button. Click it, and [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex) opens with that order chosen, so you see what every episode becomes before Plex changes.
+Beside the seasons, *Files at Their Own Numbers* says how many of your files each order holds at their own number, such as "89 of 89", in teal when it holds all of them, and *In Plex* says whether Plex offers the order for the series. *TVDB Aired* says until when Plex offers TVDB's orders.
+
+The name of each order opens a menu, which the arrow beside the name points to, and a note above the table says so until you close it with its X. The menu has three choices:
+
+- *Use in Tabularr* numbers TMDB's episodes by that order in Tabularr, as *Use* in the ways out does.
+- *Set in Plex…* opens [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex) with that order chosen, so you see what every episode becomes before Plex changes. It is grayed out with the reason under it when Plex does not offer the order.
+- *Compare Episodes* opens that order beside your files.
 
 The marks under a row's name say how many of your episodes fit each order, whether Plex offers the order, and whether the newest episode fits. If the newest episode of a series that still airs doesn't fit, the next one won't either.
 
-Plex offers only some of TMDB's orders, and lists them once it has refreshed the series. A row says so when Plex doesn't list its order: Plex can't be set to that order, but its *Use* button still makes Tabularr number TMDB's episodes by it, so your files take their episode names and dates from it.
+Plex offers only some of TMDB's orders, and lists them once it has refreshed the series. *In Plex* says *Not offered* when Plex doesn't list an order: Plex can't be set to that order, but *Use in Tabularr* in its menu still makes Tabularr number TMDB's episodes by it, so your files take their episode names and dates from it.
+
+When several orders hold as many of your files, Tabularr chooses the one Plex offers, because only that one can be set in Plex too. The first way out then names the orders that fit as well but that Plex doesn't offer, so you can choose one of them from its menu instead.
 
 ### Ways Out, in the Order to Try Them
 
-A row under *Ready to Switch* or *Needs You* lists the ways to make every file show as the right episode, in the order to try them. Each way is led by an icon of its own. The way that fits the series best is marked *Fits this series best*. A way that can't help this series has a dashed ring around its icon, and its text says why, such as when Sonarr manages the series.
+A row under *Ready to Switch* or *Needs You* lists the ways to make every file show as the right episode, in the order to try them. The first way stands on its own, and the others follow under *If That Is Not Enough*. Each way is led by an icon of its own. The way that fits the series best is marked *Fits this series best*. A way that can't help this series has a dashed ring around its icon, and its text says why, such as when Sonarr manages the series. A way that this series doesn't need is marked *Not needed*, and its text says why, such as when a TMDB order already holds every file at its own number.
+
+Under *Ready to Switch*, when every Plex server still shows every file as the right episode, a line under the servers says why to switch now: Plex stopped offering TVDB's orders, so setting a TMDB order while every file still shows right keeps it that way.
 
 | Way | Does |
 |---|---|
@@ -114,7 +124,7 @@ When a Jellyfin server shows files of the series wrong, a note says where Jellyf
 | Action | Does |
 |---|---|
 | *Compare Episodes* | Opens the episodes side by side |
-| *Use* with the order's name | Numbers TMDB's episodes by that order in Tabularr, the same as choosing it on the [Order tab](the-detail-panel.md#episode-order). It also makes TMDB the series' first source, and *Undo First Source* in the note that says so takes that back. It changes nothing in Plex |
+| *Use* with the order's name | Numbers TMDB's episodes by that order in Tabularr, the same as choosing it on the [Order tab](the-detail-panel.md#episode-order). It also makes TMDB the series' first source. It changes nothing in Plex. The row stays, with a line at its top that says what changed, so *Set in Plex…* is still there, and *Undo* on that line puts back the order and the first source the series had before |
 | *Set in Plex…* | Opens [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex), which shows what every episode becomes before it changes the series in Plex |
 | *TMDB* and *TVDB* | Open the series' page on that site |
 | *Hide* | Takes the series out of its group until you choose *Unhide* under *Hidden* |

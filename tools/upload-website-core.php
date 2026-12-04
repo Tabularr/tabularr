@@ -630,7 +630,7 @@ final readonly class UploadLiveCheck
      * The host's PHP as the probe file reported it, or why it could not be read. `$status` is the HTTP status.
      *
      * @param-out int $status
-     * @return array{php: string, extensions: array<string, bool>, mail: bool}|string
+     * @return array{php: string, extensions: array<string, bool>}|string
      */
     public function probe(string $name, ?int &$status = null): array|string
     {
@@ -647,7 +647,7 @@ final readonly class UploadLiveCheck
             $extensions[(string) $key] = $on === true;
         }
 
-        return ['php' => $data['php'], 'extensions' => $extensions, 'mail' => ($data['mail'] ?? false) === true];
+        return ['php' => $data['php'], 'extensions' => $extensions];
     }
 
     /**
@@ -1204,9 +1204,6 @@ final class UploadRun
         $missing = array_values(array_filter($this->config->site->extensions($this->repository, $accounts), static fn(string $name): bool => !($found['extensions'][$name] ?? false)));
         if ($missing !== []) {
             return 'The host\'s PHP lacks ' . implode(', ', $missing) . '. Turn it on in hPanel under PHP Configuration, then switch again.';
-        }
-        if ($this->config->site === UploadSite::Feedback && !$found['mail']) {
-            return 'The host\'s PHP has no mail(), which the feedback form\'s hourly notice sends with.';
         }
 
         return null;

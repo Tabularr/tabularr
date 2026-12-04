@@ -27,6 +27,6 @@ $label = CountFormatter::withNoun($activeTaskCount, 'active task', 'active tasks
       hx-swap="outerHTML"
       hx-sync="this:replace"
       data-live-morph
-      title="<?= ViewEscape::escape($label) ?>"
+      data-tooltip="<?= ViewEscape::escape($label) ?>"
       aria-label="<?= ViewEscape::escape($label) ?>"
       <?= $activeTaskCount === 0 ? 'hidden' : '' ?>><?= $activeTaskCount > 0 ? ViewEscape::escape(CountFormatter::format($activeTaskCount)) : '' ?></span>

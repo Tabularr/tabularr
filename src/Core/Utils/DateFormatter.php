@@ -157,7 +157,7 @@ class DateFormatter
         }
 
         return '<time datetime="' . gmdate('Y-m-d\TH:i:s\Z', $ts) . '"'
-            . ' title="' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '">'
+            . ' data-tooltip="' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '">'
             . htmlspecialchars($visible, ENT_QUOTES, 'UTF-8')
             . '</time>';
     }

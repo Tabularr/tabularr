@@ -17,6 +17,7 @@ use PresetSite\Drawings\DrawRefusal;
 use PresetSite\Drawings\DrawSeal;
 use PresetSite\GitHub\CurlTransport;
 use PresetSite\Text\TextRules;
+use Site\Mail\Mailbox;
 
 /**
  * Checks a tree on the host it runs on: PHP, the operator's folder, the config, the database, and GitHub.
@@ -58,11 +59,11 @@ final class HostCheck
         }
         $this->say(extension_loaded('intl') && TextRules::skeleton('ᴏ') === 'o', 'A letter that is written another way is known.', 'The extension intl writes no letter another way, so no name can be taken.');
         $this->folder();
-        $this->say(function_exists('mail'), 'PHP can send mail.', 'The function mail is turned off, so no mail says that a preset waits.');
         $config = HostConfig::load($this->root);
         $this->say($config instanceof HostConfig, 'The config file can be used.', is_string($config) ? $config : 'Make ' . HostConfig::FILE . ' as the guide says.');
         if ($config instanceof HostConfig) {
             $this->config($config);
+            $this->mailbox($config);
             $this->database($config);
             $this->say(DrawSeal::make($this->root) !== null, 'The key for drawing is there.', 'The key for drawing could not be made in the folder private.');
             $this->drawing($config);
@@ -94,6 +95,13 @@ final class HostCheck
     {
         print $config->open ? "ok    Everyone can sign in.\n" : "ok    The operator alone can sign in.\n";
         $this->say(strlen($config->databasePassword) >= 16, 'The database password is long enough.', 'Give the database user a password of at least 16 characters.');
+    }
+
+    /** Signs in to the mailbox the reviewer's mail goes through, which sends nothing. */
+    private function mailbox(HostConfig $config): void
+    {
+        $problem = extension_loaded('openssl') ? (new Mailbox($config->mailPassword))->signIn() : 'The extension openssl is off.';
+        $this->say($problem === null, 'The mailbox ' . Mailbox::ADDRESS . ' signs in at ' . Mailbox::HOST . '.', $problem . ' Until then no mail says that a preset waits.');
     }
 
     /** Has a preset of Tabularr's own drawn, as a submitted one is. */

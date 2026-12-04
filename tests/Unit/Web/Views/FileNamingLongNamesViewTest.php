@@ -17,6 +17,7 @@ use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Long Name Handling section at the top of File naming: the choice, the sentence saying what
@@ -28,7 +29,7 @@ final class FileNamingLongNamesViewTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
     }
 
     public function testTheMessagesNameThePageAndTheRowTheUserFinds(): void
