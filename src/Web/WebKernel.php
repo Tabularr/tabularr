@@ -862,8 +862,8 @@ class WebKernel
         /** @var VersionedCache $cache */
         $cache = $container->get(VersionedCache::class);
         $cache->beginRequest();
-        // The tally of kept values this request counts again, which the slow request line reports.
-        $this->resolve($container, \App\Core\Database\Changes\MemoRecounts::class)->begin();
+        // The tally of stored counts this request counts again, which the slow request line reports.
+        $this->resolve($container, \App\Core\Database\Changes\SharedCounts::class)->beginRequest();
         // The change counts the probe gives again belong to the database it read them from, which
         // the reopen below may replace, so each request reads them once afresh.
         $this->resolve($container, \App\Core\Database\Changes\ConnectionChangeProbe::class)->forgetCounts();
@@ -1610,7 +1610,7 @@ class WebKernel
         $query = Cast::toString($_SERVER['QUERY_STRING'] ?? '');
         $uri = $path . ($query !== '' ? '?' . $query : '');
         $logger = $this->resolve($container, \App\Core\Logging\LoggerInterface::class);
-        $recounts = $this->resolve($container, \App\Core\Database\Changes\MemoRecounts::class);
+        $recounts = $this->resolve($container, \App\Core\Database\Changes\SharedCounts::class);
         // The exact route, time, and status, which the Events row below leaves out, then how
         // long it waited for a busy worker, which worker served it, how long that worker sat
         // idle before it, and the kept values it counted again.
@@ -1623,8 +1623,8 @@ class WebKernel
             $waited,
             $this->resolve($container, \App\Core\Diagnostics\WorkerActivity::class)->workerId(),
             $this->idleBefore,
-            $recounts->count(),
-            $recounts->milliseconds(),
+            $recounts->recounts(),
+            $recounts->recountMilliseconds(),
         ), LogCategory::forClass(self::class));
         $logger->log(
             RequestTimingPolicy::eventLevel($path, (hrtime(true) / 1_000_000_000) - $this->startedAt),

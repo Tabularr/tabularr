@@ -27,7 +27,7 @@ use App\Core\Utils\RowCast;
  *
  * It also reads the change count of each table `app_table_changes` watches, see
  * {@see TableChangeCounts}, and learns from SQLite which tables and columns a statement reads, so
- * {@see UntilChangedMemo} keeps a value across a commit to a table the value never read.
+ * {@see SharedCounts} keeps a value across a commit to a table the value never read.
  *
  * A TEMP table a materializer fills holds what its statements read at the counts it was filled
  * at, so the materializer tells the probe those counts with {@see keepTempSet()}, and a value or a
@@ -56,7 +56,7 @@ class ConnectionChangeProbe
      * Tables and table functions a value may read that hold none of the data it counts, among
      * them the store of {@see SharedCounts}, which a value reads when it reads a stored count.
      */
-    private const array UNCOUNTED_NAMES = ['json_each', 'json_tree', 'app_table_changes', UntilChangedMemo::MARKER_TABLE, 'cache_shared_counts'];
+    private const array UNCOUNTED_NAMES = ['json_each', 'json_tree', 'app_table_changes', 'cache_shared_counts'];
 
     private readonly SqliteStatementRunner $sqliteStatementRunner;
 

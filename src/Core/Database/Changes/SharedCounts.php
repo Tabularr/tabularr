@@ -48,6 +48,12 @@ class SharedCounts
     /** Whether {@see SharedCountRefresher} is counting the stale values again, see {@see refreshing()}. */
     private bool $refreshing = false;
 
+    /** How many values this process counted since {@see beginRequest()}, for the slow request line. */
+    private int $recounts = 0;
+
+    /** How many milliseconds those counts took together. */
+    private float $recountMilliseconds = 0.0;
+
     public function __construct(
         MainDatabase $mainDatabase,
         SqliteRunnerFactory $sqliteRunnerFactory,
@@ -55,7 +61,6 @@ class SharedCounts
         private readonly ResultHandler $resultHandler,
         private readonly ConnectionChangeProbe $probe,
         private readonly RunningWriters $writers,
-        private readonly MemoRecounts $recounts,
     ) {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $this->logger, SqliteRetryPolicy::defaultWrite());
         $this->transactions = $sqliteRunnerFactory->createTransactionRunner($mainDatabase->getDb(), $this->logger);
@@ -141,6 +146,30 @@ class SharedCounts
     }
 
     /**
+     * Starts the tally of the values this process counts from zero, which the web kernel does at
+     * the start of each request, because a FrankenPHP worker keeps this object across requests and
+     * the "Slow request detail" line reports the counts of one request, so it says whether a slow
+     * page counted a value a write had left stale.
+     */
+    public function beginRequest(): void
+    {
+        $this->recounts = 0;
+        $this->recountMilliseconds = 0.0;
+    }
+
+    /** How many values this process counted since {@see beginRequest()}. */
+    public function recounts(): int
+    {
+        return $this->recounts;
+    }
+
+    /** How many milliseconds the values counted since {@see beginRequest()} took together. */
+    public function recountMilliseconds(): float
+    {
+        return $this->recountMilliseconds;
+    }
+
+    /**
      * Runs `$work` with {@see remember()} counting again every stale value it is asked for, for
      * {@see SharedCountRefresher}.
      *
@@ -197,7 +226,8 @@ class SharedCounts
         /** @var array{0: Result<T>, 1: list<string>} $recorded */
         $recorded = $this->probe->recording($read);
         [$result, $texts] = $recorded;
-        $this->recounts->add((hrtime(true) - $started) / 1_000_000);
+        $this->recounts++;
+        $this->recountMilliseconds += max(0.0, (hrtime(true) - $started) / 1_000_000);
         if ($result->isFailure() || $this->probe->inTransaction()) {
             return [$result, null];
         }

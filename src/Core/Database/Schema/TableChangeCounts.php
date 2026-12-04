@@ -6,8 +6,8 @@ namespace App\Core\Database\Schema;
 
 /**
  * The `app_table_changes` table of the main database and of runtime.db, which counts the writes to
- * each table a kept count of Metadata Matches reads, so a worker can keep that count across a
- * commit to any other table. {@see \App\Core\Database\Changes\UntilChangedMemo} reads the counts.
+ * each table a stored count of Metadata Matches reads, so the count is kept across a commit to any
+ * other table. {@see \App\Core\Database\Changes\SharedCounts} reads the counts.
  *
  * Each watched table has one row. Triggers add one to its `changes` on every update and delete,
  * and on every insert into a table without an AUTOINCREMENT sequence. An insert into a table with

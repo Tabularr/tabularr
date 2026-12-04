@@ -7,7 +7,6 @@ namespace Tests\Integration\MediaManager\Repositories;
 use App\Core\Cache\CacheVersionRepository;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\Changes\ConnectionChangeProbe;
-use App\Core\Database\Changes\UntilChangedMemo;
 use App\Core\Database\DatabaseEpoch;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Models\Result;
@@ -16,6 +15,7 @@ use App\Library\Identity\MediaIdentityRepository;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Database\SharedCountsOnTheDatabase;
 use Tests\Support\MainDatabaseWrites;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 
@@ -23,6 +23,7 @@ use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 final class MediaManagerSatelliteRepositoryTest extends TestCase
 {
     use CreatesMigratedJobDatabase;
+    use SharedCountsOnTheDatabase;
 
     private const string NOW = '2026-10-05 10:00:00';
     private const string LATER = '2026-10-05 11:00:00';
@@ -226,7 +227,7 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
         $this->db->exec("INSERT INTO mediamanager_title_absences (media_title_id, probed_at) VALUES (4, '2026-10-05 10:00:00')");
         $this->db->exec("INSERT INTO runtime.mediamanager_owed_reads (title_path, owed_at, reads, read_at) VALUES ('/library/Read', '2026-10-05 10:00:00', 1, '2026-10-05 10:30:00')");
         $logger = $this->logger;
-        $memo = new UntilChangedMemo(new ConnectionChangeProbe($this->library, new SqliteRunnerFactory(), $logger, new ResultHandler($logger)));
+        $memo = $this->sharedCounts($this->library, $logger);
         $reads = 0;
         $count = function () use ($memo, &$reads): int {
             return $memo->remember('albums', function () use (&$reads): Result {
