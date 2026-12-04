@@ -125,7 +125,7 @@ final class WebKernelTest extends TestCase
         $bootstrap = $this->createMock(Bootstrap::class);
         $bootstrap->expects(self::once())->method('deferMigrationsToRunner');
         $bootstrap->expects(self::never())->method('initialize');
-        $bootstrap->method('restoreOfferContainer')->willReturn((new Bootstrap())->restoreOfferContainer());
+        $bootstrap->method('restoreOfferContainer')->willReturn((new Bootstrap())->restoreOfferContainer(['silent' => true]));
         // The browser is on this computer, because the offer refuses a request that names no client.
         $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
 
@@ -145,7 +145,7 @@ final class WebKernelTest extends TestCase
             'global_config'  => [],
         ], JSON_THROW_ON_ERROR));
         $bootstrap = self::createStub(Bootstrap::class);
-        $bootstrap->method('restoreOfferContainer')->willReturn((new Bootstrap())->restoreOfferContainer());
+        $bootstrap->method('restoreOfferContainer')->willReturn((new Bootstrap())->restoreOfferContainer(['silent' => true]));
         $kernel = new WebKernel($bootstrap);
         $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
 

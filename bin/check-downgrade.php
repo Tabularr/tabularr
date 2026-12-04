@@ -83,7 +83,11 @@ $offerSentence = static function (string $effectiveDataRoot) use ($configuredBac
     $when = substr($newest['madeAt'], 0, 4) . '-' . substr($newest['madeAt'], 4, 2) . '-' . substr($newest['madeAt'], 6, 2)
         . ' ' . substr($newest['madeAt'], 8, 2) . ':' . substr($newest['madeAt'], 10, 2) . ' UTC';
 
-    return "After {$targetVersion} is installed, Tabularr offers to restore {$newest['name']}, the backup made on {$when} before the update to {$newest['updatedBy']} changed the database. It restores it only when you confirm. Everything Tabularr recorded since then is lost, and your media files are not touched.";
+    // The backup is named by its date, its update, and its folder, not by its file name. That name
+    // is about 63 characters with no space, wider than the text of Setup's message box, which then
+    // breaks it in the middle wherever it stands. The offer page after the install gives it whole.
+    return "After {$targetVersion} is installed, Tabularr offers to restore the backup made on {$when} before the update to {$newest['updatedBy']} changed the database. It restores it only when you confirm. Everything Tabularr recorded since then is lost, and your media files are not touched.\n\n"
+        . "That backup is in the folder {$shown($backupDirectory)}, and the page Tabularr shows once it is installed gives its file name.";
 };
 
 $configuredDataRoot = $global['data_dir'] ?? '';

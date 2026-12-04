@@ -141,6 +141,14 @@ makes it slow. PLANNER_STATISTICS.md covers the statistics the planner reads.
 | Below `MIN_SUPPORTED_VERSION` | Recorded as too old, and left unchanged |
 | Above `SCHEMA_VERSION` | Recorded as too new, and left unchanged |
 
+The record is the migration state file, which the gate reads at every request. A run that finds
+the database at `SCHEMA_VERSION` retires a record that still holds requests, and a run answers only
+for the database it reads, so a refusal an earlier run in the process recorded goes. A started web
+worker never runs the migrator again, so `Bootstrap` also looks at the database's header whenever
+the record says too new, and clears a record the header contradicts, because a record written
+through a connection to a file a restore had already replaced held the app at 503 until someone
+deleted it. A worker whose own start stopped at that record starts again on reopened connections.
+
 `Schema\CurrentSchema` owns the current shape as idempotent DDL, and a fresh database runs no
 historical step. Each `Migration\Steps\V{n}` class moves an existing database one version
 forward, and is idempotent, so a crash between a step and its stamp re-runs the step

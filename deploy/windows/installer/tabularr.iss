@@ -2237,10 +2237,13 @@ begin
   if ResultCode = 0 then
     Exit;
 
+  // The report's lines stay lines, because the newer-data report ends with a backup's file
+  // name on a line of its own, which the message box would otherwise break inside a sentence.
   Detail := '';
   if LoadStringsFromFile(ReportPath, Lines) then
     for I := 0 to GetArrayLength(Lines) - 1 do
-      Detail := Detail + Trim(Lines[I]) + ' ';
+      Detail := Detail + Trim(Lines[I]) + #13#10;
+  Detail := Trim(Detail);
   if Detail = '' then
     Detail := 'The database or configuration could not be checked.';
   // Newer data. The older version changes nothing by itself and offers the backup the update

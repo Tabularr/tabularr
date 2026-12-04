@@ -116,6 +116,22 @@ final class RestoreOfferTest extends TestCase
         self::assertFileDoesNotExist($this->root . '/db/tabularr.db-wal');
     }
 
+    /** The page for a newer settings file opens no database either, so the restore can move it on Windows. */
+    public function testThePageForANewerSettingsFileLeavesTheDatabaseClosed(): void
+    {
+        $this->writeConfig(ConfigSchema::VERSION + 1);
+        $this->backup(self::BACKUP, withSettings: true);
+        $kernel = $this->kernel();
+        $kernel->handle(new Request('GET', '/'));
+        $kernel->handle(new Request('GET', '/api/health'));
+        $_SERVER['REMOTE_ADDR'] = '192.168.1.50';
+        $kernel->handle(new Request('GET', '/', [], ['Host' => '192.168.1.10:7676']));
+
+        self::assertFileDoesNotExist($this->root . '/db/tabularr.db-wal', 'Nothing opened the newer database.');
+        self::assertFileDoesNotExist($this->root . '/db/runtime.db', 'Nothing opened the runtime database.');
+        self::assertTrue(rename($this->root . '/db/tabularr.db', $this->root . '/db/moved.db'), 'No connection holds the newer database.');
+    }
+
     public function testARefusedConfirmLeavesTheNewerDatabaseClosed(): void
     {
         $this->writeConfig();
@@ -198,6 +214,9 @@ final class RestoreOfferTest extends TestCase
     /** A settings file a newer version wrote is put back from the backup, and kept. */
     public function testANewerSettingsFileComesBackFromTheBackup(): void
     {
+        // The restore runs in a container of its own, which must log as the kernel does and print
+        // nothing, because a web request sends what is printed ahead of its own answer.
+        $this->expectOutputString('');
         $this->writeConfig(ConfigSchema::VERSION + 1);
         $newer = (string) file_get_contents($this->root . '/config.json');
         $this->backup(self::BACKUP, withSettings: true);
