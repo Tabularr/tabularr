@@ -163,13 +163,15 @@ final class LibraryDefinitions
                 ->constructorParameter('libraryRegistry', get(\App\Config\Registry\LibraryRegistry::class))
                 ->constructorParameter('nfoWalks', get(\App\Nfo\Scan\NfoWalkFactory::class)),
             \App\Library\Scanner\ScanChangeAbsorber::class => autowire()
-                ->constructorParameter('nfoReadPass', get(\App\Nfo\Scan\NfoReadPass::class)),
+                ->constructorParameter('nfoReadPass', get(\App\Nfo\Scan\NfoReadPass::class))
+                ->constructorParameter('emptiedTitleHandover', get(\App\Library\Identity\EmptiedTitleHandover::class)),
             ScannedFilePipeline::class => autowire()
                 ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class))
                 ->constructorParameter('nfoWalkFactory', get(\App\Nfo\Scan\NfoWalkFactory::class))
                 ->constructorParameter('firstScans', get(\App\Library\Libraries\LibraryFirstScans::class))
                 ->constructorParameter('subtitleChecks', get(\App\MediaProcessing\Subtitles\Checks\SubtitleChecks::class))
-                ->constructorParameter('embeddedTrackChecks', get(\App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks::class)),
+                ->constructorParameter('embeddedTrackChecks', get(\App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks::class))
+                ->constructorParameter('owedHandovers', get(\App\Library\Identity\OwedHandoverRepository::class)),
             // The walk writes the library path it is in where the background runner reads it.
             \App\Library\Scanner\ScanWalkRecord::class => static fn(): \App\Library\Scanner\ScanWalkRecord => new \App\Library\Scanner\ScanWalkRecord(
                 AppDataRoot::runtimeDir() . '/' . \App\Library\Scanner\ScanWalkRecord::DIRECTORY,

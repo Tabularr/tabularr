@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 
@@ -18,18 +19,29 @@ use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
  * and the scan relinks each file to its new title.
  *
  * Each new title takes, where it holds none of its own, the emptied title's media manager rows
- * (its Sonarr, Radarr, or Lidarr match), its TMDB and TheTVDB records, its provider choices, its
- * metadata choices, its manual tags with the pushes they owe, its hidden tag links, and the tag
- * rules taken off it. A media server keys its row by the item it holds, so that row moves rather
- * than copies, and only when every file of the emptied title went to one new title. A tag a
- * connection's sync put on the emptied title is read again by that sync.
+ * (its Sonarr, Radarr, or Lidarr match), its provider choices, its metadata choices, its manual
+ * tags with the pushes they owe, its hidden tag links, and the tag rules taken off it. A TMDB or
+ * TheTVDB record names one work, so a new title takes a copy of it only when every file of the
+ * emptied title went to that one title, and a collection's folder split into a title per film
+ * leaves the provider to search each film. A media server keys its row by the item it holds, so
+ * that row moves rather than copies, and only in the same case. A tag a connection's sync put on
+ * the emptied title is read again by that sync.
  *
- * Only a title the scan made takes anything, so a title that already had its own matches keeps
- * them, and a new title that took files from several emptied titles takes from the one that gave
- * it the most files first. Nothing is deleted: the emptied title keeps its rows and stays for the
- * usual offer to purge it. The scan runs this after its identity pass and before its connections
- * read, so a source that answers about a new title replaces the copy with its own answer. See
- * docs/MEDIA_IDENTITY.md "A title emptied by a new title depth hands its matches on".
+ * Only a title made by the scan that relinked files to it takes anything, so a title that already
+ * had its own matches keeps them, and a new title that took files from several emptied titles
+ * takes from the one that gave it the most files first. Nothing is deleted: the emptied title
+ * keeps its rows and stays for the usual offer to purge it.
+ *
+ * Each relink writes its pair of items down in `runtime.scan_owed_handovers` in the transaction
+ * that moves the file, see {@see OwedHandoverRepository}, and this works every row the table
+ * holds. The scan runs it after its identity pass and after a walk of the folders that changed
+ * during the scan, both before its connections read the new titles, so a source that answers
+ * about a new title replaces the copy with its own answer. A row whose first title is left with
+ * no file is settled and deleted. A row whose first title still holds a file waits, because a
+ * killed scan may have relinked only some of its files, and a scan that walks the row's folder to
+ * the end deletes it. A scan that was killed, or a hand-over that failed, so leaves its rows for
+ * the next scan. See docs/MEDIA_IDENTITY.md "A title emptied by a new title depth hands its
+ * matches on".
  */
 class EmptiedTitleHandover
 {
@@ -38,47 +50,189 @@ class EmptiedTitleHandover
         private readonly TitleFoldRepository     $folds,
         private readonly MediaWriteTransaction   $transaction,
         private readonly TitleTagPushEnqueuer    $tagPushes,
+        private readonly OwedHandoverRepository  $owed,
         private readonly LoggerInterface         $logger,
     ) {}
 
     /**
-     * Hands over the matches of each title the scan's relinks left with no file.
+     * Hands over the matches of each title the written-down relinks left with no file, and
+     * deletes the rows it settled: those whose first title holds no file, and those whose items
+     * are gone.
      *
-     * @param array<int, array<int, int>> $itemMoves The item a relink took files from => the item it put them on => the files.
-     * @param string $since When the scan started, so a title made at or after it is one the scan made.
      * @return Result<int> The new titles that took matches.
      */
-    public function handOver(array $itemMoves, string $since, string $now): Result
+    public function handOverOwed(string $now): Result
     {
-        if ($itemMoves === []) {
-            return Result::successWithInt(0, 'No title was emptied by a relink.', LogLevel::Debug);
+        $read = $this->owed->all();
+        if ($read->isFailure()) {
+            return $read;
         }
-        $moves = $this->titleMoves($itemMoves);
-        if ($moves->isFailure()) {
-            return $moves;
+        $rows = $read->getValue();
+        if ($rows === []) {
+            return Result::successWithInt(0, 'No relink waits for a hand-over.', LogLevel::Debug);
         }
-        $titleMoves = $moves->getValue();
-        if ($titleMoves === []) {
-            return Result::successWithInt(0, 'No relink moved a file to another title.', LogLevel::Debug);
+        $titles = $this->titlesOf($rows);
+        if ($titles->isFailure()) {
+            return $titles;
+        }
+        $titleOf = $titles->getValue();
+
+        // The relinks by title, and for each new title the start of the earliest scan that
+        // relinked a file to it, which is the scan that made it when any did.
+        $titleMoves = [];
+        $since = [];
+        $gone = [];
+        foreach ($rows as $row) {
+            $from = $titleOf[$row->fromItemId] ?? 0;
+            $to = $titleOf[$row->toItemId] ?? 0;
+            if ($from === 0 || $to === 0) {
+                $gone[] = $row;
+                continue;
+            }
+            if ($from === $to) {
+                continue;
+            }
+            $titleMoves[$from][$to] = ($titleMoves[$from][$to] ?? 0) + $row->files;
+            $since[$to] = min($since[$to] ?? $row->scanStartedAt, $row->scanStartedAt);
         }
 
-        $emptied = $this->handovers->titlesWithoutLiveFiles(array_keys($titleMoves));
+        $emptied = $titleMoves === [] ? Result::successWithArray([]) : $this->handovers->titlesWithoutLiveFiles(array_keys($titleMoves));
         if ($emptied->isFailure()) {
             return $emptied;
         }
+        $emptiedIds = $emptied->getValue();
+        $handed = $this->handOverTitleMoves($titleMoves, $emptiedIds, $since, $now);
+        if ($handed->isFailure()) {
+            return $handed;
+        }
+
+        // A row whose two items lie in one title moved nothing between titles, so it is settled
+        // with the rows of the emptied titles.
+        $settled = $gone;
+        foreach ($rows as $row) {
+            $from = $titleOf[$row->fromItemId] ?? 0;
+            if ($from !== 0 && ($from === ($titleOf[$row->toItemId] ?? 0) || in_array($from, $emptiedIds, true))) {
+                $settled[] = $row;
+            }
+        }
+        $forgotten = $this->owed->forget($settled);
+        if ($forgotten->isFailure()) {
+            return $forgotten;
+        }
+        return Result::successWithInt($handed->getValue(), sprintf('%d new title(s) took the matches of an emptied title.', $handed->getValue()), LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Deletes the written-down relinks that wait on a first title that still holds a file, where
+     * the new title lies at or under a folder a scan walked to the end, because that walk relinked
+     * every file it would. A row of an emptied title stays, as one whose hand-over failed does, so
+     * the next scan hands it over.
+     *
+     * @param list<string> $walkedToTheEnd
+     * @return Result<int> The rows deleted.
+     */
+    public function forgetWaitingUnder(array $walkedToTheEnd): Result
+    {
+        if ($walkedToTheEnd === []) {
+            return Result::successWithInt(0, 'No folder was walked to the end.', LogLevel::Debug);
+        }
+        $read = $this->owed->all();
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $rows = $read->getValue();
+        if ($rows === []) {
+            return Result::successWithInt(0, 'No relink waits for a hand-over.', LogLevel::Debug);
+        }
+        $titles = $this->titlesOf($rows);
+        if ($titles->isFailure()) {
+            return $titles;
+        }
+        $titleOf = $titles->getValue();
+        $emptied = $this->handovers->titlesWithoutLiveFiles(array_values(array_unique(array_filter(array_map(
+            static fn(OwedHandover $row): int => $titleOf[$row->fromItemId] ?? 0,
+            $rows,
+        )))));
+        if ($emptied->isFailure()) {
+            return $emptied;
+        }
+        $paths = $this->handovers->titlePaths(array_values(array_unique(array_filter(array_map(
+            static fn(OwedHandover $row): int => $titleOf[$row->toItemId] ?? 0,
+            $rows,
+        )))));
+        if ($paths->isFailure()) {
+            return $paths;
+        }
+        $pathOf = $paths->getValue();
+
+        $waited = [];
+        foreach ($rows as $row) {
+            $from = $titleOf[$row->fromItemId] ?? 0;
+            $path = $pathOf[$titleOf[$row->toItemId] ?? 0] ?? '';
+            if ($from === 0 || in_array($from, $emptied->getValue(), true) || $path === '') {
+                continue;
+            }
+            foreach ($walkedToTheEnd as $root) {
+                if (PathNormalizer::isDescendantOrSelf($path, $root)) {
+                    $waited[] = $row;
+                    break;
+                }
+            }
+        }
+
+        return $this->owed->forget($waited);
+    }
+
+    /**
+     * The title of each item the rows name.
+     *
+     * @param list<OwedHandover> $rows
+     * @return Result<array<int, int>> item id => title id
+     */
+    private function titlesOf(array $rows): Result
+    {
+        $itemIds = [];
+        foreach ($rows as $row) {
+            $itemIds[] = $row->fromItemId;
+            $itemIds[] = $row->toItemId;
+        }
+
+        return $this->handovers->titlesOfItems($itemIds);
+    }
+
+    /**
+     * Hands the matches of each emptied title to the titles its files went to that the scan made.
+     *
+     * @param array<int, array<int, int>> $titleMoves The title files left => the title they joined => the files.
+     * @param list<int> $emptiedIds The titles of `$titleMoves` that hold no live file.
+     * @param array<int, string> $since Each new title => the start of the earliest scan that relinked a file to it.
+     * @return Result<int> The new titles that took matches.
+     */
+    private function handOverTitleMoves(array $titleMoves, array $emptiedIds, array $since, string $now): Result
+    {
         $targets = [];
-        foreach ($emptied->getValue() as $sourceId) {
+        foreach ($emptiedIds as $sourceId) {
             foreach ($titleMoves[$sourceId] as $targetId => $files) {
                 $targets[$targetId][$sourceId] = $files;
             }
         }
-        $made = $this->handovers->titlesMadeSince(array_keys($targets), $since);
-        if ($made->isFailure()) {
-            return $made;
+        $made = [];
+        $bySince = [];
+        foreach (array_keys($targets) as $targetId) {
+            $bySince[$since[$targetId]][] = $targetId;
         }
+        foreach ($bySince as $scanStartedAt => $targetIds) {
+            $read = $this->handovers->titlesMadeSince($targetIds, (string) $scanStartedAt);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $made = [...$made, ...$read->getValue()];
+        }
+        sort($made);
 
         $handed = 0;
-        foreach ($made->getValue() as $targetId) {
+        foreach ($made as $targetId) {
             $sources = $targets[$targetId];
             // The emptied title that gave the most files is asked first, so its row wins.
             uksort($sources, static fn(int $a, int $b): int => [$sources[$b], $a] <=> [$sources[$a], $b]);
@@ -111,43 +265,7 @@ class EmptiedTitleHandover
             ), LogCategory::forClass(self::class));
         }
 
-        return Result::successWithInt($handed, sprintf('%d new title(s) took the matches of an emptied title.', $handed), LogLevel::Debug)
-            ->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * The relinks by title: the title files left => the title they joined => the files.
-     *
-     * @param array<int, array<int, int>> $itemMoves
-     * @return Result<array<int, array<int, int>>>
-     */
-    private function titleMoves(array $itemMoves): Result
-    {
-        $itemIds = [];
-        foreach ($itemMoves as $fromItem => $toItems) {
-            $itemIds[] = $fromItem;
-            foreach (array_keys($toItems) as $toItem) {
-                $itemIds[] = $toItem;
-            }
-        }
-        $read = $this->handovers->titlesOfItems($itemIds);
-        if ($read->isFailure()) {
-            return $read;
-        }
-        $titles = $read->getValue();
-
-        $moves = [];
-        foreach ($itemMoves as $fromItem => $toItems) {
-            $from = $titles[$fromItem] ?? 0;
-            foreach ($toItems as $toItem => $files) {
-                $to = $titles[$toItem] ?? 0;
-                if ($from > 0 && $to > 0 && $from !== $to) {
-                    $moves[$from][$to] = ($moves[$from][$to] ?? 0) + $files;
-                }
-            }
-        }
-
-        return Result::successWithArray($moves);
+        return Result::successWithInt($handed);
     }
 
     /**
@@ -163,9 +281,12 @@ class EmptiedTitleHandover
             fn(): Result => $this->folds->carryMetadataChoices($sourceId, $targetId),
             fn(): Result => $this->folds->carryProviderChoices($sourceId, $targetId),
             fn(): Result => $this->handovers->carryMediaManagerRows($sourceId, $targetId, $now),
-            fn(): Result => $this->handovers->carryProviderRecords($sourceId, $targetId, $now),
         ];
+        // A TMDB or TheTVDB record names one work, as a media server's row names one item, so it
+        // goes only to a title that took every file. A collection's folder split into a title per
+        // film leaves each film without it, and the provider searches each one.
         if ($wentToOneTitle) {
+            $steps[] = fn(): Result => $this->handovers->carryProviderRecords($sourceId, $targetId, $now);
             $steps[] = fn(): Result => $this->handovers->moveMediaServerRows($sourceId, $targetId, $now);
         }
         foreach ($steps as $step) {
