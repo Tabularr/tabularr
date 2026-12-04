@@ -170,6 +170,18 @@ final class SidecarFilesTest extends TestCase
         );
     }
 
+    /**
+     * A report names a sidecar by its file name, and a folder in `Subs` with `Subs/` before it,
+     * because that folder has exactly the video's name and would read as the video otherwise.
+     */
+    public function testAReportNamesAFolderInSubsWithItsSubsFolder(): void
+    {
+        self::assertSame('Show.S01E02.en.srt', SidecarFiles::shownName(new SidecarMove('/tv/Show.S01E01.en.srt', '/tv/Show.S01E02.en.srt')));
+        self::assertSame('Show.S01E02.trickplay', SidecarFiles::shownName(new SidecarMove('/tv/Show.S01E01.trickplay', '/tv/Show.S01E02.trickplay', true)));
+        self::assertSame('Subs/Show.S01E02', SidecarFiles::shownName(new SidecarMove('/tv/Subs/Show.S01E01', '/tv/Subs/Show.S01E02', true)));
+        self::assertSame('subs/Show.S01E01', SidecarFiles::shownName(new SidecarMove('/tv/subs/Show.S01E01', '/tv/subs/Show.S01E02', true), old: true));
+    }
+
     /** A folder that cannot be listed keeps every path, because nothing is left out on a guess. */
     public function testAFolderThatCannotBeListedKeepsItsPaths(): void
     {

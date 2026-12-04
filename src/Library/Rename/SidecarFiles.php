@@ -528,6 +528,19 @@ class SidecarFiles
         );
     }
 
+    /**
+     * The name a report shows for the sidecar of `$move`, at its new path or with `$old` at its old
+     * one: its file name, or for a folder in `Subs` that folder's name with `Subs/` before it,
+     * because a folder in `Subs` has exactly the video's name and would read as the video.
+     */
+    public static function shownName(SidecarMove $move, bool $old = false): string
+    {
+        $path = $old ? $move->oldPath : $move->newPath;
+        $parent = basename(dirname($path));
+
+        return $move->isFolder && strtolower($parent) === self::SUBS ? $parent . '/' . basename($path) : basename($path);
+    }
+
     /** The `Subs` folder a sidecar folder left, or null where it was beside its video. */
     public static function subsFolderOf(SidecarMove $move): ?string
     {

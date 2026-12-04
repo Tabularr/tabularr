@@ -166,7 +166,7 @@ final class FollowingSidecars
 
         return $report->withDetail(FileReportDetail::tags(
             $label,
-            array_map(static fn(SidecarMove $move): array => ['text' => basename($move->newPath), 'title' => $move->newPath], $moves),
+            array_map(static fn(SidecarMove $move): array => ['text' => SidecarFiles::shownName($move), 'title' => $move->newPath], $moves),
             FileReportTagTone::Changed,
         ));
     }

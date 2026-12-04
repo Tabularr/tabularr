@@ -1640,7 +1640,7 @@ final class RenameFilesTest extends TestCase
         self::assertFileExists($this->tmp . '/Subs/Film/2_English.srt');
         self::assertDirectoryDoesNotExist($this->tmp . '/Movie.trickplay');
         self::assertDirectoryDoesNotExist($this->tmp . '/Subs/Movie');
-        self::assertSame([['text' => 'Film.trickplay', 'title' => 'From Movie.trickplay'], ['text' => 'Film', 'title' => 'From Movie']], $outcome->report?->details[0]->items);
+        self::assertSame([['text' => 'Film.trickplay', 'title' => 'From Movie.trickplay'], ['text' => 'Subs/Film', 'title' => 'From Subs/Movie']], $outcome->report?->details[0]->items);
     }
 
     /** A sidecar one video's rename gives a later video's stem follows that video in the same run. */

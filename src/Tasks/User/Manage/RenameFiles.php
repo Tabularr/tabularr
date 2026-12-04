@@ -924,7 +924,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
     {
         $tags = [];
         foreach ($moves as $move) {
-            $tags[] = ['text' => basename($move->newPath), 'title' => 'From ' . basename($move->oldPath)];
+            $tags[] = ['text' => SidecarFiles::shownName($move), 'title' => 'From ' . SidecarFiles::shownName($move, old: true)];
         }
 
         return $tags;

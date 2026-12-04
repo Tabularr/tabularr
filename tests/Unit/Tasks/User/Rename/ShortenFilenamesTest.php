@@ -741,7 +741,7 @@ final class ShortenFilenamesTest extends TestCase
         self::assertTrue($this->runTask('', true, ['target_path_length' => $target], batch: $batch)->isSuccess());
         $details = array_map(static fn($detail): array => $detail->toArray(), $batch->getOutcome($video)->report->details ?? []);
         $newStem = substr($details[0]['items'][0]['text'] ?? '', 0, -4);
-        self::assertSame([$newStem . '.en.srt', $newStem . '.trickplay', $newStem], array_column($details[1]['items'] ?? [], 'text'), 'A dry run names the folders.');
+        self::assertSame([$newStem . '.en.srt', $newStem . '.trickplay', 'Subs/' . $newStem], array_column($details[1]['items'] ?? [], 'text'), 'A dry run names the folders.');
 
         $claimed = [];
         $claims = self::createStub(\App\Tasks\Jobs\TaskQueueRepository::class);
