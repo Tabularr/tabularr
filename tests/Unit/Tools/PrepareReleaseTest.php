@@ -583,7 +583,7 @@ final class PrepareReleaseTest extends TestCase
         }
     }
 
-    /** One change of the pin takes our own macOS runtime, with its sources beside it and the other archive the Windows one's alone. */
+    /** A macOS runtime of this project brings its own sources, beside the archive of the Windows runtime's sources. */
     public function testAMacRuntimeOfThisProjectBringsItsOwnSources(): void
     {
         $hash = static fn(string $letter): string => str_repeat($letter, 64);
@@ -597,8 +597,7 @@ final class PrepareReleaseTest extends TestCase
         self::assertSame(['name' => 'frankenphp-9-tabularr-mac-arm64', 'sha256' => $hash('b')], $pinned['runtime-macos']);
         self::assertMatchesRegularExpression('/^frankenphp-[0-9.]+-windows-sources\.tar$/', $pinned['runtime-sources']['name']);
         self::assertSame(['name' => 'frankenphp-mac-arm64-sources.tar', 'sha256' => $hash('c')], $pinned['sources-macos']);
-        self::assertSame('Sources of the Windows runtime', BuilderFiles::system('runtime-sources', $pinned['runtime-sources']['name']));
-        self::assertSame('Sources of the Windows and macOS runtimes', BuilderFiles::system('runtime-sources', 'frankenphp-9-windows-mac-sources.tar'));
+        self::assertSame('Sources of the Windows runtime', BuilderFiles::system('runtime-sources'));
 
         $builders = [...self::builders(), 'sources-macos' => ['name' => 'frankenphp-mac-arm64-sources.tar', 'sha256' => hash('sha256', 'its sources')]];
         self::assertSame(
@@ -1057,7 +1056,7 @@ final class PrepareReleaseTest extends TestCase
             'show ' . self::COMMIT . ':deploy/build-number-base' => "100\n",
             '--no-replace-objects rev-list --count ' . self::COMMIT => "12500\n",
             'show ' . self::COMMIT . ':deploy/frankenphp.json' => '{"linux-x86_64":{"sha256":"abc"},"linux-aarch64":{"pending":"later"},"macos":{"published_as":"frankenphp-1-mac","sha256":"' . str_repeat('b', 64) . '"}}',
-            'show ' . self::COMMIT . ':deploy/notices/runtime-sources.json' => '{"archives":{"macos-upstream":{"name":"frankenphp-1-sources.tar","sha256":"' . str_repeat('c', 64) . '"}}}',
+            'show ' . self::COMMIT . ':deploy/notices/runtime-sources.json' => '{"archive":{"name":"frankenphp-1-sources.tar","sha256":"' . str_repeat('c', 64) . '"}}',
             'show ' . self::COMMIT . ':THIRD-PARTY-NOTICES.txt' => 'the licenses',
             'show ' . self::COMMIT . ':deploy/linux/frankenphp-build.json' => self::RECIPE,
             'show ' . self::COMMIT . ':src/Updates/release-signing-keys.txt' => 'the keys',
@@ -1264,7 +1263,7 @@ final class PrepareReleaseTest extends TestCase
         return [
             'runtime-windows' => $pin('runtime-windows', 'frankenphp-9.9.9-windows-x86_64.zip'),
             'runtime-macos'   => $pin('runtime-macos', 'frankenphp-9.9.9-mac-arm64'),
-            'runtime-sources' => $pin('runtime-sources', 'frankenphp-9.9.9-windows-mac-sources.tar'),
+            'runtime-sources' => $pin('runtime-sources', 'frankenphp-9.9.9-windows-sources.tar'),
         ];
     }
 
