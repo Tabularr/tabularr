@@ -34,7 +34,7 @@ Each site is written by its own users, and each one adds what they know. A small
 
 *Compare Providers* is the last area of the *Matches* list down the left side of {page:ReviewMatches}, under *Media Server Episodes*. It holds three views, *Missing Titles*, *Unlinked Records*, and *Different Seasons*, each with its count. The overview has a card for it after the three steps, with a dashed circle in place of a step number, which counts what each view lists for each site. The card's button, Open Compare Providers, opens the area, and the area's own address, `/metadata-matches/compare`, opens the first of its views that lists something.
 
-The switch at the top of every view chooses which site's data to compare: What TVDB Has and TMDB Lacks, or What TMDB Has and TVDB Lacks. The view stays the same when you switch, and the counts in the *Matches* list follow the side you chose. The *Suggested* box names the first view with something listed on that side, such as “Start with the 15 titles that TVDB has and TMDB lacks.”
+The switch at the top of every view chooses which site's data to compare: What TVDB Has and TMDB Lacks, or What TMDB Has and TVDB Lacks. The view stays the same when you switch, and the counts in the *Matches* list follow the side you chose. The *Suggested* box names the first view with something listed on that side, such as “Start with the 15 titles that TVDB has and TMDB lacks,” and ends with a button that opens that view, such as “Open Missing Titles”.
 
 Each view that lists something says “Metadata from TVDB” under its description, with a link to TVDB, because it shows TVDB's IDs or seasons and TVDB's terms ask for that link.
 

@@ -61,6 +61,7 @@ use App\Web\Models\TaskFailureReasons;
 use App\Web\Models\TaskJobActions;
 use App\Web\Models\TaskMonitorMode;
 use App\Web\Models\TaskRunLinks;
+use App\Web\Presenters\ActiveNowCards;
 use App\Web\Presenters\RenumberedNote;
 use App\Web\Presenters\ScanSources;
 use App\Web\Presenters\TaskDashboardRowPresenter;
@@ -256,6 +257,17 @@ class TaskPartialsController
         $scanIntake = $this->runningScanIntake->read(array_values($activeJobs));
         $scanSources = $this->scanSourcesOf(array_values($activeJobs), $scanIntake);
 
+        // Active Now keeps the card of a run that ended a moment ago, and its switch, which this
+        // browser remembers, can turn the section off. The history counts every run either way.
+        $now = time();
+        $activeNowOn = $request->getStringInput('active_now') !== 'off';
+        $endedJobs = [];
+        if ($activeNowOn) {
+            $endedResult = $this->taskJobRepository->listJobsEndedSince(ActiveNowCards::endedSince($now))
+                ->log($this->resultHandler, __METHOD__);
+            $endedJobs = $endedResult->isSuccess() ? $endedResult->getValue() : [];
+        }
+
         // This is which per-job actions would show something. It is resolved once for the
         // whole render, across both lists, so Monitor and Logs are dimmed where they are a
         // dead end rather than opening an empty modal.
@@ -285,6 +297,9 @@ class TaskPartialsController
         $html = $this->viewRenderer->render('partials/task-dashboard-content.php', [
             'jobs'            => $pageJobs,
             'activeJobs'      => $activeJobs,
+            'endedJobs'       => $endedJobs,
+            'now'             => $now,
+            'activeNowOn'     => $activeNowOn,
             'scanIntake'      => $scanIntake,
             'scanSources'     => $scanSources,
             'systemTasks'     => $systemTasks,

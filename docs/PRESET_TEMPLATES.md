@@ -388,6 +388,9 @@ from, so the builder's source line says when a newer version is out without a re
   follows the `#`, and nothing leaves until the person signs in there and presses Send.
 - A part after the `#` longer than the 90,000 characters the website's form reads is refused with the advice to paste the file
   from Export.
+- The footer of the Templates view links to the same form empty, `OnlinePresetClient::SHARE_PAGE`, beside Back, in a new tab as
+  the app's other links to its websites open. It shows whatever `ui.online_presets` is set to, because a link the person follows
+  asks the website nothing from this server.
 
 ## Collections
 

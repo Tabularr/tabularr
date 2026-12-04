@@ -65,6 +65,48 @@ class EpisodeOrderChoices
     }
 
     /**
+     * The order a person chose for a series on a provider, as {@see choose()} takes it, or
+     * Automatic where none is chosen. Use reads it before it chooses, so its Undo can choose it
+     * again.
+     *
+     * @return Result<string>
+     */
+    public function chosenValue(int $titleId, string $service): Result
+    {
+        $chosen = $this->choices->chosenOrders($service, [$titleId]);
+        if ($chosen->isFailure()) {
+            return $chosen;
+        }
+        $order = $chosen->getValue()[$titleId] ?? null;
+
+        return Result::successWithString($order === null ? EpisodeOrderPanel::AUTOMATIC : $order->order->value . ':' . $order->providerOrderId, 'Chosen order read.', LogLevel::Debug);
+    }
+
+    /**
+     * Takes back a Use: chooses again the order chosen before it and saves again the first source
+     * it moved, so the series is as it was.
+     *
+     * @param string $before The order chosen before, as {@see chosenValue()} gives it.
+     * @param string|null $firstSource The first source before, '' for the default, or null where Use moved none.
+     * @return Result<string> What the Undo did, in a sentence.
+     */
+    public function undoUse(int $titleId, string $service, string $before, ?string $firstSource): Result
+    {
+        $chosen = $this->choose($titleId, $service, $before);
+        if ($chosen->isFailure()) {
+            return $chosen;
+        }
+        if ($firstSource !== null) {
+            $put = $this->firstSource->putBack($titleId, $firstSource);
+            if ($put->isFailure()) {
+                return $put;
+            }
+        }
+
+        return Result::successWithString('Undone. Tabularr numbers this series as it did before, and ' . $chosen->getValue()->providerLabel . ' fetches its episodes again in the background.', 'Use undone.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Records a person's choice of order, or Automatic, and queues the title's refetch. An order also
      * puts its provider first for the series, as the Metadata Choices dialog does.
      *
