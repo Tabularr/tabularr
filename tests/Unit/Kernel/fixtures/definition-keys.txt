@@ -61,7 +61,6 @@ App\Core\Background\BackgroundRunner
 App\Core\Background\BackgroundSupervisor
 App\Core\Database\Changes\RunningWriters
 App\Core\Database\Changes\SharedCountRefresher
-App\Core\Database\Changes\UntilChangedMemo
 App\Core\Database\DatabaseDamageMarker
 App\Core\Database\DatabaseEpoch
 App\Core\Database\DatabaseOpenedRecord

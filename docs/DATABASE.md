@@ -228,8 +228,8 @@ schema step creates it with `CurrentSchema::episodeOrderGroupStatements()`, whic
 runs too, and fills it. METADATA_PROVIDERS.md "Stored groups" says how it stays current.
 
 `cache_shared_counts` in `runtime.db` holds the counts that every page reads, stored once for every
-process with the change counts they were counted at, which FILTERS.md describes beside
-`UntilChangedMemo`. `RuntimeSchema` creates it, and R92 adds it to an existing `runtime.db`. Prune
+process with the change counts they were counted at, which FILTERS.md "Kept match sets" describes.
+`RuntimeSchema` creates it, and R92 adds it to an existing `runtime.db`. Prune
 History and Logs deletes a row that no count was stored under for
 `SettingsRegistry::SHARED_COUNT_KEEP_DAYS`, 30 days, such as one of a connection no library names any
 more, and a key a page still asks for is counted and stored again.
@@ -272,6 +272,15 @@ from TVDB no longer drop the kept counts of Metadata Matches. V286 adds `file_si
 total size, a Duplicate Group Size filter, and the rollups of titles and volumes are kept across
 commits to other tables. A scan that finds a file changed writes its size and time in the same
 update as the rest of the file, so it moves the count once, as before.
+
+V293 adds `idx_metadataprovider_titles_fetched`, a partial index of the fetched rows of
+`metadataprovider_titles` with their connection, title, provider ID, and TheTVDB and TMDB IDs,
+which the counts of Title Matching and Compare Providers read in place of a row of the table for
+each title. It leads with the connection, so a statement that names a title and a connection keeps
+the table's unique index, and a database whose statistics cover the table has it analyzed again
+in the step, because without a statistics row of the new index SQLite reads Compare Providers'
+second record of each title from the table. A step that drops the generated `fetched` column
+drops this index first.
 
 ### Change journal
 
@@ -329,6 +338,6 @@ one later.
 | A step that rebuilds a table copies its rows with foreign keys off | One row that names a deleted parent stops the upgrade at the migration page on every start. |
 | The runner finalizes every result before it returns | An unfetched result pins a read and fails the next write as busy. |
 | An upsert a repeat pass runs over every row writes only a row whose value changed and whose caller's condition holds, through `UpsertChangeGuard` | A plain scan rewrites hundreds of thousands of identical rows, which grows the WAL and the next backup. |
-| No code inserts an explicit ID at or below a table's sequence, or `REPLACE`s a row, in a table `TableChangeCounts` watches with its sequence rather than an insert trigger | The write moves no change count, so `UntilChangedMemo` keeps a count of Metadata Matches that no longer holds. |
+| No code inserts an explicit ID at or below a table's sequence, or `REPLACE`s a row, in a table `TableChangeCounts` watches with its sequence rather than an insert trigger | The write moves no change count, so `SharedCounts` keeps a count of Metadata Matches that no longer holds. |
 | A step that rebuilds a table `TableChangeCounts` watches creates its counting triggers again | Dropping a table drops its triggers, and `ConnectionChangeProbe` then stops counting the table, so every kept value that reads it follows every commit, which is correct but slow. |
 | A step that drops a column a counting trigger names drops that table's counting triggers first and creates them again after | SQLite refuses to drop a column that a trigger's `WHEN` compares, so the step would fail at every start. |

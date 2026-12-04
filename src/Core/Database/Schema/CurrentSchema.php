@@ -1506,6 +1506,8 @@ final class CurrentSchema
             /* sql-identifier: MediaChangeJournal::statements() builds its DDL from its own constants */
             $this->db->exec($sql);
         }
+        // The index of the fetched provider records the counts of Metadata Matches read. See V293MatchesFetchedIndex.
+        $this->db->exec(self::MATCHES_FETCHED_INDEX);
     }
 
     /**
@@ -3468,6 +3470,15 @@ END',
         'CREATE INDEX IF NOT EXISTS idx_metadataprovider_volumes_seasons
         ON metadataprovider_volumes(media_title_id, connection_id, season_number, episode_count)',
     ];
+
+    /**
+     * The index of the fetched rows of `metadataprovider_titles` with the ids the counts compare, so
+     * the counts of Title Matching and Compare Providers read the index rather than a row of the
+     * table for each title. It is partial, so only a statement that asks for `fetched = 1` reads it.
+     * See V293MatchesFetchedIndex.
+     */
+    public const string MATCHES_FETCHED_INDEX = 'CREATE INDEX IF NOT EXISTS idx_metadataprovider_titles_fetched
+        ON metadataprovider_titles(connection_id, media_title_id, provider_id, tvdb_id, tmdb_id) WHERE fetched = 1';
 
     /**
      * The key a title's credit is unique on: a person in a role, once from the sources that are no
