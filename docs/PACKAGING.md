@@ -714,6 +714,19 @@ trusted it 61 seconds later. A server the reused handle had already checked stay
 root left the file for as long as libcurl could resume that TLS session, and with the session cache
 turned off the handle refused it 61 seconds later.
 
+So the Mercure publisher and the presence client also replace their handle with a new one once it
+is `CA_CACHE_SECONDS` old, and a new handle makes the full handshake against the file as it is
+then. A root removed from Windows therefore stops a hub within the supervisor's 60 seconds plus the
+handle's 60 seconds, at the cost of one full handshake a minute, where turning the session cache
+off would cost one on every publish. Measured on a Windows 11 guest with the shipped PHP 8.6.0,
+libcurl 8.23.0 and OpenSSL 4.0.3, 2026-12-04, against a Mercure hub at `https://localhost:8443`
+whose root was added to `LocalMachine\Root` and then removed while one publish a second went out:
+the publisher before this change kept its one keep-alive TLS connection and published through it
+for the whole 205 seconds that followed the removal, three times out of three, and with the change
+the publisher was refused 11, 31 and 92 seconds after the removal, the last with its renewal placed
+just before the supervisor's write. The hub logged every new connection as a full TLS 1.3
+handshake.
+
 `deploy/windows/installer/cacert.json` pins the list by its date and SHA-256, and the build makes the
 address `https://curl.se/ca/cacert-<date>.pem` from the date. curl.se keeps the file of every date,
 back to 2016, so an old version still finds its list. The build compares the file after the download,
