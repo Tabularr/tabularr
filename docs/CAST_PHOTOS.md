@@ -45,13 +45,19 @@ stored. A credit that names neither, which an NFO file or a music tag wrote, alw
 `TitleCreditReadsSkipConnectionsOffTest` holds every such read to the rule.
 
 A Plex cast and a provider's cast can both be stored for one title, because the cast of a Plex that is off
-is no other source's to a provider, see [Metadata provider credits](#metadata-provider-credits). A credit
-is unique on its title, its person, its role, and whether a provider wrote it, through the unique index
-`idx_media_title_people_credit`, so a person both casts name is stored once by each. Schema step 272
-rebuilds an older table, whose key lacks the last part, to it. `creditCounts()` then counts a provider's
+is no other source's to a provider, see [Metadata provider credits](#metadata-provider-credits), and so
+can TheTVDB's cast and TMDB's. A credit is unique on its title, its person, its role, and the provider
+connection that wrote it, with every source that is no provider counted as one, through the unique index
+`idx_media_title_people_source_credit`, so a person two casts name is stored once by each. Schema step
+272 rebuilt an older table to a key that told a provider's credit from the rest, and schema step 289
+gives each provider connection its own place in the key. `creditCounts()` then counts a provider's
 credit only while the title holds no credit of a Plex in use and no credit that names no server, because
 Plex outranks a provider, so the title shows the provider's cast while its Plex is off and the Plex cast
-once it is on. Only a provider's credit reads the title's other credits, through the partial index
+once it is on. Among the providers, it counts only the credits of the title's main provider, the
+provider connection in use that comes first in the title's order: the source a person chose to go first
+for the title, then Metadata Priority, then the lowest connection. A title whose main provider has no
+cast shows the cast of the next provider in that order that has one, because TheTVDB knows no cast of
+many films whose cast TMDB knows, and showing nobody there would hide a cast Tabularr holds. Only a provider's credit reads the title's other credits, through the partial index
 `idx_media_title_people_server_credit` of the credits no provider wrote. A read of one title or one
 page of titles seeks it twice for each provider credit, and a read over the whole library, such as a
 filter's suggested values or a column's population, calls `creditCountsAcrossTitles()`, which reads
@@ -115,7 +121,9 @@ A metadata provider's credits fill a title Plex lists no people for. [METADATA_P
 
 - `MetadataProviderCredits` asks the provider for credits only for a title with no credit from
   another source that counts, and `PeopleRepository::replaceProviderTitlePeople()` writes them with
-  `provider_connection_id`, `provider_person_id`, and `provider_photo_path`. A credit of a Plex that
+  `provider_connection_id`, `provider_person_id`, and `provider_photo_path`. Each connection replaces
+  only the credits it wrote, so TheTVDB's cast and TMDB's are both kept, and a pass whose answer
+  matches the credits its connection holds writes nothing. A credit of a Plex that
   is off counts for nobody, so the provider writes its cast beside it and leaves it stored, and an
   echoed cast of such a Plex stays too.
 - A person is found by name, as a Plex credit without a key is, and never takes a Plex key or a

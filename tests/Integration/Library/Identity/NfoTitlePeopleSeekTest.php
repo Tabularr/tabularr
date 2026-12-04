@@ -41,7 +41,7 @@ final class NfoTitlePeopleSeekTest extends TestCase
 
     private const string NOW = '2026-11-28 10:00:00';
     private const int CREDITS = 6000;
-    private const string SEEK_BY_TITLE = 'idx_media_title_people_credit (media_title_id=?)';
+    private const string SEEK_BY_TITLE = 'idx_media_title_people_source_credit (media_title_id=?)';
     private const string EVERY_NFO_CREDIT = 'That index holds every NFO credit under one value, so each title would read them all.';
     private const string EVERY_PROVIDER_CREDIT = 'That index holds every credit of the connection under one value, so one title would read them all.';
     private const int CONNECTION = 7;

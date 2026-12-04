@@ -31,7 +31,7 @@ final class TitleCreditReadsSkipConnectionsOffTest extends TestCase
      * @var array<string, array{0: int, 1: string}>
      */
     private const array READS_EVERY_CREDIT = [
-        'src/Connections/Registry/ConnectionInUseSql.php' => [2, "It builds the rule, whose reads of a title's other credits ask whether a media server in use credits the title."],
+        'src/Connections/Registry/ConnectionInUseSql.php' => [4, "It builds the rule, whose reads of a title's other credits ask whether a media server in use credits the title and which provider connection in use is the title's main provider."],
         'src/Library/Identity/PeopleRepository.php' => [14, "It keeps each source's credits and reads them to write, replace, expire, or delete them, or to compare them with a new answer before it writes, so it reads every connection's."],
         'src/Library/Identity/PeopleCreditRouter.php' => [2, 'It routes music credits between a title and its tracks, and no metadata provider connection writes a music credit.'],
         'src/Nfo/Storage/NfoArtistJoin.php' => [1, 'It reads performer credits, which no metadata provider connection writes.'],

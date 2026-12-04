@@ -1950,9 +1950,16 @@ producers, the roles Plex writes.
   joined with a slash. The photo is the person's own, else the character's.
 - A provider credit in `media_title_people` names the connection that wrote it, the provider's
   person ID, and the photo path. A person is found by name, as a Plex credit without a key is.
-- One connection's answer replaces every provider credit of the title, so TMDB's cast replaces
-  TheTVDB's. A person only the replaced credits named goes with them, unless a Plex key or a
-  MusicBrainz ID marks them as another source's.
+- One connection's answer replaces only the credits that connection wrote, so TheTVDB's cast and
+  TMDB's cast of a title are stored side by side, and a second Deep Scan & Update of an unchanged title
+  writes no credit row. The title shows the cast of its main provider, the provider connection in use
+  that comes first in the title's order: the source a person chose to go first for the title, then
+  Metadata Priority, which puts TheTVDB ahead of TMDB in the shipped order, then the lowest connection.
+  That is the provider whose name and poster the title shows. A title whose main provider has no cast
+  shows the cast of the next provider in that order that has one, because TheTVDB knows no cast of
+  many films whose cast TMDB knows, and the title would otherwise show nobody while Tabularr holds a
+  cast. A person only the replaced credits named goes with them, unless a Plex key or a MusicBrainz
+  ID marks them as another source's.
 - An answer that names nobody takes away only the credits its own connection gave, because TheTVDB
   knows no cast of many films whose cast TMDB knows, and the title would otherwise be left with
   nobody. A title whose cast it takes away owes a merge where its NFO file names people, so the
