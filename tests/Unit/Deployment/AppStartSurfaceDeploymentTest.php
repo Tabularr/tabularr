@@ -1838,8 +1838,8 @@ final class AppStartSurfaceDeploymentTest extends TestCase
         self::assertStringContainsString('pub const SERVER_RESTARTING_FLAG: &str = "--server-restarting";', $args);
 
         $main = $this->codeOnly($this->read('desktop/src/main.rs'), 'tell_every_window');
-        self::assertStringContainsString('Some(SERVER_STOPPED_EVENT)', $main);
-        self::assertStringContainsString('Some(SERVER_RESTARTING_EVENT)', $main);
+        self::assertStringContainsString('LaterLaunch::TellEveryWindow(SERVER_STOPPED_EVENT)', $main);
+        self::assertStringContainsString('LaterLaunch::TellEveryWindow(SERVER_RESTARTING_EVENT)', $main);
         self::assertStringContainsString('std::thread::spawn(move || tell_every_window(&handle, event));', $main);
         $setup = substr($main, (int) strpos($main, '.setup(move |app| {'));
         self::assertLessThan(
