@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PresetSite\Preview;
 
+use App\Core\Utils\StoredColor;
 use RuntimeException;
 
 /**
@@ -12,7 +13,8 @@ use RuntimeException;
  *
  * The stylesheets keep the app's own layer order, so a rule wins in a drawing where it wins in the
  * table. A face whose file does not travel is left out, because it would only be asked for and
- * missed.
+ * missed. The build keeps of them only the rules and custom properties a drawing can use, through
+ * `UsedRules`, so a preview frame loads about a third of the app's stylesheets.
  */
 final readonly class PreviewAssets
 {
@@ -47,14 +49,34 @@ final readonly class PreviewAssets
     ) {}
 
     /**
-     * The previews' stylesheet, with every file it names beside it.
+     * What a drawing can use: what the given drawings use, and every icon and color of Tabularr's, which
+     * a submitted preset can name although no drawing of the build shows it.
+     *
+     * @param iterable<string> $drawings Drawings as the build drew them.
+     * @param list<string>     $icons    The icons a preset can name, such as `fa-star`.
+     */
+    public static function rulesFor(iterable $drawings, array $icons): UsedRules
+    {
+        $used = new UsedRules();
+        foreach ($drawings as $html) {
+            $used->addDrawing($html);
+        }
+        $used->addClasses($icons);
+        $used->addPropertyFamilies([...StoredColor::PALETTE, ...StoredColor::THEME_TOKENS]);
+
+        return $used;
+    }
+
+    /**
+     * The previews' stylesheet, with every file it names beside it. Given what the drawings use, the
+     * stylesheet holds only that.
      *
      * @return array<string, string> Each file's bytes, by its path beside the stylesheet.
      */
-    public function files(): array
+    public function files(?UsedRules $used = null): array
     {
         $files = ['frame.css' => $this->read($this->presets . '/preview/frame.css')];
-        $css   = '/* ' . "Built from Tabularr's stylesheets by presets/bin/build.php." . " */\n" . self::ORDER . "\n";
+        $css   = self::ORDER . "\n";
         foreach (self::LAYERS as $layer => $sources) {
             foreach ($sources as $source) {
                 $text = $this->read($this->app . '/web/assets/' . $source);
@@ -76,7 +98,11 @@ final readonly class PreviewAssets
                 $css .= "@layer {$layer} {\n{$text}\n}\n";
             }
         }
-        $files['preview.css'] = $css;
+        if ($used !== null) {
+            $used->addReader($files['frame.css']);
+            $css = $used->keep($css);
+        }
+        $files['preview.css'] = '/* ' . "Built from Tabularr's stylesheets by presets/bin/build.php." . " */\n" . $css;
 
         return $files;
     }

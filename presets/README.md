@@ -76,9 +76,22 @@ The result is an ordinary table with the app's cell HTML under the app's own sty
 HTML on a canvas from the same stylesheets. The files a preset marks come first. A cell's links are
 taken out, because they lead into the app.
 
-A drawing is stored as HTML, and the host answers it from `/preview/<id>/<drawing>?theme=`. It shows
-in a frame with `sandbox=""` under a policy that runs nothing, so a page view runs none of the app's
-code.
+The file holds only what a drawing can use, about 130 KB of the app's 357 KB. `UsedRules` keeps a rule
+when every class, id, and attribute its selector asks for is one a drawing has, and a custom property
+when a kept rule, `frame.css`, or a drawing's own style reads it. The names come from the templates'
+drawings, from the drawings of the `DrawingCorpus` that `record-drawing.php` makes, and from every icon
+and color of the app's, because a submitted preset can name one that no drawing of the build shows.
+`PresetPreviewStylesTest` holds every rule that matches an element of a template's drawing, by the
+selector engine of PHP's `Dom\HTMLDocument`, to the file. A page with previews starts loading the file
+with itself, before its first frame asks for it.
+
+A drawing is stored as HTML, and the host answers it from `/preview/<id>/<fingerprint>/<drawing>?theme=`.
+The fingerprint is of the preset's drawings as the tree holds them, so the host lets a browser keep the
+answer for a year, and a drawing drawn anew, or a release that names the previews' folder anew, has
+another address. An address with another fingerprint or none, and a drawing of a preset a person made,
+are answered with `no-cache`, and every drawing carries an ETag, so a browser that holds it gets a 304.
+It shows in a frame with `sandbox=""` under a policy that runs nothing, so a page view runs none of the
+app's code.
 
 ## The invented library
 
@@ -542,7 +555,7 @@ documentation says GitHub does, for these tests and for a test server that serve
 | `/p/<id>/<name>` | A preset. The id comes from the template's kind and file name and is what counts. A missing or older name leads to the current one |
 | `/p/<id>/<file>.json` | The preset as the app's own Export writes it |
 | `/p/<id>/<number>.json` | An approved version of a preset a person made |
-| `/preview/<id>/table`, `card`, `marks` | A preset's drawings, in the theme `?theme=` names |
+| `/preview/<id>/<fingerprint>/table`, `card`, `marks` | A preset's drawings, in the theme `?theme=` names, kept for a year. Without the fingerprint they are asked for again each time |
 | `/sign-in`, `/sign-in/callback`, `/sign-out` | Signing in and out. GitHub leads back to the callback |
 | `/account`, `/account/export.json`, `/account/delete` | What is kept of a person, as a page and as a file, and its end |
 | `/github/webhook` | GitHub's own messages |
@@ -555,7 +568,7 @@ documentation says GitHub does, for these tests and for a test server that serve
 | `/rules` | What a preset may hold |
 | `/api/2/index.json`, `/api/2/index/<n>.json`, `/api/2/presets/<id>.json`, `/api/2/presets/<id>/saved`, `/api/2/collections/<id>.json` | The list in parts, one preset, that one was saved, and one collection, for the app's preset browser |
 | `/draw.php` | The drawing process, for the site's own request alone |
-| `/assets/…`, `/preview-assets/<hash>/…` | Static files. The previews' own folder changes its name with its bytes |
+| `/assets/…`, `/preview-assets/<hash>/…` | Static files. The previews' own folder changes its name with its bytes, so its `.htaccess` keeps it for a year |
 
 A preset's page names the app's own buttons under How to use it, and `PresetGuideTest` holds each name
 to the app's views. The text follows site/README.md "Prose on the site".

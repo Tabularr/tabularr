@@ -19,6 +19,7 @@ use App\Connections\Registry\ConnectionTypes;
 use App\Kernel\Definitions\ConnectionsDefinitions;
 use PresetSite\Catalog\Catalog;
 use PresetSite\Drawer\DrawerFactory;
+use PresetSite\Preview\CatalogBuilder;
 use PresetSite\Preview\CatalogBuilderFactory;
 use PresetSite\Preview\PreviewAssets;
 use PresetSite\Preview\RuleWords;
@@ -169,8 +170,6 @@ $drawn = $reasons === [] ? $version : $version . ' preview';
 fwrite(STDERR, "Drawing the previews with Tabularr {$drawn}\n");
 ConnectionTypes::install(ConnectionsDefinitions::MODULES);
 $assets   = new PreviewAssets($app, $repository . '/presets');
-$loaded   = $assets->files();
-$folder   = '/preview-assets/' . substr(hash('sha256', serialize($loaded)), 0, 10);
 $siteData = SiteData::load($siteRoot);
 // The invented library's dates count back from the time of the commit and not the clock's, so two
 // builds of one commit give the same bytes and no drawing shows the minute it was built in.
@@ -178,13 +177,9 @@ $builtAt = (int) (git_lines($repository, ['log', '-1', '--format=%ct', 'HEAD'])[
 if ($builtAt <= 0) {
     refuse('git did not name the time of the commit.');
 }
-$built    = CatalogBuilderFactory::create($repository . '/presets', $app, new StrictLogger(), $builtAt)->build($drawn, $folder, $siteData->menu()->openSections());
-foreach ($loaded + $assets->flags() as $path => $bytes) {
-    put($out . '/public' . $folder . '/' . $path, $bytes);
-}
-foreach ($built['drawings'] as $path => $html) {
-    put($out . '/' . Catalog::PREVIEW_DIR . '/' . $path, $html);
-}
+// The drawings hold the mark of the previews' folder until the folder is named after the stylesheet, which
+// keeps only what they use.
+$built    = CatalogBuilderFactory::create($repository . '/presets', $app, new StrictLogger(), $builtAt)->build($drawn, Catalog::ASSETS_MARK, $siteData->menu()->openSections());
 
 // What draws a submitted preset on the host: the same library, and of the app's files those a drawing loads.
 $drawer     = $out . '/' . DrawerFactory::FOLDER;
@@ -197,11 +192,25 @@ $record   = $recorded['code'] === 0 ? json_decode($recorded['output'], true) : n
 if (!is_array($record)) {
     refuse("The drawings could not be recorded:\n" . $recorded['output']);
 }
-/** @var array{files: list<string>, drawn: int} $record */
+/** @var array{files: list<string>, drawn: int, names: array{classes: list<string>, attributes: list<string>, ids: list<string>, properties: list<string>}} $record */
 $closure = $record['files'];
 $madeUp  = $record['drawn'];
 foreach ($drawerTree->files($closure) as $path => $source) {
     put($out . '/' . $path, (string) file_get_contents($source));
+}
+
+// The previews' stylesheet holds what the templates' drawings and the made up presets use, and every icon and
+// color a submitted preset can name. Its folder is named after its files, so a browser keeps them for a year.
+$used = PreviewAssets::rulesFor($built['drawings'], $drawerTree->icons());
+$used->addNames($record['names']);
+$loaded = $assets->files($used);
+$folder = '/preview-assets/' . substr(hash('sha256', serialize($loaded)), 0, 10);
+$built  = CatalogBuilder::placed($built, $folder);
+foreach ($loaded + $assets->flags() as $path => $bytes) {
+    put($out . '/public' . $folder . '/' . $path, $bytes);
+}
+foreach ($built['drawings'] as $path => $html) {
+    put($out . '/' . Catalog::PREVIEW_DIR . '/' . $path, $html);
 }
 put($out . '/' . Catalog::DATA_FILE, "<?php\n\nreturn " . var_export($built['data'], true) . ";\n");
 

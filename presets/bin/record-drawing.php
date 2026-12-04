@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Draws everything a preset can hold, and prints which of the app's files that loaded, as JSON.
+ * Draws everything a preset can hold, and prints which of the app's files that loaded and which classes,
+ * attributes, and custom properties the drawings use, as JSON.
  *
  *   php presets/bin/record-drawing.php APP DRAWER
  *
@@ -13,6 +14,7 @@ declare(strict_types=1);
 
 use PresetSite\Drawer\DrawerFactory;
 use PresetSite\Preview\DrawingCorpus;
+use PresetSite\Preview\UsedRules;
 
 $repository = dirname(__DIR__, 2);
 $app        = rtrim($argv[1] ?? '', '/\\');
@@ -33,9 +35,13 @@ set_error_handler(static function (int $level, string $message, string $file, in
 $drawer  = DrawerFactory::create($folder);
 $drawn   = 0;
 $refused = [];
+$used    = new UsedRules();
 foreach (DrawingCorpus::files() as $json) {
     $answer = $drawer->draw($json);
     isset($answer['preset']) ? $drawn++ : $refused[] = $answer['problems'][0] ?? '';
+    foreach ($answer['preset']['drawings'] ?? [] as $html) {
+        $used->addDrawing($html);
+    }
 }
 // What the corpus itself reads the catalog with is loaded by a drawing as well, or is too small to matter.
 $root  = str_replace('\\', '/', (string) realpath($app)) . '/';
@@ -48,4 +54,4 @@ foreach (get_included_files() as $file) {
 }
 sort($files);
 
-print json_encode(['files' => $files, 'drawn' => $drawn, 'refused' => array_values(array_unique($refused))], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+print json_encode(['files' => $files, 'drawn' => $drawn, 'refused' => array_values(array_unique($refused)), 'names' => $used->names()], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
