@@ -361,7 +361,8 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         $row = array_values(array_filter($rows, static fn(ReviewMatchRow $row): bool => $row->titleId === 3))[0];
         self::assertSame('record_gone', $row->state);
         self::assertSame('Record Gone', $row->stateLabel());
-        self::assertSame('TMDB no longer has this record. Use Search Match to choose another.', $row->goneText());
+        self::assertSame('TMDB no longer has this record.', $row->goneText(), 'The warning color covers only what happened.');
+        self::assertSame('Use Search Match to choose another.', $row->goneAdvice());
         self::assertTrue($row->decided());
     }
 

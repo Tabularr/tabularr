@@ -1348,13 +1348,13 @@ final class MediaDetailPanelConnectionsTest extends TestCase
         $detail['metadata_providers'] = [$provider];
         self::assertStringContainsString('Fetch Failure', $this->renderDetail($detail), 'A failure with no Record Gone shows.');
 
-        $provider['details']['gone_note'] = 'TMDB no longer has this record. Use Search Match to choose another.';
+        $provider['details']['gone_note'] = 'TMDB no longer has this record.';
         $detail['metadata_providers'] = [$provider];
         $html = $this->renderDetail($detail);
 
         self::assertStringNotContainsString('Fetch Failure', $html);
         self::assertStringNotContainsString('TMDB holds no title under that ID.', $html);
-        self::assertStringContainsString('TMDB no longer has this record. Use Search Match to choose another.', $html);
+        self::assertStringContainsString('<span class="inline-status__text">TMDB no longer has this record. <span class="inline-status__advice">Use Search Match to choose another.</span></span>', $html, 'The warning color covers only what happened, and the advice follows inline in the text color.');
     }
 
     /** @return array<string, mixed> */
