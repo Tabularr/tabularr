@@ -34,6 +34,7 @@ final class FolderGroupIndexSelectionTest extends TestCase
     private const string BY_LIBRARY = 'idx_media_files_group_dir_by_library';
     private const string GLOBAL_SORTED = 'idx_media_files_group_dir_sorted';
     private const string PATH_RANGE = 'idx_media_files_path_range';
+    private const string EXTENSION = 'idx_media_files_sort_file_extension';
 
     /** A plan that holds every group before the first. One group's folder names may use a temp B-tree. */
     private const string SORTS = '/TEMP B-TREE FOR (?:GROUP|ORDER) BY/';
@@ -928,6 +929,84 @@ final class FolderGroupIndexSelectionTest extends TestCase
         yield 'a filter set' => [static function (MediaQueryState $state): void {
             $state->materializedFilterSets = ['rule' => 'tbr_filter_set_media_item_id_0'];
         }];
+    }
+
+    // a narrow File Extension rule
+
+    /**
+     * A File Extension rule that keeps few files seeks the extension's index, where walking the
+     * grouping index tests every file of the library: srt, 898 files of 1,076,000, counted in
+     * 610 ms walked and 2 ms sought.
+     */
+    public function testANarrowExtensionRuleCountSeeksTheExtensionIndexAndCountsTheSame(): void
+    {
+        $state = $this->extensionState('srt');
+        $builder = new FolderGroupQueryBuilder();
+
+        $sought = $builder->buildGroupCountQuery($state, [], 1);
+        $walked = $builder->buildGroupCountQuery($state, [], null);
+
+        self::assertStringContainsString('INDEXED BY ' . self::EXTENSION, $sought->sql);
+        self::assertStringContainsString('SEARCH mf USING INDEX ' . self::EXTENSION, implode(' | ', $this->planForQuery($sought)));
+        self::assertStringContainsString('INDEXED BY ' . self::GLOBAL_SORTED, $walked->sql);
+        self::assertSame(['total_files' => 1, 'total_dirs' => 1], $this->countRowFor($this->inline($sought)));
+        self::assertSame($this->countRowFor($this->inline($walked)), $this->countRowFor($this->inline($sought)));
+    }
+
+    /** A rule that keeps more files than a seek may read walks the grouping index as before. */
+    public function testABroadExtensionRuleKeepsTheWalk(): void
+    {
+        $query = (new FolderGroupQueryBuilder())->buildGroupCountQuery($this->extensionState('mkv'), [], SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS + 1);
+
+        self::assertStringContainsString('INDEXED BY ' . self::GLOBAL_SORTED, $query->sql);
+        self::assertStringNotContainsString(self::EXTENSION, $query->sql);
+    }
+
+    public function testANarrowExtensionRuleListsItsFoldersFromTheExtensionIndex(): void
+    {
+        $state = $this->extensionState('srt');
+        $builder = new FolderGroupQueryBuilder();
+
+        $sought = $builder->buildGroupStructureQuery($state, [], 1);
+
+        self::assertStringContainsString('INDEXED BY ' . self::EXTENSION, $sought->sql);
+        self::assertSame([['/media/tv/Show', 1]], $this->rowsForQuery($sought));
+        self::assertSame($this->rowsForQuery($builder->buildGroupStructureQuery($state)), $this->rowsForQuery($sought));
+    }
+
+    /** How broad an extension rule is comes from the extension's index, which reads no file row. */
+    public function testTheBreadthOfAnExtensionRuleCountsItsFilesInTheExtensionIndex(): void
+    {
+        $query = (new FolderGroupQueryBuilder())->buildFilterBreadthQuery($this->extensionState('mkv'));
+
+        self::assertNotNull($query);
+        self::assertStringContainsString('INDEXED BY ' . self::EXTENSION, $query->sql);
+        self::assertMatchesRegularExpression('/SEARCH mf USING (COVERING )?INDEX ' . self::EXTENSION . '/', implode(' | ', $this->planForQuery($query)));
+        $mkv = RowCast::int($this->db->querySingle("SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL AND file_extension = 'mkv'"));
+        self::assertGreaterThan(1, $mkv);
+        self::assertSame($mkv, RowCast::int($this->db->querySingle($this->inline($query))));
+    }
+
+    /** A second rule can keep files the extension's seek leaves out when joined by "or", so it keeps the walk. */
+    public function testAnExtensionRuleBesideAnotherRuleKeepsTheWalk(): void
+    {
+        $state = $this->extensionState('srt');
+        $state->filterRules[0]['connector'] = 'or';
+        $state->filterRules[] = ['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => ['mkv']];
+
+        self::assertStringNotContainsString(self::EXTENSION, (new FolderGroupQueryBuilder())->buildGroupCountQuery($state, [], 1)->sql);
+    }
+
+    /** A folder-view state whose one rule is File Extension is `$extension`, over files that are mkv but one srt. */
+    private function extensionState(string $extension): MediaQueryState
+    {
+        $this->db->exec('CREATE INDEX ' . self::EXTENSION . ' ON media_files(file_extension COLLATE NOCASE, id DESC) WHERE deleted_at IS NULL');
+        $this->db->exec("UPDATE media_files SET file_extension = 'mkv'");
+        $this->db->exec("UPDATE media_files SET file_extension = 'srt', file_path = '/media/tv/Show/s01e01.srt', filename = 's01e01.srt' WHERE id = 1");
+        $state = $this->makeState([]);
+        $state->filterRules = [['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => [$extension], 'connector' => 'and']];
+
+        return $state;
     }
 
     /** A folder-view state whose one rule keeps the files of series, the show of library 10. */
