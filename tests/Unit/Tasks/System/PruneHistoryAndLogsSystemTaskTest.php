@@ -380,6 +380,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
  * @param Result<int>|null $logins Defaults to a successful no-op prune.
  * @param Result<int>|null $expired The metadata provider sweep, a no-op by default.
  * @param Result<int>|null $comparisons The prune of the kept subtitle timing comparisons, a no-op by default.
+ * @param Result<int>|null $sharedCounts The prune of the stored counts, a no-op by default.
  */
     private function task(Result $history, Result $jobs, Result $logs, ?Result $logins = null, ?FilenameLayoutPuller $puller = null, ?Result $expired = null, ?Result $comparisons = null, ?Result $sharedCounts = null): PruneHistoryAndLogsSystemTask
     {

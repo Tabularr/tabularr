@@ -710,7 +710,7 @@ it before the request's own TEMP writes and records it after them.
 
 | Mark | Moves when |
 |---|---|
-| `PRAGMA data_version` | Another connection commits to the main database |
+| `PRAGMA data_version` of the main database and of runtime.db, summed | Another connection commits to either database |
 | `total_changes()` | This connection writes anything, TEMP inserts included |
 | The count of slot tables | The connection was reopened |
 
