@@ -10,6 +10,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Pins the markup of the schedule and New Preset dialogs that ask for the task on the kind
@@ -25,7 +26,7 @@ final class TaskTypePickerDialogsViewTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $this->renderer->setGlobal('developmentMode', false);
     }
 

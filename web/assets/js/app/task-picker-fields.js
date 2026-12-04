@@ -551,7 +551,7 @@ export function renderOptionField(f, merged, options = {}) {
 
     const removeHtml = removable
         ? `<button type="button" class="btn btn--icon btn--sm btn--quiet task-picker-remove-filter" data-remove-filter="${escapeHtml(key)}"`
-        + ` title="Remove filter" aria-label="Remove the ${escapeHtml(label)} filter">`
+        + ` data-tooltip="Remove filter" aria-label="Remove the ${escapeHtml(label)} filter">`
         + `<i class="${iconClasses("remove-item")}" aria-hidden="true"></i></button>`
         : "";
 

@@ -37,14 +37,14 @@ $favoritePathsJson = ViewEscape::jsonAttribute(array_values((array) ($favoritePa
                 data-dest-input="<?= ViewEscape::escape($destInputId) ?>"
                 data-dest-status="<?= ViewEscape::escape($destStatusId) ?>"
                 aria-expanded="false" aria-controls="<?= ViewEscape::escape($destBrowseId) ?>"
-                aria-label="Browse folders" title="Browse folders">
+                aria-label="Browse folders" data-tooltip="Browse folders">
             <i class="<?= Icon::BrowseFolder->classes() ?>" aria-hidden="true"></i>
         </button>
         <button type="button"
                 class="btn btn--icon control-join__end"
                 data-path-list-trigger="recent"
                 aria-expanded="false" aria-controls="<?= ViewEscape::escape($destPanelId) ?>"
-                aria-label="Recent paths" title="Recent paths">
+                aria-label="Recent paths" data-tooltip="Recent paths">
             <i class="<?= Icon::FileHistory->classes() ?>" aria-hidden="true"></i>
         </button>
         <button type="button"
@@ -53,7 +53,7 @@ $favoritePathsJson = ViewEscape::jsonAttribute(array_values((array) ($favoritePa
                 data-path-list-source="#<?= ViewEscape::escape($destInputId) ?>"
                 data-favorite-paths="<?= $favoritePathsJson ?>"
                 aria-expanded="false" aria-controls="<?= ViewEscape::escape($destPanelId) ?>"
-                aria-label="Favorite paths" title="Favorite paths">
+                aria-label="Favorite paths" data-tooltip="Favorite paths">
             <i class="<?= Icon::Favorite->classes() ?>" aria-hidden="true"></i>
         </button>
     </div>

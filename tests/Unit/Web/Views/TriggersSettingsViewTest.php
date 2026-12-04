@@ -28,6 +28,7 @@ use Tests\Support\Connections\FakeConnectionModule;
 use Tests\Support\Connections\FakeMediaManagerWebhookReader;
 use Tests\Support\Connections\WebhookReadersFactory;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Pins the Triggers page: its list, its activity view and the trigger wizard it carries.
@@ -43,7 +44,7 @@ final class TriggersSettingsViewTest extends TestCase
     protected function setUp(): void
     {
         $_SESSION['_csrf_token'] = 'test-token';
-        $this->renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $this->renderer->setGlobal('developmentMode', false);
     }
 
@@ -203,9 +204,9 @@ final class TriggersSettingsViewTest extends TestCase
         $receipt = new TriggerReceipt(5, 1, '2026-10-26 12:00:00', 'Download', 1, $outcome, 'The reason.', null);
         $xpath = $this->xpath($this->render(['rows' => [$this->row(new Trigger(1, 'Sonarr', 'sonarr', 'abc12345', 3, true, [], '', ''), latest: $receipt)]]));
 
-        $line = $this->element($xpath, '//tr//span[@title="The reason."]');
+        $line = $this->element($xpath, '//tr//span[@data-tooltip="The reason."]');
         self::assertStringContainsString($outcome->label(), $line->textContent);
-        self::assertSame($class, $this->element($xpath, '//tr//span[@title="The reason."]/span[@class="triggers-outcome"]/span')->getAttribute('class'));
+        self::assertSame($class, $this->element($xpath, '//tr//span[@data-tooltip="The reason."]/span[@class="triggers-outcome"]/span')->getAttribute('class'));
     }
 
     /** Every receipt is a row, and a queued one links to its run in the task monitor. */

@@ -11,6 +11,7 @@ use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\LearnMore;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\ToggleSwitch;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -67,12 +68,12 @@ require __DIR__ . '/_sections.php';
                         data-script-sha256="<?= ViewEscape::escape($row['sha256']) ?>"
                         data-script-confirm="<?= $row['needsConfirm'] ? '1' : '0' ?>">
                         <td class="data-table__fill script-tasks-task">
-                            <span class="data-table__line" title="<?= ViewEscape::escape($name === $row['fileName'] ? $name : $name . ' (' . $row['fileName'] . ')') ?>"><span class="script-tasks-name"><?= ViewEscape::escape($name) ?></span></span>
+                            <span class="data-table__line"<?= ValueTitle::attribute($name === $row['fileName'] ? $name : $name . ' (' . $row['fileName'] . ')') ?>><span class="script-tasks-name"><?= ViewEscape::escape($name) ?></span></span>
                             <?php if ($row['description'] !== ''): ?>
-                                <span class="data-table__line data-table__muted" title="<?= ViewEscape::escape($row['description']) ?>"><?= ViewEscape::escape($row['description']) ?></span>
+                                <span class="data-table__line data-table__muted"<?= ValueTitle::attribute($row['description']) ?>><?= ViewEscape::escape($row['description']) ?></span>
                             <?php endif; ?>
                         </td>
-                        <td class="data-table__fill data-table__muted script-tasks-file settings-col-wide" title="<?= ViewEscape::escape($row['fileName']) ?>"><?= ViewEscape::escape($row['fileName']) ?></td>
+                        <td class="data-table__fill data-table__muted script-tasks-file settings-col-wide"<?= ValueTitle::attribute($row['fileName']) ?>><?= ViewEscape::escape($row['fileName']) ?></td>
                         <td class="data-table__fit">
                             <?php if ($row['key'] !== ''): ?>
                                 <?= Badge::html($row['key'], BadgeTone::Muted, small: true, mono: true) ?>

@@ -31,8 +31,8 @@ use App\Web\Services\NextEpisodeWarning;
 use App\Web\Services\ProviderMatchesNotifier;
 use App\Web\Services\TitleModalArt;
 use App\Web\Services\WrongEpisodeReview;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The episode order actions over their real views: what each answers with and the event it raises. */
 final class EpisodeOrderControllerTest extends TestCase
@@ -518,7 +518,7 @@ final class EpisodeOrderControllerTest extends TestCase
             $next,
             $choices ?? self::createStub(EpisodeOrderChoices::class),
             $wrong,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             new ResultHandler($logger),
             self::createStub(TitleModalArt::class),
             $logger,

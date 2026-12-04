@@ -17,6 +17,6 @@ final class ScriptTaskBadge
 
     public static function html(): string
     {
-        return Badge::html(self::TEXT, BadgeTone::Muted, small: true, attributes: ['title' => self::TITLE]);
+        return Badge::html(self::TEXT, BadgeTone::Muted, small: true, attributes: ['data-tooltip' => self::TITLE]);
     }
 }

@@ -60,7 +60,7 @@ $steps = array_any($lines, static fn(PlexProviderStatusLine $status): bool => $s
                 }
                 $label = ConnectionTypeCatalog::label($left['type'] ?? ''); ?>
                 <a class="btn" href="<?= ViewEscape::escape(AppLink::url(SettingsDestination::Connections, query: [ConnectionsController::OPEN_PARAMETER => $left['connection']])) ?>"
-                   title="<?= ViewEscape::escape('Opens the ' . ($label !== '' ? $label . ' ' : '') . 'connection') ?>">Add a Key</a>
+                   data-tooltip="<?= ViewEscape::escape('Opens the ' . ($label !== '' ? $label . ' ' : '') . 'connection') ?>">Add a Key</a>
             <?php endforeach; ?>
         </div>
     </div>

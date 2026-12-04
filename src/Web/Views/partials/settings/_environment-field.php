@@ -13,7 +13,7 @@ use App\Web\Presenters\ViewEscape;
  * @var array{value: int, label: string, variable: string} $environmentField
  */
 ?>
-<div class="control-affix control-affix--readonly settings-readonly" title="Read only">
+<div class="control-affix control-affix--readonly settings-readonly" data-tooltip="Read only">
     <input type="text" class="control" value="<?= (int) $environmentField['value'] ?>" readonly aria-label="<?= ViewEscape::escape($environmentField['label']) ?>">
     <span class="control-affix__lock" aria-label="Read only"><i class="<?= Icon::Locked->classes() ?>" aria-hidden="true"></i></span>
 </div>

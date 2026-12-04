@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Views;
 
 use App\Library\Rename\BulkRenameMode;
 use App\Web\Presenters\HelpIcon;
-use App\Web\Templating\ViewRenderer;
 use Dom\Element;
 use Dom\HTMLDocument;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -14,6 +13,7 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * A dialog shows at most two help icons at once, because a hover on the control carries the rest.
@@ -45,7 +45,7 @@ final class HelpIconsPerDialogTest extends TestCase
     #[DataProvider('dialogStates')]
     public function testADialogShowsAtMostTwoIcons(string $view, array $data): void
     {
-        $html = (new ViewRenderer(self::VIEWS))->render($view, $data + ['csrfToken' => 'token', 'errorMessage' => '']);
+        $html = (new CheckedViewRenderer(self::VIEWS))->render($view, $data + ['csrfToken' => 'token', 'errorMessage' => '']);
         $icons = self::iconsInView($html);
 
         self::assertLessThanOrEqual(
@@ -121,7 +121,7 @@ final class HelpIconsPerDialogTest extends TestCase
     {
         $states = iterator_to_array(self::dialogStates());
         [$view, $data] = $states['Move'];
-        $html = (new ViewRenderer(self::VIEWS))->render($view, $data + ['csrfToken' => 'token', 'errorMessage' => '']);
+        $html = (new CheckedViewRenderer(self::VIEWS))->render($view, $data + ['csrfToken' => 'token', 'errorMessage' => '']);
 
         self::assertSame(['Ask Connections to Rescan', 'Rename in ' . self::LONG], self::iconsInView($html));
     }

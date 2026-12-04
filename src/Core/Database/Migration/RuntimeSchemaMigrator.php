@@ -89,6 +89,8 @@ use App\Core\Database\Migration\RuntimeSteps\R91OwedSidecarMovesUnfinishedSince;
 use App\Core\Database\Migration\RuntimeSteps\R92SharedCounts;
 use App\Core\Database\Migration\RuntimeSteps\R93ScanOwedHandovers;
 use App\Core\Database\Migration\RuntimeSteps\R94KeptFolderViews;
+use App\Core\Database\Migration\RuntimeSteps\R95SharedTitleSets;
+use App\Core\Database\Migration\RuntimeSteps\R96SubtitleDownloadAway;
 use App\Core\Database\Migration\RuntimeSteps\R97KeptFolderViewReads;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\RuntimeDdlOperations;
@@ -217,6 +219,8 @@ final class RuntimeSchemaMigrator
             new R92SharedCounts(),
             new R93ScanOwedHandovers(),
             new R94KeptFolderViews(),
+            new R95SharedTitleSets(),
+            new R96SubtitleDownloadAway(),
             new R97KeptFolderViewReads(),
         ];
     }

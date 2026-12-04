@@ -144,6 +144,18 @@ final class FileTransferFoldersAndLinksTest extends TestCase
         self::assertDirectoryExists($this->root . '/a');
     }
 
+    /**
+     * A task asks before it plans a folder's move whether the folder can be renamed there, and a
+     * destination the move would create is asked by the folder above it that is there.
+     */
+    public function testAFolderMayBeRenamedOnlyIntoAFolderOnItsOwnDevice(): void
+    {
+        mkdir($this->root . '/a');
+
+        self::assertTrue(FileTransferFactory::sameDevice()->mayRenameFolderInto($this->root . '/a', $this->root . '/Season 02/Subs'));
+        self::assertFalse(FileTransferFactory::crossDevice()->mayRenameFolderInto($this->root . '/a', $this->root . '/Season 02'));
+    }
+
     public function testALinkToAFolderIsNotRenamedAsOne(): void
     {
         $this->requireSymlinks();

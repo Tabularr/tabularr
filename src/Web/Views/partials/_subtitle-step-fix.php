@@ -16,6 +16,7 @@ use App\Web\Presenters\Spinner;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
 use App\Web\Presenters\ToggleSwitch;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /** @var array{focus: string, external: bool, code: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, options: array{fields: list<array<string, mixed>>, values: array<string, mixed>, presets: list<array{id: int, name: string, task: string, options: array<string, mixed>, menu: array<string, string>}>, preset: string, changed: bool}, videoId: int, diff: CueDiff|null, beforeText: string, afterText: string, warning: string, result: array<string, mixed>|null} $panel */
@@ -42,7 +43,7 @@ $diffKinds = ['scope' => 'subtitle-step', 'icons' => false, 'also' => 'with chan
         <?php else: ?>
             <div class="sm-file-bar" data-step-focus="<?= ViewEscape::escape($panel['focus']) ?>" data-fix-refusal-key="<?= ViewEscape::escape($panel['focus']) ?>" data-fix-refusal="<?= ViewEscape::escape($panel['state'] === 'ready' ? $panel['reason'] : '') ?>">
                 <span class="sm-origin<?= $panel['external'] ? '' : ' sm-origin--embedded' ?>"><?= $panel['external'] ? FileIcon::forFile($panel['name']) : Icon::SubtitleEmbedded->html() ?></span>
-                <span class="sm-fname" title="<?= ViewEscape::escape($panel['name']) ?>"><b><?= ViewEscape::escape($panel['code']) ?></b> <?= ViewEscape::escape($panel['name']) ?></span>
+                <span class="sm-fname"<?= ValueTitle::attribute($panel['name']) ?>><b><?= ViewEscape::escape($panel['code']) ?></b> <?= ViewEscape::escape($panel['name']) ?></span>
                 <?php if ($panel['total'] > 1): ?>
                     <span class="sm-muted sm-file-pos"><?= ViewEscape::escape(CountFormatter::format((int) $panel['position'])) ?> of <?= ViewEscape::escape(CountFormatter::format((int) $panel['total'])) ?></span>
                     <button type="button" class="btn btn--xs btn--icon btn--ghost" aria-label="Previous file" data-action="subtitles.step-focus" data-key="<?= ViewEscape::escape($panel['previous']) ?>"<?= $panel['previous'] === '' ? ' disabled' : '' ?>><i class="fa-solid fa-chevron-up" aria-hidden="true"></i></button>

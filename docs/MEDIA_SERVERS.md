@@ -837,6 +837,11 @@ the folders they went to, and marks a folder the app moved or renamed as arrived
   what its requests are made from, as when the whole machine was stopped, is asked again every five
   minutes for an hour. A request the server refuses is not sent again. The files of the title the run was stopped in are told to the clients that answer
   `asksDifferentlyBesideACopy()`, which is Plex. Jellyfin and Emby are sent nothing for a stopped run.
+- The sidecars a stopped rename or move left at the old name of their video are moved by the next
+  run that changes files, and when that run asks connections to rescan,
+  `LibraryChangeBroadcaster::afterStoppedMoves()` asks the media servers about the folders it
+  changed, as a finished rename does. It asks no media manager, so Sonarr or Radarr reads those
+  sidecars at its own next rescan of the title.
 - The folders files went to are named through the mappings of every connection to the same server,
   because two connections may each map one folder of one Plex library.
 - A folder whose files went to two Plex libraries is not asked for in the one some of them stayed

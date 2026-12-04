@@ -16,6 +16,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Help on buttons, badges, and headers shows in Tabularr's own tooltip.** About 440 hints
+  that the browser showed late, in its own font, on one long line, such as the Column Builder's
+  sort button, now open in Tabularr's tooltip after a short pause, at once on a keyboard focus,
+  and wrapped to fit. The browser's own hover stays only for a value cut off at its edge, such as
+  a long file name, and a test fails when a page shows one anywhere else.
+- **Tasks — A Bazarr trigger of Edit Tracks plans its files when its run starts, 135 seconds after
+  the call.** The plan used to be made at the call, so a video that landed in the named folder
+  during the wait was left out of the run, and a file that changed during the wait was edited from
+  a plan of how it was before. The call is now *Accepted* once the checks that need no plan pass,
+  such as whether the folder is in a library, and a problem only the plan finds, such as a folder
+  with no video in it, ends the run with that reason in its task log and on the *Tasks* page
+  rather than *Rejected* under the trigger's *Activity*.
+
 - **Docs — Every install guide's compose file is the compose file that comes with Tabularr.** The
   compose files of Install with Docker, Behind a Reverse Proxy, and the two Docker Desktop guides
   now carry every line of `deploy/docker/compose.yaml` in its order, with `init: false`, the
@@ -64,6 +77,13 @@ All notable changes to this project are documented here. The format follows
   *Review* highlights every step that fixes one of the subtitle's alerts in the bar under the list,
   and *More* with them when *Basic Sync* is one, and each highlighted step's tooltip names the
   alerts it answers. The alerts in the strip of *Edit Subtitles* open their steps too.
+- **Performance — The Posters view opens in about a second the first time after an idle spell.**
+  On a library of a million files, the first visit to the Posters view read the whole table of
+  files from the disk and took 5 to 10 seconds, and the grid's first block, served by Tabularr's
+  other worker, built the same list of titles again. The list now reads an index of a few
+  megabytes, and Tabularr stores it once for every worker, so the other worker, a restart, and an
+  idle spell read the stored list until a file changes. The update adds the index, which takes a
+  few seconds on a large library.
 - **Performance — A decision on Metadata Matches while a library scan runs, and the counts of the
   Metadata Matches pages, take less time.** A decision you make while a scan runs counts again only
   the counts that read what your decision changed, and leaves the rest of the counts the scan left
@@ -147,6 +167,11 @@ All notable changes to this project are documented here. The format follows
   the dev server's rendered files, a gate check's output, and Infection's working files no longer
   land in the checkout. The table benchmark removes a snapshot nothing has used for 30 days, and a
   test fails when a tool names a new throwaway folder under the checkout.
+- **Internal — The license notices describe only the macOS runtime this project builds.** The
+  notices' inputs no longer hold a second description of FrankenPHP's own macOS release, which no
+  package ships, nor the sources of its libraries, so the sources archive is the Windows runtime's
+  alone and the notices build refuses a pin of that release. The notices and the archive are the
+  same as before.
 - **Desktop — Opening Tabularr again while its window is open brings that window to the front.**
   On Windows and Linux, opening Tabularr from the Start menu, the desktop icon, or the app menu
   while its window was open opened a second window exactly over the first, on the home page. The
@@ -240,8 +265,76 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Internal — The container image passes its install check again.** The check's artifact row
+  expects the status line sender the image keeps on purpose, and its PUID and PGID rows turn on
+  Merge and Split Cues, which Merge Duplicate Cues needs, so the three rows no longer fail an image
+  that writes into its media correctly.
+- **Tasks — Edit Tracks changes the flags and names of a track with no track UID in place.** An
+  MKV file whose tracks carry no UID, such as one written by an old muxer, used to be copied whole
+  to change a track's *Default* or *Forced* flag or its name, which took as long as a conversion
+  and failed when the disk had no room for a second copy. Tabularr now addresses such a track by
+  its number in the file and edits it where it is, as it already did for a track with a UID, and
+  File History can still undo the edit.
+
+- **Tasks — A second run of the same Edit Tracks preset that starts while the first is still
+  planning no longer fails with "other tracks".** When a schedule and a trigger start the same
+  preset a moment apart, the second run made its plan before the first edited the file, then found
+  tracks it did not expect. Each run now looks at the file again just before it edits it, and skips
+  a file a run since its plan already changed, with the reason the task monitor gives for a preset
+  that changes a file only once.
+
+- **Tasks — A run started for a file or folder whose name ends in a space finds it.** A script, a
+  trigger, or *Run Task* that named such a path had the space cut off, so the run looked for a
+  name that does not exist and found no file. Only the line break at the end of a pasted path is
+  removed now.
+
+- **Processing — A subtitle file that is rewritten no longer keeps the cached facts of its older
+  versions.** Each time a subtitle file changed, the facts New Subtitles compares were stored for
+  the new version while the rows of every earlier version stayed in the runtime database until
+  the night's maintenance. Storing a new version now deletes the rows of the file's other
+  versions, and their comparisons with it.
+
+- **Connections — A restart of the background runner no longer makes New Subtitles ask a failing
+  Bazarr again at once.** After a pass in which Bazarr answered nothing, Tabularr leaves it alone
+  for five minutes, and the row's tooltip says when it last tried. That time was kept only in the
+  runner's memory, so a restart within the five minutes asked again straight away and the tooltip
+  lost the time. It is now kept in the runtime database until a pass stores an answer.
+
 - **UI — The feedback website's notice of one message says "Read it in the Inbox:".** It said
   "Read them" for one message too.
+- **Library — A video's `.trickplay` folder and its folder in `Subs` follow it in every task that
+  renames or moves it.** Rename Files, Rename from Template, Rename Files in Media Manager, Rename
+  Temporary Episode Names, Shorten Long Filenames, Rename from MediaInfo, Replace Special Characters
+  in Filenames, Move Files, and the tasks that install a new version of a file under a new name now
+  take the folder named after the video with `.trickplay` after it, and the folder named after the
+  video inside `Subs`, as Rename to Episode Order did, so a rename no longer leaves Jellyfin's seek
+  previews or a release's subtitles under a name no video has. Move Files takes them only to a
+  folder on the same disk, because a folder is only ever renamed, and the next run of a task that
+  changes files renames a folder a stopped run left behind. A run no longer lists the files inside
+  those folders as files of its own, which it then reported as not found once the folder had moved.
+- **Library — After Rename Files in Media Manager, the library follows the files Sonarr or Radarr
+  renamed itself.** Sonarr renames every file named after the video that it knows of, such as a
+  subtitle, an EDL file, and a thumbnail, and the library kept those files at their old names until
+  the next library scan, which counted each one as missing. Their library rows now follow them as
+  soon as Sonarr or Radarr answers.
+- **Library — Two runs that start at once after a stopped rename no longer take each other's
+  subtitles as files of their own.** A run that finds the subtitles and other files of a stopped
+  run being moved by another run, or still waiting for a later run, leaves them out of its own
+  files, so it never renames one under the old name of its video.
+- **Library — A dry run after a stopped rename shows the files beside the video as the real run
+  would leave them.** It names in its log each file the real run would move beside its video
+  first, and leaves those files out of its own list, rather than treating a thumbnail or a subtitle
+  that waits at the old name as a file of its own with a name the real run would not give it.
+- **Library — The run that finishes a stopped rename tells the media servers and the open Media
+  Table.** With Ask Connections to Rescan on, the media servers are asked to read the folder of the
+  video and its subtitles, as a finished rename asks them, so they no longer show the files at the
+  old name until their own scan, and an open Media Table shows the new names at once.
+- **Library — A rename task that fails partway no longer leaves its subtitles waiting for its worker
+  to end.** When a task stops with an error between writing down a video's subtitles and other files
+  and moving them, it hands them to the next run of a task that changes files at once, or forgets
+  them when the video never moved, rather than leaving them under a worker that may run other tasks
+  for a long time.
+
 - **Backup — The next start deletes the copy of a backup that a stopped restore left.** A restore
   that was stopped after it copied the backup beside the database, such as by a power cut or a
   killed process, left a file named like `tabularr.db.restore-<hex>.tmp`, the size of the whole

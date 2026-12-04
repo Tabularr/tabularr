@@ -492,7 +492,7 @@ describe('showFolderState()', () => {
         expect(meta.hidden).toBe(false);
         expect(meta.dataset.folderState).toBe(state);
         expect(meta.textContent).toBe(text);
-        expect(meta.title).not.toBe('');
+        expect(meta.dataset.tooltip).not.toBe('');
         expect(meta.firstElementChild.className).toBe(dotClass);
         expect(meta.firstElementChild.getAttribute('aria-hidden')).toBe('true');
         expect(meta.classList.contains('choice-card__meta--status')).toBe(true);
@@ -515,7 +515,7 @@ describe('showFolderState()', () => {
 
         showFolderState(meta, 'unknown', 'Plex could not be reached.');
 
-        expect(meta.title).toBe('Plex could not be reached.');
+        expect(meta.dataset.tooltip).toBe('Plex could not be reached.');
     });
 
     it('empties and hides the element for a state the check does not name, dropping the old tone', () => {

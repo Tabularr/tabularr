@@ -339,6 +339,7 @@ final class RenameTemporaryEpisodeNamesTest extends TestCase
             RemoteRenameWaitFactory::onDisk(),
             FileTransferFactory::renamedNameFitter(),
             $taskRunOptions,
+            self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class),
         );
     }
 

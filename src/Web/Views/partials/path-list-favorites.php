@@ -6,6 +6,7 @@ use App\Web\Controllers\PathListMode;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FavoritePathLabel;
 use App\Web\Presenters\JumpLinks;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /** Renders grouped Favorites and its optional editor on either surface. */
@@ -63,7 +64,7 @@ $favJson = ViewEscape::jsonAttribute(array_column($favorites, 'path'));
         <div class="jump-list-header-actions">
             <button type="button" class="jump-list-header-btn"
                     data-path-list-action="add"
-                    title="<?= $navigate ? 'Add the current folder' : 'Add the destination folder' ?>">
+                    data-tooltip="<?= $navigate ? 'Add the current folder' : 'Add the destination folder' ?>">
                 <i class="<?= Icon::AddItem->classes() ?>" aria-hidden="true"></i> Add
             </button>
         </div>
@@ -106,7 +107,7 @@ $favJson = ViewEscape::jsonAttribute(array_column($favorites, 'path'));
                     <<?= $navigate ? 'a' : 'button' ?> class="menu-item jump-list-link"
                        <?= $navigate ? 'href="' . ViewEscape::escape($jumpLinks->toPath($favPath)) . '"' : 'type="button"' ?>
                        data-jump-list-link data-path-list-choose
-                       title="<?= ViewEscape::escape($showPath($favPath)) ?>">
+                      <?= ValueTitle::attribute($showPath($favPath)) ?>>
                         <i class="fa-solid <?= ViewEscape::escape($favIcon) ?> jump-list-icon" aria-hidden="true"></i>
                         <span class="jump-list-text">
                             <span class="jump-list-label"><?= ViewEscape::escape($display) ?></span>
@@ -114,12 +115,12 @@ $favJson = ViewEscape::jsonAttribute(array_column($favorites, 'path'));
                         </span>
                     </<?= $navigate ? 'a' : 'button' ?>>
                     <div class="jump-list-actions">
-                        <button type="button" class="btn btn--xs btn--quiet btn--icon" title="Edit"
+                        <button type="button" class="btn btn--xs btn--quiet btn--icon" data-tooltip="Edit" aria-label="Edit"
                                 data-path-list-action="edit"
                                 data-id="<?= ViewEscape::escape($favId) ?>">
                             <i class="fa-solid fa-pencil" aria-hidden="true"></i>
                         </button>
-                        <button type="button" class="btn btn--xs btn--quiet btn--icon btn--danger-quiet" title="Remove"
+                        <button type="button" class="btn btn--xs btn--quiet btn--icon btn--danger-quiet" data-tooltip="Remove"
                                 data-path-list-action="delete"
                                 data-id="<?= ViewEscape::escape($favId) ?>">
                             <i class="<?= Icon::DeleteItem->classes() ?>" aria-hidden="true"></i>

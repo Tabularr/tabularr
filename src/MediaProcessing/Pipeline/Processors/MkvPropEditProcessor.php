@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Pipeline\Processors;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRedactor;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
@@ -25,7 +26,7 @@ class MkvPropEditProcessor
     private bool $ignoreErrors = false;
     private bool $finalize = true;
     /**
-     * Per-track mkvpropedit arguments, keyed by track UID then by property name
+     * Per-track mkvpropedit arguments, keyed by track key (see {@see trackKey()}) then by property name
      * (title/language/default/force/enabled/hearing/visual/commentary/original) so
      * setting the same property twice replaces rather than duplicates it.
      *
@@ -106,22 +107,22 @@ class MkvPropEditProcessor
     }
 
     // Track property setters.
-    public function setTrackTitle(string $trackUId, string $title): self
+    public function setTrackTitle(string $trackKey, string $title): self
     {
-        $this->trackArguments[$trackUId]['title'] = ['--set', 'name=' . $title];
+        $this->trackArguments[$trackKey]['title'] = ['--set', 'name=' . $title];
         return $this;
     }
 
     /** Removes the track's name, for a track that had none. */
-    public function deleteTrackTitle(string $trackUId): self
+    public function deleteTrackTitle(string $trackKey): self
     {
-        $this->trackArguments[$trackUId]['title'] = ['--delete', 'name'];
+        $this->trackArguments[$trackKey]['title'] = ['--delete', 'name'];
         return $this;
     }
 
-    public function setTrackLanguage(string $trackUId, string $language): self
+    public function setTrackLanguage(string $trackKey, string $language): self
     {
-        $this->trackArguments[$trackUId]['language'] = ['--set', 'language=' . $language];
+        $this->trackArguments[$trackKey]['language'] = ['--set', 'language=' . $language];
         return $this;
     }
 
@@ -131,59 +132,120 @@ class MkvPropEditProcessor
      * {@see setTrackLanguage()} for the base code, so players that do not read IETF tags
      * still resolve the language.
      */
-    public function setTrackLanguageIetf(string $trackUId, string $languageIetf): self
+    public function setTrackLanguageIetf(string $trackKey, string $languageIetf): self
     {
-        $this->trackArguments[$trackUId]['language_ietf'] = ['--set', 'language-ietf=' . $languageIetf];
+        $this->trackArguments[$trackKey]['language_ietf'] = ['--set', 'language-ietf=' . $languageIetf];
         return $this;
     }
 
     /** Removes the track's BCP-47 language element, for a track that had none. */
-    public function deleteTrackLanguageIetf(string $trackUId): self
+    public function deleteTrackLanguageIetf(string $trackKey): self
     {
-        $this->trackArguments[$trackUId]['language_ietf'] = ['--delete', 'language-ietf'];
+        $this->trackArguments[$trackKey]['language_ietf'] = ['--delete', 'language-ietf'];
         return $this;
     }
 
-    public function setTrackDefault(string $trackUId, bool $default): self
+    public function setTrackDefault(string $trackKey, bool $default): self
     {
-        $this->trackArguments[$trackUId]['default'] = ['--set', 'flag-default=' . ($default ? '1' : '0')];
+        $this->trackArguments[$trackKey]['default'] = ['--set', 'flag-default=' . ($default ? '1' : '0')];
         return $this;
     }
 
-    public function setTrackForced(string $trackUId, bool $forced): self
+    public function setTrackForced(string $trackKey, bool $forced): self
     {
-        $this->trackArguments[$trackUId]['force'] = ['--set', 'flag-forced=' . ($forced ? '1' : '0')];
+        $this->trackArguments[$trackKey]['force'] = ['--set', 'flag-forced=' . ($forced ? '1' : '0')];
         return $this;
     }
 
-    public function setTrackEnabled(string $trackUId, bool $enabled): self
+    public function setTrackEnabled(string $trackKey, bool $enabled): self
     {
-        $this->trackArguments[$trackUId]['enabled'] = ['--set', 'flag-enabled=' . ($enabled ? '1' : '0')];
+        $this->trackArguments[$trackKey]['enabled'] = ['--set', 'flag-enabled=' . ($enabled ? '1' : '0')];
         return $this;
     }
 
-    public function setTrackHearingImpaired(string $trackUId, bool $hearingImpaired): self
+    public function setTrackHearingImpaired(string $trackKey, bool $hearingImpaired): self
     {
-        $this->trackArguments[$trackUId]['hearing'] = ['--set', 'flag-hearing-impaired=' . ($hearingImpaired ? '1' : '0')];
+        $this->trackArguments[$trackKey]['hearing'] = ['--set', 'flag-hearing-impaired=' . ($hearingImpaired ? '1' : '0')];
         return $this;
     }
 
-    public function setTrackVisualImpaired(string $trackUId, bool $visualImpaired): self
+    public function setTrackVisualImpaired(string $trackKey, bool $visualImpaired): self
     {
-        $this->trackArguments[$trackUId]['visual'] = ['--set', 'flag-visual-impaired=' . ($visualImpaired ? '1' : '0')];
+        $this->trackArguments[$trackKey]['visual'] = ['--set', 'flag-visual-impaired=' . ($visualImpaired ? '1' : '0')];
         return $this;
     }
 
-    public function setTrackCommentary(string $trackUId, bool $commentary): self
+    public function setTrackCommentary(string $trackKey, bool $commentary): self
     {
-        $this->trackArguments[$trackUId]['commentary'] = ['--set', 'flag-commentary=' . ($commentary ? '1' : '0')];
+        $this->trackArguments[$trackKey]['commentary'] = ['--set', 'flag-commentary=' . ($commentary ? '1' : '0')];
         return $this;
     }
 
-    public function setTrackOriginal(string $trackUId, bool $original): self
+    public function setTrackOriginal(string $trackKey, bool $original): self
     {
-        $this->trackArguments[$trackUId]['original'] = ['--set', 'flag-original=' . ($original ? '1' : '0')];
+        $this->trackArguments[$trackKey]['original'] = ['--set', 'flag-original=' . ($original ? '1' : '0')];
         return $this;
+    }
+
+    /**
+     * The key the setters take for a track, which is its UID, or `#N` for the Nth track of the file,
+     * counted from 1 in the order the file lists its tracks, when the track has no UID. Most files
+     * give every track a UID, but files written by old or unusual muxers may not, and mkvpropedit
+     * can still edit such a track in place when it is named by its position. A UID is a number, so
+     * the two forms never collide.
+     */
+    public static function trackKey(?string $uid, int $position): string
+    {
+        return $uid !== null && $uid !== '' ? $uid : '#' . $position;
+    }
+
+    /** The mkvpropedit selector of a track key: `track:=<uid>`, or `track:N` for the Nth track. */
+    private static function selector(string $trackKey): string
+    {
+        return str_starts_with($trackKey, '#') ? 'track:' . substr($trackKey, 1) : 'track:=' . $trackKey;
+    }
+
+    /**
+     * The mkvpropedit commands that apply the queued edits to the file at `$path`, in order.
+     *
+     * One command carries every edit while each edited track has a UID. mkvpropedit tells the
+     * tracks of one command apart by their UIDs, so it applies the edits of two tracks without one
+     * to the same track, and while any edited track has none, each track's edits run in a command
+     * of their own, the segment's title in the first. mkvpropedit gives every track of the file a
+     * UID when it edits one, and a track's number stays its position in the file, so the later
+     * commands still reach the tracks their keys name.
+     *
+     * @return list<CommandLine>
+     */
+    private function commands(string $path): array
+    {
+        $bare = $this->toolPaths->commandLine(ExternalTool::MkvPropEdit)->with($path);
+        $command = $bare;
+        // Segment info first: `--edit info` applies to everything up to the next --edit.
+        if ($this->containerArguments !== []) {
+            $command = $command->with('--edit', 'info');
+            foreach ($this->containerArguments as $arg) {
+                $command = $command->withAll($arg);
+            }
+        }
+        // A UID that is a number is an integer key of the array, so each key is read as a string.
+        $oneEach = array_filter(array_keys($this->trackArguments), static fn(int|string $key): bool => str_starts_with((string) $key, '#')) !== [];
+        $commands = [];
+        $edits = 0;
+        foreach ($this->trackArguments as $trackKey => $properties) {
+            if ($oneEach && $edits > 0) {
+                $commands[] = $command;
+                $command = $bare;
+            }
+            $command = $command->with('--edit', self::selector((string) $trackKey));
+            foreach ($properties as $arg) {
+                $command = $command->withAll($arg);
+            }
+            $edits++;
+        }
+        $commands[] = $command;
+
+        return $commands;
     }
 
     public function clearTrackArguments(): void
@@ -219,38 +281,22 @@ class MkvPropEditProcessor
 
         $this->logger->verbose('Applying track properties...');
 
-        $command = $this->toolPaths->commandLine(ExternalTool::MkvPropEdit)
-            ->with($taskRunFile->getRealPath());
+        $commands = $this->commands($taskRunFile->getRealPath());
 
-        // Segment info first: `--edit info` applies to everything up to the next --edit.
-        if ($this->containerArguments !== []) {
-            $command = $command->with('--edit', 'info');
-            foreach ($this->containerArguments as $arg) {
-                $command = $command->withAll($arg);
-            }
-        }
-
-        foreach ($this->trackArguments as $trackUId => $properties) {
-            $command = $command->with('--edit', 'track:=' . $trackUId);
-            foreach ($properties as $arg) {
-                $command = $command->withAll($arg);
-            }
-        }
-
-        $this->logger->verbose('Command: ' . CommandRedactor::redact($command->render()));
-
-        $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
-
-        // The arguments have been spent on this file, so they are cleared the moment the
-        // command has run, on every exit rather than one of them. This object is a
-        // container singleton, so a path that returns before the clear leaves one file's
-        // edits standing for the next one. A failed mkvpropedit and `finalize=false`, the
-        // shape both TrackEdit tasks use, are two such paths.
+        // The arguments have been spent on this file, so they are cleared before the commands
+        // run, on every exit rather than one of them. This object is a container singleton, so
+        // a path that returns before the clear leaves one file's edits standing for the next
+        // one. A failed mkvpropedit and `finalize=false`, the shape both TrackEdit tasks use,
+        // are two such paths.
         $this->clearTrackArguments();
 
-        $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
-        if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
-            return Result::commandFailure('Applying track properties failed: ' . $execResult->getMessage());
+        foreach ($commands as $command) {
+            $this->logger->verbose('Command: ' . CommandRedactor::redact($command->render()));
+            $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
+            $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
+            if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
+                return Result::commandFailure('Applying track properties failed: ' . $execResult->getMessage());
+            }
         }
 
         if (!$this->finalize) {

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Library\Extensions\ExtensionGroupDefaults;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Extension Groups settings table decides, per row, whether a group is built-in. That
@@ -74,7 +74,7 @@ final class ExtensionGroupsSettingsViewTest extends TestCase
         $builtIn = array_key_first(ExtensionGroupDefaults::BUILT_IN_GROUPS);
         self::assertIsString($builtIn);
 
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('partials/extension-groups-settings.php', [
             'mergedGroups'  => [$builtIn => ['mkv']],
             'overrideNames' => [$builtIn],
@@ -93,7 +93,7 @@ final class ExtensionGroupsSettingsViewTest extends TestCase
     {
         $builtIn = array_key_first(ExtensionGroupDefaults::BUILT_IN_GROUPS);
         self::assertIsString($builtIn);
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/extension-groups-settings.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/extension-groups-settings.php', [
             'mergedGroups'  => [$builtIn => ['mkv'], 'my-archives' => ['7z']],
             'overrideNames' => [$builtIn],
             'error'         => '',
@@ -129,7 +129,7 @@ final class ExtensionGroupsSettingsViewTest extends TestCase
      */
     private function render(array $mergedGroups): string
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         return $renderer->render('partials/extension-groups-settings.php', [
             'mergedGroups'  => $mergedGroups,

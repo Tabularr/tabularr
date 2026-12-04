@@ -49,10 +49,20 @@ export default tseslint.config(
         // A `var` is function-scoped and hoisted, so a closure made in a loop shares one
         // binding and a name declared twice is one variable. `let` and `const` are block-scoped,
         // and `const` tells a reader the binding never changes.
+        plugins: {"tabularr": tabularr},
         rules: {
             "no-var": "error",
             "prefer-const": "error",
+            // Help is the app's own tooltip, and a native title is only for a value a reader
+            // sees clipped, set through app/value-title, which is the one module exempt below.
+            "tabularr/no-native-title": "error",
         },
+    },
+
+    {
+        // The one module that sets a native title, for a clipped value, and writes its mark.
+        files: ["web/assets/js/app/value-title.js"],
+        rules: {"tabularr/no-native-title": "off"},
     },
 
     {

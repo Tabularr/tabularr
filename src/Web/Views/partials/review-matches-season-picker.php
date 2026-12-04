@@ -21,7 +21,7 @@ $pickerOptions = [
     'best' => 'TMDB Order That Fits Best',
 ];
 $pickerSelect = static function (string $role, string $chosen, string $label) use ($pickerOptions): string {
-    $html = '<select class="control control--sm pm-picker__select" data-season-pick="' . ViewEscape::escape($role) . '" data-action-change="review-matches.season-pick" aria-label="' . ViewEscape::escape($label) . '" title="' . ViewEscape::escape($label) . '">';
+    $html = '<select class="control control--sm pm-picker__select" data-season-pick="' . ViewEscape::escape($role) . '" data-action-change="review-matches.season-pick" aria-label="' . ViewEscape::escape($label) . '" data-tooltip="' . ViewEscape::escape($label) . '">';
     foreach ($pickerOptions as $key => $name) {
         $html .= '<option value="' . ViewEscape::escape($key) . '"' . ($key === $chosen ? ' selected' : '') . '>' . ViewEscape::escape($name) . '</option>';
     }
@@ -32,6 +32,6 @@ $pickerSelect = static function (string $role, string $chosen, string $label) us
 <div class="pm-picker" role="group" aria-label="The orders the season tables compare" data-season-picker data-on-mount="review-matches.season-picker-mount">
     <span class="pm-picker__label">Compare</span>
     <?= $pickerSelect('base', 'tvdb', 'Compare against') ?>
-    <button type="button" class="btn btn--sm btn--icon" data-action="review-matches.season-swap" aria-label="Swap the two orders" title="Swap the two orders"><?= Icon::SwapOrders->html() ?></button>
+    <button type="button" class="btn btn--sm btn--icon" data-action="review-matches.season-swap" aria-label="Swap the two orders" data-tooltip="Swap the two orders"><?= Icon::SwapOrders->html() ?></button>
     <?= $pickerSelect('target', 'best', 'Mark where it differs') ?>
 </div>

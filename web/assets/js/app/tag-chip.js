@@ -97,7 +97,7 @@ export function tagChipHtml(spec) {
         html += ` href="${esc(href)}" data-temp-filter`;
     }
     if (tooltip !== "") {
-        html += ` title="${esc(tooltip)}"`;
+        html += ` data-tooltip="${esc(tooltip)}"`;
     }
     if (color !== "") {
         html += ` style="${esc(`--title-tag-color:${color}${fill === "" ? "" : `;--title-tag-fill:${fill}`}`)}"`;

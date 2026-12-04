@@ -28,6 +28,7 @@ import {joinedList} from "app/list-words";
 import {registerPageInit} from "app/page-init";
 import {closeModal, openModal, wireModalBackdropClose} from "app/settings-editor-core";
 import {toast} from "app/toast";
+import {setValueTitle} from "app/value-title";
 
 const MODAL = "plex-provider-modal";
 const API = "/settings/connections/plex-provider/";
@@ -69,7 +70,7 @@ function drawAddress() {
     }
     code.textContent = base() + (shown || String(code.dataset.secretPart));
     // The field ends in an ellipsis where the address is longer, so its whole text is the tooltip.
-    code.title = code.textContent;
+    setValueTitle(code, code.textContent);
     if (button instanceof HTMLElement) {
         const label = shown === "" ? "Show address" : "Hide address";
         button.setAttribute("aria-pressed", String(shown !== ""));

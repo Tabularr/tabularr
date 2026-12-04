@@ -110,6 +110,20 @@ final class PathNormalizerTest extends TestCase
         );
     }
 
+    /** A given path keeps the space at the end of its last name and drops a line break and a leading space. */
+    public function testAPathAsGivenKeepsASpaceAtTheEndOfAName(): void
+    {
+        self::assertSame(
+            ['/media/Show /', '/media/Show /e1.mkv ', '/media/Show', ''],
+            [
+                PathNormalizer::asGiven('/media/Show /'),
+                PathNormalizer::asGiven("  /media/Show /e1.mkv \r\n"),
+                PathNormalizer::asGiven("/media/Show\n"),
+                PathNormalizer::asGiven(" \t\n"),
+            ],
+        );
+    }
+
     /**
      * A name joins a folder with `/` whatever the host, so a share folder and a sidecar's name
      * read as one spelling in a sentence and in the stored row.

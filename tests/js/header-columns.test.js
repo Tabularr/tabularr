@@ -132,7 +132,7 @@ describe('the header menu', () => {
         const {menu} = openMenu(header('title.title'));
         const item = [...menu.querySelectorAll('.menu-item')][1];
         expect(item.classList.contains('is-disabled')).toBe(true);
-        expect(item.title).toBe('The table shows one column at least');
+        expect(item.dataset.tooltip).toBe('The table shows one column at least');
         item.click();
         expect(fetchTable).not.toHaveBeenCalled();
         expect(document.querySelector('.ctx-menu')).not.toBeNull();
@@ -268,7 +268,7 @@ describe('the picker', () => {
         const {type, rows, press} = await openPicker();
         type('filename');
         expect(rows()[0].classList.contains('is-disabled')).toBe(true);
-        expect(rows()[0].title).toBe('Already in the table');
+        expect(rows()[0].dataset.tooltip).toBe('Already in the table');
         rows()[0].click();
         press('Enter');
         expect(fetchTable).not.toHaveBeenCalled();

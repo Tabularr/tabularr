@@ -16,6 +16,10 @@ namespace App\Tasks\Plans;
  *
  * {@see $presetSkip} says why a preset of a launch skips the file, so the run lists the file as
  * skipped with that reason, and it is null for a file the presets edit.
+ *
+ * {@see $repeatCheck} is set on a file a schedule's or a trigger's launch changes once while its
+ * presets never settle, so the worker asks the repeat guard again just before it edits the file,
+ * and it is null for every other file.
  */
 final readonly class TrackEditEntry implements PlanEntryInterface
 {
@@ -32,6 +36,7 @@ final readonly class TrackEditEntry implements PlanEntryInterface
         public array  $source,
         public array  $unsettledPresets = [],
         public ?TrackEditPresetSkip $presetSkip = null,
+        public ?TrackEditRepeatCheck $repeatCheck = null,
     ) {}
 
     #[\Override]

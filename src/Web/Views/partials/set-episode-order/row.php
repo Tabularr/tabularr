@@ -8,6 +8,7 @@ use App\Web\Controllers\SetEpisodeOrderController;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\OrderPreview;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -39,9 +40,9 @@ if ($preview->plan !== null && $preview->plan->notRight() > 0 && !$preview->plan
         <?php if ($preview->plan !== null && !$preview->plan->isSame()): ?>
             <button type="button" class="btn btn--ghost btn--sm btn--icon so-expand" aria-expanded="false" aria-label="<?= ViewEscape::escape('Episodes of ' . $preview->name) ?>" data-action="set-episode-order.open"><?= Icon::ExpandRow->html() ?></button>
         <?php endif; ?>
-        <span class="so-name__text" title="<?= ViewEscape::escape($preview->name) ?>"><?= ViewEscape::escape($preview->name) ?></span>
+        <span class="so-name__text"<?= ValueTitle::attribute($preview->name) ?>><?= ViewEscape::escape($preview->name) ?></span>
     </td>
-    <td class="data-table__muted so-now" title="<?= ViewEscape::escape($orderNow) ?>" data-so-label="Order Now"><?= ViewEscape::escape($orderNow) ?></td>
+    <td class="data-table__muted so-now"<?= ValueTitle::attribute($orderNow) ?> data-so-label="Order Now"><?= ViewEscape::escape($orderNow) ?></td>
     <td<?= $show === null || ($mode !== SetEpisodeOrderController::SET && $preview->orderId === null) ? '' : ' data-so-label="' . ($mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New Order') . '"' ?>>
         <?php if ($show !== null && $mode === SetEpisodeOrderController::SET): ?>
             <select class="control control--sm" aria-label="<?= ViewEscape::escape('New order of ' . $preview->name) ?>" data-action-change="set-episode-order.row-wish">
@@ -54,7 +55,7 @@ if ($preview->plan !== null && $preview->plan->notRight() > 0 && !$preview->plan
             <?= ViewEscape::escape($show->orderText($preview->orderId)) ?>
         <?php endif; ?>
     </td>
-    <td data-so-label="Libraries"><?php foreach ($preview->libraries() as $library): ?><span class="so-library" title="<?= ViewEscape::escape($library) ?>"><?= ViewEscape::escape($library) ?></span><?php endforeach; ?></td>
+    <td data-so-label="Libraries"><?php foreach ($preview->libraries() as $library): ?><span class="so-library"<?= ValueTitle::attribute($library) ?>><?= ViewEscape::escape($library) ?></span><?php endforeach; ?></td>
     <td data-so-label="Episodes"><?php if ($preview->problem !== ''): ?><?= Badge::html(rtrim($preview->problem, '.'), BadgeTone::Warning, small: true, wrap: true) ?><?php else: ?><?php foreach ($badges as $badge): ?><?= Badge::html($badge['text'], $badge['tone'], small: true) ?> <?php endforeach; ?><?php endif; ?></td>
     <td<?= $preview->problem === '' ? ' data-so-label="Watch History"' : '' ?>><?php foreach ($preview->problem === '' ? $preview->markBadges() : [] as $badge): ?><?= Badge::html($badge['text'], $badge['tone'], small: true) ?> <?php endforeach; ?></td>
     <td class="data-table__fit so-again"><?php $compact = true; require __DIR__ . '/read.php'; ?></td>

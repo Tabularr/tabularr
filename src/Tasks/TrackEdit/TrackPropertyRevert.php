@@ -97,6 +97,18 @@ final readonly class TrackPropertyRevert
         return new self(Cast::toInt($decoded['file_size'] ?? 0), Cast::toInt($decoded['file_mtime'] ?? 0), $tracks);
     }
 
+    /**
+     * The keys the record names its tracks by, each mapped to true, so a read of the file keys a
+     * track the record names by its position the same way, though mkvpropedit gave it a UID when
+     * it edited the file, as {@see TrackPropertyRecorder::read()} says.
+     *
+     * @return array<string, true>
+     */
+    public function keys(): array
+    {
+        return array_fill_keys(array_map(static fn(array $track): string => $track['uid'], $this->tracks), true);
+    }
+
     private static function value(mixed $value): bool|string|null
     {
         return is_bool($value) || is_string($value) ? $value : null;

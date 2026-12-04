@@ -164,7 +164,7 @@ foreach ($choiceGroups as $choiceName => $cards) {
                            hx-params="trash_dir" hx-target="#setup-trash-dir-status">
                     <button type="button" class="btn btn--icon control-join__end settings-directory-picker"
                             data-directory-picker hidden
-                            aria-label="Choose Trash Folder" title="Choose a folder">
+                            aria-label="Choose Trash Folder" data-tooltip="Choose a folder">
                         <i class="<?= Icon::BrowseFolder->classes() ?>" aria-hidden="true"></i>
                     </button>
                 </div>

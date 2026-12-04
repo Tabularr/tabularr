@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Slim scrollbars in General settings under Appearance reaches the root as an explicit attribute.
@@ -21,7 +21,7 @@ final class LayoutThinScrollbarsTest extends TestCase
         $_SERVER['DOCUMENT_ROOT'] = $projectRoot . '/web';
 
         try {
-            $renderer = new ViewRenderer($projectRoot . '/src/Web/Views');
+            $renderer = new CheckedViewRenderer($projectRoot . '/src/Web/Views');
             foreach ($globals as $key => $value) {
                 $renderer->setGlobal($key, $value);
             }

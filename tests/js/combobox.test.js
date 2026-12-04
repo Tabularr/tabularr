@@ -77,7 +77,7 @@ describe('createComboBox()', () => {
         expect(container.querySelector('.combobox-summary').textContent).toBe(' · Task results');
         expect(container.querySelector('.combobox-summary').title).toBe('Task results: Job #12');
         expect(container.querySelector('.combobox').hasAttribute('title')).toBe(false);
-        expect(container.querySelector('.combobox-menu').getAttribute('title')).toBe('');
+        expect(container.querySelector('.combobox-menu').getAttribute('data-tooltip')).toBe('');
         expect(container.querySelector('.combobox-menu').parentElement.closest('[title]')).toBeNull();
         expect(container.querySelector('input[type="hidden"]').value).toBe('7');
         expect(cb.getOptions().map((option) => option.label)).toEqual(['No preset', 'Hide extras']);
@@ -343,7 +343,7 @@ describe('createComboBox()', () => {
             const box = row.querySelector('input[type="checkbox"]');
             expect(box.checked).toBe(true);
             expect(box.getAttribute('data-action-change')).toBe('test.toggle');
-            expect(row.getAttribute('title')).toBe('Clears all filters.');
+            expect(row.getAttribute('data-tooltip')).toBe('Clears all filters.');
             expect(row.textContent).toBe('Clear filters on search');
             expect(row.querySelector('i')).toBeNull();
             expect(row.previousElementSibling?.classList.contains('menu-sep')).toBe(true);
@@ -481,7 +481,7 @@ describe('option title attribute (empty-field hints)', () => {
 
         const withTitle = container.querySelector('.combobox-option[data-value="a"]');
         const without = container.querySelector('.combobox-option[data-value="b"]');
-        expect(withTitle.getAttribute('title')).toBe('No data <here>');
+        expect(withTitle.getAttribute('data-tooltip')).toBe('No data <here>');
         expect(without.hasAttribute('title')).toBe(false);
     });
 
@@ -553,7 +553,7 @@ describe('option icons and separators', () => {
 
         const icon = container.querySelector('.combobox-option[data-value="servarr"] span.logo.menu-item-icon');
         expect(icon.dataset.logo).toBe('servarr');
-        expect(icon.getAttribute('title')).toBe('Servarr metadata');
+        expect(icon.getAttribute('data-tooltip')).toBe('Servarr metadata');
         expect(container.querySelectorAll('.menu-sep')).toHaveLength(1);
     });
 
@@ -917,9 +917,9 @@ describe('combobox label association', () => {
         });
         const input = container.querySelector('.combobox-input');
 
-        expect(input.title).toBe('Also Show: Only Matching Files');
+        expect(input.dataset.tooltip).toBe('Also Show: Only Matching Files');
         menu.setValue('folder');
-        expect(input.title).toBe('Also Show: Files in the Same Folder');
+        expect(input.dataset.tooltip).toBe('Also Show: Files in the Same Folder');
     });
 
     it('names an icon action menu with no selection by its name alone', () => {
@@ -935,7 +935,7 @@ describe('combobox label association', () => {
             ariaLabel: 'Actions for Nightly backup',
         });
 
-        expect(container.querySelector('.combobox-input').title).toBe('Actions for Nightly backup');
+        expect(container.querySelector('.combobox-input').dataset.tooltip).toBe('Actions for Nightly backup');
     });
 
     // A title on the container names the field, and the open menu must not show it over every option.
@@ -945,8 +945,8 @@ describe('combobox label association', () => {
         document.body.appendChild(container);
         createComboBox({ container, options: [{ value: '', label: 'All States' }], selectedValue: '' });
 
-        expect(container.querySelector('.combobox-menu').getAttribute('title')).toBe('');
-        expect(container.querySelector('.combobox-submenu').getAttribute('title')).toBe('');
+        expect(container.querySelector('.combobox-menu').getAttribute('data-tooltip')).toBe('');
+        expect(container.querySelector('.combobox-submenu').getAttribute('data-tooltip')).toBe('');
     });
 
     it('leaves the input without aria-label when ariaLabel is absent', () => {
@@ -1237,7 +1237,7 @@ describe('unavailable options (option.disabled)', () => {
         const debug = menu.querySelector('.combobox-option[data-value="DEBUG"]');
         expect(debug.getAttribute('aria-disabled')).toBe('true');
         expect(debug.disabled).toBe(true);
-        expect(debug.title).toBe('Nothing is written at this level');
+        expect(debug.dataset.tooltip).toBe('Nothing is written at this level');
 
         expect(menu.querySelector('.combobox-option[data-value="INFO"]').disabled).toBe(false);
     });
@@ -1639,7 +1639,7 @@ describe('the mark and the search threshold', () => {
         const mark = wrapper.querySelector('.combobox-mark');
         expect(mark.hidden).toBe(true);
         cb.setMark({ label: 'Modified', title: 'Why' });
-        expect([mark.hidden, mark.textContent, mark.title]).toEqual([false, 'Modified', 'Why']);
+        expect([mark.hidden, mark.textContent, mark.dataset.tooltip]).toEqual([false, 'Modified', 'Why']);
         expect(mark.classList.contains('badge--accent-highlight')).toBe(true);
         expect(wrapper.classList.contains('is-active')).toBe(true);
         expect(wrapper.classList.contains('has-mark')).toBe(true);

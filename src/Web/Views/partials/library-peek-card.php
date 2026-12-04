@@ -6,6 +6,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\LibraryPeekCard;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Templating\AssetVersionStamp;
 
@@ -38,7 +39,7 @@ $heroImages = $card->backdrop->stamped(AssetVersionStamp::fromServer());
         <span class="library-stats-peek__sources">
             <?php foreach ($card->sources as $source): ?>
                 <a class="library-stats-peek__source" href="<?= ViewEscape::escape($source['url']); ?>" target="_blank" rel="noreferrer noopener"
-                   title="Open <?= ViewEscape::escape($card->title); ?> in <?= ViewEscape::escape($source['label']); ?>">
+                   data-tooltip="Open <?= ViewEscape::escape($card->title); ?> in <?= ViewEscape::escape($source['label']); ?>">
                     <?= StateDot::html(StateDotTone::Data, attributes: ['style' => '--state-dot-color: var(--' . $source['key'] . ', var(--accent))']) ?>
                     <?= ViewEscape::escape($source['label']); ?>
                 </a>
@@ -79,7 +80,7 @@ $heroImages = $card->backdrop->stamped(AssetVersionStamp::fromServer());
         <dl class="library-stats-peek__facts">
             <?php foreach ($facts as $label => $value): ?>
                 <dt><?= ViewEscape::escape($label); ?></dt>
-                <dd title="<?= ViewEscape::escape($value); ?>"><?= ViewEscape::escape($value); ?></dd>
+                <dd<?= ValueTitle::attribute($value) ?>><?= ViewEscape::escape($value); ?></dd>
             <?php endforeach; ?>
         </dl>
     <?php endif; ?>

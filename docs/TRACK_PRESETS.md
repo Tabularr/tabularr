@@ -572,6 +572,12 @@ chooses the writer from the container and the plan.
 | MKV | A track removed or the order changed | mkvmerge remux |
 | MP4, M4V | Anything changed | ffmpeg remux |
 
+mkvpropedit names a track by its UID, as `track:=<uid>`, and a track with no UID, which an old
+or unusual muxer can write, by its position in the file, as `track:N`. One mkvpropedit command
+tells its tracks apart by their UIDs and applies the edits of two tracks without one to the same
+track, so while an edited track has no UID, each track's edits run in a command of their own.
+mkvpropedit gives every track of the file a UID when it edits one, and the position stays.
+
 The plan names a flag only where a setting or rule set it. mkvpropedit and mkvmerge write
 each named flag. ffmpeg writes each named disposition relative to the source, as
 `-disposition:1 +default-forced`, so a flag the plan leaves keeps its value in an MP4

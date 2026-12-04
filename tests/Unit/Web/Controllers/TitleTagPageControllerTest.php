@@ -1024,7 +1024,7 @@ final class TitleTagPageControllerTest extends TestCase
     public function testTheReviewPaneListsAFailingConnectionAsARowAboveTheRest(): void
     {
         $failed = \App\Web\Query\TagViewRemoteRow::failed(4, 'Plex Main', 'plex', 'The label catalog could not be read.');
-        $html = (new \App\Web\Templating\ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/tags/pane.php', [
+        $html = (new \Tests\Support\Web\CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/tags/pane.php', [
             'view' => 'review',
             'kind' => 'review',
             'rows' => new \App\Web\Query\TagViewPage([], 0, 1, 25, ['all' => 0], [$failed]),

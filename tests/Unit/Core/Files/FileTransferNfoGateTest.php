@@ -32,8 +32,8 @@ final class FileTransferNfoGateTest extends TestCase
     /** The methods that move, rename, or copy a file whole, and ask the gate only when they would write over an NFO file. placeNewVersion() refuses a name a file holds, so it never does. */
     private const array KEEPS_BYTES = ['move', 'copy', 'copyAhead', 'finishMove', 'finishStoppedMove', 'putBackSetAsideSource', 'settleSetAsideSource', 'rename', 'moveLink', 'renameFolder', 'placeNewVersion'];
 
-    /** The methods that change no file's bytes: folders, times, questions, and the removal of the engine's own staging copies, which are in a `.tmp/` folder and are no NFO file. */
-    private const array NO_FILE_BYTES = ['__construct', 'isStoppedMove', 'setModifiedTime', 'createDirectory', 'removeCreatedFolders', 'removeAbandonedCopies', 'readOnlyGroupRefusal', 'sameFileUnderAnotherCase', 'isCaseOnlyRename'];
+    /** The methods that change no file's bytes: folders, times, questions such as whether a folder may be renamed into another, and the removal of the engine's own staging copies, which are in a `.tmp/` folder and are no NFO file. */
+    private const array NO_FILE_BYTES = ['__construct', 'isStoppedMove', 'mayRenameFolderInto', 'setModifiedTime', 'createDirectory', 'removeCreatedFolders', 'removeAbandonedCopies', 'readOnlyGroupRefusal', 'sameFileUnderAnotherCase', 'isCaseOnlyRename'];
 
     private const string BYTES = "<movie><title>Kept</title></movie>\n";
 

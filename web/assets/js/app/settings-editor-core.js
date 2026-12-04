@@ -209,7 +209,7 @@ export function showFolderState(meta, state, reason = "") {
     meta.classList.add("choice-card__meta--status");
     meta.classList.toggle("choice-card__meta--success", entry?.tone === "success");
     meta.classList.toggle("choice-card__meta--warning", entry?.tone === "warning");
-    meta.removeAttribute("title");
+    delete meta.dataset.tooltip;
     meta.hidden = entry === null;
     if (entry === null) {
         meta.textContent = "";
@@ -219,7 +219,7 @@ export function showFolderState(meta, state, reason = "") {
     dot.className = ("state-dot " + entry.dot).trim();
     dot.setAttribute("aria-hidden", "true");
     meta.replaceChildren(dot, document.createTextNode(entry.text));
-    meta.title = state === "unknown" && reason !== "" ? reason : entry.title;
+    meta.dataset.tooltip = state === "unknown" && reason !== "" ? reason : entry.title;
     return true;
 }
 

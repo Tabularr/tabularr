@@ -39,10 +39,10 @@ $swap = ['hx-get' => '/partials/settings/plex-provider/requests', 'hx-target' =>
 $totalPages = max(1, (int) ceil($total / $perPage));
 ?>
 <div id="plex-provider-requests-filters" class="list-toolbar">
-    <div id="plex-provider-requests-server" title="Server"
+    <div id="plex-provider-requests-server" data-tooltip="Server"
          data-combo="<?= ViewEscape::jsonAttribute(['name' => 'server', 'options' => $serverOptions ?? [], 'value' => $server ?? '', 'className' => 'combobox--sm']) ?>"
          hx-get="/partials/settings/plex-provider/requests" hx-target="#plex-provider-requests-list" hx-include="#plex-provider-requests-filters" hx-trigger="change"></div>
-    <div id="plex-provider-requests-outcome" title="Outcome"
+    <div id="plex-provider-requests-outcome" data-tooltip="Outcome"
          data-combo="<?= ViewEscape::jsonAttribute(['name' => 'outcome', 'options' => $outcomeOptions ?? [], 'value' => $outcome ?? '', 'className' => 'combobox--sm']) ?>"
          hx-get="/partials/settings/plex-provider/requests" hx-target="#plex-provider-requests-list" hx-include="#plex-provider-requests-filters" hx-trigger="change"></div>
     <button type="button" class="btn btn--sm" hx-get="/partials/settings/plex-provider/requests" hx-target="#plex-provider-requests-list" hx-include="#plex-provider-requests-filters">Refresh</button>

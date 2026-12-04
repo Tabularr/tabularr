@@ -364,7 +364,7 @@ final class TitleTagPartialsTest extends TestCase
 
         self::assertStringContainsString('title-tag-chip is-automatic', $html);
         self::assertSame(1, substr_count($html, 'fa-wand-magic-sparkles'));
-        self::assertStringContainsString('title="Rule: Anime titles"', $html);
+        self::assertStringContainsString('data-tooltip="Rule: Anime titles"', $html);
         self::assertStringNotContainsString('Rule: 4', $html);
     }
 
@@ -389,7 +389,7 @@ final class TitleTagPartialsTest extends TestCase
         self::assertStringContainsString('title-tag-lane--sm', $compact);
         self::assertStringContainsString('title-tag-chip is-automatic', $compact);
         self::assertSame(1, substr_count($compact, 'fa-wand-magic-sparkles'));
-        self::assertStringContainsString('title="Rule: Anime titles"', $compact);
+        self::assertStringContainsString('data-tooltip="Rule: Anime titles"', $compact);
 
         $full = $this->renderLane($automatic);
         self::assertStringNotContainsString('title-tag-lane--sm', $full);
@@ -430,7 +430,7 @@ final class TitleTagPartialsTest extends TestCase
             $href = htmlspecialchars(TitleTag::filterUrl('tag-' . $number), ENT_QUOTES, 'UTF-8');
             self::assertSame(
                 $number > 3,
-                str_contains($html, 'href="' . $href . '" data-temp-filter title="Manual" hidden'),
+                str_contains($html, 'href="' . $href . '" data-temp-filter data-tooltip="Manual" hidden'),
                 'Tag ' . $number,
             );
         }

@@ -1005,7 +1005,7 @@ function refreshPreview(root) {
     // The server refuses a writing task while library access is read only, so Apply says why here.
     const refusal = isLibraryReadOnly() ? GLOBAL_READ_ONLY_REASON : "";
     if (apply) {
-        apply.title = refusal;
+        apply.dataset.tooltip = refusal;
     }
     const conflictCount = collisions.keys.size;
     const sidecarCount = sidecars.reduce((sum, list, i) => sum + (selected[i] && skipReasons[i] === null ? list.length : 0), 0);
@@ -1188,7 +1188,7 @@ function paintRowNames(row, original, name, skipReason, sidecars = []) {
     const oldEl = row.querySelector(".br-old-name");
     const newEl = row.querySelector(".br-new-name");
     if (newEl instanceof HTMLElement) {
-        newEl.title = fitNoteByRow.get(row) || "";
+        newEl.dataset.tooltip = fitNoteByRow.get(row) || "";
     }
     if (skipReason !== null) {
         if (oldEl) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -69,7 +70,7 @@ require __DIR__ . '/_path-display.php';
             ?>
             <div class="folder-picker__row" data-fp-folder
                  data-path="<?= ViewEscape::path($childPath) ?>" data-name="<?= ViewEscape::escape($childName) ?>"
-                 title="<?= ViewEscape::escape($showPath($childPath)) ?>">
+                <?= ValueTitle::attribute($showPath($childPath)) ?>>
                 <button type="button" class="folder-picker__row-select" data-fp-checkbox
                         aria-label="Add <?= ViewEscape::escape($childName) ?> to selection">
                     <i class="<?= Icon::SelectedCheck->classes() ?>"></i>
@@ -77,7 +78,7 @@ require __DIR__ . '/_path-display.php';
                 <button type="button" class="folder-picker__row-open" data-fp-enter
                         aria-label="Open <?= ViewEscape::escape($childName) ?>">
                     <i class="fa-solid fa-folder folder-picker__row-icon" aria-hidden="true"></i>
-                    <span class="folder-picker__row-name" title="<?= ViewEscape::escape($childName) ?>"><?= ViewEscape::escape($childName) ?></span>
+                    <span class="folder-picker__row-name"<?= ValueTitle::attribute($childName) ?>><?= ViewEscape::escape($childName) ?></span>
                     <span class="folder-picker__row-enter" aria-hidden="true">
                         <i class="<?= Icon::ExpandFolder->classes() ?>"></i>
                     </span>

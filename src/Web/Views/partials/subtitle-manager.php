@@ -111,7 +111,7 @@ $collapsed = $viewState['preview_collapsed'];
                                     data-verb="<?= ViewEscape::escape($action->pastParticiple()) ?>"
                                     data-step-ready="<?= $action->hasStep() ? '1' : '0' ?>"
                                     data-action="subtitles.run-action"
-                                    title="Select subtitles first"><?= $actionIconHtml ?> <?= ViewEscape::escape($action->label()) ?> <?= Badge::html('', BadgeTone::Warning, small: true, mono: true, attributes: ['data-subtitle-part' => true, 'hidden' => true]) ?></button>
+                                    data-tooltip="Select subtitles first"><?= $actionIconHtml ?> <?= ViewEscape::escape($action->label()) ?> <?= Badge::html('', BadgeTone::Warning, small: true, mono: true, attributes: ['data-subtitle-part' => true, 'hidden' => true]) ?></button>
                         <?php endforeach; ?>
                         <span class="sm-bar-more">
                             <button type="button" class="btn btn--xs btn--ghost" aria-haspopup="menu" aria-expanded="false" disabled
@@ -129,7 +129,7 @@ $collapsed = $viewState['preview_collapsed'];
                                             data-verb="<?= ViewEscape::escape($action->pastParticiple()) ?>"
                                             data-step-ready="<?= $action->hasStep() ? '1' : '0' ?>"
                                             data-action="subtitles.run-action"
-                                            title="Select subtitles first"><?= $actionIconHtml ?> <span class="menu-item-label"><?= ViewEscape::escape($action->label()) ?></span> <?= Badge::html('', BadgeTone::Warning, small: true, mono: true, attributes: ['data-subtitle-part' => true, 'hidden' => true]) ?></button>
+                                            data-tooltip="Select subtitles first"><?= $actionIconHtml ?> <span class="menu-item-label"><?= ViewEscape::escape($action->label()) ?></span> <?= Badge::html('', BadgeTone::Warning, small: true, mono: true, attributes: ['data-subtitle-part' => true, 'hidden' => true]) ?></button>
                                 <?php endforeach; ?>
                             </span>
                         </span>
@@ -138,13 +138,13 @@ $collapsed = $viewState['preview_collapsed'];
             </div>
             <section class="sm-preview" aria-label="Preview" data-subtitle-preview>
                 <div class="sm-preview-rail">
-                    <button type="button" class="btn btn--xs btn--icon btn--ghost" title="Show the preview" aria-label="Show the preview"
+                    <button type="button" class="btn btn--xs btn--icon btn--ghost" data-tooltip="Show the preview" aria-label="Show the preview"
                             data-action="subtitles.toggle-preview"><?= Icon::ColumnShow->html() ?></button>
                     <span class="sm-preview-rail-label">Preview</span>
                 </div>
                 <div class="sm-preview-body" id="subtitle-preview" data-preview-url="/partials/subtitles/preview">
                     <?= EmptyState::open(small: true, fill: true, extra: 'sm-preview-placeholder') ?>
-                        <button type="button" class="btn btn--xs btn--icon btn--ghost sm-preview-hide" title="Hide the preview" aria-label="Hide the preview"
+                        <button type="button" class="btn btn--xs btn--icon btn--ghost sm-preview-hide" data-tooltip="Hide the preview" aria-label="Hide the preview"
                                 data-action="subtitles.toggle-preview"><?= Icon::ColumnHide->html() ?></button>
                         <span data-subtitle-preview-message>Click a subtitle to see its cues.</span>
                     <?= EmptyState::close() ?>

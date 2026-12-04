@@ -6,6 +6,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\ConfirmedMatchDifferences;
 use App\Web\Presenters\ProviderMark;
 use App\Web\Presenters\ReviewMatchDetails;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -56,9 +57,9 @@ $differences = ($differences ?? null) instanceof ConfirmedMatchDifferences && ($
             <?php foreach ($differences->rows as $line): ?>
                 <tr><th scope="row"><?= ViewEscape::escape($line['what']) ?></th>
                     <?php $cut = !ReviewMatchDetails::wraps($line['what']); ?>
-                    <td class="pm-details-side<?= $cut ? ' pm-details-cut" title="' . ViewEscape::escape($line['title']) : '' ?>"><?= ViewEscape::escape($line['title']) ?></td>
+                    <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"<?= $cut ? ValueTitle::attribute($line['title']) : '' ?>><?= ViewEscape::escape($line['title']) ?></td>
                     <td class="pm-details-arrow"><?= Icon::SignalSides->html() ?></td>
-                    <td class="pm-details-side<?= $cut ? ' pm-details-cut" title="' . ViewEscape::escape($line['candidate']) : '' ?>"><?= ViewEscape::escape($line['candidate']) ?></td>
+                    <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"<?= $cut ? ValueTitle::attribute($line['candidate']) : '' ?>><?= ViewEscape::escape($line['candidate']) ?></td>
                     <td class="pm-details-sign"><?= $line['match'] === '' ? '' : Icon::SignalScore->html() ?></td>
                     <td class="pm-details-match"><?= ViewEscape::escape($line['match']) ?></td>
                     <td class="pm-details-fix"><?php if ($line['fix'] !== ''): ?><a class="btn btn--xs btn--quiet pm-site-edit" href="<?= ViewEscape::escape($line['fix']) ?>" target="_blank" rel="noreferrer noopener" data-tooltip="<?= ViewEscape::escape('Correct this record on ' . $differences->label . ' for everybody') ?>"><?= Icon::ProviderSiteEdit->html() ?> <?= ViewEscape::escape('Edit on ' . $differences->label) ?></a><?php endif; ?></td>

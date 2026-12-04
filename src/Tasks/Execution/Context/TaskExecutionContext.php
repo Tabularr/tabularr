@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Context;
 
+use App\Core\Utils\PathNormalizer;
 use App\Scheduling\ScheduledTaskLauncher;
 use App\Tasks\Execution\Support\TaskRunEventRecorder;
 use App\Tasks\Execution\TaskLifecycleService;
@@ -37,7 +38,7 @@ class TaskExecutionContext
         private readonly ?int $retryOfJobId = null,
         private readonly ?int $realRunOfJobId = null,
     ) {
-        $this->targetPaths = array_values(array_filter(array_map('trim', $targetPaths), static fn(string $p): bool => $p !== ''));
+        $this->targetPaths = array_values(array_filter(array_map(PathNormalizer::asGiven(...), $targetPaths), static fn(string $p): bool => $p !== ''));
         $this->triggerSource = trim($triggerSource) !== '' ? trim($triggerSource) : 'manual';
         $this->origin = trim($origin) !== '' ? trim($origin) : $this->triggerSource;
     }
@@ -151,6 +152,12 @@ class TaskExecutionContext
     public static function runsAgainOverTheSameFiles(string $origin): bool
     {
         return self::isScheduleSource($origin) || !TaskRunEventRecorder::isStartedByPerson($origin);
+    }
+
+    /** Whether this run runs again over the same files, as {@see runsAgainOverTheSameFiles()} reads its origin. */
+    public function runsAgainOverTheSameFilesNow(): bool
+    {
+        return self::runsAgainOverTheSameFiles($this->origin);
     }
 
     /** Whether the origin `$triggerSource` is a schedule's, at its time, as a catch-up, or from Run Now. */

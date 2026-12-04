@@ -452,8 +452,8 @@ final class MediaDetailPanelConnectionsTest extends TestCase
         $links = $this->between($html, 'data-pane="links"', '</section>');
 
         self::assertStringNotContainsString('data-logo=', $ids);
-        self::assertStringContainsString('title="Open on TVDB" class="media-detail__id-site">TVDB</a>', $ids);
-        self::assertStringContainsString('title="Open on IMDb" class="media-detail__id-site">IMDb</a>', $ids);
+        self::assertStringContainsString('data-tooltip="Open on TVDB" class="media-detail__id-site">TVDB</a>', $ids);
+        self::assertStringContainsString('data-tooltip="Open on IMDb" class="media-detail__id-site">IMDb</a>', $ids);
         self::assertStringContainsString('<span class="media-detail__id-number" data-band-part="id-numbers">', $ids);
         self::assertStringNotContainsString('clipboard.copy', $ids);
         self::assertStringContainsString('data-copy-text="301824"', $links);
@@ -491,9 +491,9 @@ final class MediaDetailPanelConnectionsTest extends TestCase
         ]);
         $band = $this->band($html);
 
-        self::assertMatchesRegularExpression('#<a class="media-detail__id" href="https://musicbrainz.org/release/release-id"[^>]*\s+title="Open the release on MusicBrainz"><span class="media-detail__id-site">MusicBrainz</span>Release</a>#', $band);
+        self::assertMatchesRegularExpression('#<a class="media-detail__id" href="https://musicbrainz.org/release/release-id"[^>]*\s+data-tooltip="Open the release on MusicBrainz"><span class="media-detail__id-site">MusicBrainz</span>Release</a>#', $band);
         self::assertStringContainsString('data-logo="musicbrainz"', $html);
-        self::assertStringContainsString('title="Open the artist on MusicBrainz"', $band);
+        self::assertStringContainsString('data-tooltip="Open the artist on MusicBrainz"', $band);
         self::assertStringContainsString('>MusicBrainz Release</a>', $html);
         self::assertStringNotContainsString('release-id</span>', $html);
         self::assertStringNotContainsString('data-copy-text="release-id"', $html);
@@ -1328,10 +1328,10 @@ final class MediaDetailPanelConnectionsTest extends TestCase
         $ids = $this->between($this->renderDetail($detail), 'data-band-part="ids"', 'media-detail__tabs');
 
         self::assertStringContainsString(
-            'title="Open on TMDB. Sonarr names this ID, and you marked the title as not on TMDB, so it is not a match." class="media-detail__id-site">Sonarr&#039;s TMDB</a>',
+            'data-tooltip="Open on TMDB. Sonarr names this ID, and you marked the title as not on TMDB, so it is not a match." class="media-detail__id-site">Sonarr&#039;s TMDB</a>',
             $ids,
         );
-        self::assertStringContainsString('title="Open on TVDB" class="media-detail__id-site">TVDB</a>', $ids, 'Another site keeps its plain label.');
+        self::assertStringContainsString('data-tooltip="Open on TVDB" class="media-detail__id-site">TVDB</a>', $ids, 'Another site keeps its plain label.');
     }
 
     /** A match whose record the provider no longer holds says so once, so the older Fetch Failure fact is left out. */
