@@ -7,6 +7,7 @@ namespace Tests\Unit\Deployment;
 use App\Core\Process\PhpCliCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Exception\ProcessSignaledException;
 use Symfony\Component\Process\Process;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -1172,9 +1173,15 @@ Content-Type: application/json
         self::assertSame(0, $kill->getExitCode(), $kill->getErrorOutput());
         $killed = microtime(true);
         while ($this->recorded('holds-ended') < 1 && microtime(true) < $killed + 15) {
+            $this->reap($process);
             usleep(100_000);
         }
-        $process->wait();
+        try {
+            $process->wait();
+        } catch (ProcessSignaledException) {
+            // The SIGKILL above ended the stand-in launcher, which is this process itself on a Mac
+            // or Linux, and only Windows reports that end as an exit code.
+        }
 
         self::assertSame(1, $this->recorded('holds-ended'), 'The server ran on after its launcher ended.');
         self::assertLessThan(10.0, microtime(true) - $killed);
@@ -1226,6 +1233,7 @@ Content-Type: application/json
         self::assertSame(0, $kill->getExitCode(), $kill->getErrorOutput());
         $killed = microtime(true);
         while ($this->isAlive($supervisor) && microtime(true) < $killed + 15) {
+            $this->reap($process);
             usleep(200_000);
         }
         $alive = $this->isAlive($supervisor);
@@ -1236,6 +1244,16 @@ Content-Type: application/json
 
         self::assertFalse($alive, 'The supervisor went on waiting after its launcher ended.');
         self::assertSame(1, $this->recorded('runs'), 'A supervisor whose launcher ended started a server again.');
+    }
+
+    /**
+     * Collects the stand-in launcher's exit once it is killed, as launchd collects the real one at
+     * once. Until its parent asks for its status, a killed process on a Mac or Linux still answers
+     * `kill -0`, so the supervisor would go on seeing its launcher alive.
+     */
+    private function reap(Process $process): void
+    {
+        $process->isRunning();
     }
 
     /** Whether a process of this bash's own numbering still runs. */
@@ -1467,7 +1485,8 @@ Content-Type: application/json
         $this->writeCaddyfile(self::ownWebRoot());
         [$worker, $survivors] = $this->taskWorkers($this->bashPath(self::repoRoot()));
         $process = new Process(
-            [$this->bash, '-c', self::FAKE_PS . 'export -f ps; exec "$BASH" "$@"', $this->bash, self::repoRoot() . '/deploy/run-app.sh', $this->frankenphp, 'run', '--config', $this->caddyfile],
+            // A container runs Linux, so a run on a Mac says so, or the supervisor builds the Mac bundle.
+            [$this->bash, '-c', self::FAKE_PS . 'uname() { echo Linux; }; export -f ps uname; exec "$BASH" "$@"', $this->bash, self::repoRoot() . '/deploy/run-app.sh', $this->frankenphp, 'run', '--config', $this->caddyfile],
             null,
             [
                 'TABULARR_DATA_DIR' => $this->dataDir,
@@ -1665,10 +1684,11 @@ Content-Type: application/json
         $agents = $this->programRoot . '/home/Library/LaunchAgents';
         mkdir($agents, 0o777, true);
         $plist = static fn(string $program): string => "<plist><dict><key>ProgramArguments</key><array><string>{$program}</string></array></dict></plist>\n";
-        file_put_contents($agents . '/com.tabularr.tabularr.server.plist', $plist($this->bashPath($this->programRoot) . '/opt/deploy/macos/Tabularr'));
+        $program = $this->bashPath($this->programRoot, physical: false);
+        file_put_contents($agents . '/com.tabularr.tabularr.server.plist', $plist($program . '/opt/deploy/macos/Tabularr'));
         file_put_contents($agents . '/com.tabularr.tabularr.window.plist', $plist('/Applications/Tabularr.app/Contents/MacOS/Tabularr'));
-        file_put_contents($agents . '/com.tabularr.tabularr.other.plist', $plist($this->bashPath($this->programRoot) . '/opt-other/deploy/macos/Tabularr'));
-        file_put_contents($agents . '/com.tabularr.soak.plist', $plist($this->bashPath($this->programRoot) . '/opt/soak.sh'));
+        file_put_contents($agents . '/com.tabularr.tabularr.other.plist', $plist($program . '/opt-other/deploy/macos/Tabularr'));
+        file_put_contents($agents . '/com.tabularr.soak.plist', $plist($program . '/opt/soak.sh'));
 
         $process = $this->linkedProcess(['APP_LIFECYCLE_HANDOVER_WAIT' => '1', 'HOME' => $this->programRoot . '/home']);
         $process->start();
@@ -2285,10 +2305,15 @@ Content-Type: application/json
         ];
     }
 
-    /** The folder as bash's `pwd -P` names it, which is how run-app.sh compares it. */
-    private function bashPath(string $folder): string
+    /**
+     * The folder as bash's `pwd -P` names it, which is how run-app.sh compares it, or as `pwd`
+     * names it when `$physical` is false. That is the name run-app.sh gives its own program
+     * folder, and the name Homebrew's plist starts it by, which on a Mac keeps a temporary
+     * folder under /var where `pwd -P` names it under /private/var.
+     */
+    private function bashPath(string $folder, bool $physical = true): string
     {
-        $process = new Process([$this->bash, '-c', 'cd "$1" && pwd -P', $this->bash, $folder]);
+        $process = new Process([$this->bash, '-c', 'cd "$1" && pwd ' . ($physical ? '-P' : '-L'), $this->bash, $folder]);
         $process->mustRun();
 
         return trim($process->getOutput());
@@ -2441,7 +2466,10 @@ Content-Type: application/json
      * run-app.sh on a fake macOS, started by `exec "$BASH"` so the pid the fake `launchctl`
      * reports is the supervisor's own. Git for Windows' launcher would start a new pid, and
      * exported functions reach the child bash ahead of PATH. `$asChild` starts it as a child
-     * instead, so the reported pid is its parent's, as under the Mac app's launcher.
+     * instead, so the reported pid is its parent's, as under the Mac app's launcher. On a real
+     * Mac that child is started through `env`, because Apple's bash 3.2 sets XPC_SERVICE_NAME to
+     * 0 for every program it starts, even one named after an assignment of its own, while the
+     * real launcher's posix_spawn hands the agent's name on unchanged.
      *
      * @param array<string, string> $env
      * @return array{int, string}
@@ -2462,6 +2490,10 @@ Content-Type: application/json
      */
     private function launchdProcess(array $env, bool $asChild): Process
     {
+        $child = PHP_OS_FAMILY === 'Darwin'
+            ? '/usr/bin/env XPC_SERVICE_NAME="${XPC_SERVICE_NAME:-0}" "$BASH" "$@"; exit $?'
+            : '"$BASH" "$@"; exit $?';
+
         return new Process(
             [
                 $this->bash,
@@ -2469,7 +2501,7 @@ Content-Type: application/json
                 'echo $$ > "$TABULARR_DATA_DIR/supervisor.pid"; uname() { echo Darwin; }; '
                 . 'launchctl() { "$BASH" "$FAKE_LAUNCHCTL" "$@"; }; ' . self::FAKE_CODESIGN . self::FAKE_PS
                 . 'lsof() { echo "$*" >> "$TABULARR_DATA_DIR/lsof"; return "${FAKE_LSOF_EXIT:-1}"; }; '
-                . 'export -f uname launchctl codesign ps lsof; ' . ($asChild ? '"$BASH" "$@"; exit $?' : 'exec "$BASH" "$@"'),
+                . 'export -f uname launchctl codesign ps lsof; ' . ($asChild ? $child : 'exec "$BASH" "$@"'),
                 $this->bash,
                 self::repoRoot() . '/deploy/run-app.sh',
                 $this->frankenphp,
