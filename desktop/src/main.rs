@@ -48,6 +48,8 @@ mod endpoint;
 #[cfg(target_os = "linux")]
 mod gtk_window;
 mod internal_drag;
+#[cfg(windows)]
+mod jump_list;
 mod listener;
 mod notice;
 #[cfg(target_os = "macos")]
@@ -365,9 +367,10 @@ fn main() {
     };
 
     let builder = tauri::Builder::default();
-    // A second launch reaches the process that is already running, which brings its open
-    // window forward, or opens one when none is open, as the Mac app does. See
-    // `what_a_later_launch_asks` for why, and for the ways to ask for a second window.
+    // A second launch reaches the process that is already running. On Windows it opens another
+    // window there, as a launch of Chrome, Edge, or File Explorer does, and on Linux it brings the
+    // open window forward, or opens one when none is open, as the Mac app does. The tray's Open
+    // brings the open window forward on every system. `what_a_later_launch_asks` says why.
     //
     // It is one process, as DESKTOP.md "Windows" requires. Every window is a client of
     // the same server, like two browser tabs. The process owns the close contract, and two of
@@ -495,6 +498,15 @@ fn main() {
             #[cfg(windows)]
             if tray_start && shell.settings.manages_this_machine() {
                 tray::start_icon();
+            }
+
+            // The taskbar menu's New Window, and the id Windows keeps it under, which the process
+            // takes before its first window opens. See jump_list.rs.
+            #[cfg(windows)]
+            {
+                let app_id = app.config().identifier.clone();
+                jump_list::take_the_app_id(&app_id);
+                jump_list::write_in_the_background(app_id);
             }
 
             let window = build_window(app.handle(), FIRST_WINDOW, selftest)?;
@@ -884,7 +896,20 @@ enum LaterLaunch {
     SettingsChanged,
     /// Show the app, by bringing the open window forward or opening one when none is open.
     ShowTheApp,
+    /// Open another window, beside any that are open.
+    AnotherWindow,
 }
+
+/// Whether a plain later launch opens another window, which it does on Windows alone.
+///
+/// On Windows a program that supports several windows opens a new one at every launch, from the
+/// Start menu, the desktop icon, a jump list, or Shift+click on its taskbar button, as Chrome,
+/// Edge, and File Explorer do, and a plain click on the taskbar button switches to the open
+/// window without starting the program at all. So a launch there is a request for a window, and
+/// bringing the open one forward instead left Shift+click unable to open a second one. A Linux
+/// dock or app menu and the macOS Dock bring a running program forward, so a launch there shows
+/// the app.
+const A_LAUNCH_OPENS_ANOTHER_WINDOW: bool = cfg!(windows);
 
 /// Read what a later launch asks for from its whole argument list, its own path first.
 ///
@@ -895,17 +920,16 @@ enum LaterLaunch {
 ///
 /// A parse failure cannot reach here, because the second process parses its own command line
 /// in main() and refuses before Tauri is initialized, so this sees only argv that already
-/// passed. A plain launch is the safe reading either way, because it shows the app, which is
+/// passed. A plain launch is the safe reading either way, because it shows a window, which is
 /// what a launch asked for.
 ///
-/// Every other launch shows the app, on every system: one from the Start menu, the desktop
-/// icon, a Linux menu or the Dock, and the tray's Open, which passes `--focus`. The open window
-/// comes forward, restored if it was minimized or closed to the tray, and a window opens only
-/// when none is open. A person who opens Tabularr again while it is open is looking for the
-/// window they had, and a second window placed exactly over the first, on the home page, looked
-/// like that window losing its page. The tray's New Window, Ctrl+N, and a link that opens in a
-/// new window are the ways to ask for a second window.
-fn what_a_later_launch_asks(argv: &[String]) -> LaterLaunch {
+/// The tray's Open passes `--focus`, which shows the app on every system: the open window comes
+/// forward, restored if it was minimized, and a window opens only when none is open, because
+/// closing the window to the tray is the default and Open is how a person returns to it. Every
+/// other launch, from the Start menu, the desktop icon, the taskbar, a Linux menu, or the Dock,
+/// opens another window when `opens_another_window` is true, which it is on Windows, and shows
+/// the app everywhere else, for the reason `A_LAUNCH_OPENS_ANOTHER_WINDOW` gives.
+fn what_a_later_launch_asks(argv: &[String], opens_another_window: bool) -> LaterLaunch {
     let launch = args::parse(argv.iter().skip(1).cloned()).unwrap_or_default();
 
     if launch.tray {
@@ -920,6 +944,9 @@ fn what_a_later_launch_asks(argv: &[String]) -> LaterLaunch {
     if launch.silence_notice || launch.start_at_sign_in.is_some() {
         return LaterLaunch::SettingsChanged;
     }
+    if opens_another_window && !launch.focus {
+        return LaterLaunch::AnotherWindow;
+    }
 
     LaterLaunch::ShowTheApp
 }
@@ -929,7 +956,7 @@ fn what_a_later_launch_asks(argv: &[String]) -> LaterLaunch {
 /// The single-instance plugin calls it on Windows and Linux, and single_instance.rs on macOS.
 /// `argv` is the later launch's whole argument list, its own path first.
 fn answer_another_launch(app: &tauri::AppHandle, argv: &[String]) {
-    match what_a_later_launch_asks(argv) {
+    let front_first = match what_a_later_launch_asks(argv, A_LAUNCH_OPENS_ANOTHER_WINDOW) {
         LaterLaunch::Nothing => return,
         LaterLaunch::TellEveryWindow(event) => {
             if event == SERVER_RESTARTING_EVENT {
@@ -950,8 +977,9 @@ fn answer_another_launch(app: &tauri::AppHandle, argv: &[String]) {
 
             return;
         }
-        LaterLaunch::ShowTheApp => {}
-    }
+        LaterLaunch::ShowTheApp => true,
+        LaterLaunch::AnotherWindow => false,
+    };
 
     // The answer runs on a later turn of the event loop, never in this callback.
     //
@@ -965,7 +993,7 @@ fn answer_another_launch(app: &tauri::AppHandle, argv: &[String]) {
     let handle = app.clone();
     std::thread::spawn(move || {
         let _ = handle.clone().run_on_main_thread(move || {
-            answer_a_second_launch(&handle, true);
+            answer_a_second_launch(&handle, front_first);
         });
     });
 
@@ -978,7 +1006,8 @@ fn answer_another_launch(app: &tauri::AppHandle, argv: &[String]) {
 /// Front a window or open another, for a launch or a tray item while this process is running.
 ///
 /// `front_first` is true for everything that shows the app, which opens a window only when none
-/// is open, and false for the tray's New Window, which always opens one.
+/// is open, and false for a request for another window, which always opens one: a plain launch on
+/// Windows, and the New Window item of the Linux and macOS tray.
 fn answer_a_second_launch(app: &tauri::AppHandle, front_first: bool) {
     if front_first && focus_a_window(app) {
         return;
@@ -2911,9 +2940,9 @@ fn quit_busy_reply(shell: tauri::State<'_, Arc<Shell>>, id: u64, reply: BusyRepl
 
 /// Ctrl+N: another window onto the same app.
 ///
-/// It opens through `open_window`, as the tray's New Window and a second launch with no window
-/// open do, so a window is the same window however it is asked for. It returns the new label, which nothing reads
-/// yet and which a test would assert against.
+/// It opens through `open_window`, as the tray's New Window, the taskbar's New Window, and a
+/// later launch do, so a window is the same window however it is asked for. It returns the new
+/// label, which nothing reads yet and which a test would assert against.
 ///
 /// The window is built on a later turn of the event loop, never inside this call. A plain
 /// command runs on the main thread inside WebView2's `WebMessageReceived` handler, and wry
@@ -3368,30 +3397,42 @@ fn shutdown_notice(window: tauri::Window, shell: tauri::State<'_, Arc<Shell>>) {
 mod tests {
     use super::*;
 
-    fn later_launch(arguments: &[&str]) -> LaterLaunch {
+    fn later_launch(arguments: &[&str], opens_another_window: bool) -> LaterLaunch {
         let mut argv = vec![String::from(r"C:\Program Files\Tabularr\TabularrShell.exe")];
         argv.extend(arguments.iter().map(|argument| argument.to_string()));
 
-        what_a_later_launch_asks(&argv)
+        what_a_later_launch_asks(&argv, opens_another_window)
     }
 
-    /// A launch from the Start menu or the desktop icon while the window is open shows the app,
-    /// as the tray's Open does, on every system. It used to open a second window over the first
-    /// on Windows and Linux, on the home page.
+    /// On Windows every launch opens another window, from the Start menu, the desktop icon, the
+    /// taskbar's New Window, or Shift+click on the taskbar button, as Chrome, Edge, and File
+    /// Explorer do. Only the tray's Open, which passes `--focus`, brings the open window forward.
     #[test]
-    fn a_plain_later_launch_shows_the_app_on_every_system() {
-        assert_eq!(later_launch(&[]), LaterLaunch::ShowTheApp);
-        assert_eq!(later_launch(&["--focus"]), LaterLaunch::ShowTheApp);
-        assert_eq!(later_launch(&["--port=8080"]), LaterLaunch::ShowTheApp);
+    fn a_plain_later_launch_opens_another_window_on_windows() {
+        assert!(A_LAUNCH_OPENS_ANOTHER_WINDOW == cfg!(windows));
+        assert_eq!(later_launch(&[], true), LaterLaunch::AnotherWindow);
+        assert_eq!(later_launch(&["--port=8080"], true), LaterLaunch::AnotherWindow);
+        assert_eq!(later_launch(&["--focus"], true), LaterLaunch::ShowTheApp);
+    }
+
+    /// On Linux and macOS a launch shows the app, as their docks and app menus do for a running
+    /// program: the open window comes forward, and a window opens only when none is open.
+    #[test]
+    fn a_plain_later_launch_shows_the_app_on_linux_and_macos() {
+        assert_eq!(later_launch(&[], false), LaterLaunch::ShowTheApp);
+        assert_eq!(later_launch(&["--focus"], false), LaterLaunch::ShowTheApp);
+        assert_eq!(later_launch(&["--port=8080"], false), LaterLaunch::ShowTheApp);
     }
 
     /// The flags that only tell the running process something open no window and front none.
     #[test]
     fn a_later_launch_that_tells_the_process_something_shows_nothing() {
-        assert_eq!(later_launch(&["--tray"]), LaterLaunch::Nothing);
-        assert_eq!(later_launch(&["--server-stopped"]), LaterLaunch::TellEveryWindow(SERVER_STOPPED_EVENT));
-        assert_eq!(later_launch(&["--server-restarting"]), LaterLaunch::TellEveryWindow(SERVER_RESTARTING_EVENT));
-        assert_eq!(later_launch(&["--start-at-sign-in=off"]), LaterLaunch::SettingsChanged);
+        for opens_another_window in [true, false] {
+            assert_eq!(later_launch(&["--tray"], opens_another_window), LaterLaunch::Nothing);
+            assert_eq!(later_launch(&["--server-stopped"], opens_another_window), LaterLaunch::TellEveryWindow(SERVER_STOPPED_EVENT));
+            assert_eq!(later_launch(&["--server-restarting"], opens_another_window), LaterLaunch::TellEveryWindow(SERVER_RESTARTING_EVENT));
+            assert_eq!(later_launch(&["--start-at-sign-in=off"], opens_another_window), LaterLaunch::SettingsChanged);
+        }
     }
 
     /// The menu bar's Stop Server question is an alert of Tabularr's own process, asked on the main

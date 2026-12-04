@@ -142,6 +142,7 @@ namespace Tabularr.Tray
             };
 
             menu.Items.Add("Open Tabularr").Click += delegate { OpenApp(); };
+            menu.Items.Add("New Window").Click += delegate { OpenNewWindow(); };
             statusItem = menu.Items.Add("Checking...");
             statusItem.Enabled = false;
             issueItem = menu.Items.Add("Show Startup Problem");
@@ -453,18 +454,39 @@ namespace Tabularr.Tray
         {
             if (!StartShell("--focus"))
             {
-                ProcessStartInfo page = new ProcessStartInfo("http://localhost:" + options.Port + "/");
-                page.UseShellExecute = true;
-                try
+                OpenPage();
+            }
+        }
+
+        /// <summary>The page in a browser, which is what there is without the window's program.</summary>
+        private void OpenPage()
+        {
+            ProcessStartInfo page = new ProcessStartInfo("http://localhost:" + options.Port + "/");
+            page.UseShellExecute = true;
+            try
+            {
+                using (Process.Start(page))
                 {
-                    using (Process.Start(page))
-                    {
-                    }
                 }
-                catch (Exception failure)
-                {
-                    Log.Write("the page could not be opened: " + failure.Message);
-                }
+            }
+            catch (Exception failure)
+            {
+                Log.Write("the page could not be opened: " + failure.Message);
+            }
+        }
+
+        /// <summary>
+        /// Opens another window beside any that are open, as the New Window item of the Linux and
+        /// macOS trays and of a Windows browser's menus does. It starts the window's program with no
+        /// argument, which on Windows opens a new window, as every launch of a program with several
+        /// windows does there, and opens the first one when none is running. See desktop\src\main.rs.
+        /// Without the window's program there is no window to open, so the page opens in a browser.
+        /// </summary>
+        private void OpenNewWindow()
+        {
+            if (!StartShell(""))
+            {
+                OpenPage();
             }
         }
 
@@ -797,12 +819,13 @@ namespace Tabularr.Tray
         }
 
         /// <summary>
-        /// Starts the window's program from this program's own folder, and says whether it could.
+        /// Starts the window's program from this program's own folder, and says whether it could. With
+        /// no argument it opens a new window.
         /// </summary>
         private bool StartShell(string argument)
         {
             string shell = Path.Combine(folder, ShellProgram);
-            return File.Exists(shell) && Try(argument, delegate
+            return File.Exists(shell) && Try(argument == "" ? "a new window" : argument, delegate
             {
                 ProcessStartInfo info = new ProcessStartInfo(shell, argument);
                 info.UseShellExecute = false;

@@ -19,9 +19,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Http\MercureCurlScript;
 use Tests\Support\Net\FixedPortSocketTable;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 final class MercureTransportTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private LoggerInterface $logger;
     private \Tests\Support\Clock\SettableMonotonicClock $clock;
 
@@ -38,9 +41,9 @@ final class MercureTransportTest extends TestCase
         PerfTrace::end();
     }
 
-    private function transport(string $url = 'http://127.0.0.1/hub', ?string $jwt = ' token ', ?string $key = 'key'): MercureTransport
+    private function transport(string $url = 'http://127.0.0.1/hub', ?string $jwt = ' token ', ?string $key = 'key', ?string $trustedRoots = ''): MercureTransport
     {
-        return new MercureTransport($this->clock, new MercureSettings($url, $jwt, $key, true), $this->logger, new \App\Core\Net\ServerPortCheck(new \App\Core\Net\PortHolder(null)));
+        return new MercureTransport($this->clock, new MercureSettings($url, $jwt, $key, true), $this->logger, new \App\Core\Net\ServerPortCheck(new \App\Core\Net\PortHolder(null)), $trustedRoots);
     }
 
     /** @return array<string, mixed> */
@@ -118,6 +121,30 @@ final class MercureTransportTest extends TestCase
         self::assertSame(MercureCurlScript::$handles[0], MercureCurlScript::$handles[1], 'A handle younger than the interval is kept.');
         self::assertNotSame(MercureCurlScript::$handles[1], MercureCurlScript::$handles[2], 'A handle as old as the interval resumes its TLS session.');
         self::assertSame(MercureCurlScript::$handles[2], MercureCurlScript::$handles[3], 'The new handle is kept for its own interval.');
+    }
+
+    /**
+     * The publisher replaces its handle as soon as the file of trusted roots is written again,
+     * however young the handle is. The supervisor writes the file within a minute of a root being
+     * removed from Windows, so the hub stops being trusted within about a minute rather than up to
+     * two, the supervisor's minute and then the handle's.
+     */
+    public function testTheHandleIsReplacedWhenTheTrustedRootsFileIsWrittenAgain(): void
+    {
+        $roots = $this->createTemporaryFile('trusted-roots', SystemCertificateStore::TRUSTED_ROOTS_FILE);
+        file_put_contents($roots, "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n");
+        MercureCurlScript::$responses = array_fill(0, 3, ['body' => 'accepted', 'error' => '', 'code' => 200]);
+        $transport = $this->transport('https://hub.example.test/hub', trustedRoots: $roots);
+
+        self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isSuccess());
+        $this->clock->advance(1.0);
+        self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isSuccess());
+        file_put_contents($roots, "-----BEGIN CERTIFICATE-----\nAA\n-----END CERTIFICATE-----\n");
+        $this->clock->advance(1.0);
+        self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isSuccess());
+
+        self::assertSame(MercureCurlScript::$handles[0], MercureCurlScript::$handles[1], 'A handle is kept while the file is as it was.');
+        self::assertNotSame(MercureCurlScript::$handles[1], MercureCurlScript::$handles[2], 'A handle resumes its TLS session after a root was removed from the file.');
     }
 
     /** A blank prebuilt token selects the configured publisher signing key. */
