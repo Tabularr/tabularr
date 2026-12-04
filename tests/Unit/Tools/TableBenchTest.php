@@ -13,6 +13,7 @@ use TableBenchCompare;
 use TableBenchJudge;
 use TableBenchPlan;
 use TableBenchReport;
+use TableBenchRetention;
 use TableBenchRunFile;
 
 require_once __DIR__ . '/../../../tools/table-bench-core.php';
@@ -595,5 +596,38 @@ final class TableBenchTest extends TestCase
             'commit'   => 'abc',
             'settings' => ['per_page' => '200', 'sort' => 'filename', 'dir' => 'asc', 'host' => 'box', 'os_family' => 'Windows'],
         ];
+    }
+
+    public function testSnapshotsLiveUnderTheSystemTempAndNotTheDataRoot(): void
+    {
+        self::assertSame('S:/Windows/Temp/tabularr-bench-snapshots', TableBenchRetention::snapshotRoot('S:\\Windows\\Temp\\'));
+        self::assertSame('/tmp/tabularr-bench-snapshots', TableBenchRetention::snapshotRoot('/tmp'));
+    }
+
+    public function testASnapshotIdlePastTheLimitIsRemovedAndAUsedOneStays(): void
+    {
+        $now = 1_800_000_000;
+        $day = 86_400;
+        $limit = TableBenchRetention::SNAPSHOT_IDLE_DAYS * $day;
+
+        self::assertSame(
+            ['2026-09-22'],
+            TableBenchRetention::idleSnapshots(['2026-09-22' => $now - $limit - 1, 'weekly' => $now - $day, 'edge' => $now - $limit], $now),
+        );
+    }
+
+    public function testARunFolderGoesOnlyWhenNoSnapshotUsesItAndItIsOld(): void
+    {
+        $now = 1_800_000_000;
+        $old = $now - TableBenchRetention::RUN_KEEP_DAYS * 86_400 - 1;
+
+        self::assertSame(
+            ['gone-old'],
+            TableBenchRetention::expiredRunFolders(
+                ['gone-old' => $old, 'gone-new' => $now - 86_400, 'lineage' => $old, 'live' => $old],
+                ['live', 'lineage'],
+                $now,
+            ),
+        );
     }
 }

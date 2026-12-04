@@ -185,7 +185,7 @@ reading every changed image.
 | Server settings | `tests/Visual/fixture-server.mjs` starts each server with `memory_limit=1G` and the opcode cache on, because a development php.ini gives the built-in server 128 MB and no opcode cache, and a page that needed a little more failed in a worktree. |
 | Background runner | `webServer.env` sets `APP_DISABLE_BACKGROUND_RUNNER=1`, which `BackgroundSupervisor::ensureRunning()` honors before it reads the lease, and `APP_DISABLE_OUTBOUND_REQUESTS=1`, because Setup's step that looks for services would otherwise ask the Sonarr, Plex, or Jellyfin of the machine that runs the suite. |
 | Server output | `tests/Visual/fixture-server.mjs` writes each slot's access log to `var/visual-server.log` and its own suffix, and forwards boot lines, failed binds, warnings, and 4xx and 5xx lines to the reporter. |
-| Browser temp | `tests/Visual/fixture-paths.mjs` points `TEMP` and `TMP` at `var/visual-chrome-temp/tree-<port>` under the main checkout, and hands PHP the host's temp back. |
+| Browser temp | `tests/Visual/fixture-paths.mjs` points `TEMP` and `TMP` at `tabularr-visual-chrome/tree-<port>` under the system temp directory, and hands PHP the host's temp back. No profile lands in a checkout, because the host refuses to release some profiles, and a refused one under a checkout is a folder the maintainer cannot delete. Global setup empties the tree's own folder and removes the folders of trees that have not run for a day, and a folder the host refuses stays for a later run without failing this one. |
 | Specs | Every spec imports `test` and `expect` from `tests/Visual/fixtures.js`, which points the worker at its own server. |
 
 The caps in `playwright.config.mjs` turn a stall into a fast failure. `PlaywrightConfigTest`

@@ -1,6 +1,6 @@
 /**
  * Leave nothing of this run behind: no process on the fixture port, no runner on the fixture
- * database, no browser profile tree under `var/`.
+ * database, no browser profile tree in the host's temp.
  *
  * Playwright cannot do the first two itself. Its `webServer` shutdown is a documented no-op on
  * Windows ("Graceful shutdown is not supported on Windows"), so it kills the process TREE,

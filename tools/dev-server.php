@@ -21,10 +21,11 @@ declare(strict_types=1);
  * because a stop here ends the process. It runs worker mode even where the config turns it
  * off, and a stop waits one second for open connections. The hub shares
  * the port, and the app publishes to it alone, through the `MERCURE_*` variables this sets for
- * the server it starts. Caddy's state, the hub's history included, stays in
- * `var/local/dev-server/caddy-data`. The php.ini comes from `deploy/render-php-ini.ps1`. Both files land in
- * `var/local/dev-server/` of this checkout, because the data root is shared by every worktree
- * and its rendered files belong to whichever install wrote them last.
+ * the server it starts. The php.ini comes from `deploy/render-php-ini.ps1`. Both files, and
+ * Caddy's state with the hub's history, land in `tabularr-dev-server/<tree>-<hash>` under the
+ * system temp directory, `PreviewServer::treeTempFolder()`, because the data root is shared by
+ * every worktree and its rendered files belong to whichever install wrote them last, and a start
+ * renders them again, so they have no place in the checkout.
  *
  * `TABULARR_DATA_DIR` must name a data root that already has a config.json, so a worktree cannot create
  * a stray one. A server left running by an earlier start of the same checkout is stopped first,
@@ -42,6 +43,7 @@ use App\Core\Platform\HostPlatform;
 use App\Core\Utils\PathNormalizer;
 
 require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/preview-server-core.php';
 
 /** @return never */
 function devServerFail(string $message): void
@@ -131,7 +133,7 @@ if (!is_file(AppDataRoot::configJsonPath())) {
 }
 
 $appRoot = dirname(__DIR__);
-$outDir = $appRoot . '/var/local/dev-server';
+$outDir = PreviewServer::treeTempFolder(sys_get_temp_dir(), 'dev-server', $appRoot);
 if (!is_dir($outDir) && !mkdir($outDir, 0o750, true) && !is_dir($outDir)) {
     devServerFail("cannot create {$outDir}.");
 }

@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 /**
- * The pure half of `tools/table-bench.php`: cases, plan flags, verdicts, comparison and reports.
+ * The pure half of `tools/table-bench.php`: cases, plan flags, verdicts, comparison, reports,
+ * and which snapshots and runs the tool removes.
  *
  * Every method takes arrays and returns arrays or strings, so `TableBenchTest` runs the code
  * the command runs without a database. `docs/TABLE_BENCHMARK.md` is the guide.
@@ -1057,6 +1058,69 @@ final class TableBenchCompare
         }
 
         return is_scalar($value) ? (string) $value : 'none';
+    }
+}
+
+/**
+ * Decides where snapshots live and which snapshots and run folders the tool removes.
+ *
+ * A snapshot is a whole data root of several gigabytes that the tool can make again, so it lives
+ * under the system temp directory and goes once nothing has used it for {@see SNAPSHOT_IDLE_DAYS}.
+ * A run is a small text file that `compare` and `accept` read back, so the runs stay under the
+ * data root, and a run folder goes only when no snapshot uses it any more and it has not changed
+ * for {@see RUN_KEEP_DAYS}.
+ */
+final class TableBenchRetention
+{
+    /** The folder under the system temp directory that holds every snapshot. */
+    public const string SNAPSHOT_FOLDER = 'tabularr-bench-snapshots';
+
+    /** Days a snapshot may go without a run or a clone before the tool removes it. */
+    public const int SNAPSHOT_IDLE_DAYS = 30;
+
+    /** Days a run folder whose snapshot is gone is kept after its last change. */
+    public const int RUN_KEEP_DAYS = 180;
+
+    /** The folder that holds every snapshot, under the given system temp directory. */
+    public static function snapshotRoot(string $systemTemp): string
+    {
+        return rtrim(str_replace('\\', '/', $systemTemp), '/') . '/' . self::SNAPSHOT_FOLDER;
+    }
+
+    /**
+     * The snapshots nothing has used for longer than {@see SNAPSHOT_IDLE_DAYS}.
+     *
+     * @param array<string, int> $lastUsed each snapshot's name and the time it was last used
+     * @return list<string>
+     */
+    public static function idleSnapshots(array $lastUsed, int $now): array
+    {
+        $cutoff = $now - self::SNAPSHOT_IDLE_DAYS * 86_400;
+
+        return array_values(array_map('strval', array_keys(array_filter($lastUsed, static fn(int $used): bool => $used < $cutoff))));
+    }
+
+    /**
+     * The run folders that no snapshot uses and that have not changed for {@see RUN_KEEP_DAYS}.
+     *
+     * A clone compares its runs with the baseline of the snapshot it was cloned from, so the
+     * lineage of every snapshot that is left counts as used too.
+     *
+     * @param array<string, int> $lastChanged each run folder's name and the time of its newest file
+     * @param list<string> $used the names and lineages of the snapshots that are left
+     * @return list<string>
+     */
+    public static function expiredRunFolders(array $lastChanged, array $used, int $now): array
+    {
+        $cutoff = $now - self::RUN_KEEP_DAYS * 86_400;
+        $expired = [];
+        foreach ($lastChanged as $name => $changed) {
+            if ($changed < $cutoff && !in_array((string) $name, $used, true)) {
+                $expired[] = (string) $name;
+            }
+        }
+
+        return $expired;
     }
 }
 

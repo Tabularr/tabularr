@@ -59,6 +59,19 @@ final class GateSession
         }
     }
 
+    /**
+     * Where a check keeps its output, which the next check of the same tree replaces.
+     *
+     * It is a folder of the tree under the system temp, named by the tree's folder and a hash of
+     * its whole path, so nothing of a check lands in the checkout and two trees never share one.
+     */
+    public static function workFolder(string $tree, string $systemTemp): string
+    {
+        $tree = strtolower(rtrim(str_replace('\\', '/', $tree), '/'));
+
+        return rtrim(str_replace('\\', '/', $systemTemp), '/') . '/tabularr-gate-check/' . basename($tree) . '-' . substr(md5($tree), 0, 8);
+    }
+
     /** @param list<string> $args */
     private static function run(GateRepository $repository, string $tree, array $args, string $priority, bool $keepsGoing): int
     {
@@ -71,7 +84,7 @@ final class GateSession
                 $changes[(string) $path] = !isset($then[$path]) ? 'A' : (isset($blobs[$path]) ? 'M' : 'D');
             }
         }
-        $work = $tree . '/var/local/gate-check';
+        $work = self::workFolder($tree, sys_get_temp_dir());
         GateFile::removeTree($work);
         $check = new GateCheck($tree, $work, $repository->state(), self::PROCESSES, room: static fn(): int => self::PROCESSES);
         [$only, $of] = $args === [] ? self::chosen($check->tests, $tree, $changes, (int) (GateFile::read($repository->state('limits.json'))['named'] ?? self::NAMED_FILES)) : [array_values($args), 'named on the command line'];

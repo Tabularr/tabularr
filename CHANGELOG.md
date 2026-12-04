@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Internal — The development tools keep their temp files under the system temp directory.**
+  The visual suite's browser profiles, table benchmark snapshots, the private preview's data root,
+  the dev server's rendered files, a gate check's output, and Infection's working files no longer
+  land in the checkout. The table benchmark removes a snapshot nothing has used for 30 days, and a
+  test fails when a tool names a new throwaway folder under the checkout.
 - **Performance — The preset website draws its previews sooner.** A preview frame on
   presets.tabularr.com loaded the whole stylesheet of Tabularr, 357 KB, and each card was asked
   for again on every visit. A frame now loads only the rules a preview uses, about 130 KB, which

@@ -14,6 +14,16 @@ final class GateSessionTest extends TestCase
 {
     use LandsInARepository;
 
+    /** A check's output goes to a folder of its tree under the system temp, never into the tree. */
+    public function testACheckWritesItsOutputUnderTheSystemTemp(): void
+    {
+        $folder = \GateSession::workFolder('S:/Worktrees/feature', 'S:/Windows/Temp/');
+
+        self::assertStringStartsWith('S:/Windows/Temp/tabularr-gate-check/feature-', $folder);
+        self::assertSame($folder, \GateSession::workFolder('s:/worktrees/FEATURE/', 'S:/Windows/Temp'));
+        self::assertNotSame($folder, \GateSession::workFolder('D:/other/feature', 'S:/Windows/Temp'));
+    }
+
     public function testAFailureOfTheWorktreesOwnIsNamed(): void
     {
         file_put_contents($this->root . '/repo/tests/Unit/TwoTest.php', "<?php // FAILS\n");
