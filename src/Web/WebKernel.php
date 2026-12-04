@@ -123,6 +123,13 @@ class WebKernel
     private ?float $idleBefore = null;
 
     /**
+     * The Unix time in seconds at which this worker took the request it serves, which the
+     * "Slow request detail" line compares with the arrival time Caddy stamped on the request, see
+     * {@see RequestTimingPolicy::waitedMs()}. It is set again at the start of every request.
+     */
+    private float $takenAt = 0.0;
+
+    /**
      * The cached Router instance. It is populated once on the first handled request and
      * reused for every later request in FrankenPHP worker mode.
      *
@@ -1460,11 +1467,12 @@ class WebKernel
     }
 
     /**
-     * Records, at the start of a request, how long this worker sat idle since its previous one,
-     * for {@see logRequestTiming()}.
+     * Records, at the start of a request, when this worker took it, and how long this worker sat
+     * idle since its previous one, for {@see logRequestTiming()}.
      */
     private function noteRequestStart(): void
     {
+        $this->takenAt = microtime(true);
         $now = hrtime(true) / 1_000_000_000;
         $this->idleBefore = $this->previousRequestAt === null ? null : $now - $this->previousRequestAt;
         $this->previousRequestAt = $now;
@@ -1504,7 +1512,8 @@ class WebKernel
     {
         $elapsed = ((hrtime(true) / 1_000_000_000) - $reqStart) * 1000;
         $path = $request->getPath();
-        if ($elapsed <= RequestTimingPolicy::thresholdMs($path)) {
+        $waited = RequestTimingPolicy::waitedMs($request->getHeader(RequestTimingPolicy::ARRIVED_HEADER), $this->takenAt);
+        if (!RequestTimingPolicy::isSlow($path, $elapsed, $waited)) {
             return;
         }
 
@@ -1512,15 +1521,16 @@ class WebKernel
         $uri = $path . ($query !== '' ? '?' . $query : '');
         $logger = $this->resolve($container, \App\Core\Logging\LoggerInterface::class);
         $recounts = $this->resolve($container, \App\Core\Database\Changes\MemoRecounts::class);
-        // The exact route, time, and status, which the Events row below leaves out, then which
-        // worker served it, how long that worker sat idle before it, and the kept values it
-        // counted again.
+        // The exact route, time, and status, which the Events row below leaves out, then how
+        // long it waited for a busy worker, which worker served it, how long that worker sat
+        // idle before it, and the kept values it counted again.
         $logger->log(RequestTimingPolicy::detailLevel(), RequestTimingPolicy::detailMessage(
             $elapsed,
             $request->getMethod(),
             // A sender may still put a token in the query string, and a log keeps none.
             \App\Core\Net\UrlRedactor::redact($uri),
             $statusCode,
+            $waited,
             $this->resolve($container, \App\Core\Diagnostics\WorkerActivity::class)->workerId(),
             $this->idleBefore,
             $recounts->count(),

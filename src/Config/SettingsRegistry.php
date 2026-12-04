@@ -2677,6 +2677,13 @@ final class SettingsRegistry
     public const int SLOW_REQUEST_THRESHOLD_MS = 500;
 
     /**
+     * The longest wait for a busy worker that {@see \App\Web\Runtime\RequestTimingPolicy::waitedMs()}
+     * believes. A longer one reads as unknown, because only a clock that jumped or an arrival time
+     * sent by something other than Caddy gives one, and it should make no slow page row.
+     */
+    public const int ARRIVAL_WAIT_LIMIT_MS = 600_000;
+
+    /**
      * The same for the Media Table, whose main query normally takes 1.3 to 1.6 seconds
      * on a large library. Past this it shows on the Health page.
      */
