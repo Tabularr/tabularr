@@ -88,6 +88,7 @@ the window label `main`, and the Startup shortcuts `Tabularr Server.lnk` and `Ta
 | `desktop/src/internal_drag.rs` | The private format that marks a drag as the app's own rows |
 | `desktop/src/clipboard.rs` | Files on the system clipboard |
 | `desktop/src/paste_witness.rs` | A cut on the clipboard, and the paste another program reports |
+| `desktop/src/user_agent.rs` | The word every window adds to its webview's user agent, so the Server lets that window's page call it |
 
 The page side is a set of modules that do nothing in a browser. `main.js` finds
 `window.__TAURI__`, which `withGlobalTauri` injects because the app has no bundler, and hands the
@@ -130,6 +131,15 @@ because each widens what the window may read to whatever path the person picks, 
 opens its own pickers from Rust, which no permission gates.
 `AppStartSurfaceDeploymentTest` checks that every command the page calls is declared all three
 ways.
+
+Tauri sends each call a page makes to the shell as a fetch to the window's own address,
+`http://ipc.localhost` on Windows and `ipc://localhost` on macOS and Linux, which the page's
+Content Security Policy must allow, or each call is refused and logged before Tauri falls back to
+posting a message. Every window therefore adds the word `TabularrDesktop` to its webview's user
+agent, on Windows and Linux through the webview's settings once the window is built and on macOS
+as the application name of the webview's configuration, and the Server adds the window's address
+to `connect-src` for a page whose request carries the word from this computer. A browser keeps
+`connect-src 'self'`. docs/SECURITY.md "The Content Security Policy, enforced" holds the rule.
 
 Every event the shell sends goes through `emit_to` with the window's label, and
 `desktop-events.js` listens with the window's own target. A broadcast would paint a drag
@@ -338,6 +348,10 @@ apps, in Task Manager, in the taskbar's list of icons, and on each notification.
 - The file's description and product name are Tabularr, and the process carries the window's app
   ID, `com.tabularr.tabularr.shell`, which the Start menu's Tabularr shortcut declares. Its own
   shortcuts declare none, because a notification shows the name of the shortcut that does.
+- Its menu follows the Windows app theme, dark on a dark desktop and light on a light one.
+  `TrayTheme.cs` reads `SystemUsesLightTheme` under the user's `Themes\Personalize` key each time
+  the menu opens, so a theme changed while the icon runs shows at the next click, and
+  `TrayMenuThemeTest` draws the menu in both.
 - It runs as the user who started it and asks for nothing. Service control that needs approval
   relaunches `powershell.exe` elevated, so the prompt names a program Windows can verify.
 - `TrayState.cs` turns what is observed into the state shown, and asks the machine nothing.
@@ -1397,3 +1411,8 @@ so the installer ships none of the WebView2 SDK DLLs. `Cargo.lock` is committed.
 Notifications need an AppUserModelID that a Start-menu shortcut declares. The installer's
 Start-menu entry carries `com.tabularr.tabularr.shell` with no `Check:` condition, and a build
 under `target/` never notifies, so a dev window that shows no notification proves nothing.
+Windows reads a notification's sender name from that shortcut only once it has indexed the
+shortcut, which can come after the first start, so the installer also registers the ID under
+`Software\Classes\AppUserModelId\com.tabularr.tabularr.shell` with the display name Tabularr and
+the app's icon. A notification then names Tabularr from the first start, where it otherwise
+showed the bare ID.

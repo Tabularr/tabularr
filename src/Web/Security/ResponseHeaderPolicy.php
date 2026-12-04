@@ -180,8 +180,12 @@ final class ResponseHeaderPolicy
      *                      ignored by a compliant browser, and sent in error to one that
      *                      honors it, it takes the whole host off http for a year with no
      *                      way for the user to undo it.
+     * @param string $shellIpcSource The desktop shell's address that a page served to the shell
+     *                               may call, from {@see DesktopShellIpc::connectSource()}, which
+     *                               `connect-src` adds. It is '' for every other client, whose
+     *                               page keeps `connect-src 'self'`.
      */
-    public function apply(Response $response, bool $isHttps, string $cspNonce = ''): Response
+    public function apply(Response $response, bool $isHttps, string $cspNonce = '', string $shellIpcSource = ''): Response
     {
         foreach (self::ALWAYS as $name => $value) {
             $response = self::addMissing($response, $name, $value);
@@ -202,11 +206,11 @@ final class ResponseHeaderPolicy
         // A page with no nonce is the session-failure 500, raised before the request had
         // one, and a policy naming no nonce would refuse that page's own scripts.
         if ($cspNonce !== '') {
-            $response = self::addMissing(
-                $response,
-                self::CSP_HEADER,
-                str_replace('%nonce%', $cspNonce, self::CSP),
-            );
+            $policy = str_replace('%nonce%', $cspNonce, self::CSP);
+            if ($shellIpcSource !== '') {
+                $policy = str_replace("connect-src 'self';", "connect-src 'self' {$shellIpcSource};", $policy);
+            }
+            $response = self::addMissing($response, self::CSP_HEADER, $policy);
         }
 
         return $response;

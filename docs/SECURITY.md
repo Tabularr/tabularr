@@ -1655,7 +1655,8 @@ origin" below.
 | `img-src` | `'self' data: blob:` | Covers, icons, and generated previews. |
 | `media-src` | `'self' data: blob:` | The player, and the `data:` subtitle tracks below. |
 | `worker-src` | `'self' blob:` | The subtitle renderers' workers. |
-| `connect-src`, `font-src` | `'self'` | Every fetch and every face is this origin's. |
+| `connect-src` | `'self'`, and the desktop shell's own address for a page served to the shell | Every fetch is this origin's, and the desktop window's page may also call the window. |
+| `font-src` | `'self'` | Every face is this origin's. |
 | `object-src` | `'none'` | No plugin content. |
 | `base-uri`, `form-action` | `'self'` | An injected tag cannot rebase the page's links or post a form elsewhere. |
 | `frame-ancestors` | `'none'` | The CSP spelling of `X-Frame-Options: DENY`. |
@@ -1684,6 +1685,28 @@ htmx's indicator styles are turned off through the `htmx-config` meta in `layout
 owned in `base.css` instead. htmx otherwise appends a `<style>` element to the head at load,
 which the policy counts under `style-src-elem`. Turning the injection off leaves one fewer
 runtime `<style>` and a security property that does not rest on a vendor config key.
+
+`connect-src` names the desktop shell's own address on a page served to the desktop window, and
+on that page alone. The window is a Tauri webview, which sends each call its page makes to the
+window as a fetch to the window's own address, `http://ipc.localhost` on Windows and
+`ipc://localhost` on macOS and Linux. Under `connect-src 'self'` each such fetch is refused, and
+Tauri then falls back to posting a message, so the window works while its console logs every
+refusal. The window adds the word `TabularrDesktop` to its webview's user agent, and
+`DesktopShellIpc::connectSource()` adds `http://ipc.localhost` to a page whose request carries that
+word from a Windows window, or the scheme source `ipc:` from a macOS or Linux window, when
+`LoopbackRelay::isOnThisComputer()` finds the request comes from this computer. Every other page
+keeps `connect-src 'self'`:
+
+- A browser on this computer sends no such word, and in a plain browser `http://ipc.localhost`
+  is a web server on this computer like any other, so the strict policy keeps a page from
+  calling it.
+- A request that carries the word from another computer, or through a relay on this one, is not
+  the window's, because the window always reaches the Server on this computer's own loopback
+  address and port.
+- A browser that sends the word on purpose widens only its own page's policy, which it could
+  change anyway, and the address it gains is the window's, which a browser has none of.
+
+`KernelDesktopShellPolicyTest` runs each case through the real kernel.
 
 `media-src` takes `data:` for the subtitle tracks. The directive governs `track` as well as
 `video` and `audio`, and Shaka Player gives every text stream a disabled `track` whose src is

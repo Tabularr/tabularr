@@ -72,6 +72,8 @@ use App\Web\Routing\Router;
 use App\Web\Routing\RouteTable;
 use App\Web\Runtime\RequestTimingPolicy;
 use App\Web\Security\ApiCors;
+use App\Web\Security\ClientAddress;
+use App\Web\Security\DesktopShellIpc;
 use App\Web\Security\ForwardedProto;
 use App\Web\Security\LoopbackRelay;
 use App\Web\Security\ResponseHeaderPolicy;
@@ -233,10 +235,16 @@ class WebKernel
         $requestLog = $this->resolve($container, RequestLogContext::class);
         $requestLog->open($request->requestId());
         try {
+            $trustedProxies = IpRange::parseList($config->getSecurityTrustedProxies());
+
             return (new ResponseHeaderPolicy())->apply(
                 ApiCors::apply($request, $this->dispatchGuarded($container, $config, $request, $cspNonce), $config->getSecurityApiAllowedOrigins()),
-                ForwardedProto::isHttps($server, IpRange::parseList($config->getSecurityTrustedProxies())),
+                ForwardedProto::isHttps($server, $trustedProxies),
                 $cspNonce,
+                DesktopShellIpc::connectSource(
+                    (string) $request->getHeader('User-Agent', ''),
+                    $this->resolve($container, LoopbackRelay::class)->isOnThisComputer($request, ClientAddress::fromGlobals($server, $trustedProxies)),
+                ),
             );
         } finally {
             $this->logInputNulByteRefusals($container);

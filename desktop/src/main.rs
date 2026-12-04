@@ -74,6 +74,7 @@ mod text;
 mod timeline;
 mod title_bar;
 mod tray;
+mod user_agent;
 #[cfg(windows)]
 mod window_scale;
 
@@ -1863,6 +1864,14 @@ fn build_window(
     #[cfg(windows)]
     let builder = builder.disable_drag_drop_handler();
 
+    // The webview's user agent carries the word the Server reads to let the page call the shell.
+    // On macOS it goes in through the configuration WebKit is made with. See user_agent.rs.
+    #[cfg(target_os = "macos")]
+    let builder = match user_agent::configuration() {
+        Some(configuration) => builder.with_webview_configuration(configuration),
+        None => builder,
+    };
+
     // A Linux window takes its page's title, so two windows on two pages read apart in the task
     // manager. KWin otherwise numbers every window after the first, "Tabularr <2>". A Mac window
     // takes it too, because the Window menu lists windows by title. The Windows windows keep the
@@ -1987,6 +1996,9 @@ fn build_window(
             }
         })
         .build()?;
+
+    // Before the window leaves its splash for the Server. See user_agent.rs.
+    user_agent::install(&window);
 
     // Tauri's default macOS title bar style lays the title bar over the webview, and WebKit
     // then sometimes insets the page below it and sometimes not. Inset, every drop landed 32
