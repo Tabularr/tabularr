@@ -225,13 +225,13 @@ if ($view !== 'tree' && $totalMatches !== null) {
             <span class="task-result-context-label">Results</span>
             <strong><?= ViewEscape::escape($taskResultLabel); ?></strong>
             <?php if ($taskResultRan !== null && $dateFormatter !== null): ?>
-                <span class="task-result-context-when" title="<?= ViewEscape::escape($dateFormatter->absolute($taskResultRunAt) . '. Current values may have changed since this run.'); ?>"><?= ViewEscape::escape($taskResultRan['date'] . ', ' . $taskResultRan['time']); ?></span>
+                <span class="task-result-context-when" data-tooltip="<?= ViewEscape::escape($dateFormatter->absolute($taskResultRunAt) . '. Current values may have changed since this run.') ?>"><?= ViewEscape::escape($taskResultRan['date'] . ', ' . $taskResultRan['time']); ?></span>
             <?php endif; ?>
             <?php foreach ($taskResultOutcomes as $taskResultOutcome): ?>
                 <?= Badge::html(
                     $taskResultOutcome['text'],
                     $taskResultOutcome['tone'],
-                    attributes: $taskResultOutcome['hint'] !== '' ? ['title' => $taskResultOutcome['hint']] : [],
+                    attributes: $taskResultOutcome['hint'] !== '' ? ['data-tooltip' => $taskResultOutcome['hint']] : [],
                 ) ?>
             <?php endforeach; ?>
             <?php if ($taskResultNewerJobId !== null): ?>
@@ -247,7 +247,7 @@ if ($view !== 'tree' && $totalMatches !== null) {
                     hx-swap="innerHTML">Open Task Monitor</button>
             <?php if ($taskResultCanRetry): ?>
                 <button class="btn btn--sm btn--ghost" type="button"
-                        <?= $taskResultRetryRefused ? 'disabled title="Library Access is read only"' : '' ?>
+                        <?= $taskResultRetryRefused ? 'disabled data-tooltip="Library Access is read only"' : '' ?>
                         hx-post="/ui/tasks/<?= $taskResultJobId ?>/retry"
                         hx-swap="none" hx-disabled-elt="this"
                         data-hx-after-request="dashboard.retried">Run Again</button>
@@ -348,7 +348,7 @@ if ($view !== 'tree' && $totalMatches !== null) {
         <tr>
             <th class="col-select media-table-header-cell" data-col-type="select">
                 <span class="col-select-head">
-                    <input type="checkbox" id="select-all-cb" class="row-select-cb-master" title="Select all visible rows"
+                    <input type="checkbox" id="select-all-cb" class="row-select-cb-master" data-tooltip="Select all visible rows"
                            aria-label="Select all">
                     <button type="button" class="col-select-options-btn" id="table-options-btn"
                             aria-label="Table Options" data-tooltip="Table Options"
@@ -417,7 +417,7 @@ if ($view !== 'tree' && $totalMatches !== null) {
 
                     <?php // The column's full name sits on the label rather than the cell, because the
                           // resize handle inside the cell carries its own tooltip.?>
-                    <span class="media-table-header-label"<?= $headerTooltip !== '' ? ' title="' . ViewEscape::escape($headerTooltip) . '"' : ''; ?>><?= ViewEscape::escape($label); ?></span>
+                    <span class="media-table-header-label"<?= $headerTooltip !== '' ? ' data-tooltip="' . ViewEscape::escape($headerTooltip) . '"' : ''; ?>><?= ViewEscape::escape($label); ?></span>
                     <?php if ($isSortable): ?>
                         <span class="media-table-sort-indicator" aria-hidden="true"></span>
                     <?php endif; ?>

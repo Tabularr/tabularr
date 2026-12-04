@@ -72,7 +72,7 @@ $wrongView = in_array($group, EpisodeOrderGroup::waiting(), true) ? ReviewMatche
                     <div class="pm-row-id">
                         <p class="pm-label<?= $group->offersWays() ? ' pm-label--needs' : '' ?>"><?= ViewEscape::escape($row->label()) ?></p>
                         <h2 class="pm-row-title"><?= ViewEscape::escape(TitleYear::name($row->title, $row->year)) ?></h2>
-                        <p class="pm-row-folder"><span title="The title's folder"><?= ViewEscape::escape($row->folder) ?></span></p>
+                        <p class="pm-row-folder"><span data-tooltip="The title's folder"><?= ViewEscape::escape($row->folder) ?></span></p>
                         <p class="pm-row-facts">
                             <?php foreach ($row->facts() as $fact): ?>
                                 <span><?= ViewEscape::escape($fact) ?></span>
@@ -123,14 +123,14 @@ $wrongView = in_array($group, EpisodeOrderGroup::waiting(), true) ? ReviewMatche
                                             <?php $primary = $way->state === EpisodeOrderWayState::Best && $action === $way->actions[count($way->actions) - 1] ? ' btn--primary' : ''; ?>
                                             <?php if ($action === EpisodeOrderWayAction::UseOrder && $best !== null): ?>
                                                 <button type="button" class="btn btn--sm<?= $primary ?>" data-row-action="use-order" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/use" hx-vals="<?= ViewEscape::escape($useVals) ?>"
-                                                        hx-target="closest [data-match-target]" hx-swap="outerHTML" title="<?= ViewEscape::escape('Number ' . $best->provider . '\'s episodes by ' . $best->label) ?>"><?= ViewEscape::escape('Use ' . $best->name() . ' in Tabularr') ?></button>
+                                                        hx-target="closest [data-match-target]" hx-swap="outerHTML" data-tooltip="<?= ViewEscape::escape('Number ' . $best->provider . '\'s episodes by ' . $best->label) ?>"><?= ViewEscape::escape('Use ' . $best->name() . ' in Tabularr') ?></button>
                                             <?php elseif ($action === EpisodeOrderWayAction::SetInPlex): ?>
                                                 <button type="button" class="btn btn--sm<?= $primary ?>" data-row-action="set-in-plex" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $row->titleId ?>" data-set-order-wish="best">Set in Plex…</button>
                                             <?php elseif ($action === EpisodeOrderWayAction::WritePlexmatch): ?>
                                                 <button type="button" class="btn btn--sm<?= $primary ?>" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-ways/<?= ViewEscape::escape($action->value) ?>"
                                                         hx-target="next .pm-way__status" hx-swap="innerHTML">Write .plexmatch Files</button>
                                             <?php elseif ($action === EpisodeOrderWayAction::EpisodeGroups): ?>
-                                                <a class="btn btn--sm<?= $primary ?>" href="<?= ViewEscape::escape($row->episodeGroupsUrl()) ?>" target="_blank" rel="noreferrer noopener" title="Opens the Episode Groups section of the series' edit page on TMDB, which asks you to sign in first"><?= Icon::OpenOnSite->html() ?> TMDB's Episode Groups</a>
+                                                <a class="btn btn--sm<?= $primary ?>" href="<?= ViewEscape::escape($row->episodeGroupsUrl()) ?>" target="_blank" rel="noreferrer noopener" data-tooltip="Opens the Episode Groups section of the series' edit page on TMDB, which asks you to sign in first"><?= Icon::OpenOnSite->html() ?> TMDB's Episode Groups</a>
                                             <?php elseif ($action === EpisodeOrderWayAction::Rename): ?>
                                                 <button type="button" class="btn btn--sm<?= $primary ?>" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-ways/<?= ViewEscape::escape($action->value) ?>"
                                                         hx-target="next .pm-way__status" hx-swap="innerHTML"
@@ -157,7 +157,7 @@ $wrongView = in_array($group, EpisodeOrderGroup::waiting(), true) ? ReviewMatche
                                 <?php if ($server->wrong() === 0): ?>
                                     <span class="pm-shows__right"><?= Icon::StatusCompleted->html('pm-shows__check') ?> <?= ViewEscape::escape($server->sentence()) ?></span>
                                 <?php else: ?>
-                                    <a class="pm-shows__wrong" href="<?= ViewEscape::escape((new ReviewMatchesQuery($wrongView, titleId: $row->titleId))->url()) ?>" title="<?= $wrongView === ReviewMatchesQuery::WRONG_WAITING ? 'List these files under Waiting for Episode Matching' : 'List these files under Wrong Episodes' ?>"><?= Icon::StatusWarning->html() ?> <?= ViewEscape::escape($server->sentence()) ?></a>
+                                    <a class="pm-shows__wrong" href="<?= ViewEscape::escape((new ReviewMatchesQuery($wrongView, titleId: $row->titleId))->url()) ?>" data-tooltip="<?= $wrongView === ReviewMatchesQuery::WRONG_WAITING ? 'List these files under Waiting for Episode Matching' : 'List these files under Wrong Episodes' ?>"><?= Icon::StatusWarning->html() ?> <?= ViewEscape::escape($server->sentence()) ?></a>
                                 <?php endif; ?>
                             </li>
                         <?php endforeach; ?>

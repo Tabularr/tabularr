@@ -14,6 +14,7 @@ use App\Web\Presenters\MediaInfoCompare\CompareSource;
 use App\Web\Presenters\MediaInfoCompare\MediaInfoCompare;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -87,7 +88,7 @@ $beforeKept = ($compare['before']['is_live'] ?? true) === false && ($compare['be
                 <?= ModalChrome::titleIcon(Icon::CompareVersions) ?>
                 <?= ModalChrome::title('Compare', id: 'compare-modal-title') ?>
                 <?php if ($subtitle !== ''): ?>
-                    <p class="modal-header__subtitle" title="<?= ViewEscape::escape($subtitle) ?>"><?= ViewEscape::escape($subtitle) ?></p>
+                    <p class="modal-header__subtitle"<?= ValueTitle::attribute($subtitle) ?>><?= ViewEscape::escape($subtitle) ?></p>
                 <?php endif; ?>
             </div>
             <div class="modal-header__actions">
@@ -109,7 +110,7 @@ $beforeKept = ($compare['before']['is_live'] ?? true) === false && ($compare['be
                 <?php foreach ($heads as $head): ?>
                     <?php $side = $head['side']; $part = $head['part']; ?>
                     <span class="compare-files__side"<?= $part === null ? '' : ' data-compare-part="' . (int) $part . '"' . ($part === $open ? '' : ' hidden') ?>><?= ViewEscape::escape($side['label']) ?><?php if ($side['version'] !== ''): ?> <?= Badge::html($side['version'], small: true) ?><?php endif; ?></span>
-                    <span class="compare-files__name" title="<?= ViewEscape::escape($side['name']) ?>"<?= $part === null ? '' : ' data-compare-part="' . (int) $part . '"' . ($part === $open ? '' : ' hidden') ?>><?= ViewEscape::escape($side['name']) ?></span>
+                    <span class="compare-files__name"<?= ValueTitle::attribute($side['name']) ?><?= $part === null ? '' : ' data-compare-part="' . (int) $part . '"' . ($part === $open ? '' : ' hidden') ?>><?= ViewEscape::escape($side['name']) ?></span>
                     <span class="compare-files__meta"<?= $part === null ? '' : ' data-compare-part="' . (int) $part . '"' . ($part === $open ? '' : ' hidden') ?>><?php foreach ($side['meta'] as $metaPart): ?><span><?= ViewEscape::escape($metaPart) ?></span><?php endforeach; ?></span>
                 <?php endforeach; ?>
             </div>

@@ -56,7 +56,7 @@ $libraryListDirHint = SettingsDefaultHint::of('library_list_dir', $libraryListDi
                             </div>
                             <button type="button" class="btn btn--icon control-join__end settings-directory-picker"
                                     data-directory-picker hidden
-                                    aria-label="Choose Library List Folder" title="Choose directory">
+                                    aria-label="Choose Library List Folder" data-tooltip="Choose directory">
                                 <i class="<?= Icon::BrowseFolder->classes() ?>" aria-hidden="true"></i>
                             </button>
                         </div>

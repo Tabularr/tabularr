@@ -40,7 +40,7 @@ $logos = static function (string ...$ids) use ($apps): string {
     foreach ($ids as $id) {
         $app = $apps[$id] ?? null;
         if ($app !== null) {
-            $html .= '<span title="' . ViewEscape::escape($app['name']) . '">' . Logo::html($app['logo'], $app['name'], 'setup-lib__logo') . '</span>';
+            $html .= '<span data-tooltip="' . ViewEscape::escape($app['name']) . '">' . Logo::html($app['logo'], $app['name'], 'setup-lib__logo') . '</span>';
         }
     }
 
@@ -75,7 +75,7 @@ $mappingBox = static function (SuggestedPath $path, string $key, bool $checked) 
         . ' hx-vals="' . ViewEscape::jsonAttribute(['new' => '1']) . '" hx-target="next .setup-path__check" hx-swap="innerHTML"'
         . ($checked ? '' : ' disabled') . ' data-setup-map>'
         . '<button type="button" class="btn btn--icon control-join__end" data-directory-picker hidden data-directory-scope="library-path"'
-        . ' aria-label="Choose Folder" title="Choose folder">' . Icon::BrowseFolder->html() . '</button>'
+        . ' aria-label="Choose Folder" data-tooltip="Choose folder">' . Icon::BrowseFolder->html() . '</button>'
         . '</span>'
         . '<span class="setup-path__check"></span>'
         . '</span></li>';

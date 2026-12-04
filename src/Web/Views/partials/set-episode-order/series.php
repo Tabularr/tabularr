@@ -40,7 +40,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
         <div class="so-read-line">
             <?php $compact = false; require __DIR__ . '/read.php'; ?>
             <?php if ($show !== null && $mode === SetEpisodeOrderController::SET): ?>
-                <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" title="Fetches the series' orders from The Movie Database again and asks Plex to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
+                <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-tooltip="Fetches the series' orders from The Movie Database again and asks Plex to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
             <?php endif; ?>
         </div>
     <?php endif; ?>

@@ -71,19 +71,19 @@ $multiple = count($tree->videos) > 1;
     <?= SearchField::close() ?>
     <?php foreach ($kindToggles as $kind => [$iconHtml, $label, $title]): ?>
         <span class="sm-kind<?= $kind === 'image_based' ? ' sm-kind--pictures' : '' ?>"><?php if ($kind === 'image_based'): ?><span class="sm-muted">including</span> <?php endif; ?><button type="button" class="chip chip--sm<?= $kindCounts[$kind] === 0 ? ' chip--muted' : '' ?>" aria-pressed="<?= $viewState[$kind] ? 'true' : 'false' ?>"
-                title="<?= ViewEscape::escape($title) ?>" data-kind="<?= ViewEscape::escape($kind) ?>" data-action="subtitles.toggle-kind"><?= $iconHtml ?> <span class="sm-kind-label"><?= ViewEscape::escape($label) ?></span> <b class="chip__count"><?= ViewEscape::escape(CountFormatter::format($kindCounts[$kind])) ?></b></button></span>
+                data-tooltip="<?= ViewEscape::escape($title) ?>" data-kind="<?= ViewEscape::escape($kind) ?>" data-action="subtitles.toggle-kind"><?= $iconHtml ?> <span class="sm-kind-label"><?= ViewEscape::escape($label) ?></span> <b class="chip__count"><?= ViewEscape::escape(CountFormatter::format($kindCounts[$kind])) ?></b></button></span>
     <?php endforeach; ?>
     <div class="sm-language" data-combo="<?= $languageCombo ?>" data-action-change="subtitles.language"></div>
     <?= HiddenLine::open(attributes: ['data-subtitle-hidden' => true]) ?>
-        <button type="button" class="btn btn--xs btn--ghost" title="Show every subtitle in this window and leave the saved filters as they are" data-action="subtitles.show-all">Show All</button>
+        <button type="button" class="btn btn--xs btn--ghost" data-tooltip="Show every subtitle in this window and leave the saved filters as they are" data-action="subtitles.show-all">Show All</button>
     <?= HiddenLine::close() ?>
     <span class="sm-spacer"></span>
     <?php if ($multiple): ?>
-        <button type="button" class="btn btn--xs btn--icon btn--ghost" title="Expand all" aria-label="Expand all" data-action="subtitles.expand-all"><?= Icon::ExpandAll->html() ?></button>
-        <button type="button" class="btn btn--xs btn--icon btn--ghost" title="Collapse all" aria-label="Collapse all" data-action="subtitles.collapse-all"><?= Icon::CollapseAll->html() ?></button>
+        <button type="button" class="btn btn--xs btn--icon btn--ghost" data-tooltip="Expand all" aria-label="Expand all" data-action="subtitles.expand-all"><?= Icon::ExpandAll->html() ?></button>
+        <button type="button" class="btn btn--xs btn--icon btn--ghost" data-tooltip="Collapse all" aria-label="Collapse all" data-action="subtitles.collapse-all"><?= Icon::CollapseAll->html() ?></button>
     <?php endif; ?>
     <span class="sm-columns">
-        <button type="button" class="btn btn--xs btn--ghost" aria-haspopup="menu" aria-expanded="false" aria-label="Columns" title="Columns" data-action="subtitles.open-columns"><?= Icon::BuilderColumns->html() ?> <span class="sm-columns-label">Columns</span></button>
+        <button type="button" class="btn btn--xs btn--ghost" aria-haspopup="menu" aria-expanded="false" aria-label="Columns" data-tooltip="Columns" data-action="subtitles.open-columns"><?= Icon::BuilderColumns->html() ?> <span class="sm-columns-label">Columns</span></button>
         <span class="menu menu--sm menu--end sm-menu" role="menu" aria-label="Columns" hidden>
             <?php foreach ($columnLabels as $column => $label):
                 $shown = in_array($column, $viewState['columns'], true);
@@ -101,7 +101,7 @@ $multiple = count($tree->videos) > 1;
     <?= Callout::open(CalloutTone::Warning, small: true, extra: 'sm-note', tag: 'p') ?>Only the first <?= ViewEscape::escape(CountFormatter::format($tree->limit)) ?> videos are listed. To see the rest, open <?= OptionName::html('Edit Subtitles') ?> on fewer files or on a folder that holds fewer.<?= Callout::close('p') ?>
 <?php endif; ?>
 <?php if ($tree->unlistedFolders !== []): ?>
-    <?= Callout::open(CalloutTone::Warning, small: true, attributes: ['title' => implode("\n", $tree->unlistedFolders)], extra: 'sm-note', tag: 'p') ?>
+    <?= Callout::open(CalloutTone::Warning, small: true, attributes: ['data-tooltip' => implode("\n", $tree->unlistedFolders)], extra: 'sm-note', tag: 'p') ?>
         <?= ViewEscape::escape(count($tree->unlistedFolders) === 1 ? 'One folder could not be listed, so its' : CountFormatter::format(count($tree->unlistedFolders)) . ' folders could not be listed, so their') ?> subtitle files come from the last scan and may be out of date.
     <?= Callout::close('p') ?>
 <?php endif; ?>

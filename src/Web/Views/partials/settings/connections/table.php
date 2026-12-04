@@ -54,6 +54,7 @@ use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 $connections = is_array($connections ?? null) ? $connections : [];
@@ -309,22 +310,22 @@ $missingActions = ViewEscape::jsonAttribute([
                                       <?php if ($isMediaServer): ?>
                                       data-conn-watches-folders="<?= ViewEscape::escape($folderWatch->value) ?>"
                                       <?php endif; ?>
-                                      title="Edit Connection"><?= ViewEscape::escape($name) ?></span>
+                                      data-tooltip="Edit Connection"><?= ViewEscape::escape($name) ?></span>
                                 <span class="connection-identity-type"><?= ViewEscape::escape(ConnectionTypeCatalog::label($type)) ?></span>
                             </span>
                         </span>
                     </td>
                     <td class="data-table__fill connections-list-address">
-                        <span class="connection-address data-table__line data-table__mono" title="<?= ViewEscape::escape($url) ?>"><?= ViewEscape::escape($url) ?></span>
+                        <span class="connection-address data-table__line data-table__mono"<?= ValueTitle::attribute($url) ?>><?= ViewEscape::escape($url) ?></span>
                         <?php if ($webUrl !== ''): ?>
-                            <span class="connection-address-web" title="Opened in a browser at <?= ViewEscape::escape($webUrl) ?>"><?= Icon::ConnectionWebUrl->html() ?> <?= ViewEscape::escape($webUrl) ?></span>
+                            <span class="connection-address-web" data-tooltip="Opened in a browser at <?= ViewEscape::escape($webUrl) ?>"><?= Icon::ConnectionWebUrl->html() ?> <?= ViewEscape::escape($webUrl) ?></span>
                         <?php endif; ?>
                     </td>
                     <td class="settings-col-wide data-table__muted connections-list-bound">
                         <?php if ($boundText !== ''): ?>
                             <?= ViewEscape::escape($boundText) ?>
                         <?php elseif ($followed !== []): ?>
-                            <span class="connections-list-follows" title="<?= ViewEscape::escape('Follows ' . ListWords::joined($followed)) ?>">
+                            <span class="connections-list-follows" data-tooltip="<?= ViewEscape::escape('Follows ' . ListWords::joined($followed)) ?>">
                                 <?php foreach ($followed as $followedName): ?>
                                 <span class="connections-list-follows__name"><?= ViewEscape::escape($followedName) ?></span>
                                 <?php endforeach; ?>
@@ -351,7 +352,7 @@ $missingActions = ViewEscape::jsonAttribute([
                         <?php if ($supportsScanRequests): ?>
                             <?php // A server that misses changes says so in a muted line under the
                             // choice, rather than in a row of its own under the connection.?>
-                            <span class="data-table__line" title="Scan requests"><?= ViewEscape::escape($scanRequests->label()) ?></span>
+                            <span class="data-table__line" data-tooltip="Scan requests"><?= ViewEscape::escape($scanRequests->label()) ?></span>
                             <?php if ($watchTip !== ''): ?>
                                 <span class="data-table__line data-table__muted" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($watchTip) ?>"><span class="connection-update-note"><?= ViewEscape::escape($folderWatch->note($scanRequests)) ?></span></span>
                             <?php endif; ?>
@@ -361,7 +362,7 @@ $missingActions = ViewEscape::jsonAttribute([
                     </td>
                     <td class="data-table__fit settings-col-wide data-table__center">
                         <?php if (is_int($metadataIndex)): ?>
-                            <a class="connection-rank" href="<?= ViewEscape::escape($priorityHref) ?>" title="<?= ViewEscape::escape(ConnectionTypeCatalog::label($type)) ?> is #<?= (int) $metadataIndex + 1 ?> in Metadata Priority on <?= ViewEscape::escape(SettingsPath::Metadata->value) ?>, where you change the order.">#<?= (int) $metadataIndex + 1 ?></a>
+                            <a class="connection-rank" href="<?= ViewEscape::escape($priorityHref) ?>" data-tooltip="<?= ViewEscape::escape(ConnectionTypeCatalog::label($type)) ?> is #<?= (int) $metadataIndex + 1 ?> in Metadata Priority on <?= ViewEscape::escape(SettingsPath::Metadata->value) ?>, where you change the order.">#<?= (int) $metadataIndex + 1 ?></a>
                         <?php else: ?>
                             <span class="data-table__none">—</span>
                         <?php endif; ?>
@@ -372,7 +373,7 @@ $missingActions = ViewEscape::jsonAttribute([
                         <?php elseif ($enabled && isset($outages[$id])): ?>
                             <?php // The monitor's confirmed state, which Settings → Status reports too. Badge::html()
                             // draws only the live dot, so the warning dot is placed by hand. The title is why.?>
-                            <span class="data-table__line" data-connection-unavailable<?= $outages[$id]->failure !== '' ? ' title="' . ViewEscape::escape($outages[$id]->failure) . '"' : '' ?>><?= Badge::open(BadgeTone::Warning) . StateDot::html(StateDotTone::Warning) ?>Unavailable<?= Badge::close() ?></span>
+                            <span class="data-table__line" data-connection-unavailable<?= $outages[$id]->failure !== '' ? ' data-tooltip="' . ViewEscape::escape($outages[$id]->failure) . '"' : '' ?>><?= Badge::open(BadgeTone::Warning) . StateDot::html(StateDotTone::Warning) ?>Unavailable<?= Badge::close() ?></span>
                             <?php if ($dateFormatter !== null): ?>
                                 <span class="data-table__line data-table__muted">Since <?= $dateFormatter->eventHtml($outages[$id]->since) ?></span>
                             <?php endif; ?>
@@ -388,9 +389,9 @@ $missingActions = ViewEscape::jsonAttribute([
                     </td>
                     <td class="data-table__actions">
                         <?php if ($clearing === null): ?>
-                        <button type="button" class="btn btn--sm btn--ghost btn--icon" data-connection-edit title="Edit Connection" aria-label="Edit Connection"><i class="<?= Icon::EditItem->classes() ?>" aria-hidden="true"></i></button>
+                        <button type="button" class="btn btn--sm btn--ghost btn--icon" data-connection-edit data-tooltip="Edit Connection" aria-label="Edit Connection"><i class="<?= Icon::EditItem->classes() ?>" aria-hidden="true"></i></button>
                         <div id="connection-actions-<?= (int) $index ?>" class="connection-actions-combo"
-                             title="More actions for this connection"
+                             data-tooltip="More actions for this connection"
                              data-connection-actions="<?= $actions ?>"></div>
                         <?php endif; ?>
                     </td>
@@ -427,7 +428,7 @@ $missingActions = ViewEscape::jsonAttribute([
                     <td class="data-table__fit"><?= Badge::html('Missing', BadgeTone::Warning) ?></td>
                     <td class="data-table__actions">
                         <div id="missing-connection-actions-<?= (int) $missing->connectionId ?>" class="connection-actions-combo"
-                             title="More actions for this connection"
+                             data-tooltip="More actions for this connection"
                              data-connection-actions="<?= $missingActions ?>"></div>
                     </td>
                 </tr>

@@ -42,7 +42,7 @@ $logFilesActionsHtml = $viewerAvailable
             <p class="data-table-caption">No log files found in <code data-visual-nondeterministic="text"><?= ViewEscape::escape($showHostPath($logDir)) ?></code>.</p>
         <?php else: ?>
             <div id="logs-file-toolbar" class="list-toolbar list-toolbar--inset">
-                <div id="logs-file-scope" title="Files"
+                <div id="logs-file-scope" data-tooltip="Files"
                      data-combo="<?= ViewEscape::jsonAttribute(['name' => 'state', 'options' => $fileScopeOptions, 'value' => $fileScope, 'className' => 'combobox--sm']) ?>"
                      hx-get="/partials/logs/files" hx-target="#logs-file-inventory" hx-swap="innerHTML"
                      hx-include="#logs-file-toolbar, #logs-page-size" hx-trigger="change"></div>

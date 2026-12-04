@@ -34,6 +34,7 @@ use App\Web\Presenters\SearchField;
 use App\Web\Presenters\SiteIdLink;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ToggleSwitch;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\TopbarPagesNotifier;
 
@@ -285,8 +286,8 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                     </span>
                     <div class="pm-row-id">
                         <h2 class="pm-row-title"><?= ViewEscape::escape(TitleYear::name($pair->title, $pair->year)) ?></h2>
-                        <p class="pm-row-folder"><?= ViewEscape::escape($pairRow->kindLabel()) ?> · <span title="The folder whose files went missing"><?= ViewEscape::escape($pair->titlePath) ?></span></p>
-                        <p class="pm-row-folder">Now at <span title="The folder that holds the files now"><?= ViewEscape::escape($pair->newTitlePath) ?></span></p>
+                        <p class="pm-row-folder"><?= ViewEscape::escape($pairRow->kindLabel()) ?> · <span data-tooltip="The folder whose files went missing"><?= ViewEscape::escape($pair->titlePath) ?></span></p>
+                        <p class="pm-row-folder">Now at <span data-tooltip="The folder that holds the files now"><?= ViewEscape::escape($pair->newTitlePath) ?></span></p>
                         <p class="pm-row-facts">
                             <?php foreach ($pairRow->facts() as $fact): ?>
                                 <span><?= ViewEscape::escape($fact) ?></span>
@@ -372,7 +373,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                             <p class="pm-row-status"><?= Badge::html($row->stateLabel(), $row->state === 'review' ? BadgeTone::Info : BadgeTone::Muted, small: true) ?></p>
                         <?php endif; ?>
                         <h2 class="pm-row-title"><?= ViewEscape::escape(TitleYear::name($row->title, $row->year)) ?></h2>
-                        <p class="pm-row-folder"><?= ViewEscape::escape($row->kindLabel()) ?> · <?= ViewEscape::escape($row->label) ?> · <span title="The title's folder"><?= ViewEscape::escape($row->folder) ?></span></p>
+                        <p class="pm-row-folder"><?= ViewEscape::escape($row->kindLabel()) ?> · <?= ViewEscape::escape($row->label) ?> · <span data-tooltip="The title's folder"><?= ViewEscape::escape($row->folder) ?></span></p>
                         <?php if ($facts !== [] || $idLinks !== []): ?>
                             <p class="pm-row-facts">
                                 <?php foreach ($facts as $fact): ?>
@@ -387,7 +388,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                             <?= InlineStatus::markupHtml(ViewEscape::escape($row->goneText()), StatusTone::Warning, small: true, advice: $row->goneAdvice()) ?>
                         <?php endif; ?>
                         <?php if ($names !== []): ?>
-                            <p class="pm-row-names" title="<?= ViewEscape::escape(implode("\n", $names)) ?>">Also known as <?= ViewEscape::escape(implode(', ', array_map(static fn(string $name): string => count($names) > 1 || str_contains($name, ',') ? '“' . $name . '”' : $name, array_slice($names, 0, 4)))) ?><?= count($names) > 4 ? ViewEscape::escape(', and ' . CountFormatter::withNoun(count($names) - 4, 'other', 'others')) : '' ?></p>
+                            <p class="pm-row-names"<?= ValueTitle::attribute(implode("\n", $names)) ?>>Also known as <?= ViewEscape::escape(implode(', ', array_map(static fn(string $name): string => count($names) > 1 || str_contains($name, ',') ? '“' . $name . '”' : $name, array_slice($names, 0, 4)))) ?><?= count($names) > 4 ? ViewEscape::escape(', and ' . CountFormatter::withNoun(count($names) - 4, 'other', 'others')) : '' ?></p>
                         <?php endif; ?>
                     </div>
                     <div class="pm-row-actions">

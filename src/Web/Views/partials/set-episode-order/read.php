@@ -33,12 +33,12 @@ $label = 'Read ' . $preview->name . ' Again from Plex';
 ?>
 <?php if ($compact): ?>
     <span class="so-read" data-set-order-read-at="<?= (int) $readAt ?>">
-        <?php if ($stale): ?><?= Badge::html('Out of Date', BadgeTone::Warning, small: true, attributes: ['title' => $staleNote]) ?><?php endif; ?>
-        <button type="button" class="btn btn--ghost btn--sm btn--icon" data-action="set-episode-order.read-one" aria-label="<?= ViewEscape::escape($label) ?>" title="<?= ViewEscape::escape($label . '. ' . ($stale ? $staleNote : ($now - $readAt < 60 ? 'Tabularr read this series from Plex less than a minute ago.' : 'Tabularr read this series from Plex ' . $dateFormatter->event($readAt) . '.'))) ?>"><?= Icon::Rescan->html() ?></button>
+        <?php if ($stale): ?><?= Badge::html('Out of Date', BadgeTone::Warning, small: true, attributes: ['data-tooltip' => $staleNote]) ?><?php endif; ?>
+        <button type="button" class="btn btn--ghost btn--sm btn--icon" data-action="set-episode-order.read-one" aria-label="<?= ViewEscape::escape($label) ?>" data-tooltip="<?= ViewEscape::escape($label . '. ' . ($stale ? $staleNote : ($now - $readAt < 60 ? 'Tabularr read this series from Plex less than a minute ago.' : 'Tabularr read this series from Plex ' . $dateFormatter->event($readAt) . '.'))) ?>"><?= Icon::Rescan->html() ?></button>
     </span>
 <?php else: ?>
     <span class="so-read" data-set-order-read-at="<?= (int) $readAt ?>">
-        <?php if ($stale): ?><?= Badge::html('Out of Date', BadgeTone::Warning, small: true, attributes: ['title' => $staleNote]) ?><?php endif; ?>
+        <?php if ($stale): ?><?= Badge::html('Out of Date', BadgeTone::Warning, small: true, attributes: ['data-tooltip' => $staleNote]) ?><?php endif; ?>
         <span class="data-table__muted"><?= ViewEscape::escape($when) ?></span>
         <button type="button" class="btn btn--sm" data-action="set-episode-order.read-one"><?= Icon::Rescan->html() ?> Read Again from Plex</button>
     </span>

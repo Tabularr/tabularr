@@ -116,7 +116,7 @@ require __DIR__ . '/../../_path-display.php';
  */
 $pathMark = static function (bool $readOnly, string $path) use ($unwritablePaths, $appReadOnly): string {
     if ($readOnly) {
-        return ' <span class="library-path-mark" title="Read only. Tabularr creates, changes, moves, and deletes no file under this path.">'
+        return ' <span class="library-path-mark" data-tooltip="Read only. Tabularr creates, changes, moves, and deletes no file under this path.">'
             . Icon::LibraryReadOnly->html() . '<span class="sr-only">Read only</span></span>';
     }
     $detail = $unwritablePaths[PathNormalizer::normalize($path)] ?? null;
@@ -128,7 +128,7 @@ $pathMark = static function (bool $readOnly, string $path) use ($unwritablePaths
         ? 'Tabularr can add files here but not delete them. Tasks that replace, move, or delete files under this path will not run.'
         : 'Tabularr could not write here' . ($detail === '' ? '' : ': ' . $detail) . '. Tasks that change files under this path will not run.';
 
-    return ' <span class="library-path-mark library-path-mark--warning" title="' . ViewEscape::escape($title) . '">'
+    return ' <span class="library-path-mark library-path-mark--warning" data-tooltip="' . ViewEscape::escape($title) . '">'
         . Icon::StatusWarning->html() . '<span class="sr-only">' . ($undeletable ? 'Cannot delete' : 'Cannot write') . '</span></span>';
 };
 
@@ -175,7 +175,7 @@ $mediaTile = static function (string $type, string $sizeClass) use ($mediaMeta):
     $meta = $mediaMeta[$type];
     $classes = 'icon-tile' . ($sizeClass !== '' ? ' ' . $sizeClass : '') . (in_array($type, ['unknown', 'none'], true) ? ' icon-tile--neutral' : '');
 
-    return '<span class="' . ViewEscape::escape($classes) . '" data-media-type="' . ViewEscape::escape($type) . '" title="' . ViewEscape::escape($meta['label']) . '" aria-hidden="true"><i class="' . ViewEscape::escape($meta['icon']) . '"></i></span>';
+    return '<span class="' . ViewEscape::escape($classes) . '" data-media-type="' . ViewEscape::escape($type) . '" data-tooltip="' . ViewEscape::escape($meta['label']) . '" aria-hidden="true"><i class="' . ViewEscape::escape($meta['icon']) . '"></i></span>';
 };
 /** The logo of a metadata service as a small brand mark. */
 $serviceMark = static fn(string $service): string => ServiceMark::html($service, 'sm');
@@ -504,7 +504,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                 <div class="settings-detail-title">
                     <h2>All Libraries</h2>
                     <?php $unmeasuredNote = $totals->unmeasuredNote(); ?>
-                    <p class="settings-detail-caption"<?= $unmeasuredNote === '' ? '' : ' title="' . ViewEscape::escape($unmeasuredNote) . '"' ?>
+                    <p class="settings-detail-caption"<?= $unmeasuredNote === '' ? '' : ' data-tooltip="' . ViewEscape::escape($unmeasuredNote) . '"' ?>
                        data-visual-nondeterministic="text"><?= ViewEscape::escape(implode(' · ', [
                            $fmtCount(count($libraries), 'library', 'libraries'),
                            $fmtCount($allPathCount, 'path', 'paths'),
@@ -518,7 +518,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                               hx-target="this" hx-swap="innerHTML">
                             <?php $scanActive = false; $scanCount = 0; $scanQueuedCount = 0; $scanPresetState = []; $scanSmall = true; include __DIR__ . '/../../scan-button.php'; ?>
                         </span>
-                        <div class="toolbar-scan-menu" id="scan-libraries-menu" data-change-location title="More actions for all libraries"></div>
+                        <div class="toolbar-scan-menu" id="scan-libraries-menu" data-change-location data-tooltip="More actions for all libraries"></div>
                     </div>
                 </div>
             </header>
@@ -583,7 +583,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                                   data-lib-id="<?= ViewEscape::escape($configKey) ?>"
                                   data-lib-name="<?= ViewEscape::escape($libraryName) ?>"
                                   data-lib-desc="<?= ViewEscape::escape($description) ?>"
-                                  title="Edit library"><?= $libraryName !== '' ? ViewEscape::escape($libraryName) : '<em>Untitled library</em>' ?></span>
+                                  data-tooltip="Edit library"><?= $libraryName !== '' ? ViewEscape::escape($libraryName) : '<em>Untitled library</em>' ?></span>
                         </h2>
                         <p class="settings-detail-caption"
                            data-visual-nondeterministic="text"><?= ViewEscape::escape(implode(' · ', $captionParts)) ?><?= $description !== '' ? ' · ' . ViewEscape::escape($description) : '' ?></p>
@@ -610,7 +610,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                                 </span>
                                 <div id="lib-dropdown-<?= $dbId ?>" class="lib-scan-combo toolbar-scan-menu"
                                      data-lib-id="<?= $dbId ?>"
-                                     title="More actions for this library"
+                                     data-tooltip="More actions for this library"
                                      data-lib-combo="<?= ViewEscape::jsonAttribute([
                                              'icon' => 'fa-solid fa-chevron-down',
                                              'placeholder' => '',
@@ -698,7 +698,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                                        aria-label="Select every path of <?= ViewEscape::escape($libraryName !== '' ? $libraryName : 'Untitled library') ?>"<?= $paths === [] ? ' disabled' : '' ?>></span>
                                 <button type="button" class="library-detail-open"
                                         data-library-select="<?= ViewEscape::escape($configKey) ?>"
-                                        title="Show this library's detail">
+                                        data-tooltip="Show this library's detail">
                                     <?= $mediaTile($libraryMediaType($paths), 'icon-tile--xs') ?>
                                     <span><?= $libraryName !== '' ? ViewEscape::escape($libraryName) : '<em>Untitled library</em>' ?></span>
                                 </button>
@@ -798,25 +798,25 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                             ?>
                             <td class="data-table__select library-col-select" hidden><input type="checkbox" data-path-select aria-label="Select <?= $shownPath ?>"></td>
                             <td class="data-table__fill data-table__wrap data-table__mono library-path-cell library-col-path"
-                                title="<?= $shownPath ?>" data-visual-nondeterministic="text">
+                                data-tooltip="<?= $shownPath ?>" data-visual-nondeterministic="text">
                                 <span class="library-path-text"><?= $pathHtml ?><?= $pathMark($pathReadOnly, $pathRaw) ?></span></td>
                             <td class="data-table__fit settings-col-standard data-table__icon library-col-type">
                                 <span class="library-path-type"><?= $mediaTile($mediaKey, 'icon-tile--xs') ?><span
                                             class="sr-only"><?= ViewEscape::escape($media['label']) ?></span></span>
                             </td>
                             <td class="data-table__num settings-col-standard settings-col-depth library-col-depth"
-                                title="Title folders are <?= ViewEscape::escape(CountFormatter::withNoun($titleDepth, 'level', 'levels')) ?> below this path"><?= $titleDepth ?></td>
+                                data-tooltip="Title folders are <?= ViewEscape::escape(CountFormatter::withNoun($titleDepth, 'level', 'levels')) ?> below this path"><?= $titleDepth ?></td>
                             <?php if ($anyWatched): ?>
                                 <td class="data-table__fit library-col-watch"><span class="library-path-watch">
                                     <?php if ($watchLimited): ?>
                                         <?= Badge::html('Limit reached', BadgeTone::Danger, attributes: [
-                                            'title' => 'Monitoring this path would pass the inotify watch limit, so its changes wait for the next scan. ' . SettingsPath::Status->value . ' shows how to raise the limit.',
+                                            'data-tooltip' => 'Monitoring this path would pass the inotify watch limit, so its changes wait for the next scan. ' . SettingsPath::Status->value . ' shows how to raise the limit.',
                                         ]) ?>
                                     <?php elseif ($inotify): ?>
                                         <?= Badge::html($inotifyHostOk ? 'Live' : 'Inactive', $inotifyHostOk ? BadgeTone::Accent : BadgeTone::Muted, dot: $inotifyHostOk,
-                                            attributes: ['title' => $monitoringTitle]) ?>
+                                            attributes: ['data-tooltip' => $monitoringTitle]) ?>
                                     <?php else: ?>
-                                        <?= Badge::html('Off', BadgeTone::Muted, attributes: ['title' => 'Monitoring is off for this path, so its changes wait for the next scan.']) ?>
+                                        <?= Badge::html('Off', BadgeTone::Muted, attributes: ['data-tooltip' => 'Monitoring is off for this path, so its changes wait for the next scan.']) ?>
                                     <?php endif; ?>
                                 </span></td>
                             <?php endif; ?>
@@ -825,7 +825,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                                     <span class="library-path-servers">
                                         <?php foreach ($mediaServerKeys as $mediaServerKey):
                                             $serverName = Cast::toString($connectionNames[$mediaServerKey] ?? $mediaServerKey); ?>
-                                            <span class="library-path-server" title="<?= ViewEscape::escape($serverName) ?>"><?= $serviceMark(Cast::toString($connectionTypes[$mediaServerKey] ?? '')) ?><span
+                                            <span class="library-path-server" data-tooltip="<?= ViewEscape::escape($serverName) ?>"><?= $serviceMark(Cast::toString($connectionTypes[$mediaServerKey] ?? '')) ?><span
                                                         class="sr-only"><?= ViewEscape::escape($serverName) ?></span></span>
                                         <?php endforeach; ?>
                                     </span>
@@ -837,7 +837,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                                 <?php if ($connRaw !== ''): ?>
                                     <span class="library-path-manager" data-conn-type="<?= ViewEscape::escape($connType) ?>"
                                           style="--library-path-manager-accent: var(--<?= ViewEscape::escape($connType) ?>, var(--accent-icon))"
-                                          title="Managed by <?= ViewEscape::escape($connName) ?> (<?= $connId ?>)"><i
+                                          data-tooltip="Managed by <?= ViewEscape::escape($connName) ?> (<?= $connId ?>)"><i
                                                 class="<?= Icon::Connection->classes() ?>"
                                                 aria-hidden="true"></i> <span class="library-path-manager-name"><?= ViewEscape::escape($connName) ?></span></span>
                                 <?php else: ?>
@@ -848,7 +848,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                                 <div id="<?= ViewEscape::escape($pathComboId) ?>" class="path-actions-combo"
                                      data-path-id="<?= ViewEscape::escape($path['id'] ?? '') ?>"
                                      data-path-lib-id="<?= $dbId ?>"
-                                     title="Actions for this path"
+                                     data-tooltip="Actions for this path"
                                      data-path-combo="<?= ViewEscape::jsonAttribute([
                                              'icon' => Icon::MoreActions->classes(),
                                              'placeholder' => '',

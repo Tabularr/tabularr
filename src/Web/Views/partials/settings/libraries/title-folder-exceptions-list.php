@@ -79,12 +79,12 @@ foreach ($depthLabels as $depth => $label) {
                 <td class="data-table__wrap">
                     <span class="path-title-exceptions-name"><?= ViewEscape::escape($row->folder) ?></span>
                     <?php if ($row->onDisk === false): ?>
-                        <?= Badge::html('Not found', BadgeTone::Warning, small: true, attributes: ['title' => 'This folder is not on disk. Its exception is kept, because a share can be down.']) ?>
+                        <?= Badge::html('Not found', BadgeTone::Warning, small: true, attributes: ['data-tooltip' => 'This folder is not on disk. Its exception is kept, because a share can be down.']) ?>
                     <?php endif; ?>
                     <?php if ($suggested !== null && isset($depthLabels[$suggested])): ?>
                         <?= Badge::html('Suggested: ' . strtolower($depthLabels[$suggested]), BadgeTone::Info, small: true, attributes: [
                             'data-path-title-exceptions-suggestion' => true,
-                            'title' => ($row->suggestionReason ?? 'Where this folder\'s indexed files sit suggests this option.') . ' Nothing changes until you choose it.',
+                            'data-tooltip' => ($row->suggestionReason ?? 'Where this folder\'s indexed files sit suggests this option.') . ' Nothing changes until you choose it.',
                         ] + ($suggested === $value ? ['hidden' => true] : [])) ?>
                     <?php endif; ?>
                     <code class="path-title-exceptions-layout" data-path-title-exceptions-layout<?= $changed ? '' : ' hidden' ?>></code>

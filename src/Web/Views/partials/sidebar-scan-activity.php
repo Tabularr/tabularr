@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Web\Config\Icon;
 use App\Web\Presenters\Progress;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -58,7 +59,7 @@ $show = count($cards) > 0;
                     <div class="sidebar-task-header">
                         <i class="fa-solid <?= ViewEscape::escape($scopeIcon) ?> sidebar-task-scope-dot" aria-hidden="true"></i>
                         <span class="sidebar-task-title"
-                              title="<?= ViewEscape::escape((string) ($card['title'] ?? 'Task')) ?>"><?= ViewEscape::escape((string) ($card['title'] ?? 'Task')) ?></span>
+                             <?= ValueTitle::attribute((string) ($card['title'] ?? 'Task')) ?>><?= ViewEscape::escape((string) ($card['title'] ?? 'Task')) ?></span>
                         <span class="sidebar-task-status"><?= ViewEscape::escape(strtoupper($status)) ?></span>
                     </div>
                     <?= Progress::html((float) $percent, small: true, extra: 'sidebar-task-bar') ?>

@@ -89,7 +89,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
 
     $named = $tooltip === '' ? $label : $tooltip;
 
-    return '<a class="' . ($fold ? 'btn btn--sm btn--fold' : 'btn btn--sm') . '" href="' . ViewEscape::escape($url) . '" target="_blank" rel="noreferrer noopener" title="' . ViewEscape::escape($named) . '" aria-label="' . ViewEscape::escape($named) . '">'
+    return '<a class="' . ($fold ? 'btn btn--sm btn--fold' : 'btn btn--sm') . '" href="' . ViewEscape::escape($url) . '" target="_blank" rel="noreferrer noopener" data-tooltip="' . ViewEscape::escape($named) . '" aria-label="' . ViewEscape::escape($named) . '">'
         . $glyph . '<span class="btn__fold-label">' . ViewEscape::escape($label) . '</span></a>';
 };
 
@@ -205,7 +205,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
                     </span>
                     <div class="pm-row-id">
                         <h2 class="pm-row-title"><?= ViewEscape::escape($titleRow->name()) ?></h2>
-                        <p class="pm-row-folder"><?= ViewEscape::escape($titleRow->kindLabel()) ?><?php if ($card !== null): ?> · <span title="The title's folder"><?= ViewEscape::escape($card->folder) ?></span><?php endif; ?></p>
+                        <p class="pm-row-folder"><?= ViewEscape::escape($titleRow->kindLabel()) ?><?php if ($card !== null): ?> · <span data-tooltip="The title's folder"><?= ViewEscape::escape($card->folder) ?></span><?php endif; ?></p>
                         <p class="pm-row-facts">
                             <?php foreach ($card?->facts() ?? [] as $fact): ?>
                                 <span><?= ViewEscape::escape($fact) ?></span>
@@ -291,7 +291,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
                         <?php foreach ([$tvdbLink, $tmdbLink] as $pairIndex => $link): ?>
                             <?php if ($pairIndex === 1): ?><td class="pm-links-gap"></td><?php endif; ?>
                             <?= $idCell($link['fromId'], $link['fromUrl'], $pairIndex === 0 ? CompareSide::Tmdb->hasLabel() : CompareSide::Tvdb->hasLabel()) ?>
-                            <td class="pm-links-arrow"<?= $link['to'] === '' ? '' : ' title="' . ViewEscape::escape($link['both'] ? 'Each record names the other' : 'Only this record names the other') . '"' ?>><?= $link['to'] === '' ? '' : ($link['both'] ? Icon::RecordLinkBothWays->html() : Icon::RecordLinkOneWay->html()) ?></td>
+                            <td class="pm-links-arrow"<?= $link['to'] === '' ? '' : ' data-tooltip="' . ViewEscape::escape($link['both'] ? 'Each record names the other' : 'Only this record names the other') . '"' ?>><?= $link['to'] === '' ? '' : ($link['both'] ? Icon::RecordLinkBothWays->html() : Icon::RecordLinkOneWay->html()) ?></td>
                             <?= $idCell($link['to'], '', none: 'Names none') ?>
                         <?php endforeach; ?>
                         <td class="data-table__actions"><?= $row->editUrl !== '' ? $siteButton('Edit on ' . $lacks, Icon::ProviderSiteEdit, $row->editUrl) : $siteButton('Open on ' . $lacks, Icon::OpenOnSite, $row->lacksUrl) ?></td>

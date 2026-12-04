@@ -105,7 +105,7 @@ $summaryTitle = sprintf('Tabularr memory across %s', CountFormatter::withNoun($s
 ?>
 <?php /* OOB: update the summary span visible in the collapsed widget header */ ?>
 <span class="mem-widget-summary" id="mem-summary" hx-swap-oob="true"
-      title="<?= ViewEscape::escape($summaryTitle) ?>"><?= ViewEscape::escape($byteFormatter->format($snapshot->totalBytes)) ?></span>
+      data-tooltip="<?= ViewEscape::escape($summaryTitle) ?>"><?= ViewEscape::escape($byteFormatter->format($snapshot->totalBytes)) ?></span>
 
 <?php // The ceiling puts a second line beside the total, and the modifier centers both lines on it.?>
 <div class="mem-total<?= $snapshot->ceilingBytes !== null ? ' mem-total--two-lines' : '' ?>">
@@ -138,7 +138,7 @@ $summaryTitle = sprintf('Tabularr memory across %s', CountFormatter::withNoun($s
     <tbody>
     <?php foreach ($snapshot->processes as $process): ?>
         <tr<?= $process->role === ProcessRole::Web ? ' class="mem-row-self"' : '' ?>
-                title="<?= ViewEscape::escape($process->role->description()) ?>">
+                data-tooltip="<?= ViewEscape::escape($process->role->description()) ?>">
             <td class="data-table__muted">
                 <?= ViewEscape::escape($process->role->label()) ?>
                 <?php if ($process->detail !== ''): ?>

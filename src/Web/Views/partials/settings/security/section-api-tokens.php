@@ -78,7 +78,7 @@ $renderTokenCard = static function (#[SensitiveParameter] ApiToken $token, bool 
                             <i class="<?= Icon::RevealHidden->classes() ?>" aria-hidden="true"></i>
                         </button>
                         <button type="button" class="btn btn--icon control-join__end js-token-copy"
-                                title="Copy to clipboard">
+                                data-tooltip="Copy to clipboard">
                             <i class="<?= Icon::CopyAction->classes() ?>" aria-hidden="true"></i>
                         </button>
                     </div>

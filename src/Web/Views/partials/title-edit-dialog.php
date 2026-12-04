@@ -13,6 +13,7 @@ use App\Web\Presenters\LibraryAccessLink;
 use App\Web\Presenters\ModalArt;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\ToggleSwitch;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -55,7 +56,7 @@ require __DIR__ . '/_path-display.php';
 /** @var callable(string): string $showHostPath */
 
 $caption = $connectionName === '' ? $titleName : $titleName . ' in ' . $connectionName;
-$refusedAttributes = $readOnlyReason === '' ? [] : ['disabled' => true, 'title' => $readOnlyReason];
+$refusedAttributes = $readOnlyReason === '' ? [] : ['disabled' => true, 'data-tooltip' => $readOnlyReason];
 // Move Title is an action of the whole dialog, so it stands in the footer after Cancel, and only
 // while the connection holds a path for the title and Tabularr knows its folder here.
 $movable = $titlePath !== '' && $form !== null && array_any($form->fields, static fn(MediaManagerTitleField $field): bool => $field->kind === MediaManagerTitleFieldKind::Path);
@@ -158,8 +159,8 @@ $fieldId = static fn(MediaManagerTitleField $field): string => 'title-edit-field
                                         // The path takes the read-only look of a field with a lock, because only
                                         // Move Title, in the footer, changes it. The field has no name, so it never posts.
                                         ?>
-                                        <div class="control-affix control-affix--readonly title-edit-path" title="Read only">
-                                            <input type="text" class="control control--mono" value="<?= ViewEscape::escape($showHostPath($appPath)) ?>" readonly aria-labelledby="<?= ViewEscape::escape($id) ?>-label" title="<?= ViewEscape::escape($showHostPath($appPath)) ?>">
+                                        <div class="control-affix control-affix--readonly title-edit-path" data-tooltip="Read only">
+                                            <input type="text" class="control control--mono" value="<?= ViewEscape::escape($showHostPath($appPath)) ?>" readonly aria-labelledby="<?= ViewEscape::escape($id) ?>-label"<?= ValueTitle::attribute($showHostPath($appPath)) ?>>
                                             <span class="control-affix__lock" aria-label="Read only"><?= Icon::Locked->html() ?></span>
                                         </div>
                                         <?php if ($field->detail !== null): ?>

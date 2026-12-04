@@ -35,6 +35,7 @@ use App\Web\Presenters\TaskDashboardRowPresenter;
 use App\Web\Presenters\TaskLogLink;
 use App\Web\Presenters\TaskMonitorSidePanel;
 use App\Web\Presenters\TaskResultPresenter;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -293,7 +294,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
 
                     <div class="td-run-results">
                         <div class="td-tally">
-                            <span class="td-tally-summary" title="<?= ViewEscape::escape($rowPresenter->resultSummary($job, $resultSnapshots, $resultPresenter)) ?>"><?php foreach ($rowPresenter->resultSummaryLines($job, $resultSnapshots, $resultPresenter) as $summaryLine): ?><span class="td-summary-line"><?= ViewEscape::escape($summaryLine) ?></span><?php endforeach; ?></span>
+                            <span class="td-tally-summary" data-tooltip="<?= ViewEscape::escape($rowPresenter->resultSummary($job, $resultSnapshots, $resultPresenter)) ?>"><?php foreach ($rowPresenter->resultSummaryLines($job, $resultSnapshots, $resultPresenter) as $summaryLine): ?><span class="td-summary-line"><?= ViewEscape::escape($summaryLine) ?></span><?php endforeach; ?></span>
                         </div>
                         <?php if ($bars !== []): ?>
                             <?= Progress::segments($bars, small: true) ?>
@@ -310,7 +311,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 <span class="td-detail-label">Path</span>
                                 <div class="td-path-stack">
                                     <?php foreach ($pathPreview as $p): ?>
-                                        <span class="td-path-line" title="<?= ViewEscape::escape($showPath($p)) ?>"><?= ViewEscape::escape($showPath($p)) ?></span>
+                                        <span class="td-path-line"<?= ValueTitle::attribute($showPath($p)) ?>><?= ViewEscape::escape($showPath($p)) ?></span>
                                     <?php endforeach; ?>
                                     <?php
                                     // Collapsed state of the disclosure, rendered by the same
@@ -344,7 +345,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                         <div class="td-detail-row">
                             <span class="td-detail-label">Log</span>
                             <span class="td-detail-value is-log"
-                                  title="<?= ViewEscape::escape($logText) ?>"><?= ViewEscape::escape($logText) ?></span>
+                                 <?= ValueTitle::attribute($logText) ?>><?= ViewEscape::escape($logText) ?></span>
                         </div>
                         <?php
                         /**
@@ -373,14 +374,14 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                         $monitorMode = $jobActions->monitorMode($job->id);
                         ?>
                         <button class="btn btn--sm" type="button" data-row-action="monitor"
-                                title="<?= ViewEscape::escape($monitorMode->buttonTitle()) ?>"
+                                data-tooltip="<?= ViewEscape::escape($monitorMode->buttonTitle()) ?>"
                                 hx-get="/partials/task-monitor/<?= (int) $job->id ?>"
                                 hx-target="#task-log-modal-anchor"
                                 hx-sync="#task-log-modal-anchor:queue last"
                                 hx-swap="innerHTML">
                             <?= Icon::TaskMonitor->html(); ?> Monitor
                         </button>
-                        <button class="btn btn--sm btn--icon" type="button" title="View Log" aria-label="View Log" data-row-action="log"
+                        <button class="btn btn--sm btn--icon" type="button" data-tooltip="View Log" aria-label="View Log" data-row-action="log"
                                 <?= TaskLogLink::attributes((int) $job->id) ?>>
                             <?= Icon::ViewLog->html(); ?>
                         </button>
@@ -425,7 +426,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                    hx-sync="#task-activity-content:replace"
                                    hx-trigger="change"
                                    hx-vals='{"page":"1"}'>
-                            <label class="segmented-control__item td-range-option" for="td-range-<?= ViewEscape::escape($rangeValue) ?>" title="<?= ViewEscape::escape($rangeTitle) ?>">
+                            <label class="segmented-control__item td-range-option" for="td-range-<?= ViewEscape::escape($rangeValue) ?>" data-tooltip="<?= ViewEscape::escape($rangeTitle) ?>">
                                 <?= ViewEscape::escape($rangeLabel) ?>
                             </label>
                         <?php endforeach; ?>
@@ -562,7 +563,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
             <?php else: ?>
                 <div class="list-head td-row-header">
                     <div class="td-row-check">
-                        <label class="checkbox-hit-area"><input type="checkbox" id="td-select-all" title="Select all visible" aria-label="Select all visible tasks"
+                        <label class="checkbox-hit-area"><input type="checkbox" id="td-select-all" data-tooltip="Select all visible" aria-label="Select all visible tasks"
                                data-action-change="dashboard.select-all"><span class="checkbox-hit-area__ring"></span></label>
                     </div>
                     <span></span>
@@ -647,7 +648,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 <?= ViewEscape::escape($taskLabels[$job->taskKey] ?? $job->taskKey) ?>
                                 <span class="td-row-id">#<?= (int) $job->id ?></span>
                                 <?= isset($scriptTasks[$job->taskKey]) ? ScriptTaskBadge::html() : '' ?><?php if ($row->isGroup()): ?>
-                                    <?= Badge::html('×' . CountFormatter::format($row->count()), BadgeTone::Data, extra: 'td-row-repeat', attributes: ['title' => CountFormatter::withNoun($row->count(), 'run', 'runs') . ' in a row ended with this message']) ?>
+                                    <?= Badge::html('×' . CountFormatter::format($row->count()), BadgeTone::Data, extra: 'td-row-repeat', attributes: ['data-tooltip' => CountFormatter::withNoun($row->count(), 'run', 'runs') . ' in a row ended with this message']) ?>
                                 <?php endif; ?>
                                 <?= $rowPresenter->dryRunBadge($job) ?>
                                 <?= $rowPresenter->catchUpBadge($job) ?>
@@ -672,15 +673,15 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 <div class="td-row-log td-target-summary"><?= ViewEscape::escape($targetDescription) ?></div>
                             <?php endif; ?>
                             <?php if ($noticeText !== ''): ?>
-                                <?= InlineStatus::html($noticeShown, StatusTone::Warning, small: true, attributes: ['title' => $noticeText], extra: 'td-row-notice') ?>
+                                <?= InlineStatus::html($noticeShown, StatusTone::Warning, small: true, attributes: ['data-tooltip' => $noticeText], extra: 'td-row-notice') ?>
                             <?php endif; ?>
                             <?php if ($errText !== ''): ?>
-                                <div class="td-row-error" title="<?= ViewEscape::escape($errText) ?>">
+                                <div class="td-row-error"<?= ValueTitle::attribute($errText) ?>>
                                     <?= ViewEscape::escape($rowPresenter->errorLine($errText)) ?>
                                     <?php /* The copy holds the whole error, even past the row's limit, because
                                              the tail an ellipsis drops is where a stack-shaped message says what
                                              failed. */ ?>
-                                    <button class="btn btn--icon btn--xs btn--quiet" type="button" title="Copy error"
+                                    <button class="btn btn--icon btn--xs btn--quiet" type="button" data-tooltip="Copy error"
                                             data-action="clipboard.copy"
                                             data-copy-text="<?= ViewEscape::escape($errText) ?>">
                                         <i class="<?= Icon::CopyOutline->classes() ?>"></i>
@@ -688,11 +689,11 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 </div>
                             <?php elseif ($pathPreview !== []): ?>
                                 <?php if ($closingLine !== ''): ?>
-                                    <div class="td-row-log" title="<?= ViewEscape::escape($closingLine) ?>"><?= ViewEscape::escape($closingLine) ?></div>
+                                    <div class="td-row-log"<?= ValueTitle::attribute($closingLine) ?>><?= ViewEscape::escape($closingLine) ?></div>
                                 <?php endif; ?>
                                 <div class="td-path-stack">
                                     <?php foreach ($pathPreview as $p): ?>
-                                        <span class="td-path-line" title="<?= ViewEscape::escape($showPath($p)) ?>"><?= ViewEscape::escape($showPath($p)) ?></span>
+                                        <span class="td-path-line"<?= ValueTitle::attribute($showPath($p)) ?>><?= ViewEscape::escape($showPath($p)) ?></span>
                                     <?php endforeach; ?>
                                     <?php
                                     $pathsJobId = $job->id;
@@ -702,7 +703,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                     ?>
                                 </div>
                             <?php elseif ($logLine !== ''): ?>
-                                <div class="td-row-log" title="<?= ViewEscape::escape($logLine) ?>"><?= ViewEscape::escape($logLine) ?></div>
+                                <div class="td-row-log"<?= ValueTitle::attribute($logLine) ?>><?= ViewEscape::escape($logLine) ?></div>
                             <?php endif; ?>
                             <?php if ($row->isGroup()): ?>
                                 <?php /* The other runs of the group, newest first. The row's time and actions are the newest run's. */ ?>
@@ -737,7 +738,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                              */
                             ?>
                             <span class="td-row-breakdown-num"><span data-task-progress-label
-                                  title="<?= ViewEscape::escape($isActiveJob ? $summaryLines[0] : $summaryText) ?>"><?php
+                                 <?= ValueTitle::attribute($isActiveJob ? $summaryLines[0] : $summaryText) ?>><?php
                                 foreach ($summaryLines as $summaryLine):
                                     if ($jobStaged > 0 && $summaryLine === $stagedLine) {
                                         continue;
@@ -758,7 +759,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 ?>
                                 <button class="btn btn--icon<?= $noRetry ? ' is-inert' : '' ?>" type="button" data-row-action="run-again"
                                         <?= $noRetry ? 'disabled' : '' ?>
-                                        title="<?= $noRetry ? 'Library Access is read only' : 'Run Again' ?>"
+                                        data-tooltip="<?= $noRetry ? 'Library Access is read only' : 'Run Again' ?>"
                                         aria-label="Run Again"
                                         <?php if (!$noRetry): ?>
                                         hx-post="/ui/tasks/<?= (int) $job->id ?>/retry"
@@ -776,7 +777,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 ?>
                                 <button class="btn btn--icon<?= $noRetry ? ' is-inert' : '' ?>" type="button" data-row-action="retry-failed"
                                         <?= $noRetry ? 'disabled' : '' ?>
-                                        title="<?= $noRetry ? 'Library Access is read only' : 'Retry failed files' ?>"
+                                        data-tooltip="<?= $noRetry ? 'Library Access is read only' : 'Retry failed files' ?>"
                                         aria-label="Retry failed files"
                                         <?php if (!$noRetry): ?>
                                         hx-post="/ui/tasks/<?= (int) $job->id ?>/retry"
@@ -791,7 +792,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 <?php $noRetry = $rowPresenter->retryRefused($job->taskKey, $readOnlyNow, $writingTasks); ?>
                                 <button class="btn btn--icon<?= $noRetry ? ' is-inert' : '' ?>" type="button" data-row-action="retry-deferred"
                                         <?= $noRetry ? 'disabled' : '' ?>
-                                        title="<?= $noRetry ? 'Library Access is read only' : 'Retry deferred files' ?>"
+                                        data-tooltip="<?= $noRetry ? 'Library Access is read only' : 'Retry deferred files' ?>"
                                         aria-label="Retry deferred files"
                                         <?php if (!$noRetry): ?>
                                         hx-post="/ui/tasks/<?= (int) $job->id ?>/retry"
@@ -812,7 +813,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 ?>
                                 <button class="btn btn--icon<?= $noRetry ? ' is-inert' : '' ?>" type="button" data-row-action="read-detailed-retry"
                                         <?= $noRetry ? 'disabled' : '' ?>
-                                        title="<?= $noRetry ? 'Library Access is read only' : 'Read Detailed MediaInfo and Run Again' ?>"
+                                        data-tooltip="<?= $noRetry ? 'Library Access is read only' : 'Read Detailed MediaInfo and Run Again' ?>"
                                         aria-label="Read Detailed MediaInfo and Run Again"
                                         <?php if (!$noRetry): ?>
                                         hx-post="/ui/tasks/<?= (int) $job->id ?>/retry"
@@ -832,7 +833,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 <?php $undoRefused = $undoCount > 0 && $rowPresenter->retryRefused($job->taskKey, $readOnlyNow, $writingTasks); ?>
                                 <button class="btn btn--icon<?= $undoCount > 0 && !$undoRefused ? '' : ' is-inert' ?>" type="button" data-row-action="undo-rename"
                                         <?= $undoCount > 0 && !$undoRefused ? '' : 'disabled' ?>
-                                        title="<?= ViewEscape::escape($undoPruned ? RenameUndoButton::PRUNED_HINT : ($undoRefused ? 'Library Access is read only' : RenameUndoButton::LABEL)) ?>"
+                                        data-tooltip="<?= ViewEscape::escape($undoPruned ? RenameUndoButton::PRUNED_HINT : ($undoRefused ? 'Library Access is read only' : RenameUndoButton::LABEL)) ?>"
                                         aria-label="<?= ViewEscape::escape(RenameUndoButton::LABEL) ?>"
                                         <?php if ($undoCount > 0 && !$undoRefused): ?>
                                         hx-post="/ui/tasks/<?= (int) $job->id ?>/undo-rename"
@@ -848,7 +849,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                             <?php $undoLocks = $jobActions->undoLocks($job->id); ?>
                             <?php if ($undoLocks !== null): ?>
                                 <button class="btn btn--icon" type="button" data-row-action="undo-lock"
-                                        title="<?= ViewEscape::escape(LockUndoButton::LABEL) ?>"
+                                        data-tooltip="<?= ViewEscape::escape(LockUndoButton::LABEL) ?>"
                                         aria-label="<?= ViewEscape::escape(LockUndoButton::LABEL) ?>"
                                         hx-post="/ui/tasks/<?= (int) $job->id ?>/undo-lock"
                                         hx-swap="none" hx-disabled-elt="this"
@@ -874,7 +875,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 }
                                 ?>
                                 <button class="btn btn--icon" type="button" data-row-action="review"
-                                        title="<?= ViewEscape::escape($reviewTitle) ?>"
+                                        data-tooltip="<?= ViewEscape::escape($reviewTitle) ?>"
                                         aria-pressed="<?= $isReviewed ? 'true' : 'false' ?>"
                                         data-action="dashboard.review"
                                         data-job-id="<?= (int) $job->id ?>"<?= $row->isGroup() ? ' data-job-ids="' . ViewEscape::escape($rowJobIds) . '"' : '' ?>
@@ -885,7 +886,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                             <?php /* Always live. See the active card's Monitor button. Monitor and the log end the row, in that order. */ ?>
                             <?php $monitorModeRow = $jobActions->monitorMode($job->id); ?>
                             <button class="btn btn--icon" type="button" data-row-action="monitor"
-                                    title="<?= ViewEscape::escape($monitorModeRow->buttonTitle()) ?>"
+                                    data-tooltip="<?= ViewEscape::escape($monitorModeRow->buttonTitle()) ?>"
                                     hx-get="/partials/task-monitor/<?= (int) $job->id ?>"
                                     hx-target="#task-log-modal-anchor"
                                     hx-sync="#task-log-modal-anchor:queue last"
@@ -895,7 +896,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                             <?php $canViewLog = $jobActions->canViewLog($job->id); ?>
                             <button class="btn btn--icon<?= $canViewLog ? '' : ' is-inert' ?>" type="button" data-row-action="log"
                                     <?= $canViewLog ? '' : 'disabled' ?>
-                                    title="<?= $canViewLog ? 'View Log' : 'No log output captured for this task' ?>"
+                                    data-tooltip="<?= $canViewLog ? 'View Log' : 'No log output captured for this task' ?>"
                                     aria-label="View Log"
                                     <?= $canViewLog ? TaskLogLink::attributes((int) $job->id) : '' ?>>
                                 <?= Icon::ViewLog->html(); ?>

@@ -77,11 +77,11 @@ $filter = LibraryStatsFilterLinks::forDimension($dimension);
                                 <?php /* `title` on the cell, not only on the link: the column ellipsizes a
                                          long value, and a row whose label is plain text has no other way to
                                          show what was cut. */ ?>
-                                <td class="data-table__fill" title="<?= ViewEscape::escape($label) ?>">
+                                <td class="data-table__fill" data-tooltip="<?= ViewEscape::escape($label) ?>">
                                     <?php if ($rules !== null): ?>
                                         <a class="breakdown-filter-link" data-temp-filter
                                            href="<?= ViewEscape::escape(LibraryStatsFilterLinks::href($rules, $libraryId)) ?>"
-                                           title="Show files where <?= ViewEscape::escape($dimensionTitle) ?> is <?= ViewEscape::escape($label) ?>"><?= ViewEscape::escape($label) ?></a>
+                                           data-tooltip="Show files where <?= ViewEscape::escape($dimensionTitle) ?> is <?= ViewEscape::escape($label) ?>"><?= ViewEscape::escape($label) ?></a>
                                     <?php else: ?>
                                         <?= ViewEscape::escape($label) ?>
                                     <?php endif; ?>

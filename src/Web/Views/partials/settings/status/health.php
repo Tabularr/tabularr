@@ -109,7 +109,7 @@ $dismissButton = static function (HealthIssue $issue) use ($csrfHeaders, $alertR
         return '<button type="button"'
                 . ' class="btn btn--sm btn--ghost btn--icon status-health-dismiss"'
                 . ' aria-label="Dismiss this alert"'
-                . ' title="Dismiss"'
+                . ' data-tooltip="Dismiss"'
                 . ' aria-haspopup="dialog"'
                 . ' data-action="status.open-health-dismiss"'
                 . ' data-dialog-id="' . ViewEscape::escape($dialogId($issue->key)) . '">'
@@ -121,7 +121,7 @@ $dismissButton = static function (HealthIssue $issue) use ($csrfHeaders, $alertR
     return '<button type="button"'
             . ' class="btn btn--sm btn--ghost btn--icon status-health-dismiss"'
             . ' aria-label="' . ($issue->severity->isProblem() ? 'Dismiss this alert' : 'Dismiss this reminder') . '"'
-            . ' title="Dismiss"'
+            . ' data-tooltip="Dismiss"'
             . ' hx-post="/settings/status/dismiss-health"'
             . ' hx-vals="' . $vals . '"'
             . ' hx-target="#health"'
@@ -176,7 +176,7 @@ if ($actionNote !== '') {
                     ?>
                     <li class="status-health-row <?= match ($issue->severity) { HealthSeverity::Reminder => 'status-health-row--reminder', HealthSeverity::Warning => 'status-health-row--warning', HealthSeverity::Error => 'status-health-row--error' } ?><?= $issue->button?->running === true ? ' is-working' : '' ?>"
                         data-health-key="<?= ViewEscape::escape($issue->key) ?>">
-                        <span class="status-health-icon" title="<?= ViewEscape::escape($issue->severity->label()) ?>">
+                        <span class="status-health-icon" data-tooltip="<?= ViewEscape::escape($issue->severity->label()) ?>">
                             <?= match ($issue->severity) { HealthSeverity::Reminder => Icon::StatusInfo->html(), HealthSeverity::Warning => Icon::StatusWarning->html(), HealthSeverity::Error => Icon::StatusError->html() } ?>
                         </span>
                         <div class="status-health-text">

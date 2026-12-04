@@ -6,6 +6,7 @@ use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -46,10 +47,10 @@ $currentOrigin = null;
         </tr>
     <?php endif; ?>
     <tr>
-        <td class="data-table__fill" title="<?= ViewEscape::escape($row['name']) ?>">
+        <td class="data-table__fill"<?= ValueTitle::attribute($row['name']) ?>>
             <?= ViewEscape::escape($row['name']) ?>
             <?php if ($row['isCompressed']): ?>
-                <?= Badge::html('gz', BadgeTone::Muted, attributes: ['title' => 'Compressed archive']) ?>
+                <?= Badge::html('gz', BadgeTone::Muted, attributes: ['data-tooltip' => 'Compressed archive']) ?>
             <?php elseif ($row['isArchive']): ?>
                 <?= Badge::html('Archive', BadgeTone::Muted) ?>
             <?php endif; ?>
@@ -62,12 +63,12 @@ $currentOrigin = null;
         <td class="data-table__actions">
             <?php if (!$row['isArchive']): ?>
                 <button type="button" class="btn btn--sm btn--ghost btn--icon" data-logs-view="<?= ViewEscape::escape($row['name']) ?>"
-                        title="View" aria-label="View <?= ViewEscape::escape($row['name']) ?>">
+                        data-tooltip="View" aria-label="View <?= ViewEscape::escape($row['name']) ?>">
                     <i class="<?= Icon::Preview->classes() ?>" aria-hidden="true"></i>
                 </button>
             <?php endif; ?>
             <a class="btn btn--sm btn--ghost btn--icon" href="/ui/logs/download?file=<?= ViewEscape::escape(rawurlencode($row['name'])) ?>" download
-               title="Download" aria-label="Download <?= ViewEscape::escape($row['name']) ?>">
+               data-tooltip="Download" aria-label="Download <?= ViewEscape::escape($row['name']) ?>">
                 <i class="<?= Icon::Download->classes() ?>" aria-hidden="true"></i>
             </a>
         </td>

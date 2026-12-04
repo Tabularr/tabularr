@@ -16,6 +16,7 @@ use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -102,13 +103,13 @@ foreach ($items as $item) {
         <tbody>
         <?php foreach ($items as $item): ?>
             <tr>
-                <td class="data-table__fill" title="<?= ViewEscape::escape($item->backupName) ?>">
+                <td class="data-table__fill"<?= ValueTitle::attribute($item->backupName) ?>>
                     <?= ViewEscape::escape($item->backupName) ?>
                     <?php if (str_ends_with($item->backupPath, GzipFile::SUFFIX)): ?>
                         <?php // The size beside it is the compressed size, and the pill says so.
                               // Without it, a backup that reads as a quarter of the
                               // database looks truncated.?>
-                        <?= Badge::html('gz', BadgeTone::Muted, attributes: ['title' => 'Compressed with gzip']) ?>
+                        <?= Badge::html('gz', BadgeTone::Muted, attributes: ['data-tooltip' => 'Compressed with gzip']) ?>
                     <?php endif; ?>
                 </td>
                 <td class="data-table__num"><?= ViewEscape::escape($formatBytes($item->backupSizeBytes)) ?></td>
@@ -117,10 +118,10 @@ foreach ($items as $item) {
                 <?php // The name cell cuts a long name short, so the mark that says why this
                       // backup stays goes in the status cell, where it is always seen.?>
                 <td class="data-table__fit settings-col-standard"><?= $item->id === $keptId
-                    ? Badge::html('Kept', BadgeTone::Info, attributes: ['title' => 'The newest backup made before an update. Tabularr keeps it outside Retention Count until the next update makes another, because an older version of Tabularr offers to restore it when you go back.'])
+                    ? Badge::html('Kept', BadgeTone::Info, attributes: ['data-tooltip' => 'The newest backup made before an update. Tabularr keeps it outside Retention Count until the next update makes another, because an older version of Tabularr offers to restore it when you go back.'])
                     : match ($status) {
-                    BackupStatus::Creating => Badge::html($status->label(), BadgeTone::Info, attributes: ['title' => 'This backup is still being written or checked.']),
-                    BackupStatus::Stopped => Badge::html($status->label(), BadgeTone::Warning, attributes: ['title' => 'This backup stopped before it finished, so it cannot be restored.']),
+                    BackupStatus::Creating => Badge::html($status->label(), BadgeTone::Info, attributes: ['data-tooltip' => 'This backup is still being written or checked.']),
+                    BackupStatus::Stopped => Badge::html($status->label(), BadgeTone::Warning, attributes: ['data-tooltip' => 'This backup stopped before it finished, so it cannot be restored.']),
                     BackupStatus::Created => Badge::html($status->label()),
                     null => Badge::html($item->status),
                 } ?></td>

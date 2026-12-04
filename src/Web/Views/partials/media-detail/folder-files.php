@@ -7,6 +7,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\MediaFolderFilesTable;
 use App\Web\Presenters\MiddleCut;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -80,7 +81,7 @@ foreach ($table->rows as $row) {
             <span class="media-detail__note">A marked value is unlike most files of its kind.</span>
         <?php endif; ?>
         <button type="button" class="btn btn--sm media-detail__filters-end" data-action="media-panel.toggle-columns"
-                aria-haspopup="dialog" aria-expanded="false" aria-controls="media-panel-files-columns" title="Columns of this list">
+                aria-haspopup="dialog" aria-expanded="false" aria-controls="media-panel-files-columns" data-tooltip="Columns of this list">
             <?= Icon::ComparisonColumns->html() ?> Columns
         </button>
     </div>
@@ -99,9 +100,9 @@ foreach ($table->rows as $row) {
             </thead>
             <tbody>
             <?php foreach ($table->rows as $row): ?>
-                <tr data-file-id="<?= (int) $row['id'] ?>" data-file-kind="<?= ViewEscape::escape($row['kind']) ?>" data-action="media-panel.open-file" title="<?= ViewEscape::escape($row['path']) ?>">
-                    <td class="data-table__name media-detail__name"><span class="copy-slot"><button type="button" class="media-detail__file-open" title="<?= ViewEscape::escape($row['name']) ?>"><?= MiddleCut::html($row['name']) ?></button><button type="button" class="copy-slot__button" data-action="clipboard.copy"
-                            data-copy-text="<?= ViewEscape::escape($row['path']) ?>" title="Copy the full path" aria-label="Copy the full path"><?= Icon::CopyOutline->html() ?></button></span></td>
+                <tr data-file-id="<?= (int) $row['id'] ?>" data-file-kind="<?= ViewEscape::escape($row['kind']) ?>" data-action="media-panel.open-file"<?= ValueTitle::attribute($row['path']) ?>>
+                    <td class="data-table__name media-detail__name"><span class="copy-slot"><button type="button" class="media-detail__file-open"<?= ValueTitle::attribute($row['name']) ?>><?= MiddleCut::html($row['name']) ?></button><button type="button" class="copy-slot__button" data-action="clipboard.copy"
+                            data-copy-text="<?= ViewEscape::escape($row['path']) ?>" data-tooltip="Copy the full path" aria-label="Copy the full path"><?= Icon::CopyOutline->html() ?></button></span></td>
                     <?php foreach ($table->columns as $column): ?>
                         <?php
                         $cell = $row['cells'][$column['key']];
@@ -114,7 +115,7 @@ foreach ($table->rows as $row) {
                             $cell['odd'] ? ($cell['usual'] !== '' ? 'Most of these: ' . $cell['usual'] : 'Most of these have none') : '',
                         ]));
                         ?>
-                        <td<?= $classes !== [] ? ' class="' . ViewEscape::escape(implode(' ', $classes)) . '"' : '' ?><?= $tooltip !== '' ? ' title="' . ViewEscape::escape($tooltip) . '"' : '' ?>><?php if ($cuttable && $cell['odd']): ?><span class="media-detail__odd-cut"><?= MiddleCut::html($cell['value']) ?></span><?php else: ?><?= $cuttable ? MiddleCut::html($cell['value']) : ViewEscape::escape($cell['value']) ?><?php endif; ?></td>
+                        <td<?= $classes !== [] ? ' class="' . ViewEscape::escape(implode(' ', $classes)) . '"' : '' ?><?= $tooltip !== '' ? ' data-tooltip="' . ViewEscape::escape($tooltip) . '"' : '' ?>><?php if ($cuttable && $cell['odd']): ?><span class="media-detail__odd-cut"><?= MiddleCut::html($cell['value']) ?></span><?php else: ?><?= $cuttable ? MiddleCut::html($cell['value']) : ViewEscape::escape($cell['value']) ?><?php endif; ?></td>
                     <?php endforeach; ?>
                 </tr>
             <?php endforeach; ?>

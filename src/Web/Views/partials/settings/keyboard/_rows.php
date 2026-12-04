@@ -36,7 +36,7 @@ use App\Web\Presenters\ViewEscape;
             <span class="settings-row-heading">
                 <strong><?= ViewEscape::escape($command->label()) ?></strong>
                 <?php if ($desktop): ?>
-                    <?= Badge::html('Desktop App', BadgeTone::Neutral, small: true, attributes: ['title' => 'Runs only in the desktop app. A browser tab leaves these keys to the browser.']) ?>
+                    <?= Badge::html('Desktop App', BadgeTone::Neutral, small: true, attributes: ['data-tooltip' => 'Runs only in the desktop app. A browser tab leaves these keys to the browser.']) ?>
                 <?php endif; ?>
             </span>
             <span class="settings-row-desc"><?= $command->shortcutDescriptionHtml() ?></span>
@@ -46,7 +46,7 @@ use App\Web\Presenters\ViewEscape;
             <button type="button" class="btn btn--sm btn--ghost" data-keyboard-change
                     aria-haspopup="dialog" aria-controls="keyboard-capture">Change</button>
             <?php if ($changed): ?>
-                <button type="button" class="btn btn--sm btn--ghost btn--icon" title="Reset to <?= ViewEscape::escape($command->defaultChords() === [] ? 'No Key' : implode(' or ', array_map(KeyboardChord::display(...), $command->defaultChords()))) ?>"
+                <button type="button" class="btn btn--sm btn--ghost btn--icon" data-tooltip="Reset to <?= ViewEscape::escape($command->defaultChords() === [] ? 'No Key' : implode(' or ', array_map(KeyboardChord::display(...), $command->defaultChords()))) ?>"
                         aria-label="Reset <?= ViewEscape::escape($command->label()) ?>"
                         hx-post="/settings/keyboard/bindings" hx-target="#keyboard-shortcuts" hx-swap="outerHTML"
                         hx-vals="<?= ViewEscape::jsonAttribute(['change' => 'reset', 'command' => $command->value]) ?>">

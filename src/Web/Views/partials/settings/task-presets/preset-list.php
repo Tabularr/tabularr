@@ -13,6 +13,7 @@ use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\LearnMore;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\RowMenu;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\TrackEditor\TrackPresetLabels;
 
@@ -113,9 +114,9 @@ $comboJson = static fn(bool $builtIn): string => ViewEscape::jsonAttribute([
                             data-task-key="<?= ViewEscape::escape($preset->taskKey) ?>"
                             data-built-in="<?= $preset->isBuiltIn() ? '1' : '0' ?>"<?= RowMenu::row('actions', $preset->presetName) ?>>
                             <td class="data-table__fill task-presets-preset">
-                                <span class="data-table__line"><?php if ($preset->isBuiltIn()): ?><i class="<?= Icon::Locked->classes() ?> task-presets-lock" role="img" aria-label="Built-in preset" title="Built-in preset"></i> <?php endif; ?><span class="task-presets-name"><?= ViewEscape::escape($preset->presetName) ?></span><?php if ($preset->removesTracks()): ?> <?= Badge::html(TrackPresetLabels::REMOVES_TRACKS, BadgeTone::Warning, small: true, attributes: ['data-tooltip' => TrackPresetLabels::REMOVES_TRACKS_TIP]) ?><?php endif; ?></span>
+                                <span class="data-table__line"><?php if ($preset->isBuiltIn()): ?><i class="<?= Icon::Locked->classes() ?> task-presets-lock" role="img" aria-label="Built-in preset" data-tooltip="Built-in preset"></i> <?php endif; ?><span class="task-presets-name"><?= ViewEscape::escape($preset->presetName) ?></span><?php if ($preset->removesTracks()): ?> <?= Badge::html(TrackPresetLabels::REMOVES_TRACKS, BadgeTone::Warning, small: true, attributes: ['data-tooltip' => TrackPresetLabels::REMOVES_TRACKS_TIP]) ?><?php endif; ?></span>
                                 <?php if ($description !== ''): ?>
-                                    <span class="data-table__line data-table__muted" title="<?= ViewEscape::escape($description) ?>"><?= ViewEscape::escape($description) ?></span>
+                                    <span class="data-table__line data-table__muted"<?= ValueTitle::attribute($description) ?>><?= ViewEscape::escape($description) ?></span>
                                 <?php endif; ?>
                             </td>
                             <td class="data-table__muted settings-col-wide"><?= $usedBy($row['usage'], $group['unused']) ?></td>

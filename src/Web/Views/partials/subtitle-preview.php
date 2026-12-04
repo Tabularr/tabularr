@@ -11,6 +11,7 @@ use App\Web\Presenters\SearchField;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\SubtitleCoverage;
 use App\Web\Presenters\ToggleSwitch;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -58,7 +59,7 @@ $state = $preview['state'] ?? 'missing';
 <?php if (!$split): ?>
     <div class="sp-rail">
         <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitle-preview.expand"
-                title="Show the preview" aria-label="Show the preview"><?= Icon::ExpandColumn->html() ?></button>
+                data-tooltip="Show the preview" aria-label="Show the preview"><?= Icon::ExpandColumn->html() ?></button>
         <span class="sp-rail-label">Preview</span>
     </div>
 <?php endif; ?>
@@ -69,7 +70,7 @@ $state = $preview['state'] ?? 'missing';
             <div class="sp-title">
                 <span class="sp-spacer"></span>
                 <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitle-preview.collapse"
-                        title="Hide the preview" aria-label="Hide the preview"><?= Icon::CollapseColumn->html() ?></button>
+                        data-tooltip="Hide the preview" aria-label="Hide the preview"><?= Icon::CollapseColumn->html() ?></button>
             </div>
         </div>
 <?php endif; ?>
@@ -82,22 +83,22 @@ $state = $preview['state'] ?? 'missing';
                     <button type="button" class="btn btn--xs btn--ghost<?= $split ? ' btn--icon' : '' ?> sp-raw-toggle" data-action="subtitle-preview.toggle-raw"
                             data-raw-url="/partials/subtitles/preview/raw?<?= ViewEscape::escape($query) ?>" aria-pressed="false"
 <?php if (!$preview['canShowRaw']): ?>
-                            disabled title="This subtitle has no text to show"
+                            disabled data-tooltip="This subtitle has no text to show"
 <?php else: ?>
-                            title="Show the subtitle as text"
+                            data-tooltip="Show the subtitle as text"
 <?php endif; ?>
                             <?= $split ? 'aria-label="Raw file"' : '' ?>><?= Icon::RawSubtitleText->html() ?><?= $split ? '' : ' Raw file' ?></button>
 <?php if ($preview['canDownload']): ?>
                     <a class="btn btn--xs btn--icon btn--ghost" href="<?= ViewEscape::escape($fileUrl) ?>&amp;download=1" download
-                       title="Download" aria-label="Download"><?= Icon::Download->html() ?></a>
+                       data-tooltip="Download" aria-label="Download"><?= Icon::Download->html() ?></a>
 <?php else: ?>
                     <button type="button" class="btn btn--xs btn--icon btn--ghost" disabled
-                            title="This subtitle has no file to download" aria-label="Download"><?= Icon::Download->html() ?></button>
+                            data-tooltip="This subtitle has no file to download" aria-label="Download"><?= Icon::Download->html() ?></button>
 <?php endif; ?>
                     <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="preview.open"
                             data-file-id="<?= (int) $preview['videoId'] ?>" data-ext="<?= ViewEscape::escape(pathinfo($preview['videoFileName'], PATHINFO_EXTENSION)) ?>"
                             data-label="<?= ViewEscape::escape($preview['videoFileName']) ?>"
-                            title="Open the video in the player" aria-label="Open the video in the player"><?= Icon::OpenInPlayer->html() ?></button>
+                            data-tooltip="Open the video in the player" aria-label="Open the video in the player"><?= Icon::OpenInPlayer->html() ?></button>
                 </span>
 <?php $actions = (string) ob_get_clean(); ?>
 <?php ob_start(); ?>
@@ -126,16 +127,16 @@ $state = $preview['state'] ?? 'missing';
                 <?= Icon::SubtitleEmbedded->html('sp-origin sp-origin--embedded') ?>
 <?php endif; ?>
 <?php if ($preview['track'] !== ''): ?>
-                <span class="sm-tn sp-track" title="Track number"><?= ViewEscape::escape($preview['track']) ?></span>
+                <span class="sm-tn sp-track" data-tooltip="Track number"><?= ViewEscape::escape($preview['track']) ?></span>
 <?php endif; ?>
-                <span class="sp-heading" title="<?= ViewEscape::escape(trim($preview['heading'] . ' ' . $preview['name'] . ' ' . $preview['track'])) ?>">
+                <span class="sp-heading"<?= ValueTitle::attribute(trim($preview['heading'] . ' ' . $preview['name'] . ' ' . $preview['track'])) ?>>
                     <span class="sp-code"><?= ViewEscape::escape($preview['heading']) ?></span>
                     <span class="sp-name<?= $preview['external'] ? ' sp-name--suffix' : '' ?>"><?= ViewEscape::escape($preview['name']) ?></span>
                 </span>
                 <span class="sp-spacer"></span>
 <?= $actions ?>
                 <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitle-preview.collapse"
-                        title="Hide the preview" aria-label="Hide the preview"><?= Icon::CollapseColumn->html() ?></button>
+                        data-tooltip="Hide the preview" aria-label="Hide the preview"><?= Icon::CollapseColumn->html() ?></button>
             </div>
             <div class="sp-file"><?php foreach ($preview['fileParts'] as $index => $part): ?><?= $index === 0 ? FileNameText::html($part) : ' · ' . ViewEscape::escape($part) ?><?php endforeach; ?></div>
 <?= $coverage ?>

@@ -397,13 +397,13 @@ $__pageLayout = match (true) {
     // are hidden until `is-desktop-shell` is on <html>, because a browser has its own.
     ?>
     <div class="topbar-history" role="group" aria-label="History">
-        <button type="button" class="topbar-history-btn" data-action="history.back" title="Back" aria-label="Back">
+        <button type="button" class="topbar-history-btn" data-action="history.back" data-tooltip="Back" aria-label="Back">
             <?= Icon::Back->html(); ?>
         </button>
-        <button type="button" class="topbar-history-btn" data-action="history.forward" title="Forward" aria-label="Forward">
+        <button type="button" class="topbar-history-btn" data-action="history.forward" data-tooltip="Forward" aria-label="Forward">
             <?= Icon::Forward->html(); ?>
         </button>
-        <button type="button" class="topbar-history-btn" data-action="page.reload" title="Reload" aria-label="Reload">
+        <button type="button" class="topbar-history-btn" data-action="page.reload" data-tooltip="Reload" aria-label="Reload">
             <?= Icon::Reload->html(); ?>
         </button>
     </div>
@@ -436,7 +436,7 @@ $__pageLayout = match (true) {
         <label class="sr-only" for="top-search-type-filter-input">Filter Search Result Types</label>
         <div id="top-search-type-filter"
              class="top-search-type-filter"
-             title="Filter search result types"
+             data-tooltip="Filter search result types"
              data-combo="<?= $topSearchTypeCombo; ?>"></div>
         <div id="top-search-suggestions" class="search-suggestions" role="listbox" aria-label="Search Suggestions"></div>
     </div>
@@ -490,7 +490,7 @@ $__pageLayout = match (true) {
             </div>
         </div>
         <a href="<?= ViewEscape::escape(AppLink::url(AppDestination::Tasks)) ?>" class="topbar-tasks-btn<?= ($activeNav ?? '') === 'dashboard' ? ' is-active' : ''; ?>"
-           title="<?= ViewEscape::escape(AppDestination::Tasks->label()) ?>">
+           data-tooltip="<?= ViewEscape::escape(AppDestination::Tasks->label()) ?>">
             <i class="<?= ViewEscape::escape(AppDestination::Tasks->icon()->classes()) ?>" aria-hidden="true"></i>
             <span class="topbar-btn-label"><?= ViewEscape::escape(AppDestination::Tasks->shortLabel()) ?></span>
             <?php
@@ -502,7 +502,7 @@ $__pageLayout = match (true) {
         </a>
         <a href="<?= ViewEscape::escape(AppLink::url(SettingsDestination::Index)) ?>"
            class="topbar-settings-btn<?= $__settingsActive ? ' is-active' : ''; ?>"
-           title="Settings">
+           data-tooltip="Settings">
             <i class="<?= Icon::Settings->classes() ?>" aria-hidden="true"></i>
             <span class="topbar-btn-label">Settings</span>
         </a>
@@ -560,7 +560,7 @@ $__pageLayout = match (true) {
         // that the figure leaves it.
         ?>
         <div class="mem-widget" id="mem-widget">
-            <button type="button" class="mem-widget-toggle" id="mem-toggle" title="Tabularr Memory" aria-expanded="false" aria-controls="mem-panel">
+            <button type="button" class="mem-widget-toggle" id="mem-toggle" data-tooltip="Tabularr Memory" aria-expanded="false" aria-controls="mem-panel">
                 <i class="fa-solid fa-microchip mem-widget-icon" aria-hidden="true"></i>
                 <span class="sr-only">Tabularr Memory</span>
                 <?php
@@ -589,7 +589,7 @@ $__pageLayout = match (true) {
         <div class="system-menu" id="system-menu">
             <button type="button" class="system-menu-toggle" id="system-menu-toggle"
                     aria-haspopup="menu" aria-expanded="false" aria-controls="system-menu-panel"
-                    title="System">
+                    data-tooltip="System">
                 <i class="fa-solid fa-power-off" aria-hidden="true"></i>
                 <span class="sr-only">System Menu</span>
             </button>
@@ -929,7 +929,7 @@ $__pageLayout = match (true) {
                      data-visual-nondeterministic
                      role="note"
                      aria-label="<?= ViewEscape::escape($__versionLabel); ?>"
-                     title="<?= ViewEscape::escape($__versionLabel); ?>"><?= ViewEscape::escape(AppVersion::display()); ?><?php if ($__updateAvailable): ?>
+                     data-tooltip="<?= ViewEscape::escape($__versionLabel) ?>"><?= ViewEscape::escape(AppVersion::display()); ?><?php if ($__updateAvailable): ?>
                         <?= StateDot::html(StateDotTone::Accent, extra: 'sidebar-version-dot') ?><?php endif; ?></div>
             </div>
         </aside>

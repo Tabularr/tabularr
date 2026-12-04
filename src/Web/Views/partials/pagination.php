@@ -137,7 +137,7 @@ $comboJson = ViewEscape::jsonAttribute([
             <button type="button"
                     class="btn btn--sm btn--ghost btn--icon app-pagination-step"
                     aria-label="Previous page"
-                    title="Previous page"<?= $page <= 1 ? ' disabled' : $renderAttributes($attributesFor($page - 1)) ?>>
+                    data-tooltip="Previous page"<?= $page <= 1 ? ' disabled' : $renderAttributes($attributesFor($page - 1)) ?>>
                 <i class="fa-solid fa-angle-left" aria-hidden="true"></i>
             </button>
             <?php foreach (PageWindow::pages($page, $totalPages) as $number): ?>
@@ -152,7 +152,7 @@ $comboJson = ViewEscape::jsonAttribute([
             <button type="button"
                     class="btn btn--sm btn--ghost btn--icon app-pagination-step"
                     aria-label="Next page"
-                    title="Next page"<?= $page >= $totalPages ? ' disabled' : $renderAttributes($attributesFor($page + 1)) ?>>
+                    data-tooltip="Next page"<?= $page >= $totalPages ? ' disabled' : $renderAttributes($attributesFor($page + 1)) ?>>
                 <i class="fa-solid fa-angle-right" aria-hidden="true"></i>
             </button>
         </div>

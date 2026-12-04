@@ -13,6 +13,7 @@ use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Query\TagConnectionSummary;
 use App\Web\Query\TagPageSummary;
@@ -88,16 +89,16 @@ require __DIR__ . '/_header-sub.php';
         <article class="card card--sm ttag-sync-app ttag-sync-app--<?= ViewEscape::escape($state) ?>" data-connection-id="<?= (int) $id ?>">
             <div class="ttag-sync-app-head">
                 <?= ServiceMark::html($card->type, 'sm') ?>
-                <span class="ttag-sync-app-name" title="<?= ViewEscape::escape($card->name) ?>"><?= ViewEscape::escape($card->name) ?></span>
+                <span class="ttag-sync-app-name"<?= ValueTitle::attribute($card->name) ?>><?= ViewEscape::escape($card->name) ?></span>
                 <?= StateDot::html(StateDotTone::forTagSync($state), $stateName) ?>
                 <?php if ($mode !== TagSyncMode::Off): ?>
                     <button type="button" class="btn btn--icon btn--xs btn--ghost"
                             hx-post="/ui/tags/sync/<?= (int) $id ?>/run" hx-target="#ttag-apps" hx-swap="outerHTML" hx-sync="#ttag-apps:replace"
-                            title="Sync now" aria-label="Sync <?= ViewEscape::escape($card->name) ?> now"><?= Icon::Rescan->html() ?></button>
+                            data-tooltip="Sync now" aria-label="Sync <?= ViewEscape::escape($card->name) ?> now"><?= Icon::Rescan->html() ?></button>
                 <?php endif; ?>
                 <button type="button" class="btn btn--icon btn--xs btn--ghost"
                         hx-get="/partials/tags/sync/<?= (int) $id ?>" hx-target="#ctx-dialog-anchor" hx-swap="innerHTML"
-                        title="Sync settings" aria-label="Sync settings of <?= ViewEscape::escape($card->name) ?>"><?= Icon::Settings->html() ?></button>
+                        data-tooltip="Sync settings" aria-label="Sync settings of <?= ViewEscape::escape($card->name) ?>"><?= Icon::Settings->html() ?></button>
             </div>
             <div class="segmented-control segmented-control--fill ttag-sync-app-mode" role="group" aria-label="Sync mode of <?= ViewEscape::escape($card->name) ?>">
                 <?php foreach ($modes as $value => $label): ?>
@@ -127,9 +128,9 @@ require __DIR__ . '/_header-sub.php';
             <?php if (isset($errors[$id])): ?>
                 <p class="ttag-sync-app-error" role="alert"><?= ViewEscape::escape($errors[$id]) ?></p>
             <?php elseif ($state === 'error'): ?>
-                <p class="ttag-sync-app-error" title="<?= ViewEscape::escape((string) $lastError) ?>"><?= ViewEscape::escape((string) $lastError) ?></p>
+                <p class="ttag-sync-app-error"<?= ValueTitle::attribute((string) $lastError) ?>><?= ViewEscape::escape((string) $lastError) ?></p>
             <?php elseif ($card->reviewError !== null): ?>
-                <p class="ttag-sync-app-error" title="<?= ViewEscape::escape($card->reviewError) ?>">Could not list the tags waiting for review. <?= ViewEscape::escape($card->reviewError) ?></p>
+                <p class="ttag-sync-app-error"<?= ValueTitle::attribute($card->reviewError) ?>>Could not list the tags waiting for review. <?= ViewEscape::escape($card->reviewError) ?></p>
             <?php endif; ?>
         </article>
     <?php endforeach; ?>

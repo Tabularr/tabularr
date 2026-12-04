@@ -253,7 +253,7 @@ final class TaskDashboardRowPresenter
             return '';
         }
 
-        return Badge::html('Catch-up', attributes: ['title' => 'A scheduled run that was missed while Tabularr was not running.']);
+        return Badge::html('Catch-up', attributes: ['data-tooltip' => 'A scheduled run that was missed while Tabularr was not running.']);
     }
 
     /** Returns the dry run badge when the run was launched in dry run mode. */
@@ -263,7 +263,7 @@ final class TaskDashboardRowPresenter
             return '';
         }
 
-        return Badge::html('Dry run', BadgeTone::Info, icon: Icon::RunDry, attributes: ['title' => 'This run reported what it would do and changed no file.']);
+        return Badge::html('Dry run', BadgeTone::Info, icon: Icon::RunDry, attributes: ['data-tooltip' => 'This run reported what it would do and changed no file.']);
     }
 
     /**
@@ -284,13 +284,13 @@ final class TaskDashboardRowPresenter
         $source = $job->reviewSource ?? ReviewSource::Manual;
         $title = $source->badgeTitle($job->reviewedAt, $dateFormatter, $runLinks->firstRetryOf($job->id));
 
-        return Badge::html('Reviewed', icon: Icon::Reviewed, attributes: ['title' => $title]);
+        return Badge::html('Reviewed', icon: Icon::Reviewed, attributes: ['data-tooltip' => $title]);
     }
 
     /** Returns a button that opens another run in the monitor. */
     public function runLink(int $jobId): string
     {
-        return '<button class="btn btn--link" type="button" title="Open run #' . (int) $jobId . '"'
+        return '<button class="btn btn--link" type="button" data-tooltip="Open run #' . (int) $jobId . '"'
         . ' data-action="task-monitor.open-task" data-job-id="' . (int) $jobId . '">#' . (int) $jobId . '</button>';
     }
 

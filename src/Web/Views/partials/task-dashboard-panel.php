@@ -48,7 +48,7 @@ $dashboardUrlEsc = ViewEscape::escape($dashboardUrl);
             <span class="td-page-head-sub">Monitor running tasks and review history</span>
         </div>
         <button class="btn btn--primary" type="button" data-action="task-picker.open"
-                title="Run a task">
+                data-tooltip="Run a task">
             <i class="<?= Icon::RunTask->classes() ?> button-icon" aria-hidden="true"></i>Run Task
         </button>
     </div>

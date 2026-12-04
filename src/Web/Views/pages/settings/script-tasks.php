@@ -47,7 +47,7 @@ $isContainer = (bool) ($isContainer ?? false);
         <?= Callout::open(CalloutTone::Warning, Icon::StatusWarning) ?>
             <span>A script task runs as Tabularr's own account and can read, change, or delete anything Tabularr can. Add only files you trust to the tasks folder.
                 <span class="script-tasks-folder"><code class="script-tasks-key"><?= ViewEscape::escape($folderPath) ?></code>
-                    <button type="button" class="btn btn--icon btn--xs btn--quiet" title="Copy folder" aria-label="Copy folder"
+                    <button type="button" class="btn btn--icon btn--xs btn--quiet" data-tooltip="Copy folder" aria-label="Copy folder"
                             data-action="clipboard.copy" data-copy-text="<?= ViewEscape::escape($folderPath) ?>">
                         <i class="<?= Icon::CopyOutline->classes() ?>" aria-hidden="true"></i>
                     </button></span>
@@ -57,7 +57,7 @@ $isContainer = (bool) ($isContainer ?? false);
         <?= Callout::close() ?>
         <?= Callout::open(CalloutTone::Info, Icon::NewTaskKey, small: true, attributes: ['id' => 'script-tasks-new-key', 'hidden' => true]) ?>
             <span>Declare this key in the new script's <code>#[Task]</code> attribute: <code class="script-tasks-key" id="script-tasks-new-key-value"></code></span>
-            <button type="button" class="btn btn--icon btn--xs btn--quiet" id="script-tasks-new-key-copy" title="Copy key" aria-label="Copy key"
+            <button type="button" class="btn btn--icon btn--xs btn--quiet" id="script-tasks-new-key-copy" data-tooltip="Copy key" aria-label="Copy key"
                     data-action="clipboard.copy" data-copy-text="">
                 <i class="<?= Icon::CopyOutline->classes() ?>" aria-hidden="true"></i>
             </button>

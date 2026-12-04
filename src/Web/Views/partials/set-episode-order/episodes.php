@@ -8,6 +8,7 @@ use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\OrderPreview;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -50,7 +51,7 @@ $several = $plan !== null && count($plan->shows) > 1;
                         <td class="data-table__muted" data-so-label="Plex Shows Now"><?= ViewEscape::escape($episode->now->matched() ? $episode->now->title : 'Not matched') ?></td>
                         <td data-so-label="Plex Will Show"><?= ViewEscape::escape($episode->then?->matched() === true ? $episode->then->title : 'Not matched') ?></td>
                         <td data-so-label="Result"><?= Badge::html(OrderPreview::resultText($episode->result), OrderPreview::resultTone($episode->result), small: true) ?></td>
-                        <td class="so-watch"<?= $accounts . $note === '' ? '' : ' data-so-label="Watch History"' ?>><?php if ($accounts . $note !== ''): ?><div class="so-watch__stack"><?php if ($accounts !== ''): ?><span class="so-watch__names" title="<?= ViewEscape::escape($accounts) ?>"><?= ViewEscape::escape($accounts) ?></span><?php endif; ?><?php foreach ($notes as $mark): ?><span><?= Badge::html($mark, BadgeTone::Warning, small: true) ?></span><?php endforeach; ?></div><?php endif; ?></td>
+                        <td class="so-watch"<?= $accounts . $note === '' ? '' : ' data-so-label="Watch History"' ?>><?php if ($accounts . $note !== ''): ?><div class="so-watch__stack"><?php if ($accounts !== ''): ?><span class="so-watch__names"<?= ValueTitle::attribute($accounts) ?>><?= ViewEscape::escape($accounts) ?></span><?php endif; ?><?php foreach ($notes as $mark): ?><span><?= Badge::html($mark, BadgeTone::Warning, small: true) ?></span><?php endforeach; ?></div><?php endif; ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

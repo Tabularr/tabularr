@@ -14,6 +14,7 @@ use App\Web\Presenters\RowMenu;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
 use App\Web\Presenters\ToggleSwitch;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -84,7 +85,7 @@ $rowActions = [
                             <span class="notifications-identity">
                                 <?= NotificationTargetMark::html($row['type'], $target->kind) ?>
                                 <span class="notifications-identity__text">
-                                    <span class="data-table__line" title="<?= ViewEscape::escape($target->name) ?>"><span class="notifications-name"><?= ViewEscape::escape($target->name) ?></span></span>
+                                    <span class="data-table__line"<?= ValueTitle::attribute($target->name) ?>><span class="notifications-name"><?= ViewEscape::escape($target->name) ?></span></span>
                                     <?php if ($row['problem'] !== ''): ?>
                                         <span class="data-table__line" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($row['problem']) ?>"><span class="notifications-problem"><?= StateDot::html(StateDotTone::Warning) ?> <?= ViewEscape::escape($row['problem']) ?></span></span>
                                     <?php endif; ?>
@@ -96,14 +97,14 @@ $rowActions = [
                             <?php if ($row['events'] === []): ?>
                                 <span class="data-table__none">No events</span>
                             <?php else: ?>
-                                <span class="data-table__line" title="<?= ViewEscape::escape(implode(', ', $row['events'])) ?>"><?= ViewEscape::escape(implode(', ', $row['events'])) ?></span>
+                                <span class="data-table__line"<?= ValueTitle::attribute(implode(', ', $row['events'])) ?>><?= ViewEscape::escape(implode(', ', $row['events'])) ?></span>
                             <?php endif; ?>
                         </td>
                         <td class="data-table__fit settings-col-standard">
                             <?php if ($latest === null): ?>
                                 <span class="data-table__none">Never</span>
                             <?php else: ?>
-                                <span class="data-table__line"<?= $latest->lastError !== null ? ' title="' . ViewEscape::escape($latest->lastError) . '"' : '' ?>><span class="notifications-state"><?= StateDot::html(StateDotTone::forNotificationDelivery($latest->state)) ?><?= ViewEscape::escape($latest->state->label()) ?></span></span>
+                                <span class="data-table__line"<?= $latest->lastError !== null ? ' data-tooltip="' . ViewEscape::escape($latest->lastError) . '"' : '' ?>><span class="notifications-state"><?= StateDot::html(StateDotTone::forNotificationDelivery($latest->state)) ?><?= ViewEscape::escape($latest->state->label()) ?></span></span>
                                 <span class="data-table__line data-table__muted"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($latest->finishedAt ?? $latest->createdAt) : ViewEscape::escape($latest->finishedAt ?? $latest->createdAt) ?></span>
                             <?php endif; ?>
                         </td>

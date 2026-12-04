@@ -21,7 +21,7 @@ if (!(bool) ($servedInClear ?? false)) {
 }
 ?>
 <a id="topbar-plain-http" href="<?= ViewEscape::escape(AppLink::url(SettingsDestination::Security, 'security_network_access', 'security-access-policy')) ?>" class="topbar-lock"
-   title="This connection is not encrypted. Open security settings">
+   data-tooltip="This connection is not encrypted. Open security settings">
     <i class="<?= Icon::StatusWarning->classes() ?> topbar-lock-icon" aria-hidden="true"></i>
     <span class="topbar-lock-text">Not encrypted</span>
     <span class="sr-only">This connection is not encrypted. Open security settings</span>
