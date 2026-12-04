@@ -70,19 +70,19 @@ final class HotRequestStatementsTest extends TestCase
      * The statement runs each request makes today: steady on the worker that served it before,
      * and first on the other worker.
      *
-     * @var array<string, array{steady: int, second worker: int}>
+     * @var array<string, array{steady: int, secondWorker: int}>
      */
     private const array BUDGETS = [
-        'media page' => ['steady' => 73, 'second worker' => 105],
-        'media page in folder view' => ['steady' => 101, 'second worker' => 102],
-        'folder view block' => ['steady' => 32, 'second worker' => 32],
-        'flat view block' => ['steady' => 27, 'second worker' => 28],
-        'top bar alerts' => ['steady' => 27, 'second worker' => 27],
-        'top bar health' => ['steady' => 32, 'second worker' => 32],
-        'metadata matches' => ['steady' => 60, 'second worker' => 60],
-        'metadata matches menu' => ['steady' => 29, 'second worker' => 29],
-        'title page' => ['steady' => 100, 'second worker' => 104],
-        'search' => ['steady' => 14, 'second worker' => 17],
+        'media page' => ['steady' => 73, 'secondWorker' => 105],
+        'media page in folder view' => ['steady' => 101, 'secondWorker' => 102],
+        'folder view block' => ['steady' => 32, 'secondWorker' => 32],
+        'flat view block' => ['steady' => 27, 'secondWorker' => 28],
+        'top bar alerts' => ['steady' => 27, 'secondWorker' => 27],
+        'top bar health' => ['steady' => 32, 'secondWorker' => 32],
+        'metadata matches' => ['steady' => 60, 'secondWorker' => 60],
+        'metadata matches menu' => ['steady' => 29, 'secondWorker' => 29],
+        'title page' => ['steady' => 100, 'secondWorker' => 104],
+        'search' => ['steady' => 14, 'secondWorker' => 17],
     ];
 
     /** A statement that counts a Folder view's files and folders, which only the live count runs. */
@@ -134,9 +134,9 @@ final class HotRequestStatementsTest extends TestCase
             $this->serve($first, $firstKernel, $path, $query);
             $steady = $this->serve($first, $firstKernel, $path, $query);
             $other = $this->serve($second, $secondKernel, $path, $query);
-            $measured[$name] = ['steady' => array_sum($steady['runs']), 'second worker' => array_sum($other['runs'])];
+            $measured[$name] = ['steady' => array_sum($steady['runs']), 'secondWorker' => array_sum($other['runs'])];
 
-            foreach (['steady' => $steady, 'second worker' => $other] as $when => $served) {
+            foreach (['steady' => $steady, 'secondWorker' => $other] as $when => $served) {
                 $budget = self::BUDGETS[$name][$when];
                 $runs = array_sum($served['runs']);
                 if ($runs > $budget) {

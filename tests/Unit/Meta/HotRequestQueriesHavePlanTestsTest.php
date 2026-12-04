@@ -119,9 +119,9 @@ final class HotRequestQueriesHavePlanTestsTest extends TestCase
         return array_keys($seen);
     }
 
-    /** @param class-string $class */
     private function sourceOf(string $class): string
     {
+        self::assertTrue(class_exists($class));
         $file = (new \ReflectionClass($class))->getFileName();
         self::assertIsString($file);
 

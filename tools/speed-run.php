@@ -68,7 +68,12 @@ function speed_run_options(array $args): array
     return $options;
 }
 
-/** Asks for one path and returns how long the whole answer took, in milliseconds, and its status. */
+/**
+ * Asks for one path and returns how long the whole answer took, in milliseconds, its status, and
+ * its body.
+ *
+ * @return array{ms: float, status: int, body: string}
+ */
 function speed_run_get(string $url): array
 {
     $context = stream_context_create(['http' => [
@@ -81,7 +86,7 @@ function speed_run_get(string $url): array
     $body = @file_get_contents($url, false, $context);
     $ms = (hrtime(true) - $started) / 1_000_000;
     $status = 0;
-    foreach ($http_response_header ?? [] as $line) {
+    foreach (http_get_last_response_headers() ?? [] as $line) {
         if (preg_match('#^HTTP/\S+\s+(\d{3})#', $line, $match) === 1) {
             $status = (int) $match[1];
         }
@@ -153,10 +158,18 @@ function speed_run_read(string $file): array
     if (!is_array($run)) {
         speed_run_fail('The run file is unreadable: ' . $file);
     }
+    $read = [];
+    foreach ($run as $key => $value) {
+        $read[(string) $key] = $value;
+    }
 
-    return $run;
+    return $read;
 }
 
+$argv = [];
+foreach (is_array($_SERVER['argv'] ?? null) ? $_SERVER['argv'] : [] as $arg) {
+    $argv[] = is_string($arg) ? $arg : '';
+}
 $command = $argv[1] ?? '';
 if ($command === 'compare') {
     exit(speed_run_report(speed_run_read($argv[2] ?? ''), speed_run_read($argv[3] ?? '')));
@@ -189,6 +202,7 @@ if (is_array($rows) && preg_match('/"media_title_id"\s*:\s*"?(\d+)/', (string) j
     $title = $match[1];
 }
 
+/** @var array<string, list<float>> $samples */
 $samples = [];
 for ($round = 0; $round < $repeats; $round++) {
     foreach (SPEED_RUN_REQUESTS as $name => $path) {
@@ -212,7 +226,7 @@ if (file_put_contents($runsDir . '/' . $name, json_encode($run, JSON_PRETTY_PRIN
 echo 'Saved ' . $runsDir . '/' . $name . "\n";
 
 $saved = scandir($runsDir);
-$previous = SpeedRunCompare::previous(is_array($saved) ? array_values($saved) : [], $name);
+$previous = SpeedRunCompare::previous(is_array($saved) ? $saved : [], $name);
 if ($previous === null) {
     echo "No earlier run is saved there, so this run is the first figures.\n";
     speed_run_report([], $run);

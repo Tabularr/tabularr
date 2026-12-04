@@ -244,12 +244,12 @@ class SqliteConnection
         $mine = [];
         try {
             $value = $work();
-            $mine = $this->state->recorded ?? [];
+            $mine = $this->recorded();
         } finally {
             if ($outer === null) {
                 $this->state->recorded = null;
             } else {
-                foreach ($this->state->recorded ?? [] as $text => $runs) {
+                foreach ($this->recorded() as $text => $runs) {
                     $outer[$text] = ($outer[$text] ?? 0) + $runs;
                 }
                 $this->state->recorded = $outer;
@@ -262,6 +262,17 @@ class SqliteConnection
         }
 
         return [$value, $counted];
+    }
+
+    /**
+     * The statements recorded so far, read through a call because `$work` fills them while
+     * {@see countingStatements()} waits on it.
+     *
+     * @return array<string, int>
+     */
+    private function recorded(): array
+    {
+        return $this->state->recorded ?? [];
     }
 
     /**
