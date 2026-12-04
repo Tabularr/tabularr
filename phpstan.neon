@@ -731,6 +731,10 @@ services:
                 # that every path answers with the recovery page, opens no database, and comes
                 # back on the next request after a restore.
                 - Tests\Integration\Web\WebKernelUnavailableDatabaseTest
+                # A start on data a newer version wrote runs the real kernel, because its claim is
+                # that the restore offer answers, holds the newer database open nowhere, and
+                # restores only when a person confirms.
+                - Tests\Integration\Web\RestoreOfferTest
                 # A start with a restore parked for it runs the real composition root, because its
                 # claim is that the swap lands before the startup check opens the database file.
                 - Tests\Integration\Kernel\BootstrapParkedRestoreTest

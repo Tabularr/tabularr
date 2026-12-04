@@ -239,7 +239,10 @@ final class RestoreOfferTest extends TestCase
         return $version;
     }
 
-    /** @param array<string, string> $body @param array<string, string> $headers */
+    /**
+     * @param array<string, string> $body
+     * @param array<string, string> $headers
+     */
     private function post(array $body, array $headers = []): Request
     {
         return new Request('POST', RestoreOfferGate::ACTION_PATH, [], ['Content-Type' => 'application/x-www-form-urlencoded'] + $headers, $body);
