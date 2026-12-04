@@ -8,6 +8,8 @@
  *
  * The URLs come from the config rather than from `fixture-paths.mjs`, because a spec is loaded
  * through Playwright's CommonJS transform, where that module's `import.meta` is a syntax error.
+ * Each slot's data root comes the same way, in `use.visualFixtureDirs`, for a spec that changes
+ * its own worker's config.json and puts it back.
  */
 
 import {expect, test as base} from "@playwright/test";
@@ -23,6 +25,17 @@ export const test = base.extend({
         }
         await use(url);
     },
+
+    visualFixtureDirs: [[], {option: true, scope: "worker"}],
+
+    visualFixtureDir: [async ({visualFixtureDirs}, use, workerInfo) => {
+        const folder = visualFixtureDirs[workerInfo.parallelIndex];
+        if (folder === undefined) {
+            throw new Error(`No fixture data root for worker slot ${workerInfo.parallelIndex}; `
+                + `playwright.config.mjs lists ${visualFixtureDirs.length}.`);
+        }
+        await use(folder);
+    }, {scope: "worker"}],
 });
 
 export {expect};

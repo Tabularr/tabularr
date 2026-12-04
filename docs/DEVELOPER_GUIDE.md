@@ -203,6 +203,7 @@ because several worktrees run the same tool at once. `PreviewServer::treeTempFol
 | Where | What writes it |
 |---|---|
 | `tabularr-visual-chrome/tree-<port>` | The visual suite's browser profiles. Global setup empties the tree's folder and removes those of trees idle for a day. |
+| `tabularr-visual-fixture/tree-<port>/slot-<n>` | The visual suite's fixture data root and server log of each worker slot, which each run seeds again. Global setup removes the folders of trees idle for a day. |
 | `tabularr-bench-snapshots/<name>` | `tools/table-bench.php` snapshots, removed once nothing has used one for 30 days. |
 | `tabularr-preview-data/<tree>` | The `tabularr-private` preview's data root, through `--data-root={temp}/...`. |
 | `tabularr-dev-server/<tree>-<hash>` | `tools/dev-server.php`'s rendered Caddyfile, php.ini, and Caddy state. |

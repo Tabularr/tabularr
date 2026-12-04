@@ -10,8 +10,8 @@
  * makes tens of thousands of them.
  *
  * So the access log is separated from everything else here rather than chosen between:
- * ordinary 1xx-3xx request lines go only to `var/visual-server.log` (`visual-server-<slot>.log`
- * for worker slots past 0), and every other line.
+ * ordinary 1xx-3xx request lines go only to `server.log` in the slot's fixture data root under
+ * the system temp, and every other line.
  * The startup banner, a failed bind, a PHP warning, a 4xx/5xx response. Is forwarded live to
  * the reporter. The whole stream is on disk either way, so a run that still ends up puzzling
  * has the unabridged copy.

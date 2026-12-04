@@ -49,9 +49,6 @@ final class NoThrowawayFolderInTheCheckoutTest extends TestCase
         'var/local/infection' => 'tools/mutate.php writes the last mutation run\'s reports there, which a person reads after the run and the next run replaces.',
         'var/local/subtitle-corpus' => 'An example in tools/subcleaner-score.php of input a person supplies, which the tool reads and never writes.',
         'var/local/edited.php' => 'An example in tools/subcleaner-score.php of input a person supplies, which the tool reads and never writes.',
-        'var/visual-regression' => 'The visual suite\'s fixture data roots, which the media table photographs a file of, so its path is part of what the suite checks.',
-        'var/visual-server' => 'The visual suite\'s server logs of the later slots, read after a failed run and replaced by the next run.',
-        'var/visual-server.log' => 'The visual suite\'s server log of the first slot, read after a failed run and replaced by the next run.',
     ];
 
     /** The names after `/var/` in an absolute path of the operating system, which the scan passes by. */

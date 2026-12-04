@@ -1,12 +1,14 @@
 /**
- * Where the visual suite keeps its browser profiles, and how it removes the folders earlier
- * runs left behind.
+ * Where the visual suite keeps its browser profiles and its fixture data roots, and how it
+ * removes the folders earlier runs left behind.
  *
- * The profiles live under the system temp directory, never under a checkout. The host refuses
- * to release some of them with no process holding them, and a refused profile under a checkout
- * is a folder the maintainer cannot delete in the Documents folder, where one once made a whole
- * worktree undeletable until a reboot to safe mode. Under the system temp a refused profile
- * costs only disk.
+ * Both live under the system temp directory, never under a checkout. The host refuses to
+ * release some browser profiles with no process holding them, and a refused profile under a
+ * checkout is a folder the maintainer cannot delete in the Documents folder, where one once made
+ * a whole worktree undeletable until a reboot to safe mode. Under the system temp a refused
+ * profile costs only disk. The fixture data roots and the server logs are seeded or written
+ * again by every run, so nothing but a person after a failed run reads them, which makes them
+ * temp files too.
  *
  * Side effect free on purpose, like `fixture-port.mjs`: `fixture-paths.mjs` rewrites the
  * environment when it is imported, and the placement and the pruning are the parts worth testing.
@@ -19,8 +21,14 @@ import path from "node:path";
 /** The folder under the system temp that holds every tree's browser profiles. */
 export const BROWSER_TEMP_FOLDER = "tabularr-visual-chrome";
 
+/** The folder under the system temp that holds every tree's fixture data roots and server logs. */
+export const FIXTURE_TEMP_FOLDER = "tabularr-visual-fixture";
+
 /** The name of one tree's folder starts with this, followed by its fixture port. */
 export const TREE_PREFIX = "tree-";
+
+/** The name of one worker slot's folder inside a tree's fixture folder starts with this, followed by the slot. */
+export const SLOT_PREFIX = "slot-";
 
 /**
  * How long a tree's folder must sit untouched before another tree's run removes it.
@@ -50,7 +58,30 @@ export function browserTempRootFor(systemTemp) {
 }
 
 /**
- * One tree's folder inside the shared root, keyed by its fixture port.
+ * The folder that holds every tree's fixture data roots and server logs.
+ *
+ * @param {string} systemTemp The host's own temp directory, captured before the suite redirects it.
+ * @returns {string}
+ */
+export function fixtureTempRootFor(systemTemp) {
+    return path.join(systemTemp, FIXTURE_TEMP_FOLDER);
+}
+
+/**
+ * One worker slot's fixture data root inside a tree's fixture folder, which
+ * {@link treeTempDirFor} names. Each slot has its own, because its server writes to its own
+ * database and config.json.
+ *
+ * @param {string} treeDir
+ * @param {number} slot Playwright's `parallelIndex`, from 0.
+ * @returns {string}
+ */
+export function fixtureSlotDirFor(treeDir, slot) {
+    return path.join(treeDir, `${SLOT_PREFIX}${slot}`);
+}
+
+/**
+ * One tree's folder inside a shared root, keyed by its fixture port.
  *
  * The port is already the tree's identity, derived from the checkout path and distinct per
  * worktree, so two trees running the suite at once never share a folder. The isolation matters
