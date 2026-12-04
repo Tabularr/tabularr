@@ -93,7 +93,7 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
     /** @var array<string, true> The query hashes this worker found a journal cannot keep. */
     private array $refused = [];
 
-    /** @var array<string, array{hash: string, at: int}> The views this worker wrote that a page read, and when. */
+    /** @var array<string, array{hash: string, at: float}> The views this worker wrote that a page read, and when, on the monotonic clock. */
     private array $noted = [];
 
     private bool $tempReady = false;
@@ -191,8 +191,9 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
     private function noteRead(string $key, string $hash, BuiltQuery $full, \Closure $membership): void
     {
         $now = time();
+        $at = $this->clock->now();
         $noted = $this->noted[$key] ?? null;
-        if ($noted !== null && $noted['hash'] === $hash && $noted['at'] > $now - self::READ_NOTE_SECONDS) {
+        if ($noted !== null && $noted['hash'] === $hash && $noted['at'] > $at - self::READ_NOTE_SECONDS) {
             return;
         }
         $changed = $membership(true);
@@ -213,7 +214,7 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
             LogCategory::forClass(self::class),
         )->log($this->resultHandler, __METHOD__);
         if ($written->isSuccess()) {
-            $this->noted[$key] = ['hash' => $hash, 'at' => $now];
+            $this->noted[$key] = ['hash' => $hash, 'at' => $at];
         }
     }
 

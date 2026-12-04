@@ -72,7 +72,7 @@ final class MediaServerKeyedLookupQueryPlanTest extends TestCase
         self::assertTrue($stats === 0 || $this->db->querySingle('SELECT COUNT(*) FROM sqlite_stat1') === 0);
     }
 
-    /** @return array<string, array{string, string}> */
+    /** @return array<string, array{'mediaserver_volumes'|'mediaserver_entries'|'mediaserver_files', string}> */
     public static function subRowTables(): array
     {
         return [
@@ -82,6 +82,7 @@ final class MediaServerKeyedLookupQueryPlanTest extends TestCase
         ];
     }
 
+    /** @param 'mediaserver_volumes'|'mediaserver_entries'|'mediaserver_files' $table */
     #[DataProvider('subRowTables')]
     public function testTheWinningRowOfOneRowIsReadByItsOwnIndex(string $table, string $key): void
     {
@@ -114,8 +115,10 @@ final class MediaServerKeyedLookupQueryPlanTest extends TestCase
     {
         $bindings = (new \ReflectionMethod(MetadataMergeService::class, 'titleBindings'))->invoke(null, [1]);
         foreach (['memberSelect', 'groupSelect'] as $method) {
-            $built = (new \ReflectionMethod(MetadataMergeService::class, $method))->invoke(null, $bindings, true, true);
+            $flags = $method === 'memberSelect' ? [true, true, true] : [true, true];
+            $built = (new \ReflectionMethod(MetadataMergeService::class, $method))->invoke(null, $bindings, ...$flags);
             self::assertIsArray($built);
+            self::assertIsArray($built[1]);
             $plan = $this->plan(Cast::toString($built[0]), self::bindings($built[1]));
 
             self::assertStringNotContainsString('(service=?)', $plan, $method . ' reads a media server row by its service: ' . $plan);
