@@ -483,7 +483,7 @@ two."])->headers['Location'] ?? '');
         self::assertStringContainsString('2026-12-01 19:00 UTC', $text);
         self::assertStringNotContainsString('Filter', $mail->subject . $text);
         self::assertStringNotContainsString('stranger', $mail->subject . $text);
-        self::assertSame('Tabularr presets <presets@presets.tabularr.com>', $mail->headers()['From'] ?? '');
+        self::assertSame('Tabularr presets <noreply@tabularr.com>', $mail->headers()['From'] ?? '');
 
         $this->host->wait(3_600);
         self::assertStringStartsWith('No mail was due.', $this->hour(), 'The same presets were mailed twice.');

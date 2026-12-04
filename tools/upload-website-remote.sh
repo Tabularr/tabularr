@@ -489,7 +489,7 @@ $extensions = [];
 foreach (get_loaded_extensions() as $name) {
     $extensions[strtolower($name)] = true;
 }
-print json_encode(['php' => PHP_VERSION, 'extensions' => $extensions, 'mail' => function_exists('mail')]);
+print json_encode(['php' => PHP_VERSION, 'extensions' => $extensions]);
 PHP
     chmod 644 "$FOLDER/$WEB_ROOT/$1"
     echo "probe: $1"
