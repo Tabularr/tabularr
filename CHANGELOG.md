@@ -21,6 +21,11 @@ All notable changes to this project are documented here. The format follows
   the dev server's rendered files, a gate check's output, and Infection's working files no longer
   land in the checkout. The table benchmark removes a snapshot nothing has used for 30 days, and a
   test fails when a tool names a new throwaway folder under the checkout.
+- **Desktop — Opening Tabularr again while its window is open brings that window to the front.**
+  On Windows and Linux, opening Tabularr from the Start menu, the desktop icon, or the app menu
+  while its window was open opened a second window exactly over the first, on the home page. The
+  window that is open now comes to the front, restored if it was minimized, and a window opens only
+  when none is open, as on a Mac. Ctrl+N, the window's New Window command, opens a second window.
 - **Performance — The preset website draws its previews sooner.** A preview frame on
   presets.tabularr.com loaded the whole stylesheet of Tabularr, 357 KB, and each card was asked
   for again on every visit. A frame now loads only the rules a preview uses, about 130 KB, which
@@ -58,6 +63,14 @@ All notable changes to this project are documented here. The format follows
   Tabularr starts does, so the first page after it does not count them either. The "Slow request
   detail" line in the log now says how long a request waited for a busy worker before Tabularr
   started on it, and a page that a person waited for that long counts as slow.
+- **Performance — The Preview of the styles Recently Added and Missing IDs opens in a fraction of
+  the time.** A style's Preview tab in the preset browser counts the files the style marks. For
+  these two styles it read every file of the library and tested each one against every condition,
+  which took about 2 s on a library of a million files. It now reads the rows each condition names
+  from that condition's own table, such as the Plex episodes added this week or the series with no
+  TVDB ID, and counts the files those rows belong to, with the same count as before. The update
+  adds an index on the date each media server and Sonarr, Radarr, or Lidarr added a title, a season,
+  an episode, or a file, which takes a few seconds on a large library.
 - **Deploy — The third-party notices no longer name libedit and ncurses as part of the Linux
   runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
   Kerberos used them and it already left that runtime, so the build no longer makes them and the
@@ -129,6 +142,20 @@ All notable changes to this project are documented here. The format follows
   such titles waited there, every later scan asked about the same titles and never reached the
   rest. A title a scan could not answer now goes to the back, so the next scan reaches the titles
   behind it.
+- **Security — A trigger's token goes to Bazarr only at an address that leads to this Tabularr.**
+  Bazarr sends no test message, so before Setup's Automation step or Set in Bazarr in the trigger
+  wizard writes Bazarr's webhook, Tabularr sends its own check message to the address and writes the
+  webhook only when it received that message itself. A mistyped address gets no token, and the step
+  says why. Deleting a Bazarr trigger now says that Bazarr's webhook still calls it and where to
+  clear it in Bazarr, because Tabularr leaves Bazarr's one webhook as it is.
+- **UI — The list of what Setup adds under an app shows the new trigger's own URL as soon as its
+  save ends**, instead of a placeholder for its ID until the page is reloaded. A page drawn while a
+  webhook job writes its result no longer shows the run as missing for a moment, and a job that
+  starts more than a minute late ends without asking its app, so it never asks the app beside a
+  newer save.
+- **Deploy — Deleting the data root on Windows when Tabularr is uninstalled also deletes the
+  receipts of the address check**, which it used to keep and list as a folder that is not
+  Tabularr's.
 - **Security — A trigger's token goes to Sonarr, Radarr, or Lidarr only after this Tabularr received
   the app's test message at that address.** Setup's Automation step, Add to Sonarr in the trigger
   wizard, and Update Webhooks on Settings, Status ask the app to send a test with a check code first,
@@ -161,6 +188,12 @@ All notable changes to this project are documented here. The format follows
   address is used for many requests, and it kept the trusted roots it read at its first request for
   24 hours, so a change to the file of trusted roots reached it only a day later. It now reads the
   file again every 60 seconds, as often as Tabularr writes it.
+- **Deploy — A Mercure hub whose root certificate was removed from Windows stops being trusted
+  within about two minutes.** The connection that sends live page updates to a hub at an https
+  address stays open and resumes its encrypted session, and neither is checked against the trusted
+  roots again, so a hub whose root was removed stayed trusted for as long as Tabularr kept sending.
+  Tabularr now opens a new connection to the hub every minute, which checks the hub's certificate
+  in full.
 - **UI — A VobSub subtitle inside a video shows in the video player.** The player drew nothing for
   a VobSub track when it drew picture subtitles in the browser, because Tabularr sent every picture
   subtitle in the form that holds only PGS subtitles. Tabularr now sends a VobSub track in a

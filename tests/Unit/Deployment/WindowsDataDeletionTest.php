@@ -506,6 +506,7 @@ final class WindowsDataDeletionTest extends TestCase
             'watch-history-owed\\4120-0123456789abcdef.ledger', 'series-writers\\4120-0123456789abcdef.claim',
             'series-writers\\4120-0123456789abcdef.claim.lock', 'series-writers\\claims.lock',
             \App\Web\Security\DownloadTicket::USED_DIRECTORY . '\\1796275918.' . str_repeat('ab', 16),
+            AddressCheckCode::RECEIPT_DIR . '\\1796275918.' . str_repeat('cd', 16),
             EmbeddedTextStore::DIRECTORY_NAME . '\\12-345-678\\t2.ass', EmbeddedTextStore::DIRECTORY_NAME . '\\12-345-678\\t2.ass.styling',
             \App\Web\PlexProvider\PlexProviderHostAddresses::FILE_NAME, \App\MetadataProvider\MetadataProviderRateLimiters::TURN_FOLDER . '\\themoviedb.turn',
         ];

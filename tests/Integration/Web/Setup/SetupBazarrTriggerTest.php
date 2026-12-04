@@ -7,6 +7,7 @@ namespace Tests\Integration\Web\Setup;
 use App\Auth\ApiTokenRepository;
 use App\Auth\ApiTokenService;
 use App\Connections\Registry\Connection;
+use App\Core\Http\HttpClient;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -21,6 +22,9 @@ use App\Tasks\Triggers\TriggerRepository;
 use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use App\Web\Controllers\SetupController;
 use App\Web\Http\Request;
+use App\Web\Setup\AddressCheckCode;
+use App\Web\Setup\AppReachCheck;
+use App\Web\Setup\SetupTriggers;
 use Tests\Support\AssertsResults;
 use Tests\Support\Web\SavesSetupTriggersNow;
 use Tests\Support\Web\SettingsControllerFixture;
@@ -45,6 +49,15 @@ final class SetupBazarrTriggerTest extends SettingsControllerFixture
     /** The webhook the fake Bazarr holds. */
     private ?SubtitleManagerWebhook $held = null;
 
+    /**
+     * What answers at the address Tabularr checks: `tabularr` is this install's hook, `catch-all` a
+     * server that answers every request with 200, and `none` nothing at all.
+     */
+    private string $atAddress = 'tabularr';
+
+    /** @var list<string> the addresses Tabularr posted its own check to */
+    private array $checked = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -59,6 +72,31 @@ final class SetupBazarrTriggerTest extends SettingsControllerFixture
         });
         $this->replace(MediaManagerWebhookSetups::class, new MediaManagerWebhookSetups([]));
         $this->replace(SubtitleManagerWebhookSetups::class, new SubtitleManagerWebhookSetups(['bazarr' => $this->fakeBazarr()]));
+        $this->replace(HttpClient::class, $this->fakeAddress());
+        $this->rebuild(AppReachCheck::class, SetupTriggers::class);
+    }
+
+    /**
+     * Bazarr sends no test message, so Tabularr posts its own check code to the address and writes
+     * Bazarr's webhook only when this install's hook received it. A mistyped address where another
+     * server answers every request, or where nothing answers, never receives the token.
+     */
+    public function testSaveSetsNoWebhookInBazarrAtAnAddressThatDoesNotLeadToThisTabularr(): void
+    {
+        foreach (['catch-all' => 'reached a server that did not answer as Tabularr', 'none' => 'got no answer'] as $answer => $label) {
+            $this->atAddress = $answer;
+            $refused = $this->saveNow(self::ADDRESS, [], ['bazarr']);
+
+            self::assertTrue($refused->isFailure(), $answer);
+            self::assertStringContainsString('Tabularr sent its own check message to ' . self::ADDRESS . ' and ' . $label . ', so Setup sent Bazarr no token and did not set its webhook.', $refused->getMessage());
+            self::assertSame([], $this->installs, $answer);
+            self::assertSame([], $this->service(ApiTokenRepository::class)->listAll()->getValue(), 'no token is minted');
+        }
+        self::assertSame([self::ADDRESS . '/hooks/check', self::ADDRESS . '/hooks/check'], $this->checked);
+
+        $this->atAddress = 'tabularr';
+        self::assertSucceeded($this->saveNow(self::ADDRESS, [], ['bazarr']));
+        self::assertCount(1, $this->installs, 'the address that leads to this Tabularr gets the webhook');
     }
 
     public function testSaveWritesTheTriggerAndItsTokenIntoBazarrOnce(): void
@@ -175,6 +213,46 @@ final class SetupBazarrTriggerTest extends SettingsControllerFixture
                 return Result::success();
             }
         };
+    }
+
+    /** The address Tabularr checks, answered as {@see $atAddress} says, with no request sent. */
+    private function fakeAddress(): HttpClient
+    {
+        return new class ($this) extends HttpClient {
+            public function __construct(private readonly SetupBazarrTriggerTest $test)
+            {
+                // No parent constructor: nothing is sent.
+            }
+
+            public function request(string $method, string $url, #[\SensitiveParameter] array $headers = [], array|string|null $jsonBody = null, array $options = []): array
+            {
+                return $this->test->answerAt($url, $headers);
+            }
+        };
+    }
+
+    /**
+     * What the address answers to Tabularr's own check: this install's hook takes the code and
+     * leaves its receipt, a catch-all server answers 200 and leaves none, and nothing answers at all.
+     *
+     * @param array<int, string> $headers
+     * @return array{ok: bool, status: int, body: string, error: ?string, errno: int, content_type: string}
+     */
+    public function answerAt(string $url, #[\SensitiveParameter] array $headers): array
+    {
+        $this->checked[] = $url;
+        if ($this->atAddress === 'none') {
+            return ['ok' => false, 'status' => 0, 'body' => '', 'error' => 'Failed to connect', 'errno' => CURLE_COULDNT_CONNECT, 'content_type' => ''];
+        }
+        if ($this->atAddress === 'tabularr') {
+            foreach ($headers as $header) {
+                if (str_starts_with($header, 'Authorization: Bearer ')) {
+                    $this->service(AddressCheckCode::class)->accept(substr($header, strlen('Authorization: Bearer ')));
+                }
+            }
+        }
+
+        return ['ok' => true, 'status' => 200, 'body' => '{}', 'error' => null, 'errno' => CURLE_OK, 'content_type' => 'application/json'];
     }
 
     public function held(): ?SubtitleManagerWebhook

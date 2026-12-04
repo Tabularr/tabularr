@@ -110,16 +110,20 @@ final readonly class LibraryPresetPreview
             default  => [[], $config, $pageStyles],
         };
         $isStyle = $kind === 'style';
+        // A style's count names the files it marks, so a style under its cap draws those files.
+        $marked = $isStyle && $rules !== [] ? $this->preview->idsUpTo($rules, self::MARKED_CAP, true) : null;
         $found = match (true) {
-            $rules === [] => $total,
-            $isStyle      => $this->preview->countUpTo($rules, self::MARKED_CAP, true),
-            default       => $this->preview->count($rules),
+            $marked !== null => $marked->isFailure() ? $marked : Result::successWithInt(count($marked->getValue())),
+            $rules === []    => $total,
+            default          => $this->preview->count($rules),
         };
         if ($found->isFailure() || $this->turn->isDropped($drawId)) {
             return $found->isFailure() ? $found : LibraryDrawTurn::droppedAnswer();
         }
         $more = $isStyle && $found->getValue() > self::MARKED_CAP;
-        $page = $this->preview->page($columns, $style, $more ? [] : $rules, self::ROWS, $isStyle);
+        $page = $marked !== null && $marked->isSuccess() && !$more
+            ? $this->preview->pageOf($columns, $style, $marked->getValue(), self::ROWS)
+            : $this->preview->page($columns, $style, $more ? [] : $rules, self::ROWS, $isStyle);
         if ($page->isFailure()) {
             return $page;
         }

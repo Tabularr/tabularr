@@ -171,6 +171,12 @@ token as the password, and the token never travels in the URL.
   person answers Replace in a question that names the address. A hook at Tabularr's own address of
   a trigger it no longer holds is written over without asking.
 - Bazarr sends no test message to an address it has not saved, so Setup's Check leaves Bazarr out.
+  Bazarr sends the token at its next subtitle event, so before Setup or Set in Bazarr writes the
+  webhook, `AppReachCheck::reachFromHere()` posts a check code to the address's `/hooks/check` from
+  Tabularr itself, and the webhook is written only when Tabularr's own hook received the code.
+- Deleting a Bazarr trigger leaves Bazarr's webhook as it is, because a person may rely on that one
+  address, and the delete's answer says when Bazarr still calls the deleted trigger and where to
+  clear it, through `SubtitleManagerTriggerWebhook::linesAfterDelete()`.
 
 ## Requests the New Subtitles page sends
 

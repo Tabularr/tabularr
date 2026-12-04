@@ -450,6 +450,7 @@ $TabularrDataKinds = @{
             updates = 'updates'; hls = 'hls'; caddy = 'caddy'; 'title-sorts' = 'sorts'; 'series-writers' = 'claims'
             'media-server-owed' = 'ledgers'; 'nfo-reads-owed' = 'ledgers'; 'watch-history-owed' = 'ledgers'
             'download-tickets-used' = 'ticketmarks'; 'metadata-provider-turns' = 'turns'
+            'address-check-receipts' = 'receipts'
         }
     }
     runtimelog = @{ Files = '(background-runner|scheduler|library-watcher|worker-\d+)\.log(\.\d+)?' }
@@ -461,6 +462,7 @@ $TabularrDataKinds = @{
     claims = @{ Files = '\d+-[0-9a-f]{16}\.claim(\.lock)?|claims\.lock' }
     sessions = @{ Files = 'sess_[A-Za-z0-9,-]+' }
     ticketmarks = @{ Files = '\d{1,12}\.[0-9a-f]{32}' }
+    receipts = @{ Files = '\d{1,12}\.[0-9a-f]{32}' }
     turns = @{ Files = '[A-Za-z0-9-]+\.turn' }
     startup = @{ Files = '(startup-issue\.txt|served)(\.\d+\.tmp)?' }
     received = @{ Dirs = @(, @('[0-9a-f]{32}', 'receivedfiles')) }

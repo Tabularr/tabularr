@@ -135,7 +135,7 @@ final class V150AddedDatesTest extends TestCase
         foreach ($names as $name) {
             $this->exec("DROP TRIGGER {$name}");
         }
-        // The change journal arrives with v290, and SQLite refuses to drop a column a trigger names.
+        // The change journal arrives with v291, and SQLite refuses to drop a column a trigger names.
         foreach (array_keys(MediaChangeJournal::TABLES) as $table) {
             foreach (['updated', 'deleted', 'inserted'] as $event) {
                 $this->exec("DROP TRIGGER IF EXISTS media_changes_{$table}_{$event}");
@@ -143,6 +143,10 @@ final class V150AddedDatesTest extends TestCase
         }
         $this->exec('DROP TABLE media_file_server_added_dates');
         $this->exec('DROP INDEX idx_media_titles_added_at');
+        // V290 indexes the dates a media server or a Servarr app added a row, which v149 did not have either.
+        foreach (['idx_mediaserver_titles_added', 'idx_mediaserver_volumes_added', 'idx_mediaserver_entries_added', 'idx_mediamanager_titles_added', 'idx_mediamanager_files_added'] as $index) {
+            $this->exec("DROP INDEX {$index}");
+        }
         $this->exec('ALTER TABLE media_titles DROP COLUMN added_at');
     }
 

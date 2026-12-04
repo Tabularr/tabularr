@@ -78,6 +78,8 @@ With the connection saved, Tabularr writes the trigger's address and its token i
 
 Bazarr keeps one webhook address. When that address calls something other than Tabularr, such as Autopulse, Tabularr asks before it replaces the address, and names it, so you can keep it. A trigger you already set in Bazarr by hand stays, with its own task, and {page:Setup} leaves it as it is.
 
+Bazarr sends the token with every call, and it has no test message to try an address first, so Tabularr sends a check message to *Tabularr Address* itself before it writes the webhook. When that message does not reach this Tabularr, as with a mistyped address, Tabularr writes nothing into Bazarr and says why. Deleting a Bazarr trigger leaves Bazarr's webhook as it is, and the message after the deletion says where to clear it in Bazarr.
+
 ### Move a command over to the webhook
 
 An earlier version of Tabularr offered a command for Bazarr's Custom Post-Processing. The webhook replaces it, so move such a trigger over:

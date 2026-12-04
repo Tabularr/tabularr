@@ -479,10 +479,12 @@ Restart and Shut Down use, in `web/assets/js/app/system-menu.js`.
 
 ## Windows
 
-A second launch opens another window in the same process, which is Explorer's behavior.
-`--focus` brings an existing window forward instead and opens one only when none exists. One
-process is required, because the process owns the close contract and two processes would
-each believe they held the last window.
+A second launch, from the Start menu, the desktop icon, or the tray's Open, which passes
+`--focus`, brings the open window forward, restoring it if it is minimized, and opens a window
+only when none is open. Linux and macOS answer a second launch the same way, and
+`what_a_later_launch_asks` in `main.rs` reads it on every system. Ctrl+N and a link that opens in
+a new window are how a second window opens. One process is required, because the process owns
+the close contract and two processes would each believe they held the last window.
 
 - New windows take the lowest free label, `win-2` and up, so a reopened slot gets back the
   geometry `tauri-plugin-window-state` saved for it. A slot used for the first time opens
@@ -1126,7 +1128,8 @@ The window draws its own tray icon through Tauri and `libayatana-appindicator3`,
   missing library and an icon with no host is a process nobody can see. A `--port=N` window
   shows none.
 - Its menu is the Server's state, Open Tabularr, New Window, Start Server, Stop Server, the
-  Start in the Tray When I Sign In check item, and Quit.
+  Start in the Tray When I Sign In check item, and Quit. Open Tabularr brings the open window
+  forward, as a second launch from the menu does, and New Window always opens another one.
   The state reads "Running on port N" or "Not running", and the icon is the Windows tray's
   running or stopped frame, from `desktop/icons/tray/`. Start Server is enabled while the Server
   is down and Stop Server while it answers.

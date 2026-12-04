@@ -314,6 +314,30 @@ class SetupController
         ]));
     }
 
+    /**
+     * GET /setup/automation/adds?app={id} draws what Setup adds in one app again, which the list does
+     * each time a webhook job ends while it names the new trigger's ID with a placeholder, so the
+     * trigger a save made shows by its own URL without a reload. The address is the one the app's
+     * job of the last save used, else Tabularr Address, else the address this browser used.
+     */
+    public function automationAdds(Request $request): Response
+    {
+        $id = $request->getStringQuery('app');
+        $job = $this->lastWebhookRun()?->job($id);
+        $stored = $this->setupTriggers->storedAddress();
+        $address = match (true) {
+            $job !== null && $job->address !== '' => $job->address,
+            $stored !== ''                        => $stored,
+            default                               => $this->plainHttpVisitor->browserAddress($request),
+        };
+        $app = $this->setupTriggers->adds($id, $address);
+        if ($app === null) {
+            return Response::html('', 404);
+        }
+
+        return Response::html($this->viewRenderer->render('partials/setup/automation-adds.php', ['app' => $app]));
+    }
+
     /** The last save's run while it runs and for a day after it ended, or null. */
     private function lastWebhookRun(): ?SetupWebhookRun
     {

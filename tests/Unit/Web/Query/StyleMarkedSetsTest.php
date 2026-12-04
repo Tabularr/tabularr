@@ -1,0 +1,320 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Query;
+
+use App\Config\Model\LibraryKind;
+use App\Core\Database\BuiltQuery;
+use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\Schema\SchemaDdlOperations;
+use App\Core\Database\SqliteConnection;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Web\Models\MediaQueryState;
+use App\Web\PresetBrowser\StyleMatchRules;
+use App\Web\PresetPreview\PreviewLibrary;
+use App\Web\Query\MediaTableQueryBuilder;
+use App\Web\Query\StyleMarkedSets;
+use App\Web\Services\WorkFolderScope;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use PresetSite\Preview\LibrarySeeder;
+use Tests\Support\Logging\SpyLogger;
+
+/**
+ * Mirrors: src/Web/Query/StyleMarkedSets.php
+ *
+ * A style counted from one set for each source names the files the table's own statement names,
+ * and reads each source from that source's own table and index. The library is the preset site's,
+ * with rows added this week that a set could read wrong: a Plex title's second row, which does not
+ * win, a Jellyfin connection that is off, a Servarr title's second app, a removed file, a work
+ * folder's file, and a file whose media server date is old though its modified time is new.
+ */
+final class StyleMarkedSetsTest extends TestCase
+{
+    /** Far past any library here, so a check compares every file each side names. */
+    private const int EVERY_FILE = 1_000_000;
+
+    private const int WORK_FOLDER = 900;
+
+    private PreviewLibrary $library;
+
+    protected function setUp(): void
+    {
+        $logger = new SpyLogger();
+        $this->library = new PreviewLibrary(new SqliteConnection(':memory:'));
+        (new CurrentSchema($this->library, new SchemaDdlOperations($this->library, $logger)))->create();
+        /** @var array{titles: array<string, array<string, mixed>>, files: list<array<string, mixed>>} $rows */
+        $rows = require dirname(__DIR__, 4) . '/presets/library.php';
+        (new LibrarySeeder($this->library->getDb(), 1_790_000_000))->seed($rows);
+        $this->addThisWeek();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->library->getDb()->close();
+    }
+
+    /**
+     * Recently Added reads 15 sets, each from its own table, and each of a media server's or a
+     * Servarr app's tables by the index on the date it added a row, never driving from every file.
+     */
+    public function testRecentlyAddedReadsASetFromEachSourcesOwnIndex(): void
+    {
+        // The planner weighs each table by its statistics, which here say a million rows each, so
+        // it plans as for a large library rather than for the few rows this one holds.
+        $this->exec('ANALYZE');
+        $this->exec("UPDATE sqlite_stat1 SET stat = '1000000' || substr(stat, instr(stat || ' ', ' '))");
+        $this->exec('ANALYZE sqlite_schema');
+        $plan = StyleMarkedSets::plan($this->state(self::shipped('recently-added')), 1_000);
+
+        self::assertNotNull($plan, 'Recently Added was left to the statement that reads every file.');
+        $statements = $plan->statements();
+        self::assertCount(15, $statements);
+        $read = [];
+        foreach ($statements as $statement) {
+            $steps = $this->queryPlan($statement);
+            self::assertStringNotContainsString('SCAN mf', $steps, 'A set drove from every file: ' . $steps);
+            if (preg_match('/SEARCH _ss USING (?:COVERING )?INDEX (\w+)/', $steps, $index) === 1) {
+                $read[] = $index[1];
+            }
+        }
+        foreach (['idx_mediaserver_titles_added', 'idx_mediaserver_volumes_added', 'idx_mediaserver_entries_added', 'idx_mediamanager_titles_added', 'idx_mediamanager_files_added', 'idx_media_files_sort_created_at', 'idx_media_files_sort_file_mtime', 'idx_media_file_server_added_dates_added_at'] as $index) {
+            self::assertContains($index, $read, 'No set read ' . $index . '.');
+        }
+    }
+
+    /** Missing IDs reads the titles it names, once, because each of its rules reads the file's one title. */
+    public function testMissingIdsReadsOneSetOfTitles(): void
+    {
+        $plan = StyleMarkedSets::plan($this->state(self::shipped('missing-ids')), 1_000);
+
+        self::assertNotNull($plan);
+        self::assertCount(1, $plan->statements());
+        self::assertStringContainsString('FROM (SELECT DISTINCT id FROM (SELECT _f.id AS id FROM media_titles _ss', $plan->statements()[0]->sql);
+    }
+
+    /**
+     * Each source of Recently Added, alone, names the files the table's statement names, and this
+     * library has some for each source but Jellyfin's, whose connection is off.
+     */
+    #[DataProvider('recentlyAddedSources')]
+    public function testEachSourceOfRecentlyAddedNamesTheFilesTheTableNames(string $column, bool $marks): void
+    {
+        $styles = array_values(array_filter(
+            Cast::toList(self::shipped('recently-added')['styles'] ?? null),
+            static fn(mixed $style): bool => self::columnOf($style) === $column,
+        ));
+        self::assertCount(2, $styles);
+
+        [$sets, $table] = $this->both(['styles' => $styles]);
+
+        self::assertSame($table, $sets, 'The sets of ' . $column . ' named other files than the table.');
+        self::assertSame($marks, $table !== [], $column . ' marked ' . count($table) . ' files.');
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function recentlyAddedSources(): iterable
+    {
+        foreach (['file.created_at', 'title.added_at', 'mediamanager_title.remote_added_at', 'mediamanager_file.remote_added_at', 'plex_title.remote_added_at', 'plex_volume.remote_added_at', 'plex_entry.remote_added_at', 'emby_entry.remote_added_at', 'calc_file.added_at'] as $column) {
+            yield $column => [$column, true];
+        }
+        foreach (['jellyfin_title.remote_added_at', 'jellyfin_entry.remote_added_at', 'emby_title.remote_added_at', 'jellyfin_volume.remote_added_at', 'emby_volume.remote_added_at'] as $column) {
+            yield $column => [$column, false];
+        }
+    }
+
+    /** Every shipped style a set answers names the files the table's statement names. */
+    public function testEveryShippedStyleTheSetsAnswerNamesTheFilesTheTableNames(): void
+    {
+        $answered = [];
+        foreach (glob(dirname(__DIR__, 4) . '/web/assets/templates/style/*.json') ?: [] as $file) {
+            $id = basename($file, '.json');
+            if (StyleMarkedSets::plan($this->state(self::shipped($id)), self::EVERY_FILE) === null) {
+                continue;
+            }
+            [$sets, $table] = $this->both(self::shipped($id));
+            self::assertSame($table, $sets, $id . ' named other files from its sets than from the table.');
+            $answered[] = $id;
+        }
+
+        self::assertContains('recently-added', $answered);
+        self::assertContains('missing-ids', $answered);
+    }
+
+    /** Past the cap the sets stop, and name one file more than the cap, as the table's statement does. */
+    public function testTheSetsStopOneFilePastTheCap(): void
+    {
+        [, $table] = $this->both(self::shipped('recently-added'));
+        $cap = count($table) - 2;
+        $plan = StyleMarkedSets::plan($this->state(self::shipped('recently-added')), $cap);
+        self::assertNotNull($plan);
+
+        $ids = $plan->idsUpTo($this->read(...))->getValue();
+
+        self::assertCount($cap + 1, $ids);
+        self::assertSame([], array_diff($ids, $table));
+    }
+
+    /**
+     * What the sets and the table's statement name for a style's config, each sorted.
+     *
+     * @param array<string, mixed> $config
+     * @return array{list<int>, list<int>}
+     */
+    private function both(array $config): array
+    {
+        $plan = StyleMarkedSets::plan($this->state($config), self::EVERY_FILE);
+        self::assertNotNull($plan);
+        $sets = $plan->idsUpTo($this->read(...))->getValue();
+        sort($sets);
+        $table = array_map(static fn(array $row): int => Cast::toInt($row['id'] ?? null), $this->read((new MediaTableQueryBuilder())->buildAllIdsQuery($this->state($config)))->getValue());
+        sort($table);
+
+        return [$sets, $table];
+    }
+
+    /**
+     * The table's request for a style's rules, with the work folder hidden, as the Preview reads it.
+     *
+     * @param array<string, mixed> $config
+     */
+    private function state(array $config): MediaQueryState
+    {
+        $state = MediaQueryState::forFilterRules(StyleMatchRules::of($config));
+        WorkFolderScope::apply($state, [self::WORK_FOLDER]);
+
+        return $state;
+    }
+
+    /** @return Result<array<int, array<string, mixed>>> */
+    private function read(BuiltQuery $query): Result
+    {
+        $statement = $this->library->getDb()->prepare($query->sql);
+        self::assertNotFalse($statement, $this->library->getDb()->lastErrorMsg() . ': ' . $query->sql);
+        foreach ($query->bindings as $name => [$value, $type]) {
+            $statement->bindValue($name, $value, $type);
+        }
+        $result = $statement->execute();
+        self::assertNotFalse($result);
+        $rows = [];
+        while (is_array($row = $result->fetchArray(SQLITE3_ASSOC))) {
+            $rows[] = $row;
+        }
+
+        return Result::successWithArray($rows);
+    }
+
+    /** The steps SQLite plans for a statement, one per line. */
+    private function queryPlan(BuiltQuery $query): string
+    {
+        $rows = $this->read(new BuiltQuery('EXPLAIN QUERY PLAN ' . $query->sql, $query->bindings))->getValue();
+
+        return implode("\n", array_map(static fn(array $row): string => Cast::toString($row['detail'] ?? ''), $rows));
+    }
+
+    /** @return array<string, mixed> A shipped style's config. */
+    private static function shipped(string $id): array
+    {
+        $template = json_decode((string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/templates/style/' . $id . '.json'), true);
+        self::assertIsArray($template);
+
+        return Cast::toStringKeyedArray($template['config'] ?? null);
+    }
+
+    private static function columnOf(mixed $style): string
+    {
+        $column = Cast::toStringKeyedArray(Cast::toList(Cast::toStringKeyedArray($style)['columns'] ?? null)[0] ?? null);
+
+        return Cast::toString($column['source'] ?? '') . '.' . Cast::toString($column['field'] ?? '');
+    }
+
+    /** Rows added this week to each source, with the rows a set could read wrong. */
+    private function addThisWeek(): void
+    {
+        $db = $this->library->getDb();
+        $now = time();
+        $recent = gmdate('Y-m-d H:i:s', $now - 2 * 86_400);
+        $files = $this->ints('SELECT id FROM media_files WHERE deleted_at IS NULL ORDER BY id');
+        self::assertGreaterThan(12, count($files));
+
+        // A new file, a removed one, and one in a work folder, which the table does not show.
+        $this->exec("UPDATE media_files SET created_at = '{$recent}' WHERE id IN ({$files[0]}, {$files[1]}, {$files[2]})");
+        $this->exec("UPDATE media_files SET deleted_at = '{$recent}' WHERE id = {$files[1]}");
+        $this->exec("INSERT INTO libraries (id, config_key, name, description, kind) VALUES (" . self::WORK_FOLDER . ", 'staging', 'Staging', '', '" . LibraryKind::WorkFolder->value . "')");
+        $this->exec('UPDATE media_files SET library_id = ' . self::WORK_FOLDER . " WHERE id = {$files[2]}");
+
+        // Plex: one title's winning row is new, and another's second row is new though its first wins.
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (9, 'plex-9', 'Plex Two', 'plex'), (10, 'sonarr-10', 'Sonarr Two', 'sonarr'), (11, 'radarr-11', 'Radarr Off', 'radarr')");
+        $this->exec('UPDATE connections SET enabled = 0 WHERE id IN (5, 11)');
+        $plex = $this->ints("SELECT id FROM mediaserver_titles WHERE service = 'plex' ORDER BY id");
+        self::assertGreaterThan(1, count($plex));
+        $this->exec("UPDATE mediaserver_titles SET remote_added_at = '{$recent}' WHERE id = {$plex[0]}");
+        $this->copyRow('mediaserver_titles', $plex[1], ['connection_id' => 9, 'remote_id' => "'second'", 'remote_added_at' => "'{$recent}'"]);
+        // Jellyfin's connection is off, so its new rows mark nothing.
+        $this->exec("UPDATE mediaserver_titles SET remote_added_at = '{$recent}' WHERE service = 'jellyfin'");
+        $this->exec("UPDATE mediaserver_entries SET remote_added_at = '{$recent}' WHERE service IN ('jellyfin', 'plex', 'emby')");
+
+        // A Plex season added this week, of a title whose episodes have files.
+        $volume = $this->ints('SELECT me.media_volume_id FROM media_entries me JOIN media_entry_items mei ON mei.media_entry_id = me.id ORDER BY me.id LIMIT 1');
+        self::assertCount(1, $volume);
+        $this->exec("INSERT INTO mediaserver_volumes (media_volume_id, connection_id, service, remote_id, remote_added_at, created_at, updated_at) VALUES ({$volume[0]}, 4, 'plex', 'season', '{$recent}', 'now', 'now')");
+
+        // Servarr: a title's own app added it this week, and another title's second app did, which does not win.
+        $servarr = $this->ints('SELECT id FROM mediamanager_titles WHERE connection_id = 2 ORDER BY id');
+        self::assertGreaterThan(1, count($servarr));
+        $this->exec("UPDATE mediamanager_titles SET remote_added_at = '{$recent}' WHERE id = {$servarr[0]}");
+        $this->copyRow('mediamanager_titles', $servarr[1], ['connection_id' => 10, 'remote_id' => "'second'", 'remote_added_at' => "'{$recent}'"]);
+        $servarrFiles = $this->ints('SELECT id FROM mediamanager_files ORDER BY id');
+        $this->exec("UPDATE mediamanager_files SET remote_added_at = '{$recent}' WHERE id IN ({$servarrFiles[0]}, {$servarrFiles[1]})");
+        $this->exec("UPDATE mediamanager_files SET connection_id = 11 WHERE id = {$servarrFiles[1]}");
+
+        // Date Added: a server's date this week, an old server date over a new modified time, and a new modified time alone.
+        $this->exec('UPDATE media_file_server_added_dates SET added_at = ' . ($now - 86_400) . " WHERE media_file_id = (SELECT MIN(media_file_id) FROM media_file_server_added_dates)");
+        $dated = $this->ints('SELECT media_file_id FROM media_file_server_added_dates ORDER BY media_file_id DESC LIMIT 1');
+        $this->exec('UPDATE media_files SET file_mtime = ' . ($now - 86_400) . " WHERE id = {$dated[0]}");
+        $undated = $this->ints('SELECT id FROM media_files WHERE deleted_at IS NULL AND id NOT IN (SELECT media_file_id FROM media_file_server_added_dates) ORDER BY id DESC LIMIT 1');
+        $this->exec('UPDATE media_files SET file_mtime = ' . ($now - 86_400) . " WHERE id = {$undated[0]}");
+
+        // A title added this week, written last, because a server's or an app's new row writes its title's date again.
+        $titles = $this->ints("SELECT DISTINCT mi.media_title_id FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id WHERE mf.deleted_at IS NULL AND mf.id > {$files[2]} ORDER BY 1");
+        $this->exec('UPDATE media_titles SET added_at = ' . ($now - 3 * 86_400) . " WHERE id = {$titles[0]}");
+    }
+
+    /**
+     * Copies a row of a table with some columns given new values, as SQL.
+     *
+     * @param array<string, int|string> $changes
+     */
+    private function copyRow(string $table, int $id, array $changes): void
+    {
+        $columns = array_values(array_diff($this->texts("SELECT name FROM pragma_table_info('{$table}')"), ['id']));
+        $values = array_map(static fn(string $column): string => array_key_exists($column, $changes) ? (string) $changes[$column] : $column, $columns);
+        $this->exec("INSERT INTO {$table} (" . implode(', ', $columns) . ') SELECT ' . implode(', ', $values) . " FROM {$table} WHERE id = {$id}");
+    }
+
+    private function exec(string $sql): void
+    {
+        self::assertTrue($this->library->getDb()->exec($sql), $this->library->getDb()->lastErrorMsg() . ': ' . $sql);
+    }
+
+    /** @return list<int> */
+    private function ints(string $sql): array
+    {
+        return array_map(Cast::toInt(...), $this->texts($sql));
+    }
+
+    /** @return list<string> */
+    private function texts(string $sql): array
+    {
+        $result = $this->library->getDb()->query($sql);
+        self::assertNotFalse($result, $this->library->getDb()->lastErrorMsg());
+        $values = [];
+        while (is_array($row = $result->fetchArray(SQLITE3_NUM))) {
+            $values[] = Cast::toString($row[0] ?? null);
+        }
+
+        return $values;
+    }
+}

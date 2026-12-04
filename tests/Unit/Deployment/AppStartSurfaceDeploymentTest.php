@@ -988,7 +988,7 @@ final class AppStartSurfaceDeploymentTest extends TestCase
             . 'plugin window procedure, so the callback has to hand it to another thread first.',
         );
         self::assertStringContainsString('.run_on_main_thread(move || {', $callback);
-        self::assertStringContainsString('answer_a_second_launch(&handle, asked_to_focus)', $callback);
+        self::assertStringContainsString('answer_a_second_launch(&handle, true)', $callback);
 
         foreach (['open_window(', 'open_window_at(', 'build_window('] as $builds) {
             self::assertStringNotContainsString(
@@ -998,6 +998,28 @@ final class AppStartSurfaceDeploymentTest extends TestCase
                 . 'whole process on the plugin-store lock.',
             );
         }
+    }
+
+    /**
+     * A second launch from the Start menu or the desktop icon brings the open window forward on
+     * every system, and opens a window only when none is open, as the tray's Open does.
+     *
+     * Read as a request for another window, it opened a second window exactly over the first, on
+     * the home page, which looked like the first window losing its page. The tray's New Window,
+     * Ctrl+N, and a link that opens in a new window stay the ways to get a second window.
+     */
+    public function testASecondLaunchBringsTheOpenWindowForwardOnEverySystem(): void
+    {
+        $main = $this->codeOnly($this->read('desktop/src/main.rs'), 'single_instance::init');
+        $begin = strpos($main, 'fn what_a_later_launch_asks(');
+        self::assertIsInt($begin, 'A later launch is no longer read by what_a_later_launch_asks.');
+        $end = strpos($main, "\n}\n", $begin);
+        self::assertIsInt($end);
+        $reading = substr($main, $begin, $end - $begin);
+
+        self::assertFalse(str_contains($main, 'AnotherWindow'), 'A later launch can still ask for another window.');
+        self::assertFalse(str_contains($reading, 'target_os = "macos"'), 'A later launch is read differently on one system.');
+        self::assertStringEndsWith('LaterLaunch::ShowTheApp', rtrim($reading), 'A plain later launch does not show the app.');
     }
 
     /**
@@ -1816,8 +1838,8 @@ final class AppStartSurfaceDeploymentTest extends TestCase
         self::assertStringContainsString('pub const SERVER_RESTARTING_FLAG: &str = "--server-restarting";', $args);
 
         $main = $this->codeOnly($this->read('desktop/src/main.rs'), 'tell_every_window');
-        self::assertStringContainsString('Some(SERVER_STOPPED_EVENT)', $main);
-        self::assertStringContainsString('Some(SERVER_RESTARTING_EVENT)', $main);
+        self::assertStringContainsString('LaterLaunch::TellEveryWindow(SERVER_STOPPED_EVENT)', $main);
+        self::assertStringContainsString('LaterLaunch::TellEveryWindow(SERVER_RESTARTING_EVENT)', $main);
         self::assertStringContainsString('std::thread::spawn(move || tell_every_window(&handle, event));', $main);
         $setup = substr($main, (int) strpos($main, '.setup(move |app| {'));
         self::assertLessThan(

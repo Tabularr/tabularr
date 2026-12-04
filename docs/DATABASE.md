@@ -272,7 +272,7 @@ the ID of each file, media item, and title whose row changes in a column a Folde
 read, numbered by an AUTOINCREMENT sequence. A trigger writes a row only when an update gives one
 of those columns a new value, and a delete writes the ID it removes. A new file writes no row,
 because a reader takes every `media_files` ID above the highest it saw, and so a scan's inserts take
-no statement journal for a trigger. V290 creates the table and its triggers, and a fresh database
+no statement journal for a trigger. V291 creates the table and its triggers, and a fresh database
 gets them from `CurrentSchema`. The journal stays in the main database because a trigger cannot
 write to another one.
 
@@ -280,7 +280,7 @@ write to another one.
 `media_change_marks` holds the highest number pruned, so a kept view that is behind it
 knows rows it needed are gone, and a random token. A restore brings back other files with no
 journal row for any of them, so `RestoreSettlement` gives the restored file a new token, a backup
-from before V290 gets its own when the update creates the journal, and a kept view whose token
+from before V291 gets its own when the update creates the journal, and a kept view whose token
 differs is built again. SQLite refuses to drop a column a trigger names, so a schema step
 that drops a journaled column drops that table's journal triggers first and creates them again
 without the column. Renaming a column rewrites the triggers by itself.

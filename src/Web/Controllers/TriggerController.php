@@ -244,6 +244,7 @@ final class TriggerController
      * POST /ui/settings/triggers/{id}/delete deletes a trigger and its activity, then removes each
      * webhook Tabularr added for it from Sonarr, Radarr, or Lidarr, and answers a line for each
      * removal and for each app that did not answer, whose webhook stays until a person removes it.
+     * Bazarr's one webhook is left as it is, so a line says when it still calls the deleted trigger.
      */
     public function delete(Request $request): Response
     {
@@ -253,7 +254,7 @@ final class TriggerController
         if ($deleted->isFailure()) {
             return $this->writeRefusal('delete id=' . $id, $deleted);
         }
-        $webhooks = $found->isSuccess() ? $this->appWebhook->removeFor($found->getValue()) : [];
+        $webhooks = $found->isSuccess() ? [...$this->appWebhook->removeFor($found->getValue()), ...$this->subtitleWebhook->linesAfterDelete($found->getValue())] : [];
 
         return ApiResponder::ok(['id' => $id, 'deleted' => true, 'webhooks' => $webhooks]);
     }
