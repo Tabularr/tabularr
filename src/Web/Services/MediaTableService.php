@@ -687,6 +687,7 @@ class MediaTableService
                 'per_page'      => $state->perPage,
                 'total_rows'    => 0,
                 'total_files'   => 0,
+                'counted'       => true,
                 'returned_rows' => 0,
                 'returned_files' => 0,
                 'total_matches' => null,

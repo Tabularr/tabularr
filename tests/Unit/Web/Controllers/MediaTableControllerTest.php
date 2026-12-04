@@ -368,7 +368,7 @@ final class MediaTableControllerTest extends TestCase
         self::assertSame(2247, $seen->knownTotalRows);
         self::assertTrue($seen->sortExplicit);
         self::assertSame([
-            'total_rows' => 2247, 'total_files' => 2209, 'total_matches' => null, 'page' => 3, 'per_page' => 200,
+            'total_rows' => 2247, 'total_files' => 2209, 'total_matches' => null, 'counted' => true, 'page' => 3, 'per_page' => 200,
             'column_keys' => ['file.filename'], 'rows' => [$row],
         ], $this->jsonBody($response)['data']);
     }
