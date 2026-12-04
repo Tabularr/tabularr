@@ -236,6 +236,20 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — The feedback website's notice of one message says "Read it in the Inbox:".** It said
   "Read them" for one message too.
+- **Backup — A restore refuses a backup that holds a path with a NUL byte anywhere.** A restore
+  read only the columns a library move rewrites, so a backup whose settings snapshot, waiting
+  tasks, token path mappings, scripts, or list of backups held such a path was restored, and its
+  libraries were written into the settings file. Every column of the database that holds a path or
+  a file name is now read, and such a backup is refused with nothing changed.
+- **Backup — A backup keeps the copy that a restore still running is using.** A backup, such as the
+  scheduled one, deleted the copy of a backup that a restore had put beside the database once the
+  copy was an hour old, even while that restore still ran. It now deletes only a copy that no
+  running restore holds, which is one a stopped restore left.
+- **Backup — The restore offer and Setup's downgrade check name the folder a waiting backup is
+  in.** When an update left its backup waiting in the `.backup-working` folder beside the database,
+  because the backup folder is on another disk, the page of an older version that offers to restore
+  it and Setup's message on Windows both said it was in the backup folder. Both now name the folder
+  it is in.
 - **Backup — The next start deletes the copy of a backup that a stopped restore left.** A restore
   that was stopped after it copied the backup beside the database, such as by a power cut or a
   killed process, left a file named like `tabularr.db.restore-<hex>.tmp`, the size of the whole
