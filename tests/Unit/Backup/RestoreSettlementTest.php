@@ -81,13 +81,13 @@ final class RestoreSettlementTest extends TestCase
             $db->exec($sql);
         }
         $db->close();
-        $before = $this->read($path, 'SELECT token FROM media_change_journal_pruned');
+        $before = $this->read($path, 'SELECT token FROM media_change_marks');
 
         $settled = RestoreSettlement::settle($path, []);
 
         self::assertTrue($settled->isSuccess(), $settled->getMessage());
         self::assertIsString($before);
-        self::assertNotSame($before, $this->read($path, 'SELECT token FROM media_change_journal_pruned'));
+        self::assertNotSame($before, $this->read($path, 'SELECT token FROM media_change_marks'));
     }
 
     public function testTheFloorsOfTheFilesAreTheHigherOfTheOutgoingSequencesAndTheRuntimeIds(): void

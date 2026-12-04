@@ -35,7 +35,7 @@ final class V290MediaChangeJournalTest extends LibraryMutationDatabaseTest
     {
         $fresh = $this->objects();
         self::assertCount(11, $fresh, 'A fresh database has the two tables and nine triggers.');
-        foreach ($this->rows("SELECT name, type FROM sqlite_master WHERE name LIKE 'media_change_journal%'") as $row) {
+        foreach ($this->rows("SELECT name, type FROM sqlite_master WHERE name LIKE 'media_change%'") as $row) {
             $this->exec('DROP ' . RowCast::string($row['type'] ?? null) . ' IF EXISTS ' . RowCast::string($row['name'] ?? null));
         }
         self::assertSame([], $this->objects());
@@ -46,7 +46,7 @@ final class V290MediaChangeJournalTest extends LibraryMutationDatabaseTest
             self::assertTrue($step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger)->isSuccess(), 'Run ' . $run);
             self::assertSame($fresh, $this->objects(), 'Run ' . $run);
         }
-        self::assertSame(0, RowCast::int($this->db->querySingle('SELECT through FROM media_change_journal_pruned WHERE id = 1')));
+        self::assertSame(0, RowCast::int($this->db->querySingle('SELECT through FROM media_change_marks WHERE id = 1')));
     }
 
     public function testAChangeThatMattersWritesTheIdItChanged(): void
@@ -79,7 +79,7 @@ final class V290MediaChangeJournalTest extends LibraryMutationDatabaseTest
     {
         return array_map(
             static fn(array $row): array => [RowCast::int($row['kind'] ?? null), RowCast::int($row['ref_id'] ?? null)],
-            $this->rows('SELECT kind, ref_id FROM media_change_journal ORDER BY seq'),
+            $this->rows('SELECT kind, ref_id FROM media_changes ORDER BY seq'),
         );
     }
 
@@ -88,7 +88,7 @@ final class V290MediaChangeJournalTest extends LibraryMutationDatabaseTest
     {
         return array_map(
             static fn(array $row): string => RowCast::string($row['name'] ?? null) . ' ' . RowCast::string($row['sql'] ?? null),
-            $this->rows("SELECT name, sql FROM sqlite_master WHERE name LIKE 'media_change_journal%' ORDER BY 1"),
+            $this->rows("SELECT name, sql FROM sqlite_master WHERE name LIKE 'media_change%' ORDER BY 1"),
         );
     }
 }

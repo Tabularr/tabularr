@@ -138,7 +138,7 @@ final class V150AddedDatesTest extends TestCase
         // The change journal arrives with v290, and SQLite refuses to drop a column a trigger names.
         foreach (array_keys(MediaChangeJournal::TABLES) as $table) {
             foreach (['updated', 'deleted', 'inserted'] as $event) {
-                $this->exec("DROP TRIGGER IF EXISTS media_change_journal_{$table}_{$event}");
+                $this->exec("DROP TRIGGER IF EXISTS media_changes_{$table}_{$event}");
             }
         }
         $this->exec('DROP TABLE media_file_server_added_dates');

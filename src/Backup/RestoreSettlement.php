@@ -76,7 +76,7 @@ final class RestoreSettlement
             }
             // A backup from before the journal has none, and gets a token of its own when the
             // update creates it.
-            if (isset(self::columns($db, 'media_change_journal_pruned')['token']) && !$db->exec(MediaChangeJournal::RENEW_TOKEN)) {
+            if (isset(self::columns($db, 'media_change_marks')['token']) && !$db->exec(MediaChangeJournal::RENEW_TOKEN)) {
                 $failure = self::failure($db, 'Could not give the change journal of the restored database a new token');
                 $db->exec('ROLLBACK');
 

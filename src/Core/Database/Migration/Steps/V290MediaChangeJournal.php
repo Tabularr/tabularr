@@ -14,7 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v289 to v290: adds `media_change_journal`, where triggers write the id of each file, media item,
+ * v289 to v290: adds `media_changes`, where triggers write the id of each file, media item,
  * and title whose row changes in a way a Folder view's filter can read, so a Folder view opened
  * while a scan runs brings the counts it keeps up to date from the files that changed rather than
  * counting the whole view again, see {@see MediaChangeJournal}.

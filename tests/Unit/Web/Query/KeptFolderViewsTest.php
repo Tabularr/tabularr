@@ -65,7 +65,7 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         $this->seedFile(202, 2, '/work/Beta/b.mkv');
         $this->exec('UPDATE media_files SET library_id = 9 WHERE id = 202');
         // The seed's write is no change a case makes, so the journal starts empty.
-        $this->exec('DELETE FROM media_change_journal');
+        $this->exec('DELETE FROM media_changes');
     }
 
     /** @param list<array<string, mixed>> $rules */
@@ -74,7 +74,7 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
     {
         $paginator = $this->paginator();
         self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules), 'The first count builds the view.');
-        self::assertCount(1, $this->rows('SELECT id FROM runtime.kept_folder_views'));
+        self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_folder_views'));
 
         $writes = [
             'a new file in a new folder' => "INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (300, 10, '/media/Alpha/Season 03/a3.mkv', 'a3.mkv', 'mkv', 1, 1, 'now')",
@@ -143,7 +143,7 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
     {
         $paginator = $this->paginator();
         $this->pageCount($paginator, []);
-        $this->exec("UPDATE runtime.kept_folder_dirs SET files = files + 10 WHERE directory = '/media/Alpha/Season 01'");
+        $this->exec("UPDATE runtime.cache_folder_view_dirs SET files = files + 10 WHERE directory = '/media/Alpha/Season 01'");
 
         $page = $paginator->fetch($this->state([]), []);
 
@@ -157,7 +157,7 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
     {
         $paginator = $this->paginator();
         self::assertSame(5, $this->pageCount($paginator, [])['files']);
-        $this->exec('UPDATE runtime.kept_folder_views SET total_files = total_files + 100');
+        $this->exec('UPDATE runtime.cache_folder_views SET total_files = total_files + 100');
 
         $this->seedFile(300, 1, '/media/Alpha/Season 01/a3.mkv');
 
@@ -170,7 +170,7 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
 
         self::assertSame($this->fullCount([]), $this->pageCount($this->paginator(), []));
 
-        self::assertSame([], $this->rows('SELECT id FROM runtime.kept_folder_views'));
+        self::assertSame([], $this->rows('SELECT id FROM runtime.cache_folder_views'));
     }
 
     /** A view whose filter reads MediaInfo is kept by the change count of the MediaInfo table, and a write to it leaves the view stale. */
@@ -180,12 +180,12 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         $rules = [['source' => 'general', 'field' => 'format', 'operator' => 'eq', 'values' => ['Matroska'], 'enabled' => true]];
         $paginator = $this->paginator();
         self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules));
-        self::assertCount(1, $this->rows('SELECT id FROM runtime.kept_folder_views WHERE stale = 0'));
+        self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_folder_views WHERE stale = 0'));
 
         $this->seedGeneral(200, 'Matroska', 100.0);
 
         self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules));
-        self::assertCount(1, $this->rows('SELECT id FROM runtime.kept_folder_views WHERE stale = 1'));
+        self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_folder_views WHERE stale = 1'));
     }
 
     public function testAFilterThatReadsAnotherFilesRowIsNeverKept(): void
@@ -197,7 +197,7 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         );
 
         self::assertNull($kept->totals('other files', static fn(bool $changedOnly): BuiltQuery => $query, true));
-        self::assertSame([], $this->rows('SELECT id FROM runtime.kept_folder_views'));
+        self::assertSame([], $this->rows('SELECT id FROM runtime.cache_folder_views'));
     }
 
     /** The pruning deletes the journal's rows every kept view applied, and a view behind its mark is built again. */
@@ -208,11 +208,11 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE media_files SET deleted_at = 'now' WHERE id = 102");
         $this->pageCount($paginator, []);
         $this->exec("UPDATE media_files SET deleted_at = 'now' WHERE id = 200");
-        self::assertCount(2, $this->rows('SELECT seq FROM media_change_journal'));
+        self::assertCount(2, $this->rows('SELECT seq FROM media_changes'));
 
         self::assertSame(1, self::assertSucceeded($this->keptViews()->prune(time())), 'The row the view applied is deleted, and the one it did not apply is kept.');
 
-        $this->exec('UPDATE runtime.kept_folder_views SET journal_seq = 0, total_files = 99');
+        $this->exec('UPDATE runtime.cache_folder_views SET journal_seq = 0, total_files = 99');
         self::assertSame($this->fullCount([]), $this->pageCount($paginator, []), 'A view behind the pruned rows is built again.');
     }
 
@@ -225,7 +225,7 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         $paginator = $this->paginator();
         $this->pageCount($paginator, []);
         $this->exec("UPDATE media_files SET deleted_at = 'now' WHERE id IN (102, 200)");
-        $this->exec('DELETE FROM media_change_journal');
+        $this->exec('DELETE FROM media_changes');
 
         $this->exec(MediaChangeJournal::RENEW_TOKEN);
 
@@ -240,8 +240,8 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
 
         self::assertSucceeded($this->paginator()->countView($state, true));
 
-        self::assertCount(1, $this->rows('SELECT id FROM runtime.kept_folder_views'));
-        self::assertSame($this->fullCount([])['files'], RowCast::int($this->db->querySingle('SELECT total_files FROM runtime.kept_folder_views')));
+        self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_folder_views'));
+        self::assertSame($this->fullCount([])['files'], RowCast::int($this->db->querySingle('SELECT total_files FROM runtime.cache_folder_views')));
     }
 
     /**

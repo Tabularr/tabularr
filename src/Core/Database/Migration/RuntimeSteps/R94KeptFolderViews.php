@@ -14,7 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * Creates `runtime.kept_folder_views`, `kept_folder_dirs`, and `kept_folder_members`, where the
+ * Creates `runtime.cache_folder_views`, `cache_folder_view_dirs`, and `cache_folder_view_members`, where the
  * counts of a Folder view are kept across a scan's writes and brought up to date from the files that
  * changed, see {@see \App\Web\Query\KeptFolderViews}. They start empty, so a view is kept from the
  * first time it is counted while a scan runs, or as a run ends.

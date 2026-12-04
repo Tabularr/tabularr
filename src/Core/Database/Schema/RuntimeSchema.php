@@ -1539,7 +1539,7 @@ final class RuntimeSchema
     public static function keptFolderViewStatements(): array
     {
         return [
-            'CREATE TABLE IF NOT EXISTS "runtime"."kept_folder_views" (
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_folder_views" (
                 id          INTEGER PRIMARY KEY,
                 view_key    TEXT    NOT NULL UNIQUE,
                 query_hash  TEXT    NOT NULL,
@@ -1553,15 +1553,15 @@ final class RuntimeSchema
                 built_at    INTEGER NOT NULL,
                 read_at     INTEGER NOT NULL
             )',
-            'CREATE TABLE IF NOT EXISTS "runtime"."kept_folder_dirs" (
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_folder_view_dirs" (
                 id        INTEGER PRIMARY KEY,
                 view_id   INTEGER NOT NULL,
                 directory TEXT    NOT NULL,
                 files     INTEGER NOT NULL,
                 UNIQUE (view_id, directory)
             )',
-            'CREATE INDEX IF NOT EXISTS "runtime"."kept_folder_dirs_group" ON "kept_folder_dirs" (view_id, directory COLLATE NOCASE, files)',
-            'CREATE TABLE IF NOT EXISTS "runtime"."kept_folder_members" (
+            'CREATE INDEX IF NOT EXISTS "runtime"."cache_folder_view_dirs_group" ON "cache_folder_view_dirs" (view_id, directory COLLATE NOCASE, files)',
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_folder_view_members" (
                 view_id INTEGER NOT NULL,
                 file_id INTEGER NOT NULL,
                 dir_id  INTEGER NOT NULL,

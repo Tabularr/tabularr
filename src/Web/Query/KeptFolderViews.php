@@ -239,7 +239,7 @@ class KeptFolderViews implements RunEndCount
             $readAt = time();
             if ($view['read_at'] < $readAt - 86400) {
                 $this->runner->execute(
-                    'UPDATE "runtime"."kept_folder_views" SET read_at = :now WHERE id = :id',
+                    'UPDATE "runtime"."cache_folder_views" SET read_at = :now WHERE id = :id',
                     [':now' => [$readAt, SQLITE3_INTEGER], ':id' => [$view['id'], SQLITE3_INTEGER]],
                     'kept folder view read',
                     LogCategory::forClass(self::class),
@@ -253,7 +253,7 @@ class KeptFolderViews implements RunEndCount
         }
         $startedAt = $this->clock->now();
         $moved = 0;
-        $outcome = $this->transactions->runImmediateOn('runtime', 'kept_folder_views', function () use ($view, $changed, $totals, &$moved): array|string|false {
+        $outcome = $this->transactions->runImmediateOn('runtime', 'cache_folder_views', function () use ($view, $changed, $totals, &$moved): array|string|false {
             $marks = $this->journalMarks();
             if ($marks === null) {
                 return false;
@@ -264,7 +264,7 @@ class KeptFolderViews implements RunEndCount
             }
             if ($view['journal_seq'] !== $marks['journal'] || $view['file_seq'] !== $marks['files']) {
                 $pending = $this->ok($this->runner->fetchScalarInt(
-                    'SELECT COUNT(*) FROM media_change_journal WHERE seq > :from AND seq <= :to',
+                    'SELECT COUNT(*) FROM media_changes WHERE seq > :from AND seq <= :to',
                     [':from' => [$view['journal_seq'], SQLITE3_INTEGER], ':to' => [$marks['journal'], SQLITE3_INTEGER]],
                     'kept folder view journal size',
                     LogCategory::forClass(self::class),
@@ -286,7 +286,7 @@ class KeptFolderViews implements RunEndCount
                 }
             }
             $written = $this->ok($this->runner->execute(
-                'UPDATE "runtime"."kept_folder_views" SET journal_seq = :journal, file_seq = :files, total_files = :total_files, total_dirs = :total_dirs, read_at = :now WHERE id = :id',
+                'UPDATE "runtime"."cache_folder_views" SET journal_seq = :journal, file_seq = :files, total_files = :total_files, total_dirs = :total_dirs, read_at = :now WHERE id = :id',
                 [
                     ':journal' => [$marks['journal'], SQLITE3_INTEGER],
                     ':files' => [$marks['files'], SQLITE3_INTEGER],
@@ -331,9 +331,9 @@ class KeptFolderViews implements RunEndCount
         $range = [':from' => [$view['journal_seq'], SQLITE3_INTEGER], ':to' => [$marks['journal'], SQLITE3_INTEGER]];
         $fills = [
             ["DELETE FROM {$changedTable}", []],
-            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT ref_id FROM media_change_journal WHERE seq > :from AND seq <= :to AND kind = " . MediaChangeJournal::FILE, $range],
-            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT mf.id FROM media_change_journal j JOIN media_files mf ON mf.media_item_id = j.ref_id WHERE j.seq > :from AND j.seq <= :to AND j.kind = " . MediaChangeJournal::ITEM, $range],
-            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT mf.id FROM media_change_journal j JOIN media_items mi ON mi.media_title_id = j.ref_id JOIN media_files mf ON mf.media_item_id = mi.id WHERE j.seq > :from AND j.seq <= :to AND j.kind = " . MediaChangeJournal::TITLE, $range],
+            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT ref_id FROM media_changes WHERE seq > :from AND seq <= :to AND kind = " . MediaChangeJournal::FILE, $range],
+            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT mf.id FROM media_changes j JOIN media_files mf ON mf.media_item_id = j.ref_id WHERE j.seq > :from AND j.seq <= :to AND j.kind = " . MediaChangeJournal::ITEM, $range],
+            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT mf.id FROM media_changes j JOIN media_items mi ON mi.media_title_id = j.ref_id JOIN media_files mf ON mf.media_item_id = mi.id WHERE j.seq > :from AND j.seq <= :to AND j.kind = " . MediaChangeJournal::TITLE, $range],
             ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT id FROM media_files WHERE id > :above AND id <= :highest", [':above' => [$view['file_seq'], SQLITE3_INTEGER], ':highest' => [$marks['files'], SQLITE3_INTEGER]]],
         ];
         foreach ($fills as [$sql, $bindings]) {
@@ -345,7 +345,7 @@ class KeptFolderViews implements RunEndCount
         $now = $this->ok($this->runner->fetchAll($changed->sql, $changed->bindings, 'kept folder view changed members', LogCategory::forClass(self::class)));
         /* sql-identifier: the TEMP table is a class constant */
         $was = $this->ok($this->runner->fetchAll(
-            "SELECT m.file_id, m.dir_id, d.directory FROM \"runtime\".\"kept_folder_members\" m JOIN \"runtime\".\"kept_folder_dirs\" d ON d.id = m.dir_id
+            "SELECT m.file_id, m.dir_id, d.directory FROM \"runtime\".\"cache_folder_view_members\" m JOIN \"runtime\".\"cache_folder_view_dirs\" d ON d.id = m.dir_id
              WHERE m.view_id = :view AND m.file_id IN (SELECT id FROM {$changedTable})",
             [':view' => [$view['id'], SQLITE3_INTEGER]],
             'kept folder view former members',
@@ -386,20 +386,20 @@ class KeptFolderViews implements RunEndCount
         foreach ($moves['removed'] as $fileId => $dirId) {
             $file = [':file' => [$fileId, SQLITE3_INTEGER]];
             $dir = [':dir' => [$dirId, SQLITE3_INTEGER]];
-            if ($this->ok($this->runner->execute('DELETE FROM "runtime"."kept_folder_members" WHERE view_id = :view AND file_id = :file', $view + $file, 'kept folder view file left', $category)) === null
-                || $this->ok($this->runner->execute('UPDATE "runtime"."kept_folder_dirs" SET files = files - 1 WHERE id = :dir', $dir, 'kept folder view folder lost a file', $category)) === null) {
+            if ($this->ok($this->runner->execute('DELETE FROM "runtime"."cache_folder_view_members" WHERE view_id = :view AND file_id = :file', $view + $file, 'kept folder view file left', $category)) === null
+                || $this->ok($this->runner->execute('UPDATE "runtime"."cache_folder_view_dirs" SET files = files - 1 WHERE id = :dir', $dir, 'kept folder view folder lost a file', $category)) === null) {
                 return null;
             }
             $totals['total_files']--;
         }
-        $emptied = $this->ok($this->runner->execute('DELETE FROM "runtime"."kept_folder_dirs" WHERE view_id = :view AND files <= 0', $view, 'kept folder view empty folders', $category));
+        $emptied = $this->ok($this->runner->execute('DELETE FROM "runtime"."cache_folder_view_dirs" WHERE view_id = :view AND files <= 0', $view, 'kept folder view empty folders', $category));
         if ($emptied === null) {
             return null;
         }
         $totals['total_dirs'] -= $emptied;
         foreach ($moves['added'] as $fileId => $directory) {
             $rows = $this->ok($this->runner->executeReturning(
-                'INSERT INTO "runtime"."kept_folder_dirs" (view_id, directory, files) VALUES (:view, :directory, 1)
+                'INSERT INTO "runtime"."cache_folder_view_dirs" (view_id, directory, files) VALUES (:view, :directory, 1)
                  ON CONFLICT (view_id, directory) DO UPDATE SET files = files + 1 RETURNING id, files',
                 $view + [':directory' => [$directory, SQLITE3_TEXT]],
                 'kept folder view folder gained a file',
@@ -413,7 +413,7 @@ class KeptFolderViews implements RunEndCount
                 $totals['total_dirs']++;
             }
             $member = $this->ok($this->runner->execute(
-                'INSERT INTO "runtime"."kept_folder_members" (view_id, file_id, dir_id) VALUES (:view, :file, :dir)
+                'INSERT INTO "runtime"."cache_folder_view_members" (view_id, file_id, dir_id) VALUES (:view, :file, :dir)
                  ON CONFLICT (view_id, file_id) DO UPDATE SET dir_id = excluded.dir_id',
                 $view + [':file' => [$fileId, SQLITE3_INTEGER], ':dir' => [RowCast::int($row['id'] ?? null), SQLITE3_INTEGER]],
                 'kept folder view file joined',
@@ -471,10 +471,10 @@ class KeptFolderViews implements RunEndCount
         }
         $filledMs = ($this->clock->now() - $startedAt) * 1000;
         $fixedJson = Json::encodeValue((object) $fixed) ?? '{}';
-        $totals = $this->transactions->runImmediateOn('runtime', 'kept_folder_views', function () use ($key, $hash, $fixedJson, $marks, $category): array|false {
+        $totals = $this->transactions->runImmediateOn('runtime', 'cache_folder_views', function () use ($key, $hash, $fixedJson, $marks, $category): array|false {
             $now = time();
             $rows = $this->ok($this->runner->executeReturning(
-                'INSERT INTO "runtime"."kept_folder_views" (view_key, query_hash, fixed_json, journal_token, journal_seq, file_seq, total_files, total_dirs, stale, built_at, read_at)
+                'INSERT INTO "runtime"."cache_folder_views" (view_key, query_hash, fixed_json, journal_token, journal_seq, file_seq, total_files, total_dirs, stale, built_at, read_at)
                  VALUES (:key, :hash, :fixed, :token, :journal, :files, 0, 0, 0, :now, :now)
                  ON CONFLICT (view_key) DO UPDATE SET query_hash = excluded.query_hash, fixed_json = excluded.fixed_json, journal_token = excluded.journal_token, journal_seq = excluded.journal_seq,
                      file_seq = excluded.file_seq, stale = 0, built_at = excluded.built_at, read_at = excluded.read_at
@@ -495,7 +495,7 @@ class KeptFolderViews implements RunEndCount
             if ($rows === null || $viewId === 0 || !$this->forgetRows([$viewId])) {
                 return false;
             }
-            $offset = $this->ok($this->runner->fetchScalarInt('SELECT COALESCE(MAX(id), 0) FROM "runtime"."kept_folder_dirs"', [], 'kept folder view folder IDs', $category));
+            $offset = $this->ok($this->runner->fetchScalarInt('SELECT COALESCE(MAX(id), 0) FROM "runtime"."cache_folder_view_dirs"', [], 'kept folder view folder IDs', $category));
             $totals = $this->ok($this->runner->fetchOne('SELECT COALESCE(SUM(files), 0) AS total_files, COUNT(*) AS total_dirs FROM temp.' . self::BUILD_DIRS, [], 'kept folder view totals', $category));
             if ($offset === null || $totals === null) {
                 return false;
@@ -503,9 +503,9 @@ class KeptFolderViews implements RunEndCount
             $bindings = [':view' => [$viewId, SQLITE3_INTEGER], ':offset' => [$offset, SQLITE3_INTEGER]];
             $totals = ['total_files' => RowCast::int($totals['total_files'] ?? null), 'total_dirs' => RowCast::int($totals['total_dirs'] ?? null)];
             $statements = [
-                ['INSERT INTO "runtime"."kept_folder_dirs" (id, view_id, directory, files) SELECT :offset + id, :view, directory, files FROM temp.' . self::BUILD_DIRS, $bindings],
-                ['INSERT INTO "runtime"."kept_folder_members" (view_id, file_id, dir_id) SELECT :view, file_id, :offset + dir_id FROM temp.' . self::BUILD_MEMBERS . ' ORDER BY file_id', $bindings],
-                ['UPDATE "runtime"."kept_folder_views" SET total_files = :total_files, total_dirs = :total_dirs WHERE id = :view', [
+                ['INSERT INTO "runtime"."cache_folder_view_dirs" (id, view_id, directory, files) SELECT :offset + id, :view, directory, files FROM temp.' . self::BUILD_DIRS, $bindings],
+                ['INSERT INTO "runtime"."cache_folder_view_members" (view_id, file_id, dir_id) SELECT :view, file_id, :offset + dir_id FROM temp.' . self::BUILD_MEMBERS . ' ORDER BY file_id', $bindings],
+                ['UPDATE "runtime"."cache_folder_views" SET total_files = :total_files, total_dirs = :total_dirs WHERE id = :view', [
                     ':view' => [$viewId, SQLITE3_INTEGER],
                     ':total_files' => [$totals['total_files'], SQLITE3_INTEGER],
                     ':total_dirs' => [$totals['total_dirs'], SQLITE3_INTEGER],
@@ -518,7 +518,7 @@ class KeptFolderViews implements RunEndCount
                 }
             }
             $oldest = $this->ok($this->runner->fetchColumnList(
-                'SELECT id FROM "runtime"."kept_folder_views" ORDER BY read_at DESC, id DESC LIMIT -1 OFFSET :max',
+                'SELECT id FROM "runtime"."cache_folder_views" ORDER BY read_at DESC, id DESC LIMIT -1 OFFSET :max',
                 [':max' => [SettingsRegistry::KEPT_FOLDER_VIEWS_MAX, SQLITE3_INTEGER]],
                 'kept folder views past the most',
                 $category,
@@ -557,13 +557,13 @@ class KeptFolderViews implements RunEndCount
         $category = LogCategory::forClass(self::class);
         foreach ($viewIds as $viewId) {
             $bindings = [':view' => [$viewId, SQLITE3_INTEGER]];
-            foreach (['kept_folder_members', 'kept_folder_dirs'] as $table) {
+            foreach (['cache_folder_view_members', 'cache_folder_view_dirs'] as $table) {
                 /* sql-identifier: the two table names are literals */
                 if ($this->ok($this->runner->execute('DELETE FROM "runtime"."' . $table . '" WHERE view_id = :view', $bindings, 'kept folder view forgotten', $category)) === null) {
                     return false;
                 }
             }
-            if ($views && $this->ok($this->runner->execute('DELETE FROM "runtime"."kept_folder_views" WHERE id = :view', $bindings, 'kept folder view dropped', $category)) === null) {
+            if ($views && $this->ok($this->runner->execute('DELETE FROM "runtime"."cache_folder_views" WHERE id = :view', $bindings, 'kept folder view dropped', $category)) === null) {
                 return false;
             }
         }
@@ -575,7 +575,7 @@ class KeptFolderViews implements RunEndCount
     private function markStale(int $viewId): void
     {
         $this->runner->execute(
-            'UPDATE "runtime"."kept_folder_views" SET stale = 1 WHERE id = :id',
+            'UPDATE "runtime"."cache_folder_views" SET stale = 1 WHERE id = :id',
             [':id' => [$viewId, SQLITE3_INTEGER]],
             'kept folder view stale',
             LogCategory::forClass(self::class),
@@ -605,7 +605,7 @@ class KeptFolderViews implements RunEndCount
         $groups = [];
         $read = $this->runner->fetchUntil(
             'SELECT MIN(directory) AS label, SUM(files) AS cnt, COUNT(*) AS spellings
-             FROM "runtime"."kept_folder_dirs" INDEXED BY kept_folder_dirs_group
+             FROM "runtime"."cache_folder_view_dirs" INDEXED BY cache_folder_view_dirs_group
              WHERE view_id = :view GROUP BY directory COLLATE NOCASE ORDER BY directory COLLATE NOCASE',
             [':view' => [$view['id'], SQLITE3_INTEGER]],
             'kept folder view window',
@@ -635,10 +635,10 @@ class KeptFolderViews implements RunEndCount
     private function journalMarks(): ?array
     {
         $row = $this->ok($this->runner->fetchOne(
-            "SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'media_change_journal'), 0) AS journal,
+            "SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'media_changes'), 0) AS journal,
                     COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'media_files'), 0) AS files,
-                    COALESCE((SELECT through FROM media_change_journal_pruned WHERE id = 1), 0) AS pruned,
-                    COALESCE((SELECT token FROM media_change_journal_pruned WHERE id = 1), '') AS token",
+                    COALESCE((SELECT through FROM media_change_marks WHERE id = 1), 0) AS pruned,
+                    COALESCE((SELECT token FROM media_change_marks WHERE id = 1), '') AS token",
             [],
             'kept folder view journal marks',
             LogCategory::forClass(self::class),
@@ -660,7 +660,7 @@ class KeptFolderViews implements RunEndCount
     private function find(string $key): ?array
     {
         $row = $this->ok($this->runner->fetchOne(
-            'SELECT id, query_hash, fixed_json, journal_token, journal_seq, file_seq, total_files, total_dirs, stale, read_at FROM "runtime"."kept_folder_views" WHERE view_key = :key',
+            'SELECT id, query_hash, fixed_json, journal_token, journal_seq, file_seq, total_files, total_dirs, stale, read_at FROM "runtime"."cache_folder_views" WHERE view_key = :key',
             [':key' => [$key, SQLITE3_TEXT]],
             'kept folder view',
             LogCategory::forClass(self::class),
@@ -744,7 +744,7 @@ class KeptFolderViews implements RunEndCount
         $done = $this->transactions->runImmediate(function () use ($now, $category, &$deleted): bool {
             $marks = $this->journalMarks();
             $old = $this->ok($this->runner->fetchColumnList(
-                'SELECT id FROM "runtime"."kept_folder_views" WHERE read_at < :before OR journal_seq < :behind',
+                'SELECT id FROM "runtime"."cache_folder_views" WHERE read_at < :before OR journal_seq < :behind',
                 [
                     ':before' => [$now - SettingsRegistry::KEPT_FOLDER_VIEW_KEEP_DAYS * 86_400, SQLITE3_INTEGER],
                     ':behind' => [($marks['journal'] ?? 0) - SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES, SQLITE3_INTEGER],
@@ -756,7 +756,7 @@ class KeptFolderViews implements RunEndCount
                 return false;
             }
             $through = $this->ok($this->runner->fetchScalarInt(
-                'SELECT COALESCE((SELECT MIN(journal_seq) FROM "runtime"."kept_folder_views"), :journal)',
+                'SELECT COALESCE((SELECT MIN(journal_seq) FROM "runtime"."cache_folder_views"), :journal)',
                 [':journal' => [$marks['journal'], SQLITE3_INTEGER]],
                 'kept folder views applied through',
                 $category,
@@ -764,8 +764,8 @@ class KeptFolderViews implements RunEndCount
             if ($through === null) {
                 return false;
             }
-            $count = $this->ok($this->runner->execute('DELETE FROM media_change_journal WHERE seq <= :through', [':through' => [$through, SQLITE3_INTEGER]], 'journal of changed files pruned', $category));
-            $mark = $this->ok($this->runner->execute('UPDATE media_change_journal_pruned SET through = MAX(through, :through) WHERE id = 1', [':through' => [$through, SQLITE3_INTEGER]], 'journal of changed files pruned mark', $category));
+            $count = $this->ok($this->runner->execute('DELETE FROM media_changes WHERE seq <= :through', [':through' => [$through, SQLITE3_INTEGER]], 'journal of changed files pruned', $category));
+            $mark = $this->ok($this->runner->execute('UPDATE media_change_marks SET through = MAX(through, :through) WHERE id = 1', [':through' => [$through, SQLITE3_INTEGER]], 'journal of changed files pruned mark', $category));
             $deleted = $count ?? 0;
 
             return $count !== null && $mark !== null;

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Database\Schema;
 
 /**
- * The `media_change_journal` table of the main database, where triggers write the id of each file,
+ * The `media_changes` table of the main database, where triggers write the id of each file,
  * media item, and title whose row changes in a way a Folder view's filter can read, so a count kept
  * of a view is brought up to date from the files that changed since, rather than counted again,
  * see {@see \App\Web\Query\KeptFolderViews}.
@@ -20,7 +20,7 @@ namespace App\Core\Database\Schema;
  * {@see TableChangeCounts}. A new media item or title changes no file until a file names it, which
  * writes a row of that file, while a new link from a media item to an entry writes the item's id.
  *
- * `media_change_journal_pruned` holds the highest number pruned, so a reader that applied fewer
+ * `media_change_marks` holds the highest number pruned, so a reader that applied fewer
  * rows than that knows rows it needed are gone and counts its view again. It also holds a random
  * token, which a reader keeps beside what it applied. A restore brings back other files without a
  * row for any of them, so `App\Backup\RestoreSettlement` gives the restored file a new token
@@ -35,7 +35,7 @@ namespace App\Core\Database\Schema;
 final class MediaChangeJournal
 {
     /** Gives the journal a new token, which a restore does so no reader keeps what it applied before. */
-    public const string RENEW_TOKEN = 'UPDATE media_change_journal_pruned SET token = lower(hex(randomblob(16))) WHERE id = 1';
+    public const string RENEW_TOKEN = 'UPDATE media_change_marks SET token = lower(hex(randomblob(16))) WHERE id = 1';
 
     /** A row of `media_files`, named by its id. */
     public const int FILE = 0;
@@ -90,38 +90,38 @@ final class MediaChangeJournal
     public static function statements(array $tables = self::TABLES): array
     {
         $statements = [
-            'CREATE TABLE IF NOT EXISTS media_change_journal (
+            'CREATE TABLE IF NOT EXISTS media_changes (
                 seq    INTEGER PRIMARY KEY AUTOINCREMENT,
                 kind   INTEGER NOT NULL,
                 ref_id INTEGER NOT NULL
             )',
-            'CREATE TABLE IF NOT EXISTS media_change_journal_pruned (
+            'CREATE TABLE IF NOT EXISTS media_change_marks (
                 id      INTEGER PRIMARY KEY CHECK (id = 1),
                 through INTEGER NOT NULL,
                 token   TEXT    NOT NULL
             )',
-            'INSERT OR IGNORE INTO media_change_journal_pruned (id, through, token) VALUES (1, 0, lower(hex(randomblob(16))))',
+            'INSERT OR IGNORE INTO media_change_marks (id, through, token) VALUES (1, 0, lower(hex(randomblob(16))))',
         ];
         foreach ($tables as $table => $spec) {
             $kind = $spec['kind'];
             $key = $spec['key'];
             $changed = implode(' OR ', array_map(static fn(string $column): string => "OLD.{$column} IS NOT NEW.{$column}", $spec['columns']));
-            $statements[] = "CREATE TRIGGER IF NOT EXISTS media_change_journal_{$table}_updated AFTER UPDATE OF " . implode(', ', $spec['columns']) . " ON {$table}
+            $statements[] = "CREATE TRIGGER IF NOT EXISTS media_changes_{$table}_updated AFTER UPDATE OF " . implode(', ', $spec['columns']) . " ON {$table}
                 WHEN {$changed}
                 BEGIN
-                    INSERT INTO media_change_journal (kind, ref_id) SELECT {$kind}, NEW.{$key} WHERE NEW.{$key} IS NOT NULL;
-                    INSERT INTO media_change_journal (kind, ref_id) SELECT {$kind}, OLD.{$key} WHERE OLD.{$key} IS NOT NULL AND OLD.{$key} IS NOT NEW.{$key};
+                    INSERT INTO media_changes (kind, ref_id) SELECT {$kind}, NEW.{$key} WHERE NEW.{$key} IS NOT NULL;
+                    INSERT INTO media_changes (kind, ref_id) SELECT {$kind}, OLD.{$key} WHERE OLD.{$key} IS NOT NULL AND OLD.{$key} IS NOT NEW.{$key};
                 END";
-            $statements[] = "CREATE TRIGGER IF NOT EXISTS media_change_journal_{$table}_deleted AFTER DELETE ON {$table}
+            $statements[] = "CREATE TRIGGER IF NOT EXISTS media_changes_{$table}_deleted AFTER DELETE ON {$table}
                 WHEN OLD.{$key} IS NOT NULL
                 BEGIN
-                    INSERT INTO media_change_journal (kind, ref_id) VALUES ({$kind}, OLD.{$key});
+                    INSERT INTO media_changes (kind, ref_id) VALUES ({$kind}, OLD.{$key});
                 END";
             if ($spec['inserts']) {
-                $statements[] = "CREATE TRIGGER IF NOT EXISTS media_change_journal_{$table}_inserted AFTER INSERT ON {$table}
+                $statements[] = "CREATE TRIGGER IF NOT EXISTS media_changes_{$table}_inserted AFTER INSERT ON {$table}
                     WHEN NEW.{$key} IS NOT NULL
                     BEGIN
-                        INSERT INTO media_change_journal (kind, ref_id) VALUES ({$kind}, NEW.{$key});
+                        INSERT INTO media_changes (kind, ref_id) VALUES ({$kind}, NEW.{$key});
                     END";
             }
         }

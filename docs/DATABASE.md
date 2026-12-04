@@ -226,7 +226,7 @@ History and Logs deletes a row that no count was stored under for
 `SettingsRegistry::SHARED_COUNT_KEEP_DAYS`, 30 days, such as one of a connection no library names any
 more, and a key a page still asks for is counted and stored again.
 
-`kept_folder_views`, `kept_folder_dirs`, and `kept_folder_members` in `runtime.db` hold the Folder
+`cache_folder_views`, `cache_folder_view_dirs`, and `cache_folder_view_members` in `runtime.db` hold the Folder
 views kept across a scan's writes, which CACHING.md "Kept Folder views" describes. `RuntimeSchema`
 creates them, and R94 adds them to an existing `runtime.db`. They are safe to empty, because a view
 that is not kept is counted the usual way.
@@ -267,7 +267,7 @@ update as the rest of the file, so it moves the count once, as before.
 
 ### Change journal
 
-`Schema\MediaChangeJournal` keeps `media_change_journal` in the main database, where triggers write
+`Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write
 the ID of each file, media item, and title whose row changes in a column a Folder view's filter can
 read, numbered by an AUTOINCREMENT sequence. A trigger writes a row only when an update gives one
 of those columns a new value, and a delete writes the ID it removes. A new file writes no row,
@@ -277,7 +277,7 @@ gets them from `CurrentSchema`. The journal stays in the main database because a
 write to another one.
 
 `KeptFolderViews` reads the journal and prunes it, as CACHING.md "Kept Folder views" says, and
-`media_change_journal_pruned` holds the highest number pruned, so a kept view that is behind it
+`media_change_marks` holds the highest number pruned, so a kept view that is behind it
 knows rows it needed are gone, and a random token. A restore brings back other files with no
 journal row for any of them, so `RestoreSettlement` gives the restored file a new token, a backup
 from before V290 gets its own when the update creates the journal, and a kept view whose token

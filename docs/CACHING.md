@@ -22,7 +22,7 @@ data is and how it goes stale, never by convenience.
 | Configuration read on every request | `App\Core\Cache\VersionedCache` | Each process's memory | A version bump from the writer, or a TTL |
 | A response fetched while walking a library | `App\Core\Cache\LruMemoryCache` | One object's memory | Eviction by size |
 | A count a page repeats | `FolderGroupCountCacheRepository` | `cache_folder_counts` in the main database | A generation stamp the schema's triggers advance |
-| A Folder view's files and folders while a task run writes | `App\Web\Query\KeptFolderViews` | `kept_folder_*` tables in `runtime.db` | Nothing: the files the change journal names are run through the view's filter again |
+| A Folder view's files and folders while a task run writes | `App\Web\Query\KeptFolderViews` | `cache_folder_views` and its two tables in `runtime.db` | Nothing: the files the change journal names are run through the view's filter again |
 | The library's file count and size | `App\Library\Statistics\LibraryTotalsCache` | `cache_library_totals` in the main database | The same stamp, summed over every library |
 | The group of each series in Metadata Matches' Episode Matching area | `App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupStore` | `cache_episode_order_groups` in the main database | Triggers that mark a series as owed, which the background runner groups again |
 | A picture a source gave | `ArtworkCacheStore` | Files in `cache/artwork` under the data root | A question to its source, its origin, or a limit on size |

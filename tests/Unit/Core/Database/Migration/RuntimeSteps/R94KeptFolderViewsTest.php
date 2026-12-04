@@ -41,7 +41,7 @@ final class R94KeptFolderViewsTest extends TestCase
     private static function tables(SqliteConnection $db): array
     {
         $tables = [];
-        $result = $db->query("SELECT name, sql FROM runtime.sqlite_master WHERE name LIKE 'kept_folder%' OR tbl_name LIKE 'kept_folder%' ORDER BY name");
+        $result = $db->query("SELECT name, sql FROM runtime.sqlite_master WHERE name LIKE 'cache_folder_view%' OR tbl_name LIKE 'cache_folder_view%' ORDER BY name");
         self::assertNotFalse($result);
         while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
             // An index SQLite makes for a UNIQUE or PRIMARY KEY constraint has no SQL of its own.
