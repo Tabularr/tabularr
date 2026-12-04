@@ -154,6 +154,7 @@ final class MacosRuntimeTest extends TestCase
         yield 'no phar, which a package build runs composer on' => [['without' => ['_phar_module_entry']], 'it lacks the extension phar'];
         yield 'zlib under its own name' => [['without' => ['_php_zlib_module_entry']], 'it lacks the extension zlib'];
         yield 'an extension nobody asked for' => [['defined' => ['_imagick_module_entry']], 'it carries the extension imagick, which composer.json does not name'];
+        yield 'an extension nobody asked for, linked private as the build links each one' => [['private' => ['_imagick_module_entry']], 'it carries the extension imagick, which composer.json does not name'];
         yield 'an older macOS' => [['minimum' => [12, 0]], 'it is built for macOS 12.0, and the recipe states 15.0'];
         yield 'a newer macOS' => [['minimum' => [15, 4]], 'it is built for macOS 15.4, and the recipe states 15.0'];
         yield 'an Intel program' => [['cpu' => 0x01000007], 'it is not a program for Apple silicon'];
@@ -260,7 +261,7 @@ final class MacosRuntimeTest extends TestCase
         $strings = "\0";
         $symbols = '';
         $weak = [...$this->strings($recipe, 'weak_imports'), ...$list('weak')];
-        $tables = [[$defined, 0x0f, 0], [$list('local'), 0x0e, 0], [$list('imports'), 0x01, 0], [$weak, 0x01, 0x40]];
+        $tables = [[$defined, 0x0f, 0], [$list('private'), 0x1e, 0], [$list('local'), 0x0e, 0], [$list('imports'), 0x01, 0], [$weak, 0x01, 0x40]];
         $count = 0;
         foreach ($tables as [$names, $type, $description]) {
             foreach ($names as $name) {

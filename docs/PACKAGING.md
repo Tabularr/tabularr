@@ -486,7 +486,7 @@ does not go with, and ImageMagick brought it in. This runtime has neither.
 |---|---|
 | FrankenPHP, PHP, SQLite, Caddy, Mercure, xcaddy, Go's release, the build tags, the extensions, and each library's version | Apple's clang and linker in place of the builder image, so the compiler is the Mac's |
 | The three patches of static-php-cli: the FrankenPHP module's version, SQLite's configure, and xcaddy's version | No patch of `proc_open()`. macOS has `posix_spawn_file_actions_addchdir_np()` since 10.15, and PHP picks it by the deployment target |
-| `SOURCE_DATE_EPOCH`, `-trimpath`, and a fixed `PHP_UNAME` | No Kerberos in curl, so krb5, libedit, and ncurses are out. Apple's Kerberos framework would come with it |
+| `SOURCE_DATE_EPOCH`, `-trimpath`, and a fixed `PHP_UNAME` | No libedit and no ncurses, which the Linux recipe keeps. curl is built without Kerberos on both, so neither runtime carries krb5 or Apple's Kerberos framework |
 
 The stated minimum is the deployment target of every file. A newer SDK also links functions that macOS
 lacks, so the driver compiles with `-Werror=unguarded-availability-new`, which also answers CMake's

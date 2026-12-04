@@ -20,6 +20,24 @@ All notable changes to this project are documented here. The format follows
   80 or 443.** The desktop window and the install summary now write their port, as a browser does,
   so on any other port a Host of `localhost` with no port is a relay's mark, which is what a proxy
   on this computer that passes no X-Forwarded-For sends.
+- **Deploy — The check of the Mac runtime refuses an extension nobody asked for again.**
+  `deploy/macos/check-runtime.php` looked for extensions only among the symbols the program
+  exports, which in the PHP 8.6 runtime held one extension of thirty, so a build that carried an
+  extension `composer.json` does not name would have passed. It now reads every extension the
+  program links, and leaves out only an entry that belongs to one file alone, such as the
+  command-line server's.
+- **Library — A title left with no file by a new title depth hands its matches to the titles that
+  took its files.** When a library is added inside a removed library's folder and makes a title of
+  each album folder where the removed library made one of each artist folder, every new album title
+  takes the artist title's Lidarr, Sonarr, or Radarr match, its TMDB and TheTVDB matches, its
+  choices, and its tags, where the album title holds none of its own. A media server's match moves
+  when all the files went to one title. The artist title keeps everything it held, so nothing is
+  lost, and the scan's connections still read each new title and replace a copied match with what
+  they answer.
+- **Library — The progress bar of a scan with connections follows MediaInfo reads that are slower
+  than expected.** MediaInfo that reads beside the connections now sizes what is left by its own
+  pace, as it already did as a step of its own, so a scan of new files on a slow share no longer
+  reads 96% with a third of its time still to go.
 
 ## [0.1.0-beta] - 2026-12-03
 
