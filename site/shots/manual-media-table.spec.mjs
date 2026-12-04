@@ -237,12 +237,14 @@ shot("metadata-choices", {viewport: {width: 1440, height: 1100}}, async (page) =
 // that holds them. A showcase without them has no TMDB connection, and each shot says so.
 
 /**
- * Opens Metadata Matches on its Episode Orders view and returns its series.
+ * Opens Metadata Matches on one group of its Episode Orders view, such as `needs` for Needs You,
+ * and returns its series.
  *
  * @param {import("@playwright/test").Page} page
+ * @param {string} group
  */
-async function openOrders(page) {
-    await open(page, "/metadata-matches?view=orders");
+async function openOrders(page, group) {
+    await open(page, `/metadata-matches/episodes?view=orders&group=${group}`);
     const rows = page.locator("[data-match-target]");
     if (await rows.count() === 0) {
         throw new Error("The showcase holds no series for Episode Orders. Build it from a live copy with TMDB's rows.");
@@ -251,12 +253,13 @@ async function openOrders(page) {
     return rows;
 }
 
-// Episode Orders: Slam Dunk, an anime whose files carry TheTVDB's four seasons while TMDB's Aired
-// order holds its 101 episodes in one, with how many of its episodes each TMDB order holds and the
-// ways out. Anime is where the sources number episodes most differently. The shot holds that one
-// card, because a picture of several cards is too tall for a person to zoom in on.
+// Episode Orders: Slam Dunk under Ready to Switch, an anime whose files carry TheTVDB's four seasons,
+// which TMDB's Saga Española order holds at their own numbers while its Aired and Absolute orders
+// hold all 101 episodes in one season, with each order's seasons side by side and the ways out.
+// Anime is where the sources number episodes most differently. The shot holds that one card,
+// because a picture of several cards is too tall for a person to zoom in on.
 shot("episode-orders", {viewport: {width: 1440, height: 1100}}, async (page) => {
-    const rows = await openOrders(page);
+    const rows = await openOrders(page, "switch");
     const card = rows.filter({hasText: "Slam Dunk"}).first();
     if (await card.count() === 0) {
         throw new Error("The showcase holds no Episode Orders card for Slam Dunk.");
@@ -267,7 +270,7 @@ shot("episode-orders", {viewport: {width: 1440, height: 1100}}, async (page) => 
 
 // The side by side list of Batman: The Brave and the Bold, whose files no TMDB order fits.
 shot("compare-episodes", {viewport: {width: 1600, height: 1000}}, async (page) => {
-    const rows = await openOrders(page);
+    const rows = await openOrders(page, "needs");
     await rows.filter({hasText: "Batman: The Brave and the Bold"}).first().getByRole("button", {name: "Compare Episodes"}).click();
     const modal = dialog(page);
     await modal.locator("tbody tr").first().waitFor();
@@ -276,11 +279,11 @@ shot("compare-episodes", {viewport: {width: 1600, height: 1000}}, async (page) =
     return modal;
 });
 
-// Metadata Matches on Titles, To Decide, with Tom and Jerry, whose three candidates are close and
-// each have a description, with the first candidate's details open, so the shot shows what its
-// score is made of. The showcase copies the live copy's candidates of Tom and Jerry.
+// Metadata Matches on Titles, To Decide, on its Series tab with Tom and Jerry, whose three candidates
+// are close and each have a description, with the first candidate's details open, so the shot shows
+// what its score is made of. The showcase copies the live copy's candidates of Tom and Jerry.
 shot("review-matches", {viewport: {width: 1440, height: 1200}}, async (page) => {
-    await open(page, "/metadata-matches/titles?view=review");
+    await open(page, "/metadata-matches/titles?view=review&type=series");
     const row = page.locator("[data-match-target]").filter({hasText: "Tom and Jerry"}).first();
     if (await row.count() === 0) {
         throw new Error("The showcase holds no title to decide. Build it with Tom and Jerry's candidates.");

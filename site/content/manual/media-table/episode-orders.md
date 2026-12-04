@@ -66,7 +66,7 @@ Each series with files is in one group, and each group shows how many series it 
 | *Hidden* | The series you hid. *Unhide* puts a series back in its group |
 | *Changed in Plex* | Tabularr set the series' order in Plex. *Undo…* puts back the order it had before |
 
-![The Needs You group of Episodes, with a series that fits no TMDB order](shot:episode-orders "Needs You. The series shows how many of its episodes each order holds, and the ways out in the order to try them.")
+![The Ready to Switch group of Episodes, with an anime that one TMDB order fits](shot:episode-orders "Ready to Switch. The series shows how many of its episodes each order holds in each season, and the ways out in the order to try them.")
 
 *Waiting for Title Matching*, *Not Fetched Yet*, *Hidden*, and *Changed in Plex* only show when they have a series in them.
 
