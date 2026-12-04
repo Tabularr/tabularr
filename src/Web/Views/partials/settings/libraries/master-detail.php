@@ -116,7 +116,7 @@ require __DIR__ . '/../../_path-display.php';
  */
 $pathMark = static function (bool $readOnly, string $path) use ($unwritablePaths, $appReadOnly): string {
     if ($readOnly) {
-        return ' <span class="library-path-mark" data-tooltip="Read only. Tabularr creates, changes, moves, and deletes no file under this path.">'
+        return ' <span class="library-path-mark" data-tooltip="Read only, so Tabularr creates, changes, moves, and deletes no file under this path.">'
             . Icon::LibraryReadOnly->html() . '<span class="sr-only">Read only</span></span>';
     }
     $detail = $unwritablePaths[PathNormalizer::normalize($path)] ?? null;

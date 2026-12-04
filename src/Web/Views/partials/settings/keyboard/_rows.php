@@ -36,7 +36,7 @@ use App\Web\Presenters\ViewEscape;
             <span class="settings-row-heading">
                 <strong><?= ViewEscape::escape($command->label()) ?></strong>
                 <?php if ($desktop): ?>
-                    <?= Badge::html('Desktop App', BadgeTone::Neutral, small: true, attributes: ['data-tooltip' => 'Runs only in the desktop app. A browser tab leaves these keys to the browser.']) ?>
+                    <?= Badge::html('Desktop App', BadgeTone::Neutral, small: true, attributes: ['data-tooltip' => 'Runs only in the desktop app, because a browser tab leaves these keys to the browser.']) ?>
                 <?php endif; ?>
             </span>
             <span class="settings-row-desc"><?= $command->shortcutDescriptionHtml() ?></span>

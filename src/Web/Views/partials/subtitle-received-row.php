@@ -33,7 +33,7 @@ $readsAs = $textLanguageName !== '' ? ViewEscape::escape($textLanguageName . ' b
 </div>
 <?php else: ?>
 <div class="sm-row sm-row-received" role="treeitem" aria-level="2" aria-disabled="true" tabindex="-1"
-     data-received-id="<?= $id ?>" data-tooltip="Received: <?= $name ?>. <?= $reason ?>. Not saved yet.">
+     data-received-id="<?= $id ?>" data-tooltip="Received: <?= $name ?>&#10;<?= $reason ?>&#10;Not saved yet.">
     <span></span><span></span>
     <span class="sm-nm"><?= Icon::SubtitleReceived->html('sm-origin sm-origin--received') ?><span class="sm-tn">file</span><span class="sm-t"><?= $name ?></span></span>
     <span class="sm-lg" data-col="language"><span class="sm-lc sm-lc--plain"><?= $language ?></span></span>
