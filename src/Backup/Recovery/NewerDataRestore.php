@@ -233,7 +233,7 @@ final readonly class NewerDataRestore
     {
         $floors = RestoreSettlement::floorsOfFiles($dbPath, '')->log($this->resultHandler, __METHOD__);
         if ($floors->isFailure()) {
-            return Result::runtimeFailure('The id sequences of the newer database could not be read, so nothing was changed. ' . ReaderMessage::of($floors))
+            return Result::runtimeFailure('The ID sequences of the newer database could not be read, so nothing was changed. ' . ReaderMessage::of($floors))
                 ->withCause($floors)->withCategory(LogCategory::forClass(self::class));
         }
         $settled = RestoreSettlement::settle($stagingPath, $floors->getValue())->log($this->resultHandler, __METHOD__);

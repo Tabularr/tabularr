@@ -79,13 +79,13 @@ $files = match (true) {
             <?php if ($newer->databaseSchema > 0): ?>
                 <div class="gate-fact">
                     <dt>Database</dt>
-                    <dd>Schema v<?= $newer->databaseSchema ?>, and this version reads up to v<?= $databaseReads ?></dd>
+                    <dd>Schema v<?= (int) $newer->databaseSchema ?>, and this version reads up to v<?= $databaseReads ?></dd>
                 </div>
             <?php endif; ?>
             <?php if ($newer->configSchema > 0): ?>
                 <div class="gate-fact">
                     <dt>Settings File</dt>
-                    <dd>Schema v<?= $newer->configSchema ?>, and this version reads up to v<?= $configReads ?></dd>
+                    <dd>Schema v<?= (int) $newer->configSchema ?>, and this version reads up to v<?= $configReads ?></dd>
                 </div>
             <?php endif; ?>
         </dl>

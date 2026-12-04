@@ -63,6 +63,7 @@ final class ViewSecretScanner
         'csrfToken'     => 'The CSRF token is a per-session value the page exists to hand back, and it authorizes nothing on its own.',
         'csrf'          => 'The same token under the name the layout passes it by.',
         'pages/database-unavailable.php:formToken' => "The recovery page's forgery check, which stands in for the CSRF token while the database that holds sessions is closed. The page exists to hand it back, and it opens nothing a visitor to the page could not already press.",
+        'pages/restore-offer.php:formToken' => "The restore offer's forgery check, the same one the recovery page uses, because the main database that holds sessions is closed while the page shows. The page exists to hand it back, and the restore it posts still needs this computer or the recovery code.",
         'tokenMask'     => 'The masked display form, built from ApiToken::displayPrefix() and bullets. It is what replaced the token on the page.',
         'tokenComboConfig'  => "The trigger wizard's dropdown. Its option values are token ids, and the reveal endpoint is the only way to a token.",
         'partials/settings/triggers/trigger-list.php:tokenId' => "A trigger's `token_id`, the row id of its API token, which the wizard preselects. The reveal endpoint is the only way to a token.",

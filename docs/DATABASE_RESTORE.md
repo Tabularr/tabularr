@@ -841,7 +841,7 @@ A restore runs under `DatabaseRecoveryLock` and looks at the files again first, 
    changes nothing;
 2. when `config.json` is newer, reads the settings file the backup carries from its own newest
    `system_backups` row, and refuses a backup that carries none this version reads;
-3. ends the runs that waited in the backup and raises its id sequences above the newer database's;
+3. ends the runs that waited in the backup and raises its ID sequences above the newer database's;
 4. moves `tabularr.db` and `runtime.db` aside to `.set-aside-` names, or neither, and puts the
    backup in place;
 5. when `config.json` is newer, moves it aside too and writes the backup's settings file in its
