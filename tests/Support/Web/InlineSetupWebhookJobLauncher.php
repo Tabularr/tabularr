@@ -20,8 +20,19 @@ final class InlineSetupWebhookJobLauncher extends SetupWebhookJobLauncher
     /** Whether a start leaves the job running, as a job that has not ended yet. */
     public bool $hold = false;
 
-    /** The steps started, each as `kind:step`. @var list<string> */
+    /**
+     * The steps started, each as `kind:step`.
+     *
+     * @var list<string>
+     */
     public array $started = [];
+
+    /**
+     * What each job that ran answered, as `bin/setup-webhook-job.php` turns into its exit code.
+     *
+     * @var list<Result<mixed>>
+     */
+    public array $ran = [];
 
     /** @param \Closure(): SetupWebhookJobRunner $runner */
     public function __construct(private readonly \Closure $runner) {}
@@ -30,7 +41,7 @@ final class InlineSetupWebhookJobLauncher extends SetupWebhookJobLauncher
     {
         $this->started[] = $kind->value . ':' . $step;
         if (!$this->hold) {
-            ($this->runner)()->runStep($kind, $runId, $step);
+            $this->ran[] = ($this->runner)()->runStep($kind, $runId, $step);
         }
 
         return Result::success('Ran the webhook job in the test.', LogLevel::Debug);

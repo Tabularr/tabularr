@@ -23,7 +23,7 @@ $webhookRun = ($webhookRun ?? null) instanceof SetupWebhookRun ? $webhookRun : n
         <?php if ($job->isRunning()): ?>
             <span class="setup-checks__wait"><?= Spinner::html() ?> <span>Tabularr is asking <?= $name ?> to save its webhook. An app that sends Tabularr a test message first can take up to a minute to answer, and leaving this page does not stop it.</span></span>
         <?php elseif ($job->state === SetupWebhookJob::UNCHANGED): ?>
-            <span class="setup-checks__ok"><?= Icon::StatusSuccess->html() ?> <span><?= $name ?> already calls its trigger at <?= ViewEscape::escape($job->address) ?>, so Setup changed nothing there.</span></span>
+            <span class="setup-checks__ok"><?= Icon::StatusSuccess->html() ?> <span><?= $name ?> already calls its trigger at <?= ViewEscape::escape($job->address) ?>, so Tabularr changed nothing there.</span></span>
         <?php elseif ($job->state === SetupWebhookJob::DONE): ?>
             <span class="setup-checks__ok"><?= Icon::StatusSuccess->html() ?> <span><?= ViewEscape::escape($job->line) ?></span></span>
         <?php else: ?>
