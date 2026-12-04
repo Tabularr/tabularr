@@ -51,6 +51,10 @@ final class SystemCertificateStore
      * reach that handle only a day after `deploy\run-app.ps1` wrote it into {@see TRUSTED_ROOTS_FILE}.
      * The value is the supervisor's `$trustedRootsCheckSeconds`, so the handle reads the file again
      * as often as the supervisor writes it.
+     *
+     * Such a handle is also replaced with a new one once it is this old, because it keeps its
+     * connection to the server and resumes its TLS session, and neither is checked against the
+     * trusted roots again, so a server whose root was removed would stay trusted on it.
      */
     public const int CA_CACHE_SECONDS = 60;
 

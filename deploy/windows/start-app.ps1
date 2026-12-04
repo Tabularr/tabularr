@@ -197,8 +197,7 @@ if ($installShape -eq 'none') {
 # means to the person who clicked. Starting the task alone would leave a Server
 # serving with nothing on screen representing it. TabularrShell.exe starts the task
 # itself, so nothing is skipped by going through it, and when a window is already open it
-# opens another one, which is Explorer's behavior and the right answer to a second
-# deliberate launch.
+# brings that window forward, as every second launch does.
 #
 # This runs before the "already answering" check below. Closing the window and leaving the
 # Server in the tray is the default, so an app that is up with no window is the ordinary

@@ -47,6 +47,20 @@ final class InlineStatusTest extends TestCase
         );
     }
 
+    /**
+     * A warning's advice follows its message after a space inside the same text, as an inline part
+     * of its own that the stylesheet draws in the text color, so the warning's color marks only
+     * what happened.
+     */
+    public function testAdviceFollowsTheMessageInlineAsAPartOfItsOwn(): void
+    {
+        self::assertSame(
+            '<div class="inline-status inline-status--sm inline-status--warning">' . Icon::StatusWarning->html('inline-status__icon')
+            . '<span class="inline-status__text">TMDB <b>deleted</b> it. <span class="inline-status__advice">Search &amp; add it.</span></span></div>',
+            InlineStatus::markupHtml('TMDB <b>deleted</b> it.', StatusTone::Warning, small: true, advice: 'Search & add it.'),
+        );
+    }
+
     public function testAnIconReplacesTheTonesOwn(): void
     {
         self::assertStringContainsString(

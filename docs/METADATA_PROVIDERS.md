@@ -425,9 +425,11 @@ in scope. A title stays without an ID only while a source that covers it has not
   kind searches it. A person's match on a record that is gone stays, because only the person changes it.
   `MetadataProviderAnchorCheck` records the provider's "not found" for it, and the row in Metadata
   Matches, the Match block, and the provider's panel on the Sources tab read Record Gone with the
-  sentence `MetadataProviderGoneMatches::text()` builds, such as "TMDB no longer has this record. Use
-  Search Match to choose another." The panel then leaves out its Fetch Failure fact, which would say
-  the same thing again. The match keeps its row's earlier facts, so the provider's
+  sentence `MetadataProviderGoneMatches::gist()` builds, such as "TMDB no longer has this record.",
+  followed by `MetadataProviderGoneMatches::ADVICE`, "Use Search Match to choose another." The row and
+  the panel draw the sentence in the warning color and the advice after it in the text color, and
+  the Match block, which colors neither, reads both as one text from `text()`. The panel then leaves
+  out its Fetch Failure fact, which would say the same thing again. The match keeps its row's earlier facts, so the provider's
   Missing view lists such a title too, beside the titles that hold no fetched row.
 - A movie its media manager names by TMDB or IMDb ID, on TheTVDB, which stands on neither, is
   decided by each candidate's own links. The highest scored candidate whose details link one of

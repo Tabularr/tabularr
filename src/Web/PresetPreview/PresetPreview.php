@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
@@ -23,7 +24,9 @@ use App\Web\Models\MediaTableRow;
 use App\Web\Presenters\HeaderLabelResolver;
 use App\Web\Query\CalculatedRollupMaterializer;
 use App\Web\Query\FilterConditionBuilder;
+use App\Web\Query\MediaTableOrdering;
 use App\Web\Query\MediaTableQueryBuilder;
+use App\Web\Query\StyleMarkedSets;
 use App\Web\Query\StyleWhenQueryBuilder;
 use App\Web\Repositories\MediaRowEnrichmentRepository;
 use App\Web\Services\MediaFilterRuleResolver;
@@ -121,30 +124,41 @@ final readonly class PresetPreview
     }
 
     /**
-     * How many files the rules find, counted only up to one past `$cap`, so an answer above `$cap`
-     * says "more than `$cap`". The count stops at that file, so a rule most files meet answers at
-     * once however large the library is. A rule this version cannot apply fails, as in {@see count()}.
+     * The ids of the files the rules find, one past `$cap` at most, so more than `$cap` of them says
+     * "more than `$cap`", and fewer are every file the rules find. A style's rules are read from one
+     * set for each source they read, {@see StyleMarkedSets}, which stops as soon as it holds more than
+     * `$cap` files, and rules no set reads are left to the table's own statement, which stops at
+     * that file too. A rule this version cannot apply fails, as in {@see count()}.
      *
      * @param list<array<string, mixed>> $rules
-     * @return Result<int>
+     * @return Result<list<int>>
      */
-    public function countUpTo(array $rules, int $cap, bool $isChecked = false): Result
+    public function idsUpTo(array $rules, int $cap, bool $isChecked = false): Result
     {
         $state = $this->filtered($rules, null, $isChecked);
         if ($state->isFailure()) {
             return $state;
         }
-        $counted = $this->withRollups($state->getValue(), [], function (MediaQueryState $state) use ($cap): Result {
+        $read = $this->withRollups($state->getValue(), [], function (MediaQueryState $state) use ($cap): Result {
+            $sets = StyleMarkedSets::plan($state, $cap);
+            if ($sets !== null) {
+                $ids = $sets->idsUpTo($this->all(...));
+
+                return $ids->isFailure() ? $ids : Result::successWithArray(array_map(static fn(int $id): array => ['id' => $id], $ids->getValue()));
+            }
             $ids = (new MediaTableQueryBuilder())->buildAllIdsQuery($state);
 
-            return $this->all(new BuiltQuery('SELECT COUNT(*) FROM (' . $ids->sql . ' LIMIT ' . ($cap + 1) . ')', $ids->bindings));
+            return $this->all(new BuiltQuery('SELECT id FROM (' . $ids->sql . ' LIMIT ' . ($cap + 1) . ')', $ids->bindings));
         }, !$isChecked);
-        if ($counted->isFailure()) {
-            return $counted;
+        if ($read->isFailure()) {
+            return $read;
         }
 
-        return Result::successWithInt(RowCast::int(array_values($counted->getValue()[0] ?? [])[0] ?? null), 'Preview count read up to ' . $cap . '.', LogLevel::Debug)
-            ->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray(
+            array_values(array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $read->getValue())),
+            'Read the files the preset finds, up to ' . $cap . ' and one more.',
+            LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -165,6 +179,33 @@ final readonly class PresetPreview
         }
 
         return $this->draw($columns, $style, $state->getValue(), !$isChecked);
+    }
+
+    /**
+     * The first of the files `$ids` names, in path order, as {@see page()} draws the first files its
+     * rules find. `$ids` are every file the rules find, as {@see idsUpTo()} reads them under its cap,
+     * so the page reads those files alone and tests no rule again.
+     *
+     * @param array<int|string, mixed> $columns
+     * @param array<int|string, mixed>|StyleEvaluator|null $style
+     * @param list<int> $ids
+     * @return Result<PreviewTable>
+     */
+    public function pageOf(array $columns, array|StyleEvaluator|null $style, array $ids, int $limit): Result
+    {
+        $state = $this->state();
+        $state->perPage = $limit;
+        $first = $this->all(new BuiltQuery(
+            'SELECT mf.id FROM media_files mf WHERE mf.id IN (SELECT value FROM json_each(:ids))'
+            . MediaTableOrdering::buildOrderBy($state) . ' LIMIT ' . $limit,
+            [':ids' => [Json::encodeValue($ids) ?? '[]', SQLITE3_TEXT]],
+        ));
+        if ($first->isFailure()) {
+            return $first;
+        }
+        $state->sortedPageIds = array_values(array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $first->getValue()));
+
+        return $this->draw($columns, $style, $state);
     }
 
     /**

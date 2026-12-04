@@ -86,6 +86,7 @@ final class RealtimeDefinitions
                     $probe = new MercurePresenceClient(
                         self::resolve($container, MercureSettings::class),
                         new ServerPortCheck(self::resolve($container, PortHolder::class)),
+                        self::resolve($container, MonotonicClock::class),
                     );
                 }
                 return $probe;

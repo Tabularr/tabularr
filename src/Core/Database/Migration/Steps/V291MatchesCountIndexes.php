@@ -13,7 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v289 to v290: two indexes that the counts of Metadata Matches read, so the counts take a
+ * v290 to v291: two indexes that the counts of Metadata Matches read, so the counts take a
  * fraction of the time when the database is not in memory.
  *
  * The episodes each media server shows add up `leaf_count` over the series rows of
@@ -29,7 +29,7 @@ use App\Core\Models\Result;
  * The step changes no row. One transaction covers it, so a failure changes nothing, and a second
  * run finds every index and makes none of them again.
  */
-final class V290MatchesCountIndexes implements MigrationStep
+final class V291MatchesCountIndexes implements MigrationStep
 {
     /**
      * Each index this step makes, by name, copied from
@@ -47,7 +47,7 @@ final class V290MatchesCountIndexes implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 290;
+        return 291;
     }
 
     public function describe(): string

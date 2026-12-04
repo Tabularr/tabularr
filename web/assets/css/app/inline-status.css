@@ -36,6 +36,13 @@
     white-space: pre-line;
 }
 
+/* What to do about what the message says, after it in the same paragraph, in the text color, so a
+   tone's color marks only what happened. It runs on inline, so it wraps under the message's text
+   rather than under the icon. */
+.inline-status__advice {
+    color: var(--text);
+}
+
 /* The caption size, for a dense footer, the memory panel and a field's error. */
 .inline-status--sm {
     gap: var(--space-2);

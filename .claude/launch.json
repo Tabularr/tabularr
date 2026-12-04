@@ -91,7 +91,7 @@
       "runtimeExecutable": "php",
       "runtimeArgs": [
         "tools/preview-server.php",
-        "--data-root=var/local/preview-data",
+        "--data-root={temp}/tabularr-preview-data/{tree}",
         "--with-jobs",
         "--stand-in=127.0.0.1:8372",
         "--",

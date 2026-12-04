@@ -8,6 +8,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Internal — The development tools keep their temp files under the system temp directory.**
+  The visual suite's browser profiles, table benchmark snapshots, the private preview's data root,
+  the dev server's rendered files, a gate check's output, and Infection's working files no longer
+  land in the checkout. The table benchmark removes a snapshot nothing has used for 30 days, and a
+  test fails when a tool names a new throwaway folder under the checkout.
+- **Desktop — Opening Tabularr again while its window is open brings that window to the front.**
+  On Windows and Linux, opening Tabularr from the Start menu, the desktop icon, or the app menu
+  while its window was open opened a second window exactly over the first, on the home page. The
+  window that is open now comes to the front, restored if it was minimized, and a window opens only
+  when none is open, as on a Mac. Ctrl+N, the window's New Window command, opens a second window.
 - **Performance — The preset website draws its previews sooner.** A preview frame on
   presets.tabularr.com loaded the whole stylesheet of Tabularr, 357 KB, and each card was asked
   for again on every visit. A frame now loads only the rules a preview uses, about 130 KB, which
@@ -45,6 +55,14 @@ All notable changes to this project are documented here. The format follows
   Tabularr starts does, so the first page after it does not count them either. The "Slow request
   detail" line in the log now says how long a request waited for a busy worker before Tabularr
   started on it, and a page that a person waited for that long counts as slow.
+- **Performance — The Preview of the styles Recently Added and Missing IDs opens in a fraction of
+  the time.** A style's Preview tab in the preset browser counts the files the style marks. For
+  these two styles it read every file of the library and tested each one against every condition,
+  which took about 2 s on a library of a million files. It now reads the rows each condition names
+  from that condition's own table, such as the Plex episodes added this week or the series with no
+  TVDB ID, and counts the files those rows belong to, with the same count as before. The update
+  adds an index on the date each media server and Sonarr, Radarr, or Lidarr added a title, a season,
+  an episode, or a file, which takes a few seconds on a large library.
 - **Deploy — The third-party notices no longer name libedit and ncurses as part of the Linux
   runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
   Kerberos used them and it already left that runtime, so the build no longer makes them and the
@@ -56,6 +74,12 @@ All notable changes to this project are documented here. The format follows
   the file's name, and the episode the media server shows, in orange, after the server's logo. The
   file's name gets about four times the width it had at 1280 pixels, and *Open* and *Hide* are icon
   buttons at the end of the row.
+- **UI — The advice of a gone ID's warning on Metadata Matches is in the text color.** On *Missing
+  Titles*, the warning of a title whose ID TMDB or TVDB no longer holds keeps its orange for the
+  sentence that says what happened, and the advice after it, from "Search TMDB for the title it
+  was merged into" on, follows in the same paragraph in the ordinary text color. The *Record Gone*
+  line of a confirmed match, on the *Missing TMDB* and *Missing TVDB* views and on a provider's
+  source in the detail panel, is orange only for "TMDB no longer has this record." in the same way.
 
 ### Fixed
 
@@ -69,6 +93,12 @@ All notable changes to this project are documented here. The format follows
   runs, the pages show the counts from before it until it ends. The counts also read two new
   indexes, so the episodes each media server shows add up in a few milliseconds instead of more
   than a second.
+- **Library — A movie collection's folder split into a title per film no longer gives every film
+  the TMDB or TVDB match you confirmed for the collection.** A match you confirmed on the Metadata
+  Matches page, and a title you marked as not on TMDB or TVDB there, now go to a new title only
+  when all of the old title's files went to that one title, as the matches TMDB and TVDB found do,
+  so TMDB and TVDB search for each film. Hiding a title and the episode order you chose still go to
+  every new title.
 - **Library — A movie collection's folder split into a title per film no longer gives every film
   the collection's TMDB or TVDB match.** When a library added inside a removed library's folder
   makes a title of each folder one level deeper, the new titles take the old title's matches. A
@@ -146,6 +176,12 @@ All notable changes to this project are documented here. The format follows
   address is used for many requests, and it kept the trusted roots it read at its first request for
   24 hours, so a change to the file of trusted roots reached it only a day later. It now reads the
   file again every 60 seconds, as often as Tabularr writes it.
+- **Deploy — A Mercure hub whose root certificate was removed from Windows stops being trusted
+  within about two minutes.** The connection that sends live page updates to a hub at an https
+  address stays open and resumes its encrypted session, and neither is checked against the trusted
+  roots again, so a hub whose root was removed stayed trusted for as long as Tabularr kept sending.
+  Tabularr now opens a new connection to the hub every minute, which checks the hub's certificate
+  in full.
 - **UI — A VobSub subtitle inside a video shows in the video player.** The player drew nothing for
   a VobSub track when it drew picture subtitles in the browser, because Tabularr sent every picture
   subtitle in the form that holds only PGS subtitles. Tabularr now sends a VobSub track in a

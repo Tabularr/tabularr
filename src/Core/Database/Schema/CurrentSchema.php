@@ -1263,6 +1263,10 @@ final class CurrentSchema
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediaserver_volumes_service ON mediaserver_volumes(service)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediaserver_entries_service ON mediaserver_entries(service)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediaserver_files_service ON mediaserver_files(service)');
+        // The date a server added a row, which a style such as Recently Added reads one server's rows by.
+        foreach (self::SERVER_ADDED_INDEXES as $index) {
+            $this->db->exec($index);
+        }
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_title_people_person ON media_title_people(person_id)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_title_tags_tag_title ON media_title_tags(tag_id, media_title_id)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_title_tags_source ON media_title_tags(source_kind, source_key)');
@@ -1492,7 +1496,7 @@ final class CurrentSchema
         $this->db->exec(self::MOVE_PAIR_OPEN_INDEX);
         // The key a title's credit is unique on, once per provider connection. See V289ProviderCastPerConnection.
         $this->db->exec(self::TITLE_CREDIT_UNIQUE_INDEX);
-        // The indexes the counts of Metadata Matches read. See V290MatchesCountIndexes.
+        // The indexes the counts of Metadata Matches read. See V291MatchesCountIndexes.
         foreach (self::MATCHES_COUNT_INDEXES as $sql) {
             /* sql-identifier: MATCHES_COUNT_INDEXES holds only literal DDL */
             $this->db->exec($sql);
@@ -3184,6 +3188,24 @@ SQL;
      * sorts and counts them by, so Wrong Episodes picks its page from every marked row in the
      * index's own pages rather than from rows spread over the whole table. See V285ShownEpisodeIndexes.
      */
+    /**
+     * The indexes on the date a media server added a title, a season, or an episode, which the
+     * Preview of a style such as Recently Added reads one server's rows added this week by. The
+     * tables hold every service's rows, so the indexes lead with the service.
+     * {@see \App\Core\Database\Migration\Steps\V290DateAddedIndexes} made them.
+     */
+    public const array SERVER_ADDED_INDEXES = [
+        'CREATE INDEX IF NOT EXISTS idx_mediaserver_titles_added ON mediaserver_titles(service, remote_added_at)',
+        'CREATE INDEX IF NOT EXISTS idx_mediaserver_volumes_added ON mediaserver_volumes(service, remote_added_at)',
+        'CREATE INDEX IF NOT EXISTS idx_mediaserver_entries_added ON mediaserver_entries(service, remote_added_at)',
+    ];
+
+    /** The indexes on the date a Servarr app added a title or a file, which V290 made beside {@see self::SERVER_ADDED_INDEXES}. */
+    public const array MEDIAMANAGER_ADDED_INDEXES = [
+        'CREATE INDEX IF NOT EXISTS idx_mediamanager_titles_added ON mediamanager_titles(remote_added_at)',
+        'CREATE INDEX IF NOT EXISTS idx_mediamanager_files_added ON mediamanager_files(remote_added_at)',
+    ];
+
     public const string SHOWN_EPISODE_INDEX = 'CREATE INDEX IF NOT EXISTS idx_mediaserver_entries_shown_episode
         ON mediaserver_entries(shown_episode, shown_episode_hidden_at, shown_episode_since, connection_id, media_entry_id) WHERE shown_episode IS NOT NULL';
 
@@ -3431,7 +3453,7 @@ END',
     /**
      * The indexes the counts of Metadata Matches read, so each count reads an index rather than
      * every row of its table: the episodes each media server shows of its series from the index
-     * alone, and the episode count of each season for Different Seasons. See V290MatchesCountIndexes.
+     * alone, and the episode count of each season for Different Seasons. See V291MatchesCountIndexes.
      *
      * @var list<string>
      */
@@ -3976,6 +3998,7 @@ END',
             'CREATE INDEX IF NOT EXISTS idx_mediamanager_files_remote_file_id ON mediamanager_files(remote_file_id)',
             'CREATE INDEX IF NOT EXISTS idx_mediamanager_file_custom_formats_format ON mediamanager_file_custom_formats(mediamanager_custom_format_id, mediamanager_file_id)',
             self::MEDIAMANAGER_TITLE_ABSENCES_HELD_BY_INDEX,
+            ...self::MEDIAMANAGER_ADDED_INDEXES,
         ];
     }
 }

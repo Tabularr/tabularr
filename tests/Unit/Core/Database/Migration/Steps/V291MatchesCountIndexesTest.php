@@ -6,7 +6,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V290MatchesCountIndexes;
+use App\Core\Database\Migration\Steps\V291MatchesCountIndexes;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -17,13 +17,13 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V290MatchesCountIndexes.php
+ * Mirrors: src/Core/Database/Migration/Steps/V291MatchesCountIndexes.php
  *
- * V290 gives a database of V289 the two indexes the counts of Metadata Matches read, as a fresh
+ * V291 gives a database of V290 the two indexes the counts of Metadata Matches read, as a fresh
  * database has them, and keeps every row. The episodes each media server shows read the index on
  * `mediaserver_titles` alone, and a second run makes none of the indexes again.
  */
-final class V290MatchesCountIndexesTest extends TestCase
+final class V291MatchesCountIndexesTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -51,7 +51,7 @@ final class V290MatchesCountIndexesTest extends TestCase
 
     public function testTheStepNamesItsOwnIndexes(): void
     {
-        $file = (new \ReflectionClass(V290MatchesCountIndexes::class))->getFileName();
+        $file = (new \ReflectionClass(V291MatchesCountIndexes::class))->getFileName();
         self::assertIsString($file);
         $source = (string) file_get_contents($file);
 
@@ -60,7 +60,7 @@ final class V290MatchesCountIndexesTest extends TestCase
         self::assertStringContainsString('private const array INDEXES', $source);
     }
 
-    public function testTheStepGivesADatabaseOfV289TheIndexesAFreshOneHasAndKeepsEveryRow(): void
+    public function testTheStepGivesADatabaseOfV290TheIndexesAFreshOneHasAndKeepsEveryRow(): void
     {
         $fresh = $this->indexes();
         self::assertSame(self::INDEXES, array_keys($fresh), 'A fresh database has the two indexes.');
@@ -74,8 +74,8 @@ final class V290MatchesCountIndexesTest extends TestCase
         self::assertSame([], $this->indexes());
         $rows = $this->rows();
         $logger = self::createStub(LoggerInterface::class);
-        $step = new V290MatchesCountIndexes();
-        self::assertSame(290, $step->targetVersion());
+        $step = new V291MatchesCountIndexes();
+        self::assertSame(291, $step->targetVersion());
 
         self::assertTrue($step->apply($this->db, new SchemaDdlOperations($this->main, $logger), $logger)->isSuccess());
         self::assertSame($fresh, $this->indexes());

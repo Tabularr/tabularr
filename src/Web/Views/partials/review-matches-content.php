@@ -384,7 +384,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                             </p>
                         <?php endif; ?>
                         <?php if ($row->goneText() !== ''): ?>
-                            <?= InlineStatus::html($row->goneText(), StatusTone::Warning, small: true) ?>
+                            <?= InlineStatus::markupHtml(ViewEscape::escape($row->goneText()), StatusTone::Warning, small: true, advice: $row->goneAdvice()) ?>
                         <?php endif; ?>
                         <?php if ($names !== []): ?>
                             <p class="pm-row-names" title="<?= ViewEscape::escape(implode("\n", $names)) ?>">Also known as <?= ViewEscape::escape(implode(', ', array_map(static fn(string $name): string => count($names) > 1 || str_contains($name, ',') ? '“' . $name . '”' : $name, array_slice($names, 0, 4)))) ?><?= count($names) > 4 ? ViewEscape::escape(', and ' . CountFormatter::withNoun(count($names) - 4, 'other', 'others')) : '' ?></p>

@@ -63,7 +63,7 @@ setting, so a setting the table reads takes its shipped default, and every servi
 connected.
 
 The app's preset browser draws with the same classes. `StyleSampler` draws a card's styles on a made-up value that meets
-each, with no library, and `PresetPreview::count()`, `countUpTo()`, and `page()` draw a preset over a person's own library when they ask, over the rollups and filter sets the Media page keeps. Both leave out the files of a work folder, as the table does.
+each, with no library, and `PresetPreview::count()`, `idsUpTo()`, `page()`, and `pageOf()` draw a preset over a person's own library when they ask, over the rollups and filter sets the Media page keeps, and `idsUpTo()` reads a style from the sets of `StyleMarkedSets` when they answer it. Both leave out the files of a work folder, as the table does.
 
 `CatalogBuilder` writes each template's file with `App\MediaTable\Presets\PresetFile` and draws what
 `CatalogBuilder::read()` makes of it. That is the app's own Import: a file of an earlier shape is

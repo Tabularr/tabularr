@@ -34,16 +34,22 @@ final class PreviewServer
     /** An address this server may send requests to, as `127.0.0.1:8372`, and then to no other. */
     public const string STAND_IN = '--stand-in=';
 
-    /** Names the data root. A relative folder is read from this checkout. */
+    /**
+     * Names the data root. A relative folder is read from this checkout, `{temp}` stands for the
+     * system temp directory, and `{tree}` for the name of this checkout's folder, so a scratch
+     * root such as `{temp}/tabularr-preview-data/{tree}` stays out of the checkout and apart
+     * from every other worktree's.
+     */
     public const string DATA_ROOT = '--data-root=';
 
     /**
      * What the options before `--` ask for, or the sentence that refuses one.
      *
      * @param list<string> $options
+     * @param string|null $systemTemp the folder `{temp}` stands for, `sys_get_temp_dir()` unless given
      * @return array{services: bool, jobs: bool, dataRoot: string, standIns: list<string>}|string
      */
-    public static function options(array $options, string $appRoot): array|string
+    public static function options(array $options, string $appRoot, ?string $systemTemp = null): array|string
     {
         $asked = ['services' => false, 'jobs' => false, 'dataRoot' => '', 'standIns' => []];
         foreach ($options as $option) {
@@ -56,7 +62,11 @@ final class PreviewServer
             } elseif ($option === self::WITH_JOBS) {
                 $asked['services'] = $asked['jobs'] = true;
             } elseif ($folder !== '') {
-                $folder = str_replace('\\', '/', $folder);
+                $folder = str_replace(
+                    ['{temp}', '{tree}', '\\'],
+                    [rtrim(str_replace('\\', '/', $systemTemp ?? sys_get_temp_dir()), '/'), basename(rtrim(str_replace('\\', '/', $appRoot), '/')), '/'],
+                    $folder,
+                );
                 $isAbsolute = str_starts_with($folder, '/') || preg_match('/^[A-Za-z]:/', $folder) === 1;
                 $asked['dataRoot'] = $isAbsolute ? $folder : $appRoot . '/' . $folder;
             } else {
@@ -149,6 +159,20 @@ final class PreviewServer
         }
 
         return dirname($commonDir);
+    }
+
+    /**
+     * The folder a development tool keeps one tree's scratch in, `tabularr-<tool>/<tree>-<hash>`
+     * under the system temp directory.
+     *
+     * The tree's folder name says whose it is, and a hash of its whole path keeps two trees with
+     * one folder name apart, so nothing a tool renders or caches for a run lands in the checkout.
+     */
+    public static function treeTempFolder(string $systemTemp, string $tool, string $tree): string
+    {
+        $tree = strtolower(rtrim(str_replace('\\', '/', $tree), '/'));
+
+        return rtrim(str_replace('\\', '/', $systemTemp), '/') . '/tabularr-' . $tool . '/' . basename($tree) . '-' . substr(md5($tree), 0, 8);
     }
 
     /** The data root a preview server opens: `TABULARR_DATA_DIR` when set, else the main checkout's default. */

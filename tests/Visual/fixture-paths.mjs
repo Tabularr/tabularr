@@ -8,12 +8,12 @@
  * WORKER, and Playwright picks its `playwright_chromiumdev_profile-*` directory with
  * `os.tmpdir()`, which on Windows is `%TEMP%` of the process doing the launching.
  *
- * Redirecting it matters more than it sounds. 164 leftover profile directories (428 MB, the
- * oldest from 2026-07-18) had piled up in `C:\Windows\Temp`, most of them holding an
- * access-denied `the-real-index` file that nothing in this suite can delete, and a live
- * worker was caught spinning in `fs.rm` retrying one of them during `browser.close()`, which
- * is a teardown Playwright caps at nothing at all. A tree the run itself created under `var/`
- * has no foreign ownership in it, so it deletes.
+ * Redirecting it matters more than it sounds. Leftover profile directories pile up in the host's
+ * temp, most of them holding an access-denied `the-real-index` file that nothing in this suite
+ * can delete, and a live worker was caught spinning in `fs.rm` retrying one of them during
+ * `browser.close()`. A folder of the suite's own, `tabularr-visual-chrome/tree-<port>` under
+ * the host's temp, keeps every run's profiles together where the next run can sweep them, and
+ * keeps them out of every checkout. `fixture-temp.mjs` says why that last part matters.
  *
  * See docs/TESTING.md "The visual suite".
  */
@@ -24,7 +24,7 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {visualPortFor} from "./fixture-port.mjs";
-import {mainCheckoutFor} from "./fixture-tree.mjs";
+import {browserTempRootFor, treeTempDirFor} from "./fixture-temp.mjs";
 
 export const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -36,35 +36,18 @@ export const visualFixtureDir = path.join(rootDir, "var", "visual-regression");
 
 export const visualDatabase = path.join(visualFixtureDir, "tabularr.db");
 
-/** The checkout that owns this tree, which is the tree itself unless it is a worktree. */
-export const mainCheckoutDir = mainCheckoutFor(rootDir);
-
-/**
- * Where every tree's browser profiles live, under the MAIN checkout rather than this one.
- *
- * Deliberately a sibling of the fixture directory rather than a child of it. The fixture
- * directory is the data root the application under test opens, and several settings pages
- * photograph what is in it; a browser profile tree appearing there would be a directory
- * listing inside a baseline.
- *
- * Under the main checkout because a worktree gets deleted and this does not delete. The host
- * refuses to release some of these profiles, with no process holding them, and a single
- * refused profile made an entire worktree undeletable: `git worktree remove` failed, git
- * unregistered the tree anyway, and the directory then survived a reboot, a scheduled
- * `PendingFileRenameOperations` delete and an attempt to detach the filter driver responsible.
- * Only booting to safe mode cleared it. Keeping the profiles out of the worktree does not stop
- * the host refusing them; it stops a refusal costing a worktree.
- */
-export const browserTempRoot = path.join(mainCheckoutDir, "var", "visual-chrome-temp");
-
 /**
  * The host's real temp, captured before the redirection below replaces it. `global-setup.mjs`
- * prunes the historical pile from here; nothing else may write to it.
+ * prunes abandoned profiles from here, and the browser profiles live in a folder of their own
+ * inside it.
  */
 export const systemTempDir = process.env.VISUAL_SYSTEM_TEMP || os.tmpdir();
 
 /** Kept in the environment so a child process, the PHP reaper, a worker, sees the same one. */
 process.env.VISUAL_SYSTEM_TEMP = systemTempDir;
+
+/** Where every tree's browser profiles live, `tabularr-visual-chrome` under the host's temp. */
+export const browserTempRoot = browserTempRootFor(systemTempDir);
 
 /**
  * The port this tree's fixture server binds. Derived from the checkout path, so two worktrees
@@ -194,18 +177,10 @@ export function visualServerLogFor(slot) {
 }
 
 /**
- * This tree's own directory inside the shared root, so two worktrees never share one.
- *
- * Keyed by the port because the port is already this tree's identity: derived from the
- * checkout path, distinct per worktree, and tested for that in `visual-fixture-port.test.js`.
- * A second derivation would be a second thing to keep true.
- *
- * The isolation is load bearing rather than tidy. `global-setup.mjs` empties this directory at
- * the start of a run, and the trees now share a parent, so a single directory would have one
- * run deleting another run's live browser profiles. That is the shape of the bug a shared
- * fixture port already caused once, where one run's pretest reaped another run's live server.
+ * This tree's own folder inside the shared root, keyed by its fixture port, so two worktrees
+ * running the suite at once never share one. See {@link treeTempDirFor}.
  */
-export const browserTempDir = path.join(browserTempRoot, `tree-${visualPort}`);
+export const browserTempDir = treeTempDirFor(browserTempRoot, visualPort);
 
 /** Point this process's temp at the per-run directory, creating it if this is the first. */
 export function redirectTempToRunDirectory() {
@@ -215,48 +190,7 @@ export function redirectTempToRunDirectory() {
     process.env.TMPDIR = browserTempDir;
 }
 
-/**
- * Delete a file or tree if the host will let go of it, and shrug if it will not.
- *
- * Every deletion this suite performs is housekeeping, and every one of them can be legitimately
- * refused: a browser orphaned by an interrupted run still owns files inside its profile
- * (`EBUSY: resource busy or locked` on Windows. Observed on `Default/Account Web Data`), and
- * `C:\Windows\Temp` is full of profiles another identity created. A tidy-up that throws would
- * turn "could not clean up" into "the visual suite will not start", which is the worse bug of
- * the two, and it is not hypothetical: an unguarded `fs.rmSync` did exactly that here.
- *
- * `maxRetries` is worth setting to 0 for anything speculative. Node retries PER ENTRY, so a
- * deep tree whose files are all permission-denied costs `entries * retries * retryDelay` before
- * it gives up. 165 such trees in the host temp took SEVEN MINUTES at the default, in front of
- * a run that was waiting for them. Retry only what is expected to succeed.
- *
- * @param {string} target
- * @param {number} maxRetries
- * @returns {boolean} Whether it is gone.
- */
-export function removeQuietly(target, maxRetries = 3) {
-    try {
-        fs.rmSync(target, {recursive: true, force: true, maxRetries, retryDelay: 200});
-
-        return true;
-    } catch {
-        return false;
-    }
-}
-
-/**
- * The names directly inside a directory, or none at all if it cannot be read.
- *
- * @param {string} directory
- * @returns {string[]}
- */
-export function childrenOf(directory) {
-    try {
-        return fs.readdirSync(directory);
-    } catch {
-        return [];
-    }
-}
+export {childrenOf, removeQuietly} from "./fixture-temp.mjs";
 
 /** Hand this process's temp back, so a teardown can delete the run directory it was using. */
 export function restoreSystemTemp() {

@@ -16,6 +16,7 @@ use App\Realtime\Mercure\MercureTopics;
 use App\Realtime\Mercure\Presence\MercurePresenceClient;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Http\MercureCurlScript;
 use Tests\Support\Net\FixedPortSocketTable;
 
@@ -39,9 +40,9 @@ final class MercurePresenceClientTest extends TestCase
         PerfTrace::end();
     }
 
-    private function client(string $url = 'http://127.0.0.1/hub/'): MercurePresenceClient
+    private function client(string $url = 'http://127.0.0.1/hub/', ?SettableMonotonicClock $clock = null): MercurePresenceClient
     {
-        return new MercurePresenceClient(new MercureSettings($url, null, 'pub-key', true, subscriberKey: 'sub-key'), new \App\Core\Net\ServerPortCheck(new \App\Core\Net\PortHolder(null)));
+        return new MercurePresenceClient(new MercureSettings($url, null, 'pub-key', true, subscriberKey: 'sub-key'), new \App\Core\Net\ServerPortCheck(new \App\Core\Net\PortHolder(null)), $clock ?? new SettableMonotonicClock());
     }
 
     /** Presence authorization uses the subscriber key and an encoded topic segment. */
@@ -173,6 +174,30 @@ final class MercurePresenceClientTest extends TestCase
         }
     }
 
+    /**
+     * The presence client replaces its handle once the handle is as old as the trusted roots it
+     * read may be, because a resumed TLS session is not checked against the trusted roots again,
+     * and a new handle makes the full handshake that is.
+     */
+    public function testTheHandleIsReplacedOnceItIsAsOldAsTheTrustedRootsMayBe(): void
+    {
+        MercureCurlScript::$responses = array_fill(0, 4, ['body' => '{"subscriptions":[]}', 'error' => '', 'code' => 200]);
+        $clock = new SettableMonotonicClock();
+        $client = $this->client('https://example.test/hub', $clock);
+
+        self::assertTrue($client->hasSubscribers(MercureTopics::tasks())->isSuccess());
+        $clock->advance(SystemCertificateStore::CA_CACHE_SECONDS - 0.5);
+        self::assertTrue($client->hasSubscribers(MercureTopics::tasks())->isSuccess());
+        $clock->advance(0.5);
+        self::assertTrue($client->hasSubscribers(MercureTopics::tasks())->isSuccess());
+        $clock->advance(1.0);
+        self::assertTrue($client->hasSubscribers(MercureTopics::tasks())->isSuccess());
+
+        self::assertSame(MercureCurlScript::$handles[0], MercureCurlScript::$handles[1], 'A handle younger than the interval is kept.');
+        self::assertNotSame(MercureCurlScript::$handles[1], MercureCurlScript::$handles[2], 'A handle as old as the interval resumes its TLS session.');
+        self::assertSame(MercureCurlScript::$handles[2], MercureCurlScript::$handles[3], 'The new handle is kept for its own interval.');
+    }
+
     /** Handle allocation failure returns unknown-presence input without a transfer. */
     public function testInitializationFailureReturnsFailureWithoutTransfer(): void
     {
@@ -199,7 +224,7 @@ final class MercurePresenceClientTest extends TestCase
             subscriberKey: 'sub-key',
         );
 
-        $result = (new MercurePresenceClient($settings, new \App\Core\Net\ServerPortCheck(new \App\Core\Net\PortHolder(null))))->hasSubscribers(MercureTopics::taskFiles(1));
+        $result = (new MercurePresenceClient($settings, new \App\Core\Net\ServerPortCheck(new \App\Core\Net\PortHolder(null)), new SettableMonotonicClock()))->hasSubscribers(MercureTopics::taskFiles(1));
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('not configured', $result->getMessage());
@@ -217,7 +242,7 @@ final class MercurePresenceClientTest extends TestCase
 
         self::assertFalse($settings->canQueryPresence());
 
-        $result = (new MercurePresenceClient($settings, new \App\Core\Net\ServerPortCheck(new \App\Core\Net\PortHolder(null))))->hasSubscribers(MercureTopics::taskFiles(1));
+        $result = (new MercurePresenceClient($settings, new \App\Core\Net\ServerPortCheck(new \App\Core\Net\PortHolder(null)), new SettableMonotonicClock()))->hasSubscribers(MercureTopics::taskFiles(1));
 
         self::assertTrue($result->isFailure());
     }
@@ -234,7 +259,7 @@ final class MercurePresenceClientTest extends TestCase
 
         self::assertSame('', $settings->subscriptionsApiUrl());
 
-        $result = (new MercurePresenceClient($settings, new \App\Core\Net\ServerPortCheck(new \App\Core\Net\PortHolder(null))))->hasSubscribers(MercureTopics::taskFiles(1));
+        $result = (new MercurePresenceClient($settings, new \App\Core\Net\ServerPortCheck(new \App\Core\Net\PortHolder(null)), new SettableMonotonicClock()))->hasSubscribers(MercureTopics::taskFiles(1));
 
         self::assertTrue($result->isFailure());
     }
@@ -243,7 +268,7 @@ final class MercurePresenceClientTest extends TestCase
     public function testNoQueryIsSentWhenAnotherProgramHoldsTheHubPort(): void
     {
         $settings = new MercureSettings('http://127.0.0.1:7676/.well-known/mercure', null, 'pub-key', true, subscriberKey: 'sub-key');
-        $client = new MercurePresenceClient($settings, new ServerPortCheck(new PortHolder(new FixedPortSocketTable(FixedPortSocketTable::OTHER_PROGRAM)), static fn(mixed $_handle): bool => true));
+        $client = new MercurePresenceClient($settings, new ServerPortCheck(new PortHolder(new FixedPortSocketTable(FixedPortSocketTable::OTHER_PROGRAM)), static fn(mixed $_handle): bool => true), new SettableMonotonicClock());
         MercureCurlScript::$responses = [['body' => '{"subscriptions":[{"active":true}]}', 'error' => '', 'code' => 200, 'connect' => ['127.0.0.1', 7676, 50000]]];
 
         $result = $client->hasSubscribers(MercureTopics::taskFiles(1));

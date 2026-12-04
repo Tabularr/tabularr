@@ -188,6 +188,35 @@ green against the wrong source tree. No flag changes this. `vendor/` stays out o
 because it is 37M, 26M of it the opaque `phpstan.phar`, and `composer.lock` already pins
 reproducibility. A worktree preview server also needs `TABULARR_DATA_DIR`, which the next section covers.
 
+## Temp files stay out of the checkout
+
+Temp files, scratch data roots, database copies, and benchmark snapshots go under the system temp
+directory, which is `%TEMP%` on Windows and `/tmp` or `TMPDIR` elsewhere, never into the
+checkout. A file a run makes and nothing reads afterward is temp. A checkout holds only what a later
+run reads back, a cache or a record, and each of those stays small or replaces itself. Temp files in
+a checkout pile up unseen, because git ignores them, and a browser profile the host refuses to
+release becomes a folder the maintainer cannot delete in the Documents folder.
+
+A tool keeps one tree's scratch in a folder named for the tree, `tabularr-<tool>/<tree>-<hash>`,
+because several worktrees run the same tool at once. `PreviewServer::treeTempFolder()` names it.
+
+| Where | What writes it |
+|---|---|
+| `tabularr-visual-chrome/tree-<port>` | The visual suite's browser profiles. Global setup empties the tree's folder and removes those of trees idle for a day. |
+| `tabularr-bench-snapshots/<name>` | `tools/table-bench.php` snapshots, removed once nothing has used one for 30 days. |
+| `tabularr-preview-data/<tree>` | The `tabularr-private` preview's data root, through `--data-root={temp}/...`. |
+| `tabularr-dev-server/<tree>-<hash>` | `tools/dev-server.php`'s rendered Caddyfile, php.ini, and Caddy state. |
+| `tabularr-gate-check/<tree>-<hash>` | The output of `php tools/gate.php check`, which the next check replaces. |
+| `tabularr-mutate/<tree>-<hash>` | Infection's coverage and mutated copies, removed when `tools/mutate.php` ends. |
+| `tabularr-vitest-coverage` | A Vitest coverage report, when `--coverage` asks for one. |
+
+What stays in the checkout is read back by a later run: the merge gate's PHPStan caches, compiled
+PHP, ESLint cache, and dependency records under `var/local/`, the mutation captures in
+`var/local/gate/` and the last mutation run's reports in `var/local/infection/`, PHP CS Fixer's
+cache in `var/cache/`, and the visual suite's fixture data roots and server logs, which each run
+replaces. `NoThrowawayFolderInTheCheckoutTest` fails when a tool, a script, the visual suite, or a
+launch entry names a new folder under `var/`, and its list of kept folders says why each one stays.
+
 ## Running the app and querying the database
 
 - Run the app with the `.claude/launch.json` configurations, which [RUNNING_LOCALLY.md](RUNNING_LOCALLY.md)
