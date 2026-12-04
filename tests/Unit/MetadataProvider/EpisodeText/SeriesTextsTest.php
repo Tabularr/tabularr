@@ -325,7 +325,11 @@ final class SeriesTextsTest extends SeriesTextDatabaseTest
         self::assertSame([], $text->leftOut);
     }
 
-    /** A credit of a provider connection that is off is not handed on, as Tabularr does not show it, until the connection is on again. */
+    /**
+     * A credit of a provider connection that is off is not handed on, as Tabularr does not show it, until
+     * the connection is on again. A title shows one connection's cast, the lowest connection of a provider,
+     * so with both on the first TMDB connection's cast is handed on and the second's is not.
+     */
     public function testACreditOfAConnectionThatIsOffIsNotHandedOn(): void
     {
         $this->exec("INSERT INTO connections (id, config_key, name, type, enabled) VALUES (9, 'tmdb-9', 'Off TMDB', 'themoviedb', 0)");
@@ -336,9 +340,7 @@ final class SeriesTextsTest extends SeriesTextDatabaseTest
 
         $this->exec('UPDATE connections SET enabled = 1 WHERE id = 9');
 
-        $text = $this->text();
-        self::assertNotNull($text);
-        self::assertSame(['An Actor', 'An Off Actor'], array_column($text->credits, 'name'));
+        self::assertSame(['An Actor'], array_column($this->text()->credits ?? [], 'name'), 'Both connections are on, and the lower one gives the cast.');
     }
 
     /** Credits of a match Tabularr is not sure of, and TheTVDB's without the person's own key, are left out and named. */
