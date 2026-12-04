@@ -106,7 +106,8 @@ final class ConfiguredRemovalCaptureTest extends TestCase
     /**
      * A path another library configures now, or configures a folder above, keeps its files, so
      * it is not captured, and the bulk deletion guard does not hold a move of a large path. One
-     * no library configures is still captured.
+     * that only a library the config adds names is still captured, as is one no library
+     * configures, so a config.json that renames every library is still held.
      */
     public function testAPathAnotherLibraryConfiguresNowIsNotCaptured(): void
     {
@@ -119,6 +120,7 @@ final class ConfiguredRemovalCaptureTest extends TestCase
         $result = $this->repository()->capturePathsForRemovedLibraries([
             $this->library('tv', ['/media/tv']),
             $this->library('uhd', ['/media/uhd', '/media/tv-4k', '/media/archive']),
+            $this->library('fresh', ['/media/old']),
         ]);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());

@@ -559,9 +559,10 @@ class LibraryRepository
      *    the shape that cost 136,000 rows.
      *  - A library that is in the config, minus the paths the config no longer lists.
      *
-     * A path either source names is left out when an entry still configures it or a folder
-     * above it, because the sync keeps the files under it live. A path moved to another
-     * library is that case.
+     * A path either source names is left out when a library that already exists still
+     * configures it or a folder above it, because the sync keeps the files under it live. A
+     * path moved to another library is that case. A library the config adds does not count,
+     * so a config.json that gives every library a new id is still held and asked about.
      *
      * They are matched as the write matches them: libraries on `config_key` and paths on
      * `strtolower(trim())`. A pre-flight that normalized differently would measure a
@@ -625,11 +626,34 @@ class LibraryRepository
             }
         }
 
-        // A path some library still configures, itself or through a folder above it, keeps its
-        // files, as LibraryConfigSyncService::purgeRemovedPaths() keeps them, so it removes
-        // nothing. That is a path moved to another library.
+        if ($removed === []) {
+            return Result::successWithArray([], 'This config stops covering no path.', LogLevel::Debug)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $existingResult = $this->sqliteStatementRunner->fetchAll(
+            'SELECT config_key FROM libraries WHERE deleted_at IS NULL',
+            [],
+            'capturePathsForRemovedLibraries',
+            LogCategory::forClass(self::class),
+        );
+        if ($existingResult->isFailure()) {
+            return Result::databaseFailure($existingResult->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        $existing = [];
+        foreach ($existingResult->getValue() as $row) {
+            $existing[trim(RowCast::string($row['config_key'] ?? ''))] = true;
+        }
+
+        // A path a library that already exists still configures, itself or through a folder
+        // above it, keeps its files, as LibraryConfigSyncService::purgeRemovedPaths() keeps
+        // them, so it removes nothing. That is a path moved to another library. A library the
+        // config adds is no such case, because a config.json that renamed every library would
+        // otherwise pass unseen, so its paths still count and the held removal names them.
         foreach (array_keys($removed) as $path) {
             foreach ($libraries as $library) {
+                if (!isset($existing[trim($library->id)])) {
+                    continue;
+                }
                 foreach ($library->paths as $libraryPath) {
                     $configured = trim($libraryPath->path);
                     if ($configured !== '' && PathNormalizer::isAncestorOrEqualOnDisk($configured, (string) $path)) {
