@@ -6,10 +6,12 @@ namespace App\Library\Statistics;
 
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -188,6 +190,30 @@ class LibraryStatisticsCache
             return Result::databaseFailure('Could not mark library statistics stale.');
         }
         return Result::success();
+    }
+
+    /**
+     * Marks the stored statistics of the libraries `$libraryIds` stale and keeps the numbers, as
+     * {@see markAllStale()} does for every library. A path moved between two libraries changes
+     * the figures of those two and no other.
+     *
+     * @param list<int> $libraryIds
+     * @return Result<null>
+     */
+    public function markStale(array $libraryIds): Result
+    {
+        if ($libraryIds === []) {
+            return Result::success();
+        }
+        $in = SqlFragment::placeholders(array_values(array_unique($libraryIds)), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+
+        return $this->runner->execute(
+            'UPDATE "runtime"."cache_library_statistics" SET payload_json = json_set(payload_json, :path, 1)
+              WHERE json_valid(payload_json) AND library_id IN (' . $in->sql . ')',
+            [':path' => ['$.' . self::MARKED_STALE_KEY, SQLITE3_TEXT], ...$in->bindings],
+            'LibraryStatisticsCache markStale',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**

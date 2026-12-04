@@ -1,0 +1,370 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Library\Libraries;
+
+use App\Config\AppDataRoot;
+use App\Config\Config;
+use App\Core\Background\BackgroundSupervisor;
+use App\Core\Cache\CacheNamespace;
+use App\Core\Cache\VersionedCache;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Migration\MigrationLock;
+use App\Core\Database\Migration\MigrationState;
+use App\Core\Database\Migration\SchemaMigrator;
+use App\Core\Database\RuntimeDatabase;
+use App\Core\Database\Schema\CacheSchema;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteConnectionFactory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\SystemMonotonicClock;
+use App\Kernel\Definitions;
+use App\Library\Cleanup\HeldConfigRemoval;
+use App\Library\Services\LibraryConfigSyncService;
+use App\MediaServer\MediaServerIdentityRefresh;
+use App\Web\Services\ConnectionFirstFill;
+use DI\Container;
+use DI\ContainerBuilder;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * A library path moved from one library to another in one save keeps everything it had, because
+ * its files stay where they are on disk.
+ *
+ * The save is the real {@see LibraryConfigSyncService::saveLibraries()} over the application's
+ * container, a migrated database and a config.json, so the library rows, the path rows and the
+ * file rows are written as a person's save writes them. Each file under the moved path has a
+ * MediaInfo row, a media manager row and a media server row, which the deletion cleaner would
+ * remove if the save read the path as removed.
+ */
+final class LibraryPathMoveTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private const string FIRST_SCAN = '2026-11-01 10:00:00';
+    private const string NOW = '2026-12-01 10:00:00';
+    private const string FILLED = '2026-11-02 10:00:00';
+
+    private string $root = '';
+    private string $moved = '';
+    private string $kept = '';
+    private string $other = '';
+    private ?Container $container = null;
+    private ?SqliteConnection $db = null;
+    private string|false $previousDataDir = false;
+
+    protected function setUp(): void
+    {
+        $this->previousDataDir = getenv(AppDataRoot::ENV_VAR);
+        $this->openLibrary();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->container = null;
+        $this->db?->close();
+        $this->db = null;
+        gc_collect_cycles();
+        putenv($this->previousDataDir === false ? AppDataRoot::ENV_VAR : AppDataRoot::ENV_VAR . '=' . $this->previousDataDir);
+        AppDataRoot::resetForTests();
+        parent::tearDown();
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function orders(): iterable
+    {
+        yield 'the library it moves to listed first' => [true];
+        yield 'the library it moves to listed last' => [false];
+    }
+
+    /**
+     * The moved path keeps its row, so its first scan, its media servers and its own settings
+     * stay, and every file under it stays live with its item, its MediaInfo, its media manager
+     * row and its media server row, in the library it moved to. The other paths of both libraries
+     * keep their rows and their files.
+     */
+    #[DataProvider('orders')]
+    public function testAMovedPathKeepsItsRowAndEveryFileUnderIt(bool $targetFirst): void
+    {
+        $before = $this->state();
+        $this->db()->exec("INSERT INTO \"runtime\".mediaserver_library_fills (library_id, connection_id, filled_at) VALUES (" . $this->libraryId('movies') . ', ' . $this->connectionId('plex') . ", '" . self::FILLED . "')");
+        $firstFill = $this->container()->get(ConnectionFirstFill::class);
+        self::assertInstanceOf(ConnectionFirstFill::class, $firstFill);
+
+        $serving = $firstFill->beforeSave();
+        $saved = $this->sync()->saveLibraries($this->entries(moved: true, targetFirst: $targetFirst));
+        $queued = $firstFill->afterSave($serving);
+
+        self::assertTrue($saved->isSuccess(), $saved->getMessage());
+        self::assertSame([], $queued, 'A move queues no task.');
+        self::assertSame(0, $this->db()->querySingle('SELECT COUNT(*) FROM "runtime".tasks'), 'A move queues no task.');
+        self::assertSame(
+            [$this->libraryId('films') . ' ' . self::FILLED, $this->libraryId('movies') . ' ' . self::FILLED],
+            $this->fills(),
+            'Plex keeps its record of the moved files under the library they moved to, so no scan reads them again as a first fill.',
+        );
+        $films = $this->libraryId('films');
+        $expected = $before;
+        $expected['paths'][$this->moved]['library_id'] = $films;
+        foreach ($expected['files'] as $path => $file) {
+            if (str_starts_with($path, $this->moved . '/')) {
+                $expected['files'][$path]['library_id'] = $films;
+            }
+        }
+        self::assertSame($expected, $this->state());
+        self::assertSame([], $this->firstScansWaiting(), 'The moved path does not wait for Start First Scan.');
+    }
+
+    /**
+     * A config.json edited by hand that moves the path holding most of the files is applied at the
+     * next start, because the bulk deletion guard counts only what the config stops covering, and
+     * the moved path is still covered.
+     */
+    public function testAMoveMadeInConfigJsonIsNotHeldByTheBulkDeletionGuard(): void
+    {
+        $before = $this->state();
+        $this->writeConfig($this->entries(moved: true, targetFirst: false));
+
+        // A start reads config.json anew, and the cache of this container's registry stands in for
+        // the process a start replaces.
+        $cache = $this->container()->get(VersionedCache::class);
+        self::assertInstanceOf(VersionedCache::class, $cache);
+        $cache->bump(CacheNamespace::CONFIG_LIBRARIES);
+        // Unforced, as a start runs it, because only that pass is guarded.
+        $synced = $this->sync()->syncFromConfigIfNeeded();
+
+        self::assertTrue($synced->isSuccess() && !$synced->isNoOp(), $synced->getMessage());
+        self::assertSame($this->libraryId('films'), $this->state()['paths'][$this->moved]['library_id']);
+        self::assertSame(
+            $before['files'][$this->moved . '/Arrival (2016)/Arrival (2016).mkv']['media_item_id'],
+            $this->state()['files'][$this->moved . '/Arrival (2016)/Arrival (2016).mkv']['media_item_id'],
+        );
+        self::assertSame(0, $this->db()->querySingle('SELECT COUNT(*) FROM media_files WHERE deleted_at IS NOT NULL'));
+        self::assertNull($this->db()->querySingle("SELECT setting_value FROM app_settings WHERE setting_key = '" . HeldConfigRemoval::KEY_AFFECTED . "' AND deleted_at IS NULL"), 'No removal is held.');
+    }
+
+    /**
+     * The rows a move must leave as they were, apart from the library the moved path and its
+     * files belong to.
+     *
+     * @return array{paths: array<string, array<string, mixed>>, files: array<string, array<string, mixed>>}
+     */
+    private function state(): array
+    {
+        $paths = [];
+        $rows = $this->db()->query('SELECT lp.id, lp.library_id, lp.path, lp.media_type, lp.title_depth, lp.media_manager_connection_id, lp.first_scan_started_at, lp.deleted_at,
+                (SELECT group_concat(c.config_key) FROM library_path_media_servers lpms JOIN connections c ON c.id = lpms.connection_id WHERE lpms.library_path_id = lp.id) AS servers
+              FROM library_paths lp WHERE lp.deleted_at IS NULL ORDER BY lp.path');
+        self::assertNotFalse($rows);
+        while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $paths[(string) $row['path']] = $row;
+        }
+        $files = [];
+        $rows = $this->db()->query('SELECT mf.id, mf.file_path, mf.library_id, mf.media_item_id, mf.deleted_at,
+                (SELECT COUNT(*) FROM mediainfo_general_tracks g WHERE g.media_file_id = mf.id) AS mediainfo,
+                (SELECT COUNT(*) FROM mediamanager_files m WHERE m.media_file_id = mf.id) AS manager,
+                (SELECT COUNT(*) FROM mediaserver_files s WHERE s.media_file_id = mf.id) AS server
+              FROM media_files mf ORDER BY mf.file_path');
+        self::assertNotFalse($rows);
+        while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $files[(string) $row['file_path']] = $row;
+        }
+
+        return ['paths' => $paths, 'files' => $files];
+    }
+
+    /** @return list<string> each library Plex holds a record of, with the time it settled */
+    private function fills(): array
+    {
+        $rows = $this->db()->query('SELECT library_id, filled_at FROM "runtime".mediaserver_library_fills ORDER BY library_id DESC');
+        self::assertNotFalse($rows);
+        $fills = [];
+        while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $fills[] = $row['library_id'] . ' ' . $row['filled_at'];
+        }
+
+        return $fills;
+    }
+
+    /** @return list<string> the paths whose first scan has not started */
+    private function firstScansWaiting(): array
+    {
+        $rows = $this->db()->query('SELECT path FROM library_paths WHERE deleted_at IS NULL AND first_scan_started_at IS NULL ORDER BY path');
+        self::assertNotFalse($rows);
+        $paths = [];
+        while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $paths[] = (string) $row['path'];
+        }
+
+        return $paths;
+    }
+
+    /**
+     * The two libraries: Movies holds the moved path and one it keeps, and Films one other path.
+     * With `$moved` the moved path is the last path of Films.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function entries(bool $moved, bool $targetFirst = false): array
+    {
+        $path = fn(string $path, array $servers): array => [
+            'path' => $path, 'media_type' => 'movie', 'title_depth' => 1, 'connection_id' => 'radarr',
+            'media_servers' => $servers, 'inotify_enabled' => false,
+        ];
+        $movies = ['id' => 'movies', 'name' => 'Movies', 'paths' => $moved ? [$path($this->kept, [])] : [$path($this->moved, ['plex']), $path($this->kept, [])]];
+        $films = ['id' => 'films', 'name' => 'Films', 'paths' => $moved ? [$path($this->other, []), $path($this->moved, ['plex'])] : [$path($this->other, [])]];
+
+        return $targetFirst ? [$films, $movies] : [$movies, $films];
+    }
+
+    private function openLibrary(): void
+    {
+        $this->root = str_replace('\\', '/', $this->createTemporaryDirectory('library-path-move'));
+        $this->moved = $this->root . '/Movies 4K';
+        $this->kept = $this->root . '/Movies';
+        $this->other = $this->root . '/Films';
+        foreach ([$this->root . '/trash', $this->moved, $this->kept, $this->other] as $folder) {
+            mkdir($folder);
+        }
+        putenv(AppDataRoot::ENV_VAR . '=' . $this->root);
+        AppDataRoot::resetForTests();
+        $this->writeConfig([]);
+        $config = new Config([], $this->root . '/config.json');
+        $logger = new SpyLogger();
+        $this->db = new SqliteConnection($this->root . '/tabularr.db');
+        (new SqliteConnectionFactory())->configure($this->db, self::createStub(LoggerInterface::class));
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+        $main->method('getDatabasePath')->willReturn($this->root . '/tabularr.db');
+        $runtime = new RuntimeDatabase($logger, $this->root);
+        $schema = new CacheSchema($logger);
+        (new SchemaMigrator(
+            new SystemMonotonicClock(),
+            $main,
+            $logger,
+            $runtime,
+            $schema,
+            new MigrationState($this->root . '/migration.json'),
+            new MigrationLock($this->root . '/migration.lock'),
+        ))->migrate();
+
+        $supervisor = self::createStub(BackgroundSupervisor::class);
+        $supervisor->method('ensureRunning')->willReturn(Result::success());
+        $builder = new ContainerBuilder();
+        $builder->addDefinitions(array_merge(
+            Definitions\BackupDefinitions::definitions(),
+            Definitions\ConnectionsDefinitions::definitions(),
+            Definitions\CoreDefinitions::definitions(),
+            Definitions\MediaInfoDefinitions::definitions(),
+            Definitions\LibraryDefinitions::definitions(),
+            Definitions\MediaServerDefinitions::definitions(),
+            Definitions\MetadataProviderDefinitions::definitions(),
+            Definitions\MediaProcessingDefinitions::definitions(),
+            Definitions\RealtimeDefinitions::definitions(),
+            Definitions\TasksDefinitions::definitions(),
+            Definitions\UpdatesDefinitions::definitions(),
+            Definitions\WebDefinitions::definitions(),
+            Definitions\MediaManagerDefinitions::definitions(),
+        ));
+        $builder->addDefinitions([
+            MainDatabase::class               => $main,
+            Config::class                     => $config,
+            LoggerInterface::class            => $logger,
+            RuntimeDatabase::class            => $runtime,
+            CacheSchema::class                => $schema,
+            BackgroundSupervisor::class       => $supervisor,
+            MediaServerIdentityRefresh::class => self::createStub(MediaServerIdentityRefresh::class),
+        ]);
+        $this->container = $builder->build();
+
+        // A start applies config.json, connections and libraries both, as a start does.
+        $this->writeConfig($this->entries(moved: false));
+        $synced = $this->sync()->syncFromConfigIfNeeded(true);
+        self::assertTrue($synced->isSuccess(), $synced->getMessage());
+        $this->db()->exec("UPDATE library_paths SET first_scan_started_at = '" . self::FIRST_SCAN . "'");
+        foreach ([$this->moved . '/Arrival (2016)/Arrival (2016).mkv', $this->moved . '/Dune (2021)/Dune (2021).mkv', $this->moved . '/Heat (1995)/Heat (1995).mkv',
+                  $this->kept . '/Alien (1979)/Alien (1979).mkv', $this->other . '/Up (2009)/Up (2009).mkv'] as $index => $file) {
+            $this->addFile($index + 1, $file);
+        }
+        $affinity = $this->db()->exec('UPDATE media_files SET library_id = (SELECT lp.library_id FROM library_paths lp WHERE media_files.file_path LIKE lp.path || \'/%\' AND lp.deleted_at IS NULL)');
+        self::assertTrue($affinity);
+    }
+
+    /** A live file with its title, its item, a MediaInfo row, a Radarr row and a Plex row. */
+    private function addFile(int $id, string $path): void
+    {
+        mkdir(dirname($path), 0777, true);
+        file_put_contents($path, 'video');
+        $radarr = $this->connectionId('radarr');
+        $plex = $this->connectionId('plex');
+        $folder = dirname($path);
+        $name = basename($path);
+        foreach ([
+            "INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES ($id, '$name', '$folder', 'movie', '" . self::NOW . "', '" . self::NOW . "')",
+            "INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES ($id, $id, '" . self::NOW . "', '" . self::NOW . "')",
+            "INSERT INTO media_files (id, file_path, filename, file_extension, file_size, file_mtime, media_item_id, created_at) VALUES ($id, '$path', '$name', 'mkv', 5, 1, $id, '" . self::NOW . "')",
+            "INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size) VALUES ($id, 1, 5)",
+            "INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES ($id, $radarr, 'radarr', '$id', '" . self::NOW . "', '" . self::NOW . "')",
+            "INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES ($id, $plex, 'plex', '$id', '" . self::NOW . "', '" . self::NOW . "')",
+        ] as $sql) {
+            self::assertTrue($this->db()->exec($sql), $this->db()->lastErrorMsg() . ' in ' . $sql);
+        }
+    }
+
+    /** @param list<array<string, mixed>> $libraries */
+    private function writeConfig(array $libraries): void
+    {
+        file_put_contents($this->root . '/config.json', json_encode([
+            'schema_version' => 4,
+            'global_config'  => ['db_dir' => $this->root, 'trash_dir' => $this->root . '/trash', 'library_cache_size_mb' => 0],
+            'libraries'      => $libraries,
+            'connections'    => [
+                ['id' => 'radarr', 'name' => 'Radarr', 'type' => 'radarr', 'enabled' => true, 'address' => '127.0.0.1', 'port' => 9, 'api_key' => 'test-key'],
+                ['id' => 'plex', 'name' => 'Plex', 'type' => 'plex', 'enabled' => true, 'address' => '127.0.0.1', 'port' => 9, 'api_key' => 'test-key'],
+            ],
+        ], JSON_THROW_ON_ERROR) . "\n");
+    }
+
+    private function libraryId(string $key): int
+    {
+        $id = $this->db()->querySingle("SELECT id FROM libraries WHERE config_key = '$key' AND deleted_at IS NULL");
+        self::assertIsInt($id);
+
+        return $id;
+    }
+
+    private function connectionId(string $key): int
+    {
+        $id = $this->db()->querySingle("SELECT id FROM connections WHERE config_key = '$key' AND deleted_at IS NULL");
+        self::assertIsInt($id, "The connection $key has a row.");
+
+        return $id;
+    }
+
+    private function sync(): LibraryConfigSyncService
+    {
+        $sync = $this->container()->get(LibraryConfigSyncService::class);
+        self::assertInstanceOf(LibraryConfigSyncService::class, $sync);
+
+        return $sync;
+    }
+
+    private function container(): Container
+    {
+        self::assertNotNull($this->container);
+
+        return $this->container;
+    }
+
+    private function db(): SqliteConnection
+    {
+        self::assertNotNull($this->db);
+
+        return $this->db;
+    }
+}

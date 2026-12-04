@@ -291,6 +291,50 @@ class MediaServerLibraryFillRepository
     }
 
     /**
+     * Writes the record of `$toLibraryId` with the server from the records of `$fromLibraryIds`,
+     * and of `$toLibraryId` itself when `$keepsOwn`: the earliest settle, and open since the
+     * earliest open when one of them is open. When one of them has no record, the library's
+     * record is deleted, so the next scan reads it as a first fill.
+     *
+     * @param list<int> $fromLibraryIds
+     * @return Result<int> the rows written or deleted
+     */
+    public function carry(int $connectionId, int $toLibraryId, array $fromLibraryIds, bool $keepsOwn): Result
+    {
+        $libraryIds = array_values(array_unique($keepsOwn ? [...$fromLibraryIds, $toLibraryId] : $fromLibraryIds));
+        $in = SqlFragment::placeholders($libraryIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $read = $this->sqliteStatementRunner->fetchOne(
+            'SELECT COUNT(*) AS records, MIN(filled_at) AS filled_at, MIN(open_since) AS open_since
+               FROM "runtime"."mediaserver_library_fills"
+              WHERE connection_id = :connection AND library_id IN (' . $in->sql . ')',
+            [':connection' => [$connectionId, SQLITE3_INTEGER], ...$in->bindings],
+            'carry read',
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $row = $read->getValue() ?? [];
+        if (RowCast::int($row['records'] ?? 0) < count($libraryIds)) {
+            return $this->forget([$connectionId => [$toLibraryId]]);
+        }
+        $openSince = RowCast::nullableString($row['open_since'] ?? null);
+
+        return $this->sqliteStatementRunner->execute(
+            'INSERT INTO "runtime"."mediaserver_library_fills" (library_id, connection_id, filled_at, open_since) VALUES (:library, :connection, :filled, :open)
+             ON CONFLICT(library_id, connection_id) DO UPDATE SET filled_at = excluded.filled_at, open_since = excluded.open_since',
+            [
+                ':library'    => [$toLibraryId, SQLITE3_INTEGER],
+                ':connection' => [$connectionId, SQLITE3_INTEGER],
+                ':filled'     => [RowCast::string($row['filled_at'] ?? ''), SQLITE3_TEXT],
+                ':open'       => $openSince === null ? [null, SQLITE3_NULL] : [$openSince, SQLITE3_TEXT],
+            ],
+            'carry',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * The libraries that hold one of the files.
      *
      * @param list<int> $mediaFileIds

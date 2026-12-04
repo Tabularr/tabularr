@@ -112,6 +112,17 @@ class LibraryStatisticsService
     }
 
     /**
+     * Marks the stored statistics of the libraries `$libraryIds` stale, so a page shows them with
+     * its stale state and starts its own recalculation, as after a path moved between them.
+     *
+     * @param list<int> $libraryIds
+     */
+    public function markStale(array $libraryIds): void
+    {
+        $this->cache->markStale($libraryIds)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
      * The libraries a whole-library run will compute, in the order it will do them.
      *
      * Exposed so a caller can declare a progress stage per library before the work

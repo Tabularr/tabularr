@@ -559,6 +559,10 @@ class LibraryRepository
      *    the shape that cost 136,000 rows.
      *  - A library that is in the config, minus the paths the config no longer lists.
      *
+     * A path either source names is left out when an entry still configures it or a folder
+     * above it, because the sync keeps the files under it live. A path moved to another
+     * library is that case.
+     *
      * They are matched as the write matches them: libraries on `config_key` and paths on
      * `strtolower(trim())`. A pre-flight that normalized differently would measure a
      * different set from the one about to be deleted, which is the one thing it may not
@@ -621,6 +625,21 @@ class LibraryRepository
             }
         }
 
+        // A path some library still configures, itself or through a folder above it, keeps its
+        // files, as LibraryConfigSyncService::purgeRemovedPaths() keeps them, so it removes
+        // nothing. That is a path moved to another library.
+        foreach (array_keys($removed) as $path) {
+            foreach ($libraries as $library) {
+                foreach ($library->paths as $libraryPath) {
+                    $configured = trim($libraryPath->path);
+                    if ($configured !== '' && PathNormalizer::isAncestorOrEqualOnDisk($configured, (string) $path)) {
+                        unset($removed[$path]);
+                        continue 3;
+                    }
+                }
+            }
+        }
+
         return Result::successWithArray(
             array_keys($removed),
             'Captured paths this config would stop covering.',
@@ -634,6 +653,10 @@ class LibraryRepository
      * `$previousKeys` maps an entry's id to the id it had before this save. That entry
      * keeps its row, and so its paths and files, whatever else changed. Without the map, an
      * entry whose id and name both changed reads as a new library and the old one as removed.
+     *
+     * A path that another library held before this save keeps its row, which changes library,
+     * so the path keeps its first scan, its media servers and its row id. See
+     * {@see movedPathRows()}.
      *
      * @param list<Library> $libraries
      * @param array<string, string> $previousKeys new id => previous id
@@ -656,6 +679,13 @@ class LibraryRepository
                 $libraryPathDeletedPaths = [];
                 $libraryDeletedPaths = [];
 
+                $movedResult = $this->movedPathRows($libraries, $previousKeys);
+                if ($movedResult->isFailure()) {
+                    $syncFailure = $movedResult;
+                    return false;
+                }
+                $movedRows = $movedResult->getValue();
+
                 foreach ($libraries as $library) {
                     $configKey = trim($library->id);
                     $name = trim($library->name);
@@ -676,7 +706,7 @@ class LibraryRepository
                     $libraryId = $upsertResult->getValue();
                     $activeLibraryIds[] = $libraryId;
 
-                    $pathsResult = $this->syncLibraryPathsFromConfig($libraryId, $library->paths, $libraryPathDeletedPaths, $library->refusedPaths !== []);
+                    $pathsResult = $this->syncLibraryPathsFromConfig($libraryId, $library->paths, $libraryPathDeletedPaths, $library->refusedPaths !== [], $movedRows);
                     if ($pathsResult->isFailure()) {
                         $syncFailure = $pathsResult;
                         return false;
@@ -720,6 +750,62 @@ class LibraryRepository
                 'library_deleted'      => $result['library_deleted'],
             ],
         ], 'Libraries synced from config.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The live path rows this save moves to another library, by the path's match key, which is
+     * the key {@see syncLibraryPathsFromConfig()} matches a library's own rows on.
+     *
+     * A path moves when an entry lists it and its live row belongs to a library under another
+     * config key than the entry's id or the id the entry had before this save. The entry takes
+     * that row rather than a new one, so the path keeps its row id, the media servers bound to
+     * that id, and the start of its first scan whichever library the save writes first. No other
+     * library can keep the path, because a path two entries list is refused before this runs.
+     *
+     * @param list<Library> $libraries
+     * @param array<string, string> $previousKeys new id => previous id
+     * @return Result<array<string, int>>
+     */
+    private function movedPathRows(array $libraries, array $previousKeys): Result
+    {
+        $ownerKeys = [];
+        foreach ($libraries as $library) {
+            $configKey = trim($library->id);
+            $keys = array_values(array_unique([$configKey, $previousKeys[$configKey] ?? $configKey]));
+            foreach ($library->paths as $libraryPath) {
+                $path = strtolower(trim($libraryPath->path));
+                if ($path !== '') {
+                    $ownerKeys[$path] = $keys;
+                }
+            }
+        }
+        if ($ownerKeys === []) {
+            return Result::successWithArray([], 'No path is configured, so none moves.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $rowsResult = $this->sqliteStatementRunner->fetchAll(
+            'SELECT lp.id AS id, lp.path AS path, l.config_key AS config_key
+               FROM library_paths lp
+               JOIN libraries l ON l.id = lp.library_id
+              WHERE lp.deleted_at IS NULL',
+            [],
+            'movedPathRows',
+            LogCategory::forClass(self::class),
+        );
+        if ($rowsResult->isFailure()) {
+            return $rowsResult;
+        }
+
+        $moved = [];
+        foreach ($rowsResult->getValue() as $row) {
+            $path = strtolower(trim(RowCast::string($row['path'] ?? '')));
+            $keys = $ownerKeys[$path] ?? null;
+            if ($keys !== null && !in_array(trim(RowCast::string($row['config_key'] ?? '')), $keys, true)) {
+                $moved[$path] = RowCast::int($row['id'] ?? 0);
+            }
+        }
+
+        return Result::successWithArray($moved, 'Found ' . CountFormatter::withNoun(count($moved), 'library path', 'library paths') . ' that move to another library.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -1084,13 +1170,17 @@ class LibraryRepository
      * capturing removed paths, whose result feeds the deletion cleaner, because an
      * incomplete capture aborts rather than skipping the cleanup.
      *
+     * A path in `$movedRows` takes that row, which another library held, and no library of the
+     * save retires one of those rows. See {@see movedPathRows()}.
+     *
      * @param list<LibraryPath> $paths
      * @param list<string> $removedPaths Populated on the way out with the paths this call
      *                                   retired, whose deleted_at went from NULL to a time.
+     * @param array<string, int> $movedRows the row id of each path the save moves, by match key
      *
      * @return Result<null>
      */
-    private function syncLibraryPathsFromConfig(int $libraryId, array $paths, array &$removedPaths = [], bool $keepsOthers = false): Result
+    private function syncLibraryPathsFromConfig(int $libraryId, array $paths, array &$removedPaths = [], bool $keepsOthers = false, array $movedRows = []): Result
     {
         $existingResult = $this->sqliteStatementRunner->fetchAll(
             'SELECT id, path FROM library_paths WHERE library_id = :library_id',
@@ -1131,6 +1221,37 @@ class LibraryRepository
             }
 
             $existingRow = $existing[strtolower($path)] ?? null;
+            $movedRowId = $movedRows[strtolower($path)] ?? null;
+
+            // The row the path had in its earlier library comes before a row this library
+            // retired, so the path keeps the first scan and the media servers it has now.
+            if ($movedRowId !== null && ($existingRow === null || RowCast::int($existingRow['id']) !== $movedRowId)) {
+                $moveResult = $this->sqliteStatementRunner->execute(
+                    'UPDATE library_paths SET library_id = :library_id, path = :path, media_type = :media_type, title_depth = :title_depth, media_manager_connection_id = :connection_id, deleted_at = NULL, updated_at = CURRENT_TIMESTAMP
+                     WHERE id = :id',
+                    [
+                        ':id'            => [$movedRowId, SQLITE3_INTEGER],
+                        ':library_id'    => [$libraryId, SQLITE3_INTEGER],
+                        ':path'          => [$path, SQLITE3_TEXT],
+                        ':media_type'    => [$mediaType, SQLITE3_TEXT],
+                        ':title_depth'   => [$titleDepth, SQLITE3_INTEGER],
+                        ':connection_id' => $connectionId === null ? [null, SQLITE3_NULL] : [$connectionId, SQLITE3_INTEGER],
+                    ],
+                    'syncLibraryPathsFromConfig move',
+                    LogCategory::forClass(self::class),
+                );
+                if ($moveResult->isFailure()) {
+                    return $moveResult;
+                }
+
+                $bindResult = $this->replaceMediaServerBindings($movedRowId, $libraryPath->mediaServers);
+                if ($bindResult->isFailure()) {
+                    return $bindResult;
+                }
+
+                $activePathIds[] = $movedRowId;
+                continue;
+            }
 
             if ($existingRow !== null) {
                 $updateResult = $this->sqliteStatementRunner->execute(
@@ -1209,7 +1330,10 @@ class LibraryRepository
             return Result::success('Library paths synced, the stored ones kept.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        if ($activePathIds === []) {
+        // A row another library takes in this save stays live, whichever library is written first.
+        $keptPathIds = array_values(array_unique([...$activePathIds, ...array_values($movedRows)]));
+
+        if ($keptPathIds === []) {
             // Every path for this library is being removed, so capture them before
             // deleting.
             $removedPaths = array_merge($removedPaths, array_values(array_map(
@@ -1230,7 +1354,7 @@ class LibraryRepository
             return Result::success('Library paths synced (all removed).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $in = SqlFragment::placeholders(array_values(array_unique($activePathIds)), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $in = SqlFragment::placeholders($keptPathIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
         // Capture the paths about to be flipped to deleted_at IS NOT NULL, which feeds the
         // deletion cleaner. A failed capture aborts rather than skipping the cleanup.
