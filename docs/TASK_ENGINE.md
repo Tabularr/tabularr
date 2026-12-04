@@ -743,6 +743,14 @@ Subtitles, and [Accept Staged Output](../site/content/manual/manage-tasks/accept
 accept one, which Edit Subtitles authors. A planner that has no confident plan
 for a file skips it with a reason rather than guessing.
 
+A delayed launch of Edit Tracks with presets, such as a Bazarr trigger's, plans its files when
+the run starts rather than at the call, so a video that lands in a named folder during the wait
+is planned and a file that changes during it is planned from its tracks then. The launch runs the
+checks that need no plan and keeps the presets, the files it named by id, and whether it walks
+its folders on the job under `TrackEditPlanAtStart::OPTION`. `BatchTaskAdapter` asks a processor
+that implements `PlansAtRunStartInterface` for the plan when the job carries none, and a refusal
+only the plan finds fails the run with its reason, which the task log and the Tasks page show.
+
 ### A task over a share that does not answer
 
 A task waits for the folders its targets live on before it touches them, and says which one

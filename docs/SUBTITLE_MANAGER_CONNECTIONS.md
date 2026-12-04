@@ -137,7 +137,10 @@ the background runner, is the only reader.
 - A read that gets no answer stores nothing, so the subtitle is asked about again. A pass that
   stored nothing means that no subtitle manager answered, so for five minutes the duty reads only
   the rows a page asks for, and the background runner does not wait on a service that is away at
-  every look.
+  every look. The time of that pass is kept in `runtime.media_subtitle_download_away`, beside the
+  asks, so a restart of the background runner within those five minutes keeps reading only the
+  asked rows until the time the rows' tooltips say, and the first pass that stores a read removes
+  it.
 - The history's action numbers are 1 for a download, 2 for a manual choice, 3 for an upgrade, and 4
   for an upload, as Bazarr's own `HistoryIcon.tsx` names them. A sync, a deletion, and a
   translation are not downloads. A sync row, action 5, later than the download and for the same

@@ -16,6 +16,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — A Bazarr trigger of Edit Tracks plans its files when its run starts, 135 seconds after
+  the call.** The plan used to be made at the call, so a video that landed in the named folder
+  during the wait was left out of the run, and a file that changed during the wait was edited from
+  a plan of how it was before. The call is now *Accepted* once the checks that need no plan pass,
+  such as whether the folder is in a library, and a problem only the plan finds, such as a folder
+  with no video in it, ends the run with that reason in its task log and on the *Tasks* page
+  rather than *Rejected* under the trigger's *Activity*.
+
 - **Performance — A decision on Metadata Matches while a library scan runs, and the counts of the
   Metadata Matches pages, take less time.** A decision you make while a scan runs counts again only
   the counts that read what your decision changed, and leaves the rest of the counts the scan left
@@ -175,6 +183,37 @@ All notable changes to this project are documented here. The format follows
   source in the detail panel, is orange only for "TMDB no longer has this record." in the same way.
 
 ### Fixed
+
+- **Tasks — Edit Tracks changes the flags and names of a track with no track UID in place.** An
+  MKV file whose tracks carry no UID, such as one written by an old muxer, used to be copied whole
+  to change a track's *Default* or *Forced* flag or its name, which took as long as a conversion
+  and failed when the disk had no room for a second copy. Tabularr now addresses such a track by
+  its number in the file and edits it where it is, as it already did for a track with a UID, and
+  File History can still undo the edit.
+
+- **Tasks — A second run of the same Edit Tracks preset that starts while the first is still
+  planning no longer fails with "other tracks".** When a schedule and a trigger start the same
+  preset a moment apart, the second run made its plan before the first edited the file, then found
+  tracks it did not expect. Each run now looks at the file again just before it edits it, and skips
+  a file a run since its plan already changed, with the reason the task monitor gives for a preset
+  that changes a file only once.
+
+- **Tasks — A run started for a file or folder whose name ends in a space finds it.** A script, a
+  trigger, or *Run Task* that named such a path had the space cut off, so the run looked for a
+  name that does not exist and found no file. Only the line break at the end of a pasted path is
+  removed now.
+
+- **Processing — A subtitle file that is rewritten no longer keeps the cached facts of its older
+  versions.** Each time a subtitle file changed, the facts New Subtitles compares were stored for
+  the new version while the rows of every earlier version stayed in the runtime database until
+  the night's maintenance. Storing a new version now deletes the rows of the file's other
+  versions, and their comparisons with it.
+
+- **Connections — A restart of the background runner no longer makes New Subtitles ask a failing
+  Bazarr again at once.** After a pass in which Bazarr answered nothing, Tabularr leaves it alone
+  for five minutes, and the row's tooltip says when it last tried. That time was kept only in the
+  runner's memory, so a restart within the five minutes asked again straight away and the tooltip
+  lost the time. It is now kept in the runtime database until a pass stores an answer.
 
 - **Performance — An update that adds an index no longer slows metadata merges until that night's
   maintenance.** The database upgrade analyzes each table that gained an index, so the merge a
