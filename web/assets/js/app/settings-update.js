@@ -20,8 +20,8 @@
 // therefore asks the server what the job is doing after SILENCE_MS of quiet, and ends the
 // run on the job's recorded status.
 //
-// The card does not nag. There is no modal, no toast and no reminder. The dot in the sidebar
-// and this card are the whole of it.
+// The card does not nag, and nothing opens over a page. The dot in the sidebar, this card,
+// and the dismissable reminder in the top bar's health badge are the whole of it.
 
 import {parsePayload} from "app/json-payload";
 import {requestJson} from "app/json-request";

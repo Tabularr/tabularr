@@ -249,6 +249,47 @@ describe('task chip popup monitor button', () => {
  * The strip shows the chips that fit and a count chip for the rest, so it never runs over the
  * render time and the row summary beside it. jsdom lays nothing out, so the widths are stubbed.
  */
+/**
+ * The popover's log line is a sentence, so it wraps between words. Each word is its own box that
+ * ellipsizes when it is wider than the popover, so no word is broken in the middle, on the first
+ * draw and on every progress event after it.
+ */
+describe('task chip popup log line', () => {
+    const LOG = 'Reading MediaInfo 68 of 303 files - measuring with 2 reads at once';
+
+    function words(popup) {
+        return [...popup.querySelectorAll('.tcp-log-value .tcp-log-word')].map((word) => word.textContent);
+    }
+
+    it('draws each word of the log as a box of its own, with the spaces between them', async () => {
+        globalThis.fetch = vi.fn(() => Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ ok: true, cards: [{ ...CARD, log: LOG }] }),
+        }));
+        document.getElementById('task-chips-area').innerHTML = '';
+        document.dispatchEvent(new CustomEvent('htmx:afterSettle', {
+            detail: { target: document.getElementById('media-table-wrapper') },
+        }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        document.querySelector('.task-chip').click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const popup = document.querySelector('.task-chip-popup');
+
+        expect(words(popup)).toEqual(LOG.split(' '));
+        expect(popup.querySelector('.tcp-log-value').textContent).toBe(LOG);
+
+        window.dispatchEvent(new CustomEvent('task-progress-event', {
+            detail: { event_type: 'task.progress', task_job_id: String(CARD.id), status: 'running', percent: 40, message: '[INFO] Reading <b>69</b> files' },
+        }));
+
+        expect(words(popup)).toEqual(['Reading', '<b>69</b>', 'files']);
+        expect(popup.querySelector('.tcp-log-value b')).toBeNull();
+        document.querySelector('.task-chip').click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+});
+
 describe('task chip strip room', () => {
     const CARDS = [
         { id: 31, title: 'Library Scan', scope: 'system', percent: 37, status: 'running' },

@@ -5,11 +5,12 @@ declare(strict_types=1);
  * The update island on Settings → Status, the inside of `#update-card`.
  *
  * The card is the HTMX refresh target (`#update-card`, `innerHTML`), so a finished check
- * re-renders exactly this and nothing else on the page. It is the only place the app
- * mentions updates: no modal, no interstitial, no banner across the top of every page.
- * An available update is a line here plus a small mark beside the version in the
- * settings sidebar, which is where someone looks when they wonder what version they are
- * on. Nothing interrupts anyone and nothing has to be dismissed.
+ * re-renders exactly this and nothing else on the page. It is where an update is installed
+ * or the steps to install it are given. An available update is a line here, a small mark
+ * beside the version in the settings sidebar, which is where someone looks when they wonder
+ * what version they are on, and a dismissable reminder in the top bar's health badge on every
+ * page, which {@see \App\Updates\UpdateAvailableHealthCheck} gives and which sends a person
+ * here. Nothing opens over a page to announce it.
  *
  * It reads as the Version section beside it does, one fact to a row with its label on the
  * left: the latest release, the channel, the last check, the scheduled check, and what the

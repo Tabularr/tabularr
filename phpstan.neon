@@ -71,6 +71,7 @@ parameters:
         - tools/gate/runner.php
         - tools/gate/tools.php
         - tools/gate/check.php
+        - tools/gate/renumber.php
         - tools/gate/landing.php
         # PreviewServerTest loads the preview launcher's path rules directly.
         - tools/preview-server-core.php

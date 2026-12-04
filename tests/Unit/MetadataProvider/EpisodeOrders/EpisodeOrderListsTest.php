@@ -262,6 +262,26 @@ final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
         return array_map(static fn(StoredEpisodeOrder $order): array => [$order->value(), $order->failure, $order->failures], $read->getValue());
     }
 
+    public function testOfOrdersThatFitEquallyTheOnePlexOffersComesFirst(): void
+    {
+        $this->rebuild();
+        $this->pass();
+        $this->exec('UPDATE metadataprovider_episode_orders SET at_number = 2, at_another = 0, needs_review = 0, without_match = 0');
+
+        self::assertSame(['aired:', 'alternate:g1'], array_map(static fn(StoredEpisodeOrder $order): string => $order->value(), $this->stored()), 'With no media server the aired order wins the tie.');
+
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'plex-5', 'Plex', 'plex')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_episode_orders_json, created_at, updated_at)
+            VALUES (1, 5, 'plex', '[{\"id\":\"tmdbGroup:g1\",\"name\":\"Seasons\",\"tmdb\":\"g1\"}]', '" . self::NOW . "', '" . self::NOW . "')");
+        $orders = $this->stored();
+
+        self::assertSame(['alternate:g1', 'aired:'], array_map(static fn(StoredEpisodeOrder $order): string => $order->value(), $orders), 'The order Plex offers wins the tie.');
+        self::assertSame([true, false], [$orders[0]->offeredByServer, $orders[1]->offeredByServer]);
+        $sorted = [$orders[1], $orders[0]];
+        usort($sorted, StoredEpisodeOrder::byFit(...));
+        self::assertSame('alternate:g1', $sorted[0]->value(), 'The sort of counted orders keeps the same rule.');
+    }
+
     public function testOldOrdersAreDeleted(): void
     {
         $this->rebuild();

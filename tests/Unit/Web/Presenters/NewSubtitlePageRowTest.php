@@ -15,6 +15,7 @@ use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\Web\Presenters\NewSubtitleAlerts;
 use App\Web\Presenters\NewSubtitlePageRow;
 use App\Web\Presenters\NewSubtitlesView;
+use App\Web\Services\SubtitleManager\SubtitleAction;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -53,6 +54,19 @@ final class NewSubtitlePageRowTest extends TestCase
         self::assertSame(
             '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&speed=23.976_25',
             self::row(16, null, 30)->reviewUrl('23.976_25'),
+        );
+    }
+
+    /** A click on an alert opens the dialog on the step that fixes what it found. */
+    public function testAnAlertOpensTheStepThatFixesIt(): void
+    {
+        self::assertSame(
+            '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&step=fix',
+            self::row(16, null, 30)->reviewUrl(step: SubtitleAction::Fix),
+        );
+        self::assertSame(
+            '/partials/subtitles?file_ids[]=30&opened_ids[]=16&new_subtitle=7&step=sync&speed=23.976_25',
+            self::row(16, null, 30)->reviewUrl('23.976_25', step: SubtitleAction::Sync),
         );
     }
 

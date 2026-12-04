@@ -31,10 +31,11 @@ use DateTimeZone;
  * Check for Updates and the Check Now button both run it, and neither is on a request
  * path.
  *
- * It does not nag. There is no modal, no interstitial and no reminder. The finding is a
- * line on the status page and a mark beside the version in the sidebar, and that is all. An
- * app that interrupts its owner to talk about itself is one they stop reading, and the
- * update it needs them to notice is the one they click past.
+ * Nothing opens over a page to announce a release. The finding is a line on the status page,
+ * a mark beside the version in the settings sidebar, and a reminder in the top bar's health
+ * badge, which {@see UpdateAvailableHealthCheck} gives from {@see status()} and a person can
+ * dismiss until a newer release is found, because a colored mark alone tells nobody what it
+ * means and pages without the settings sidebar show none.
  */
 final class UpdateService
 {

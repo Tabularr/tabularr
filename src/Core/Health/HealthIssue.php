@@ -22,7 +22,8 @@ final readonly class HealthIssue
      * @param string $key         A stable slug such as `tool.ffmpeg` or `boot.errors`.
      * @param string $title       A short noun phrase naming the fault.
      * @param string $message     What breaks and how to fix it, in one or two sentences.
-     * @param string $actionUrl    Where the fix is made. Empty when there is nowhere to send them.
+     * @param string $actionUrl    Where the fix is made, a path in Tabularr or the address of a page on
+     *                             another site. Empty when there is nowhere to send them.
      * @param string $actionLabel  Link text for $actionUrl. Ignored when $actionUrl is empty.
      * @param bool   $dismissable  When true, {@see SystemHealthService} hides this issue
      *                             once the stored fingerprint for $key matches $fingerprint.
@@ -50,5 +51,18 @@ final readonly class HealthIssue
     public function hasAction(): bool
     {
         return $this->actionUrl !== '' && $this->actionLabel !== '';
+    }
+
+    /**
+     * The site an action on another site opens, such as the website's host for a release's notes, or
+     * `''` for an action inside Tabularr. The list opens such an action in a new tab and says so.
+     */
+    public function externalHost(): string
+    {
+        if (preg_match('#^https?://#i', $this->actionUrl) !== 1) {
+            return '';
+        }
+
+        return (string) preg_replace('/^www\./i', '', (string) parse_url($this->actionUrl, PHP_URL_HOST));
     }
 }

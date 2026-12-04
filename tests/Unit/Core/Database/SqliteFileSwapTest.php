@@ -350,6 +350,77 @@ final class SqliteFileSwapTest extends TestCase
         self::assertTrue($this->takesSwapLock($livePath), 'a landed swap holds nothing');
     }
 
+    /**
+     * A restore killed after it wrote its staging copy leaves the copy, the size of a whole
+     * database, beside the live one, and the next start deletes it with its sidecars.
+     */
+    public function testTheNextStartDeletesAStagingCopyNoRestoreHolds(): void
+    {
+        $livePath = $this->dir . '/live.db';
+        file_put_contents($livePath, 'the database');
+        $abandoned = $livePath . SqliteFileSwap::STAGING_INFIX . '0123456789ab' . SqliteFileSwap::STAGING_SUFFIX;
+        file_put_contents($abandoned, 'a copy of the backup');
+        file_put_contents($abandoned . '-wal', 'its sidecar');
+
+        self::assertNull(SqliteFileSwap::applyPending($livePath));
+
+        self::assertSame([$livePath, SqliteFileSwap::stagingLockPath($livePath)], glob($livePath . '*'));
+        self::assertSame('the database', (string) file_get_contents($livePath));
+    }
+
+    /** A copy a running restore holds stays, whether that restore runs in this process or in another. */
+    public function testAStagingCopyARunningRestoreHoldsIsKept(): void
+    {
+        $livePath = $this->dir . '/live.db';
+        file_put_contents($livePath, 'the database');
+        $staging = SqliteFileSwap::stagingPath($livePath);
+        file_put_contents($staging, 'a copy this process is restoring');
+
+        self::assertNull(SqliteFileSwap::applyPending($livePath));
+        self::assertFileExists($staging);
+
+        SqliteFileSwap::releaseStaging($staging);
+        $code = sprintf(
+            '$l = fopen(%s, "c"); flock($l, LOCK_SH); echo "held\n"; for ($i = 0; $i < 200 && !is_file(%s); $i++) { usleep(50000); clearstatcache(); }',
+            var_export(SqliteFileSwap::stagingLockPath($livePath), true),
+            var_export($this->dir . '/release', true),
+        );
+        $process = proc_open([PHP_BINARY, '-n', '-r', $code], [1 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        try {
+            self::assertSame("held\n", fgets($pipes[1]), 'the other restore took the lock');
+            self::assertNull(SqliteFileSwap::applyPending($livePath));
+            self::assertFileExists($staging);
+        } finally {
+            touch($this->dir . '/release');
+            proc_close($process);
+        }
+
+        self::assertNull(SqliteFileSwap::applyPending($livePath));
+        self::assertFileDoesNotExist($staging);
+    }
+
+    /** A start that leaves a swap journal unsettled keeps every staging copy, because the journal may name one as the incoming file. */
+    public function testAStartThatLeavesAJournalKeepsTheStagingCopies(): void
+    {
+        $livePath = $this->dir . '/live.db';
+        file_put_contents($livePath, 'the database');
+        $staging = $livePath . SqliteFileSwap::STAGING_INFIX . '0123456789ab' . SqliteFileSwap::STAGING_SUFFIX;
+        file_put_contents($staging, 'the incoming file of a swap that was cut');
+        file_put_contents(SqliteFileSwap::journalPath($livePath), '{}');
+        $process = $this->holdSwapLock($livePath, LOCK_SH);
+
+        try {
+            SqliteFileSwap::applyPending($livePath);
+        } finally {
+            touch($this->dir . '/release');
+            proc_close($process);
+        }
+
+        self::assertFileExists(SqliteFileSwap::journalPath($livePath));
+        self::assertFileExists($staging);
+    }
+
     /** A restore that supersedes a parked one leaves nothing for the next start to put over it. */
     public function testDiscardingAParkedRestoreTakesEverythingParkedWithIt(): void
     {

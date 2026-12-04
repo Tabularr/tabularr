@@ -176,6 +176,21 @@
     -webkit-box-orient: vertical;
 }
 
+/* The log line is a sentence, so it wraps between words, which the path above may not, and each
+   word is a box of its own that ends in an ellipsis when it is wider than the popover. */
+.tcp-log-value {
+    word-break: normal;
+}
+
+.tcp-log-word {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: top;
+}
+
 .tcp-actions {
     display: flex;
     align-items: center;

@@ -114,6 +114,7 @@ final class SubtitleCleaningTaskOptionTest extends TestCase
                 'repair_broken_characters' => false,
                 'remove_escape_codes' => false,
                 'remove_stray_cue_numbers' => false,
+                'remove_malformed_timing_lines' => false,
             ]))->corrections,
         );
     }
