@@ -232,6 +232,7 @@ final class SetEpisodeOrderController
 
         return ApiResponder::ok([
             'refreshed' => $refreshed->isSuccess() && $connection->allows(ConnectionChange::EpisodeOrders),
+            'allowed'   => $connection->allows(ConnectionChange::EpisodeOrders),
             'fetched'   => $fetched?->isSuccess() ?? false,
             'problems'  => $problems,
         ]);

@@ -7,7 +7,7 @@
 
 import {beforeEach, describe, expect, it} from "vitest";
 
-const {DEFAULT_PAIR, choosePair, currentPair, forgetPair, marksText, markSeasons, seasonDiffers} = await import("app/review-matches-seasons");
+const {DEFAULT_PAIR, choosePair, closeOrderMenu, currentPair, forgetPair, marksText, markSeasons, seasonDiffers} = await import("app/review-matches-seasons");
 const {registeredActionNames, installActionDelegation} = await import("app/actions");
 
 installActionDelegation();
@@ -198,5 +198,56 @@ describe("A season table that scrolls sideways", () => {
         left = 0;
         box.dispatchEvent(new Event("scroll"));
         expect(box.classList.contains("is-scrolled")).toBe(false);
+    });
+});
+
+describe("The menu of an order's name in an Episode Matching card", () => {
+    beforeEach(() => {
+        closeOrderMenu();
+        document.body.innerHTML = `
+            <table><tbody><tr><th><button type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="pm-order-menu-5-1" data-action="review-matches.order-menu">TMDB Seasons</button></th></tr></tbody></table>
+            <div class="menu menu--fixed pm-order-menu" id="pm-order-menu-5-1" role="menu" hidden>
+                <div class="menu-item" role="menuitem" aria-disabled="true">Use in Tabularr</div>
+                <button type="button" class="menu-item" role="menuitem">Compare Episodes</button>
+            </div>`;
+    });
+
+    /** @returns {{button: HTMLElement, menu: HTMLElement}} */
+    const parts = () => ({
+        button: /** @type {HTMLElement} */ (document.querySelector("[aria-controls]")),
+        menu: /** @type {HTMLElement} */ (document.getElementById("pm-order-menu-5-1")),
+    });
+
+    it("is registered as an action", () => {
+        expect(registeredActionNames()).toContain("review-matches.order-menu");
+    });
+
+    it("opens the menu the name controls under it, and a second click closes it", () => {
+        const {button, menu} = parts();
+        button.click();
+        expect(menu.hidden).toBe(false);
+        expect(button.getAttribute("aria-expanded")).toBe("true");
+        expect(menu.style.position).toBe("fixed");
+
+        button.click();
+        expect(menu.hidden).toBe(true);
+        expect(button.getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("closes once a row is chosen, but not on a row that says why it cannot be chosen", () => {
+        const {button, menu} = parts();
+        button.click();
+        /** @type {HTMLElement} */ (menu.querySelector("[aria-disabled]")).click();
+        expect(menu.hidden).toBe(false);
+
+        /** @type {HTMLElement} */ (menu.querySelector("button")).click();
+        expect(menu.hidden).toBe(true);
+    });
+
+    it("closes on a click outside it", () => {
+        const {button, menu} = parts();
+        button.click();
+        document.body.dispatchEvent(new MouseEvent("click", {bubbles: true}));
+        expect(menu.hidden).toBe(true);
     });
 });

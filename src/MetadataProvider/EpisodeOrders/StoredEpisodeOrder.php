@@ -31,6 +31,7 @@ final readonly class StoredEpisodeOrder
         public string $failure = '',
         public int $failures = 0,
         public ?string $nextTryAt = null,
+        public bool $offeredByServer = false,
     ) {}
 
     /** @param array<string, mixed> $row */
@@ -63,6 +64,7 @@ final readonly class StoredEpisodeOrder
             RowCast::string($row['failure'] ?? null),
             RowCast::int($row['failures'] ?? null),
             RowCast::nullableString($row['next_try_at'] ?? null),
+            RowCast::int($row['server_offers'] ?? null) === 1,
         );
     }
 
@@ -71,12 +73,16 @@ final readonly class StoredEpisodeOrder
         return clone($this, ['score' => $score]);
     }
 
-    /** Puts the better fit first, as {@see EpisodeOrderRepository::ordersOf()} does with the stored counts. */
+    /**
+     * Puts the better fit first, and of orders that fit equally the one a media server offers, as
+     * {@see EpisodeOrderRepository::ordersOf()} does with the stored counts.
+     */
     public static function byFit(self $a, self $b): int
     {
         $rank = static fn(self $order): array => [
             -($order->score->same ?? 0),
             ($order->score->review ?? 0) + ($order->score->missing ?? 0),
+            $order->offeredByServer ? 0 : 1,
             match ($order->order) {
                 EpisodeOrder::Aired     => 0,
                 EpisodeOrder::Alternate => 1,

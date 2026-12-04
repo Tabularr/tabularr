@@ -40,6 +40,16 @@ All notable changes to this project are documented here. The format follows
   of the first one open, so you see what its score is made of, and the Episode Orders picture shows
   Slam Dunk, an anime whose sources number its episodes differently.
 
+- **UI — The Episode Matching card shows what each order can do, and Set Episode Order in Plex keeps its settings over its list.**
+  The name of each order in a series' season table opens a menu with *Use in Tabularr*, *Set in
+  Plex…*, and *Compare Episodes*, and a note that you can close says so. The table says how many
+  files each order holds at their own number and whether Plex offers it. When several orders fit
+  equally well, Tabularr chooses the one Plex offers and names the others. *Use* keeps the card
+  with a line that says what changed and an *Undo* that puts back the order and the first source.
+  A way out the series doesn't need says *Not needed* and why. For one series, Set Episode Order
+  in Plex puts its libraries, its order now, and *New Order* over the columns they change, only its
+  list scrolls, each file takes one line, *Read Again from Plex* shows that it is reading, and
+  *Look for New Orders* says when Plex didn't take the refresh instead of blaming a permission.
 - **Internal — Running `land` again for a branch that waits in the line keeps its place.** The
   second `php tools/gate.php land` checks the new tip for conflicts and docs, gives the waiting place
   the new tip and options, and exits, and the command that first submitted the branch lands the new
