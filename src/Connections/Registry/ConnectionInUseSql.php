@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
+use App\Config\Model\MetadataSource;
+
 /**
  * The SQL condition that a connection is in use: turned on, and not deleted. A connection missing
  * from config.json is marked deleted, so it is not in use either.
@@ -143,32 +145,40 @@ final class ConnectionInUseSql
     }
 
     /**
-     * The rank of the provider type `$typeExpr` names, lowest first. It is the type's place in the
-     * stored Metadata Priority when that names every provider type, as a saved order does, and the
-     * catalog's order of the provider types otherwise, which is the shipped order and the one
-     * `MetadataSourcePrecedence` completes a stored list with. Another type ranks after every provider
-     * type.
+     * The rank of the provider type `$typeExpr` names, lowest first, which is the type's place in
+     * the stored Metadata Priority as `MetadataSourcePrecedence::complete()` completes it. A listed
+     * type ranks by its place. A type the list lacks, as a list saved before the type was added
+     * does, goes right after the last listed source the catalog ranks ahead of it, and last when
+     * the list names none of those, and types that land in one place keep the catalog's order. An
+     * absent setting names no source, so the provider types rank in the catalog's order, as the
+     * shipped order completes them. Another type ranks after every provider type.
      *
-     * The place is where the type's quoted name starts in the stored JSON list, which grows with its
-     * place in the list, and a quoted name matches only that whole value. It is read with `instr()`
-     * rather than `json_each()`, so the statement reads no virtual table, and the setting is one seek
-     * of its key that names no outer column, which SQLite reads once per statement.
+     * The place is where the source's quoted name starts in the stored JSON list, which grows with
+     * its place in the list, and a quoted name matches only that whole value. It is scaled by 100,
+     * so a type the list lacks fits between the source it follows and the next listed one, with its
+     * place in the catalog after it. It is read with `instr()` rather than `json_each()`, so the
+     * statement reads no virtual table, and the setting is one seek of its key that names no outer
+     * column, which SQLite reads once per statement.
      */
     private static function providerTypeRank(string $typeExpr): string
     {
-        $types = ConnectionRole::MetadataProvider->types();
-        $catalog = 'CASE ' . $typeExpr;
-        $everyListed = [];
         $stored = "IFNULL((SELECT _cps.setting_value FROM app_settings _cps WHERE _cps.setting_key = '" . self::PRECEDENCE_KEY . "'), '')";
-        foreach ($types as $index => $type) {
-            $catalog .= " WHEN '" . $type . "' THEN " . $index;
-            $everyListed[] = 'instr(' . $stored . ", '\"" . $type . "\"') > 0";
+        $placeOf = static fn(string $source): string => 'instr(' . $stored . ", '\"" . $source . "\"')";
+        $catalog = array_map(static fn(MetadataSource $source): string => $source->value, MetadataSource::cases());
+        $rank = 'CASE ' . $typeExpr;
+        foreach (ConnectionRole::MetadataProvider->types() as $type) {
+            $index = array_search($type, $catalog, true);
+            if ($index === false) {
+                continue;
+            }
+            // max() with 0 among its arguments is the scalar maximum, also when one source is ahead.
+            $ahead = array_map($placeOf, array_slice($catalog, 0, $index));
+            $after = 'COALESCE(NULLIF(max(0, ' . implode(', ', $ahead) . '), 0), length(' . $stored . ') + 1)';
+            $rank .= " WHEN '" . $type . "' THEN (CASE WHEN " . $placeOf($type) . ' > 0 THEN 100 * ' . $placeOf($type)
+                . ' ELSE 100 * ' . $after . ' + ' . ($index + 1) . ' END)';
         }
-        $catalog .= ' ELSE ' . self::UNLISTED_RANK . ' END';
 
-        return '(CASE WHEN ' . implode(' AND ', $everyListed)
-            . ' THEN COALESCE(NULLIF(instr(' . $stored . ", '\"' || " . $typeExpr . " || '\"'), 0), " . self::UNLISTED_RANK . ')'
-            . ' ELSE ' . $catalog . ' END)';
+        return '(' . $rank . ' ELSE ' . self::UNLISTED_RANK . ' END)';
     }
 
     /**
