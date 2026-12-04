@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The preset website draws its previews sooner.** A preview frame on
+  presets.tabularr.com loaded the whole stylesheet of Tabularr, 357 KB, and each card was asked
+  for again on every visit. A frame now loads only the rules a preview uses, about 130 KB, which
+  the page starts loading before the first frame asks for it, and a browser keeps each card until
+  the website draws that preset anew.
 - **Connections — Setup's save and Update Webhooks ask each app in the background.** Saving
   Setup's *Automation* step and choosing *Update Webhooks* on the Status page used to wait for
   every Sonarr, Radarr, Lidarr, and Bazarr before the page answered, so three apps that never
@@ -22,6 +27,10 @@ All notable changes to this project are documented here. The format follows
   Tabularr starts does, so the first page after it does not count them either. The "Slow request
   detail" line in the log now says how long a request waited for a busy worker before Tabularr
   started on it, and a page that a person waited for that long counts as slow.
+- **Deploy — The third-party notices no longer name libedit and ncurses as part of the Linux
+  runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
+  Kerberos used them and it already left that runtime, so the build no longer makes them and the
+  notices, and the License tag of the .rpm, credit only what the runtime holds.
 
 ### Fixed
 

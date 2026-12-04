@@ -32,5 +32,8 @@ if ($file === null) {
 if (str_ends_with((string) $path, '.woff2')) {
     header('Access-Control-Allow-Origin: *');
 }
+// The previews' folder changes its name with its bytes, so .htaccess keeps it for a year. The host keeps
+// every other static file for a week of its own accord.
+header('Cache-Control: ' . (str_starts_with((string) $path, '/preview-assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=604800'));
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 ($method === 'HEAD' ? $file->withoutBody() : $file)->send();

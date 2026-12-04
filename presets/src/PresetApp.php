@@ -44,7 +44,7 @@ final readonly class PresetApp
     private const string DESCRIPTION = 'Columns, filters, and styles for Tabularr’s Media Table, each with a preview drawn by Tabularr itself.';
 
     /** A drawing's path, with or without a page's own path before it. The drawings of a page are no pages. */
-    private const string DRAWING = '~^/(?:preview/[0-9a-f]{8}|draft|yours/[0-9a-f]{8}/\d{1,5}|review/[0-9a-f]{8}/\d{1,5})/(?:table|card|marks)$~D';
+    private const string DRAWING = '~^/(?:preview/[0-9a-f]{8}(?:/[0-9a-f]{10})?|draft|yours/[0-9a-f]{8}/\d{1,5}|review/[0-9a-f]{8}/\d{1,5})/(?:table|card|marks)$~D';
 
     /**
      * @param Visitors|null     $visitors Who asks, or null on a host without the operator's config.
@@ -90,8 +90,8 @@ final readonly class PresetApp
     private function route(WebRequest $request): Response
     {
         $path = $request->path();
-        if (preg_match('~^/preview/([0-9a-f]{8})/([a-z]+)$~D', $path, $m) === 1) {
-            return $this->drawing($request, $m[1], $m[2]);
+        if (preg_match('~^/preview/([0-9a-f]{8})/(?:([0-9a-f]{10})/)?([a-z]+)$~D', $path, $m) === 1) {
+            return $this->drawing($request, $m[1], $m[2], $m[3]);
         }
         $session = $this->visitors?->session($request);
         if (preg_match('~^/p/([0-9a-f]{8})(?:/([A-Za-z0-9.-]+))?$~D', $path, $m) === 1) {
@@ -161,7 +161,13 @@ final readonly class PresetApp
         return self::fresh($preset, $this->page($request, $session, $preset->name . ' · Presets', 'preset', $view, $preset->description, ShareView::preset($preset, $this->pages->catalog->sharePicture($preset))));
     }
 
-    private function drawing(WebRequest $request, string $id, string $name): Response
+    /**
+     * A drawing in a theme. One whose address carries its preset's fingerprint is kept for a year, because
+     * a drawing drawn anew has another address. Any other is asked again each time, a preset a person made
+     * included, because it can be taken down. Every drawing has a tag of its bytes, so a browser that holds
+     * it is told so without the drawing.
+     */
+    private function drawing(WebRequest $request, string $id, string $print, string $name): Response
     {
         $preset  = $this->pages->catalog->find($id);
         $drawing = Drawing::tryFrom($name);
@@ -169,13 +175,24 @@ final readonly class PresetApp
         if ($preset === null && $drawing !== null && $this->community !== null) {
             $made = $this->community->drawing($id, $drawing);
 
-            return $made === null ? $this->notFound($request, null) : $this->pages->drawing($made, $request->query('theme'))->with(['Cache-Control' => 'no-cache']);
+            return $made === null ? $this->notFound($request, null) : self::kept($request, $this->pages->drawing($made, $request->query('theme')), false);
         }
         if ($html === null) {
             return $this->notFound($request, null);
         }
 
-        return new Response(200, $html, ['Content-Type' => 'text/html; charset=utf-8', 'Content-Security-Policy' => self::PREVIEW_POLICY]);
+        return self::kept($request, new Response(200, $html, ['Content-Type' => 'text/html; charset=utf-8', 'Content-Security-Policy' => self::PREVIEW_POLICY]), $print !== '' && $print === $preset?->print);
+    }
+
+    /** A drawing with its tag and how long a browser keeps it, or Not Modified when the browser holds it. */
+    private static function kept(WebRequest $request, Response $drawing, bool $forAYear): Response
+    {
+        $tag     = '"' . substr(hash('sha256', $drawing->body), 0, 16) . '"';
+        $drawing = $drawing->with(['ETag' => $tag, 'Cache-Control' => $forAYear ? 'public, max-age=31536000, immutable' : 'no-cache']);
+
+        return in_array($tag, array_map(trim(...), explode(',', $request->header('if-none-match'))), true)
+            ? new Response(304, '', $drawing->headers)
+            : $drawing;
     }
 
     /** Hands out a file, and counts that. */

@@ -37,21 +37,18 @@ final class MacosRuntimeTest extends TestCase
         $this->dir = $this->createTemporaryDirectory('macos-runtime');
     }
 
-    /** The macOS recipe leaves out nothing the Linux one lacks, and pins the same Go release. */
+    /** The macOS recipe builds from the Linux one's sources, and pins the same Go release. */
     public function testTheRecipeChangesTheLinuxOneAndNothingElse(): void
     {
         $recipe = $this->json(self::RECIPE);
         $base = $this->json(self::BASE);
         self::assertSame(self::BASE, $recipe['base']);
         $sources = $this->map($base, 'sources');
-        $leftOut = array_keys($this->map($recipe, 'left_out_sources'));
-        self::assertSame(['libedit', 'ncurses'], $leftOut);
-        self::assertSame([], array_diff($leftOut, array_keys($sources)));
+        self::assertArrayNotHasKey('left_out_sources', $recipe, 'The driver no longer takes sources out of the Linux recipe for the Mac.');
         self::assertSame([], array_diff($this->strings($recipe, 'libraries'), $this->strings($base, 'libraries')), 'The macOS runtime asks for a library the Linux one does not build.');
-        self::assertSame([], array_intersect($this->strings($recipe, 'libraries'), $leftOut));
 
-        // Every library it may hold is one of the remaining sources, and every refused one is none of them.
-        $kept = array_diff(array_keys($sources), $leftOut);
+        // Every library it may hold is one of the sources, and every refused one is none of them.
+        $kept = array_keys($sources);
         foreach ($this->map($recipe, 'archives') as $archive => $source) {
             self::assertStringStartsWith('lib', (string) $archive);
             self::assertContains($source, $kept, "{$archive} is of no pinned source.");

@@ -25,7 +25,7 @@
         "github.com/dunglas/mercure/caddy@v1.1.7",
         "github.com/dunglas/vulcain/caddy@v1.4.6"
     ],
-    "libraries": ["brotli", "bzip2", "freetype", "libavif", "libcares", "libedit", "libjpeg", "libwebp", "libxml2", "nghttp2", "nghttp3", "ngtcp2", "watcher", "zstd"],
+    "libraries": ["brotli", "bzip2", "freetype", "libavif", "libcares", "libjpeg", "libwebp", "libxml2", "nghttp2", "nghttp3", "ngtcp2", "watcher", "zstd"],
     "refused_libraries": {
         "idn2": "Gives curl international domain names. HttpClient turns a host into its ASCII form through ICU before curl sees it.",
         "ldap": "Gives curl ldap:// and ldaps://. Every URL the app hands curl is http or https.",
@@ -269,29 +269,6 @@
                 "binary": []
             }
         },
-        "libedit": {
-            "url": "https://thrysoee.dk/editline/libedit-20260512-3.1.tar.gz",
-            "version": "20260512-3.1",
-            "sha256": "432d5e7ea8b0116dd39f2eca7bc11d0eed77faa6b77ea526ace89907c23ea4a0",
-            "spc": {
-                "source": {
-                    "lock_type": "source",
-                    "cache_type": "archive",
-                    "filename": "libedit-20260512-3.1.tar.gz",
-                    "extract": null,
-                    "hash": "b2ccdbec187a5ad4338ff6f75f8a190fdabe2c5f",
-                    "time": 0,
-                    "version": "20260512-3.1",
-                    "config": {
-                        "type": "filelist",
-                        "url": "https://thrysoee.dk/editline/",
-                        "regex": "/href=\"(?<file>libedit-(?<version>[^\"]+)\\.tar\\.gz)\"/"
-                    },
-                    "downloader": "StaticPHP\\Artifact\\Downloader\\Type\\FileList"
-                },
-                "binary": []
-            }
-        },
         "libffi": {
             "url": "https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz",
             "version": "3.8.2",
@@ -430,32 +407,6 @@
                         "match": "v2\\.\\d+\\.\\d+$"
                     },
                     "downloader": "StaticPHP\\Artifact\\Downloader\\Type\\GitHubTarball"
-                },
-                "binary": []
-            }
-        },
-        "ncurses": {
-            "url": "https://ftp.gnu.org/gnu/ncurses/ncurses-6.6.tar.gz",
-            "version": "6.6",
-            "mirrors": [
-                "https://ftpmirror.gnu.org/ncurses/ncurses-6.6.tar.gz"
-            ],
-            "sha256": "355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11",
-            "spc": {
-                "source": {
-                    "lock_type": "source",
-                    "cache_type": "archive",
-                    "filename": "ncurses-6.6.tar.gz",
-                    "extract": null,
-                    "hash": "99bf17b2b750958ce368fd69dbf8ca9113040472",
-                    "time": 0,
-                    "version": "6.6",
-                    "config": {
-                        "type": "filelist",
-                        "url": "https://ftp.gnu.org/gnu/ncurses/",
-                        "regex": "/href=\"(?<file>ncurses-(?<version>[^\"]+)\\.tar\\.gz)\"/"
-                    },
-                    "downloader": "StaticPHP\\Artifact\\Downloader\\Type\\FileList"
                 },
                 "binary": []
             }
