@@ -8,6 +8,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Docs — Every install guide's compose file is the compose file that comes with Tabularr.** The
+  compose files of Install with Docker, Behind a Reverse Proxy, and the two Docker Desktop guides
+  now carry every line of `deploy/docker/compose.yaml` in its order, with `init: false`, the
+  `user:` line turned off with a `#`, and the volume `tabularr-data` for `/data`, and a fold under
+  each file says what the lines a newcomer would not know do. A line a guide changes, such as the
+  image, the media folder, or Docker Desktop's `127.0.0.1`, says why in the guide.
+- **Deploy — The feedback website and the preset website send their mail through Hostinger's mail
+  server as noreply@tabularr.com.** The mail is signed with tabularr.com's DKIM key, so it passes
+  DMARC, where PHP's `mail()` sent it with the host's own address and no signature. Each website
+  reads the mailbox's password from `mail.password` in its `private/config.json`, and its host
+  check fails with a sentence that names that key until it is filled, so an upload waits for it.
+  The feedback website's host needs PHP's `openssl` and no longer `mail()`.
+- **Internal — The media manager's own cover address, `/MediaCover/`, is gone.** No page reached it,
+  because a file without a title has no Sonarr or Radarr title either, and every cover is drawn
+  through the artwork address of its title.
 - **Performance — A decision on Metadata Matches while a library scan runs, and the counts of the
   Metadata Matches pages, take less time.** A decision you make while a scan runs counts again only
   the counts that read what your decision changed, and leaves the rest of the counts the scan left
@@ -152,6 +167,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The feedback website's notice of one message says "Read it in the Inbox:".** It said
+  "Read them" for one message too.
 - **Backup — A restore from *This Data Comes from a Newer Version* that is stopped partway no longer
   leaves Tabularr without a database.** A power cut or a killed process between moving the newer
   database aside and putting the backup in its place left no database, and the next start showed
