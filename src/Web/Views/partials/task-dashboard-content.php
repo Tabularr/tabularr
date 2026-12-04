@@ -16,6 +16,7 @@ use App\Web\Config\Icon;
 use App\Web\Models\TaskFailureReasons;
 use App\Web\Models\TaskJobActions;
 use App\Web\Models\TaskRunLinks;
+use App\Web\Presenters\ActiveNowCards;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
@@ -50,6 +51,10 @@ use App\Web\Presenters\ViewEscape;
  * @param array<int, \App\Tasks\Jobs\TaskJob> $activeJobs Every active (running, queued or
  *        starting) job, unpaginated and independent of $jobs, so the "Active Now" section's
  *        count does not depend on where an active job lands in the paginated history query.
+ * @param array<int, \App\Tasks\Jobs\TaskJob> $endedJobs The runs that ended in the last
+ *        {@see ActiveNowCards::LEAVE_AFTER_SECONDS}, whose cards stay that long after they end.
+ * @param int $now The time the cards' waits are measured from, as a Unix timestamp, the clock's when absent.
+ * @param bool $activeNowOn Whether Active Now shows its cards, which this browser remembers.
  * @param \App\Tasks\Jobs\RunningScanIntake $scanIntake The queued scans a running scan takes
  *        in. Each keeps its card, which names the scan it joins, and the running scan's card
  *        says how many folders it takes in.
@@ -75,6 +80,9 @@ use App\Web\Presenters\ViewEscape;
 $jobs = is_array($jobs ?? null) ? $jobs : [];
 /** @var array<int, \App\Tasks\Jobs\TaskJob> $activeJobs */
 $activeJobs = is_array($activeJobs ?? null) ? $activeJobs : [];
+/** @var array<int, \App\Tasks\Jobs\TaskJob> $endedJobs */
+$endedJobs = is_array($endedJobs ?? null) ? $endedJobs : [];
+$activeNow = ActiveNowCards::of(array_values($activeJobs), array_values($endedJobs), is_int($now ?? null) ? $now : time(), ($activeNowOn ?? true) !== false);
 $scanIntake = ($scanIntake ?? null) instanceof RunningScanIntake ? $scanIntake : new RunningScanIntake();
 /** @var array<int, string> $activeTaskKeys The task of each active run, by job id, so a joining scan's card names the running scan's task. */
 $activeTaskKeys = [];
@@ -202,12 +210,16 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
 ?>
 <div id="task-activity-content">
     <input type="hidden" name="trigger_source" value="<?= ViewEscape::escape($source) ?>">
+    <?php /* The page head's Active Now switch writes this field, so every later read of the region keeps the choice. */ ?>
+    <input type="hidden" name="active_now" value="<?= $activeNow->on ? 'on' : 'off' ?>">
 
     <?php
     /*
-     * Active Now cards. Shown whenever there are active jobs, regardless
-     * of the history status filter, so filtering the history list never
-     * makes the active section, and so the page header, jump around.
+     * Active Now cards. Shown whenever a card shows, regardless of the history status filter,
+     * so filtering the history list never makes the active section, and so the page header,
+     * jump around. ActiveNowCards decides which runs have a card and which of those show, and
+     * the region says when that changes next, which is when task-activity-refresh.js reads it
+     * again. A card not shown yet is drawn hidden, so the live updates keep it current.
      */
     ?>
     <div id="td-active-results"
@@ -219,23 +231,31 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
          hx-swap="outerHTML"
          hx-include="#task-activity-content"
          hx-sync="this:replace"
+         data-active-now="<?= $activeNow->on ? 'on' : 'off' ?>"
+         data-task-next-change-ms="<?= (int) $activeNow->nextChangeMs ?>"
          data-live-morph>
-        <?php if ($activeJobs !== []): ?>
+        <?php if ($activeNow->cards !== []): ?>
+        <div class="td-active-now"<?= $activeNow->anyShown() ? '' : ' hidden' ?>>
         <div class="td-region-head">
             <h2 class="td-region-title">Active Now</h2>
-            <?= Badge::html(count($activeJobs) . ' active') ?>
+            <?php if ($activeNow->shownUnfinished() > 0): ?>
+                <?= Badge::html($activeNow->shownUnfinished() . ' active') ?>
+            <?php endif; ?>
         </div>
         <div class="td-active-grid">
-            <?php foreach ($activeJobs as $job):
+            <?php foreach ($activeNow->cards as ['job' => $job, 'shown' => $cardShown]):
                 [$jobStatus, $jobLabel] = $rowPresenter->normalizeStatus($job->status, $job->cancelRequestedAt);
+                $cardEnded = !JobLifecycle::isUnfinishedStatus($job->status);
                 $scope = isset($systemTasks[$job->taskKey]) ? 'system' : 'user';
                 $percent = max(0, min(100, $job->percent));
                 $joiningTaskKey = $activeTaskKeys[$scanIntake->runningJobOf($job->id)] ?? '';
                 $joinsLine = $scanIntake->joinsLine($job->id, $taskLabels[$joiningTaskKey] ?? $joiningTaskKey);
-                $elapsedSeconds = $jobLabel === 'Queued' ? null : $rowPresenter->seconds($job->startedAt, null);
-                $elapsedText = $jobLabel === 'Queued'
-                    ? ($joinsLine !== '' ? $joinsLine : 'Waiting…')
-                    : ($elapsedSeconds !== null ? $rowPresenter->duration($job->startedAt, null) . ' elapsed' : '');
+                $elapsedSeconds = $jobLabel === 'Queued' || $cardEnded ? null : $rowPresenter->seconds($job->startedAt, null);
+                $elapsedText = match (true) {
+                    $cardEnded => $rowPresenter->seconds($job->startedAt, $job->finishedAt) !== null ? 'Took ' . $rowPresenter->duration($job->startedAt, $job->finishedAt) : '',
+                    $jobLabel === 'Queued' => $joinsLine !== '' ? $joinsLine : 'Waiting…',
+                    default => $elapsedSeconds !== null ? $rowPresenter->duration($job->startedAt, null) . ' elapsed' : '',
+                };
                 $logText = $rowPresenter->cleanLog($job->latestLogLine);
                 $intakeLine = $scanIntake->lineForRunningJob($job->id);
                 $sourcesLine = $scanSources[$job->id] ?? '';
@@ -254,7 +274,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                 ?>
                 <div id="td-active-job-<?= (int) $job->id ?>"
                      class="card card--flush card--stripe td-run td-is-<?= ViewEscape::escape($jobStatus) ?> is-<?= ViewEscape::escape($jobStatus) ?> is-<?= ViewEscape::escape($scope) ?>"
-                     data-task-active-card
+                     data-task-active-card<?= $cardShown ? '' : ' hidden' ?>
                      <?= RowMenu::row('task-run', ($taskLabels[$job->taskKey] ?? $job->taskKey) . ' #' . (int) $job->id) ?>
                      <?= $job->targetPaths !== [] ? RowMenu::pathsUrl('/ui/tasks/' . (int) $job->id . '/paths') : '' ?>
                      <?php
@@ -385,6 +405,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 <?= TaskLogLink::attributes((int) $job->id) ?>>
                             <?= Icon::ViewLog->html(); ?>
                         </button>
+                        <?php if (!$cardEnded): ?>
                         <button class="btn btn--sm" type="button" data-row-action="cancel"
                                 hx-post="/ui/tasks/<?= (int) $job->id ?>/cancel"
                                 hx-swap="none"
@@ -395,9 +416,11 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 data-confirm-cancel="Keep Running">
                             <i class="fa-solid fa-stop"></i> Cancel
                         </button>
+                        <?php endif; ?>
                     </div>
                 </div>
             <?php endforeach; ?>
+        </div>
         </div>
         <?php endif; ?>
     </div>

@@ -143,3 +143,52 @@ describe('a pick', () => {
         window.removeEventListener('error', failed);
     });
 });
+
+describe('the Active Now switch', () => {
+    const ACTIVE_NOW_KEY = 'task_dashboard_active_now';
+
+    /** The page head's switch and the loaded dashboard, as the panel and the content draw them. */
+    function page() {
+        document.body.innerHTML = `
+            <input type="checkbox" role="switch" id="td-active-now-switch" checked
+                   data-action-change="task-dashboard.active-now" data-on-mount="task-dashboard.active-now-mount">
+            <div id="task-activity-content">
+                <input type="hidden" name="active_now" value="on">
+                <div id="td-active-results"></div>
+            </div>`;
+
+        return /** @type {HTMLInputElement} */ (document.getElementById('td-active-now-switch'));
+    }
+
+    it('asks for Active Now turned off in the first request, also of a link that names runs', () => {
+        localStorage.setItem(ACTIVE_NOW_KEY, 'off');
+
+        expect(parametersOf(shell())).toEqual({active_now: 'off'});
+        expect(parametersOf(shell(false))).toEqual({active_now: 'off'});
+    });
+
+    it('turned off, remembers it, carries it in the dashboard field, and reads Active Now again', () => {
+        const switchInput = page();
+        window.htmx = {trigger: vi.fn()};
+
+        switchInput.click();
+
+        expect(localStorage.getItem(ACTIVE_NOW_KEY)).toBe('off');
+        expect(/** @type {HTMLInputElement} */ (document.querySelector('[name="active_now"]')).value).toBe('off');
+        expect(window.htmx.trigger).toHaveBeenCalledWith(document.getElementById('td-active-results'), 'refresh');
+        delete window.htmx;
+    });
+
+    it('turned on again, remembers that too', () => {
+        localStorage.setItem(ACTIVE_NOW_KEY, 'off');
+        const switchInput = page();
+        switchInput.checked = false;
+        window.htmx = {trigger: vi.fn()};
+
+        switchInput.click();
+
+        expect(localStorage.getItem(ACTIVE_NOW_KEY)).toBe('on');
+        expect(/** @type {HTMLInputElement} */ (document.querySelector('[name="active_now"]')).value).toBe('on');
+        delete window.htmx;
+    });
+});

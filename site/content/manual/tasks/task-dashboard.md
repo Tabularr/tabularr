@@ -10,6 +10,7 @@ covers:
   - src/Web/Views/partials/task-dashboard-panel.php
   - src/Web/Controllers/TasksController.php
   - src/Web/Presenters/TaskDashboardRowPresenter.php
+  - src/Web/Presenters/ActiveNowCards.php
   - src/Web/Models/TaskRunGroup.php
   - src/Web/Models/TaskDashboardDateRange.php
   - src/Tasks/Jobs/TaskDashboardKind.php
@@ -48,12 +49,16 @@ A [dry run](../../guides/tasks/dry-runs.md) lists what a task would change witho
 
 ## Watch what runs now
 
-*Active Now* at the top has a card of its own for every run that has not finished, whether it is waiting or working. It disappears when there are none. A run that starts or ends adds or removes its card and its row in the list, and leaves the other cards and rows as they are. The *Task Activity* list in the sidebar, the task chips at the bottom of the {page:MediaTable}, and the count beside *Tasks* in the top bar follow the same rule, so all of them count the same runs. Each time the page's live updates connect, also after the connection drops and comes back, the page reads *Active Now* and *History* again, so a run that ended while they were not connected does not keep its card.
+*Active Now* at the top has a card of its own for every run that has not finished, whether it is waiting or working, once the run has existed for 5 seconds. A run that ends sooner never shows a card, so a burst of short runs, such as a few library statistics updates in a row, leaves *Active Now* and the list under it where they are. A run whose card showed keeps it for 10 seconds after it ends, with the state it ended in and the time it took, so you can see how it ended, and then the card goes. The other cards stay where they are when a run starts or ends, and *Active Now* disappears when no card is left. The count beside its heading counts the runs still active.
+
+Every run has its row in the list at once, whatever *Active Now* shows. The *Task Activity* list in the sidebar, the task chips at the bottom of the {page:MediaTable}, the *Active* filter, and the count beside *Tasks* in the top bar also count every run from the moment it starts until it ends. Each time the page's live updates connect, also after the connection drops and comes back, the page reads *Active Now* and *History* again, so a run that ended while they were not connected does not keep its card longer than the 10 seconds.
+
+The *Active Now* switch at the top right, beside *Run Task*, turns the cards off, and the list then starts at the top of the page. Your browser remembers the switch, so the page opens the same way the next time, and every run still has its row in the list, where *Monitor* and *View Log* open it.
 
 | On the card | What it tells you |
 |---|---|
-| The state at the top right | *Queued* is waiting for its turn, and *Running* is working. A run you canceled says so until it has stopped. |
-| The percent and the bar | How much of the run is done, with the time it has taken so far, which counts up every second while the run works and stops when it ends. A waiting scan that a running scan takes in says so instead, as in "Joins Library Scan #12". |
+| The state at the top right | *Queued* is waiting for its turn, and *Running* is working. A run you canceled says so until it has stopped. For the 10 seconds a card stays after its run ends, it says how the run ended, such as *Completed* or *Failed*. |
+| The percent and the bar | How much of the run is done, with the time it has taken so far, which counts up every second while the run works and stops when it ends. A waiting scan that a running scan takes in says so instead, as in "Joins Library Scan #12". A run that has ended says how long it took, as in "Took 38s". |
 | The counts | How many files it has looked at, changed, skipped, and failed so far |
 | *Target* and *Path* | What it is working on |
 | *Log* | The last line the run wrote, which changes as it works. A step that reads many items counts them as it goes, as in "Reading titles again from Sonarr: 1,500 of 3,494." The row is always four lines tall, so the cards side by side line up and the rest of a card stays where it is while the line changes. A longer line shows its last four lines, so the count at its end stays in view, and resting the pointer on it shows the whole line. |
@@ -61,7 +66,7 @@ A [dry run](../../guides/tasks/dry-runs.md) lists what a task would change witho
 | *Changes* | On a running scan, the folders of the waiting scans it walks before it finishes. Each of those waiting scans keeps its own card, which says that it joins the running scan, and it ends without running once the running scan has walked its folders. |
 | *Note* | Shows when the *Log* line has not changed for two minutes, and says whether the run is still working, as in "This run is still working, although its line last changed 5 minutes ago." Tabularr knows that from the run's worker program, which keeps writing to its log while it works, even when the line on the card stays the same. |
 | *Monitor* | Opens [the task monitor](task-monitor.md), which lists the files one by one |
-| *Cancel* | Stops the run, after asking. Files it already changed stay changed. |
+| *Cancel* | Stops the run, after asking. Files it already changed stay changed. A run that has ended has no *Cancel* button. |
 
 <!-- fold Is a run that says nothing for minutes stuck? -->
 Usually not. A single large file can take an hour to convert, and a scan of a network share can wait on one slow folder, and the card's *Note* row then says that the run is still working. The row says that the run may be stuck only when its worker program has ended or is stopped, or has written nothing at all for 15 minutes. That is more than twice the longest quiet stretch measured in a working run, which was a database vacuum of six minutes, so a run that is only slow does not reach it. A run that may be stuck can be ended with the *Cancel* button on its card, and a run whose program has ended is marked failed by Tabularr itself, which moves its card from *Active Now* to *History* within a few seconds, also when Tabularr has just started again.

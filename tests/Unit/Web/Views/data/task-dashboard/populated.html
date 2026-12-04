@@ -1,5 +1,6 @@
 <div id="task-activity-content">
     <input type="hidden" name="trigger_source" value="">
+        <input type="hidden" name="active_now" value="on">
 
         <div id="td-active-results"
          hx-disinherit="*"
@@ -10,319 +11,17 @@
          hx-swap="outerHTML"
          hx-include="#task-activity-content"
          hx-sync="this:replace"
+         data-active-now="on"
+         data-task-next-change-ms="0"
          data-live-morph>
-                <div class="td-region-head">
+                <div class="td-active-now">
+        <div class="td-region-head">
             <h2 class="td-region-title">Active Now</h2>
-            <span class="badge">5 active</span>        </div>
+                            <span class="badge">5 active</span>                    </div>
         <div class="td-active-grid">
-                            <div id="td-active-job-100"
-                     class="card card--flush card--stripe td-run td-is-queued is-queued is-user"
-                     data-task-active-card
-                      data-row-menu="task-run" data-row-name="Write &lt;files&gt; #100"                      data-row-paths-url="/ui/tasks/100/paths"                                          data-task-last-event-at="1792490652000"                     data-task-status="queued">
-                    <div class="td-run-head">
-                        <div class="td-run-title-wrap">
-                            <span class="td-run-id">Task #100</span>
-                            <h3 class="td-run-title">Write &lt;files&gt;</h3>
-                        </div>
-                                                                        <span class="badge badge--tone td-run-status">Queued</span>                    </div>
-
-                    <div class="td-run-progress">
-                        <div class="td-progress-row">
-                            <span class="td-progress-pct">40%</span>
-                            <span class="td-progress-elapsed">Waiting…</span>
-                        </div>
-                        <div class="progress progress--busy"><div class="progress__fill" style="width: 40%"></div></div>                    </div>
-
-                    <div class="td-run-results">
-                        <div class="td-tally">
-                            <span class="td-tally-summary" title="Queued" data-title-value><span class="td-summary-line">Queued</span></span>
-                        </div>
-                                                    <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                            </div>
-
-                    <div class="td-run-detail">
-                                                                                                    <div class="td-detail-row">
-                                <span class="td-detail-label">Path</span>
-                                <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
-                                                                        <span class="td-path-extra">
-            <button class="td-path-more" type="button"
-                hx-get="/partials/task-paths/100?expanded=1"
-                hx-target="closest .td-path-extra"
-                hx-swap="outerHTML">
-            Show All Paths (1 More)
-        </button>
-    </span>
-                                </div>
-                            </div>
-                                                                                                                        <div class="td-detail-row">
-                            <span class="td-detail-label">Log</span>
-                            <span class="td-detail-value is-log"
-                                  title="Checking &lt;file&gt;" data-title-value>Checking &lt;file&gt;</span>
-                        </div>
-                                                <div class="td-detail-row" data-task-stale-marker hidden>
-                            <span class="td-detail-label">Note</span>
-                            <span class="td-detail-value is-sentence td-log-stale" data-task-stale-text></span>
-                        </div>
-                    </div>
-
-                    <div class="td-run-actions">
-                                                <button class="btn btn--sm" type="button" data-row-action="monitor"
-                                data-tooltip="Monitor this run&#039;s stages"
-                                hx-get="/partials/task-monitor/100"
-                                hx-target="#task-log-modal-anchor"
-                                hx-sync="#task-log-modal-anchor:queue last"
-                                hx-swap="innerHTML">
-                            <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Monitor
-                        </button>
-                        <button class="btn btn--sm btn--icon" type="button" data-tooltip="View Log" aria-label="View Log" data-row-action="log"
-                                hx-get="/partials/task-log/100" hx-target="#task-log-modal-anchor" hx-sync="#task-log-modal-anchor:queue last" hx-swap="innerHTML">
-                            <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                        </button>
-                        <button class="btn btn--sm" type="button" data-row-action="cancel"
-                                hx-post="/ui/tasks/100/cancel"
-                                hx-swap="none"
-                                hx-confirm="Task #100 stops. Files it already changed stay changed, and a file in progress is not finished."
-                                data-confirm-title="Cancel Task"
-                                data-confirm-variant="warning"
-                                data-confirm-ok="Cancel Task"
-                                data-confirm-cancel="Keep Running">
-                            <i class="fa-solid fa-stop"></i> Cancel
-                        </button>
-                    </div>
-                </div>
-                            <div id="td-active-job-101"
-                     class="card card--flush card--stripe td-run td-is-starting is-starting is-user"
-                     data-task-active-card
-                      data-row-menu="task-run" data-row-name="Write &lt;files&gt; #101"                      data-row-paths-url="/ui/tasks/101/paths"                                          data-task-last-event-at="1792490652000"                     data-task-status="starting">
-                    <div class="td-run-head">
-                        <div class="td-run-title-wrap">
-                            <span class="td-run-id">Task #101</span>
-                            <h3 class="td-run-title">Write &lt;files&gt;</h3>
-                        </div>
-                                                                        <span class="badge badge--tone td-run-status">Starting</span>                    </div>
-
-                    <div class="td-run-progress">
-                        <div class="td-progress-row">
-                            <span class="td-progress-pct">40%</span>
-                            <span class="td-progress-elapsed"></span>
-                        </div>
-                        <div class="progress progress--busy"><div class="progress__fill" style="width: 40%"></div></div>                    </div>
-
-                    <div class="td-run-results">
-                        <div class="td-tally">
-                            <span class="td-tally-summary" title="Starting" data-title-value><span class="td-summary-line">Starting</span></span>
-                        </div>
-                                                    <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                            </div>
-
-                    <div class="td-run-detail">
-                                                                                                    <div class="td-detail-row">
-                                <span class="td-detail-label">Path</span>
-                                <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
-                                                                        <span class="td-path-extra">
-            <button class="td-path-more" type="button"
-                hx-get="/partials/task-paths/101?expanded=1"
-                hx-target="closest .td-path-extra"
-                hx-swap="outerHTML">
-            Show All Paths (1 More)
-        </button>
-    </span>
-                                </div>
-                            </div>
-                                                                                                                        <div class="td-detail-row">
-                            <span class="td-detail-label">Log</span>
-                            <span class="td-detail-value is-log"
-                                  title="Checking &lt;file&gt;" data-title-value>Checking &lt;file&gt;</span>
-                        </div>
-                                                <div class="td-detail-row" data-task-stale-marker hidden>
-                            <span class="td-detail-label">Note</span>
-                            <span class="td-detail-value is-sentence td-log-stale" data-task-stale-text></span>
-                        </div>
-                    </div>
-
-                    <div class="td-run-actions">
-                                                <button class="btn btn--sm" type="button" data-row-action="monitor"
-                                data-tooltip="Monitor this run&#039;s stages"
-                                hx-get="/partials/task-monitor/101"
-                                hx-target="#task-log-modal-anchor"
-                                hx-sync="#task-log-modal-anchor:queue last"
-                                hx-swap="innerHTML">
-                            <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Monitor
-                        </button>
-                        <button class="btn btn--sm btn--icon" type="button" data-tooltip="View Log" aria-label="View Log" data-row-action="log"
-                                hx-get="/partials/task-log/101" hx-target="#task-log-modal-anchor" hx-sync="#task-log-modal-anchor:queue last" hx-swap="innerHTML">
-                            <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                        </button>
-                        <button class="btn btn--sm" type="button" data-row-action="cancel"
-                                hx-post="/ui/tasks/101/cancel"
-                                hx-swap="none"
-                                hx-confirm="Task #101 stops. Files it already changed stay changed, and a file in progress is not finished."
-                                data-confirm-title="Cancel Task"
-                                data-confirm-variant="warning"
-                                data-confirm-ok="Cancel Task"
-                                data-confirm-cancel="Keep Running">
-                            <i class="fa-solid fa-stop"></i> Cancel
-                        </button>
-                    </div>
-                </div>
-                            <div id="td-active-job-102"
-                     class="card card--flush card--stripe td-run td-is-running is-running is-user"
-                     data-task-active-card
-                      data-row-menu="task-run" data-row-name="Write &lt;files&gt; #102"                      data-row-paths-url="/ui/tasks/102/paths"                                          data-task-last-event-at="1792490652000"                     data-task-status="running">
-                    <div class="td-run-head">
-                        <div class="td-run-title-wrap">
-                            <span class="td-run-id">Task #102</span>
-                            <h3 class="td-run-title">Write &lt;files&gt;</h3>
-                        </div>
-                        <span class="badge badge--info" data-tooltip="This run reported what it would do and changed no file."><i class="fa-solid fa-flask" aria-hidden="true"></i>Dry run</span>                        <span class="badge" data-tooltip="A scheduled run that was missed while Tabularr was not running.">Catch-up</span>                        <span class="badge badge--tone td-run-status">Running</span>                    </div>
-
-                    <div class="td-run-progress">
-                        <div class="td-progress-row">
-                            <span class="td-progress-pct">40%</span>
-                            <span class="td-progress-elapsed"></span>
-                        </div>
-                        <div class="progress"><div class="progress__fill" style="width: 40%"></div></div>                    </div>
-
-                    <div class="td-run-results">
-                        <div class="td-tally">
-                            <span class="td-tally-summary" title="4 of 10 processed" data-title-value><span class="td-summary-line">4 of 10 processed</span></span>
-                        </div>
-                                                    <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                            </div>
-
-                    <div class="td-run-detail">
-                                                                                                    <div class="td-detail-row">
-                                <span class="td-detail-label">Path</span>
-                                <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
-                                                                        <span class="td-path-extra">
-            <button class="td-path-more" type="button"
-                hx-get="/partials/task-paths/102?expanded=1"
-                hx-target="closest .td-path-extra"
-                hx-swap="outerHTML">
-            Show All Paths (1 More)
-        </button>
-    </span>
-                                </div>
-                            </div>
-                                                                                                                        <div class="td-detail-row">
-                            <span class="td-detail-label">Log</span>
-                            <span class="td-detail-value is-log"
-                                  title="Checking &lt;file&gt;" data-title-value>Checking &lt;file&gt;</span>
-                        </div>
-                                                <div class="td-detail-row" data-task-stale-marker hidden>
-                            <span class="td-detail-label">Note</span>
-                            <span class="td-detail-value is-sentence td-log-stale" data-task-stale-text></span>
-                        </div>
-                    </div>
-
-                    <div class="td-run-actions">
-                                                <button class="btn btn--sm" type="button" data-row-action="monitor"
-                                data-tooltip="Monitor this run&#039;s stages"
-                                hx-get="/partials/task-monitor/102"
-                                hx-target="#task-log-modal-anchor"
-                                hx-sync="#task-log-modal-anchor:queue last"
-                                hx-swap="innerHTML">
-                            <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Monitor
-                        </button>
-                        <button class="btn btn--sm btn--icon" type="button" data-tooltip="View Log" aria-label="View Log" data-row-action="log"
-                                hx-get="/partials/task-log/102" hx-target="#task-log-modal-anchor" hx-sync="#task-log-modal-anchor:queue last" hx-swap="innerHTML">
-                            <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                        </button>
-                        <button class="btn btn--sm" type="button" data-row-action="cancel"
-                                hx-post="/ui/tasks/102/cancel"
-                                hx-swap="none"
-                                hx-confirm="Task #102 stops. Files it already changed stay changed, and a file in progress is not finished."
-                                data-confirm-title="Cancel Task"
-                                data-confirm-variant="warning"
-                                data-confirm-ok="Cancel Task"
-                                data-confirm-cancel="Keep Running">
-                            <i class="fa-solid fa-stop"></i> Cancel
-                        </button>
-                    </div>
-                </div>
-                            <div id="td-active-job-103"
-                     class="card card--flush card--stripe td-run td-is-cancel_requested is-cancel_requested is-user"
-                     data-task-active-card
-                      data-row-menu="task-run" data-row-name="Write &lt;files&gt; #103"                      data-row-paths-url="/ui/tasks/103/paths"                                          data-task-last-event-at="1792490652000"                     data-task-status="cancel_requested">
-                    <div class="td-run-head">
-                        <div class="td-run-title-wrap">
-                            <span class="td-run-id">Task #103</span>
-                            <h3 class="td-run-title">Write &lt;files&gt;</h3>
-                        </div>
-                                                                        <span class="badge badge--tone td-run-status">Cancel requested</span>                    </div>
-
-                    <div class="td-run-progress">
-                        <div class="td-progress-row">
-                            <span class="td-progress-pct">40%</span>
-                            <span class="td-progress-elapsed"></span>
-                        </div>
-                        <div class="progress"><div class="progress__fill" style="width: 40%"></div></div>                    </div>
-
-                    <div class="td-run-results">
-                        <div class="td-tally">
-                            <span class="td-tally-summary" title="4 of 10 processed" data-title-value><span class="td-summary-line">4 of 10 processed</span></span>
-                        </div>
-                                                    <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                            </div>
-
-                    <div class="td-run-detail">
-                                                                                                    <div class="td-detail-row">
-                                <span class="td-detail-label">Path</span>
-                                <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
-                                                                        <span class="td-path-extra">
-            <button class="td-path-more" type="button"
-                hx-get="/partials/task-paths/103?expanded=1"
-                hx-target="closest .td-path-extra"
-                hx-swap="outerHTML">
-            Show All Paths (1 More)
-        </button>
-    </span>
-                                </div>
-                            </div>
-                                                                                                                        <div class="td-detail-row">
-                            <span class="td-detail-label">Log</span>
-                            <span class="td-detail-value is-log"
-                                  title="Checking &lt;file&gt;" data-title-value>Checking &lt;file&gt;</span>
-                        </div>
-                                                <div class="td-detail-row" data-task-stale-marker hidden>
-                            <span class="td-detail-label">Note</span>
-                            <span class="td-detail-value is-sentence td-log-stale" data-task-stale-text></span>
-                        </div>
-                    </div>
-
-                    <div class="td-run-actions">
-                                                <button class="btn btn--sm" type="button" data-row-action="monitor"
-                                data-tooltip="Monitor this run&#039;s stages"
-                                hx-get="/partials/task-monitor/103"
-                                hx-target="#task-log-modal-anchor"
-                                hx-sync="#task-log-modal-anchor:queue last"
-                                hx-swap="innerHTML">
-                            <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Monitor
-                        </button>
-                        <button class="btn btn--sm btn--icon" type="button" data-tooltip="View Log" aria-label="View Log" data-row-action="log"
-                                hx-get="/partials/task-log/103" hx-target="#task-log-modal-anchor" hx-sync="#task-log-modal-anchor:queue last" hx-swap="innerHTML">
-                            <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                        </button>
-                        <button class="btn btn--sm" type="button" data-row-action="cancel"
-                                hx-post="/ui/tasks/103/cancel"
-                                hx-swap="none"
-                                hx-confirm="Task #103 stops. Files it already changed stay changed, and a file in progress is not finished."
-                                data-confirm-title="Cancel Task"
-                                data-confirm-variant="warning"
-                                data-confirm-ok="Cancel Task"
-                                data-confirm-cancel="Keep Running">
-                            <i class="fa-solid fa-stop"></i> Cancel
-                        </button>
-                    </div>
-                </div>
                             <div id="td-active-job-202"
                      class="card card--flush card--stripe td-run td-is-cancel_requested is-cancel_requested is-user"
-                     data-task-active-card
-                      data-row-menu="task-run" data-row-name="Write &lt;files&gt; #202"                      data-row-paths-url="/ui/tasks/202/paths"                                          data-task-last-event-at="1792490652000"                     data-task-status="cancel_requested">
+                     data-task-active-card                      data-row-menu="task-run" data-row-name="Write &lt;files&gt; #202"                      data-row-paths-url="/ui/tasks/202/paths"                                          data-task-last-event-at="1792490652000"                     data-task-status="cancel_requested">
                     <div class="td-run-head">
                         <div class="td-run-title-wrap">
                             <span class="td-run-id">Task #202</span>
@@ -383,7 +82,7 @@
                         <button class="btn btn--sm btn--icon" type="button" data-tooltip="View Log" aria-label="View Log" data-row-action="log"
                                 hx-get="/partials/task-log/202" hx-target="#task-log-modal-anchor" hx-sync="#task-log-modal-anchor:queue last" hx-swap="innerHTML">
                             <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                        </button>
-                        <button class="btn btn--sm" type="button" data-row-action="cancel"
+                                                <button class="btn btn--sm" type="button" data-row-action="cancel"
                                 hx-post="/ui/tasks/202/cancel"
                                 hx-swap="none"
                                 hx-confirm="Task #202 stops. Files it already changed stay changed, and a file in progress is not finished."
@@ -393,9 +92,310 @@
                                 data-confirm-cancel="Keep Running">
                             <i class="fa-solid fa-stop"></i> Cancel
                         </button>
+                                            </div>
+                </div>
+                            <div id="td-active-job-103"
+                     class="card card--flush card--stripe td-run td-is-cancel_requested is-cancel_requested is-user"
+                     data-task-active-card                      data-row-menu="task-run" data-row-name="Write &lt;files&gt; #103"                      data-row-paths-url="/ui/tasks/103/paths"                                          data-task-last-event-at="1792490652000"                     data-task-status="cancel_requested">
+                    <div class="td-run-head">
+                        <div class="td-run-title-wrap">
+                            <span class="td-run-id">Task #103</span>
+                            <h3 class="td-run-title">Write &lt;files&gt;</h3>
+                        </div>
+                                                                        <span class="badge badge--tone td-run-status">Cancel requested</span>                    </div>
+
+                    <div class="td-run-progress">
+                        <div class="td-progress-row">
+                            <span class="td-progress-pct">40%</span>
+                            <span class="td-progress-elapsed"></span>
+                        </div>
+                        <div class="progress"><div class="progress__fill" style="width: 40%"></div></div>                    </div>
+
+                    <div class="td-run-results">
+                        <div class="td-tally">
+                            <span class="td-tally-summary" title="4 of 10 processed" data-title-value><span class="td-summary-line">4 of 10 processed</span></span>
+                        </div>
+                                                    <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                            </div>
+
+                    <div class="td-run-detail">
+                                                                                                    <div class="td-detail-row">
+                                <span class="td-detail-label">Path</span>
+                                <div class="td-path-stack">
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
+                                                                        <span class="td-path-extra">
+            <button class="td-path-more" type="button"
+                hx-get="/partials/task-paths/103?expanded=1"
+                hx-target="closest .td-path-extra"
+                hx-swap="outerHTML">
+            Show All Paths (1 More)
+        </button>
+    </span>
+                                </div>
+                            </div>
+                                                                                                                        <div class="td-detail-row">
+                            <span class="td-detail-label">Log</span>
+                            <span class="td-detail-value is-log"
+                                  title="Checking &lt;file&gt;" data-title-value>Checking &lt;file&gt;</span>
+                        </div>
+                                                <div class="td-detail-row" data-task-stale-marker hidden>
+                            <span class="td-detail-label">Note</span>
+                            <span class="td-detail-value is-sentence td-log-stale" data-task-stale-text></span>
+                        </div>
                     </div>
+
+                    <div class="td-run-actions">
+                                                <button class="btn btn--sm" type="button" data-row-action="monitor"
+                                data-tooltip="Monitor this run&#039;s stages"
+                                hx-get="/partials/task-monitor/103"
+                                hx-target="#task-log-modal-anchor"
+                                hx-sync="#task-log-modal-anchor:queue last"
+                                hx-swap="innerHTML">
+                            <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Monitor
+                        </button>
+                        <button class="btn btn--sm btn--icon" type="button" data-tooltip="View Log" aria-label="View Log" data-row-action="log"
+                                hx-get="/partials/task-log/103" hx-target="#task-log-modal-anchor" hx-sync="#task-log-modal-anchor:queue last" hx-swap="innerHTML">
+                            <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                        </button>
+                                                <button class="btn btn--sm" type="button" data-row-action="cancel"
+                                hx-post="/ui/tasks/103/cancel"
+                                hx-swap="none"
+                                hx-confirm="Task #103 stops. Files it already changed stay changed, and a file in progress is not finished."
+                                data-confirm-title="Cancel Task"
+                                data-confirm-variant="warning"
+                                data-confirm-ok="Cancel Task"
+                                data-confirm-cancel="Keep Running">
+                            <i class="fa-solid fa-stop"></i> Cancel
+                        </button>
+                                            </div>
+                </div>
+                            <div id="td-active-job-102"
+                     class="card card--flush card--stripe td-run td-is-running is-running is-user"
+                     data-task-active-card                      data-row-menu="task-run" data-row-name="Write &lt;files&gt; #102"                      data-row-paths-url="/ui/tasks/102/paths"                                          data-task-last-event-at="1792490652000"                     data-task-status="running">
+                    <div class="td-run-head">
+                        <div class="td-run-title-wrap">
+                            <span class="td-run-id">Task #102</span>
+                            <h3 class="td-run-title">Write &lt;files&gt;</h3>
+                        </div>
+                        <span class="badge badge--info" data-tooltip="This run reported what it would do and changed no file."><i class="fa-solid fa-flask" aria-hidden="true"></i>Dry run</span>                        <span class="badge" data-tooltip="A scheduled run that was missed while Tabularr was not running.">Catch-up</span>                        <span class="badge badge--tone td-run-status">Running</span>                    </div>
+
+                    <div class="td-run-progress">
+                        <div class="td-progress-row">
+                            <span class="td-progress-pct">40%</span>
+                            <span class="td-progress-elapsed"></span>
+                        </div>
+                        <div class="progress"><div class="progress__fill" style="width: 40%"></div></div>                    </div>
+
+                    <div class="td-run-results">
+                        <div class="td-tally">
+                            <span class="td-tally-summary" title="4 of 10 processed" data-title-value><span class="td-summary-line">4 of 10 processed</span></span>
+                        </div>
+                                                    <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                            </div>
+
+                    <div class="td-run-detail">
+                                                                                                    <div class="td-detail-row">
+                                <span class="td-detail-label">Path</span>
+                                <div class="td-path-stack">
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
+                                                                        <span class="td-path-extra">
+            <button class="td-path-more" type="button"
+                hx-get="/partials/task-paths/102?expanded=1"
+                hx-target="closest .td-path-extra"
+                hx-swap="outerHTML">
+            Show All Paths (1 More)
+        </button>
+    </span>
+                                </div>
+                            </div>
+                                                                                                                        <div class="td-detail-row">
+                            <span class="td-detail-label">Log</span>
+                            <span class="td-detail-value is-log"
+                                  title="Checking &lt;file&gt;" data-title-value>Checking &lt;file&gt;</span>
+                        </div>
+                                                <div class="td-detail-row" data-task-stale-marker hidden>
+                            <span class="td-detail-label">Note</span>
+                            <span class="td-detail-value is-sentence td-log-stale" data-task-stale-text></span>
+                        </div>
+                    </div>
+
+                    <div class="td-run-actions">
+                                                <button class="btn btn--sm" type="button" data-row-action="monitor"
+                                data-tooltip="Monitor this run&#039;s stages"
+                                hx-get="/partials/task-monitor/102"
+                                hx-target="#task-log-modal-anchor"
+                                hx-sync="#task-log-modal-anchor:queue last"
+                                hx-swap="innerHTML">
+                            <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Monitor
+                        </button>
+                        <button class="btn btn--sm btn--icon" type="button" data-tooltip="View Log" aria-label="View Log" data-row-action="log"
+                                hx-get="/partials/task-log/102" hx-target="#task-log-modal-anchor" hx-sync="#task-log-modal-anchor:queue last" hx-swap="innerHTML">
+                            <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                        </button>
+                                                <button class="btn btn--sm" type="button" data-row-action="cancel"
+                                hx-post="/ui/tasks/102/cancel"
+                                hx-swap="none"
+                                hx-confirm="Task #102 stops. Files it already changed stay changed, and a file in progress is not finished."
+                                data-confirm-title="Cancel Task"
+                                data-confirm-variant="warning"
+                                data-confirm-ok="Cancel Task"
+                                data-confirm-cancel="Keep Running">
+                            <i class="fa-solid fa-stop"></i> Cancel
+                        </button>
+                                            </div>
+                </div>
+                            <div id="td-active-job-101"
+                     class="card card--flush card--stripe td-run td-is-starting is-starting is-user"
+                     data-task-active-card                      data-row-menu="task-run" data-row-name="Write &lt;files&gt; #101"                      data-row-paths-url="/ui/tasks/101/paths"                                          data-task-last-event-at="1792490652000"                     data-task-status="starting">
+                    <div class="td-run-head">
+                        <div class="td-run-title-wrap">
+                            <span class="td-run-id">Task #101</span>
+                            <h3 class="td-run-title">Write &lt;files&gt;</h3>
+                        </div>
+                                                                        <span class="badge badge--tone td-run-status">Starting</span>                    </div>
+
+                    <div class="td-run-progress">
+                        <div class="td-progress-row">
+                            <span class="td-progress-pct">40%</span>
+                            <span class="td-progress-elapsed"></span>
+                        </div>
+                        <div class="progress progress--busy"><div class="progress__fill" style="width: 40%"></div></div>                    </div>
+
+                    <div class="td-run-results">
+                        <div class="td-tally">
+                            <span class="td-tally-summary" title="Starting" data-title-value><span class="td-summary-line">Starting</span></span>
+                        </div>
+                                                    <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                            </div>
+
+                    <div class="td-run-detail">
+                                                                                                    <div class="td-detail-row">
+                                <span class="td-detail-label">Path</span>
+                                <div class="td-path-stack">
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
+                                                                        <span class="td-path-extra">
+            <button class="td-path-more" type="button"
+                hx-get="/partials/task-paths/101?expanded=1"
+                hx-target="closest .td-path-extra"
+                hx-swap="outerHTML">
+            Show All Paths (1 More)
+        </button>
+    </span>
+                                </div>
+                            </div>
+                                                                                                                        <div class="td-detail-row">
+                            <span class="td-detail-label">Log</span>
+                            <span class="td-detail-value is-log"
+                                  title="Checking &lt;file&gt;" data-title-value>Checking &lt;file&gt;</span>
+                        </div>
+                                                <div class="td-detail-row" data-task-stale-marker hidden>
+                            <span class="td-detail-label">Note</span>
+                            <span class="td-detail-value is-sentence td-log-stale" data-task-stale-text></span>
+                        </div>
+                    </div>
+
+                    <div class="td-run-actions">
+                                                <button class="btn btn--sm" type="button" data-row-action="monitor"
+                                data-tooltip="Monitor this run&#039;s stages"
+                                hx-get="/partials/task-monitor/101"
+                                hx-target="#task-log-modal-anchor"
+                                hx-sync="#task-log-modal-anchor:queue last"
+                                hx-swap="innerHTML">
+                            <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Monitor
+                        </button>
+                        <button class="btn btn--sm btn--icon" type="button" data-tooltip="View Log" aria-label="View Log" data-row-action="log"
+                                hx-get="/partials/task-log/101" hx-target="#task-log-modal-anchor" hx-sync="#task-log-modal-anchor:queue last" hx-swap="innerHTML">
+                            <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                        </button>
+                                                <button class="btn btn--sm" type="button" data-row-action="cancel"
+                                hx-post="/ui/tasks/101/cancel"
+                                hx-swap="none"
+                                hx-confirm="Task #101 stops. Files it already changed stay changed, and a file in progress is not finished."
+                                data-confirm-title="Cancel Task"
+                                data-confirm-variant="warning"
+                                data-confirm-ok="Cancel Task"
+                                data-confirm-cancel="Keep Running">
+                            <i class="fa-solid fa-stop"></i> Cancel
+                        </button>
+                                            </div>
+                </div>
+                            <div id="td-active-job-100"
+                     class="card card--flush card--stripe td-run td-is-queued is-queued is-user"
+                     data-task-active-card                      data-row-menu="task-run" data-row-name="Write &lt;files&gt; #100"                      data-row-paths-url="/ui/tasks/100/paths"                                          data-task-last-event-at="1792490652000"                     data-task-status="queued">
+                    <div class="td-run-head">
+                        <div class="td-run-title-wrap">
+                            <span class="td-run-id">Task #100</span>
+                            <h3 class="td-run-title">Write &lt;files&gt;</h3>
+                        </div>
+                                                                        <span class="badge badge--tone td-run-status">Queued</span>                    </div>
+
+                    <div class="td-run-progress">
+                        <div class="td-progress-row">
+                            <span class="td-progress-pct">40%</span>
+                            <span class="td-progress-elapsed">Waiting…</span>
+                        </div>
+                        <div class="progress progress--busy"><div class="progress__fill" style="width: 40%"></div></div>                    </div>
+
+                    <div class="td-run-results">
+                        <div class="td-tally">
+                            <span class="td-tally-summary" title="Queued" data-title-value><span class="td-summary-line">Queued</span></span>
+                        </div>
+                                                    <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                            </div>
+
+                    <div class="td-run-detail">
+                                                                                                    <div class="td-detail-row">
+                                <span class="td-detail-label">Path</span>
+                                <div class="td-path-stack">
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
+                                                                        <span class="td-path-extra">
+            <button class="td-path-more" type="button"
+                hx-get="/partials/task-paths/100?expanded=1"
+                hx-target="closest .td-path-extra"
+                hx-swap="outerHTML">
+            Show All Paths (1 More)
+        </button>
+    </span>
+                                </div>
+                            </div>
+                                                                                                                        <div class="td-detail-row">
+                            <span class="td-detail-label">Log</span>
+                            <span class="td-detail-value is-log"
+                                  title="Checking &lt;file&gt;" data-title-value>Checking &lt;file&gt;</span>
+                        </div>
+                                                <div class="td-detail-row" data-task-stale-marker hidden>
+                            <span class="td-detail-label">Note</span>
+                            <span class="td-detail-value is-sentence td-log-stale" data-task-stale-text></span>
+                        </div>
+                    </div>
+
+                    <div class="td-run-actions">
+                                                <button class="btn btn--sm" type="button" data-row-action="monitor"
+                                data-tooltip="Monitor this run&#039;s stages"
+                                hx-get="/partials/task-monitor/100"
+                                hx-target="#task-log-modal-anchor"
+                                hx-sync="#task-log-modal-anchor:queue last"
+                                hx-swap="innerHTML">
+                            <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Monitor
+                        </button>
+                        <button class="btn btn--sm btn--icon" type="button" data-tooltip="View Log" aria-label="View Log" data-row-action="log"
+                                hx-get="/partials/task-log/100" hx-target="#task-log-modal-anchor" hx-sync="#task-log-modal-anchor:queue last" hx-swap="innerHTML">
+                            <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                        </button>
+                                                <button class="btn btn--sm" type="button" data-row-action="cancel"
+                                hx-post="/ui/tasks/100/cancel"
+                                hx-swap="none"
+                                hx-confirm="Task #100 stops. Files it already changed stay changed, and a file in progress is not finished."
+                                data-confirm-title="Cancel Task"
+                                data-confirm-variant="warning"
+                                data-confirm-ok="Cancel Task"
+                                data-confirm-cancel="Keep Running">
+                            <i class="fa-solid fa-stop"></i> Cancel
+                        </button>
+                                            </div>
                 </div>
                     </div>
+        </div>
             </div>
 
         <div class="td-history-section">

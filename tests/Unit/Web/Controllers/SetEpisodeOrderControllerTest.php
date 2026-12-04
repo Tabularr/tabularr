@@ -108,10 +108,25 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertMatchesRegularExpression('/\.list-toolbar \.so-wish \{[^}]*width: auto;[^}]*\}\s*(?:\/\*[^*]*\*\/\s*)?\.list-toolbar select\.control\.so-wish \{\s*padding-right: calc\(var\(--ctl-chevron-cell\) \+ var\(--ctl-padding-x-compact\)\);/s', $css);
     }
 
-    /** The new order of one series takes two columns of its facts, so a long order's name fits its menu. */
-    public function testTheNewOrderOfOneSeriesHasRoomForALongName(): void
+    /**
+     * One series puts its settings in a strip over the list, each over the column it changes, and
+     * its list in a box that scrolls on its own, where a row lights under the pointer and holds one
+     * line.
+     */
+    public function testOneSeriesStandsItsSettingsOverTheColumnsTheyChange(): void
     {
-        self::assertStringContainsString('<div class="so-facts__new"><dt>New Order</dt>', $this->series(['wish' => 'order:tvdbDvd']));
+        $html = $this->series(['wish' => 'order:tvdbDvd']);
+
+        self::assertMatchesRegularExpression('#<div class="so-plan">.*class="so-plan__cell so-plan__now">.*class="so-plan__cell so-plan__new">\s*<label class="so-plan__label" for="set-episode-order-new-1">New Order</label>#s', $html);
+        self::assertMatchesRegularExpression('#<div class="list-toolbar so-toolbar">.*<div class="so-scroll">\s*<div data-set-order-of=#s', $html);
+        self::assertStringContainsString('data-table--hover data-table--sticky so-list so-episodes', $html);
+        self::assertStringContainsString('<col class="so-episodes__watch">', $html);
+    }
+
+    /** A dialog for one series keeps its body still, so only the list scrolls under the strip. */
+    public function testTheBodyOfOneSeriesLetsOnlyItsListScroll(): void
+    {
+        self::assertStringContainsString('modal-body--scrollable so-body--one', $this->dialog(['titles' => '1']));
     }
 
     public function testSeveralSeriesShareOneBox(): void
@@ -217,7 +232,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('<option value="order:tvdbDvd" selected>TheTVDB (DVD)</option>', $html);
         self::assertStringContainsString('2 watch marks would mix', $html);
         self::assertStringContainsString('Moves to S02E01', $html);
-        self::assertStringContainsString('<span class="so-watch__names" title="Robin" data-title-value>Robin</span>', $html);
+        self::assertStringContainsString('<td class="so-watch" data-so-label="Watch History" title="Moves to S02E01. Robin" data-title-value><div class="so-watch__line"><span class="badge badge--sm badge--warning">Moves to S02E01</span><span class="so-watch__names">Robin</span></div></td>', $html);
         self::assertStringContainsString('data-set-order-order="order:tvdbDvd" data-set-order-preserve', $html);
         self::assertStringNotContainsString('data-set-order-blocked', $html);
     }
@@ -279,7 +294,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $html = $this->series(['wish' => 'order:tvdbDvd']);
 
         self::assertStringContainsString('both of its libraries', $html);
-        self::assertStringContainsString('2 libraries, Library 1, Library 2', $html);
+        self::assertStringContainsString('title="Library 1, Library 2">Library 1, Library 2</span>', $html);
         self::assertStringContainsString('data-set-order-library="901"', $html);
     }
 
@@ -413,14 +428,14 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     public function testLookForNewOrdersFetchesTheOrdersAndAsksPlexToRefreshTheSeries(): void
     {
         $this->drawRows('1=order:tvdbDvd', kept: false);
-        self::assertSame(['refreshed' => false, 'fetched' => true, 'problems' => []], $this->newOrders()['data'] ?? null, 'Without the permission Plex is not asked to refresh.');
+        self::assertSame(['refreshed' => false, 'allowed' => false, 'fetched' => true, 'problems' => []], $this->newOrders()['data'] ?? null, 'Without the permission Plex is not asked to refresh.');
         self::assertSame([1], $this->fetched);
         self::assertSame([], $this->orders->asked);
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_reads'), 'The series is read again either way.');
 
         $this->allowed = [ConnectionChange::EpisodeOrders];
         $this->drawRows('1=order:tvdbDvd', kept: false);
-        self::assertSame(['refreshed' => true, 'fetched' => true, 'problems' => []], $this->newOrders()['data'] ?? null);
+        self::assertSame(['refreshed' => true, 'allowed' => true, 'fetched' => true, 'problems' => []], $this->newOrders()['data'] ?? null);
         self::assertSame(['refresh 900'], $this->orders->asked);
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.mediaserver_order_reads'));
     }

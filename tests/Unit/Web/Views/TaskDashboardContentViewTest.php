@@ -1332,6 +1332,79 @@ final class TaskDashboardContentViewTest extends TestCase
         self::assertStringContainsString('hx-get="/partials/task-dashboard?status=errors&amp;date_range=all&amp;kind=all"', $html);
     }
 
+    /**
+     * A run younger than Active Now's delay has its card drawn hidden, so the live updates keep it
+     * current, and while no card shows, neither does the heading. The region says when its next
+     * card shows, which is when the browser reads it again.
+     */
+    public function testARunYoungerThanTheDelayHasAHiddenCardAndNoHeading(): void
+    {
+        $now = 1_800_000_000;
+        $young = self::assertSucceeded(TaskJob::fromRow([
+            'id' => 7001, 'task_key' => TaskKeys::scan('scan'), 'status' => 'running',
+            'created_at' => \App\Core\Utils\DbClock::fromTimestamp($now - 1),
+        ]));
+        $html = $this->renderActiveNow(['activeJobs' => [$young], 'now' => $now]);
+
+        self::assertMatchesRegularExpression('~<div id="td-active-job-7001"[^>]*\shidden[\s>]~', $html);
+        self::assertMatchesRegularExpression('~<div class="td-active-now" hidden>~', $html);
+        self::assertStringContainsString('data-task-next-change-ms="' . ((\App\Web\Presenters\ActiveNowCards::SHOW_AFTER_SECONDS - 1) * 1000) . '"', $html);
+    }
+
+    /**
+     * A run that showed a card keeps it for a while after it ends, with its last status and no
+     * Cancel button, and the count beside the heading counts only the runs still active, so it
+     * is left out while none is.
+     */
+    public function testAFinishedRunKeepsItsCardWithoutCancelForAWhile(): void
+    {
+        $now = 1_800_000_000;
+        $ended = self::assertSucceeded(TaskJob::fromRow([
+            'id' => 7002, 'task_key' => TaskKeys::scan('scan'), 'status' => 'completed', 'percent' => 100,
+            'created_at' => \App\Core\Utils\DbClock::fromTimestamp($now - 40),
+            'started_at' => \App\Core\Utils\DbClock::fromTimestamp($now - 40),
+            'finished_at' => \App\Core\Utils\DbClock::fromTimestamp($now - 2),
+        ]));
+        $html = $this->renderActiveNow(['activeJobs' => [], 'endedJobs' => [$ended], 'now' => $now]);
+
+        $card = substr($html, (int) strpos($html, 'id="td-active-job-7002"'));
+        $card = substr($card, 0, (int) strpos($card, '<div class="td-history-section">'));
+        self::assertStringContainsString('data-task-status="completed"', $card);
+        self::assertStringContainsString('38s', $card);
+        self::assertStringNotContainsString('data-row-action="cancel"', $card);
+        self::assertStringNotContainsString(' active</span>', $html);
+        self::assertMatchesRegularExpression('~<div class="td-active-now">~', $html);
+    }
+
+    /**
+     * Turned off, Active Now draws no card and no heading, and the dashboard's own field carries
+     * the choice into each later read of the region. The history and its Active filter still
+     * count every run.
+     */
+    public function testTurnedOffActiveNowDrawsNoCardAndCarriesTheChoice(): void
+    {
+        $running = $this->createJob(7003, TaskKeys::scan('scan'), 'running', 40);
+        $html = $this->renderActiveNow(['activeJobs' => [$running], 'jobs' => [$running], 'activeNowOn' => false]);
+
+        self::assertStringNotContainsString('id="td-active-job-7003"', $html);
+        self::assertStringNotContainsString('Active Now</h2>', $html);
+        self::assertStringContainsString('data-active-now="off"', $html);
+        self::assertMatchesRegularExpression('~<input type="hidden" name="active_now" value="off">~', $html);
+        self::assertStringContainsString('id="td-history-job-7003"', $html);
+    }
+
+    /** @param array<string, mixed> $variables */
+    private function renderActiveNow(array $variables): string
+    {
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+
+        return $renderer->render('partials/task-dashboard-content.php', $variables + [
+            'jobs' => [],
+            'summary' => new TaskHistorySummary(['running' => 1]),
+            'taskLabels' => [TaskKeys::scan('scan') => 'Library Scan'],
+        ]);
+    }
+
     /** @param array<string, mixed> $options */
     private function createJob(
         int $id,

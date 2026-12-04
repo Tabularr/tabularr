@@ -1947,6 +1947,14 @@ is not a menu.
   title folder's right-click menu, and share its row builders, so a row added there is added
   here too. Move Title… and Delete Title… stand in for Move to Folder… and Move to Trash, and
   Select All Files is the band's alone. `title-tag-panel.test.js` compares the two menus.
+- A menu whose rows send their own HTMX requests is drawn by its view instead, as a hidden
+  `menu menu--fixed` after the content it serves, which its button names through `aria-controls`
+  with `aria-haspopup="menu"`, so a table cell holds only the button. The script opens it through
+  `openMenu()`, pins it to the button with `pinPopoverToAnchor()`, and closes it once a row that is
+  not disabled is chosen. A row that cannot be chosen is a `menu-item--described` div with
+  `aria-disabled="true"` and its reason as the description, so no button holds a second line. The
+  order menus of an Episode Matching row are built so, and their button's `Icon::OpensMenu` arrow
+  is the only mark that it opens a menu.
 
 ```php
 <div class="menu menu--end" role="menu" hidden>

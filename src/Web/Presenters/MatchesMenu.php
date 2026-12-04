@@ -84,26 +84,24 @@ final readonly class MatchesMenu
     }
 
     /**
-     * An area's Suggested sentence as HTML, with the name of the view it counts, after "in", drawn
-     * as a link that opens that view, such as "in Wrong Episodes", because the line shows on the
-     * area's other views and a count there would otherwise read as the count of the view on
-     * screen. The rest of the sentence is escaped text, and a sentence that names no view is all
-     * text.
+     * A Suggested sentence as HTML, followed by a button that opens the view it names, such as
+     * "Open To Decide", on the overview and in an area's heading alike, so a person need not work
+     * out where the sentence means. The button names the view, because the line also shows on the
+     * area's other views, and a count there would otherwise read as the count of the view on
+     * screen. The sentence is escaped text, and a sentence that names no view the list holds has
+     * no button.
      *
      * @param array{0: string, 1: string}|array{} $opens The view and group the sentence counts.
      */
     public function suggestionHtml(string $sentence, array $opens): string
     {
-        $html = ViewEscape::escape($sentence);
+        $html = '<span class="pm-suggestion__text">' . ViewEscape::escape($sentence) . '</span>';
         foreach ($this->areas as $area) {
             foreach ($area['views'] as $view) {
                 if ($opens !== [] && [$view['view'], $view['group']] === $opens) {
-                    $named = ' in ' . ViewEscape::escape($view['label']) . ' ';
-                    $at = strpos($html, $named);
-                    if ($at !== false) {
-                        return substr($html, 0, $at) . ' in <a class="reference-link" href="' . ViewEscape::escape($view['url']) . '">'
-                            . ViewEscape::escape($view['label']) . '</a> ' . substr($html, $at + strlen($named));
-                    }
+                    return $html . '<a class="btn btn--sm pm-suggestion__go" href="' . ViewEscape::escape($view['url']) . '"'
+                        . ' data-tooltip="' . ViewEscape::escape('Opens the ' . $view['label'] . ' view of ' . $area['area']->label()) . '">'
+                        . 'Open ' . ViewEscape::escape($view['label']) . '</a>';
                 }
             }
         }

@@ -187,6 +187,14 @@ existing install runs only the steps. Enforced: `SchemaMigrationChainTest` for t
 `RuntimeSchemaMigratorTest` enforces both halves. The steps and the migration runtime live in
 `App\Core\Database\Migration`, and the schema classes in `App\Core\Database\Schema`.
 
+A step's number is final only when its branch lands. When `develop` already holds the number, the
+landing renumbers the branch's new steps to the next free numbers and tests the result, and
+`php tools/gate.php renumber` does the same in the branch before then, as
+[MERGE_GATES.md "Renumbering a schema step"](MERGE_GATES.md#renumbering-a-schema-step) describes.
+Write a step's number only in the places that section lists, such as the step's names, the `return`
+of `targetVersion()`, and a version with its letter like `V292`, because a number written anywhere
+else refuses the renumbering.
+
 A step's `describe()` names what Tabularr is doing while the step runs, because the Updating the
 Database page shows it after "Step N of M:" and after "Failed while". It starts with the -ing
 form of a verb and has no closing period, such as "Recording the files a scan could not read",

@@ -26,7 +26,7 @@ $compact = $compact ?? false;
 if ($readAt === null || !($dateFormatter instanceof DateFormatter)) {
     return;
 }
-$when = $now - $readAt < 60 ? 'Read just now' : 'Read ' . $dateFormatter->event($readAt);
+$when = $now - $readAt < 60 ? 'Read from Plex just now' : 'Read from Plex ' . $dateFormatter->event($readAt);
 $stale = $preview->isStale($now);
 $staleNote = 'Tabularr read this series from Plex more than a week ago, so Plex may show something else now.';
 $label = 'Read ' . $preview->name . ' Again from Plex';

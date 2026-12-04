@@ -50,6 +50,9 @@ enum HelpTip: string
     /** How to start a task from Sonarr, Radarr, or another app, on Settings → Tasks. */
     case TasksTriggers = 'tasks.triggers';
 
+    /** That an order's name in an Episode Matching card opens what can be done with the order, on Metadata Matches. */
+    case EpisodeOrderNames = 'review-matches.order-names';
+
     /** The key its dismissal is stored under in `notices`, which the X of the tip posts. */
     public function noticeKey(): string
     {
@@ -70,7 +73,8 @@ enum HelpTip: string
             self::TrackPresetCustomRules,
             self::BulkRenameTokens,
             self::HelpPageButtons,
-            self::TasksTriggers => '1',
+            self::TasksTriggers,
+            self::EpisodeOrderNames => '1',
         };
     }
 }

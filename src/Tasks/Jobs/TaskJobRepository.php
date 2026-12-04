@@ -490,6 +490,23 @@ class TaskJobRepository
     }
 
     /**
+     * The runs that ended at or after `$since`, a naive-UTC time, newest first and at most
+     * `$limit`, which the Task Dashboard's Active Now keeps a card for a while after they end. It
+     * seeks `idx_jobs_finished`, because every way a run ends writes its `finished_at`.
+     *
+     * @return Result<list<TaskJob>>
+     */
+    public function listJobsEndedSince(string $since, int $limit = 50): Result
+    {
+        /* sql-identifier: lifecycle values come from JobLifecycle enum cases */
+        return $this->fetchJobs(
+            'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs" WHERE finished_at IS NOT NULL AND finished_at >= :since AND status NOT IN (' . self::activeStatusList() . ') ORDER BY id DESC LIMIT :limit',
+            [':since' => [$since, SQLITE3_TEXT], ':limit' => [max(1, $limit), SQLITE3_INTEGER]],
+            'listJobsEndedSince',
+        );
+    }
+
+    /**
      * Every active job that none of `$triggerSources` queued, the newest first and with no limit.
      *
      * {@see FirstScanHold} looks for a first scan that a person, Setup, a script, or the API
