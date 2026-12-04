@@ -47,7 +47,6 @@ use App\Web\Controllers\FolderPickerController;
 use App\Web\Controllers\ImportController;
 use App\Web\Controllers\LibraryController;
 use App\Web\Controllers\LibraryMaintenanceController;
-use App\Web\Controllers\MediaCoverController;
 use App\Web\Controllers\MediaDetailController;
 use App\Web\Controllers\MediaTableController;
 use App\Web\Controllers\MediaTablePresetController;
@@ -1080,7 +1079,6 @@ class WebKernel
                 $this->resolve($container, \App\Web\Controllers\WatchHistoryController::class),
                 $this->resolve($container, TasksController::class),
                 $this->resolve($container, TaskPartialsController::class),
-                $this->resolve($container, MediaCoverController::class),
                 $this->resolve($container, \App\Web\Controllers\MediaArtworkController::class),
                 $this->resolve($container, \App\Web\Controllers\PersonPhotoController::class),
                 $this->resolve($container, \App\Web\Controllers\IconProxyController::class),

@@ -150,7 +150,7 @@ final class AuthGuardTest extends TestCase
             ['/ui/files/1/stream'],
             ['/api/trash-files/serve'],
             ['/ui/media/rows/1'],
-            ['/MediaCover/1/poster.jpg'],
+            ['/media/1/artwork'],
             ['/ui/settings/api-tokens'],
         ];
     }

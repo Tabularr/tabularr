@@ -19,7 +19,6 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
 use App\Library\Libraries\LibraryRepository;
-use App\Library\Models\ArtworkKind;
 use App\MediaManager\MediaManagerDeepLinks;
 use App\MediaServer\MediaServerDeepLinks;
 use App\MediaServer\MediaServerService;
@@ -52,7 +51,6 @@ class MediaRowEnricher
         private readonly SqliteRunnerFactory     $sqliteRunnerFactory,
         private readonly LibraryRegistry         $libraryRegistry,
         private readonly Config                  $config,
-        private readonly CoverProxyUrlBuilder    $coverProxyUrlBuilder,
         private readonly ArtworkProxyUrlBuilder  $artworkProxyUrlBuilder,
         private readonly MediaManagerDeepLinks    $mediaManagerDeepLinks,
         private readonly MediaServerDeepLinks     $mediaServerDeepLinks,
@@ -356,23 +354,6 @@ class MediaRowEnricher
         }
 
         return $links;
-    }
-
-    /**
-     * Builds a proxy cover URL from servarr_title_id and connection.
-     *
-     * The URL shape and its guards live in {@see CoverProxyUrlBuilder}, because the
-     * library-statistics payload builds the identical string and there is one owner for it.
-     * This method stays as the enricher's public surface, so the Media Table's call sites
-     * do not change.
-     */
-    public function buildCoverUrl(
-        ?int $servarrTitleId,
-        ?int $connectionId,
-        ArtworkKind $kind,
-        ?int $artworkFlags = null,
-    ): string {
-        return $this->coverProxyUrlBuilder->build($servarrTitleId, $connectionId, $kind, $artworkFlags);
     }
 
     /**

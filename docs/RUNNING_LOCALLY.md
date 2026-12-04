@@ -304,8 +304,6 @@ library.
 
 - There is no Mercure hub. `router.php` answers `/.well-known/mercure` with a 204, so task
   progress and scan-state updates rely on the sanctioned fallback poll or a manual refresh.
-- There are no cover images. `/MediaCover/*` answers 204, because the remote proxy can hang
-  and deadlock the single-threaded development server.
 - Every dynamic request costs about 570 ms on Windows, and that is the floor. The built-in
   server builds a fresh DI container for every request, and the cost is uniform across every
   route, a 404 included. `AppMemoryProbe` reads the process table through kernel32 over FFI,
@@ -331,9 +329,6 @@ library.
   `SettingsRegistry::LIBRARY_STATS_STALE_POLL_SECONDS`, which is above the delay on purpose. The
   swap replaces the delayed element and restarts its timer, so a faster poll would keep the
   statistics from ever launching. `LibraryStatsPanelStaleComputeTest` holds that ordering.
-- `/MediaCover/*` bypasses the auth gate here and not in production. The 204 happens in
-  `router.php` before `index.php` runs, so `AuthGuard` never sees those requests locally. Under
-  Caddy they go to PHP and are gated normally, so the local 204 is not a hole.
 - The Media Tools Install button cannot complete under a development PHP. Settings → Media Tools
   renders the card, the button queues `install-external-tools`, and the worker runs the real
   installer. The download fails on `unable to get local issuer certificate (20)` whenever the CLI

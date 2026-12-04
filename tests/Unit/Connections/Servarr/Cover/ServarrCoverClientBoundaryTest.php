@@ -83,34 +83,32 @@ final class ServarrCoverClientBoundaryTest extends TestCase
         self::assertNotNull((new ServarrCoverClient($http))->fetchCover('http://fake.invalid', 'unknown', '12', 'art.png', 'secret'));
     }
 
-    public function testAuthRetryPreservesTheQueryAndDropsTheHeaderKey(): void
+    public function testAuthRetryPutsTheKeyInTheQueryAndDropsTheHeaderKey(): void
     {
         $http = $this->createMock(HttpClient::class);
         $http->expects(self::exactly(2))->method('get')->willReturnCallback(
             function (string $url, array $headers, array $options): array {
                 self::assertTrue($options['follow_location']);
                 if (str_contains($url, 'apikey=')) {
-                    self::assertSame('http://fake.invalid/api/v3/MediaCover/42/art.png?size=250&apikey=a%20b', $url);
+                    self::assertSame('http://fake.invalid/api/v3/MediaCover/42/art.png?apikey=a%20b', $url);
                     self::assertSame(['Accept: image/*'], $headers);
                     return $this->response(200, 'image/png', TinyImages::png(0x010203));
                 }
-                self::assertSame('http://fake.invalid/api/v3/MediaCover/42/art.png?size=250', $url);
+                self::assertSame('http://fake.invalid/api/v3/MediaCover/42/art.png', $url);
                 self::assertSame(['Accept: image/*', 'X-Api-Key: a b'], $headers);
                 return $this->response(401, '', '');
             },
         );
-        $image = (new ServarrCoverClient($http))->fetchCover('http://fake.invalid', 'radarr', '42', 'art.png', 'a b', ['size' => 250]);
+        $image = (new ServarrCoverClient($http))->fetchCover('http://fake.invalid', 'radarr', '42', 'art.png', 'a b');
         self::assertNotNull($image);
         self::assertSame(TinyImages::png(0x010203), $image->body);
     }
 
-    public function testExistingQueryKeyAndEmptyCredentialPreventAuthRetry(): void
+    public function testAnEmptyCredentialPreventsTheAuthRetry(): void
     {
-        foreach ([['', []], ['header key', ['apikey' => 'existing']]] as [$key, $query]) {
-            $http = $this->createMock(HttpClient::class);
-            $http->expects(self::once())->method('get')->willReturn($this->response(403, '', ''));
-            self::assertNull((new ServarrCoverClient($http))->fetchCover('http://fake.invalid', 'radarr', '42', 'art.png', $key, $query));
-        }
+        $http = $this->createMock(HttpClient::class);
+        $http->expects(self::once())->method('get')->willReturn($this->response(403, '', ''));
+        self::assertNull((new ServarrCoverClient($http))->fetchCover('http://fake.invalid', 'radarr', '42', 'art.png', ''));
     }
 
     /** Builds a fake transport response.

@@ -16,6 +16,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Docs — Every install guide's compose file is the compose file that comes with Tabularr.** The
+  compose files of Install with Docker, Behind a Reverse Proxy, and the two Docker Desktop guides
+  now carry every line of `deploy/docker/compose.yaml` in its order, with `init: false`, the
+  `user:` line turned off with a `#`, and the volume `tabularr-data` for `/data`, and a fold under
+  each file says what the lines a newcomer would not know do. A line a guide changes, such as the
+  image, the media folder, or Docker Desktop's `127.0.0.1`, says why in the guide.
+- **Deploy — The feedback website and the preset website send their mail through Hostinger's mail
+  server as noreply@tabularr.com.** The mail is signed with tabularr.com's DKIM key, so it passes
+  DMARC, where PHP's `mail()` sent it with the host's own address and no signature. Each website
+  reads the mailbox's password from `mail.password` in its `private/config.json`, and its host
+  check fails with a sentence that names that key until it is filled, so an upload waits for it.
+  The feedback website's host needs PHP's `openssl` and no longer `mail()`.
+- **Internal — The media manager's own cover address, `/MediaCover/`, is gone.** No page reached it,
+  because a file without a title has no Sonarr or Radarr title either, and every cover is drawn
+  through the artwork address of its title.
 - **Performance — The top bar's memory figure on Windows answers in milliseconds.** Tabularr read
   its processes' memory on Windows by starting PowerShell, which took most of a second and kept a
   web worker busy while it waited. It now reads them from Windows directly, so the figure took 9 to
@@ -219,6 +234,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The feedback website's notice of one message says "Read it in the Inbox:".** It said
+  "Read them" for one message too.
 - **Backup — The next start deletes the copy of a backup that a stopped restore left.** A restore
   that was stopped after it copied the backup beside the database, such as by a power cut or a
   killed process, left a file named like `tabularr.db.restore-<hex>.tmp`, the size of the whole

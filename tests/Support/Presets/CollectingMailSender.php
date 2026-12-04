@@ -18,12 +18,13 @@ final class CollectingMailSender implements MailSender
     /** Whether no mail is taken. */
     public bool $isBroken = false;
 
-    public function send(Mail $mail): bool
+    public function send(Mail $mail): ?string
     {
-        if (!$this->isBroken) {
-            $this->mails[] = $mail;
+        if ($this->isBroken) {
+            return 'The test refuses the mail.';
         }
+        $this->mails[] = $mail;
 
-        return !$this->isBroken;
+        return null;
     }
 }
