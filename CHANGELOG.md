@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Internal — Running `land` again for a branch that waits in the line keeps its place.** The
+  second `php tools/gate.php land` checks the new tip for conflicts and docs, gives the waiting place
+  the new tip and options, and exits, and the command that first submitted the branch lands the new
+  tip on its turn, so renumbering a schema step while queued no longer sends the branch to the end
+  of the line.
 - **Internal — A rejected landing names every failure of its first phase.** When a landing
   confirms a failure as the branch's while the guards, the changed tests, and the tools still run,
   it lets them finish, and the rejection names each other failure among them with its output and
