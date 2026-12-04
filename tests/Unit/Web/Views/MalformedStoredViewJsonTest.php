@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Views;
 
 use App\Core\Logging\BootError;
 use App\Library\TitleTags\Models\TagGroup;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\DataRoot\PinsATemporaryDataRoot;

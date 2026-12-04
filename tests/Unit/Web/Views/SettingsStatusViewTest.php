@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Views;
 
 use App\Core\AppVersion;
 use App\Core\Utils\SettingsPath;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;

@@ -20,7 +20,6 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Security\CsrfService;
 use App\Web\Services\KeyboardShortcuts\KeyboardShortcutBindings;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use Tests\Support\Web\CheckedViewRenderer;

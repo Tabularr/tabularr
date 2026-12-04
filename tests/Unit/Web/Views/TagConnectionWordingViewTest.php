@@ -22,7 +22,6 @@ use App\Web\Query\TagConnectionSummary;
 use App\Web\Query\TagPageSummary;
 use App\Web\Query\TagViewPage;
 use App\Web\Query\TagViewRemoteRow;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\FakeConnectionModule;

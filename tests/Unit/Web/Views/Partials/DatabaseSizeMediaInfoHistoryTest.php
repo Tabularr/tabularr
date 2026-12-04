@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Views\Partials;
 
 use App\Core\Utils\DateFormatter;
 use App\Web\Services\SettingsSearchIndex;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

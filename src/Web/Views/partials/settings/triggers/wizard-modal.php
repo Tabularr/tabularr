@@ -246,7 +246,7 @@ $appConnections = is_array($appConnections ?? null) ? $appConnections : [];
                         <li class="webhook-steps__step--reveal">Set <span class="option-name">Method</span> to <code>POST</code> and paste this <span class="option-name">Webhook URL</span>:
                             <div class="control-join has-end api-token-reveal api-token-reveal--sm"><textarea id="wizard-url" class="control control--mono" rows="2" readonly aria-label="Webhook URL" spellcheck="false">…</textarea>
                                 <button type="button" id="wizard-url-copy" class="btn btn--icon control-join__end"
-                                        data-tooltip="Copy to clipboard"><i class="<?= Icon::CopyAction->classes() ?>"></i>
+                                        data-tooltip="Copy to clipboard" aria-label="Copy to clipboard"><i class="<?= Icon::CopyAction->classes() ?>"></i>
                                 </button>
                             </div>
                         </li>
@@ -257,7 +257,7 @@ $appConnections = is_array($appConnections ?? null) ? $appConnections : [];
                                         data-tooltip="Show token" aria-pressed="false" aria-label="Show token"><i
                                             class="<?= Icon::RevealHidden->classes() ?>"></i></button>
                                 <button type="button" id="wizard-password-copy" class="btn btn--icon control-join__end"
-                                        data-tooltip="Copy to clipboard"><i class="<?= Icon::CopyAction->classes() ?>"></i>
+                                        data-tooltip="Copy to clipboard" aria-label="Copy to clipboard"><i class="<?= Icon::CopyAction->classes() ?>"></i>
                                 </button>
                             </div>
                         </li>
@@ -296,7 +296,7 @@ $appConnections = is_array($appConnections ?? null) ? $appConnections : [];
                         <li class="webhook-steps__step--reveal">Enable the external webhook and paste this URL:
                             <div class="control-join has-end api-token-reveal api-token-reveal--sm"><textarea id="wizard-bazarr-url" class="control control--mono" rows="2" readonly aria-label="Bazarr webhook URL" spellcheck="false">…</textarea>
                                 <button type="button" id="wizard-bazarr-url-copy" class="btn btn--icon control-join__end"
-                                        data-tooltip="Copy to clipboard"><i class="<?= Icon::CopyAction->classes() ?>"></i>
+                                        data-tooltip="Copy to clipboard" aria-label="Copy to clipboard"><i class="<?= Icon::CopyAction->classes() ?>"></i>
                                 </button>
                             </div>
                         </li>
@@ -307,7 +307,7 @@ $appConnections = is_array($appConnections ?? null) ? $appConnections : [];
                                         data-tooltip="Show token" aria-pressed="false" aria-label="Show token"><i
                                             class="<?= Icon::RevealHidden->classes() ?>"></i></button>
                                 <button type="button" id="wizard-bazarr-password-copy" class="btn btn--icon control-join__end"
-                                        data-tooltip="Copy to clipboard"><i class="<?= Icon::CopyAction->classes() ?>"></i>
+                                        data-tooltip="Copy to clipboard" aria-label="Copy to clipboard"><i class="<?= Icon::CopyAction->classes() ?>"></i>
                                 </button>
                             </div>
                         </li>
@@ -328,7 +328,7 @@ $appConnections = is_array($appConnections ?? null) ? $appConnections : [];
                         <li class="webhook-steps__step--reveal">Send <code>POST</code> to:
                             <div class="control-join has-end api-token-reveal api-token-reveal--sm"><textarea id="wizard-custom-url" class="control control--mono" rows="2" readonly aria-label="Task request URL" spellcheck="false">…</textarea>
                                 <button type="button" id="wizard-custom-url-copy" class="btn btn--icon control-join__end"
-                                        data-tooltip="Copy to clipboard"><i class="<?= Icon::CopyAction->classes() ?>"></i>
+                                        data-tooltip="Copy to clipboard" aria-label="Copy to clipboard"><i class="<?= Icon::CopyAction->classes() ?>"></i>
                                 </button>
                             </div>
                         </li>
@@ -339,7 +339,7 @@ $appConnections = is_array($appConnections ?? null) ? $appConnections : [];
                                         data-tooltip="Show token" aria-pressed="false" aria-label="Show token"><i
                                             class="<?= Icon::RevealHidden->classes() ?>"></i></button>
                                 <button type="button" id="wizard-custom-header-value-copy" class="btn btn--icon control-join__end"
-                                        data-tooltip="Copy to clipboard"><i class="<?= Icon::CopyAction->classes() ?>"></i>
+                                        data-tooltip="Copy to clipboard" aria-label="Copy to clipboard"><i class="<?= Icon::CopyAction->classes() ?>"></i>
                                 </button>
                             </div>
                         </li>
@@ -370,7 +370,7 @@ $appConnections = is_array($appConnections ?? null) ? $appConnections : [];
                                     <i class="<?= Icon::RevealHidden->classes() ?>"></i>
                                 </button>
                                 <button type="button" id="wizard-shell-command-copy" class="btn btn--icon control-join__end"
-                                        data-tooltip="Copy to clipboard">
+                                        data-tooltip="Copy to clipboard" aria-label="Copy to clipboard">
                                     <i class="<?= Icon::CopyAction->classes() ?>"></i>
                                 </button>
                             </div>

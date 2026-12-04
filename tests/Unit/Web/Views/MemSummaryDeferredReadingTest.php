@@ -15,7 +15,6 @@ use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandLine;
 use App\Core\Utils\ByteFormatter;
-use App\Web\Templating\ViewRenderer;
 use Override;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;

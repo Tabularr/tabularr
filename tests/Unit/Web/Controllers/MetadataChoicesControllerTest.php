@@ -19,7 +19,6 @@ use App\Web\Security\CsrfService;
 use App\Web\Services\MetadataChoiceEditor;
 use App\Web\Services\MetadataChoiceSaved;
 use App\Web\Services\TitleModalArt;
-use App\Web\Templating\ViewRenderer;
 use App\Web\ValueCatalogs\CountryCatalog;
 use App\Web\ValueCatalogs\LanguageCatalog;
 use App\Web\ValueCatalogs\ProviderLocaleCatalog;

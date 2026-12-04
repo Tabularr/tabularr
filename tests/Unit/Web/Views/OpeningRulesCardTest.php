@@ -7,7 +7,6 @@ namespace Tests\Unit\Web\Views;
 use App\Library\Extensions\OpeningRules\OpeningChoice;
 use App\Library\Extensions\OpeningRules\OpeningChoiceKind;
 use App\Library\Extensions\OpeningRules\OpeningRule;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

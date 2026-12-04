@@ -19,7 +19,6 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\SubtitlePreviewPresenter;
 use App\Web\Services\Subtitles\ReceivedSubtitlePreviewFactory;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\BuildsSubtitlePreview;
 use Tests\Support\Subtitles\CueListLoaderFactory;

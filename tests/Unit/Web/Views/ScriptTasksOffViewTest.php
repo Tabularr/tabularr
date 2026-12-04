@@ -7,7 +7,6 @@ namespace Tests\Unit\Web\Views;
 use App\Core\Platform\HostPlatform;
 use App\Web\Presenters\RestartEffect;
 use App\Web\Presenters\ScriptTaskInstall;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;

@@ -22,15 +22,10 @@ final class CheckedViewRendererTest extends TestCase
 
     public function testAViewThatBuildsHelpIntoATitleFailsTheTest(): void
     {
-        try {
-            (new CheckedViewRenderer(self::VIEWS))->render('help-in-title.php');
-        } catch (AssertionFailedError $failure) {
-            self::assertStringContainsString('help-in-title.php', $failure->getMessage());
-            self::assertStringContainsString('<button type="button" title="The server said no">', $failure->getMessage());
+        $this->expectException(AssertionFailedError::class);
+        $this->expectExceptionMessageMatches('~^help-in-title\.php renders a native title.*<button type="button" title="The server said no">~s');
 
-            return;
-        }
-        self::fail('A rendered native title outside a clipped value passed the check');
+        (new CheckedViewRenderer(self::VIEWS))->render('help-in-title.php');
     }
 
     public function testARowFragmentIsReadInPlaceRatherThanDroppedByTheParser(): void

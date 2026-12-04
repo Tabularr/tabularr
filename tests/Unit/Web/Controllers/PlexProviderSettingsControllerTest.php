@@ -40,7 +40,6 @@ use App\Web\PlexProvider\PlexProviderKeyFile;
 use App\Web\PlexProvider\PlexProviderNeeds;
 use App\Web\PlexProvider\PlexProviderServers;
 use App\Web\Security\ClaimGate;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\PlexProvider\PlexProviderCallersFactory;
 use Tests\Support\SeriesTextDatabaseTest;

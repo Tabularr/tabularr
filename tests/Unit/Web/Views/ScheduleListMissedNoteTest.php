@@ -8,7 +8,6 @@ use App\Core\Utils\DbClock;
 use App\Scheduling\Models\Schedule;
 use App\Web\Help\HelpSubject;
 use App\Web\Help\HelpTopics;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\CheckedViewRenderer;

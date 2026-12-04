@@ -18,7 +18,6 @@ use App\Tasks\System\ChangeMediaLocationSystemTask;
 use App\Web\Controllers\MediaLocationController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;

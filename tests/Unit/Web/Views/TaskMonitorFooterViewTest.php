@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Views;
 
 use App\Tasks\Jobs\TaskJob;
 use App\Web\Models\TaskMonitorMode;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;

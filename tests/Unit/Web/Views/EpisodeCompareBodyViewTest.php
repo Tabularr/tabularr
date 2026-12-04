@@ -10,7 +10,6 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\Web\Presenters\EpisodeCompareRow;
 use App\Web\Presenters\EpisodeOrderLine;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

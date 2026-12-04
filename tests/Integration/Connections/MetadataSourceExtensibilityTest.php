@@ -19,7 +19,6 @@ use App\Library\Merge\MetadataSourcePrecedence;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\Web\Presenters\MediaServerTypes;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\FakeConnectionModule;
 use Tests\Support\Web\CheckedViewRenderer;

@@ -39,7 +39,6 @@ use App\Web\Presenters\MediaServerTypes;
 use App\Web\Routing\Router;
 use App\Web\Routing\RouteTable;
 use App\Web\Services\LibraryScanService;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionMethod;

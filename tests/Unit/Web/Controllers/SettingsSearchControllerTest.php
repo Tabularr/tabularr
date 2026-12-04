@@ -21,7 +21,6 @@ use App\Web\Services\SettingsSearchIndex;
 use App\Web\Services\SettingsSearchScope;
 use App\Web\Services\SettingsValueLabels;
 use App\Web\Services\ThemeDiscovery;
-use App\Web\Templating\ViewRenderer;
 use App\Web\ValueCatalogs\CountryCatalog;
 use App\Web\ValueCatalogs\LanguageCatalog;
 use App\Web\ValueCatalogs\ProviderLocaleCatalog;

@@ -12,7 +12,6 @@ use App\Tasks\Jobs\TaskHistorySummary;
 use App\Tasks\Jobs\TaskJob;
 use App\Web\Models\TaskFailureReasons;
 use App\Web\Models\TaskRunLinks;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;

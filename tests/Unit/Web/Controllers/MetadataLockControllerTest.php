@@ -16,7 +16,6 @@ use App\Tasks\User\Metadata\UnlockMetadataInPlex;
 use App\Web\Controllers\MetadataLockController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Web\CheckedViewRenderer;

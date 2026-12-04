@@ -53,7 +53,6 @@ use App\Web\Controllers\PathNavController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Repositories\PathNavRepository;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;

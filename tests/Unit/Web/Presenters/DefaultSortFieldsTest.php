@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Presenters;
 
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\Web\Presenters\DefaultSortFields;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

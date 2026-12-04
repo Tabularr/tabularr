@@ -13,7 +13,6 @@ use App\Core\Utils\ResultHandler;
 use App\Web\Controllers\PathListController;
 use App\Web\Http\Request;
 use App\Web\Repositories\PathNavRepository;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;

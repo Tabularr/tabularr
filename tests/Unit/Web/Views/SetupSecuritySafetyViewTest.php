@@ -11,7 +11,6 @@ use App\Tools\Provisioning\HostPackageManager;
 use App\Web\Config\Icon;
 use App\Web\Setup\SetupSecurityStep;
 use App\Web\Setup\SetupStep;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;

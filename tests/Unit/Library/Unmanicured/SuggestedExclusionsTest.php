@@ -8,7 +8,6 @@ use App\Config\SettingsRegistry;
 use App\Library\Exclusions\ExtensionListParser;
 use App\Library\Exclusions\ScanExclusionPolicy;
 use App\Library\Extensions\ExtensionGroupDefaults;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;

@@ -11,7 +11,6 @@ use App\Core\Utils\ResultHandler;
 use App\Web\Help\HelpTip;
 use App\Web\Help\HelpTopics;
 use App\Web\Presenters\HelpTipCallout;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMElement;
 use PHPUnit\Framework\TestCase;

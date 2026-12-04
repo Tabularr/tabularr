@@ -17,7 +17,6 @@ use App\Connections\Servarr\Updates\ServarrCommandProcessor;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\TitleCase;
 use App\Kernel\Definitions\ConnectionsDefinitions;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\FakeConnectionModule;
 use Tests\Support\Web\CheckedViewRenderer;

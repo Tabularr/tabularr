@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Views\Partials;
 
 use App\Core\Utils\DateFormatter;
 use App\Web\Presenters\BadgeTone;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;

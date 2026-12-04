@@ -8,7 +8,6 @@ use App\Core\Platform\HostPlatform;
 use App\Library\Watch\WatcherCapability;
 use App\Tools\Provisioning\HostDistribution;
 use App\Tools\Provisioning\HostPackageManager;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\Attributes\DataProvider;

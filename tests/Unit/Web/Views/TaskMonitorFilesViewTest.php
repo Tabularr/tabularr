@@ -10,7 +10,6 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\User\Rename\SeriesRenameGroup;
 use App\Web\Presenters\NoBreakText;
 use App\Web\Presenters\RenumberedNote;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

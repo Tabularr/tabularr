@@ -7,7 +7,6 @@ namespace Tests\Unit\Web\Setup;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Utils\SettingsPath;
 use App\Web\Setup\MatchingSettings;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

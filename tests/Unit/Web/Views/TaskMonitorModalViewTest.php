@@ -9,7 +9,6 @@ use App\MediaServer\MetadataLocks\LockedCounts;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Jobs\TaskJob;
 use App\Web\Help\HelpTopics;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;

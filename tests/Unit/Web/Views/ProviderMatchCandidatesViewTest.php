@@ -10,7 +10,6 @@ use App\MetadataProvider\Matching\MatchCandidateFacts;
 use App\MetadataProvider\Matching\MatchEvidence;
 use App\MetadataProvider\Matching\MatchSignal;
 use App\Web\Presenters\ReviewMatchDetails;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

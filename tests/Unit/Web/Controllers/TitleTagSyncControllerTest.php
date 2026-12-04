@@ -40,7 +40,6 @@ use App\Web\Presenters\TagSyncDialogPresenter;
 use App\Web\Query\TagPageSummaryQuery;
 use App\Web\Query\TagSyncDialogQuery;
 use App\Web\Security\CsrfService;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\TagSyncFixture;

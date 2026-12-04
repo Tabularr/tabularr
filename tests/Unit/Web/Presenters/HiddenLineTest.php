@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Presenters;
 
 use App\Web\Presenters\HiddenLine;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;

@@ -12,7 +12,6 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Web\Http\Request;
 use App\Web\Services\MigrationGate;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;

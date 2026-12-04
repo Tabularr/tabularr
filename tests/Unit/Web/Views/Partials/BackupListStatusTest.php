@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views\Partials;
 
 use App\Backup\SystemBackup;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;

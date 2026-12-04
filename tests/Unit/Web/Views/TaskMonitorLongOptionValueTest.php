@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Views;
 
 use App\Tasks\Execution\Models\RunSettingSource;
 use App\Web\Presenters\TaskMonitorSidePanel;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

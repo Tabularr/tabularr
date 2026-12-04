@@ -16,7 +16,6 @@ use App\Web\Services\FeatureSwitches;
 use App\Web\Services\MatchesOverview;
 use App\Web\Services\NewSubtitlesPage;
 use App\Web\Services\TopbarCounts;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

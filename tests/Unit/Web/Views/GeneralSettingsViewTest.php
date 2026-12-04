@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Views;
 
 use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;

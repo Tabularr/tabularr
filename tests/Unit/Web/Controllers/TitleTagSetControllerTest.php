@@ -26,7 +26,6 @@ use App\Web\Controllers\TitleTagSetController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Security\CsrfService;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\TagSyncFixture;

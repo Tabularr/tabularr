@@ -21,7 +21,6 @@ use App\Web\Http\Request;
 use App\Web\Presenters\HelpButton;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Security\CsrfService;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Site\Content\ContentChecker;
 use Tests\Support\Temp\CreatesTemporaryDirectories;

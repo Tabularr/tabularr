@@ -7,7 +7,6 @@ namespace Tests\Unit\Web\Views;
 use App\Web\Presenters\TrackFlag;
 use App\Web\Services\SubtitleManager\SubtitleTreeTrack;
 use App\Web\Services\SubtitleManager\SubtitleTreeVideo;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;

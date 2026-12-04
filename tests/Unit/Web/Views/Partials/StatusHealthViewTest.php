@@ -9,7 +9,6 @@ use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Tasks\Execution\FailedTaskHealthCheck;
 use App\Tasks\Execution\HealthDismissReview;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\Attributes\DataProvider;

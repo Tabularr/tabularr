@@ -17,7 +17,6 @@ use App\Library\TitleTags\TitleTagRepository;
 use App\Web\Presenters\TitleTagStrip;
 use App\Web\Security\CsrfService;
 use App\Web\Services\TitleModalArt;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

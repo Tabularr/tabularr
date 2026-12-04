@@ -18,7 +18,6 @@ use App\Library\TitleTags\TagGroupService;
 use App\Web\Presenters\TagAppsIsland;
 use App\Web\Query\TagPageSummaryQuery;
 use App\Web\Security\CsrfService;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\TagSyncFixture;
 use Tests\Support\Web\CheckedViewRenderer;

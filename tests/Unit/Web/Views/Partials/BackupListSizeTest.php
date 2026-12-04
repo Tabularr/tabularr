@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Views\Partials;
 
 use App\Backup\SystemBackup;
 use App\Core\Utils\ByteFormatter;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

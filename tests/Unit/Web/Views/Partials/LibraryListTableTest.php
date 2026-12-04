@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Views\Partials;
 
 use App\Backup\LibraryList\LibraryListExport;
 use App\Backup\LibraryList\LibraryListTrigger;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;

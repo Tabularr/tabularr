@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Views;
 
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\CheckedViewRenderer;

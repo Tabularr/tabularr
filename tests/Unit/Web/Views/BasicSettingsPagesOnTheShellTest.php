@@ -9,7 +9,6 @@ use App\Core\Utils\SettingsPath;
 use App\Web\Config\SettingsPage;
 use App\Web\Security\AuthMethod;
 use App\Web\Security\AuthRequirement;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;

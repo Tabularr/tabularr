@@ -39,7 +39,6 @@ use App\Web\Security\PublicRouteRegistry;
 use App\Web\Security\UntrustedProxySighting;
 use App\Web\Services\DatabaseRecoveryCodes;
 use App\Web\Services\DatabaseRecoveryGate;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Database\DatabaseFileFixtures;

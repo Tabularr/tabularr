@@ -9,7 +9,6 @@ use App\Tasks\Jobs\TaskHistorySummary;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\User\Subtitles\RemoveNonEnglishSubtitles;
 use App\Web\Models\TaskFailureReasons;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\CheckedViewRenderer;

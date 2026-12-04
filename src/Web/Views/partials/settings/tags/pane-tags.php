@@ -14,7 +14,6 @@ use App\Web\Presenters\SearchField;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\TagGroupLetters;
 use App\Web\Presenters\TitleTagChip;
-use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Query\TagPageSummary;
 use App\Web\Query\TagViewPage;

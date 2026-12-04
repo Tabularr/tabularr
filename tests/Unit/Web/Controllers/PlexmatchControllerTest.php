@@ -23,7 +23,6 @@ use App\Web\Controllers\PlexmatchController;
 use App\Web\Http\Request;
 use App\Web\Services\NfoScheduleOffer;
 use App\Web\Services\TaskLiveNotices;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Web\CheckedViewRenderer;

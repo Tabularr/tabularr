@@ -11,7 +11,6 @@ use App\Tasks\SubtitleApply\SubtitleApplyAction;
 use App\Tasks\SubtitleApply\SubtitleApplyRoute;
 use App\Tasks\User\Convert\EditTracks;
 use App\Web\Services\StagedOutputNote;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;

@@ -7,7 +7,6 @@ namespace Tests\Unit\Web\Views;
 use App\Core\Utils\TitleCase;
 use App\Library\Extensions\OpeningRules\OpeningChoiceKind;
 use App\Web\Help\HelpDialog;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

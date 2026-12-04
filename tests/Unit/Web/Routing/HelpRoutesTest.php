@@ -15,7 +15,6 @@ use App\Web\Routing\HelpRoutes;
 use App\Web\Routing\Router;
 use App\Web\Security\CsrfService;
 use App\Web\Security\PublicRouteRegistry;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Web\CheckedViewRenderer;

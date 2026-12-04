@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\Meta;
 
 use App\Core\Process\ProcessEnvironment;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Web\CheckedViewRenderer;

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Support\Web;
 
-use App\Web\Templating\ViewRenderer;
-
 /** Renders settings navigation with the real template globals. */
 final class SettingsLayout
 {

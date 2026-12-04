@@ -53,7 +53,6 @@ use App\Web\Http\Request;
 use App\Web\Presenters\HeldLibrariesPanel;
 use App\Web\Security\CsrfService;
 use App\Web\Services\HeldLibrariesAnswers;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\InMemoryNoticeRepository;

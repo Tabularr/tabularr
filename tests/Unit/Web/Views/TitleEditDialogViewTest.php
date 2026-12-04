@@ -9,7 +9,6 @@ use App\Core\Files\WritePolicy;
 use App\MediaManager\Models\MediaManagerTitleField;
 use App\MediaManager\Models\MediaManagerTitleFieldOption;
 use App\MediaManager\Models\MediaManagerTitleForm;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;

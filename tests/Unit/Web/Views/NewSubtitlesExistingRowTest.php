@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Core\Utils\Json;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;

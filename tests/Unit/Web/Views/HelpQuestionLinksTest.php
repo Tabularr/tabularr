@@ -12,7 +12,6 @@ use App\Web\Controllers\SetEpisodeOrderController;
 use App\Web\Help\HelpSubject;
 use App\Web\Help\HelpTopics;
 use App\Web\Presenters\OrderPreview;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

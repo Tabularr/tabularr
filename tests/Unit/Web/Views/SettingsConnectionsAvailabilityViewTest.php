@@ -12,7 +12,6 @@ use App\Connections\Registry\ConnectionDataKind;
 use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\MissingConnection;
 use App\Core\Utils\DateFormatter;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

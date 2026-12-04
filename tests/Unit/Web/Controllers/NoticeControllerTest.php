@@ -26,7 +26,6 @@ use App\Web\Http\Request;
 use App\Web\Presenters\FirstScanNotice;
 use App\Web\Presenters\MediaInfoWaitingCallout;
 use App\Web\Presenters\OwedRefreshCallout;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\InMemoryNoticeRepository;

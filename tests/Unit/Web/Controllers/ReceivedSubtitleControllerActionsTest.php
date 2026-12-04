@@ -29,7 +29,6 @@ use App\MediaProcessing\Subtitles\Received\ReceivedSubtitleStaging;
 use App\Web\Controllers\ReceivedSubtitleController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;

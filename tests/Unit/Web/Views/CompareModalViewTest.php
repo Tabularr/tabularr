@@ -7,7 +7,6 @@ namespace Tests\Unit\Web\Views;
 use App\MediaProcessing\Subtitles\Cues\Cue;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\Web\Presenters\Diff\SubtitleCompareDiff;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

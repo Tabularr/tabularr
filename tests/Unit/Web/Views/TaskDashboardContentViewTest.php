@@ -19,7 +19,6 @@ use App\Web\Models\TaskDashboardDateRange;
 use App\Web\Models\TaskFailureReasons;
 use App\Web\Models\TaskJobActions;
 use App\Web\Models\TaskRunLinks;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;

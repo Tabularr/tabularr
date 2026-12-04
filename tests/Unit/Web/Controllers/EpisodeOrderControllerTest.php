@@ -31,7 +31,6 @@ use App\Web\Services\NextEpisodeWarning;
 use App\Web\Services\ProviderMatchesNotifier;
 use App\Web\Services\TitleModalArt;
 use App\Web\Services\WrongEpisodeReview;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

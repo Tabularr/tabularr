@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **UI — Help on buttons, badges, and headers shows in Tabularr's own tooltip.** About 470 hints
+- **UI — Help on buttons, badges, and headers shows in Tabularr's own tooltip.** About 440 hints
   that the browser showed late, in its own font, on one long line, such as the Column Builder's
   sort button, now open in Tabularr's tooltip after a short pause, at once on a keyboard focus,
   and wrapped to fit. The browser's own hover stays only for a value cut off at its edge, such as

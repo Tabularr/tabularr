@@ -8,7 +8,6 @@ use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\User\Fix\RepairDurationMismatch;
 use App\Tasks\User\Manage\MoveFiles;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Web\CheckedViewRenderer;

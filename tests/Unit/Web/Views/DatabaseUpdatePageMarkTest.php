@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Views;
 
 use App\Core\Database\Migration\MigrationStatus;
 use App\Web\Presenters\Spinner;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;

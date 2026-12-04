@@ -6,7 +6,7 @@ namespace Tests\Support\Web;
 
 use App\Web\Presenters\ValueTitle;
 use App\Web\Templating\ViewRenderer;
-use PHPUnit\Framework\AssertionFailedError;
+use PHPUnit\Framework\Assert;
 
 /**
  * The view renderer the view tests render through, which fails a test whose view draws a
@@ -36,7 +36,7 @@ final class CheckedViewRenderer extends ViewRenderer
         $html = parent::render($template, $data);
         $found = self::unmarkedTitles($html);
         if ($found !== []) {
-            throw new AssertionFailedError(sprintf(
+            Assert::fail(sprintf(
                 "%s renders a native title outside a clipped value. Move help to a data-tooltip, and write a clipped value's title through ValueTitle:\n  %s",
                 $template,
                 implode("\n  ", $found),

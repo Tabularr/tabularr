@@ -47,7 +47,6 @@ use App\Web\Services\MediaManagerTriggerWebhook;
 use App\Web\Services\SubtitleManagerTriggerWebhook;
 use App\Web\Setup\AddressCheckCode;
 use App\Web\Setup\AppReachCheck;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\WebhookReadersFactory;

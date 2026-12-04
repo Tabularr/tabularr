@@ -7,7 +7,6 @@ namespace Tests\Unit\Web\Views;
 use App\Web\Presenters\LibraryPathMetadataPanel;
 use App\Web\Presenters\MetadataChoicesChanges;
 use App\Web\Presenters\MetadataChoicesDialog;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 

@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Views;
 
 use App\Library\Rename\BulkRenameMode;
 use App\Web\Presenters\HelpIcon;
-use App\Web\Templating\ViewRenderer;
 use Dom\Element;
 use Dom\HTMLDocument;
 use PHPUnit\Framework\Attributes\DataProvider;

@@ -26,7 +26,6 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Security\CsrfGuard;
 use App\Web\Security\CsrfService;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\BuildsHostNameGuard;
 use Tests\Support\Files\DeniesReads;

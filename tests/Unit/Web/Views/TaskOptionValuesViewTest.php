@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Views;
 
 use App\Config\SettingsRegistry;
 use App\Tasks\Execution\TaskRegistry;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;

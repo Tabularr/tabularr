@@ -9,7 +9,6 @@ use App\Core\Logging\LoggerInterface;
 use App\Web\Http\Request;
 use App\Web\Security\ResponseHeaderPolicy;
 use App\Web\Services\MigrationGate;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Temp\CreatesTemporaryDirectories;

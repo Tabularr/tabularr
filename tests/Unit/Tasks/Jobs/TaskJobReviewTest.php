@@ -19,7 +19,6 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Web\Config\AppDestination;
 use App\Web\Presenters\AppLink;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Logging\SpyLogger;

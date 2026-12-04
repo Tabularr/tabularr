@@ -23,7 +23,6 @@ use App\Tasks\System\WatchHistoryRestoreSystemTask;
 use App\Tasks\System\WatchHistorySaveSystemTask;
 use App\Web\Controllers\WatchHistoryController;
 use App\Web\Http\Request;
-use App\Web\Templating\ViewRenderer;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\WatchHistoryDatabaseTest;

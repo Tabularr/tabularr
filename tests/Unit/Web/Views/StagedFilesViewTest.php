@@ -17,7 +17,6 @@ use App\Tasks\User\Convert\ConvertToMp4;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use App\Web\Presenters\StagedFilesPresenter;
 use App\Web\Presenters\StagedFilesQuery;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;

@@ -20,7 +20,6 @@ use App\Web\Presenters\Diff\DiffTone;
 use App\Web\Presenters\NfoCompare\NfoCompareDiff;
 use App\Web\Presenters\NfoCompare\NfoCompareRow;
 use App\Web\Services\Files\NfoCompareReader;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\FixedInstallationId;
 use Tests\Support\NfoWriterDatabaseTest;

@@ -1315,7 +1315,7 @@ function buildTileHtml(d, pinnedSet, options = {}) {
             <span class="task-picker-tile-desc">${desc}</span>
             ${connectionHtml}
         </div>
-        <button class="btn btn--icon task-picker-pin-btn${isPinned ? " btn--active" : ""}" type="button" data-tooltip="${isPinned ? "Unpin" : "Pin"} task"
+        <button class="btn btn--icon task-picker-pin-btn${isPinned ? " btn--active" : ""}" type="button" data-tooltip="${isPinned ? "Unpin" : "Pin"} task" aria-label="${isPinned ? "Unpin" : "Pin"} task"
                 data-task-key="${id}" data-action="task-picker.toggle-pin">
             <i class="${iconClasses("pin")}" aria-hidden="true"></i>
         </button>

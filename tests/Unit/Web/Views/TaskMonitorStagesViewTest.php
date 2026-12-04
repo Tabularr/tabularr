@@ -10,7 +10,6 @@ use App\Core\Progress\StageState;
 use App\Tasks\Jobs\TaskJob;
 use App\Web\Config\Icon;
 use App\Web\Models\TaskMonitorMode;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\CheckedViewRenderer;

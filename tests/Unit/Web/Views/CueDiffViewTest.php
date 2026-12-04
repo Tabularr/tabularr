@@ -13,7 +13,6 @@ use App\Web\Presenters\Diff\CueDiffGroup;
 use App\Web\Presenters\Diff\CueDiffNote;
 use App\Web\Presenters\Diff\DiffKind;
 use App\Web\Presenters\Diff\DiffTone;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 
