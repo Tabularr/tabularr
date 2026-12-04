@@ -593,7 +593,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->series(1, fits: 0);
         $this->order(1, 'g1', same: 2);
         $this->plex(1, offers: '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"},{"id":"tvdbAiring","name":"TheTVDB (Aired)","tmdb":""}]');
-        $serverOrder = fn(): string => $this->review()->rowFor(1)->getValue()?->serverOrder ?? 'no row';
+        $serverOrder = fn(): string => $this->review()->rowFor(1)->getValue()->serverOrder ?? 'no row';
 
         self::assertSame("Plex: the library's default order", $serverOrder(), 'Nothing is known of the library yet.');
 

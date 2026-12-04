@@ -95,7 +95,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
         // Each filter counts the library the list shows, the first at the start, and carries every
         // library's count, which app/set-episode-order shows when the toolbar switches libraries.
         $filterCounts = $preview->filterCounts();
-        $firstLibrary = $plan->shows[0]->remoteId ?? '';
+        $firstLibrary = $plan->shows !== [] ? $plan->shows[0]->remoteId : '';
         $filters = [['', 'All'], ['change', 'Changes'], ['wrong', 'Not Right'], ['mix', 'Watch History Mixes']];
         ?>
         <div class="list-toolbar so-toolbar">

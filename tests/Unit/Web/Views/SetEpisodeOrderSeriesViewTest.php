@@ -71,7 +71,11 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
         );
     }
 
-    /** The count each filter button shows and the counts it carries, by the filter. @return array<string, array{string, string}> */
+    /**
+     * The count each filter button shows and the counts it carries, by the filter.
+     *
+     * @return array<string, array{string, string}>
+     */
     private static function filterCounts(string $html): array
     {
         preg_match_all('~data-action="set-episode-order\.episodes" data-set-order-filter="([a-z]*)">[^<]*<span class="segmented-control__count" data-set-order-counts="([^"]*)">([^<]*)</span>~', $html, $matches, PREG_SET_ORDER);
