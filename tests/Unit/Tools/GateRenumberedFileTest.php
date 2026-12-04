@@ -78,6 +78,18 @@ final class GateRenumberedFileTest extends TestCase
         self::assertSame([], $file->unknown);
     }
 
+    public function testTheRenumberedLinesJoinTheMergeMessagesTrailers(): void
+    {
+        $lines = \GateRenumber::lines(['V292Mine' => 'V293Mine', 'R94Mine' => 'R95Mine']);
+
+        self::assertSame(
+            "Merge branch 'mine' — Internal: it\n\nDocs-reviewed: docs/A.md\nRenumbered: V292Mine to V293Mine\nRenumbered: R94Mine to R95Mine",
+            \GateLanding::withTrailers("Merge branch 'mine' — Internal: it\n\nDocs-reviewed: docs/A.md", $lines),
+        );
+        self::assertSame("Merge branch 'mine'\n\nRenumbered: V292Mine to V293Mine\nRenumbered: R94Mine to R95Mine", \GateLanding::withTrailers("Merge branch 'mine'", $lines));
+        self::assertSame("Merge branch 'mine'", \GateLanding::withTrailers("Merge branch 'mine'", []));
+    }
+
     public function testABareNumberInASchemaPlaceIsOneItDoesNotKnow(): void
     {
         $file = new \GateRenumberedFile('tests/Unit/Core/Database/Migration/Steps/V292MineTest.php', self::RENAMED, self::SHIFTS, self::EXISTING);

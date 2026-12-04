@@ -20,8 +20,8 @@ declare(strict_types=1);
 final class GateRenumber
 {
     /**
-     * Each kind of step: where its migrator and its step files are, the word a test sets its
-     * version with, and the folder of the released steps' names in `tools/released-schemas.json`.
+     * Each kind of step: where its migrator and its step files are, and the folder that starts the
+     * names of its released steps in `tools/released-schemas.json`.
      */
     public const array KINDS = [
         'V' => ['migrator' => 'src/Core/Database/Migration/SchemaMigrator.php', 'steps' => 'src/Core/Database/Migration/Steps/', 'released' => 'Steps/'],
@@ -245,7 +245,7 @@ final class GateRenumber
         if ($unknown !== []) {
             throw self::refusal(
                 "the branch writes a number of its steps in a place the gate does not know how to renumber:\n  " . implode("\n  ", array_slice($unknown, 0, 20))
-                . "\nRenumber the steps by hand after " . $target . "'s step lands, or write the number as the step's own places do.",
+                . "\nWrite the number in a place docs/MERGE_GATES.md \"Renumbering a schema step\" lists, or merge " . $target . ' and renumber the steps by hand.',
             );
         }
         $tree = self::treeWith($repository, $tip, $entries);
