@@ -85,8 +85,11 @@ stale, through `SharedCountRefresher::refreshAfterRun()`, right after `execute()
 it ends the run, also for a run that was stopped or failed after it wrote. A page shows the stored
 count while a run is running, so the count is made once for every web worker by the process that
 wrote, and FILTERS.md "Kept match sets" describes the store. The same call counts the default
-Folder view again, which CACHING.md describes. A run from the command line makes the same call as it
-ends: `bin/library-scan.php` before it ends its job, and `bin/run.php --run` after a batch task, which
+Folder view again, which CACHING.md describes. Before `execute()`, the worker calls
+`SharedCountRefresher::prepareBeforeRun()`, which builds the Folder views a page read in the last day
+before the run's first write, so no page opened during the run builds one, as CACHING.md "Kept Folder
+views" says. `bin/library-scan.php` makes it before the scan, and `bin/run.php --run` before a batch
+task. A run from the command line makes the same call as it ends: `bin/library-scan.php` before it ends its job, and `bin/run.php --run` after a batch task, which
 runs outside the worker. A system task run there goes through `TaskWorkerService::runJob()`, which
 already makes it.
 
