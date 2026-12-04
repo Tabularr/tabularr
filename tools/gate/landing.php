@@ -234,6 +234,10 @@ final class GateLanding
         echo 'gate: testing ', substr($candidate, 0, 9), ', the merge of ', $this->request['branch'], ' into ', $repository->target, ' ', substr($head, 0, 9), ', ', count($changes), " files changed.\n";
 
         $tree = new GateTree($repository, $repository->worktree(self::WORKTREE));
+        $emptied = GateTests::boundCompiled($tree->path);
+        if ($emptied !== null) {
+            echo 'gate: ', $emptied, "\n";
+        }
         $known = GateFile::read($repository->state('counts.json'));
         $before = $known[$head] ?? null;
         if (!is_int($before)) {

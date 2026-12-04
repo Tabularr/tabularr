@@ -212,10 +212,12 @@ because several worktrees run the same tool at once. `PreviewServer::treeTempFol
 
 What stays in the checkout is read back by a later run: the merge gate's PHPStan caches, compiled
 PHP, ESLint cache, and dependency records under `var/local/`, the mutation captures in
-`var/local/gate/` and the last mutation run's reports in `var/local/infection/`, PHP CS Fixer's
-cache in `var/cache/`, and the visual suite's fixture data roots and server logs, which each run
-replaces. `NoThrowawayFolderInTheCheckoutTest` fails when a tool, a script, the visual suite, or a
-launch entry names a new folder under `var/`, and its list of kept folders says why each one stays.
+`var/local/gate/` and the last mutation run's reports in `var/local/infection/`, and PHP CS Fixer's
+cache in `var/cache/`. The compiled PHP in `var/local/opcache` gains a file for each source file a
+test process compiles and loses none, so the gate empties it at the start of a landing or a check
+when it was last emptied over a week ago or holds more than 300 MB. `NoThrowawayFolderInTheCheckoutTest`
+fails when a tool, a script, the visual suite, or a launch entry names a new folder under `var/`,
+and its list of kept folders says why each one stays.
 
 ## Running the app and querying the database
 

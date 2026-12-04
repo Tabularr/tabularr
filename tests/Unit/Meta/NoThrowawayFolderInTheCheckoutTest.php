@@ -41,7 +41,7 @@ final class NoThrowawayFolderInTheCheckoutTest extends TestCase
         'var/cache' => 'PHP CS Fixer keeps its result cache there, and the next run reads it.',
         'var/local' => 'The folder of the caches and records below, and the merge gate writes the output of its last dependency install there for a failed install to show.',
         'var/local/gate-dependencies.json' => 'The merge gate records what each dependency install was made for, and the next landing reads it.',
-        'var/local/opcache' => 'The merge gate keeps compiled PHP there, and later test processes read it.',
+        'var/local/opcache' => 'The merge gate keeps compiled PHP there, which later test processes read, and empties it at the start of a landing or a check when it is over a week old or over 300 MB.',
         'var/local/eslint-cache' => 'ESLint keeps its cache there, and the next lint reads it.',
         'var/local/phpstan-tmp' => 'PHPStan keeps its result cache there, and the next analysis reads it.',
         'var/local/phpstan-landed' => 'The merge gate keeps the result cache of the last landed analysis there, to restore after a rejected branch.',
