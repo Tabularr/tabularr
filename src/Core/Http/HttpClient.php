@@ -33,7 +33,8 @@ use JsonException;
  *
  * Every handle carries {@see OutboundDestinationPolicy}, which refuses a connection to an
  * address no request may reach. `this_app` lets a request reach this app's own port, and
- * only {@see \App\Scheduling\IdleMemoryReleaser} passes it.
+ * only {@see \App\Scheduling\IdleMemoryReleaser} and {@see \App\Web\Setup\AppReachCheck::reachFromHere()}
+ * pass it.
  *
  * {@see ProcessSwitch::OutboundRequests} refuses every request of a preview before a handle
  * connects, except to an address {@see StandInServices} lists. `public_catalog` passes it too,

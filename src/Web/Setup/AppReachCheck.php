@@ -9,7 +9,9 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\AppAddress;
+use App\Core\Http\HttpClient;
 use App\Core\Models\LogLevel;
+use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
@@ -29,7 +31,8 @@ use App\Web\Routing\HookRoutes;
  * The test goes to `/hooks/check` with a code from {@see AddressCheckCode} as its password, so it
  * needs no token or trigger and stores nothing in the app. The app reports any answer with a
  * success as a pass, so a pass counts as {@see MediaManagerWebhookReach::Reached} only when this
- * install's hook left a receipt for the code, and the address then leads to this install.
+ * install's hook left a receipt for the code, and the address then leads to this install. Bazarr
+ * sends no test message, so {@see reachFromHere()} posts the code to the address from this install.
  */
 final readonly class AppReachCheck
 {
@@ -50,6 +53,7 @@ final readonly class AppReachCheck
         private ConnectionRegistry        $connectionRegistry,
         private MediaManagerWebhookSetups $webhookSetups,
         private AddressCheckCode          $checkCode,
+        private HttpClient                $httpClient,
         private ResultHandler             $resultHandler,
         private RequestTimeLimit          $timeLimit,
     ) {}
@@ -114,6 +118,46 @@ final readonly class AppReachCheck
         // A server that answers every request with a success passed the app's test, but only this
         // install's hook leaves a receipt, so the address leads somewhere else.
         $reason = sprintf('%s sent its test message to %s and a server answered it, but this Tabularr never received it.', $connection->name, UrlRedactor::origin($address));
+
+        return Result::successWithObject(new MediaManagerWebhookCheck(MediaManagerWebhookReach::Refused, $reason), $reason, LogLevel::Notice);
+    }
+
+    /**
+     * Posts a fresh check code to `/hooks/check` at the address from this install itself, and answers
+     * whether this install's hook received it, for an app such as Bazarr that sends no test message
+     * Tabularr can ask for. A receipt proves that the address leads to this install, though not that
+     * the app reaches it there, and a trigger's token goes to such an app only at an address whose
+     * answer is {@see MediaManagerWebhookReach::Reached}.
+     *
+     * The request may reach this app's own port, because it carries only the check code, which
+     * proves nothing but the check it was made for.
+     *
+     * @return Result<MediaManagerWebhookCheck>
+     */
+    public function reachFromHere(string $address): Result
+    {
+        $code = $this->checkCode->issue();
+        if ($code === '') {
+            return Result::fileSystemFailure('Tabularr could not make a check code, because its key in the runtime folder cannot be read or written.')->withFailureReason(MessageAudience::Reader);
+        }
+        $answer = $this->httpClient->request('POST', rtrim($address, '/') . HookRoutes::CHECK_PATH, ['Authorization: Bearer ' . $code], ['eventType' => 'Test'], [
+            'connect_timeout' => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS,
+            'timeout'         => SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS,
+            'this_app'        => true,
+        ]);
+        if ($this->checkCode->wasReceived($code)) {
+            return Result::successWithObject(new MediaManagerWebhookCheck(MediaManagerWebhookReach::Reached), 'The address leads to this Tabularr.', LogLevel::Debug);
+        }
+        if ($answer['status'] === 0) {
+            $reason = sprintf('Tabularr sent its own check message to %s and got no answer: %s', UrlRedactor::origin($address), $answer['error'] ?? 'no reason given');
+
+            return Result::successWithObject(
+                new MediaManagerWebhookCheck(MediaManagerWebhookReach::NoAnswer, $reason, $answer['errno'] === CURLE_OPERATION_TIMEDOUT),
+                $reason,
+                LogLevel::Notice,
+            );
+        }
+        $reason = sprintf('Tabularr sent its own check message to %s and a server answered it with status %d, but this Tabularr never received it.', UrlRedactor::origin($address), $answer['status']);
 
         return Result::successWithObject(new MediaManagerWebhookCheck(MediaManagerWebhookReach::Refused, $reason), $reason, LogLevel::Notice);
     }

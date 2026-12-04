@@ -24,6 +24,19 @@ All notable changes to this project are documented here. The format follows
   such titles waited there, every later scan asked about the same titles and never reached the
   rest. A title a scan could not answer now goes to the back, so the next scan reaches the titles
   behind it.
+- **Security — A trigger's token goes to Bazarr only at an address that leads to this Tabularr.**
+  Bazarr sends no test message, so before Setup's Automation step or Set in Bazarr in the trigger
+  wizard writes Bazarr's webhook, Tabularr sends its own check message to the address and writes the
+  webhook only when it received that message itself. A mistyped address gets no token, and the step
+  says why. Deleting a Bazarr trigger now says that Bazarr's webhook still calls it and where to
+  clear it in Bazarr, because Tabularr leaves Bazarr's one webhook as it is.
+- **Setup — The list of what Setup adds under an app shows the new trigger's own URL as soon as its
+  save ends**, instead of a placeholder for its ID until the page is reloaded. A page drawn while a
+  webhook job writes its result no longer shows the run as missing for a moment, and a job that
+  starts more than a minute late ends without asking its app, so it never asks the app beside a
+  newer save.
+- **Windows — Deleting the data root when Tabularr is uninstalled also deletes the receipts of the
+  address check**, which it used to keep and list as a folder that is not Tabularr's.
 - **Security — A trigger's token goes to Sonarr, Radarr, or Lidarr only after this Tabularr received
   the app's test message at that address.** Setup's Automation step, Add to Sonarr in the trigger
   wizard, and Update Webhooks on Settings, Status ask the app to send a test with a check code first,

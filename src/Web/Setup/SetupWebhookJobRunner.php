@@ -72,6 +72,8 @@ class SetupWebhookJobRunner
 
     /**
      * Runs step `$step` of run `$runId`, which `bin/setup-webhook-job.php` calls in its own process.
+     * A job that {@see SetupWebhookJobs::startedTooLate()} ends as failed without asking its app,
+     * because the page may already read it as stopped and a newer run may ask the same app.
      *
      * @return Result<SetupWebhookJob>
      */
@@ -86,7 +88,12 @@ class SetupWebhookJobRunner
             return Result::successWithObject($job, 'The step already ended.', LogLevel::Debug);
         }
 
-        if ($kind === SetupWebhookJobKind::Save) {
+        if (SetupWebhookJobs::startedTooLate($job, time())) {
+            [$state, $line] = [SetupWebhookJob::FAILED, sprintf(
+                'Tabularr did not ask %1$s, because the job that asks it started more than a minute late, as it can on a busy computer, and a newer try could then ask %1$s at the same time. Try again to ask %1$s once more.',
+                $job->name,
+            )];
+        } elseif ($kind === SetupWebhookJobKind::Save) {
             $outcome = $this->triggers->setUpApp($job->connectionId, $job->address, $job->replace)->log($this->resultHandler, __METHOD__);
             [$state, $line] = $outcome->isFailure()
                 ? [SetupWebhookJob::FAILED, ReaderMessage::of($outcome)]

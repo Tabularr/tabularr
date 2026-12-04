@@ -661,6 +661,10 @@ final class HxSwapModesArePinnedTest extends TestCase
         'partials/settings/trash/section-trashed-files.php' => [
             ['id=trash-table', 'innerHTML'],
         ],
+        'partials/setup/automation-adds.php' => [
+            // What Setup adds in one app, drawn again when a job ends while it names no trigger yet.
+            ['hx-get=(php)', 'outerHTML'],
+        ],
         'partials/setup/automation-webhooks.php' => [
             // Each app's webhook result, drawn again when a job ends.
             ['hx-get=/setup/automation/webhooks', 'outerHTML'],
