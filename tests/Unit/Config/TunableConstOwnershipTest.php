@@ -79,6 +79,8 @@ final class TunableConstOwnershipTest extends TestCase
  */
     private const array ALLOWLIST = [
         // STAYS (permanent)
+        'Web/Setup/SetupWebhookJobs.php::STALE_SECONDS'
+            => 'STAY: how long a webhook job may run before its record reads it as ended without a result, which follows from SetupTriggers::APP_STEP_SECONDS, the longest one app takes to answer, and is not a value anyone tunes.',
         'Web/Query/FolderCountLock.php::RETRY_MICROSECONDS'
             => 'STAY: how often a request that waits for the folder count of another worker tries the lock again, a detail of the wait that FolderCountLock::WAIT_SECONDS bounds, not a value anyone tunes.',
         'Web/Query/MediaTableWhereBuilder.php::SEEK_COUNT_LIMIT'

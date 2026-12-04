@@ -496,6 +496,9 @@ services:
                 # Spawns bin/script-task-probe.php, which boots the full container and
                 # publishes on the hub. It forwards the already-resolved values.
                 - App\Tasks\Scripts\ScriptTaskProbeLauncher
+                # Spawns bin/setup-webhook-job.php, which boots the full container and
+                # publishes on the hub. It forwards the already-resolved values.
+                - App\Web\Setup\SetupWebhookJobLauncher
         tags:
             - phpstan.rules.rule
     -
@@ -987,6 +990,8 @@ services:
                 - App\Web\Services\ChangedFolderScanLock
                 - App\Web\Setup\WebhookPortMoveLock
                 - App\Web\Setup\UnconfirmedWebhookSaves
+                - App\Web\Setup\SetupWebhookJobs
+                - App\Web\Setup\SetupWebhookJobLauncher
                 - App\ImageCache\PosterFetchLane
                 - App\Web\Query\PreparedSortFiles
                 - App\Web\Services\CliViewerTurn

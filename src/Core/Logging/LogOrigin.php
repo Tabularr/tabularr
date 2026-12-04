@@ -49,6 +49,7 @@ enum LogOrigin: string
         'run.log',
         'scan-enrich.log',
         'script-task-probe.log',
+        'setup-webhook-job.log',
         'subfixer.log',
         'task-worker.log',
         'tool-report.log',

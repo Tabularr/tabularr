@@ -1101,10 +1101,15 @@
 }
 
 .setup-checks__ok,
-.setup-checks__bad {
+.setup-checks__bad,
+.setup-checks__wait {
     display: flex;
     align-items: flex-start;
     gap: var(--space-3);
+}
+
+.setup-checks__wait {
+    color: var(--text-muted);
 }
 
 .setup-checks__ok {

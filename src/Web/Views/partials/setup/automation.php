@@ -19,6 +19,9 @@ use App\Web\Setup\SetupTriggers;
  * with its check, and a card per connected Sonarr, Radarr, Lidarr, and Bazarr showing what Setup
  * adds in it. Save posts to `/setup/automation/save`, and nothing is written before it.
  *
+ * Save writes each checked app's webhook in a background job of its own, and the lines above the
+ * cards, `automation-webhooks.php`, say what each job did as it ends, or what the last save did.
+ *
  * Bazarr holds one webhook address, so its card names an address there that is not Tabularr's,
  * and checking the card asks whether to replace it. `app/setup-automation` posts the yes as
  * `trigger_replace[]`. Bazarr sends no test message to an address it has not saved, so Check
@@ -26,7 +29,7 @@ use App\Web\Setup\SetupTriggers;
  *
  * @var SetupStep $step
  * @var bool $firstRun
- * @var array{schedules: array<string, mixed>, triggers: array<string, mixed>} $automation
+ * @var array{schedules: array<string, mixed>, triggers: array<string, mixed>, webhookRun: \App\Web\Setup\SetupWebhookRun|null} $automation
  */
 /** @var array{timezone: string, libraryScan: array{value: string, time: string, options: array<string, string>, timed: bool}, watch: array{on: bool, paths: int, watched: int, libraries: int, onShares: int, shareNote: string, supported: bool, reason: string}, recentChanges: array{value: string, options: array<string, string>}, backups: array{value: string, options: array<string, string>}, backupsKept: int, updates: bool} $schedules */
 $schedules = $automation['schedules'];
@@ -186,6 +189,7 @@ $untimed = static fn(string $value): bool => $value === SetupSchedules::OFF || (
             <div class="setup-address__help--split"><p class="field-help">Each app calls its own address, for apps that reach Tabularr by different routes, such as Radarr in a Docker network. Tabularr's own links keep using <?= OptionName::html('Tabularr Address') ?>.</p></div>
             <div class="setup-checks" data-setup-checks aria-live="polite"></div>
         </div>
+        <?php $webhookRun = $automation['webhookRun'] ?? null; include __DIR__ . '/automation-webhooks.php'; ?>
         <?php if ($apps !== []): ?>
             <div class="setup-options">
                 <?php foreach ($apps as $index => $app): ?>

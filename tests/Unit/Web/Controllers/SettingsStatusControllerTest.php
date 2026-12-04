@@ -115,7 +115,7 @@ final class SettingsStatusControllerTest extends TestCase
         self::assertSame([
             ['pages/settings/status.php', $expected],
             ['layout.php', ['pageTitle' => 'Status', 'activeNav' => 'status', 'contentHtml' => 'pages/settings/status.php',
-                'csrfToken' => 'status-token', 'mercureUrl' => '/.well-known/mercure?match=%2Ftasks&match=%2Fmem']],
+                'csrfToken' => 'status-token', 'mercureUrl' => '/.well-known/mercure?match=%2Ftasks&match=%2Fmem&match=%2Fsetup%2Fwebhooks']],
             200, 'layout.php',
         ], [$this->rendered[2], $this->rendered[3], $response->getStatusCode(), $response->getBody()]);
     }

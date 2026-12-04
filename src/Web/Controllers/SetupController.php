@@ -8,8 +8,11 @@ use App\Config\Config;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\SignIn\ConnectionPasswordSignInRegistry;
 use App\Connections\Registry\SignIn\ConnectionSignInRegistry;
+use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\DetailedMediaInfoMode;
 use App\Realtime\Mercure\MercureSettings;
@@ -36,6 +39,11 @@ use App\Web\Setup\SetupSchedules;
 use App\Web\Setup\SetupSecurityStep;
 use App\Web\Setup\SetupStep;
 use App\Web\Setup\SetupTriggers;
+use App\Web\Setup\SetupWebhookJob;
+use App\Web\Setup\SetupWebhookJobKind;
+use App\Web\Setup\SetupWebhookJobRunner;
+use App\Web\Setup\SetupWebhookJobs;
+use App\Web\Setup\SetupWebhookRun;
 use App\Web\Templating\ViewRenderer;
 
 /**
@@ -54,6 +62,12 @@ class SetupController
         'dark'  => 'Dark backgrounds everywhere.',
         'auto'  => "Follows this device's light or dark setting.",
     ];
+
+    /** The header of a save of the Automation step that started webhook jobs, naming how many, so the step stays to show them. */
+    public const string WEBHOOK_JOBS_HEADER = 'X-Tabularr-Webhook-Jobs';
+
+    /** What a save answers while a job of the last save still asks an app. */
+    public const string STILL_SAVING = "Tabularr is still setting up the webhooks of the last save, so this save changed nothing. Each app's result shows on this step when it ends, and the step can be saved again then.";
 
     public function __construct(
         private readonly SetupChecklist  $checklist,
@@ -75,6 +89,8 @@ class SetupController
         private readonly SetupFeaturesStep $featuresStep,
         private readonly TopbarPagesNotifier $topbarPages,
         private readonly FeatureSwitches $featureSwitches,
+        private readonly SetupWebhookJobs $webhookJobs,
+        private readonly SetupWebhookJobRunner $webhookJobRunner,
     ) {}
 
     /** GET /setup and GET /setup/{step}. An unknown step goes to Summary. */
@@ -122,7 +138,8 @@ class SetupController
             'activeNav'   => 'setup',
             'contentHtml' => $content,
             'csrfToken'   => $this->csrfService->ensureSessionToken(),
-            'mercureUrl'  => $this->mercureSettings->subscribeUrl([MercureTopics::tasks(), MercureTopics::mem()]),
+            // The Automation step draws each app's webhook result again when its job ends.
+            'mercureUrl'  => $this->mercureSettings->subscribeUrl([MercureTopics::tasks(), MercureTopics::mem(), MercureTopics::setupWebhooks()]),
         ]));
     }
 
@@ -222,6 +239,12 @@ class SetupController
     public function saveAutomation(Request $request): Response
     {
         $this->releaseSession();
+        // Two saves never write the same app's webhook at once, so a save waits for the last one's apps.
+        if ($this->webhookJobs->isRunning(SetupWebhookJobKind::Save)) {
+            $refused = Result::invalidArgumentFailure(self::STILL_SAVING, LogLevel::Notice)->log($this->resultHandler, __METHOD__);
+
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($refused)], 409);
+        }
         // A missing field keeps the stored address, and a field posted empty clears it.
         $posted = $request->getInputParam('app_address');
         $appAddress = $posted === null ? $this->setupTriggers->storedAddress() : Cast::toString($posted);
@@ -252,14 +275,49 @@ class SetupController
         $replace = Cast::toTrimmedNonEmptyStringList($request->getBodyParam('trigger_replace', []));
         $triggers = $this->setupTriggers->save($appAddress, $addresses, $checked, $set, $replace)
             ->log($this->resultHandler, __METHOD__);
+        $saved = $schedules->getValue();
         if ($triggers->isFailure()) {
-            $saved = $schedules->getValue();
             $prefix = $saved === [] ? '' : 'Saved: ' . implode(' ', $saved) . ' Not saved: ';
 
             return Response::json(['ok' => false, 'error' => $prefix . ReaderMessage::of($triggers)], 422);
         }
+        ['lines' => $lines, 'jobs' => $steps] = $triggers->getValue();
+        if ($steps === []) {
+            return Response::json(['ok' => true, 'message' => implode(' ', [...$saved, ...$lines])]);
+        }
+        // Each app's webhook is written by a background job, so the step answers at once and shows
+        // each app's result when its job ends.
+        $begun = $this->webhookJobRunner->begin(SetupWebhookJobKind::Save, $steps)->log($this->resultHandler, __METHOD__);
+        if ($begun->isFailure() || $begun->getValue() === null) {
+            $prefix = [...$saved, ...$lines] === [] ? '' : 'Saved: ' . implode(' ', [...$saved, ...$lines]) . ' Not saved: ';
 
-        return Response::json(['ok' => true, 'message' => implode(' ', [...$schedules->getValue(), ...$triggers->getValue()])]);
+            $refused = $begun->isFailure() ? $begun : Result::invalidArgumentFailure(self::STILL_SAVING, LogLevel::Notice)->log($this->resultHandler, __METHOD__);
+
+            return Response::json(['ok' => false, 'error' => $prefix . ReaderMessage::of($refused)], 409);
+        }
+        $names = ListWords::joined(array_map(static fn(SetupWebhookJob $job): string => $job->name, $steps));
+
+        return Response::json([
+            'ok'      => true,
+            'message' => implode(' ', [...$saved, ...$lines, sprintf('Tabularr is setting up the webhook in %s now, and each result shows on this step when it ends.', $names)]),
+        ])->withHeader(self::WEBHOOK_JOBS_HEADER, (string) count($steps));
+    }
+
+    /**
+     * GET /setup/automation/webhooks draws what the last save of the Automation step did in each
+     * app again, which the step asks for each time one of its webhook jobs ends.
+     */
+    public function automationWebhooks(Request $request): Response
+    {
+        return Response::html($this->viewRenderer->render('partials/setup/automation-webhooks.php', [
+            'webhookRun' => $this->lastWebhookRun(),
+        ]));
+    }
+
+    /** The last save's run while it runs and for a day after it ended, or null. */
+    private function lastWebhookRun(): ?SetupWebhookRun
+    {
+        return $this->webhookJobs->shown(SetupWebhookJobKind::Save);
     }
 
     /**
@@ -346,15 +404,16 @@ class SetupController
     /**
      * What the Automation step draws, read from the schedules, the triggers, and the apps.
      *
-     * @return array{schedules: array<string, mixed>, triggers: array<string, mixed>}
+     * @return array{schedules: array<string, mixed>, triggers: array<string, mixed>, webhookRun: SetupWebhookRun|null}
      */
     private function automationView(Request $request, bool $firstRun): array
     {
         $browserAddress = $this->plainHttpVisitor->browserAddress($request);
 
         return [
-            'schedules' => $this->setupSchedules->view(),
-            'triggers'  => $this->setupTriggers->view($browserAddress, $firstRun),
+            'schedules'  => $this->setupSchedules->view(),
+            'triggers'   => $this->setupTriggers->view($browserAddress, $firstRun),
+            'webhookRun' => $this->lastWebhookRun(),
         ];
     }
 

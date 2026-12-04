@@ -19,29 +19,31 @@ use App\Core\Utils\SettingsPath;
  * `server.port`, which Settings, Status offers through {@see SetupWebhookPortHealthCheck}.
  *
  * A port change is recorded by {@see PortChangeNotice} when the start that serves the new port
- * provisions, and {@see SetupWebhookPortHealthCheck} offers the move while it waits. Each app keeps calling the old port until its webhook is written again, and a person
- * no longer has to find the Automation step and save it, because one button here asks each app and
- * moves only the webhook Setup added, through {@see SetupTriggers::moveToPort()}. The record is
- * cleared once every app answered, so an app that was down is offered again. Until then the record
- * keeps the apps a move reached, so the offer names only the apps that are left and the next click
- * asks only those.
+ * provisions, and {@see SetupWebhookPortHealthCheck} offers the move while it waits. Each app keeps
+ * calling the old port until its webhook is written again, and a person no longer has to find the
+ * Automation step and save it, because one button here asks each app and moves only the webhook
+ * Setup added, through {@see SetupTriggers::moveApp()}. The record is cleared once every app
+ * answered, so an app that was down is offered again. Until then the record keeps the apps a move
+ * reached, so the offer names only the apps that are left and the next click asks only those.
  *
- * Each app tests the new port before it saves, so a move can take up to 40 seconds for each app, and
- * {@see WebhookPortMoveLock} lets only one move run: a second click, or a click on the page drawn again
- * after a reload, asks no app and moves nothing while the first runs. An app whose test of the new port
- * got no answer is named with that reason, because a firewall that does not allow the port holds the
- * move, and on Windows the note says that the installer moves the firewall rule named Tabularr, as
- * the window does when the port is held. An app whose connection is turned off is asked nothing and
- * named with that reason, and the offer stays until it is on again and moved.
+ * Each app tests the new port before it saves, which can take up to 40 seconds, so the click starts a
+ * background job for each app through {@see SetupWebhookJobRunner} and answers at once, and each
+ * app's result shows on the page when its job ends, or when the person comes back to the page. While
+ * a job of the last click runs, {@see WebhookPortMoveLock} and the record of the run let a second
+ * click ask no app and move nothing. An app whose test of the new port got no answer is named with
+ * that reason, because a firewall that does not allow the port holds the move, and on Windows the
+ * note says that the installer moves the firewall rule named Tabularr, as the window does when the
+ * port is held. An app whose connection is turned off is asked nothing and named with that reason,
+ * and the offer stays until it is on again and moved.
  */
 readonly class SetupWebhookPortMove
 {
     /** Where the button on Settings, Status posts. */
     public const string URL = '/settings/status/update-setup-webhooks';
 
-    /** What the button's note says when another move holds {@see WebhookPortMoveLock}. */
-    public const string ALREADY_MOVING = 'Tabularr is already moving these webhooks for an earlier click, so this click moved nothing. '
-        . 'Reload this page in a minute to see whether they moved.';
+    /** What the button's note says when the jobs of an earlier click still run. */
+    public const string ALREADY_MOVING = 'Tabularr is still moving these webhooks for an earlier click, so this click moved nothing. '
+        . "Each app's result shows on this page when it ends.";
 
     private HostPlatform $platform;
 
@@ -50,50 +52,101 @@ readonly class SetupWebhookPortMove
         private SetupTriggers $triggers,
         private ResultHandler $resultHandler,
         private WebhookPortMoveLock $lock,
+        private SetupWebhookJobRunner $runner,
+        private SetupWebhookJobs $jobs,
         ?HostPlatform $platform = null,
     ) {
         $this->platform = $platform ?? HostPlatform::current();
     }
 
     /**
-     * Moves the webhooks and answers what it did, as a failure while an app could not be asked or
-     * written to, which keeps the offer for the next try.
+     * Starts a job for each app the move asks and answers what the page says while they run, or
+     * answers what it did when no app is left to ask, as a failure while an app could not be asked,
+     * which keeps the offer for the next try.
      *
      * @return Result<list<string>>
      */
     public function move(): Result
     {
-        return $this->lock->whileHeld($this->moveHeld(...))
+        return $this->lock->whileHeld($this->startHeld(...))
             ?? Result::invalidArgumentFailure(self::ALREADY_MOVING, LogLevel::Notice)->withFailureReason(MessageAudience::Reader);
     }
 
     /**
-     * The move, while this request holds the lock.
+     * The start, while this request holds the lock.
      *
      * @return Result<list<string>>
      */
-    private function moveHeld(): Result
+    private function startHeld(): Result
     {
+        if ($this->jobs->isRunning(SetupWebhookJobKind::Move)) {
+            return Result::invalidArgumentFailure(self::ALREADY_MOVING, LogLevel::Notice)->withFailureReason(MessageAudience::Reader);
+        }
         $change = $this->notice->read();
         if ($change === null) {
             return Result::invalidArgumentFailure('No port change waits, so no webhook was moved.', LogLevel::Notice);
         }
-        $outcome = $this->triggers->moveToPort($change['from'], $change['to'], $change['reached'])->log($this->resultHandler, __METHOD__);
-        if ($outcome->isFailure()) {
-            return $outcome;
+        $plan = $this->triggers->movePlan($change['reached'])->log($this->resultHandler, __METHOD__);
+        if ($plan->isFailure()) {
+            return $plan;
         }
-        ['moved' => $moved, 'left' => $left, 'held' => $held, 'off' => $off, 'reached' => $reached] = $outcome->getValue();
-        if ($left !== [] || $held !== [] || $off !== []) {
-            $this->notice->markReached($reached)->log($this->resultHandler, __METHOD__);
-            $tryAgain = $left === [] && $held === [] ? [] : [$this->tryAgain($left, $held, $change['to'])];
-            $said = implode(' ', [...$moved, ...$left, ...$this->heldLines($held, $change['to']), ...$tryAgain, ...self::offLines($off)]);
+        ['jobs' => $steps, 'off' => $off] = $plan->getValue();
+        if ($steps === []) {
+            if ($off !== []) {
+                return Result::dependencyFailure(implode(' ', self::offLines($off)), LogLevel::Notice)->withFailureReason(MessageAudience::Reader);
+            }
+            $this->notice->clear()->log($this->resultHandler, __METHOD__);
+
+            return Result::successWithArray([], sprintf(
+                'No webhook that Setup added still called port %s, so none was changed.',
+                ListWords::joined(array_map('strval', $change['from']), 'or'),
+            ), LogLevel::Info);
+        }
+        $begun = $this->runner->begin(SetupWebhookJobKind::Move, $steps, $change['to'], $off)->log($this->resultHandler, __METHOD__);
+        if ($begun->isFailure()) {
+            return $begun;
+        }
+        if ($begun->getValue() === null) {
+            return Result::invalidArgumentFailure(self::ALREADY_MOVING, LogLevel::Notice)->withFailureReason(MessageAudience::Reader);
+        }
+        // By name, as the item on the page names them.
+        $names = array_map(static fn(SetupWebhookJob $job): string => $job->name, $steps);
+        natcasesort($names);
+        $names = array_values($names);
+
+        return Result::successWithArray([], sprintf(
+            "Tabularr is asking %s to move %s to port %d. Each app's result shows here when it ends.",
+            ListWords::joined($names),
+            count($names) === 1 ? 'its webhook' : 'their webhooks',
+            $change['to'],
+        ), LogLevel::Info);
+    }
+
+    /**
+     * What the last move did, once each of its apps answered and for a day after, as a failure while
+     * an app could not be asked or written to, or null when there is nothing to show.
+     *
+     * @return Result<list<string>>|null
+     */
+    public function outcome(?int $now = null): ?Result
+    {
+        $run = $this->jobs->shown(SetupWebhookJobKind::Move, $now);
+        if ($run === null || $run->isRunning()) {
+            return null;
+        }
+        $line = static fn(SetupWebhookJob $job): string => $job->line;
+        $moved = array_map($line, $run->inState(SetupWebhookJob::DONE));
+        $left = array_map($line, $run->inState(SetupWebhookJob::FAILED));
+        $held = array_map(static fn(SetupWebhookJob $job): string => $job->name, $run->inState(SetupWebhookJob::HELD));
+        if ($left !== [] || $held !== [] || $run->off !== []) {
+            $tryAgain = $left === [] && $held === [] ? [] : [$this->tryAgain($left, $held, $run->port)];
+            $said = implode(' ', [...$moved, ...$left, ...$this->heldLines($held, $run->port), ...$tryAgain, ...self::offLines($run->off)]);
 
             return Result::dependencyFailure($said, LogLevel::Notice)->withFailureReason(MessageAudience::Reader);
         }
-        $this->notice->clear()->log($this->resultHandler, __METHOD__);
         $said = $moved !== []
             ? implode(' ', $moved)
-            : sprintf('No webhook that Setup added still called port %s, so none was changed.', ListWords::joined(array_map('strval', $change['from']), 'or'));
+            : sprintf('No webhook that Setup added still called the port Tabularr served before, so none was moved to port %d.', $run->port);
 
         return Result::successWithArray($moved, $said, LogLevel::Info);
     }

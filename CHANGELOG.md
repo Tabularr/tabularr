@@ -6,8 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Connections — Setup's save and Update Webhooks ask each app in the background.** Saving
+  Setup's *Automation* step and choosing *Update Webhooks* on the Status page used to wait for
+  every Sonarr, Radarr, Lidarr, and Bazarr before the page answered, so three apps that never
+  answered held it for about two minutes. Both now end at once and ask every app at the same
+  time, and each app's result shows on the page as soon as that app answers or its 40-second wait
+  ends. Leaving the page does not stop them, and the page shows the results when you come back.
+
 ### Fixed
 
+- **Deploy — A root certificate removed from Windows stops being trusted within a minute.** The
+  file of trusted roots that an installed Tabularr on Windows reads was written only at a start,
+  so a root removed from Windows stayed trusted until the next start, and one added was not trusted
+  until then. While Tabularr runs, it now writes the file again within a minute of a change. A
+  Windows certificate store that cannot be read is named in a warning in the log, where it was left
+  out without a word.
 - **UI — A VobSub subtitle inside a video shows in the video player.** The player drew nothing for
   a VobSub track when it drew picture subtitles in the browser, because Tabularr sent every picture
   subtitle in the form that holds only PGS subtitles. Tabularr now sends a VobSub track in a
