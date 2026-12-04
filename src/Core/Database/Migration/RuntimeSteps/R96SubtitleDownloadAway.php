@@ -19,11 +19,11 @@ use App\Core\Models\Result;
  * within the five minutes after it keeps asking only about the rows a page asks for. It starts
  * empty, which is how a runner that has seen no such pass starts.
  */
-final class R95SubtitleDownloadAway implements RuntimeMigrationStep
+final class R96SubtitleDownloadAway implements RuntimeMigrationStep
 {
     public function targetVersion(): int
     {
-        return 95;
+        return 96;
     }
 
     public function describe(): string
