@@ -126,7 +126,7 @@ final class TriggerHookControllerTest extends TestCase
             new ResultHandler($this->logger),
             // A real resolver over an empty mount map. This suite is about the adapter,
             // not path translation, so nothing must be rewritten under it.
-            new CallerPathTranslator(new MountMapResolver($this->emptyMountMapConfig(), $this->logger)),
+            new CallerPathTranslator(new MountMapResolver($this->emptyMountMapConfig(), $this->logger), new \App\Core\Utils\ResultHandler($this->logger)),
             $this->logger,
             $this->spyRecorder(),
             \Tests\Support\Connections\WebhookReadersFactory::create(),
@@ -1480,7 +1480,7 @@ final class TriggerHookControllerTest extends TestCase
             new ResultHandler($this->logger),
             // A real resolver over an empty mount map. This suite is about the adapter,
             // not path translation, so nothing must be rewritten under it.
-            new CallerPathTranslator(new MountMapResolver($this->emptyMountMapConfig(), $this->logger)),
+            new CallerPathTranslator(new MountMapResolver($this->emptyMountMapConfig(), $this->logger), new \App\Core\Utils\ResultHandler($this->logger)),
             $this->logger,
             $this->spyRecorder(),
             \Tests\Support\Connections\WebhookReadersFactory::create(),

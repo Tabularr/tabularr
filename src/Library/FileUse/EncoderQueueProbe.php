@@ -13,6 +13,7 @@ use App\Connections\Registry\RemotePathRefresh;
 use App\Connections\Registry\RemotePathSnapshot;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\ResultHandler;
 
 /**
  * Asks each enabled connection of one encoder type which files it has in progress and which
@@ -74,7 +75,7 @@ abstract class EncoderQueueProbe implements FileUseProbe
             }
             [$inProgress, $queued] = $this->snapshots[$connection->id] ??= [new RemotePathSnapshot(), new RemotePathSnapshot()];
             $baseUrl = $this->connectionRegistry->buildConnectionBaseUrl($connection);
-            $mapper = static fn(): PathMapper => new PathMapper($connection->pathMappings);
+            $mapper = fn(): PathMapper => (new PathMapper($connection->pathMappings))->withRefusalLog(new ResultHandler($this->logger), self::class);
             $now = $this->monotonicClock->now();
 
             $this->report($connection, $inProgress->refreshIfDue(

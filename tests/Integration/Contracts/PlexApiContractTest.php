@@ -160,6 +160,7 @@ final class PlexApiContractTest extends TestCase
             false,
             MusicSectionMode::Exclude,
             ['/media'],
+            new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()),
         );
 
         $service->finishWalks($session, $run);

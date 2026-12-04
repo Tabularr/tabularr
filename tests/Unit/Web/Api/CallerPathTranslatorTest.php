@@ -8,6 +8,7 @@ use App\Auth\ApiToken;
 use App\Config\Config;
 use App\Config\Model\ClientFilesystem;
 use App\Config\Model\MountMap;
+use App\Core\Models\LogLevel;
 use App\Core\Utils\MountMapResolver;
 use App\Web\Api\CallerPathTranslator;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -45,7 +46,7 @@ final class CallerPathTranslatorTest extends TestCase
         $config->method('getMountMap')->willReturn(new MountMap($mounts, $filesystem));
         $token = new ApiToken(1, 'Bazarr', 'tbr_paths', ['tasks:run'], null, null, '', '', $tokenRules);
 
-        $translated = (new CallerPathTranslator(new MountMapResolver($config, new SpyLogger())))->toServer([$sent], $token);
+        $translated = (new CallerPathTranslator(new MountMapResolver($config, new SpyLogger()), new \App\Core\Utils\ResultHandler(new SpyLogger())))->toServer([$sent], $token);
 
         self::assertSame([$expected], $translated);
     }
@@ -126,12 +127,29 @@ final class CallerPathTranslatorTest extends TestCase
         self::assertSame('/elsewhere/file.mkv', self::translator([], ClientFilesystem::Posix)->toCaller($token)('/elsewhere/file.mkv'));
     }
 
+    /**
+     * A path a caller sends with a NUL byte names no file, so it becomes a blank path and the
+     * refusal is logged once at Warning, however often the caller sends it.
+     */
+    public function testACallerPathWithANulByteBecomesBlankAndIsLoggedOnce(): void
+    {
+        $refusals = new SpyLogger();
+        $token = new ApiToken(1, 'Script', 'tbr_s', ['library:read'], null, null, '', '', [['remote' => '/data', 'local' => '/media']]);
+
+        $translated = self::translator([], ClientFilesystem::Posix, $refusals)->toServer(["/data/a\0b.mkv", "/data/a\0b.mkv", '/data/c.mkv'], $token);
+
+        self::assertSame(['', '', '/media/c.mkv'], $translated);
+        $warnings = $refusals->messagesAt(LogLevel::Warning);
+        self::assertCount(1, $warnings);
+        self::assertStringContainsString('/data/a\0b.mkv, holds a NUL byte', $warnings[0]);
+    }
+
     /** @param array<string, string> $mounts */
-    private static function translator(array $mounts, ClientFilesystem $filesystem): CallerPathTranslator
+    private static function translator(array $mounts, ClientFilesystem $filesystem, SpyLogger $refusals = new SpyLogger()): CallerPathTranslator
     {
         $config = self::createStub(Config::class);
         $config->method('getMountMap')->willReturn(new MountMap($mounts, $filesystem));
 
-        return new CallerPathTranslator(new MountMapResolver($config, new SpyLogger()));
+        return new CallerPathTranslator(new MountMapResolver($config, new SpyLogger()), new \App\Core\Utils\ResultHandler($refusals));
     }
 }

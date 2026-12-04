@@ -8,6 +8,7 @@ use App\Config\LibraryPathSpelling;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
 
 /**
  * Translates a path as a remote source reports it into the local path this application
@@ -48,6 +49,15 @@ final class PathMapper
 
     /** @var list<array{remote: string, local: string}> the same rules, longest local first */
     private readonly array $inverseRules;
+
+    /** Where a refused remote path is logged, or null for a mapper whose callers log it. */
+    private ?ResultHandler $refusalLog = null;
+
+    /** The `__METHOD__` of the place that gave the refusal log, which each line names. */
+    private string $refusalOrigin = '';
+
+    /** @var array<string, true> the remote paths this mapper refused and logged */
+    private array $loggedRefusals = [];
 
     /**
      * @param list<array{remote: string, local: string}> $mappings as stored under a
@@ -91,16 +101,45 @@ final class PathMapper
 
     /**
      * Every local path this remote path could name, or an empty list for a path the mapper
-     * refuses. {@see localCandidatesOf()} gives the same list with the reason for a refusal,
-     * for a caller that logs it.
+     * refuses. A mapper given {@see withRefusalLog()} logs the refusal the first time it meets
+     * the path, and {@see localCandidatesOf()} gives the same list with the reason for a
+     * refusal, for a caller that logs it itself.
      *
      * @return list<string>
      */
     public function toLocalCandidates(string $remotePath): array
     {
         $candidates = $this->localCandidatesOf($remotePath);
+        if ($candidates->isSuccess()) {
+            return $candidates->getValue();
+        }
+        if ($this->refusalLog !== null && !isset($this->loggedRefusals[$remotePath])) {
+            $this->loggedRefusals[$remotePath] = true;
+            $candidates->log($this->refusalLog, $this->refusalOrigin);
+        }
 
-        return $candidates->isSuccess() ? $candidates->getValue() : [];
+        return [];
+    }
+
+    /**
+     * A copy of this mapper that logs each remote path it refuses, once, at Warning.
+     *
+     * The place that builds a mapper for a connection gives it the refusal log, so every helper
+     * the mapper is handed to logs a refusal without a logger of its own, and a sync that asks
+     * about one location many times logs it once. {@see toLocalCandidates()} and
+     * {@see toLocal()} log through it, and {@see localCandidatesOf()} never does, because its
+     * caller gets the refusal and logs it itself.
+     *
+     * @param string $origin the `__METHOD__` of the place that built the mapper
+     */
+    public function withRefusalLog(ResultHandler $results, string $origin): self
+    {
+        $copy = clone $this;
+        $copy->refusalLog = $results;
+        $copy->refusalOrigin = $origin;
+        $copy->loggedRefusals = [];
+
+        return $copy;
     }
 
     /**

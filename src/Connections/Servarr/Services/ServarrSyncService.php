@@ -239,12 +239,13 @@ class ServarrSyncService implements MediaManagerScanSync
     {
         $connectionId = $context->getDbId() ?? 0;
         if ($connectionId < 1) {
-            return new ServarrTitlePath($context->getPathMappings(), $this->servarrContextProcessor->coveredLibraryPaths());
+            return new ServarrTitlePath($context->getPathMappings(), $this->servarrContextProcessor->coveredLibraryPaths(), $this->resultHandler);
         }
 
         return $this->pathMappers[$connectionId] ??= new ServarrTitlePath(
             $context->getPathMappings(),
             $this->servarrContextProcessor->coveredLibraryPaths(),
+            $this->resultHandler,
         );
     }
 

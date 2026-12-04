@@ -6,6 +6,7 @@ namespace App\Connections\Servarr\Resolution;
 
 use App\Config\Model\PathMapper;
 use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
 
 /**
  * Matches a service title path against every local candidate of its connection's mappings.
@@ -25,10 +26,11 @@ final readonly class ServarrTitlePath
      * @param list<array{remote: string, local: string}> $mappings
      * @param list<string> $libraryPaths the configured library paths whose spelling a local
      *        candidate under them takes
+     * @param ResultHandler $refusalLog where a path the service sent with a NUL byte is logged
      */
-    public function __construct(array $mappings, array $libraryPaths = [])
+    public function __construct(array $mappings, array $libraryPaths, ResultHandler $refusalLog)
     {
-        $this->mapper = new PathMapper($mappings, $libraryPaths);
+        $this->mapper = (new PathMapper($mappings, $libraryPaths))->withRefusalLog($refusalLog, __METHOD__);
     }
 
     /**

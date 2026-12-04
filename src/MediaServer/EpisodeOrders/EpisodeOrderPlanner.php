@@ -97,7 +97,7 @@ final class EpisodeOrderPlanner
      */
     public function plan(OrderServer $server, OrderTarget $target, array $shows, string $orderId): Result
     {
-        $mapper = new PathMapper($server->connection->pathMappings);
+        $mapper = (new PathMapper($server->connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         $lists = [];
         $planned = [];
         foreach ($shows as $show) {

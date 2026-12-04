@@ -56,7 +56,7 @@ final class ConnectionPathMappingReportTest extends TestCase
         $directories = self::createStub(LocalDirectoryProbe::class);
         $directories->method('exists')->willReturn(false);
         $directories->method('unreachableReason')->willReturn('Directory unavailable.');
-        $result = (new ConnectionPathMappingReport($registry, $probe, $files, $directories, $this->libraries([]), \Tests\Support\Files\ProbeGuardFactory::probesEverything()))->forConnection('radarr');
+        $result = (new ConnectionPathMappingReport($registry, $probe, $files, $directories, $this->libraries([]), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger())))->forConnection('radarr');
         self::assertTrue($result->isSuccess());
         self::assertSame(0, $result->getValue()['total_matched']);
         self::assertSame(0, $result->getValue()['rules'][0]['files']);
@@ -104,7 +104,7 @@ final class ConnectionPathMappingReportTest extends TestCase
         );
         $directories->method('unreachableReason')->willReturn('Drive Q: is not visible to Tabularr at all.');
 
-        return new ConnectionPathMappingReport($registry, $probe, $files, $directories, $this->libraries($libraryPaths), \Tests\Support\Files\ProbeGuardFactory::probesEverything());
+        return new ConnectionPathMappingReport($registry, $probe, $files, $directories, $this->libraries($libraryPaths), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()));
     }
 
     /**
@@ -400,6 +400,7 @@ final class ConnectionPathMappingReportTest extends TestCase
             self::createStub(LocalDirectoryProbe::class),
             $this->libraries([]),
             \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
+            new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()),
         );
 
         self::assertTrue($report->forConnection('nope')->isFailure());

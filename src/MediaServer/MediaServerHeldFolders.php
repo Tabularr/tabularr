@@ -46,7 +46,7 @@ readonly class MediaServerHeldFolders
             return null;
         }
 
-        $mapper = new PathMapper($connection->pathMappings);
+        $mapper = (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         $held = [];
         foreach ($roots->getValue() as $root) {
             foreach ($mapper->toLocalCandidates($root) as $candidate) {
