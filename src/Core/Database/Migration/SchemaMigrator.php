@@ -810,8 +810,9 @@ class SchemaMigrator
         }
 
         $this->currentSchema->ensure();
-        // A step that rebuilds or renames a table leaves it without planner statistics, and
-        // the weekly refresh is days away. On the reference library this costs about 0.1 s.
+        // A step that rebuilds or renames a table, or adds an index, leaves a table or an index
+        // without planner statistics, and the weekly refresh is days away. On a library migrated
+        // from schema 278 this took 1.8 s, and it kept a metadata merge at 0.3 s rather than 117 s.
         $analyzed = $this->ddl->analyzeTablesWithoutStatistics();
         $this->ddl->forgetEmptyStatistics();
         $this->db->exec('PRAGMA user_version = ' . self::SCHEMA_VERSION);
@@ -824,7 +825,7 @@ class SchemaMigrator
         // construction sites stay free of a stub for it.
         $this->upgradeAnnouncement = sprintf('Database upgraded to schema version %d.', self::SCHEMA_VERSION);
         $this->logger->verbose(sprintf(
-            'Database migrated forward to schema version %d (%.2fms), and analyzed %s table(s) that had no statistics.',
+            'Database migrated forward to schema version %d (%.2fms), and analyzed %s table(s) that had no statistics or an index without them.',
             self::SCHEMA_VERSION,
             ($this->monotonicClock->now() - $startedAt) * 1000,
             CountFormatter::format(count($analyzed)),

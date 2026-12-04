@@ -139,6 +139,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Performance — An update that adds an index no longer slows metadata merges until the weekly
+  maintenance.** The database upgrade analyzes each table that gained an index, so the merge a
+  scan runs for each title it changed plans from true figures at once. On a large library
+  updated from an earlier 0.1.0 beta build, merging one title took about two minutes until
+  Prune History and Logs ran, and now takes under a second.
+
 - **Backup — A restore from *This Data Comes from a Newer Version* that is stopped partway no longer
   leaves Tabularr without a database.** A power cut or a killed process between moving the newer
   database aside and putting the backup in its place left no database, and the next start showed

@@ -71,10 +71,17 @@ final class SchemaDdlOperations
     }
 
     /**
-     * Runs `ANALYZE` on each main table that has no `sqlite_stat1` row, and returns their names.
+     * Runs `ANALYZE` on each main table that has no `sqlite_stat1` row, or has an index with
+     * none, and returns their names.
      *
      * A step that rebuilds or renames a table leaves it without statistics while the tables
-     * around it keep theirs. A database with no `sqlite_stat1` was never analyzed and is left
+     * around it keep theirs, and a step that adds an index to a table leaves the index without
+     * statistics while its table keeps the rest. The planner weighs an index it knows nothing of
+     * against indexes it has counted, and on a library migrated from schema 278 to 292 that took
+     * a one-title metadata merge from 0.3 s to 117 s until the weekly refresh. Analyzing the 13
+     * tables that had gained an index took 1.8 s there. A partial index that holds no row has its
+     * zero count forgotten afterwards, so its table is analyzed again at the next walk, which is
+     * the only time this runs. A database with no `sqlite_stat1` was never analyzed and is left
      * as it is, so every table there plans from the same defaults.
      *
      * @return list<string>
@@ -87,7 +94,10 @@ final class SchemaDdlOperations
 
         $result = $this->db->query(
             "SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
-             AND name NOT IN (SELECT tbl FROM main.sqlite_stat1) ORDER BY name",
+             AND (name NOT IN (SELECT tbl FROM main.sqlite_stat1)
+                  OR name IN (SELECT tbl_name FROM main.sqlite_master WHERE type = 'index'
+                              AND name NOT IN (SELECT idx FROM main.sqlite_stat1 WHERE idx IS NOT NULL)))
+             ORDER BY name",
         );
         if ($result === false) {
             $this->logger->warning('Could not list the tables without statistics: ' . $this->db->lastErrorMsg(), LogCategory::forClass(self::class));
