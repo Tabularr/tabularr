@@ -104,18 +104,12 @@ function recipeFor(string $src, string $platform): array
     if ($macos['base'] !== RECIPE) {
         fail(MACOS_RECIPE . ' changes another recipe than ' . RECIPE);
     }
-    foreach (array_keys((array) $macos['left_out_sources']) as $name) {
-        if (!isset($recipe['sources'][$name])) {
-            fail(MACOS_RECIPE . " leaves out {$name}, which " . RECIPE . ' does not have');
-        }
-        unset($recipe['sources'][$name]);
-    }
     if (!str_contains((string) $macos['go-xcaddy']['url'], "/go{$recipe['sources']['go-xcaddy']['version']}.")) {
         fail(MACOS_RECIPE . ' pins another Go than ' . RECIPE);
     }
     $recipe['sources']['go-xcaddy']['platforms'][MACOS] = $macos['go-xcaddy'];
     $recipe['libraries'] = $macos['libraries'];
-    $recipe['refused_libraries'] = [...(array) $recipe['refused_libraries'], ...(array) $macos['left_out_sources'], ...(array) $macos['refused_libraries']];
+    $recipe['refused_libraries'] = [...(array) $recipe['refused_libraries'], ...(array) $macos['refused_libraries']];
     unset($recipe['builder_image']);
 
     return [...$recipe, 'minimum_macos' => $macos['minimum_macos'], 'archives' => $macos['archives']];

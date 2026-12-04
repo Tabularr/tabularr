@@ -14,6 +14,10 @@ All notable changes to this project are documented here. The format follows
   answered held it for about two minutes. Both now end at once and ask every app at the same
   time, and each app's result shows on the page as soon as that app answers or its 40-second wait
   ends. Leaving the page does not stop them, and the page shows the results when you come back.
+- **Deploy — The third-party notices no longer name libedit and ncurses as part of the Linux
+  runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
+  Kerberos used them and it already left that runtime, so the build no longer makes them and the
+  notices, and the License tag of the .rpm, credit only what the runtime holds.
 
 ### Fixed
 

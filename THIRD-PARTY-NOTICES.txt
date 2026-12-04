@@ -15917,78 +15917,6 @@ Copyright (c) 1995-1998 Eric A. Young, Tim J. Hudson
 License text: Apache-2.0, in the appendix at the end of this file.
 
 --------------------------------------------------------------------------------
-libedit 20260512-3.1
---------------------------------------------------------------------------------
-License: BSD-3-Clause
-Home page: https://thrysoee.dk/editline
-
-Copyright (c) 1992, 1993
- The Regents of the University of California.  All rights reserved.
-
-This code is derived from software contributed to Berkeley by
-Christos Zoulas of Cornell University.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions
-are met:
-1. Redistributions of source code must retain the above copyright
-   notice, this list of conditions and the following disclaimer.
-2. Redistributions in binary form must reproduce the above copyright
-   notice, this list of conditions and the following disclaimer in the
-   documentation and/or other materials provided with the distribution.
-3. Neither the name of the University nor the names of its contributors
-   may be used to endorse or promote products derived from this software
-   without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS ``AS IS'' AND
-ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
-ARE DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
-OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
-HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
-LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
-OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
-SUCH DAMAGE.
-
---------------------------------------------------------------------------------
-ncurses 6.6
---------------------------------------------------------------------------------
-License: X11
-Home page: https://invisible-island.net/ncurses
-
-Copyright 2018-2024,2025 Thomas E. Dickey
-Copyright 1998-2017,2018 Free Software Foundation, Inc.
-
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the
-"Software"), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, distribute with modifications, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included
-in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
-OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE ABOVE COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
-THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-Except as contained in this notice, the name(s) of the above copyright
-holders shall not be used in advertising or otherwise to promote the
-sale, use or other dealings in this Software without prior written
-authorization.
-
--- vile:txtmode fc=72
--- $Id: COPYING,v 1.14 2025/01/04 10:53:46 tom Exp $
-
---------------------------------------------------------------------------------
 GNU libiconv and libcharset 1.19.1
 --------------------------------------------------------------------------------
 License: LGPL-2.1-or-later
@@ -16082,9 +16010,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ================================================================================
 
 The Mac app. deploy/macos/build-frankenphp.sh builds the runtime with StaticPHP
-from the sources of the Linux one, and links the libraries of the section above
-without libedit and ncurses. Each has the version, the copyright, and the
-license printed there.
+from the sources of the Linux one, and links the libraries of the section above.
+Each has the version, the copyright, and the license printed there.
 
 GNU libiconv, with its libcharset, and PHP's libmbfl are under the GNU LGPL. A
 release publishes every source the runtime is built from, the recipe, and the
