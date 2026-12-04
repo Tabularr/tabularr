@@ -9,7 +9,7 @@ namespace PresetSite\Catalog;
  *
  * @phpstan-type RuleArray array{field: string, operator: string, values: string, join: string}
  * @phpstan-type ColumnArray array{label: string, group: string}
- * @phpstan-type PresetArray array{id: string, slug: string, kind: string, name: string, category: string, description: string, file: string, json: string, made_with: string, search: string, matches: int|null, marks: int, rules: list<RuleArray>, columns: list<ColumnArray>, empty: list<string>}
+ * @phpstan-type PresetArray array{id: string, slug: string, kind: string, name: string, category: string, description: string, file: string, json: string, made_with: string, search: string, matches: int|null, marks: int, rules: list<RuleArray>, columns: list<ColumnArray>, empty: list<string>, print?: string}
  */
 final readonly class Preset
 {
@@ -25,6 +25,8 @@ final readonly class Preset
      * @param list<ColumnArray> $columns
      * @param list<string>      $empty   The columns the preview's library has no value for.
      * @param Published|null    $published What a preset a person made has beside it, and null for Tabularr's own.
+     * @param string            $print   The fingerprint of its drawings as the tree holds them, which their addresses carry,
+     *                                   or empty for a preset a person made, whose drawings the host keeps.
      */
     private function __construct(
         public string $id,
@@ -43,6 +45,7 @@ final readonly class Preset
         public array $columns,
         public array $empty,
         public ?Published $published = null,
+        public string $print = '',
     ) {}
 
     /**
@@ -67,6 +70,7 @@ final readonly class Preset
             $data['columns'],
             $data['empty'],
             $published,
+            $data['print'] ?? '',
         );
     }
 
@@ -88,10 +92,13 @@ final readonly class Preset
         return '/p/' . $this->id . '/' . $number . '.json';
     }
 
-    /** The address of one of its drawings, without the theme. */
+    /**
+     * The address of one of its drawings, without the theme. It carries the drawings' fingerprint where
+     * there is one, so a browser keeps the drawing until the tree draws it anew.
+     */
     public function previewUrl(Drawing $drawing): string
     {
-        return '/preview/' . $this->id . '/' . $drawing->value;
+        return '/preview/' . $this->id . '/' . ($this->print === '' ? '' : $this->print . '/') . $drawing->value;
     }
 
     public function cardUrl(): string
