@@ -55,6 +55,9 @@ use Tests\Support\ToolAvailabilityFactory;
 /** Pins exit codes after the runner dispatches to its real executors. */
 final class CliTaskRunnerExecutionTest extends TestCase
 {
+    /** How many times a run counted again what its writes left stale as it ended. */
+    private int $recounts = 0;
+
     /** @var array<string, string|false> */
     private array $environment = [];
 
@@ -115,6 +118,23 @@ final class CliTaskRunnerExecutionTest extends TestCase
             ->run(['run.php', '--run', TaskKeys::of(EditTracks::class)]);
 
         self::assertSame([$failed || $failedFiles > 0 ? 1 : 0, TaskKeys::of(EditTracks::class)], [$exit, getenv('TASK_ID')]);
+    }
+
+    /**
+     * A batch task run here runs outside the task worker, so it counts again what its writes left
+     * stale as it ends, as the worker does. A system task runs through the worker, which does it.
+     */
+    #[DataProvider('batchCases')]
+    public function testABatchRunCountsAgainAsItEnds(bool $failed, int $failedFiles): void
+    {
+        putenv('TASK_JOB_ID=42');
+        $instantiator = self::createStub(TaskInstantiator::class);
+        $instantiator->method('instantiate')->willReturn($failed ? new \stdClass() : self::createStub(ProcessorInterface::class));
+
+        $this->runner(self::createStub(TaskJobLifecycleRepository::class), self::createStub(TaskWorkerService::class), $failed ? null : self::createStub(BatchProcessor::class), $instantiator, failedFiles: $failedFiles)
+            ->run(['run.php', '--run', TaskKeys::of(EditTracks::class)]);
+
+        self::assertSame(1, $this->recounts);
     }
 
     /** A run from the command line takes the memory a worker would, where the CLI php.ini gives less. */
@@ -273,6 +293,16 @@ final class CliTaskRunnerExecutionTest extends TestCase
             TaskFirstScanGateFactory::over(InMemoryLibraryFirstScans::none()),
             TitleTagPolicyFixture::unprotected(),
             new \App\Tasks\Execution\WorkerMemoryLimit(self::createStub(\App\Core\Logging\LoggerInterface::class), new \App\Core\Diagnostics\HostResources('', '')),
+            new \App\Core\Database\Changes\SharedCountRefresher(new \Tests\Support\Database\KeptSharedCounts(), [], [new class (function (): void {
+                $this->recounts++;
+            }) implements \App\Core\Database\Changes\RunEndCount {
+                public function __construct(private readonly \Closure $counted) {}
+
+                public function countAfterRun(): void
+                {
+                    ($this->counted)();
+                }
+            }]),
         );
     }
 
