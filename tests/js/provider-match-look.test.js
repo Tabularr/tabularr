@@ -164,7 +164,7 @@ describe("The table of Media Server Episodes", () => {
         }
     });
 
-    // The owner asked for the series' name at the size of a title on To Decide.
+    // A series' name has the size of a title on To Decide, so the two areas read alike.
     it("names each series at the size of a title on To Decide", () => {
         expect(rule(".pm-wrong-head__name")?.["font-size"]).toBe(rule(".pm-row-title")?.["font-size"]);
     });

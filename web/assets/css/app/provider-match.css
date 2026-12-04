@@ -539,7 +539,6 @@
 
 .pm-wrong-head__name:hover {
     color: var(--accent-text);
-    text-decoration: underline;
 }
 
 .pm-wrong-head__count {
