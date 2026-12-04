@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Connections\Registry;
 
 use App\Connections\Registry\ConnectionInUseSql;
+use App\Core\Utils\RowCast;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
@@ -91,7 +92,7 @@ final class CreditCountsAgreeAcrossTitlesTest extends LibraryMutationDatabaseTes
         self::assertNotFalse($result, $this->main->getDb()->lastErrorMsg());
         $ids = [];
         while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
-            $ids[] = (int) $row[0];
+            $ids[] = RowCast::int($row[0] ?? null);
         }
 
         return $ids;
