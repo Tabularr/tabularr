@@ -17,6 +17,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Contracts\LibraryScannerInterface;
 use App\Library\Contracts\ScanProgressListener;
 use App\Library\Factories\LibraryOptionsFactory;
+use App\Library\Identity\EmptiedTitleHandover;
 use App\Library\Identity\MediaTitleMovePairs;
 use App\Library\Identity\TitleKindFill;
 use App\Library\Libraries\LibraryFirstScans;
@@ -92,6 +93,7 @@ class LibraryScanner implements LibraryScannerInterface
         private readonly ?NfoForcedRead             $nfoForcedRead = null,
         private readonly ?TitleKindFill             $titleKindFill = null,
         private readonly ?ScanOwedTitleReads        $owedTitleReads = null,
+        private readonly ?EmptiedTitleHandover      $emptiedTitleHandover = null,
     ) {
         $this->rowUpdatePublisher = $rowUpdatePublisher ?? new NullRowUpdatePublisher();
         $this->progressListener = new NullScanProgressListener();
@@ -396,6 +398,8 @@ class LibraryScanner implements LibraryScannerInterface
         $cleanupDirectories = ScanScopeNormalizer::normalizeDirectories($libraries, $dirs);
         $cleanupFiles = ScanScopeNormalizer::normalizeFiles($libraries, $files);
         $state = new ScanState([]);
+        // The titles made from here on are the ones this scan made.
+        $scanStartedAt = DbClock::now();
         $reconcileCleanupDirs = $cleanupDirectories;
         $reconcileCleanupFiles = $cleanupFiles;
 
@@ -428,6 +432,11 @@ class LibraryScanner implements LibraryScannerInterface
                 // from the counts it left rather than from a database that was empty.
                 $this->scanPlannerStatistics->refreshOutgrown();
                 $this->fillTitleKinds([...$reconcileCleanupDirs, ...$reconcileCleanupFiles], $state);
+                // A title a relink left with no file, as a new title depth leaves an artist folder's
+                // title, hands its matches to the titles this scan made for its files, before the
+                // connections read those titles. See EmptiedTitleHandover.
+                $this->emptiedTitleHandover?->handOver($state->getRelinkedItemMoves(), $scanStartedAt, DbClock::now())
+                    ->log($this->resultHandler, __METHOD__);
                 $owedTitles = $this->takeOwedTitleReads($gates, $scope, $state);
 
                 // A companion file may find the episode or track it names and may never create

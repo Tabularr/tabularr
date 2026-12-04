@@ -1583,6 +1583,7 @@ class ScannedFilePipeline
         $state->incrementRelinked();
         if ($leftItem->isSuccess() && $leftItem->getValue() !== null && $leftItem->getValue() !== $targetMediaItemId) {
             $state->noteRelinkedFromItem($leftItem->getValue());
+            $state->noteRelinkedItemMove($leftItem->getValue(), $targetMediaItemId);
         }
 
         $this->rowUpdatePublisher->publishFileUpdated($oldMediaFileId);

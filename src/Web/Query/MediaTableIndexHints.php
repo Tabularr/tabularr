@@ -37,6 +37,49 @@ final class MediaTableIndexHints
     public const string RULE_SEEKS_MARKER = 'mf.id IN (SELECT mf.id FROM media_files mf INDEXED BY ';
 
     /**
+     * The libraries a filter's Library rules confine a load to, or an empty list when they
+     * confine it to none.
+     *
+     * A filter confines a load when every rule is joined to the next by "and" and at least one
+     * rule says Library is one or more libraries, so every file it matches lies in the libraries
+     * all such rules name. Such a filter reads like the library picker's scope, and an index that
+     * leads with the library seeks those libraries alone: on a copy of 138,000 files,
+     * the folder count of Library is Videos and audio not English took about 100 ms walking every
+     * library's folders and about 8 ms seeking Videos. The compiled WHERE must still compare
+     * `mf."library_id"`, so a forced index always has a term to seek.
+     *
+     * @return list<int>
+     */
+    public static function ruleLibraryIds(MediaQueryState $state, string $whereSql): array
+    {
+        if (!str_contains($whereSql, 'mf."library_id" = ') && !str_contains($whereSql, 'mf."library_id" IN (')) {
+            return [];
+        }
+
+        $libraryIds = null;
+        foreach (array_values($state->filterRules) as $position => $rule) {
+            // A rule joined to the next one by "or" lets files of any library through.
+            if ($position !== count($state->filterRules) - 1 && strtolower(Cast::toString($rule['connector'] ?? 'and')) === 'or') {
+                return [];
+            }
+            if (($rule['source'] ?? null) !== 'file' || ($rule['field'] ?? null) !== 'library_id'
+                || ($rule['operator'] ?? null) !== 'eq' || array_key_exists('compare_to', $rule)
+                || ($rule['enabled'] ?? true) === false
+            ) {
+                continue;
+            }
+            $values = is_array($rule['values'] ?? null) ? $rule['values'] : [];
+            $ids = array_values(array_unique(array_filter(
+                array_map(static fn(mixed $value): int => Cast::toInt($value), $values),
+                static fn(int $id): bool => $id > 0,
+            )));
+            $libraryIds = $libraryIds === null ? $ids : array_values(array_intersect($libraryIds, $ids));
+        }
+
+        return $libraryIds ?? [];
+    }
+
+    /**
      * Names the index a count of every live file reads, or null when the count has a scope,
      * a search, a filter or a join to narrow it. Hidden work folders leave it a whole-library
      * count, because they compile to an exclusion of their ids.

@@ -94,6 +94,7 @@ final class WebDefinitions
     {
         return [
             \App\Web\Query\TransientCountMemo::class => autowire(),
+            \App\Web\Query\FolderCountLock::class => static fn(): \App\Web\Query\FolderCountLock => \App\Web\Query\FolderCountLock::atDefaultPath(),
             ViewRenderer::class => factory(function () {
                 // __DIR__ is src/Kernel/Definitions and the views live at src/Web/Views, so
                 // the path walks up two levels, from Definitions to Kernel to src.

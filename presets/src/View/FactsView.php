@@ -15,6 +15,12 @@ final readonly class FactsView
     /** How tall the table of what a style marks grows before it scrolls. */
     private const int MARKS_HEIGHT = 560;
 
+    /** How many files a preview shows before it scrolls. */
+    private const int ROWS = 15;
+
+    /** The height of a row as the preview's stylesheet draws it. */
+    private const int ROW_HEIGHT = 36;
+
     /** The sentence names no more columns than these. */
     private const int NAMED = 8;
 
@@ -56,6 +62,20 @@ final readonly class FactsView
             $this->kind === Kind::TagSet => "No invented title fits {$named}, so the preview shows none for " . ($names === [] ? 'it.' : 'them.'),
             default                    => "The preview’s library holds nothing for {$named}, so nothing shows there.",
         };
+    }
+
+    /**
+     * The height of a preview's frame, on a preset's page and on the Submit page alike. A tag set's is as tall as its
+     * table of rules, however many it has, so none of them sits behind a scroll inside the frame. Any other preset's
+     * shows the first files of the preview's library and scrolls.
+     *
+     * @param bool $isTagSet Whether the preset is a tag set.
+     * @param int  $marks    How tall a tag set's table of rules is, in pixels.
+     * @param int  $files    How many files the previews' library holds.
+     */
+    public static function frameHeight(bool $isTagSet, int $marks, int $files): int
+    {
+        return $isTagSet ? $marks + 2 : self::ROW_HEIGHT * (min(self::ROWS, $files) + 1) + 2;
     }
 
     public function marksHeight(): int

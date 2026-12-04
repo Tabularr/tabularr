@@ -61,6 +61,7 @@ $hiddenFiles = $query->isHiddenFiles();
 <?php else: ?>
     <p class="pm-sub"><?= OptionName::html('File Holds') ?> names the episode at the file's season and episode number, as Tabularr matched it on TMDB or TVDB, and <?= OptionName::html('It Shows') ?> names the episode the media server shows for the file.</p>
     <div class="card card--flush pm-table-card">
+        <div class="pm-wrong-frame">
         <table class="data-table data-table--inset data-table--fixed data-table--roomy pm-wrong-table">
             <thead><tr><th class="pm-wrong-col--series">Series</th><th class="pm-wrong-col--episode">Episode</th><th>File</th><th class="pm-wrong-col--holds">File Holds</th><th class="pm-wrong-col--server">Media Server</th><th class="pm-wrong-col--shows">It Shows</th><th class="pm-wrong-col--status">Status</th><th class="data-table__actions pm-wrong-col--act"></th></tr></thead>
             <tbody>
@@ -97,5 +98,6 @@ $hiddenFiles = $query->isHiddenFiles();
             <?php endforeach; ?>
             </tbody>
         </table>
+        </div>
     </div>
 <?php endif; ?>

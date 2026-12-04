@@ -37,7 +37,7 @@ if ($preview->plan !== null && $preview->plan->notRight() > 0 && !$preview->plan
     <td class="data-table__fit so-check"><input type="checkbox"<?= $can ? '' : ' disabled' ?> aria-label="<?= ViewEscape::escape($preview->name) ?>" data-set-order-check data-action-change="set-episode-order.checked"></td>
     <td class="so-name">
         <?php if ($preview->plan !== null && !$preview->plan->isSame()): ?>
-            <button type="button" class="btn btn--ghost btn--sm btn--icon" aria-expanded="false" aria-label="<?= ViewEscape::escape('Episodes of ' . $preview->name) ?>" data-action="set-episode-order.open"><?= Icon::ExpandRow->html() ?></button>
+            <button type="button" class="btn btn--ghost btn--sm btn--icon so-expand" aria-expanded="false" aria-label="<?= ViewEscape::escape('Episodes of ' . $preview->name) ?>" data-action="set-episode-order.open"><?= Icon::ExpandRow->html() ?></button>
         <?php endif; ?>
         <span class="so-name__text" title="<?= ViewEscape::escape($preview->name) ?>"><?= ViewEscape::escape($preview->name) ?></span>
     </td>

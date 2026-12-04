@@ -42,12 +42,6 @@ final readonly class PresetView
     public const string TAG_SET_USE_YOURS = 'Use Yours';
     public const string TAG_SET_RENAME = 'Rename';
 
-    /** How many files the preview shows before it scrolls. */
-    private const int ROWS = 15;
-
-    /** The height of a row as the preview's stylesheet draws it. */
-    private const int ROW_HEIGHT = 36;
-
     /** How tall the table of what a style marks grows before it scrolls. */
     private const int MARKS_HEIGHT = 560;
 
@@ -119,13 +113,12 @@ final readonly class PresetView
     }
 
     /**
-     * The height of the preview's frame. A tag set's is as tall as its table of rules, however many it has, so none of
-     * them sits behind a scroll inside the frame, and the rules are listed below it as well. A filter's shows its first
-     * files and scrolls.
+     * The height of the preview's frame, which FactsView::frameHeight() gives. A tag set's rules are listed below the
+     * frame as well.
      */
     public function previewHeight(): int
     {
-        return $this->isTagSet() ? $this->preset->marks + 2 : self::ROW_HEIGHT * (min(self::ROWS, $this->catalog->files) + 1) + 2;
+        return FactsView::frameHeight($this->isTagSet(), $this->preset->marks, $this->catalog->files);
     }
 
     public function isTagSet(): bool
