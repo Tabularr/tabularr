@@ -221,8 +221,12 @@ test pass for the wrong reason.
    directory, because step 3 is a `rename()`, which works only within one filesystem, and
    `db_backup_dir` often points at another mount. An archive that inflates to more than thirty
    times its size, and more than 256 MB, is refused there with its reason, because a backup
-   inflates to about five times and the disk is the database's. A copy a stopped restore left
-   is removed by the next restore or backup once it is an hour old.
+   inflates to about five times and the disk is the database's. Every restore holds
+   `<db>.staging.lock` shared from the moment it names its copy until the copy is gone or in
+   place. The next start of any process that finds no swap journal, or settles the one it finds,
+   deletes every copy and its sidecars when it can hold that lock exclusively, which is when no
+   restore is running, so the copy a killed restore left goes at the next start. The next restore
+   or backup also removes one that is an hour old.
 2. Gate and snapshot. A restore refuses while a task runs, and names the tasks, before
    anything is staged and again after the backup before the restore. A backup from a newer
    schema is refused, and an uncompressed one is refused before it is staged, so a refusal
@@ -566,7 +570,8 @@ So the swap is serialized and comes first:
   or takes it back. It landed when the parked file is gone and the live database is the one that
   was parked. A `-wal` goes back only while the main file has the size and time it had. The journal
   stays, and no swap begins, while the live database is missing a file that could not go back.
-- An ordinary boot finds no parked file and no journal, and takes no lock.
+- An ordinary boot finds no parked file and no journal, and takes no lock. It reads the database
+  folder for staging copies, and takes `<db>.staging.lock` only when it finds one.
 
 If another process is still up at that boot, the pending file stays parked and the next boot
 tries again. The swap is the same three steps as the live one, so a refused restore puts the

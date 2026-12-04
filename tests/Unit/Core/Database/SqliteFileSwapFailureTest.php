@@ -377,6 +377,8 @@ final class SqliteFileSwapFailureTest extends TestCase
             SqliteFileSwap::applicableConfigPath($this->live),
             SqliteFileSwap::applicableServingPath($this->live),
             SqliteFileSwap::applicableReportPath($this->live),
+            // The lock the staged file's restore holds, which stays for the next restore as the swap lock does.
+            SqliteFileSwap::stagingLockPath($this->live),
         ];
 
         return array_values(array_map(basename(...), array_diff(glob($this->live . '*') ?: [], $expected)));
