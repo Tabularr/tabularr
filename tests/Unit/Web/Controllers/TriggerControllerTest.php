@@ -22,6 +22,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\MediaManager\MediaManagerWebhookSetups;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerWebhook;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerWebhookSetup;
@@ -513,7 +514,7 @@ final class TriggerControllerTest extends TestCase
         $deleted = $this->payload($this->controller->delete($this->post('/x', [], $id)));
 
         self::assertSame([[
-            'line'  => 'The webhook of Bazarr still calls the deleted trigger, because Bazarr keeps one webhook, which Tabularr leaves as it is. Clear it in Bazarr under Settings → Application → General → Incoming Webhooks, or under Settings → General → External Integrations before Bazarr 1.6.1.',
+            'line'  => 'The webhook of Bazarr still calls the deleted trigger, because Bazarr keeps one webhook, which Tabularr leaves as it is. Clear it in Bazarr under ' . SettingsPath::of('Settings', 'Application', 'General', 'Incoming Webhooks') . ', or under ' . SettingsPath::of('Settings', 'General', 'External Integrations') . ' before Bazarr 1.6.1.',
             'error' => true,
         ]], $deleted['webhooks']);
 
@@ -523,7 +524,7 @@ final class TriggerControllerTest extends TestCase
         $unanswered = self::assertSucceeded($this->triggers->create('Unanswered subtitles', 'bazarr', TaskKeys::of(CleanSubtitleFiles::class), [], $token, true));
         $this->bazarrAnswers = false;
         self::assertSame([[
-            'line'  => 'Bazarr did not answer, so if its webhook calls this trigger, it still does. Clear it in Bazarr under Settings → Application → General → Incoming Webhooks, or under Settings → General → External Integrations before Bazarr 1.6.1.',
+            'line'  => 'Bazarr did not answer, so if its webhook calls this trigger, it still does. Clear it in Bazarr under ' . SettingsPath::of('Settings', 'Application', 'General', 'Incoming Webhooks') . ', or under ' . SettingsPath::of('Settings', 'General', 'External Integrations') . ' before Bazarr 1.6.1.',
             'error' => true,
         ]], $this->payload($this->controller->delete($this->post('/x', [], $unanswered)))['webhooks']);
     }

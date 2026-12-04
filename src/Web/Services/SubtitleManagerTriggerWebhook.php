@@ -183,7 +183,11 @@ final readonly class SubtitleManagerTriggerWebhook
     /** Where a person clears Bazarr's webhook, in each release that has one. */
     private static function whereToClear(): string
     {
-        return 'Clear it in Bazarr under Settings → Application → General → Incoming Webhooks, or under Settings → General → External Integrations before Bazarr 1.6.1.';
+        return sprintf(
+            'Clear it in Bazarr under %s, or under %s before Bazarr 1.6.1.',
+            SettingsPath::of('Settings', 'Application', 'General', 'Incoming Webhooks'),
+            SettingsPath::of('Settings', 'General', 'External Integrations'),
+        );
     }
 
     /** Whether a URL is this trigger's hook at an http or https address. */
