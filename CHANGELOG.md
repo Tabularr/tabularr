@@ -49,6 +49,13 @@ All notable changes to this project are documented here. The format follows
   runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
   Kerberos used them and it already left that runtime, so the build no longer makes them and the
   notices, and the License tag of the .rpm, credit only what the runtime holds.
+- **UI — Media Server Episodes on Metadata Matches lists each file under its series.** The table of
+  *Wrong Episodes*, *Waiting for Episode Matching*, and *Hidden*'s files names each series once, in
+  a heading row with how many of its files the view holds and, outside *Hidden*, a *Hide All*
+  button that hides them all. Each file is one row of the same height: its episode number, the episode the file holds over
+  the file's name, and the episode the media server shows, in orange, after the server's logo. The
+  file's name gets about four times the width it had at 1280 pixels, and *Open* and *Hide* are icon
+  buttons at the end of the row.
 
 ### Fixed
 
@@ -56,6 +63,12 @@ All notable changes to this project are documented here. The format follows
   this browser could not draw the subtitles.** When the browser cannot draw a bitmap subtitle
   track, the Bitmap Subtitles hint is hidden while the badge shows the error, and it shows again
   once another track draws.
+- **Library — A movie collection's folder split into a title per film no longer gives every film
+  the TMDB or TVDB match you confirmed for the collection.** A match you confirmed on the Metadata
+  Matches page, and a title you marked as not on TMDB or TVDB there, now go to a new title only
+  when all of the old title's files went to that one title, as the matches TMDB and TVDB found do,
+  so TMDB and TVDB search for each film. Hiding a title and the episode order you chose still go to
+  every new title.
 - **Library — A movie collection's folder split into a title per film no longer gives every film
   the collection's TMDB or TVDB match.** When a library added inside a removed library's folder
   makes a title of each folder one level deeper, the new titles take the old title's matches. A

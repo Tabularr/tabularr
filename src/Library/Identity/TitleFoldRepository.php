@@ -221,26 +221,68 @@ class TitleFoldRepository
      */
     public function carryProviderChoices(int $fromTitleId, int $toTitleId): Result
     {
+        return $this->carryProviderChoiceParts($fromTitleId, $toTitleId, true);
+    }
+
+    /**
+     * Gives the new title the parts of the provider choices of the title it took some files of that
+     * belong to every title made from it: the episode order and the hidings, as
+     * {@see carryProviderChoices()} carries them. The match decision stays behind, because a chosen
+     * match names one work and "not on the provider" was decided for the whole title, so a title
+     * that holds only some of the files is left for the provider to search. A row that would hold
+     * nothing but the match decision is not written.
+     *
+     * @return Result<int> The rows that took a part.
+     */
+    public function carryProviderChoicesButTheMatch(int $fromTitleId, int $toTitleId): Result
+    {
+        return $this->carryProviderChoiceParts($fromTitleId, $toTitleId, false);
+    }
+
+    /**
+     * Carries the provider choices of one title onto another, with the match decision or without it.
+     *
+     * @return Result<int> The rows that took a part.
+     */
+    private function carryProviderChoiceParts(int $fromTitleId, int $toTitleId, bool $withMatch): Result
+    {
         $bindings = [':from' => [$fromTitleId, SQLITE3_INTEGER], ':to' => [$toTitleId, SQLITE3_INTEGER]];
         $noMatch = 'provider_id IS NULL AND confirmed_at IS NULL AND not_on_provider_at IS NULL';
+        // Without the match decision the new row takes none of its four columns, a row with no
+        // other part is left out, and a row the title holds takes only the hiding.
+        [$chosenId, $notOnProvider, $source, $takeMatch, $takesMatch] = $withMatch
+            ? [
+                'c.provider_id, c.confirmed_at',
+                'c.not_on_provider_at, c.not_on_provider_folder',
+                'c.media_title_id = :from',
+                "provider_id = CASE WHEN $noMatch THEN excluded.provider_id ELSE provider_id END,
+                    confirmed_at = CASE WHEN $noMatch THEN excluded.confirmed_at ELSE confirmed_at END,
+                    not_on_provider_at = CASE WHEN $noMatch THEN excluded.not_on_provider_at ELSE not_on_provider_at END,
+                    not_on_provider_folder = CASE WHEN $noMatch THEN excluded.not_on_provider_folder ELSE not_on_provider_folder END,",
+                "($noMatch AND (excluded.provider_id IS NOT NULL OR excluded.not_on_provider_at IS NOT NULL)) OR ",
+            ]
+            : [
+                'NULL, NULL',
+                'NULL, NULL',
+                'c.media_title_id = :from AND (c.episode_order IS NOT NULL OR c.hidden_at IS NOT NULL
+                    OR c.episode_orders_hidden_at IS NOT NULL OR c.next_episode_hidden_at IS NOT NULL)',
+                '',
+                '',
+            ];
         $decisions = $this->runner->execute(
             "INSERT INTO metadataprovider_title_choices
                 (media_title_id, service, provider_id, confirmed_at, episode_order, episode_order_group, episode_order_name,
                  episode_order_chosen_at, not_on_provider_at, not_on_provider_folder, hidden_at, episode_orders_hidden_at, next_episode_hidden_at)
-             SELECT :to, c.service, c.provider_id, c.confirmed_at, c.episode_order, c.episode_order_group, c.episode_order_name,
-                    c.episode_order_chosen_at, c.not_on_provider_at, c.not_on_provider_folder, c.hidden_at, c.episode_orders_hidden_at, c.next_episode_hidden_at
+             SELECT :to, c.service, $chosenId, c.episode_order, c.episode_order_group, c.episode_order_name,
+                    c.episode_order_chosen_at, $notOnProvider, c.hidden_at, c.episode_orders_hidden_at, c.next_episode_hidden_at
                FROM metadataprovider_title_choices c
-              WHERE c.media_title_id = :from
+              WHERE $source
              ON CONFLICT(media_title_id, service) DO UPDATE SET
-                    provider_id = CASE WHEN $noMatch THEN excluded.provider_id ELSE provider_id END,
-                    confirmed_at = CASE WHEN $noMatch THEN excluded.confirmed_at ELSE confirmed_at END,
-                    not_on_provider_at = CASE WHEN $noMatch THEN excluded.not_on_provider_at ELSE not_on_provider_at END,
-                    not_on_provider_folder = CASE WHEN $noMatch THEN excluded.not_on_provider_folder ELSE not_on_provider_folder END,
+                    $takeMatch
                     hidden_at = COALESCE(hidden_at, excluded.hidden_at)
-              WHERE ($noMatch AND (excluded.provider_id IS NOT NULL OR excluded.not_on_provider_at IS NOT NULL))
-                 OR (hidden_at IS NULL AND excluded.hidden_at IS NOT NULL)",
+              WHERE {$takesMatch}(hidden_at IS NULL AND excluded.hidden_at IS NOT NULL)",
             $bindings,
-            'carryProviderMatchDecisions',
+            $withMatch ? 'carryProviderMatchDecisions' : 'carryProviderChoicesButTheMatch',
             LogCategory::forClass(self::class),
         );
         if ($decisions->isFailure()) {

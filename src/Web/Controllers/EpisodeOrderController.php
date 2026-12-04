@@ -172,7 +172,7 @@ final class EpisodeOrderController
         $done = $this->wrong->hide($rowId, null)->log($this->resultHandler, __METHOD__);
 
         return $done->isFailure()
-            ? Response::html('<tr><td colspan="8">' . self::errorLine(ReaderMessage::of($done)) . '</td></tr>', 500)
+            ? Response::html('<tr><td colspan="4">' . self::errorLine(ReaderMessage::of($done)) . '</td></tr>', 500)
             : $this->matchesChanged->answer(Response::html(''));
     }
 
@@ -186,16 +186,29 @@ final class EpisodeOrderController
         $done = $this->wrong->unhide($rowId)->log($this->resultHandler, __METHOD__);
 
         return $done->isFailure()
-            ? Response::html('<tr><td colspan="8">' . self::errorLine(ReaderMessage::of($done)) . '</td></tr>', 500)
+            ? Response::html('<tr><td colspan="4">' . self::errorLine(ReaderMessage::of($done)) . '</td></tr>', 500)
             : $this->matchesChanged->answer(Response::html(''));
     }
 
-    /** POST /ui/title/{id}/wrong-episodes/hide, hiding every wrong file of a series. */
+    /**
+     * POST /ui/title/{id}/wrong-episodes/hide, hiding every wrong file of a series. From the
+     * series' Order tab it hides every kind that is on and answers with the tab. From the table of
+     * Media Server Episodes, `from=review`, it hides the files of the kind the view lists, `group`,
+     * or of every kind that is on when that is '', and answers with nothing, which takes the
+     * series' rows off the table.
+     */
     public function hideTitle(Request $request): Response
     {
         $titleId = $request->getRouteId();
         if ($titleId === null) {
             return Response::html(self::errorLine('Invalid title ID.'), 400);
+        }
+        if ($request->getStringInput('from') === 'review') {
+            $done = $this->wrong->hide(null, $titleId, ShownEpisodeKind::tryFrom($request->getStringInput('group')))->log($this->resultHandler, __METHOD__);
+
+            return $done->isFailure()
+                ? Response::html('<tr><td colspan="4">' . self::errorLine(ReaderMessage::of($done)) . '</td></tr>', 500)
+                : $this->matchesChanged->answer(Response::html(''));
         }
         $done = $this->wrong->hide(null, $titleId)->log($this->resultHandler, __METHOD__);
 
