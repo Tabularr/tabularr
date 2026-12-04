@@ -15,8 +15,11 @@ final readonly class ShowOrder
      */
     public const array LIBRARY_ORDERS = ['aired' => 'tvdbAiring'];
 
-    /** The names a show gives the two orders a library can follow, for a show whose list leaves one out. */
-    private const array LIBRARY_ORDER_NAMES = ['tmdbAiring' => 'The Movie Database (Aired)', 'tvdbAiring' => 'TheTVDB (Aired)'];
+    /**
+     * The names of the two orders a library can follow, for a show whose list leaves one out, in
+     * Tabularr's words, which say TVDB where Plex says TheTVDB.
+     */
+    private const array LIBRARY_ORDER_NAMES = ['tmdbAiring' => 'The Movie Database (Aired)', 'tvdbAiring' => 'TVDB (Aired)'];
 
     /**
      * @param string $tmdb TMDB's order the id names: `aired`, an episode group's id, or '' for

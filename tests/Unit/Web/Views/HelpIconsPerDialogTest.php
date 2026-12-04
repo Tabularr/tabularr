@@ -34,10 +34,13 @@ final class HelpIconsPerDialogTest extends TestCase
 
     /** The views that draw a help icon, each with the states below or why it needs none. */
     private const array DRAWING = [
+        'partials/backup-list-table.php' => 'A table, with one icon beside the Kept badge of the one backup an update keeps.',
         'partials/ctx-dialog-after-options.php' => 'Every footer state below.',
         'partials/ctx-dialog-ask-connections-toggle.php' => 'Every footer state below.',
         'partials/ctx-dialog-release-info.php' => 'The release states below.',
         'partials/ctx-dialog-trash.php' => 'The Delete states below.',
+        'partials/held-libraries-answers.php' => 'One icon beside the two buttons, which says when to press each.',
+        'partials/media-table/column-builder-modal.php' => 'One icon in the head of the column of sort buttons.',
         'partials/trash-table.php' => 'A table, with one icon on a row whose copy is missing.',
     ];
 

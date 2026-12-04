@@ -514,7 +514,7 @@ describe("set-episode-order", () => {
         const root = one(9);
         root.querySelector("[data-set-order-series]").innerHTML = `<div data-set-order-read>
             <button data-action="set-episode-order.library" data-set-order-library="900" aria-pressed="true" class="segmented-control__item">Series</button>
-            <button data-action="set-episode-order.library" data-set-order-library="901" aria-pressed="false" class="segmented-control__item">Series 4K</button>
+            <button data-action="set-episode-order.library" data-set-order-library="901" aria-pressed="false" class="segmented-control__item">TV Shows 4K</button>
             <button data-action="set-episode-order.episodes" data-set-order-filter="" aria-pressed="true" class="segmented-control__item">All <span class="segmented-control__count" data-set-order-counts='{"900":23,"901":2}'>23</span></button>
             <button data-action="set-episode-order.episodes" data-set-order-filter="change" aria-pressed="false" class="segmented-control__item">Changes <span class="segmented-control__count" data-set-order-counts='{"900":1200,"901":0}'>1,200</span></button>
             <div data-set-order-of="900"></div><div data-set-order-of="901" hidden></div></div>`;

@@ -74,7 +74,7 @@ The search field above the list keeps the series of the group you are on whose n
 
 ### The season table
 
-The line under a series' name gives its status, how many seasons and episodes you have, and the order Plex shows it in, such as "Plex: TheTVDB (DVD)". A series that sets no order of its own follows its library's default, and the line names it, such as "Plex: the library's default, TheTVDB (Aired)". Tabularr reads each library's default order when it reads your Plex server's libraries, so until the next scan that reads Plex the line says "the library's default order".
+The line under a series' name gives its status, how many seasons and episodes you have, and the order Plex shows it in, such as "Plex: The Movie Database (Intended Order)". A series that sets no order of its own follows its library's default, and the line names it, such as "Plex: the library's default, The Movie Database (Aired)". Tabularr reads each library's default order when it reads your Plex server's libraries, so until the next scan that reads Plex the line says "the library's default order".
 
 Each row has a table of the episodes in each season, with a column for each season and *Specials* first. Its rows are *On Disk*, which counts your files, each TMDB order Tabularr has counted, and *TVDB Aired*. The order that fits best says *Fits Best* beside its name. A series with more seasons than fit across the page scrolls sideways inside its table, and the names of the rows stay in place.
 

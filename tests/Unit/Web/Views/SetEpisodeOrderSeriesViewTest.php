@@ -50,8 +50,8 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
      */
     public function testEachFilterCountsTheEpisodesOfTheLibraryShown(): void
     {
-        $series = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'Series TV-SHOW', '', [new ShowOrder('tvdbDvd', 'TheTVDB (DVD)')], 'tmdbAiring', null, 3);
-        $fourK = new ServerShow('901', 'plex://show/5d9c', 'Firefly', 2002, '2', 'Series 4K', '', [new ShowOrder('tvdbDvd', 'TheTVDB (DVD)')], 'tmdbAiring', null, 1);
+        $series = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'TV Shows', '', [new ShowOrder('tvdbDvd', 'TheTVDB (DVD)')], 'tmdbAiring', null, 3);
+        $fourK = new ServerShow('901', 'plex://show/5d9c', 'Firefly', 2002, '2', 'TV Shows 4K', '', [new ShowOrder('tvdbDvd', 'TheTVDB (DVD)')], 'tmdbAiring', null, 1);
         $plan = new EpisodeOrderPlan(7, [$series, $fourK], 'tvdbDvd', [
             '900' => [self::episode('1', 'Serenity', 'Serenity'), self::episode('2', 'The Train Job', 'Bushwhacked'), self::episode('3', 'Bushwhacked', 'The Train Job')],
             '901' => [self::episode('11', 'Serenity', 'Serenity')],

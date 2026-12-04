@@ -29,9 +29,9 @@ final class ShowOrderTest extends TestCase
         self::assertSame('The Movie Database (Aired)', ShowOrder::libraryOrderName('tmdbAiring', $list));
     }
 
-    public function testAnOrderTheShowLeavesOutHasTheNameAShowGivesIt(): void
+    public function testAnOrderTheShowLeavesOutHasTabularrsName(): void
     {
-        self::assertSame('TheTVDB (Aired)', ShowOrder::libraryOrderName('aired', '[{"id":"aired","name":"Aired","tmdb":""}]'));
+        self::assertSame('TVDB (Aired)', ShowOrder::libraryOrderName('aired', '[{"id":"aired","name":"Aired","tmdb":""}]'));
         self::assertSame('The Movie Database (Aired)', ShowOrder::libraryOrderName('tmdbAiring', null));
         self::assertSame('', ShowOrder::libraryOrderName('', null));
         self::assertSame('', ShowOrder::libraryOrderName('somethingNew', null));

@@ -174,7 +174,7 @@ the rule that no session outlives the dialog.
   Plex server's libraries reads it again, one request for each library of shows, and a reading that
   cannot keeps the stored one. The Episode Matching area of Metadata Matches names it as the Set
   Episode Order in Plex dialog does, with `ShowOrder::libraryOrderName()`, which takes the name from
-  the show's own list, so `aired` reads as "TheTVDB (Aired)". It is NULL until a reading fills it,
+  the show's own list, else Tabularr's name, so `tmdbAiring` reads as "The Movie Database (Aired)". It is NULL until a reading fills it,
   and the card then says only that the show follows its library's default.
 - `mediaserver_titles.remote_episode_orders_json` holds every order the server offers for the show,
   each with its ID, its name, and the TMDB order it stands for, in the shape `ShowOrder::listJson()`

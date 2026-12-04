@@ -685,7 +685,7 @@ class EpisodeOrderReview
 
     /**
      * The order a series that sets none follows on its media server, its library's, named as the
-     * Set Episode Order in Plex dialog names it, such as "the library's default, TheTVDB (Aired)",
+     * Set Episode Order in Plex dialog names it, such as "the library's default, The Movie Database (Aired)",
      * or without a name where the library's order is not known yet.
      *
      * @param array<string, mixed> $row

@@ -18,7 +18,7 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — The Episode Matching area of Metadata Matches names the order a series follows through its
   Plex library.** A series that sets no order of its own in Plex follows its library's default, and
-  its card now says which one, such as *Plex: the library's default, TheTVDB (Aired)*, as *Set
+  its card now says which one, such as *Plex: the library's default, The Movie Database (Aired)*, as *Set
   Episode Order in Plex* does. Tabularr reads each Plex library's default order when it reads the
   server's libraries, so the name appears after the next scan that reads Plex.
 

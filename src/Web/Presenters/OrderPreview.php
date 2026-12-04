@@ -160,7 +160,7 @@ final readonly class OrderPreview
     }
 
     /**
-     * The one line the list of several series gives a series under Episodes: how many files of every
+     * The one line the list of several series gives a series in its Episodes column: how many files of every
      * library are not right afterward and of how many, else how many are not known, else that every
      * file is right. The badge holds the count and `of` the total beside it, empty when it says all.
      *
