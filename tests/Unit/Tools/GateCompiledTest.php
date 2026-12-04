@@ -78,11 +78,21 @@ final class GateCompiledTest extends TestCase
         self::assertFileDoesNotExist($this->folder . '/abc/tools/file.php.bin');
     }
 
-    public function testATreeWithoutTheFolderHasNothingToEmpty(): void
+    public function testATreeWithoutTheFolderHasNothingToEmptyAndGetsNoFolder(): void
     {
         self::assertNull(\GateTests::boundCompiled($this->tree, 1_800_000_000, 4096));
+        self::assertDirectoryDoesNotExist($this->tree . '/var', 'a landing\'s tree may not be checked out yet, and the gate refuses a folder in its place');
+    }
+
+    public function testTheFolderTheFirstTestProcessMakesStartsItsWeek(): void
+    {
+        $now = 1_800_000_000;
+
+        self::assertSame($this->folder, \GateTests::makeCompiledFolder($this->tree, $now));
+
         self::assertDirectoryExists($this->folder);
-        self::assertNull(\GateTests::boundCompiled($this->tree, 1_800_000_000 + self::DAY, 4096), 'a new folder starts its week');
+        self::assertNull(\GateTests::boundCompiled($this->tree, $now + 6 * self::DAY, 4096));
+        self::assertNotNull(\GateTests::boundCompiled($this->tree, $now + 8 * self::DAY, 4096));
     }
 
     public function testTheLimitsAreAWeekAndThreeHundredMegabytes(): void

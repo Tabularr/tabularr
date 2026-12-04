@@ -794,8 +794,7 @@ final class GateTests
      */
     private function compiled(): array
     {
-        $folder = self::compiledFolder($this->tree);
-        @mkdir($folder, 0777, true);
+        $folder = self::makeCompiledFolder($this->tree);
 
         return is_dir($folder) && extension_loaded('Zend OPcache') ? [
             '-d', 'opcache.enable_cli=1', '-d', 'opcache.file_cache=' . $folder, '-d', 'opcache.file_cache_only=1',
@@ -824,9 +823,8 @@ final class GateTests
         $folder = self::compiledFolder($tree);
         $stamp = $folder . '/' . self::COMPILED_STAMP;
         if (!is_dir($folder)) {
-            @mkdir($folder, 0777, true);
-            @file_put_contents($stamp, (string) $now);
-
+            // Made only by the first test process that needs it, because a landing's tree may not
+            // be checked out yet, and the gate refuses a folder in the place of its worktree.
             return null;
         }
         $emptied = is_file($stamp) ? trim((string) @file_get_contents($stamp)) : '';
@@ -848,6 +846,17 @@ final class GateTests
         @file_put_contents($stamp, (string) $now);
 
         return 'emptied the compiled PHP in ' . $folder . ', ' . self::megabytes($bytes) . ', because ' . $why . '.';
+    }
+
+    /** Makes the tree's folder of compiled PHP when it is missing, with the stamp that starts its week, and returns it. */
+    public static function makeCompiledFolder(string $tree, ?int $now = null): string
+    {
+        $folder = self::compiledFolder($tree);
+        if (!is_dir($folder) && @mkdir($folder, 0777, true)) {
+            @file_put_contents($folder . '/' . self::COMPILED_STAMP, (string) ($now ?? time()));
+        }
+
+        return $folder;
     }
 
     /** The bytes of the files under a folder, which a file that goes while it is read leaves out. */
