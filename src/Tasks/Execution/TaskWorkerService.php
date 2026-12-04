@@ -569,7 +569,8 @@ class TaskWorkerService
         // wrote the tables they read counts them again before it finishes, so this run does it
         // now, before its row ends and the open pages refresh their top bar. It comes before
         // every ending, so a run that failed or was stopped after it wrote leaves no stale count.
-        $this->sharedCounts->refreshStale();
+        // It also counts the default Folder view again, see DefaultFolderViewCount.
+        $this->sharedCounts->refreshAfterRun();
         // A system task that failed after its limit passed was stopped by it, typically a
         // killed command, so the job names the limit. One that succeeded keeps its outcome.
         if ($definition->isSystemTask() && $executeResult->isFailure()) {

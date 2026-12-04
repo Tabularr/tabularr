@@ -10,6 +10,7 @@ use App\Config\Deployment\CaddyfileSettings;
 use App\Config\Deployment\FfiSupply;
 use App\Config\Deployment\MercureHubIdentity;
 use App\Core\Diagnostics\FrankenPhpRuntime;
+use App\Web\Runtime\RequestTimingPolicy;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -203,6 +204,20 @@ final class CaddyfileRendererTest extends TestCase
         $globalBlock = substr($rendered, 0, (int) strpos($rendered, "\n}\n"));
         self::assertMatchesRegularExpression('/^\t\tphp_ini expose_php 0$/m', $globalBlock);
         self::assertSame(1, substr_count($rendered, 'php_ini expose_php'), 'expose_php must be set once.');
+    }
+
+    /**
+     * The site stamps the time each request arrives in the header the slow request line reads, so
+     * the line says how long a request waited for a busy worker, which FrankenPHP's worker mode
+     * hides from `REQUEST_TIME_FLOAT`. Setting the header replaces whatever the sender put there.
+     */
+    public function testTheSiteStampsTheTimeEachRequestArrived(): void
+    {
+        $rendered = $this->render($this->settings());
+
+        $site = substr($rendered, (int) strpos($rendered, "\n}\n"));
+        self::assertMatchesRegularExpression('/^\trequest_header ' . RequestTimingPolicy::ARRIVED_HEADER . ' \{time\.now\.unix_ms\}$/m', $site);
+        self::assertLessThan(strpos($site, 'php_server {'), strpos($site, 'request_header ' . RequestTimingPolicy::ARRIVED_HEADER));
     }
 
     /** The admin endpoint listens on a socket only its folder's owners reach, and on no TCP port. */

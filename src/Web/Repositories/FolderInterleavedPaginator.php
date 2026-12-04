@@ -232,6 +232,20 @@ class FolderInterleavedPaginator
     }
 
     /**
+     * The files and folders of a view with no folder sort, read from the count kept of it when
+     * that is current, and otherwise counted and kept for every worker, as a page that counts the
+     * view keeps it. {@see DefaultFolderViewCount} runs it as a task run ends.
+     *
+     * @return Result<array{files: int, folders: int, ms: float, counted: bool}>
+     */
+    public function countView(MediaQueryState $state): Result
+    {
+        $this->resolvePathScopeShape($state);
+
+        return $this->groupTotals($state, []);
+    }
+
+    /**
      * The totals a page that listed its window before the view was counted reports, from the
      * groups its window reached. A first page whose folders ended before its window ended read
      * every folder of the view, so its totals are the view's and it counts as counted. Any other

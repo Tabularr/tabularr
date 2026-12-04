@@ -83,6 +83,9 @@ final class LibraryScanCliRunnerTest extends TestCase
     /** @var list<array{int, string, ?int, list<string>}> Each finished scan's job, task name, start title id and target paths. */
     private array $announced = [];
 
+    /** @var array<string, int> Each count the run counted again, with how many jobs had ended then. */
+    private array $recounted = [];
+
     protected function setUp(): void
     {
         $this->originalTaskJobId = getenv('TASK_JOB_ID');
@@ -203,6 +206,26 @@ final class LibraryScanCliRunnerTest extends TestCase
             $this->assertOpenedJob();
             $this->assertFailedJob('The scan crashed.');
         }
+    }
+
+    /**
+     * A scan run here counts again the counts its writes left stale, the stored ones and the
+     * default Folder view's, before its job ends, as the task worker does when a run ends, also
+     * when the scan failed after it wrote.
+     */
+    #[DataProvider('scanOutcomes')]
+    public function testTheScanCountsTheSharedCountsAgainBeforeItsJobEnds(bool $fails): void
+    {
+        $this->runner($fails ? Result::runtimeFailure('The scan path is missing.') : Result::successWithObject(new ScanStats()))->run(null);
+
+        self::assertSame(['shared' => 0, 'folder' => 0], $this->recounted);
+        self::assertCount(1, $this->finished);
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function scanOutcomes(): array
+    {
+        return ['a scan that succeeded' => [false], 'a scan that failed' => [true]];
     }
 
     /**
@@ -406,6 +429,25 @@ final class LibraryScanCliRunnerTest extends TestCase
             $notifier,
             $sync,
             new \App\Tasks\Execution\WorkerMemoryLimit($logger, $this->machineWith16Gigabytes()),
+            new \App\Core\Database\Changes\SharedCountRefresher(new \Tests\Support\Database\KeptSharedCounts(), [new class (function (): void {
+                $this->recounted['shared'] = count($this->finished);
+            }) implements \App\Core\Database\Changes\SharedCountSource {
+                public function __construct(private readonly \Closure $counted) {}
+
+                public function refreshSharedCounts(): void
+                {
+                    ($this->counted)();
+                }
+            }], [new class (function (): void {
+                $this->recounted['folder'] = count($this->finished);
+            }) implements \App\Core\Database\Changes\RunEndCount {
+                public function __construct(private readonly \Closure $counted) {}
+
+                public function countAfterRun(): void
+                {
+                    ($this->counted)();
+                }
+            }]),
         );
     }
 

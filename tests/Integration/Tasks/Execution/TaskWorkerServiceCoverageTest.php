@@ -188,6 +188,15 @@ final class TaskWorkerServiceCoverageTest extends TestCase
                 {
                     ($this->counted)();
                 }
+            }], [new class (function (): void {
+                $this->messages[] = 'default folder view counted again';
+            }) implements \App\Core\Database\Changes\RunEndCount {
+                public function __construct(private readonly \Closure $counted) {}
+
+                public function countAfterRun(): void
+                {
+                    ($this->counted)();
+                }
             }]),
         );
     }
@@ -294,9 +303,10 @@ final class TaskWorkerServiceCoverageTest extends TestCase
     }
 
     /**
-     * The worker counts the stored counts every page shows again as its task ends, before the
-     * run's row ends and the open pages refresh their top bar, also for a run that failed or was
-     * stopped after its task wrote, and never for one that did not reach its task.
+     * The worker counts the stored counts every page shows again as its task ends, and the default
+     * Folder view's count after them, before the run's row ends and the open pages refresh their
+     * top bar, also for a run that failed or was stopped after its task wrote, and never for one
+     * that did not reach its task.
      */
     #[DataProvider('endings')]
     public function testTheWorkerCountsTheSharedCountsAgainAsItsTaskEnds(string $scenario, int $times): void
@@ -304,6 +314,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
         $this->buildWorker($scenario);
         $this->worker->runJob(1)->log(new ResultHandler($this->logger), __METHOD__);
         self::assertSame($times, count(array_keys($this->messages, 'shared counts counted again', true)), implode(' | ', $this->messages));
+        self::assertSame($times, count(array_keys($this->messages, 'default folder view counted again', true)), implode(' | ', $this->messages));
         if ($times === 1) {
             $counted = array_search('shared counts counted again', $this->messages, true);
             self::assertTrue(array_search('validate', $this->messages, true) < $counted && $counted < count($this->messages) - 1, implode(' | ', $this->messages));
