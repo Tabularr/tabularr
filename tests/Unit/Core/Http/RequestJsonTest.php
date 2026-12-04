@@ -116,6 +116,8 @@ final class RequestJsonTest extends TestCase
 
         $taken = InputNulByteRefusals::take();
         self::assertCount(6, $taken);
+        self::assertSame(['a' => "x\0"], RequestJson::decodeValue('{"a":"x\u0000"}', $keptError, keepNulBytes: true), 'A caller that refuses the byte itself gets the text as it came.');
+        self::assertSame([], InputNulByteRefusals::take());
         self::assertStringStartsWith('A value in JSON a request carried at `names[1]`, b\0.mkv, holds a NUL byte', $taken[0]->getMessage());
     }
 }

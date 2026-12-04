@@ -28,12 +28,25 @@ use App\Core\Utils\NulByteSweep;
  */
 final class RequestJson
 {
-    /** Decodes any JSON root as {@see Json::decodeValue()} does, or returns null with the reason in `$error`. */
-    public static function decodeValue(string $value, ?string &$error, bool $associative = true, int $depth = 512): mixed
+    /**
+     * Decodes any JSON root as {@see Json::decodeValue()} does, or returns null with the reason in
+     * `$error`.
+     *
+     * `$keepNulBytes` keeps a text with a NUL byte, for a caller that refuses such a text itself
+     * with a reason of its own, as the rename edit list refuses an edit whose insert holds one
+     * with the sentence the page's script gives too. Leaving the text out would change what such
+     * a value means, because a field left out takes its default. `InputNulByteIntakeTest` lists
+     * every caller that keeps it.
+     */
+    public static function decodeValue(string $value, ?string &$error, bool $associative = true, int $depth = 512, bool $keepNulBytes = false): mixed
     {
         $error = self::refusal($value);
+        if ($error !== null) {
+            return null;
+        }
+        $decoded = Json::decodeValue($value, $error, $associative, $depth);
 
-        return $error === null ? self::swept($value, Json::decodeValue($value, $error, $associative, $depth)) : null;
+        return $keepNulBytes ? $decoded : self::swept($value, $decoded);
     }
 
     /** Decodes what {@see Json::encodeStored()} wrote, as {@see Json::decodeStored()} does, or returns null with the reason in `$error`. */

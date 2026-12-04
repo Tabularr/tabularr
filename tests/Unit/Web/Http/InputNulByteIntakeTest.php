@@ -56,6 +56,32 @@ final class InputNulByteIntakeTest extends TestCase
         'src/Backup/SettingsBundle/SettingsBundleService.php' => 'RequestJson::decodeValue($opened->getValue()',
     ];
 
+    /**
+     * The files that keep a text with a NUL byte in request JSON, because they refuse it
+     * themselves, each with that refusal.
+     *
+     * @var array<string, string>
+     */
+    private const array KEEPERS = [
+        'src/Library/Rename/RenameEditList.php' => 'RenameEdit refuses an insert with the byte, with the sentence rename-edits.js gives too.',
+    ];
+
+    public function testOnlyTheListedFilesKeepANulByteInRequestJson(): void
+    {
+        $root = dirname(__DIR__, 4);
+        $found = [];
+        $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/src', RecursiveDirectoryIterator::SKIP_DOTS));
+        /** @var SplFileInfo $file */
+        foreach ($iterator as $file) {
+            $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
+            if ($file->getExtension() === 'php' && !isset(self::KEEPERS[$relative]) && str_contains((string) file_get_contents($file->getPathname()), 'keepNulBytes: true')) {
+                $found[] = $relative;
+            }
+        }
+
+        self::assertSame([], $found, 'These keep a text with a NUL byte in request JSON. Leave it out, or refuse it with a reason of your own and list the file here.');
+    }
+
     public function testOnlyTheListedFilesReadPhpsRequestInput(): void
     {
         $root = dirname(__DIR__, 4);
