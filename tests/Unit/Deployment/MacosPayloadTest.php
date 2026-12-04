@@ -202,7 +202,7 @@ final class MacosPayloadTest extends TestCase
         self::assertSame($releases[$major] ?? null, $formula[1][0] ?? null);
         self::assertStringNotContainsString('depends_on :macos', $this->formula());
 
-        self::assertStringContainsString('MACOSX_DEPLOYMENT_TARGET="$MINIMUM_MACOS" cargo build', $build);
+        self::assertStringContainsString('MACOSX_DEPLOYMENT_TARGET="$MINIMUM_MACOS" cargo rustc --release --locked -- -D warnings', $build);
         self::assertMatchesRegularExpression('#<key>LSMinimumSystemVersion</key>\s*<string>\$MINIMUM_MACOS</string>#', $build);
         self::assertStringContainsString('version_above "$needs" "$MINIMUM_MACOS"', $build);
     }

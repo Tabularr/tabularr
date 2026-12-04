@@ -1725,8 +1725,10 @@ DATABASE_RESTORE.md "Going back to an older version" has what the older build th
 
 `deploy/macos/build-app.sh --payload <tarball>` builds `Tabularr.app` and
 `Tabularr-<version>.dmg` on a Mac, from the macOS server tarball and the window. It builds the
-window with cargo unless `--window` names one. The window links against the macOS SDK, whose
-license ties it to Apple hardware, so the whole step runs on a Mac.
+window with cargo unless `--window` names one, with the Rust version `desktop/rust-toolchain.toml`
+pins, and stops on a warning in Tabularr's own crate, as DESKTOP.md "The Rust toolchain" says.
+The window links against the macOS SDK, whose license ties it to Apple hardware, so the whole
+step runs on a Mac.
 
 - The bundle is `Contents/MacOS/Tabularr`, the window, `Contents/Resources/server`, the
   tarball's `tabularr/` folder, and `Contents/Resources/Tabularr.icns`, the tarball's server
