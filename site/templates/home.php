@@ -132,10 +132,10 @@ $releases = $view->releases;
                     <li>Not Found lists the titles no source knows yet</li>
                 </ul>
             </div>
-            <?= $shots->frameHtml('review-matches', 'Metadata Matches with a title whose candidates are close') ?>
+            <?= $shots->frameHtml('review-matches', 'Metadata Matches with Tom and Jerry under To Decide, its three close candidates, and what the first candidate's score is made of') ?>
         </div>
         <div class="row-pair">
-            <div class="feat"><?= $shots->frameHtml('episode-orders', 'The Episode Orders page, with the series whose sources number their episodes differently') ?><h3>Episode orders side by side</h3><p>Episode Orders lists each series whose sources number its episodes differently, and how many of its episodes have another number.</p></div>
+            <div class="feat"><?= $shots->frameHtml('episode-orders', 'The Episode Orders card of Slam Dunk, an anime whose sources number its episodes differently, with how many of its episodes each TMDB order holds') ?><h3>Episode orders side by side</h3><p>Episode Orders lists each series whose sources number its episodes differently, and how many of its episodes have another number.</p></div>
             <div class="feat"><?= $shots->frameHtml('compare-episodes', 'Compare Episodes, with each episode of a series in two orders') ?><h3>Compare two orders</h3><p>Compare Episodes puts each episode in both orders on one row, so you see which ones move before you convert. <a href="/guides/connections/plex-after-thetvdb">Plex after TVDB</a></p></div>
         </div>
         <div class="row-split flip wide-copy">
