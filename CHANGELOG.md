@@ -6,14 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Changed
+### Fixed
 
 - **Performance — Folder View opens a filter faster on a large library.** A filter on a file
-  extension that few files have, such as srt, counts its folders in a few milliseconds rather than
-  reading every file of the library. A filter whose rule says Library is reads only the folders of
-  those libraries, 6 to 12 times faster. A filter that matches most of a library, such as Series,
-  counts its folders about twice as fast the first time. The two pages a view opens with are often
-  answered at the same moment, and one of them now waits for the other's count rather than
+  extension that few files have, such as srt, opens in a few milliseconds rather than more than a
+  second, because it reads only the files with that extension. A filter with a rule such as Library
+  is TV Shows reads only the folders of that library, and with a million files in all it opens in
+  about a tenth of a second rather than 1.7 seconds. A filter that matches most of a library, such as Series,
+  opens more than twice as fast the first time. The two pages a view opens with are often asked for
+  at the same moment, and one of them now waits up to 5 seconds for the other's count rather than
   counting the same files again.
 
 ## [0.1.0-beta] - 2026-12-03
