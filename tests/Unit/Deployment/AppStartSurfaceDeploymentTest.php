@@ -831,7 +831,8 @@ final class AppStartSurfaceDeploymentTest extends TestCase
         self::assertStringContainsString('drop_in::register_again(&window)', $finished, 'Each page load registers the drop targets again.');
         self::assertStringContainsString('let fallback: IDropTarget = DropTarget::fallback(parent, owner.clone()).into();', $dropIn);
         self::assertStringContainsString('super::registration_note("after the page loaded", &windows)', $dropIn);
-        self::assertStringContainsString('crate::note_drag_in(&self.window, &super::drag_note(paths.len(), self.fallback));', $dropIn);
+        self::assertStringContainsString('if let Some(line) = super::drag_note(paths.len(), entry) {', $dropIn);
+        self::assertStringContainsString('super::fallback_entry((!under.0.is_null()).then_some(under.0 as isize), self.hwnd.0 as isize)', $dropIn);
         self::assertStringContainsString('fn note_drag_in(', $main);
     }
 

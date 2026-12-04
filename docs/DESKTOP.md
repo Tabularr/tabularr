@@ -978,13 +978,17 @@ in-page HTML5 drags that the column builder, track ordering, and other builders 
 on the WebView2 controller, and `RegisterDragDrop` on the webview's child windows, which is
 where OLE hit-tests.
 
-The page's windows lose those targets: on a Windows 11 guest on 2026-12-03 every drag from
-Explorer met none, while a drag that started inside the page met them. The top-level window
-therefore holds a fallback target, which OLE reaches when no window of the page holds one. It
-takes the drag as the others do and registers the targets on the children again, as each page
-load does. Each drag that enters writes a `[shell] drag-in:` line to the server log, which says
-whether it reached the fallback, and a registration that leaves the browser window without a
-target writes one too.
+WebView2 makes its windows again while a page loads, so each page load registers the targets
+again. The top-level window also holds a fallback target, which OLE reaches when the window under
+the pointer holds none. Windows 11 gives a window an invisible resize border outside its frame,
+which the page does not cover, so a drag from Explorer that crosses the window's side in small
+steps meets the fallback there first and the page's target a moment later. The fallback takes the
+drag as the others do. Over the window's own edge it says nothing, and over a window of the page
+that holds no target it registers the targets on the children again. A focus change keeps them:
+on a Windows 11 guest every drag after the window lost the focus to Explorer, was minimized, was
+reloaded, or waited met the page's target. Each drag that enters a target of the page writes a
+`[shell] drag-in:` line to the server log, a drag that met a window of the page without one says
+so, and a registration that leaves the browser window without a target writes one too.
 
 | Event | Payload |
 |---|---|
