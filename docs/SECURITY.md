@@ -3369,8 +3369,10 @@ looks clean. The script lists the advisories a reading found out of reach, each
 with its reason. Tauri publishes some advisories only in its own GitHub repositories, where
 cargo-audit never reads them, so `DesktopCrateAudit::FIXES_OUTSIDE_RUSTSEC` names each one with the
 first release of its crate that holds the fix, and a crate the lockfile resolves to an older
-release fails the audit as well. An advisory of Tauri, wry, tao, or a plugin the lockfile names
-joins that list when it is published.
+release fails the audit as well. A listed crate the lockfile does not name fails it too, because a
+lockfile read wrong in part would otherwise pass that fix, so an entry leaves the list when its
+crate leaves the window. An advisory of Tauri, wry, tao, or a plugin the lockfile names joins that
+list when it is published.
 
 It is not part of `tools/gate.php`. The PHP and JS audits fetch an advisory database, so on a machine
 with no network they report nothing found, which looks the same as a clean result, and a gate

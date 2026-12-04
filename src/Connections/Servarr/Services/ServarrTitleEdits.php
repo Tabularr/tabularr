@@ -427,6 +427,9 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
             return null;
         }
         $local = (new PathMapper($context->getPathMappings()))->toLocal($remotePath);
+        if ($local === null) {
+            return null;
+        }
 
         return PathNormalizer::normalize($local) === PathNormalizer::normalize($remotePath) ? null : $local;
     }

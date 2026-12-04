@@ -97,7 +97,12 @@ final class MediaServerSatelliteWriter
     {
         $targets = [];
         foreach ($files as $file) {
-            $candidates = $file['path'] === '' ? [] : $run->pathMapper->toLocalCandidates($file['path']);
+            $mapped = $file['path'] === '' ? null : $run->pathMapper->localCandidatesOf($file['path'])->log($this->resultHandler, __METHOD__);
+            if ($mapped !== null && $mapped->isFailure()) {
+                $run->stats->incrementUnmatchedFiles();
+                continue;
+            }
+            $candidates = $mapped?->getValue() ?? [];
             $served = array_values(array_filter($candidates, $run->servedPaths->holds(...)));
             if ($candidates !== [] && $served === []) {
                 $run->stats->incrementFilesOutsidePaths();

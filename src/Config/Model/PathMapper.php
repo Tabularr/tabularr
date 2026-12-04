@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Config\Model;
 
 use App\Config\LibraryPathSpelling;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 
 /**
@@ -79,24 +81,54 @@ final class PathMapper
      *
      * The first of {@see toLocalCandidates()}, for a caller that must name exactly one path,
      * such as a display string or a path to hand to the filesystem. A caller deciding
-     * whether a remote path corresponds to something it holds wants the full list.
+     * whether a remote path corresponds to something it holds wants the full list. Null for a
+     * path the mapper refuses, as {@see localCandidatesOf()} says.
      */
-    public function toLocal(string $remotePath): string
+    public function toLocal(string $remotePath): ?string
     {
-        return $this->toLocalCandidates($remotePath)[0];
+        return $this->toLocalCandidates($remotePath)[0] ?? null;
+    }
+
+    /**
+     * Every local path this remote path could name, or an empty list for a path the mapper
+     * refuses. {@see localCandidatesOf()} gives the same list with the reason for a refusal,
+     * for a caller that logs it.
+     *
+     * @return list<string>
+     */
+    public function toLocalCandidates(string $remotePath): array
+    {
+        $candidates = $this->localCandidatesOf($remotePath);
+
+        return $candidates->isSuccess() ? $candidates->getValue() : [];
     }
 
     /**
      * Every local path this remote path could name, one per matching rule, ordered
      * longest-remote-prefix-first and then by the order the rules were configured.
      *
-     * Never empty. With no matching rule the only candidate is the input itself, which keeps
-     * the identity case, where the app and the server see the same paths, a one-element list
-     * rather than a special case every caller writes out.
+     * Never empty on success. With no matching rule the only candidate is the input itself,
+     * which keeps the identity case, where the app and the server see the same paths, a
+     * one-element list rather than a special case every caller writes out.
      *
-     * @return non-empty-list<string>
+     * A remote path is text the service chose, and one that holds a NUL byte names no file and
+     * would make PHP 8.6 throw at the first stat call, so it is refused as a failed Result at
+     * Warning, rules or none, and no local path is made from it.
+     *
+     * @return Result<non-empty-list<string>>
      */
-    public function toLocalCandidates(string $remotePath): array
+    public function localCandidatesOf(string $remotePath): Result
+    {
+        $checked = PathNormalizer::refuseNulByte($remotePath, 'The path a connection sent');
+        if ($checked->isFailure()) {
+            return $checked;
+        }
+
+        return Result::successWithArray($this->mappedCandidates($remotePath), '', LogLevel::Debug);
+    }
+
+    /** @return non-empty-list<string> */
+    private function mappedCandidates(string $remotePath): array
     {
         $normalized = PathNormalizer::toUnix($remotePath);
         $candidates = [];

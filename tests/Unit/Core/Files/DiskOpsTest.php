@@ -44,4 +44,13 @@ final class DiskOpsTest extends TestCase
     {
         self::assertContains(DiskOps::COUNT, DiskOps::ALL);
     }
+
+    /** Every question about a path with a NUL byte has the answer a path that is not there gets, and none throws on PHP 8.6. */
+    public function testEveryQuestionAboutAPathWithANulByteAnswersFalse(): void
+    {
+        $path = $this->createTemporaryDirectory('disk-ops') . "/a\0b";
+        foreach (DiskOps::ALL as $op) {
+            self::assertFalse(DiskOps::answer($op, $path, 1000), $op);
+        }
+    }
 }

@@ -1,6 +1,7 @@
 {
     "zip_sha256": "d261158f3d528ac443aeb0851aa65871c1408c154b0725122157c7ea138659be",
     "php": "8.6.0",
+    "vc_toolset": "14.52",
     "files": {
         "README.md": "061d1991043b5b477504261487c85cc55d1a79fa9f32e10748f28e7d9fe22954",
         "brotlicommon.dll": "fdc613743f5a1bf82a01dce3524ef4960b6d56fba59fdb64e487bcbb0784f050",

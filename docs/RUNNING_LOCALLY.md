@@ -144,6 +144,14 @@ real services. To test on seeded rows, run `tests/Visual/prepare-fixture.php` wi
 `VISUAL_FIXTURE_DIR` set to a scratch folder and `VISUAL_PORT` to the preview's port. Then pass the
 folder with `--data-root=<folder>` and set `TABULARR_DB_PATH` to its `tabularr.db`.
 
+A data root a tool makes for itself names port 1, which no Tabularr serves on. Tabularr publishes
+its events to the Mercure hub at the port its `config.json` names, and a `config.json` that names
+none takes the default, 7676, which is the port of the Tabularr installed on the same computer, so
+a script that boots Tabularr on a copied root would send its task events to that install's hub.
+`App\Config\ScratchDataRoot::config()` sets the port, and a benchmark snapshot of
+`tools/table-bench.php` and the root a test boots Tabularr on are written through it. A script of
+your own that copies a `config.json` onto a scratch root runs it through that method too.
+
 The runner's schedules run on a private root too, and so do the media tools' version checks. A
 preview on `php -S` publishes nothing even with `--with-jobs`, so use `tabularr-worker` with
 `--data-root` to test live updates.

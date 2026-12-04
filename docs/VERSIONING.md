@@ -396,7 +396,9 @@ Publishing goes in this order, so no link is live before its file:
 5. The Homebrew formula.
 6. `site/` copied over the repository's and landed. Then
    `php tools/prepare-release.php verify` checks every signature, downloads every file the website
-   or `SHA256SUMS` names, and compares it.
+   or `SHA256SUMS` names, and compares it. Its first line says which file of certificate authorities
+   its requests trust: the one `--ca=FILE` names, else the one PHP's `curl.cainfo` names, else a bundle
+   it finds on the computer, such as Git for Windows' own, so a PHP that names none needs no option.
 7. The preset website and the feedback website, each to its own account, with
    `php tools/upload-website.php presets` and `php tools/upload-website.php feedback`, so both answer
    before the website links to them. [site/README.md](../site/README.md#uploading-the-websites) has the

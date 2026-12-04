@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Utils;
 
+use App\Core\Models\LogLevel;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
@@ -530,20 +531,7 @@ final class PathNormalizerTest extends TestCase
 
     private function makeTempDir(): string
     {
-        $dir = $this->createTemporaryDirectory('tabularr-resolve-real');
-        $this->tempDirs[] = $dir;
-
-        return $dir;
-    }
-
-    /** @var list<string> */
-    private array $tempDirs = [];
-
-    protected function tearDown(): void
-    {
-        $this->tempDirs = [];
-
-        parent::tearDown();
+        return $this->createTemporaryDirectory('tabularr-resolve-real');
     }
     //  overlap boundary found unheld by mutation testing
 
@@ -677,5 +665,39 @@ final class PathNormalizerTest extends TestCase
             self::assertNotSame(PathNormalizer::onDiskKey("/m/Film \xE8", $platform), PathNormalizer::onDiskKey("/m/Film \xE9", $platform), $platform->name);
         }
         self::assertNotSame(PathNormalizer::remoteMatchKey("/m/Film \xE8"), PathNormalizer::remoteMatchKey("/m/Film \xE9"));
+    }
+
+    /** A NUL byte names no file on any system, and PHP 8.6 throws when a stat call is handed one. */
+    public function testANulByteIsFoundAnywhereInAPath(): void
+    {
+        self::assertTrue(PathNormalizer::holdsNulByte("/media/a\0b.mkv"));
+        self::assertTrue(PathNormalizer::holdsNulByte("\0"));
+        self::assertFalse(PathNormalizer::holdsNulByte('/media/a b.mkv'));
+        self::assertFalse(PathNormalizer::holdsNulByte(''));
+    }
+
+    public function testAPathWithANulByteIsRefusedAsAFailedResultThatSaysWhereItCameFrom(): void
+    {
+        $refused = PathNormalizer::refuseNulByte("/media/a\0b.mkv", 'The path Sonarr sent');
+
+        self::assertTrue($refused->isFailure());
+        self::assertSame(LogLevel::Warning, $refused->getLogLevel());
+        self::assertStringStartsWith('The path Sonarr sent, /media/a\0b.mkv, holds a NUL byte', $refused->getMessage());
+        self::assertStringNotContainsString("\0", $refused->getMessage());
+
+        $kept = PathNormalizer::refuseNulByte('/media/a.mkv', 'The path Sonarr sent');
+        self::assertTrue($kept->isSuccess());
+        self::assertSame('/media/a.mkv', $kept->getValue());
+    }
+
+    /** realpath() throws for a NUL byte on PHP 8.5 too, so the helpers that call it answer "not on disk" instead. */
+    public function testTheHelpersThatAskTheDiskAnswerNotFoundForANulByte(): void
+    {
+        $path = $this->createTemporaryDirectory('nul-byte') . "/a\0b";
+
+        self::assertFalse(PathNormalizer::realpathAnyLength($path));
+        self::assertFalse(PathNormalizer::resolveReal($path));
+        self::assertFalse(PathNormalizer::landingPath($path, HostPlatform::Linux));
+        self::assertFalse(PathNormalizer::landingPath($path, HostPlatform::Windows));
     }
 }

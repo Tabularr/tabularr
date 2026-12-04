@@ -158,6 +158,12 @@ final readonly class UploadConfig
         public string $ca,
     ) {}
 
+    /** The same settings, with requests that trust the file of certificate authorities `$ca`, or curl's own store when it is ''. */
+    public function withCa(string $ca): self
+    {
+        return new self($this->site, $this->host, $this->port, $this->user, $this->folder, $this->uploads, $this->webRoot, $this->mode, $this->url, $this->keep, $this->ssh, $this->sshOptions, $this->connect, $ca);
+    }
+
     /** The file it is read from when `--config` names none. */
     public static function defaultFile(): string
     {

@@ -38,8 +38,8 @@ final readonly class WatchFileParts
     public static function localPaths(WatchItem $item, PathMapper $mapper): array
     {
         return array_values(array_unique(array_map(
-            static fn(string $path): string => PathNormalizer::normalize($mapper->toLocal($path)),
-            $item->paths,
+            PathNormalizer::normalize(...),
+            array_filter(array_map($mapper->toLocal(...), $item->paths), is_string(...)),
         )));
     }
 

@@ -63,9 +63,19 @@ final class DiskOps
 
     private function __construct() {}
 
-    /** The answer to one question about `$path`. `$limit` is the byte limit of a read and the time limit of a count. */
+    /**
+     * The answer to one question about `$path`. `$limit` is the byte limit of a read and the time limit of a count.
+     *
+     * A path that holds a NUL byte names no file, so every question about it has the answer a
+     * missing path gets, false, without asking the disk, which PHP refuses with a `ValueError`.
+     * It is {@see \App\Core\Utils\PathNormalizer::holdsNulByte()} written out, because the child
+     * loads no class but this one and {@see WindowsLongPath}.
+     */
     public static function answer(string $op, string $path, int $limit = 0): mixed
     {
+        if (str_contains($path, "\0")) {
+            return false;
+        }
         clearstatcache(true, $path);
 
         return match ($op) {

@@ -404,6 +404,16 @@ function Test-WindowsPrerequisites {
     # owns the vswhere lookup, so this asks it rather than repeating the query.
     $problems += @(& (Join-Path $PSScriptRoot 'windows\sqlite\build-sqlite.ps1') -CheckOnly)
 
+    # The installer ships the newest C++ runtime under Program Files\Microsoft Visual Studio, and
+    # refuses one older than the toolset that linked the pinned bundle, which the pin names. The
+    # runtime is judged here as the build finds it, through the file the build reads, so a check
+    # that passes is a build that takes it. A bundle of the builder's own is judged by the build.
+    if (-not $ownBundle) {
+        . (Join-Path $PSScriptRoot 'windows\installer\vc-runtime.ps1')
+        $toolset = [version] (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'windows\frankenphp-files.json') -Raw | ConvertFrom-Json).vc_toolset
+        $problems += @(Get-VcRuntimeProblem (Find-VcRedistDir (Get-VcRedistRoots)) $toolset)
+    }
+
     return $problems
 }
 

@@ -6,6 +6,7 @@ namespace Tests\Support\Library;
 
 use App\Config\AppDataRoot;
 use App\Config\Loading\ConfigDocumentLoader;
+use App\Config\ScratchDataRoot;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Kernel\Bootstrap;
@@ -44,7 +45,7 @@ trait BootsTheAppOnItsOwnRoot
             $config['global_config'] = $global;
             $config['libraries'] = [];
             $config['connections'] = [];
-            file_put_contents($this->appRoot . '/config.json', json_encode($config, JSON_PRETTY_PRINT));
+            file_put_contents($this->appRoot . '/config.json', json_encode(ScratchDataRoot::config($config), JSON_PRETTY_PRINT));
             putenv('TABULARR_DB_PATH=' . $this->appRoot . '/override/library.db');
             putenv(AppDataRoot::ENV_VAR . '=' . $this->appRoot . '/data');
         }
