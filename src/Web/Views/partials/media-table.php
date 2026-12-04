@@ -140,11 +140,15 @@ $totalMatches = isset($meta['total_matches']) ? Cast::toInt($meta['total_matches
 // The summary text for the footer. It counts files, never the folder headers a folder view
 // interleaves, and the live row updates keep the two counts current through their data attributes.
 $totalFiles = Cast::toInt($meta['total_files'] ?? $meta['total_rows'] ?? 0);
+// A Folder view page shown before its view was counted says so, and app/table-footer-count puts
+// the count in its place when the grid's next request brings it.
+$counted = ($meta['counted'] ?? true) !== false;
 $summaryHtml = $view === 'tree'
     ? 'Directory Tree'
     : ($showsTitles ? PostersSummary::html(Cast::toInt($meta['total_rows'] ?? 0), $totalFiles, Cast::toInt($meta['untitled_files'] ?? 0), $filterNarrows, $state)
-        : 'Showing <strong data-footer-files="total">' . ViewEscape::escape(CountFormatter::format($totalFiles)) . '</strong>'
-        . ' <span data-footer-files="noun">' . ViewEscape::escape(CountFormatter::noun($totalFiles, 'file', 'files')) . '</span>');
+        : (!$counted ? '<span data-footer-count="pending">Tabularr is counting the files.</span>'
+            : 'Showing <strong data-footer-files="total">' . ViewEscape::escape(CountFormatter::format($totalFiles)) . '</strong>'
+            . ' <span data-footer-files="noun">' . ViewEscape::escape(CountFormatter::noun($totalFiles, 'file', 'files')) . '</span>'));
 // An Also Show mode shows files around the matches, so the footer also says how many matched,
 // and the live row updates keep that count current too. On a results view the matches are the
 // run's recorded files, which include files its header does not count as findings.

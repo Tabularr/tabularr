@@ -31,10 +31,11 @@ use Override;
  * apps that are left, which the record keeps. The item is dismissable, and its fingerprint is the time of the
  * change, so a later change shows again.
  *
- * Each app tests the new port before it saves, so the move can take up to 40 seconds for each app. The
- * button says that it works and is disabled while its request runs, and the row says which apps are
- * asked and how long each may take. A page drawn while {@see WebhookPortMoveLock} is held, such as one
- * reloaded during the wait, shows the same state with the button disabled, so nobody starts a second move.
+ * Each app tests the new port before it saves, so the move can take up to 40 seconds for each app, and
+ * each app's step runs as a background job. While a job of the last move runs, which
+ * {@see SetupWebhookJobs} records, the row says which apps are still asked and how long each may take,
+ * and the button is disabled, so nobody starts a second move. A page drawn then, or later, shows the
+ * same state, and the page draws the row again each time a job ends.
  */
 final readonly class SetupWebhookPortHealthCheck implements HealthCheck
 {
@@ -45,7 +46,7 @@ final readonly class SetupWebhookPortHealthCheck implements HealthCheck
         private TriggerRepository $triggers,
         private ConnectionRegistry $connections,
         private ResultHandler $resultHandler,
-        private WebhookPortMoveLock $lock,
+        private SetupWebhookJobs $jobs,
     ) {}
 
     /** @return list<HealthIssue> */
@@ -82,7 +83,8 @@ final readonly class SetupWebhookPortHealthCheck implements HealthCheck
             ];
         }
         $named = ListWords::joined($apps);
-        $running = $this->lock->isHeld();
+        $asking = $this->asking();
+        $running = $asking !== [];
         $one = count($apps) === 1;
         $moveSentence = sprintf('Update Webhooks asks %s and moves only the webhook Setup added to port %d.', $one ? $named : 'each app', $to);
 
@@ -110,7 +112,7 @@ final readonly class SetupWebhookPortHealthCheck implements HealthCheck
                     ),
                     'Not Now',
                     workingLabel: 'Updating Webhooks…',
-                    workingNote: $this->workingNote($apps, $to, $running),
+                    workingNote: $this->workingNote($running ? $asking : $apps, $to, $running),
                     running: $running,
                 ),
             ),
@@ -118,9 +120,8 @@ final readonly class SetupWebhookPortHealthCheck implements HealthCheck
     }
 
     /**
-     * What the row says while the move runs: which apps Tabularr asks, and that each tests the new port
-     * first, which can take up to 40 seconds for each app. A page drawn while another request's move
-     * runs says that a reload shows the outcome, because the answer goes to the page that asked.
+     * What the row says while the move runs: which apps Tabularr still asks, and that each tests the
+     * new port first, which can take up to 40 seconds for each app, and that each result shows here.
      *
      * @param non-empty-list<string> $apps
      */
@@ -137,7 +138,24 @@ final readonly class SetupWebhookPortHealthCheck implements HealthCheck
             $one ? 'it' : 'each app',
         );
 
-        return $running ? $note . ' Reload this page once the move ends to see whether the webhooks moved.' : $note;
+        return $running ? $note . " Each app's result shows here when it ends, and leaving this page does not stop the move." : $note;
+    }
+
+    /**
+     * The names of the apps whose job of the last move still runs, by name.
+     *
+     * @return list<string>
+     */
+    private function asking(): array
+    {
+        $run = $this->jobs->last(SetupWebhookJobKind::Move);
+        if ($run === null) {
+            return [];
+        }
+        $names = array_values(array_unique(array_map(static fn(SetupWebhookJob $job): string => $job->name, $run->inState(SetupWebhookJob::RUNNING))));
+        natcasesort($names);
+
+        return array_values($names);
     }
 
     /**

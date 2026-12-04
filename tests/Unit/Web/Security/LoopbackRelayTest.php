@@ -32,13 +32,9 @@ final class LoopbackRelayTest extends TestCase
         yield 'fully qualified name' => ['debian13.lab.example:7676'];
         yield 'fully qualified name with the root dot' => ['debian13.lab.example.:7676'];
         yield '.local name' => ['debian13.local:7676'];
-        yield 'own name with no port, as the install summary writes it' => ['127.0.0.1'];
-        yield "own name with no port, as the desktop shell's health check writes it" => ['localhost'];
-        yield 'IPv6 loopback with no port' => ['[::1]'];
-        yield 'a .localhost name with no port' => ['tabularr.localhost'];
     }
 
-    /** A browser on this computer uses one of its names or a loopback address and the served port, and a program may write no port. */
+    /** A browser on this computer uses one of its names or a loopback address and the served port. */
     #[DataProvider('ownHosts')]
     public function testAnOwnNameAndTheServedPortIsNotARelay(string $host): void
     {
@@ -60,6 +56,10 @@ final class LoopbackRelayTest extends TestCase
         yield "this computer's host name with no port, as a proxy on port 80 of this computer passes it" => ['debian13'];
         yield "this computer's fully qualified name with no port" => ['debian13.lab.example'];
         yield "this computer's .local name with no port" => ['debian13.local'];
+        yield 'localhost with no port, as a proxy on port 80 of this computer may pass it' => ['localhost'];
+        yield 'the loopback address with no port' => ['127.0.0.1'];
+        yield 'IPv6 loopback with no port' => ['[::1]'];
+        yield 'a .localhost name with no port' => ['tabularr.localhost'];
         yield "this computer's link-local IPv6 address" => ['[fe80::be24:11ff:fe2a:1b3c]:7676'];
     }
 
@@ -140,7 +140,9 @@ final class LoopbackRelayTest extends TestCase
     public function testAnInstallOnTheSchemesOwnPortTakesItsNameWithNoPort(): void
     {
         foreach ([80, 443] as $port) {
-            self::assertNull($this->relay(port: $port)->foreignHostOf($this->request('debian13'), $this->loopback()), (string) $port);
+            foreach (['debian13', 'localhost', '127.0.0.1', '[::1]'] as $host) {
+                self::assertNull($this->relay(port: $port)->foreignHostOf($this->request($host), $this->loopback()), "{$host} on {$port}");
+            }
         }
     }
 

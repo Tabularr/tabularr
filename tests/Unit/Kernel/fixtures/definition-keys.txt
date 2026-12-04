@@ -486,6 +486,7 @@ App\Web\Presenters\LogViewerToolbar
 App\Web\Presenters\TaskDefinitionPresenter
 App\Web\PresetBrowser\LibraryDrawTurn
 App\Web\Query\FilterConditionBuilder
+App\Web\Query\FolderCountLock
 App\Web\Query\FolderGroupQueryBuilder
 App\Web\Query\MediaTableQueryBuilder
 App\Web\Query\MediaTableTitleTagRuleMatcher
@@ -579,6 +580,9 @@ App\Web\Setup\SetupSafetyStep
 App\Web\Setup\NewInstallLanding
 App\Web\Setup\SetupSavedSteps
 App\Web\Setup\SetupSecurityStep
+App\Web\Setup\SetupWebhookJobLauncher
+App\Web\Setup\SetupWebhookJobRunner
+App\Web\Setup\SetupWebhookJobs
 App\Web\Setup\SetupWebhookPortHealthCheck
 App\Web\Setup\SetupWebhookPortMove
 App\Web\Setup\UnconfirmedWebhookSaves

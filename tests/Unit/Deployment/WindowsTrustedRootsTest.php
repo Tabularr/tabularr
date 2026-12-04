@@ -93,6 +93,58 @@ final class WindowsTrustedRootsTest extends TestCase
     }
 
     /**
+     * A store that cannot be read is left out with a warning that names it and why, because the roots
+     * it holds are then not trusted and HTTPS to a server one of them vouches for fails, and the
+     * stores that can be read are still written.
+     */
+    public function testAStoreThatCannotBeReadIsLeftOutWithAWarning(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            self::markTestSkipped('The Windows certificate stores exist only on Windows.');
+        }
+        $dir = $this->createTemporaryDirectory('trusted-roots-unreadable');
+        file_put_contents($dir . '\cacert.pem', "## the shipped bundle\n");
+        $missing = 'Cert:\CurrentUser\TabularrNoSuchStore' . bin2hex(random_bytes(4));
+
+        $written = $this->write($dir, "'" . $missing . "', 'Cert:\LocalMachine\Root'");
+
+        self::assertStringContainsString('[php-ini] WARNING: the Windows certificate store ' . $missing . ' could not be read, so the roots it holds are not trusted for HTTPS:', $this->lastOutput);
+        self::assertGreaterThan(5, substr_count($written, '-----BEGIN CERTIFICATE-----'), 'the store that can be read is still written');
+    }
+
+    /**
+     * While the server runs, the supervisor writes the file again from the stores, so a root removed
+     * from Windows stops being trusted within a minute rather than at the next start. The file is
+     * written only when what it holds changed, and a write that changed nothing says so with -1.
+     */
+    public function testTheSupervisorWritesTheFileAgainWhileTheServerServes(): void
+    {
+        $supervisor = (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/run-app.ps1');
+
+        self::assertStringContainsString('$trustedRootsCheckSeconds = 60', $supervisor);
+        self::assertMatchesRegularExpression('/\$trustedRootsCheckedAt\.Elapsed\.TotalSeconds -ge \$trustedRootsCheckSeconds\) \{\s+\$trustedRootsCheckedAt\.Restart\(\)\s+Update-TrustedRoots \$FrankenPhp/', $supervisor);
+        self::assertStringContainsString('Write-TabularrTrustedRoots -CaBundle $caBundle -Target $rootsFile -OnlyWhenChanged', $supervisor);
+        if (PHP_OS_FAMILY !== 'Windows') {
+            return;
+        }
+        $dir = $this->createTemporaryDirectory('trusted-roots-again');
+        file_put_contents($dir . '\cacert.pem', "## the shipped bundle\n");
+        $first = $this->write($dir, "'Cert:\LocalMachine\Root'");
+        touch($dir . '\out.pem', 1_000_000_000);
+
+        $same = $this->write($dir, "'Cert:\LocalMachine\Root'", only: true);
+        clearstatcache();
+
+        self::assertSame($first, $same);
+        self::assertSame('-1', trim($this->lastOutput), 'a write that changed nothing says so');
+        self::assertSame(1_000_000_000, filemtime($dir . '\out.pem'), 'and leaves the file as it is');
+
+        $fewer = $this->write($dir, "'Cert:\CurrentUser\TabularrEmpty" . bin2hex(random_bytes(4)) . "'", only: true);
+
+        self::assertSame("## the shipped bundle\n", $fewer, 'roots no store holds any more are gone from the file');
+    }
+
+    /**
      * The ini names the file of trusted roots so that PHP reads back its whole path, also when the
      * data root sits in a folder whose name starts with `$`, which PHP's ini reader would take as an
      * escape after a single backslash, so every HTTPS request would fail on a missing file.
@@ -144,11 +196,15 @@ final class WindowsTrustedRootsTest extends TestCase
         }
     }
 
+    /** What the last run of the writer printed. */
+    private string $lastOutput = '';
+
     /**
      * Runs the writer into `$dir\out.pem` with the default stores, or with `$stores`, and returns
-     * the file. `$before` runs first and `$after` runs afterwards, also when the writer fails.
+     * the file. `$before` runs first and `$after` runs afterwards, also when the writer fails. With
+     * `$only` it writes only when the file changed and prints what the writer answered.
      */
-    private function write(string $dir, string $stores, string $before = '', string $after = ''): string
+    private function write(string $dir, string $stores, string $before = '', string $after = '', bool $only = false): string
     {
         $script = $dir . '\write.ps1';
         file_put_contents($script, implode("\r\n", [
@@ -158,7 +214,7 @@ final class WindowsTrustedRootsTest extends TestCase
             $before,
             $stores === ''
                 ? 'Write-TabularrTrustedRoots -CaBundle (Join-Path $env:PROBE_DIR "cacert.pem") -Target (Join-Path $env:PROBE_DIR "out.pem") | Out-Null'
-                : 'Write-TabularrTrustedRoots -CaBundle (Join-Path $env:PROBE_DIR "cacert.pem") -Target (Join-Path $env:PROBE_DIR "out.pem") -Stores @(' . $stores . ') | Out-Null',
+                : 'Write-TabularrTrustedRoots -CaBundle (Join-Path $env:PROBE_DIR "cacert.pem") -Target (Join-Path $env:PROBE_DIR "out.pem") -Stores @(' . $stores . ')' . ($only ? ' -OnlyWhenChanged' : ' | Out-Null'),
             '} finally {',
             $after,
             '}',
@@ -172,6 +228,7 @@ final class WindowsTrustedRootsTest extends TestCase
         $run->setTimeout(120);
         $run->run();
         self::assertSame(0, $run->getExitCode(), $run->getOutput() . $run->getErrorOutput());
+        $this->lastOutput = $run->getOutput();
 
         return (string) file_get_contents($dir . '\out.pem');
     }

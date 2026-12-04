@@ -268,6 +268,15 @@ class MediaQueryState
      */
     public ?int $knownTotalRows = null;
 
+    /**
+     * Whether a Folder view page that renders lists its folders before the view is counted when
+     * no count of it is kept. The page then reports that it was not counted, and the grid's next
+     * request for rows carries no total, so it counts the view and keeps the count, see
+     * {@see \App\Web\Repositories\FolderInterleavedPaginator::fetch()}. Only a table that renders
+     * sets it, and it is absent from {@see self::cacheKey()} for the reason knownTotalRows is.
+     */
+    public bool $countsAfterPage = false;
+
     public static function fromRequest(Request $request): self
     {
         $self = new self();

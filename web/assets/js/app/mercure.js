@@ -468,6 +468,11 @@ function initMercureHook() {
         document.body.dispatchEvent(new CustomEvent("script-tasks-updated", {bubbles: true}));
     });
 
+    // An app's webhook job ended, so Setup's Automation step and Settings → Status draw its result.
+    listen(EV.SETUP_WEBHOOKS_UPDATED, () => {
+        document.body.dispatchEvent(new CustomEvent("setup-webhooks-updated", {bubbles: true}));
+    });
+
     // The event-history flush, which the Events settings page shows.
     listen(EV.EVENTS_FLUSHED, (event) => {
         const data = parseSseData(event);

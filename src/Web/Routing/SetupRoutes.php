@@ -41,5 +41,6 @@ final class SetupRoutes
         $router->post('/setup/automation/check', fn(Request $request): Response => $setupController->checkAutomation($request));
         $router->post('/setup/{step}/saved', fn(Request $request): Response => $setupController->markSaved($request));
         $router->post('/setup/automation/save', fn(Request $request): Response => $setupController->saveAutomation($request));
+        $router->get('/setup/automation/webhooks', fn(Request $request): Response => $setupController->automationWebhooks($request));
     }
 }

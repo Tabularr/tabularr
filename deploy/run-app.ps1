@@ -147,6 +147,11 @@ $bindWatchMilliseconds = 60000
 # from lasting more than about a minute, as deploy/run-app.sh does.
 $runnerCheckSeconds = 60
 $runnerCheckWaitMilliseconds = 5000
+# How often, while the server serves, this supervisor writes the file of trusted roots again from
+# the Windows root stores, which deploy\render-php-ini.ps1 writes at every start. A root removed
+# from Windows, or added to it, then counts within this time rather than from the next start. The
+# read takes about 15 ms, and the file is written only when what it holds changed.
+$trustedRootsCheckSeconds = 60
 
 # Advertise the supervisor to the app. It is a process environment variable rather than a
 # Caddyfile `env` directive, which populates only the request environment and is invisible
@@ -337,6 +342,25 @@ function Exit-RefusedStart([string] $reason) {
 # anything a worker needs at boot is invisible there. TABULARR_DATA_DIR is set above for the same
 # reason.
 . (Join-Path $appRoot 'deploy\render-php-ini.ps1')
+
+# Writes the file of trusted roots again while the server serves, when the rendered ini names it,
+# and logs how many certificates it holds once it changed. A failure is logged and the old file
+# stays, because the next check tries again and a start renders it anew.
+function Update-TrustedRoots([string] $frankenPhpExe) {
+    $rootsFile = Join-Path $env:PHPRC 'trusted-roots.pem'
+    $caBundle = Join-Path (Split-Path -Parent $frankenPhpExe) 'cacert.pem'
+    if (-not (Test-Path -LiteralPath $rootsFile -PathType Leaf) -or -not (Test-Path -LiteralPath $caBundle -PathType Leaf)) {
+        return
+    }
+    try {
+        $added = Write-TabularrTrustedRoots -CaBundle $caBundle -Target $rootsFile -OnlyWhenChanged
+        if ($added -ge 0) {
+            Write-Log "trusted roots changed in Windows, so $rootsFile now holds the bundle and $added certificates of the Windows root stores"
+        }
+    } catch {
+        Write-Log "WARNING: the file of trusted roots could not be written again, so it stays as it was: $($_.Exception.Message)"
+    }
+}
 
 function Initialize-PhpIni([string] $frankenPhpExe) {
     # An extension file that is missing stays missing until somebody restores it, so the start is
@@ -1424,6 +1448,7 @@ while ($true) {
     $servingSince = $null
     # When the server was last asked for /api/health, which keeps its background runner alive.
     $healthAskedAt = $null
+    $trustedRootsCheckedAt = $null
     $watchesBind = $true
     $stoppedForSharing = $false
     $stoppedUnchecked = $false
@@ -1437,6 +1462,7 @@ while ($true) {
             if ($listening) {
                 $servingSince = [System.Diagnostics.Stopwatch]::StartNew()
                 $healthAskedAt = [System.Diagnostics.Stopwatch]::StartNew()
+                $trustedRootsCheckedAt = [System.Diagnostics.Stopwatch]::StartNew()
                 Write-StageTime "binding port $webPortForIssue"
                 # A server that came up beside another program's listener is stopped, and the
                 # exit below waits for that program to let go. Get-PortSharers says why.
@@ -1560,6 +1586,11 @@ while ($true) {
         if ($null -ne $servingSince -and $healthAskedAt.Elapsed.TotalSeconds -ge $runnerCheckSeconds) {
             $healthAskedAt.Restart()
             Request-ServerHealth $webPortForIssue
+        }
+
+        if ($FrankenPhp -and $null -ne $servingSince -and $trustedRootsCheckedAt.Elapsed.TotalSeconds -ge $trustedRootsCheckSeconds) {
+            $trustedRootsCheckedAt.Restart()
+            Update-TrustedRoots $FrankenPhp
         }
 
         if ($listening -or -not $watchesBind) {

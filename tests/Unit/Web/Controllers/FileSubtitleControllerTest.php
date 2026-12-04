@@ -434,6 +434,39 @@ private
         self::assertSame('text/vtt; charset=UTF-8', $response->getHeaders()['Content-Type'] ?? null);
     }
 
+    /**
+     * A bitmap track's packets are copied into the container its reader takes. FFmpeg's sup
+     * muxer refuses every codec but PGS, so a VobSub track asked for as sup came back empty,
+     * and Matroska carries VobSub and every other bitmap codec.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function bitmapContainers(): iterable
+    {
+        yield 'PGS as sup' => ['sup', 'sup'];
+        yield 'any other bitmap codec as Matroska' => ['mks', 'matroska'];
+    }
+
+    #[DataProvider('bitmapContainers')]
+    public function testABitmapTrackIsCopiedIntoTheContainerItsFormatNames(string $format, string $muxer): void
+    {
+        $path = $this->lib . '/movie.mkv';
+        file_put_contents($path, 'x');
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->file(5, $path, 'mkv')));
+        $this->libraryRepository->method('listPathStrings')
+            ->willReturn(Result::successWithArray([$this->lib]));
+
+        $response = $this->controller($this->argumentEcho())->embeddedSubtitle($this->get(5, ['track' => '2', 'format' => $format]));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('application/octet-stream', $response->getHeaders()['Content-Type'] ?? null);
+        $argv = json_decode($this->responseBytes($response), true);
+        self::assertIsArray($argv);
+        self::assertSame('0:s:2', self::argumentAfter($argv, '-map'));
+        self::assertSame('copy', self::argumentAfter($argv, '-c:s'));
+        self::assertSame($muxer, self::argumentAfter($argv, '-f'));
+    }
+
     // A staged output and a trash copy, whose embedded subtitles the player reads through their own routes
 
     public function testAStagedOutputsEmbeddedSubtitleIsReadFromTheOutputItself(): void

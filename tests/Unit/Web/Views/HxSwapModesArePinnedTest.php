@@ -481,6 +481,8 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/settings/status/health.php' => [
             ['hx-target=#health', 'outerHTML'],
+            // The section itself, drawn again when a webhook job of Update Webhooks ends.
+            ['id=health', 'outerHTML'],
             ['hx-target=#health', 'outerHTML'],
             ['hx-target=#health', 'outerHTML'],
             ['hx-target=#health', 'outerHTML'],
@@ -658,6 +660,10 @@ final class HxSwapModesArePinnedTest extends TestCase
         ],
         'partials/settings/trash/section-trashed-files.php' => [
             ['id=trash-table', 'innerHTML'],
+        ],
+        'partials/setup/automation-webhooks.php' => [
+            // Each app's webhook result, drawn again when a job ends.
+            ['hx-get=/setup/automation/webhooks', 'outerHTML'],
         ],
         'partials/setup/automation.php' => [
             // The address check, from the shared address and from each app's own.

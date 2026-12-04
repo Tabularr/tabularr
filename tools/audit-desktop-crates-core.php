@@ -25,7 +25,9 @@ final class DesktopCrateAudit
      * empty list.
      *
      * A lockfile that names no crate at all answers a sentence too, because a read that found nothing
-     * would otherwise pass every fix.
+     * would otherwise pass every fix, and so does a lockfile that does not name a watched crate,
+     * because a read wrong in part would pass that crate's fix the same way. A crate that leaves
+     * the window therefore fails this check until its entry leaves the list.
      *
      * @param array<string, array{string, string}> $fixes the advisory, then its crate and its first fixed release
      *
@@ -40,10 +42,18 @@ final class DesktopCrateAudit
 
         $below = [];
         foreach ($fixes as $advisory => [$crate, $fixed]) {
+            $named = false;
             foreach ($packages as [, $name, $version]) {
-                if ($name === $crate && version_compare($version, $fixed, '<')) {
+                if ($name !== $crate) {
+                    continue;
+                }
+                $named = true;
+                if (version_compare($version, $fixed, '<')) {
                     $below[] = "{$crate} {$version} is older than {$fixed}, the first release with the fix for {$advisory}.";
                 }
+            }
+            if (!$named) {
+                $below[] = "The lockfile names no {$crate} crate, so the fix for {$advisory} could not be checked.";
             }
         }
 

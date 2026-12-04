@@ -23,8 +23,9 @@ declare(strict_types=1);
  * file the website and the checksums name and compares it. `verify --hosts`, once the websites are
  * up, holds tabularr.com, presets.tabularr.com, and feedback.tabularr.com to each other instead, and
  * reads every https address that the download page's install steps name, such as the package key.
- * `--connect` sends one host's requests to another address, and `--ca` adds a certificate authority
- * to trust, which a lab needs. docs/VERSIONING.md "Publish a release" describes each.
+ * `--connect` sends one host's requests to another address, and `--ca` names the file of certificate
+ * authorities to trust, which a lab needs. Without it the tool finds one, as {@see ReleaseCaBundle}
+ * says, and prints which one it uses. docs/VERSIONING.md "Publish a release" describes each.
  */
 
 use App\Updates\UpdateSigningKeys;
@@ -46,7 +47,7 @@ function refuse_release(string $message): never
  *
  * @return array{body: string, error: string}
  */
-function certificate_list_page(): array
+function certificate_list_page(string $ca): array
 {
     $curl = curl_init(CaListPin::PAGE);
     if ($curl === false) {
@@ -60,6 +61,9 @@ function certificate_list_page(): array
         CURLOPT_CONNECTTIMEOUT  => 20,
         CURLOPT_TIMEOUT         => 60,
     ]);
+    if ($ca !== '') {
+        curl_setopt($curl, CURLOPT_CAINFO, $ca);
+    }
     $body = curl_exec($curl);
     $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
 
@@ -92,9 +96,14 @@ foreach (array_slice($argv, 1) as $argument) {
 }
 $one = static fn(string $name): string => release_option_list($options[$name] ?? [])[0] ?? '';
 $site = $one('site') !== '' ? $one('site') : $repository . '/site';
+$caBundle = ReleaseCaBundle::find($one('ca'), ReleaseCaBundle::phpSettings(), ReleaseCaBundle::here());
+if (is_string($caBundle)) {
+    refuse_release($caBundle);
+}
+print $caBundle->said . "\n";
 
 if ($verify) {
-    $fetch = static function (string $url) use ($one): array {
+    $fetch = static function (string $url) use ($one, $caBundle): array {
         $hash = hash_init('sha256');
         $size = 0;
         $body = '';
@@ -123,8 +132,8 @@ if ($verify) {
         if ($one('connect') !== '') {
             curl_setopt($curl, CURLOPT_CONNECT_TO, [$one('connect')]);
         }
-        if ($one('ca') !== '') {
-            curl_setopt($curl, CURLOPT_CAINFO, $one('ca'));
+        if ($caBundle->path !== '') {
+            curl_setopt($curl, CURLOPT_CAINFO, $caBundle->path);
         }
         curl_exec($curl);
 
@@ -232,7 +241,7 @@ if (is_string($facts)) {
 fwrite(STDERR, "Checking the packages of {$facts->version}, commit {$facts->commit}\n");
 $inputs = new ReleaseInputs($facts, $from, $standIns, $dryRun);
 // A --date of the past cannot make the certificate list younger.
-$problems = array_filter([...$inputs->problems, CaListPin::releaseProblem($facts->caList, max($date, gmdate('Y-m-d')), certificate_list_page(...))]);
+$problems = array_filter([...$inputs->problems, CaListPin::releaseProblem($facts->caList, max($date, gmdate('Y-m-d')), static fn(): array => certificate_list_page($caBundle->path))]);
 if ($problems !== []) {
     refuse_release("This release cannot be prepared:\n  " . implode("\n  ", $problems));
 }

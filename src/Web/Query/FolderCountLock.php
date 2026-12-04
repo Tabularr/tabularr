@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Query;
+
+use App\Config\AppDataRoot;
+
+/**
+ * Lets one request at a time count a folder view that has no kept count, so the other web
+ * worker waits for that count rather than counting the same files again.
+ *
+ * The browser asks for a view's first two pages at once, and each web worker takes one. With no
+ * kept count both used to count the whole view: on a live server, three times in one day after
+ * a library change, both workers spent about 0.2 to 0.4 s each counting the same 215,000 files.
+ * The request that waits reads the count the other one stored as soon as it gets the lock.
+ *
+ * It is an advisory `flock()` on one of {@see self::STRIPES} files in the runtime directory, which
+ * the view's count key picks, so the files stay few however many views are counted. Two views
+ * that share a file wait for each other once, and the later one then counts its own view. The OS
+ * releases a lock whose holder died, and a request waits for a live holder only up to
+ * {@see self::WAIT_SECONDS}, after which it counts by itself, so a count that hangs never holds the
+ * page. A lock file that cannot be opened runs the count unlocked, because counting twice is the
+ * only cost.
+ *
+ * The lock is never taken again while held: the count it guards runs SQL alone.
+ */
+class FolderCountLock
+{
+    /** How many lock files the count keys share. */
+    public const int STRIPES = 16;
+
+    /**
+     * How long a request waits for another worker's count before it counts by itself. Most counts
+     * of a large library end within a few seconds, and a request that waits longer only counts the
+     * view as it did before this lock.
+     */
+    public const float WAIT_SECONDS = 5.0;
+
+    /** How often a waiting request tries the lock again, in microseconds. */
+    private const int RETRY_MICROSECONDS = 20_000;
+
+    public function __construct(
+        private readonly string $directory,
+        private readonly float $waitSeconds = self::WAIT_SECONDS,
+    ) {}
+
+    public static function atDefaultPath(): self
+    {
+        return new self(AppDataRoot::runtimeDir());
+    }
+
+    /**
+     * Runs `$work` while holding the lock of `$countKey`, after waiting for any other holder up
+     * to the time limit, and returns what it returns. Past the time limit `$work` runs unlocked.
+     *
+     * @template T
+     * @param \Closure(): T $work
+     * @return T
+     */
+    public function run(string $countKey, \Closure $work): mixed
+    {
+        if (!is_dir($this->directory)) {
+            @mkdir($this->directory, 0o775, true);
+        }
+        $stripe = hexdec(substr(hash('sha256', $countKey), 0, 4)) % self::STRIPES;
+        $handle = @fopen($this->directory . '/folder-count-' . $stripe . '.lock', 'c');
+        if ($handle === false) {
+            return $work();
+        }
+
+        $deadline = hrtime(true) + (int) ($this->waitSeconds * 1e9);
+        while (!($locked = flock($handle, LOCK_EX | LOCK_NB)) && hrtime(true) < $deadline) {
+            usleep(self::RETRY_MICROSECONDS);
+        }
+
+        try {
+            return $work();
+        } finally {
+            if ($locked) {
+                flock($handle, LOCK_UN);
+            }
+            fclose($handle);
+        }
+    }
+}

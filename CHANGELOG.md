@@ -12,6 +12,85 @@ All notable changes to this project are documented here. The format follows
   Update no longer writes them again every time.** Each provider replaces only the cast it gave, so a
   second Deep Scan & Update of a title that did not change writes no credit. The title shows the cast
   of its first provider in Metadata Priority, or of the next provider when the first has no cast.
+### Changed
+
+- **Connections — Setup's save and Update Webhooks ask each app in the background.** Saving
+  Setup's *Automation* step and choosing *Update Webhooks* on the Status page used to wait for
+  every Sonarr, Radarr, Lidarr, and Bazarr before the page answered, so three apps that never
+  answered held it for about two minutes. Both now end at once and ask every app at the same
+  time, and each app's result shows on the page as soon as that app answers or its 40-second wait
+  ends. Leaving the page does not stop them, and the page shows the results when you come back.
+
+### Fixed
+
+- **Deploy — A root certificate removed from Windows stops being trusted within a minute.** The
+  file of trusted roots that an installed Tabularr on Windows reads was written only at a start,
+  so a root removed from Windows stayed trusted until the next start, and one added was not trusted
+  until then. While Tabularr runs, it now writes the file again within a minute of a change. A
+  Windows certificate store that cannot be read is named in a warning in the log, where it was left
+  out without a word.
+- **UI — A VobSub subtitle inside a video shows in the video player.** The player drew nothing for
+  a VobSub track when it drew picture subtitles in the browser, because Tabularr sent every picture
+  subtitle in the form that holds only PGS subtitles. Tabularr now sends a VobSub track in a
+  Matroska file, which the player reads, and sends a PGS track as before.
+- **Performance — Folder View opens a filter faster on a large library.** A filter on a file
+  extension that few files have, such as srt, opens in a few milliseconds, because it reads only the
+  files with that extension rather than every file. A filter with a rule such as Library is TV Shows
+  reads only the folders of that library, and on a large library it opens about 15 times faster. A
+  filter that matches most of a library, such as Series, opens more than twice as fast the first
+  time. The two pages a view opens with are often asked for at the same moment, and one of them now
+  waits up to 5 seconds for the other's count rather than counting the same files again.
+- **Desktop — Opening the Mac app again brings its window to the front instead of starting a second
+  copy.** A second launch handed nothing to the running app when another account on the Mac had
+  used Tabularr, so it opened a second window and a second menu bar icon. The Mac app now keeps its
+  lock in the account's own temporary folder, and the running app comes to the front.
+- **Desktop — The Mac app opened from its disk image says at once to move it to the Applications
+  folder.** It showed its moving logo for a minute and a half before it said so, and it now says
+  in its first seconds to quit Tabularr, drag it into the Applications folder, and open it from
+  there.
+- **Security — A visit from this computer that names no port counts as this computer only on port
+  80 or 443.** The desktop window and the install summary now write their port, as a browser does,
+  so on any other port a Host of `localhost` with no port is a relay's mark, which is what a proxy
+  on this computer that passes no X-Forwarded-For sends.
+- **UI — Folder View shows its first page before it has counted the files.** On a large library a
+  filter that matches many files, such as Series, held the page for seconds while Tabularr counted
+  every folder. The page now shows its first rows at once, the footer says that Tabularr is
+  counting the files, and the count and the length of the scroll bar fill in when the count is
+  ready. The count is kept, so the next time the same view opens it shows the count at once.
+- **Deploy — The check of the Mac runtime refuses an extension nobody asked for again.**
+  `deploy/macos/check-runtime.php` looked for extensions only among the symbols the program
+  exports, which in the PHP 8.6 runtime held one extension of thirty, so a build that carried an
+  extension `composer.json` does not name would have passed. It now reads every extension the
+  program links, and leaves out only an entry that belongs to one file alone, such as the
+  command-line server's.
+- **Library — A title left with no file by a new title depth hands its matches to the titles that
+  took its files.** When a library is added inside a removed library's folder and makes a title of
+  each album folder where the removed library made one of each artist folder, every new album title
+  takes the artist title's Lidarr, Sonarr, or Radarr match, its TMDB and TheTVDB matches, its
+  choices, and its tags, where the album title holds none of its own. A media server's match moves
+  when all the files went to one title. The artist title keeps everything it held, so nothing is
+  lost, and the scan's connections still read each new title and replace a copied match with what
+  they answer.
+- **Library — The progress bar of a scan with connections follows MediaInfo reads that are slower
+  than expected.** MediaInfo that reads beside the connections now sizes what is left by its own
+  pace, as it already did as a step of its own, so a scan of new files on a slow share no longer
+  reads 96% with a third of its time still to go.
+- **UI — Every column template's Size column holds a size such as "1,016.31 MB" whole.** Episode Anomalies, Folder
+  Review, Music Browser, Playback Summary, Quality Review, Season Consistency, Storage Review, and TV Episode Browser
+  give their Size column 110 pixels rather than 100, as Movie Browser does, so the last digits of a size are no
+  longer cut. A TV Episode Browser preset that a new install made and nobody changed takes the new width.
+- **UI — The tables of Media Server Episodes fit a window of 1280 pixels.** Wrong Episodes and Waiting for Episode
+  Matching no longer scroll sideways at 1280 pixels, the File column is wider at 1366 pixels, so more of a long file
+  name shows, and in a wide window a long series name such as "My Magic Pet Morphle (2023)" stays on one line.
+- **UI — The chevron of a series in Set Episode Order in Plex turns when its episodes open.** The button that shows
+  a series' episodes points down while they show and to the right while they are hidden, as other rows that open do.
+- **UI — Clean in Edit Subtitles counts the lines a cue loses.** A cue of a notice, a credit, and a request for a
+  donation said "The cue holds an ad line, which is removed" although it loses two lines. It now says "two ad lines,
+  which are removed", and a cue that loses one line reads as before.
+- **Connections — A path that holds a NUL byte no longer stops a sync or a page with an error.**
+  Such a path names no file. When Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby sends one, or a
+  stored row holds one, Tabularr leaves it out and says so in the log, where PHP 8.6, which Tabularr
+  runs on, threw an error at the first check of the disk.
 
 ## [0.1.0-beta] - 2026-12-03
 

@@ -30,13 +30,21 @@ pub const AGENT_SCRIPT: &str = "deploy/macos/tabularr-agent.sh";
 /// `launchctl`'s exit status for a service it has not loaded.
 const NOT_LOADED: i32 = 113;
 
-/// What the splash says when the app runs from somewhere the agent cannot outlive.
-pub const NOT_MOVED: &str =
-    "Drag Tabularr from its disk image to the Applications folder, then open it from Applications.";
+/// What the splash says when the app runs from somewhere the agent cannot outlive: its mounted
+/// disk image, or the copy macOS runs a downloaded app from until it is moved.
+pub const NOT_MOVED: &str = "Tabularr has to be in the Applications folder before it can start. Quit Tabularr, \
+     drag it from the disk image or the Downloads folder into the Applications folder in Finder, and then open \
+     it from the Applications folder.";
 
 /// What the splash says when the bundle's seal does not hold, so its Server is not copied.
 pub const DAMAGED: &str =
     "This copy of Tabularr is damaged. Download the disk image again and drag Tabularr to Applications.";
+
+/// Whether a refusal from [`start`] stays the same however long the window waits, because the
+/// app has to be moved or downloaded again first. The splash then says it at once.
+pub fn is_final(reason: &str) -> bool {
+    reason == NOT_MOVED || reason == DAMAGED
+}
 
 /// The plist the agent is registered with, under the user's home folder.
 pub fn plist_path() -> Option<PathBuf> {
@@ -346,6 +354,13 @@ fn said(output: &std::process::Output, fallback: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_refusal_that_waiting_cannot_change_is_final() {
+        assert!(is_final(NOT_MOVED));
+        assert!(is_final(DAMAGED));
+        assert!(!is_final("macOS could not start Tabularr Server. (exit status: 5)"));
+    }
 
     #[test]
     fn a_bundle_value_is_read_from_its_key() {

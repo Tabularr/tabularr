@@ -9,6 +9,7 @@ use App\Core\Diagnostics\FilesystemTypeReader;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\MonotonicClock;
@@ -196,6 +197,17 @@ class UnreachableRootGuard
     }
 
     /**
+     * Logs a refused path at the Result's level, the way {@see \App\Core\Utils\ResultHandler}
+     * would, because this guard is built in many places with a logger alone.
+     *
+     * @param Result<string> $refusal
+     */
+    private function logRefusal(Result $refusal): void
+    {
+        $this->logger->log($refusal->getLogLevel(), $refusal->getMessage(), $refusal->getCategory() ?? LogCategory::forClass(self::class), __METHOD__);
+    }
+
+    /**
      * Asks the disk each question, local paths in this process and share paths from a child
      * per share, and returns the answers by question index.
      *
@@ -215,10 +227,20 @@ class UnreachableRootGuard
         $allowed = [];
         $groups = [];
         $indexes = [];
+        $refused = [];
         foreach ($questions as $index => $question) {
             [$op, $path] = $question;
             $limit = $question[2] ?? 0;
             if ($path === '') {
+                continue;
+            }
+            if (PathNormalizer::holdsNulByte($path)) {
+                // It names no file, so it gets a missing path's answer and never reaches the disk.
+                if (!isset($refused[$path])) {
+                    $refused[$path] = true;
+                    $this->logRefusal(PathNormalizer::refuseNulByte($path, 'A stored path Tabularr was asked about'));
+                }
+                $answers[$index] = false;
                 continue;
             }
             $root = $this->rootOf($path);

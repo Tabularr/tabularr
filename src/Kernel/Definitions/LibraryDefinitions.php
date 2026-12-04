@@ -157,7 +157,8 @@ final class LibraryDefinitions
                 ->constructorParameter('nfoReadPass', get(\App\Nfo\Scan\NfoReadPass::class))
                 ->constructorParameter('nfoForcedRead', get(\App\Nfo\Scan\NfoForcedRead::class))
                 ->constructorParameter('titleKindFill', get(\App\Library\Identity\TitleKindFill::class))
-                ->constructorParameter('owedTitleReads', get(\App\Library\Scanner\ScanOwedTitleReads::class)),
+                ->constructorParameter('owedTitleReads', get(\App\Library\Scanner\ScanOwedTitleReads::class))
+                ->constructorParameter('emptiedTitleHandover', get(\App\Library\Identity\EmptiedTitleHandover::class)),
             \App\Library\Scanner\ScanProgressReporterFactory::class => autowire()
                 ->constructorParameter('libraryRegistry', get(\App\Config\Registry\LibraryRegistry::class))
                 ->constructorParameter('nfoWalks', get(\App\Nfo\Scan\NfoWalkFactory::class)),

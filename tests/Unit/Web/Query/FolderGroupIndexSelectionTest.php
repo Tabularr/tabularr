@@ -34,6 +34,7 @@ final class FolderGroupIndexSelectionTest extends TestCase
     private const string BY_LIBRARY = 'idx_media_files_group_dir_by_library';
     private const string GLOBAL_SORTED = 'idx_media_files_group_dir_sorted';
     private const string PATH_RANGE = 'idx_media_files_path_range';
+    private const string EXTENSION = 'idx_media_files_sort_file_extension';
 
     /** A plan that holds every group before the first. One group's folder names may use a temp B-tree. */
     private const string SORTS = '/TEMP B-TREE FOR (?:GROUP|ORDER) BY/';
@@ -265,6 +266,149 @@ final class FolderGroupIndexSelectionTest extends TestCase
             implode(' | ', $this->planFor($query->sql)),
             'A two-library count query must SEEK each library range, not SCAN the global index.',
         );
+    }
+
+    // a filter's Library rule
+
+    /**
+     * A filter whose Library rule confines the view seeks the library as the library picker
+     * does. Walking every library's folders to test each file's library cost about 100 ms on a
+     * copy of 138,000 files, where the seek took about 8 ms.
+     */
+    public function testALibraryRuleCountSeeksTheLibraryScopedIndexAndCountsTheSame(): void
+    {
+        $query = (new FolderGroupQueryBuilder())->buildGroupCountQuery($this->libraryRuleState([['10']]));
+        $unforced = str_replace(' INDEXED BY ' . self::BY_LIBRARY, '', $this->inline($query));
+
+        self::assertStringContainsString('INDEXED BY ' . self::BY_LIBRARY, $query->sql);
+        self::assertStringContainsString('SEARCH mf USING INDEX ' . self::BY_LIBRARY . ' (library_id=?)', implode(' | ', $this->planForQuery($query)));
+        self::assertSame(['total_files' => 2, 'total_dirs' => 1], $this->countRowFor($this->inline($query)));
+        self::assertSame($this->countRowFor($unforced), $this->countRowFor($this->inline($query)));
+    }
+
+    public function testALibraryRuleStructureSeeksTheLibraryScopedIndexAndListsTheSameFolders(): void
+    {
+        $query = (new FolderGroupQueryBuilder())->buildGroupStructureQuery($this->libraryRuleState([['11']]));
+
+        self::assertStringContainsString('INDEXED BY ' . self::BY_LIBRARY, $query->sql);
+        self::assertStringContainsString('SEARCH mf USING INDEX ' . self::BY_LIBRARY, implode(' | ', $this->planForQuery($query)));
+        self::assertSame([['/media/film/Movie', 1]], $this->rowsForQuery($query));
+    }
+
+    /** Two Library rules joined by "and" confine the view to the libraries both name. */
+    public function testTwoLibraryRulesCountSeeksTheLibrariesBothName(): void
+    {
+        $query = (new FolderGroupQueryBuilder())->buildGroupCountQuery($this->libraryRuleState([['10', '11'], ['11']]));
+
+        self::assertStringContainsString('INDEXED BY ' . self::BY_LIBRARY, $query->sql);
+        self::assertSame(['total_files' => 1, 'total_dirs' => 1], $this->countRowFor($this->inline($query)));
+    }
+
+    /**
+     * A rule that names two or more libraries counts their folders from the library index only
+     * when the libraries hold few files, because each library's folders then need sorting
+     * together. On a copy of 215,000 files two libraries of 16,000 files counted in about 40 ms
+     * sought and 210 ms walked, and two of 101,000 files in about 290 ms sought and 240 ms
+     * walked. With no breadth known the count walks, as it did before rules narrowed it.
+     */
+    public function testATwoLibraryRuleCountSeeksTheLibrariesOnlyWhenTheyHoldFewFiles(): void
+    {
+        $state = $this->libraryRuleState([['10', '11']]);
+        $builder = new FolderGroupQueryBuilder();
+        $sought = $builder->buildGroupCountQuery($state, [], 3);
+
+        self::assertStringContainsString('INDEXED BY ' . self::BY_LIBRARY, $sought->sql);
+        foreach ([null, SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS + 1] as $files) {
+            $walked = $builder->buildGroupCountQuery($state, [], $files);
+            self::assertStringContainsString('INDEXED BY ' . self::GLOBAL_SORTED, $walked->sql);
+            self::assertSame($this->countRowFor($this->inline($walked)), $this->countRowFor($this->inline($sought)));
+        }
+    }
+
+    /** How many files a rule's libraries hold comes from the library index, up to the seek limit. */
+    public function testTheBreadthOfATwoLibraryRuleCountsItsFilesInTheLibraryIndex(): void
+    {
+        $query = (new FolderGroupQueryBuilder())->buildFilterBreadthQuery($this->libraryRuleState([['10', '11']]));
+
+        self::assertNotNull($query);
+        self::assertStringContainsString('INDEXED BY ' . self::BY_LIBRARY, $query->sql);
+        self::assertStringContainsString('LIMIT ' . (SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS + 1), $query->sql);
+        self::assertSame(
+            RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL AND library_id IN (10, 11)')),
+            RowCast::int($this->db->querySingle($this->inline($query))),
+        );
+    }
+
+    /** A rule that names one library always seeks it, so how broad it is needs no reading. */
+    public function testAOneLibraryRuleHasNoBreadthToRead(): void
+    {
+        self::assertNull((new FolderGroupQueryBuilder())->buildFilterBreadthQuery($this->libraryRuleState([['10']])));
+    }
+
+    /**
+     * A rule joined by "or" lets the files of every library through, and Library is not
+     * names the libraries a file is outside, so neither confines the view.
+     *
+     * @param list<array<string, mixed>> $rules
+     */
+    #[DataProvider('libraryRulesThatConfineNothing')]
+    public function testALibraryRuleThatConfinesNothingKeepsTheGlobalIndex(array $rules): void
+    {
+        $state = $this->makeState([]);
+        $state->filterRules = $rules;
+        $query = (new FolderGroupQueryBuilder())->buildGroupCountQuery($state);
+
+        self::assertStringContainsString('INDEXED BY ' . self::GLOBAL_SORTED, $query->sql);
+        self::assertStringNotContainsString(self::BY_LIBRARY, $query->sql);
+    }
+
+    /** @return iterable<string, array{list<array<string, mixed>>}> */
+    public static function libraryRulesThatConfineNothing(): iterable
+    {
+        $rule = static fn(string $operator, string $library, string $connector = 'and'): array
+            => ['source' => 'file', 'field' => 'library_id', 'operator' => $operator, 'values' => [$library], 'connector' => $connector];
+
+        yield 'joined by or' => [[$rule('eq', '10', 'or'), $rule('eq', '11')]];
+        yield 'an or further down' => [[
+            $rule('eq', '10'),
+            ['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => ['mkv'], 'connector' => 'or'],
+            ['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => ['srt'], 'connector' => 'and'],
+        ]];
+        yield 'is not' => [[$rule('neq', '10')]];
+        yield 'does not contain' => [[$rule('not_contains', '10')]];
+        yield 'turned off' => [[['enabled' => false] + $rule('eq', '10')]];
+    }
+
+    /**
+     * Two libraries that a rule names list their folders from the global index, as two libraries
+     * picked in the library picker do, because the folder list streams in folder order there and
+     * a seek of each library would sort every folder first.
+     */
+    public function testATwoLibraryRuleStructureKeepsTheGlobalIndexAsThePickerDoes(): void
+    {
+        $builder = new FolderGroupQueryBuilder();
+        $ruled = $builder->buildGroupStructureQuery($this->libraryRuleState([['10', '11']]));
+        $picked = $builder->buildGroupStructureQuery($this->makeState([10, 11]));
+
+        self::assertStringContainsString('INDEXED BY ' . self::GLOBAL_SORTED, $ruled->sql);
+        self::assertStringContainsString('INDEXED BY ' . self::GLOBAL_SORTED, $picked->sql);
+        self::assertSame($this->rowsForQuery($picked), $this->rowsForQuery($ruled));
+    }
+
+    /**
+     * A folder-view state with one Library is rule for each list of libraries, joined by "and".
+     *
+     * @param list<list<string>> $libraries
+     */
+    private function libraryRuleState(array $libraries): MediaQueryState
+    {
+        $state = $this->makeState([]);
+        $state->filterRules = array_map(
+            static fn(array $values): array => ['source' => 'file', 'field' => 'library_id', 'operator' => 'eq', 'values' => $values, 'connector' => 'and'],
+            $libraries,
+        );
+
+        return $state;
     }
 
     // results, not just plans
@@ -806,6 +950,147 @@ final class FolderGroupIndexSelectionTest extends TestCase
         self::assertSame($this->countRowFor($this->inline($seeked)), $this->countRowFor($this->inline($walked)));
     }
 
+    /**
+     * A view no one counted yet reads how broad its filter is from the filter's media items,
+     * which reads no file row, and the count then walks or seeks as it would for a view
+     * counted before.
+     */
+    public function testTheBreadthOfAOneRuleFilterCountsItsMediaItems(): void
+    {
+        $query = (new FolderGroupQueryBuilder())->buildFilterBreadthQuery($this->titleKindState());
+
+        self::assertNotNull($query);
+        self::assertStringContainsString('LIMIT ' . (SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS + 1), $query->sql);
+        self::assertStringNotContainsString('media_files', $query->sql);
+        self::assertSame(1, RowCast::int($this->db->querySingle($this->inline($query))));
+    }
+
+    /** A view that something else narrows, or whose filter is not one rule that keeps items, has no breadth to read. */
+    #[DataProvider('viewsWithNoFilterBreadth')]
+    public function testAViewNarrowedOtherwiseHasNoFilterBreadth(\Closure $narrow): void
+    {
+        $state = $this->titleKindState();
+        $narrow($state);
+
+        self::assertNull((new FolderGroupQueryBuilder())->buildFilterBreadthQuery($state));
+    }
+
+    /** @return iterable<string, array{\Closure(MediaQueryState): void}> */
+    public static function viewsWithNoFilterBreadth(): iterable
+    {
+        yield 'a library' => [static function (MediaQueryState $state): void {
+            $state->activeLibraryIds = [10];
+        }];
+        yield 'a folder' => [static function (MediaQueryState $state): void {
+            $state->path = '/media/tv';
+        }];
+        yield 'two rules' => [static function (MediaQueryState $state): void {
+            $state->filterRules[] = ['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => ['mkv']];
+        }];
+        yield 'a rule that leaves files out' => [static function (MediaQueryState $state): void {
+            $state->filterRules[0]['operator'] = 'neq';
+        }];
+        yield 'a filter set' => [static function (MediaQueryState $state): void {
+            $state->materializedFilterSets = ['rule' => 'tbr_filter_set_media_item_id_0'];
+        }];
+    }
+
+    // a narrow File Extension rule
+
+    /**
+     * A File Extension rule that keeps few files seeks the extension's index, where walking the
+     * grouping index tests every file of the library: srt, 180 files of 215,000, counted in
+     * about 120 ms walked and 2 ms sought.
+     */
+    public function testANarrowExtensionRuleCountSeeksTheExtensionIndexAndCountsTheSame(): void
+    {
+        $state = $this->extensionState('srt');
+        $builder = new FolderGroupQueryBuilder();
+
+        $sought = $builder->buildGroupCountQuery($state, [], 1);
+        $walked = $builder->buildGroupCountQuery($state, [], null);
+
+        self::assertStringContainsString('INDEXED BY ' . self::EXTENSION, $sought->sql);
+        self::assertStringContainsString('SEARCH mf USING INDEX ' . self::EXTENSION, implode(' | ', $this->planForQuery($sought)));
+        self::assertStringContainsString('INDEXED BY ' . self::GLOBAL_SORTED, $walked->sql);
+        self::assertSame(['total_files' => 1, 'total_dirs' => 1], $this->countRowFor($this->inline($sought)));
+        self::assertSame($this->countRowFor($this->inline($walked)), $this->countRowFor($this->inline($sought)));
+    }
+
+    /** A rule that keeps more files than a seek may read walks the grouping index as before. */
+    public function testABroadExtensionRuleKeepsTheWalk(): void
+    {
+        $query = (new FolderGroupQueryBuilder())->buildGroupCountQuery($this->extensionState('mkv'), [], SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS + 1);
+
+        self::assertStringContainsString('INDEXED BY ' . self::GLOBAL_SORTED, $query->sql);
+        self::assertStringNotContainsString(self::EXTENSION, $query->sql);
+    }
+
+    public function testANarrowExtensionRuleListsItsFoldersFromTheExtensionIndex(): void
+    {
+        $state = $this->extensionState('srt');
+        $builder = new FolderGroupQueryBuilder();
+
+        $sought = $builder->buildGroupStructureQuery($state, [], 1);
+
+        self::assertStringContainsString('INDEXED BY ' . self::EXTENSION, $sought->sql);
+        self::assertSame([['/media/tv/Show', 1]], $this->rowsForQuery($sought));
+        self::assertSame($this->rowsForQuery($builder->buildGroupStructureQuery($state)), $this->rowsForQuery($sought));
+    }
+
+    /** The folders after a given one, which a later page reads, come from the same seek and are the same folders. */
+    public function testANarrowExtensionRuleListsTheFoldersAfterOneFromTheExtensionIndex(): void
+    {
+        $state = $this->extensionState('mkv');
+        $builder = new FolderGroupQueryBuilder();
+
+        $sought = $builder->buildGroupStructureQuery($state, [], 2, '/media/film/Movie');
+
+        self::assertStringContainsString('INDEXED BY ' . self::EXTENSION, $sought->sql);
+        // A group holds every spelling of a folder by its capital letters, and either plan may
+        // name it by any of them, so the folders compare without case.
+        self::assertNotSame([], $this->rowsForQuery($sought));
+        self::assertSame(
+            $this->withoutCase($this->rowsForQuery($builder->buildGroupStructureQuery($state, [], null, '/media/film/Movie'))),
+            $this->withoutCase($this->rowsForQuery($sought)),
+        );
+    }
+
+    /** How broad an extension rule is comes from the extension's index, which reads no file row. */
+    public function testTheBreadthOfAnExtensionRuleCountsItsFilesInTheExtensionIndex(): void
+    {
+        $query = (new FolderGroupQueryBuilder())->buildFilterBreadthQuery($this->extensionState('mkv'));
+
+        self::assertNotNull($query);
+        self::assertStringContainsString('INDEXED BY ' . self::EXTENSION, $query->sql);
+        self::assertMatchesRegularExpression('/SEARCH mf USING (COVERING )?INDEX ' . self::EXTENSION . '/', implode(' | ', $this->planForQuery($query)));
+        $mkv = RowCast::int($this->db->querySingle("SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL AND file_extension = 'mkv'"));
+        self::assertGreaterThan(1, $mkv);
+        self::assertSame($mkv, RowCast::int($this->db->querySingle($this->inline($query))));
+    }
+
+    /** A second rule can keep files the extension's seek leaves out when joined by "or", so it keeps the walk. */
+    public function testAnExtensionRuleBesideAnotherRuleKeepsTheWalk(): void
+    {
+        $state = $this->extensionState('srt');
+        $state->filterRules[0]['connector'] = 'or';
+        $state->filterRules[] = ['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => ['mkv']];
+
+        self::assertStringNotContainsString(self::EXTENSION, (new FolderGroupQueryBuilder())->buildGroupCountQuery($state, [], 1)->sql);
+    }
+
+    /** A folder-view state whose one rule is File Extension is `$extension`, over files that are mkv but one srt. */
+    private function extensionState(string $extension): MediaQueryState
+    {
+        $this->db->exec('CREATE INDEX ' . self::EXTENSION . ' ON media_files(file_extension COLLATE NOCASE, id DESC) WHERE deleted_at IS NULL');
+        $this->db->exec("UPDATE media_files SET file_extension = 'mkv'");
+        $this->db->exec("UPDATE media_files SET file_extension = 'srt', file_path = '/media/tv/Show/s01e01.srt', filename = 's01e01.srt' WHERE id = 1");
+        $state = $this->makeState([]);
+        $state->filterRules = [['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => [$extension], 'connector' => 'and']];
+
+        return $state;
+    }
+
     /** A folder-view state whose one rule keeps the files of series, the show of library 10. */
     private function titleKindState(): MediaQueryState
     {
@@ -875,6 +1160,17 @@ final class FolderGroupIndexSelectionTest extends TestCase
     private function planForQuery(BuiltQuery $query): array
     {
         return $this->planFor($this->inline($query));
+    }
+
+    /**
+     * Writes each folder of the rows in small letters, for plans that may name a group by any spelling.
+     *
+     * @param list<array{string, int}> $rows
+     * @return list<array{string, int}>
+     */
+    private function withoutCase(array $rows): array
+    {
+        return array_map(static fn(array $row): array => [strtolower($row[0]), $row[1]], $rows);
     }
 
     /** @return list<array{string, int}> */

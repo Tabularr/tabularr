@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Repositories;
 
+use App\Core\Database\BuiltQuery;
 use App\Core\Database\Changes\ConnectionChangeMarks;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
@@ -21,6 +22,7 @@ use App\Core\Utils\RowCast;
 use App\Library\Libraries\FolderGroupCountCacheRepository;
 use App\Web\Models\MediaQueryState;
 use App\Web\Models\MediaTableRow;
+use App\Web\Query\FolderCountLock;
 use App\Web\Query\FolderGroupQueryBuilder;
 use App\Web\Query\FolderSetMaterializer;
 use App\Web\Query\FolderStructureKeeper;
@@ -57,6 +59,7 @@ class FolderInterleavedPaginator
         private readonly TransientCountMemo $transientCountMemo,
         private readonly FolderSetMaterializer $folderSets,
         private readonly FolderStructureKeeper $structures,
+        private readonly FolderCountLock $folderCountLock,
     ) {
         $this->db = $mainDatabase->getDb();
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
@@ -82,7 +85,7 @@ class FolderInterleavedPaginator
      * (page - 1) * perPage and total_rows is exact, holds with no engine changes.
      *
      * @param string[] $visibleColumnKeys
-     * @return Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int, folder_plan: list<array{kind: string, group_label?: string, file_count?: int, count?: int}>}>
+     * @return Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int, folder_plan: list<array{kind: string, group_label?: string, file_count?: int, count?: int}>, counted: bool}>
      */
     public function fetch(MediaQueryState $state, array $visibleColumnKeys): Result
     {
@@ -100,13 +103,18 @@ class FolderInterleavedPaginator
         $this->resolvePathScopeShape($state);
 
         // 1. Fast aggregate totals (1 SQL row, no PHP array materialisation), see groupTotals().
-        $totalsResult = $this->groupTotals($state, $visibleColumnKeys);
+        // A page that renders with no kept count lists its window before the view is counted,
+        // and its structure reads how broad the filter is from the filter's keys instead. An
+        // Also Show mode counts first, because its footer says how many files match beside the
+        // count of the files it shows.
+        $totalsResult = $this->groupTotals($state, $visibleColumnKeys, !$state->countsAfterPage || $state->filterMembership !== null);
         if ($totalsResult->isFailure()) {
             return $totalsResult;
         }
-        ['files' => $totalFiles, 'folders' => $folderCount, 'ms' => $countMs] = $totalsResult->getValue();
+        ['files' => $totalFiles, 'folders' => $folderCount, 'ms' => $countMs, 'counted' => $counted] = $totalsResult->getValue();
         $totalRows = $totalFiles + $folderCount;
-        $end = min($offset + $perPage, $totalRows);
+        $end = $counted ? min($offset + $perPage, $totalRows) : $offset + $perPage;
+        $knownFiles = $counted ? $totalFiles : ($state->isPersistable() ? null : $this->filterBreadth($state));
 
         // 2. Stream the group-structure cursor; stop once the window is covered
         // Uses fetchUntil() (not fetchAll()) so SQLite is only stepped as far as the
@@ -114,7 +122,7 @@ class FolderInterleavedPaginator
         // materializing every group row into PHP to read the first handful is not
         // streaming, and it measured 137 ms to read 16 rows. The file total decides
         // whether a filtered structure walks the grouping index or groups every match.
-        $structureQuery = $this->folderGroupQueryBuilder->buildGroupStructureQuery($state, $visibleColumnKeys, $totalFiles);
+        $structureQuery = $this->folderGroupQueryBuilder->buildGroupStructureQuery($state, $visibleColumnKeys, $knownFiles);
         $structureT0 = $this->monotonicClock->now();
 
         $pos = 0;   // interleaved position of the current group's first header
@@ -123,7 +131,7 @@ class FolderInterleavedPaginator
         // A filtered view keeps its structure, so a later block reads its folders from it.
         $kept = $this->structures->window(
             $state,
-            fn(?string $after): \App\Core\Database\BuiltQuery => $this->folderGroupQueryBuilder->buildGroupStructureQuery($state, $visibleColumnKeys, $totalFiles, $after),
+            fn(?string $after): \App\Core\Database\BuiltQuery => $this->folderGroupQueryBuilder->buildGroupStructureQuery($state, $visibleColumnKeys, $knownFiles, $after),
             $offset,
             $end,
         );
@@ -157,6 +165,9 @@ class FolderInterleavedPaginator
                 return $structureResult;
             }
             $groupsRead = $structureResult->getValue();
+        }
+        if (!$counted) {
+            ['counted' => $counted, 'rows' => $totalRows, 'files' => $totalFiles, 'folders' => $folderCount] = self::windowTotals($groups, $offset, $end);
         }
 
         /** @var list<array{kind: string, group_label?: string, file_count?: int, count?: int}> $plan */
@@ -213,11 +224,36 @@ class FolderInterleavedPaginator
             $offset,
         ), LogCategory::forClass(self::class));
 
-        /** @var array{rows: list<MediaTableRow>, total_rows: int, total_files: int, folder_plan: list<array{kind: string, group_label?: string, file_count?: int, count?: int}>} $payload */
-        $payload = ['rows' => $rows, 'total_rows' => $totalRows, 'total_files' => $totalFiles, 'folder_plan' => $plan];
-        /** @var Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int, folder_plan: list<array{kind: string, group_label?: string, file_count?: int, count?: int}>}> $result */
+        /** @var array{rows: list<MediaTableRow>, total_rows: int, total_files: int, folder_plan: list<array{kind: string, group_label?: string, file_count?: int, count?: int}>, counted: bool} $payload */
+        $payload = ['rows' => $rows, 'total_rows' => $totalRows, 'total_files' => $totalFiles, 'folder_plan' => $plan, 'counted' => $counted];
+        /** @var Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int, folder_plan: list<array{kind: string, group_label?: string, file_count?: int, count?: int}>, counted: bool}> $result */
         $result = Result::successWithArray($payload, 'Folder interleaved query complete.', LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
         return $result;
+    }
+
+    /**
+     * The totals a page that listed its window before the view was counted reports, from the
+     * groups its window reached. A first page whose folders ended before its window ended read
+     * every folder of the view, so its totals are the view's and it counts as counted. Any other
+     * page reports the rows its folders reach, at least its window, which the grid's scroll
+     * reaches until the count the grid asks for next arrives, and the files of those folders.
+     *
+     * @param list<array{pos: int, label: string, count: int, spellings: int}> $groups
+     * @return array{counted: bool, rows: int, files: int, folders: int}
+     */
+    private static function windowTotals(array $groups, int $offset, int $end): array
+    {
+        $reached = $offset;
+        $files = 0;
+        $folders = 0;
+        foreach ($groups as $group) {
+            $reached = max($reached, $group['pos'] + $group['spellings'] + $group['count']);
+            $files += $group['count'];
+            $folders += $group['spellings'];
+        }
+        $whole = $offset === 0 && $reached < $end;
+
+        return ['counted' => $whole, 'rows' => $whole ? $reached : max($reached, $end), 'files' => $files, 'folders' => $folders];
     }
 
     /**
@@ -234,10 +270,13 @@ class FolderInterleavedPaginator
      * worker, which takes the next page while this one answers the folder values beside it, finds
      * it there rather than counting the view again.
      *
+     * With `$countIfMissing` false a view no one kept a count of is not counted, and its totals
+     * are zero with `counted` false, see {@see MediaQueryState::$countsAfterPage}.
+     *
      * @param string[] $visibleColumnKeys
-     * @return Result<array{files: int, folders: int, ms: float}>
+     * @return Result<array{files: int, folders: int, ms: float, counted: bool}>
      */
-    private function groupTotals(MediaQueryState $state, array $visibleColumnKeys): Result
+    private function groupTotals(MediaQueryState $state, array $visibleColumnKeys, bool $countIfMissing = true): Result
     {
         $countT0 = $this->monotonicClock->now();
         // A filter's dates that name a time from now are part of the key, see MediaQueryState::keptKey().
@@ -272,54 +311,137 @@ class FolderInterleavedPaginator
         }
 
         if ($cached !== null) {
-            $totalFiles = $cached['total_files'];
-            $folderCount = $cached['total_dirs'];
-            $countMs = ($this->monotonicClock->now() - $countT0) * 1000;
-            $this->logger->debug(sprintf(
-                'Group count cache hit in %.2fms (files=%s dirs=%s).',
-                $countMs,
-                CountFormatter::format($totalFiles),
-                CountFormatter::format($folderCount),
-            ), LogCategory::forClass(self::class));
-        } else {
-            $countQuery ??= $this->folderGroupQueryBuilder->buildGroupCountQuery($state, $visibleColumnKeys, null);
-            $countResult = $this->sqliteStatementRunner->fetchOne(
-                $countQuery->sql,
-                $countQuery->bindings,
-                'group count',
-                LogCategory::forClass(self::class),
-            );
-            $countMs = ($this->monotonicClock->now() - $countT0) * 1000;
-            if ($countResult->isFailure()) {
-                return $countResult;
-            }
-            $countRow = $countResult->getValue();
-            if ($countRow === null) {
-                return Result::databaseFailure('Group count query returned no row.')->withCategory(LogCategory::forClass(self::class));
-            }
-            $totalFiles = RowCast::int($countRow['total_files'] ?? 0);
-            $folderCount = RowCast::int($countRow['total_dirs'] ?? 0);
-            $this->logger->debug(sprintf(
-                'Group count computed live in %.2fms (files=%s dirs=%s).',
-                $countMs,
-                CountFormatter::format($totalFiles),
-                CountFormatter::format($folderCount),
-            ), LogCategory::forClass(self::class));
+            return $this->totalsRead($cached, $countT0, 'Group count cache hit in %.2fms (files=%s dirs=%s).');
+        }
+        if (!$countIfMissing) {
+            $this->logger->debug('No group count is kept, so the page lists its folders before the view is counted.', LogCategory::forClass(self::class));
 
-            // Best-effort: a failed cache write degrades to "recompute every time,"
-            // never the main request. An unknown stamp stores nothing, because the
-            // count could not be told apart from one that raced a write.
-            if (!$persistable) {
-                $stamp = $this->transientCountMemo->storeUnlessChanged($cacheKey, $marks, $totalFiles, $folderCount, [$countQuery->sql]);
-            }
-            if ($stamp !== null) {
-                $this->folderGroupCountCacheRepository
-                    ->store($rowKey, $stamp, $totalFiles, $folderCount)
-                    ->log($this->resultHandler, __METHOD__);
+            return Result::successWithArray(
+                ['files' => 0, 'folders' => 0, 'ms' => ($this->monotonicClock->now() - $countT0) * 1000, 'counted' => false],
+                'Folder totals not counted yet.',
+                LogLevel::Debug,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+
+        // The browser asks for a view's first two pages at once, and the other web worker may be
+        // counting this view now. The lock lets one of them count, and the other reads the count
+        // it stored as soon as the lock is free, see FolderCountLock.
+        $countQuery ??= $this->folderGroupQueryBuilder->buildGroupCountQuery($state, $visibleColumnKeys, null);
+        // A filter this worker never counted says how broad it is through a count of its keys,
+        // which a count it did count reads from the files it found.
+        if (!$persistable && $this->transientCountMemo->lastFiles($cacheKey) === null) {
+            $keys = $this->filterBreadth($state);
+            if ($keys !== null) {
+                $countQuery = $this->folderGroupQueryBuilder->buildGroupCountQuery($state, $visibleColumnKeys, $keys);
             }
         }
 
-        return Result::successWithArray(['files' => $totalFiles, 'folders' => $folderCount, 'ms' => $countMs], 'Folder totals read.', LogLevel::Debug)
+        return $this->folderCountLock->run($rowKey, function () use ($cacheKey, $rowKey, $persistable, $stamp, $marks, $countQuery, $countT0): Result {
+            $stored = null;
+            if (!$persistable) {
+                $stored = $this->sharedCount($cacheKey, $rowKey, $marks, $countQuery->sql);
+            } elseif ($stamp !== null) {
+                $found = $this->folderGroupCountCacheRepository->find($cacheKey, $stamp)->log($this->resultHandler, __METHOD__);
+                $stored = $found->isSuccess() ? $found->getValue() : null;
+            }
+            if ($stored !== null) {
+                return $this->totalsRead($stored, $countT0, 'Group count read in %.2fms after another request counted it (files=%s dirs=%s).');
+            }
+
+            return $this->countLive($cacheKey, $rowKey, $persistable, $stamp, $marks, $countQuery, $countT0);
+        });
+    }
+
+    /**
+     * How many media items or files the view's filter matches, read up to just past the number
+     * at which a count walks the grouping index, or null when the filter has no such count or it
+     * failed, see {@see FolderGroupQueryBuilder::buildFilterBreadthQuery()}.
+     */
+    private function filterBreadth(MediaQueryState $state): ?int
+    {
+        $query = $this->folderGroupQueryBuilder->buildFilterBreadthQuery($state);
+        if ($query === null) {
+            return null;
+        }
+        $startedAt = $this->monotonicClock->now();
+        $result = $this->sqliteStatementRunner
+            ->fetchScalarInt($query->sql, $query->bindings, 'filter breadth', LogCategory::forClass(self::class))
+            ->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure()) {
+            return null;
+        }
+        $this->logger->debug(sprintf(
+            'Filter breadth read in %.2fms (keys=%s).',
+            ($this->monotonicClock->now() - $startedAt) * 1000,
+            CountFormatter::format($result->getValue()),
+        ), LogCategory::forClass(self::class));
+
+        return $result->getValue();
+    }
+
+    /**
+     * Counts the files and folders of a view whose count no one kept, and keeps the count.
+     *
+     * @return Result<array{files: int, folders: int, ms: float, counted: bool}>
+     */
+    private function countLive(string $cacheKey, string $rowKey, bool $persistable, ?int $stamp, ?ConnectionChangeMarks $marks, BuiltQuery $countQuery, float $countT0): Result
+    {
+        $countResult = $this->sqliteStatementRunner->fetchOne(
+            $countQuery->sql,
+            $countQuery->bindings,
+            'group count',
+            LogCategory::forClass(self::class),
+        );
+        $countMs = ($this->monotonicClock->now() - $countT0) * 1000;
+        if ($countResult->isFailure()) {
+            return $countResult;
+        }
+        $countRow = $countResult->getValue();
+        if ($countRow === null) {
+            return Result::databaseFailure('Group count query returned no row.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $totalFiles = RowCast::int($countRow['total_files'] ?? 0);
+        $folderCount = RowCast::int($countRow['total_dirs'] ?? 0);
+        $this->logger->debug(sprintf(
+            'Group count computed live in %.2fms (files=%s dirs=%s).',
+            $countMs,
+            CountFormatter::format($totalFiles),
+            CountFormatter::format($folderCount),
+        ), LogCategory::forClass(self::class));
+
+        // Best-effort: a failed cache write degrades to "recompute every time,"
+        // never the main request. An unknown stamp stores nothing, because the
+        // count could not be told apart from one that raced a write.
+        if (!$persistable) {
+            $stamp = $this->transientCountMemo->storeUnlessChanged($cacheKey, $marks, $totalFiles, $folderCount, [$countQuery->sql]);
+        }
+        if ($stamp !== null) {
+            $this->folderGroupCountCacheRepository
+                ->store($rowKey, $stamp, $totalFiles, $folderCount)
+                ->log($this->resultHandler, __METHOD__);
+        }
+
+        return Result::successWithArray(['files' => $totalFiles, 'folders' => $folderCount, 'ms' => $countMs, 'counted' => true], 'Folder totals read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The totals of a count kept earlier, logged with `$message`.
+     *
+     * @param array{total_files: int, total_dirs: int} $kept
+     * @return Result<array{files: int, folders: int, ms: float, counted: bool}>
+     */
+    private function totalsRead(array $kept, float $countT0, string $message): Result
+    {
+        $countMs = ($this->monotonicClock->now() - $countT0) * 1000;
+        $this->logger->debug(sprintf(
+            $message,
+            $countMs,
+            CountFormatter::format($kept['total_files']),
+            CountFormatter::format($kept['total_dirs']),
+        ), LogCategory::forClass(self::class));
+
+        return Result::successWithArray(['files' => $kept['total_files'], 'folders' => $kept['total_dirs'], 'ms' => $countMs, 'counted' => true], 'Folder totals read.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -429,7 +551,7 @@ class FolderInterleavedPaginator
      * keeps with the position of each folder's header.
      *
      * @param string[] $visibleColumnKeys
-     * @return Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int, folder_plan: list<array{kind: string, group_label?: string, file_count?: int, count?: int}>}>
+     * @return Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int, folder_plan: list<array{kind: string, group_label?: string, file_count?: int, count?: int}>, counted: bool}>
      */
     private function fetchByColumn(MediaQueryState $state, array $visibleColumnKeys, int $offset, int $perPage): Result
     {
@@ -459,7 +581,7 @@ class FolderInterleavedPaginator
         }
 
         return Result::successWithArray(
-            ['rows' => $rows->getValue(), 'total_rows' => $totalRows, 'total_files' => $totals['files'], 'folder_plan' => $plan],
+            ['rows' => $rows->getValue(), 'total_rows' => $totalRows, 'total_files' => $totals['files'], 'folder_plan' => $plan, 'counted' => true],
             'Folder page by a column complete.',
             LogLevel::Verbose,
         )->withCategory(LogCategory::forClass(self::class));

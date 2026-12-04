@@ -114,7 +114,7 @@ final class EpisodeOrderPlanner
                 return $episodes;
             }
             $paths = array_merge(...array_map(static fn(ServerEpisode $episode): array => $episode->paths, $episodes->getValue()));
-            $held = $this->held->atPaths(array_values(array_unique(array_map(static fn(string $path): string => PathNormalizer::normalize($mapper->toLocal($path)), $paths))));
+            $held = $this->held->atPaths(array_values(array_unique(array_map(PathNormalizer::normalize(...), array_filter(array_map($mapper->toLocal(...), $paths), is_string(...))))));
             if ($held->isFailure()) {
                 return $held;
             }
@@ -175,7 +175,10 @@ final class EpisodeOrderPlanner
         foreach ($episodes as $episode) {
             $then[$episode->remoteId] = isset($list[$episode->code()]) ? $list[$episode->code()]->guid : 'local://' . $episode->remoteId;
             foreach ($episode->paths as $path) {
-                $atPath[PathNormalizer::normalize($mapper->toLocal($path))][] = $episode->remoteId;
+                $local = $mapper->toLocal($path);
+                if ($local !== null) {
+                    $atPath[PathNormalizer::normalize($local)][] = $episode->remoteId;
+                }
             }
         }
         $origins = WatchMarkMoves::origins($episodes, $then);
@@ -183,7 +186,11 @@ final class EpisodeOrderPlanner
         return array_map(static function (ServerEpisode $episode) use ($list, $held, $mapper, $atPath, $origins): PlannedEpisode {
             $holds = null;
             foreach ($episode->paths as $path) {
-                $path = PathNormalizer::normalize($mapper->toLocal($path));
+                $local = $mapper->toLocal($path);
+                if ($local === null) {
+                    continue;
+                }
+                $path = PathNormalizer::normalize($local);
                 $known = $held[$path] ?? [];
                 $there = $atPath[$path] ?? [];
                 $part = array_search($episode->remoteId, $there, true);

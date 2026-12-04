@@ -22,7 +22,7 @@ final class DesktopWindowTrustsOnlyTheServerTest extends TestCase
         // Both are told who may hold their connection, and each of their callers names one.
         foreach ([
             'fn launch_from(' => ['if !trusted(&stream) {', 'stream.write_all('],
-            'fn exchange(' => ['if !trusted(&stream) {', '.and_then(|_| stream.write_all(request))'],
+            'fn exchange(' => ['if !trusted(&stream) {', '.and_then(|_| stream.write_all(request.as_bytes()))'],
         ] as $function => [$check, $send]) {
             $start = strpos($endpoint, $function);
             self::assertIsInt($start, $function);
@@ -42,7 +42,7 @@ final class DesktopWindowTrustsOnlyTheServerTest extends TestCase
         self::assertMatchesRegularExpression('/fn other_server\(&self\) -> OtherServer \{\n        if self\.launch_from\(self\.port\(\), OTHER_SERVER_PROBE, \|_\| true\)\.is_some\(\) \{\n            OtherServer::Answers\n/', $endpoint);
         self::assertStringContainsString('let claimed = self.claim(code, timeout, self.trusts());', $endpoint);
         self::assertStringContainsString('self.claim(code, timeout, crate::listener::serves_as_the_package)', $endpoint, 'A code read with an administrator\'s password goes to the package\'s account alone.');
-        self::assertStringContainsString('self.exchange(CLAIM_PAGE_REQUEST, timeout, crate::listener::serves_as_the_package)?;', $endpoint);
+        self::assertStringContainsString('self.exchange(&loopback_request("GET /claim", self.port()), timeout, crate::listener::serves_as_the_package)?;', $endpoint);
     }
 
     /**

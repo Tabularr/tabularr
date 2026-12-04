@@ -12,8 +12,10 @@ declare(strict_types=1);
  *
  * Every form takes `--dry-run`, which prints each step and remote command without connecting,
  * `--config=FILE`, the maintainer's file of hosts and folders, by default `~/.tabularr/website-upload.json`,
- * and `--ca-file=FILE`, the certificate authorities that the requests to the live website trust, which a
- * PHP for Windows without `curl.cainfo` needs. The setting `ca` in the file does the same for every run.
+ * and `--ca-file=FILE`, the certificate authorities that the requests to the live website trust. The
+ * setting `ca` in the file does the same for every run. Without either, the requests trust the file PHP's
+ * `curl.cainfo` names, or else a bundle found on this computer, such as Git for Windows' own, and the
+ * run's first line says which.
  * A `--preview` upload waits on the host, and `switch --to=ID --allow-preview` puts that preview build live,
  * for a closed test before the release's tag exists. The website's README "Uploading the websites"
  * describes each step.
@@ -59,7 +61,14 @@ if (is_string($config)) {
     fwrite(STDERR, $config . "\n");
     exit(1);
 }
-$run = new UploadRun($config, $repository, $options, time());
+// The file the run or the settings name, else PHP's own, else one found here, and the run says which.
+$caBundle = ReleaseCaBundle::find($config->ca, ReleaseCaBundle::phpSettings(), ReleaseCaBundle::here());
+if (is_string($caBundle)) {
+    fwrite(STDERR, $caBundle . "\n");
+    exit(1);
+}
+print $caBundle->said . "\n";
+$run = new UploadRun($config->withCa($caBundle->path), $repository, $options, time());
 if ($run->dryRun()) {
     print "Dry run of {$action} for {$site->title()}. Nothing connects, builds, or changes.\n";
 }

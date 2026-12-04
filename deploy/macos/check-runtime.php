@@ -48,7 +48,7 @@ function json(string $path): array
 /**
  * What a thin 64-bit Mach-O file says about itself.
  *
- * @return array{cpu: int, type: int, platform: int, minimum: string, sdk: string, dylibs: list<string>, defined: array<string, true>, exported: array<string, true>, imports: array<string, bool>, sections: array<string, array{int, int}>, uuid: int, signature: array{int, int}}|string
+ * @return array{cpu: int, type: int, platform: int, minimum: string, sdk: string, dylibs: list<string>, defined: array<string, true>, external: array<string, true>, imports: array<string, bool>, sections: array<string, array{int, int}>, uuid: int, signature: array{int, int}}|string
  */
 function readMachO(string $bytes): array|string
 {
@@ -57,7 +57,7 @@ function readMachO(string $bytes): array|string
         return 'it is not a thin 64-bit Mach-O file';
     }
 
-    $file = ['cpu' => $header['cpu'], 'type' => $header['type'], 'platform' => 0, 'minimum' => '', 'sdk' => '', 'dylibs' => [], 'defined' => [], 'exported' => [], 'imports' => [], 'sections' => [], 'uuid' => 0, 'signature' => [0, 0]];
+    $file = ['cpu' => $header['cpu'], 'type' => $header['type'], 'platform' => 0, 'minimum' => '', 'sdk' => '', 'dylibs' => [], 'defined' => [], 'external' => [], 'imports' => [], 'sections' => [], 'uuid' => 0, 'signature' => [0, 0]];
     $version = static fn(int $packed): string => ($packed >> 16) . '.' . (($packed >> 8) & 0xff);
     $text = static fn(int $offset, int $length): string => rtrim(substr($bytes, $offset, $length), "\0");
     $at = 32;
@@ -117,10 +117,12 @@ function readMachO(string $bytes): array|string
             $file['imports'][$name] = ($entry['description'] & 0x40) !== 0;
         } else {
             $file['defined'][$name] = true;
-            // N_EXT. A symbol without it is static to its own file, such as the CLI server's
-            // module entry in PHP 8.6, and no static entry is an extension PHP loads.
-            if (($entry['type'] & 0x01) !== 0) {
-                $file['exported'][$name] = true;
+            // N_EXT or N_PEXT. The build links every extension's module entry as a private
+            // extern, which keeps N_PEXT and loses N_EXT, while a symbol with neither is static
+            // to its own file, such as the CLI server's module entry in PHP 8.6, and no static
+            // entry is an extension PHP loads.
+            if (($entry['type'] & 0x11) !== 0) {
+                $file['external'][$name] = true;
             }
         }
     }
@@ -184,7 +186,7 @@ function reasons(string $bytes, string $root): array
             $reasons[] = "it lacks the extension {$extension}, which composer.json asks for";
         }
     }
-    foreach (array_keys($file['exported']) as $symbol) {
+    foreach (array_keys($file['external']) as $symbol) {
         if (preg_match('/^_(?:php_)?([a-z0-9_]+)_module_entry$/D', $symbol, $match) === 1 && !in_array($match[1], [...$wanted, ...ALWAYS_ON], true)) {
             $reasons[] = "it carries the extension {$match[1]}, which composer.json does not name";
         }

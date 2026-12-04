@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Deployment;
 
+use App\Core\Process\PhpCliCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
@@ -77,7 +78,7 @@ final class RunAppSupervisorTest extends TestCase
                         echo "check $*" >> "$TABULARR_DATA_DIR/port-checks"
                         cat "$TABULARR_DATA_DIR/runtime/startup/startup-issue.txt" >> "$TABULARR_DATA_DIR/issues-seen" 2>/dev/null
                         cat "${RUNTIME_DIRECTORY:-/nonexistent}/startup-issue.txt" >> "$TABULARR_DATA_DIR/public-issues-seen" 2>/dev/null
-                        checks="$(wc -l < "$TABULARR_DATA_DIR/port-checks")"
+                        checks="$(wc -l < "$TABULARR_DATA_DIR/port-checks" | tr -d ' ')"
                         [ "$checks" -le "${FAKE_PORT_HELD_CHECKS:-0}" ] || exit 0
                         if [ "$checks" -eq "${FAKE_STOP_AT_CHECK:-0}" ]; then
                             (sleep 1; kill -TERM "$PPID") < /dev/null > /dev/null 2>&1 &
@@ -122,7 +123,7 @@ final class RunAppSupervisorTest extends TestCase
                     cp "$TABULARR_DATA_DIR/listening" "$APP_LIFECYCLE_TCP_TABLES" 2>/dev/null
                     listener=""
                     if [ -n "${FAKE_LISTEN_PORT:-}" ]; then
-                        "$FAKE_PHP" -r '$s = stream_socket_server("tcp://127.0.0.1:" . $argv[1]); while ($s && ($c = @stream_socket_accept($s, 30))) { file_put_contents($argv[2], "accepted" . PHP_EOL, FILE_APPEND); fclose($c); }' \
+                        "$FAKE_PHP" ${FAKE_PHP_CLI:+"$FAKE_PHP_CLI"} -r '$s = stream_socket_server("tcp://127.0.0.1:" . $argv[1]); while ($s && ($c = @stream_socket_accept($s, 30))) { file_put_contents($argv[2], "accepted" . PHP_EOL, FILE_APPEND); fclose($c); }' \
                             "$FAKE_LISTEN_PORT" "$TABULARR_DATA_DIR/accepted" < /dev/null > /dev/null 2>&1 &
                         listener=$!
                     fi
@@ -1099,7 +1100,8 @@ Content-Type: application/json
             'FAKE_END_ONCE_SEEN'              => '1',
             'FAKE_SEEN_IN_STATUS'             => 'accepted',
             'FAKE_SEEN_NAPS'                  => '40',
-            'FAKE_PHP'                        => PHP_BINARY,
+            'FAKE_PHP'                        => PhpCliCommand::prefix()[0],
+            'FAKE_PHP_CLI'                    => PhpCliCommand::prefix()[1] ?? '',
             'APP_LIFECYCLE_STARTED_SECONDS'   => '0',
             'APP_LIFECYCLE_FAILED_START_WAIT' => '0',
             'APP_LIFECYCLE_PROBE_ADDRESSES'   => '127.0.0.1',
@@ -1685,6 +1687,9 @@ Content-Type: application/json
 
     public function testOffAMacAProgramFolderReachedDirectlyRunsTheBundledFrankenphp(): void
     {
+        if (PHP_OS_FAMILY === 'Darwin') {
+            self::markTestSkipped('On a Mac run-app.sh runs the server from the bundle it builds, which the Mac tests check.');
+        }
         $this->writeCaddyfile(self::ownWebRoot());
 
         [$exit, $output] = $this->runApp([]);

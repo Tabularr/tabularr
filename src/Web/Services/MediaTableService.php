@@ -187,7 +187,7 @@ class MediaTableService
         }
 
         $tableData = $rowsResult->getValue();
-        /** @var array{rows: list<MediaTableRow>, total_rows: int, total_files: int, total_matches: int|null, folder_plan?: list<array{kind: string, group_label?: string, file_count?: int, count?: int, match_count?: int}>} $tableData */
+        /** @var array{rows: list<MediaTableRow>, total_rows: int, total_files: int, total_matches: int|null, folder_plan?: list<array{kind: string, group_label?: string, file_count?: int, count?: int, match_count?: int}>, counted?: bool} $tableData */
         $rows = $tableData['rows'] ?? [];
         $totalRows = $tableData['total_rows'] ?? 0;
         // A folder view interleaves a header per folder, which total_rows counts and the footer does not.
@@ -218,6 +218,9 @@ class MediaTableService
                 'per_page'      => $state->perPage,
                 'total_rows'    => $totalRows,
                 'total_files'   => $totalFiles,
+                // False while a Folder view page lists its folders before the view is counted,
+                // see MediaQueryState::$countsAfterPage.
+                'counted'       => $tableData['counted'] ?? true,
                 'returned_rows' => count($rowArrays),
                 'returned_files' => $returnedFiles,
                 'total_matches' => $totalMatches,
@@ -684,6 +687,7 @@ class MediaTableService
                 'per_page'      => $state->perPage,
                 'total_rows'    => 0,
                 'total_files'   => 0,
+                'counted'       => true,
                 'returned_rows' => 0,
                 'returned_files' => 0,
                 'total_matches' => null,

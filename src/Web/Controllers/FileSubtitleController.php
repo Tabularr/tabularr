@@ -295,8 +295,12 @@ final class FileSubtitleController
     }
 
     /**
-     * GET /ui/files/{mediaFileId}/embedded-subtitle?track=N&format=vtt|ass|sup, and the same
+     * GET /ui/files/{mediaFileId}/embedded-subtitle?track=N&format=vtt|ass|sup|mks, and the same
      * under /ui/staged/{id}/outputs/{index} and /ui/trash-copies/{id}
+     *
+     * `sup` and `mks` copy a bitmap track's packets unchanged. `sup` is for PGS alone, because
+     * FFmpeg's sup muxer refuses every other codec, and `mks` puts VobSub or any other bitmap
+     * codec in a Matroska file that the browser renderer reads.
      *
      * A library file's trashed copy is included: the preview modal offers the same track list
      * for a trashed file as for a live one, so refusing it left every one of those tracks
@@ -313,16 +317,18 @@ final class FileSubtitleController
         $trackIndex = max(0, $request->getIntQuery('track', 0));
 
         $format = strtolower($request->getStringQuery('format', 'vtt'));
-        $format = in_array($format, ['vtt', 'ass', 'sup'], true) ? $format : 'vtt';
+        $format = in_array($format, ['vtt', 'ass', 'sup', 'mks'], true) ? $format : 'vtt';
+        $isBitmap = $format === 'sup' || $format === 'mks';
 
         $outputFormat = match ($format) {
             'ass' => 'ass',
             'sup' => 'sup',
+            'mks' => 'matroska',
             default => 'webvtt',
         };
-        $contentType = match ($format) {
-            'ass' => 'text/x-ssa; charset=UTF-8',
-            'sup' => 'application/octet-stream',
+        $contentType = match (true) {
+            $format === 'ass' => 'text/x-ssa; charset=UTF-8',
+            $isBitmap => 'application/octet-stream',
             default => 'text/vtt; charset=UTF-8',
         };
 
@@ -330,7 +336,7 @@ final class FileSubtitleController
             ->with('-nostdin')
             ->with('-i', WindowsLongPath::forToolArgument($realFilePath))
             ->with('-map', '0:s:' . $trackIndex)
-            ->withWhen($format === 'sup', '-c:s', 'copy')
+            ->withWhen($isBitmap, '-c:s', 'copy')
             // ffmpeg ends at the size itself, because on Windows it writes ahead of a browser that reads slowly.
             ->with('-fs', (string) SettingsRegistry::EMBEDDED_SUBTITLE_STREAM_MAX_BYTES)
             ->with('-f', $outputFormat, 'pipe:1');

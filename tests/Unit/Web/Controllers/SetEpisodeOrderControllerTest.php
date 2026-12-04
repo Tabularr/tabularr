@@ -263,6 +263,16 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertMatchesRegularExpression('/\.so-library \+ \.so-library::before \{\s*content: ", ";\s*\}/', $css, 'Where the columns do not fit, the libraries read as a list.');
     }
 
+    /** The button that opens a row's episodes turns its chevron down while the episodes show, as other rows that open do. */
+    public function testTheExpandButtonsChevronTurnsWhenTheRowOpens(): void
+    {
+        $read = $this->drawRows('1=order:tvdbDvd', kept: false);
+
+        self::assertMatchesRegularExpression('/<button type="button" class="btn btn--ghost btn--sm btn--icon so-expand" aria-expanded="false"[^>]*data-action="set-episode-order\.open">/', $read);
+        $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/set-episode-order.css');
+        self::assertMatchesRegularExpression('/\.so-expand\[aria-expanded="true"\] > i \{\s*transform: rotate\(90deg\);\s*\}/', $css);
+    }
+
     public function testASeriesInTwoLibrariesSaysWhatThatMeans(): void
     {
         $this->orders->items = ['900' => '1', '901' => '2'];

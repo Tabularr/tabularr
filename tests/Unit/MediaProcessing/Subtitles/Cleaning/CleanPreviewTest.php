@@ -154,7 +154,7 @@ final class CleanPreviewTest extends TestCase
      * A request for a donation beside an ad line is an ad line too, so a subber's cue of a notice,
      * a credit, and a Ko-fi request keeps only the notice, as fan cue ss0452 of the corpus holds them.
      * A line of dialogue that names Ko-fi or PayPal in a cue of its own stays, because no ad line
-     * stands beside it.
+     * stands beside it. The reason counts the two lines the cue loses.
      */
     public function testADonationRequestBesideAnAdLineGoesWithIt(): void
     {
@@ -169,6 +169,7 @@ final class CleanPreviewTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $data = $result->getValue();
         self::assertSame([[1, 'trimmed']], array_map(static fn(array $change): array => [$change['originalIndex'], $change['kind']], $data['changes']));
+        self::assertStringStartsWith('The cue holds two ad lines, which are removed, and a line of dialogue, which stays.', $data['changes'][0]['reason']);
         self::assertStringContainsString("00:00:01,000 --> 00:00:04,000\nMay contain inaccuracies or missing lines.\n\n", $data['afterText']);
         self::assertStringNotContainsString('@cannoteven', $data['afterText']);
         self::assertStringNotContainsString('supporting me', $data['afterText']);

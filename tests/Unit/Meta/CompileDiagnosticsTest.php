@@ -23,8 +23,11 @@ final class CompileDiagnosticsTest extends TestCase
 
     private const string REPO_ROOT = __DIR__ . '/../../..';
 
-    /** The folders whose PHP files ship or run beside the app. */
-    private const array FOLDERS = ['src', 'bin', 'web', 'tools'];
+    /**
+     * The folders whose PHP files ship or run beside the app. deploy/ holds the scripts the
+     * packages run on the bundled PHP, and examples/ the script task a person copies.
+     */
+    private const array FOLDERS = ['src', 'bin', 'web', 'tools', 'deploy', 'examples'];
 
     /** The folders under tools/ that hold no PHP of Tabularr's own. */
     private const array SKIPPED = ['tools/lint/node_modules', 'tools/node_modules'];
@@ -51,6 +54,21 @@ final class CompileDiagnosticsTest extends TestCase
         }
 
         self::assertSame([], $offenders, 'These lines are what PHP ' . PHP_VERSION . ' printed while it compiled the files:');
+    }
+
+    /**
+     * The scripts the packages run on the bundled PHP are compiled too, such as the container's
+     * healthcheck, the status notice run-app.sh starts, and the script task a person copies from
+     * the examples, because they meet a new PHP version on the same day as the app does.
+     */
+    public function testTheScriptsThePackagesRunAreCompiledToo(): void
+    {
+        $files = $this->phpFiles();
+        $root = str_replace('\\', '/', (string) realpath(self::REPO_ROOT));
+
+        foreach (['deploy/notify-status.php', 'deploy/docker/healthcheck.php', 'deploy/check-runtime-extensions.php', 'examples/script-tasks/FindSampleFiles.php'] as $script) {
+            self::assertContains($root . '/' . $script, $files, $script . ' is not compiled by the check.');
+        }
     }
 
     /**

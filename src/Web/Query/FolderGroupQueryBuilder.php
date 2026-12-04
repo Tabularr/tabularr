@@ -19,6 +19,9 @@ use App\Web\Models\MediaQueryState;
  */
 final class FolderGroupQueryBuilder
 {
+    /** The index that seeks a file's extension without case, see {@see self::narrowExtensionSeek()}. */
+    private const string EXTENSION_INDEX = 'idx_media_files_sort_file_extension';
+
     private readonly FilterConditionBuilder $filterConditionBuilder;
     private readonly MediaTableWhereBuilder $whereBuilder;
 
@@ -147,6 +150,11 @@ final class FolderGroupQueryBuilder
         }
         $walks = $knownFiles !== null && $knownFiles > SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS;
         $indexedBy = $this->folderGroupIndexFor($state, $joinSql, $where->sql, false, $band !== null, $walks);
+        $extension = $this->narrowExtensionSeek($state, $where, $knownFiles);
+        if ($extension !== null) {
+            $scoped = new SqlFragment($scoped->sql . ' AND ' . $extension->sql, array_merge($scoped->bindings, $extension->bindings));
+            $indexedBy = ' INDEXED BY ' . self::EXTENSION_INDEX;
+        }
         $dirExprForIndex = self::GROUP_DIRECTORY_EXPRESSION;
         // Natural sorting orders the groups as the folder slices order their files. It sorts
         // every group before the first is read, so the index no longer streams them.
@@ -388,6 +396,7 @@ final class FolderGroupQueryBuilder
         bool $forCount = false,
         bool $hasDirectoryBand = false,
         bool $walks = false,
+        bool $fewFiles = false,
     ): string {
         // A task's results are its job's files, which the membership seeks by id. With no
         // statistics in either database SQLite walks the grouping index instead and probes
@@ -409,7 +418,18 @@ final class FolderGroupQueryBuilder
             return '';
         }
 
-        $libraryCount = count($state->scopeLibraryIds());
+        // A filter whose Library rules confine the view counts as its scope when the library
+        // picker names none, see MediaTableIndexHints::ruleLibraryIds(). Rules that name two or
+        // more libraries seek them only when they hold few files, see buildFilterBreadthQuery(),
+        // and otherwise walk the global index, as the view did before rules narrowed it.
+        $libraryIds = $state->scopeLibraryIds();
+        if ($libraryIds === []) {
+            $libraryIds = MediaTableIndexHints::ruleLibraryIds($state, $whereSql);
+            if (count($libraryIds) > 1 && !$fewFiles) {
+                $libraryIds = [];
+            }
+        }
+        $libraryCount = count($libraryIds);
         // One library forces the scoped index even through a JOIN, for both the structure
         // and the count query. A count over two or more libraries with no joins uses the
         // same index, because the count has no ordering requirement and seeking one range
@@ -554,7 +574,20 @@ final class FolderGroupQueryBuilder
         if ($filter === null) {
             $indexedBy = ($state->directChildrenOnly && $state->path !== '' && $joinSql === '' && !$state->listsRemovedFiles())
                 ? ' INDEXED BY idx_media_files_sort_group_file_extension'
-                : $this->folderGroupIndexFor($state, $joinSql, $where->sql, true, $band !== null, $walks);
+                : $this->folderGroupIndexFor(
+                    $state,
+                    $joinSql,
+                    $where->sql,
+                    true,
+                    $band !== null,
+                    $walks,
+                    $expectedFiles !== null && $expectedFiles <= SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS,
+                );
+        }
+        $extension = $this->narrowExtensionSeek($state, $where, $expectedFiles);
+        if ($extension !== null) {
+            $scoped = new SqlFragment($scoped->sql . ' AND ' . $extension->sql, array_merge($scoped->bindings, $extension->bindings));
+            $indexedBy = ' INDEXED BY ' . self::EXTENSION_INDEX;
         }
         $dirExprForIndex = self::GROUP_DIRECTORY_EXPRESSION;
 
@@ -568,6 +601,129 @@ final class FolderGroupQueryBuilder
             . $scoped->sql
             . " GROUP BY {$dirExprForIndex} COLLATE NOCASE)",
             $scoped->bindings,
+        );
+    }
+
+    /**
+     * Counts the media items or files a filter of one rule matches, up to one past
+     * {@see SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS}, or null when the filter has no such
+     * count. A count of a view no one counted yet passes it to {@see buildGroupCountQuery()} as
+     * the files it expects, which a count of the view counted before reads from the files it found.
+     *
+     * The keys are read the way the rule's filter set reads them, so the count reads no file row:
+     * about 10 ms for a rule that matches more than the limit, on a copy of 138,000 files. A
+     * media item holds about one file, so its items say how broad the filter is.
+     * The count then walks the grouping index rather than seeking every file it matches, and
+     * Series, which matches 67,000 files there, counted in about 70 ms rather than 150 ms. A filter
+     * that names titles, leaves files out, or matches few enough keys for a filter set has no
+     * such count, and neither has a view that a scope, a search, or a folder narrows.
+     *
+     * A Library rule that names two or more libraries counts their files in the library index,
+     * which decides whether the count seeks the libraries, see folderGroupIndexFor(). A rule that
+     * names one library has no such count, because one library is always sought.
+     */
+    public function buildFilterBreadthQuery(MediaQueryState $state): ?BuiltQuery
+    {
+        if (!self::isOneRuleOverTheLibrary($state) || $state->materializedFilterSets !== []) {
+            return null;
+        }
+        $alloc = new SqlPlaceholderAllocator();
+        $where = $this->whereBuilder->buildWhere($state, MediaTableJoins::resolveDependencies($state, [], true), $alloc, everyFile: true);
+        $libraryIds = MediaTableIndexHints::ruleLibraryIds($state, $where->sql);
+        if (count($libraryIds) > 1) {
+            $libraries = [];
+            foreach ($libraryIds as $libraryId) {
+                $libraries[$alloc->next()] = [$libraryId, SQLITE3_INTEGER];
+            }
+
+            return new BuiltQuery(
+                'SELECT COUNT(1) FROM (SELECT 1 FROM media_files mf INDEXED BY idx_media_files_group_dir_by_library'
+                . ' WHERE mf.deleted_at IS NULL AND mf.library_id IN (' . implode(', ', array_keys($libraries)) . ')'
+                . ' LIMIT ' . (SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS + 1) . ')',
+                $libraries,
+            );
+        }
+        $extension = self::extensionTerm($where);
+        if ($extension !== null) {
+            return new BuiltQuery(
+                'SELECT COUNT(1) FROM (SELECT 1 FROM media_files mf INDEXED BY ' . self::EXTENSION_INDEX
+                . ' WHERE mf.deleted_at IS NULL AND ' . $extension->sql
+                . ' LIMIT ' . (SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS + 1) . ')',
+                $extension->bindings,
+            );
+        }
+        $source = FilterSetSourceBuilder::filterSetSourceForRule('folder-breadth', array_values($state->filterRules)[0], $state->useMaterializedCalcRollups, new SqlPlaceholderAllocator());
+        if ($source === null || $source->negated || !in_array($source->keyColumn, ['id', 'media_item_id'], true)) {
+            return null;
+        }
+
+        return new BuiltQuery(
+            'SELECT COUNT(1) FROM (' . $source->keySelectSql . ' LIMIT ' . (SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS + 1) . ')',
+            $source->bindings,
+        );
+    }
+
+    /**
+     * Whether a folder view's filter is one rule over every library, which no scope, search,
+     * folder, task, or membership narrows, so the rule alone says how many files it reads.
+     */
+    private static function isOneRuleOverTheLibrary(MediaQueryState $state): bool
+    {
+        return $state->view === 'folder' && $state->q === '' && $state->path === '' && $state->type === 'all'
+            && $state->scopeLibraryIds() === [] && $state->taskResultJobId === null && $state->titleExtentPath === null
+            && $state->filterMembership === null && !$state->listsRemovedFiles()
+            && count($state->filterRules) === 1;
+    }
+
+    /**
+     * The term that seeks {@see self::EXTENSION_INDEX} for a narrow File Extension or File Type
+     * rule, or null when the view's filter is not such a rule or matches more files than
+     * {@see SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS}, or when how many it matches is unknown.
+     *
+     * Walking the grouping index tests the rule on every file of the library, and seeking the
+     * extension reads only the files the rule keeps and groups them in a temporary B-tree. On the
+     * copy of 215,000 files, File Extension is srt, 180 files, counted its folders in about 120 ms
+     * walked and 2 ms sought, and the walk took about 0.4 to 1.2 s on a live server. A rule that
+     * keeps most of the library, as mkv or nfo there, keeps the walk, because it finds every page's
+     * folders early in the grouping order.
+     *
+     * @param int|null $files How many files the rule keeps, from the count of the view or of its
+     *        rule's files in the extension index, see {@see self::buildFilterBreadthQuery()}.
+     */
+    private function narrowExtensionSeek(MediaQueryState $state, SqlFragment $where, ?int $files): ?SqlFragment
+    {
+        if ($files === null || $files > SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS || !self::isOneRuleOverTheLibrary($state)) {
+            return null;
+        }
+
+        return self::extensionTerm($where);
+    }
+
+    /**
+     * A case-blind comparison of `mf.file_extension` with the values the compiled WHERE compares
+     * it with, which the extension index can seek, or null when the WHERE compares no extension.
+     *
+     * File Type "is" compiles to the case-blind comparison itself. File Extension "is" compiles to
+     * an exact one, which the index, built without case, cannot seek, so the term restates it
+     * without case on the same placeholders. A file that equals a value exactly equals it without
+     * case, so the term keeps every file the rule keeps and the rule still decides.
+     */
+    private static function extensionTerm(SqlFragment $where): ?SqlFragment
+    {
+        $names = null;
+        if (preg_match_all('/mf\.file_extension COLLATE NOCASE IN \(((?::\w+(?:, )?)+)\)/', $where->sql, $matches) === 1) {
+            $names = $matches[1][0];
+        } elseif (preg_match_all('/mf\."file_extension" (?:= (:\w+)|IN \(((?::\w+(?:, )?)+)\))/', $where->sql, $matches) === 1) {
+            $names = $matches[1][0] !== '' ? $matches[1][0] : $matches[2][0];
+        }
+        if ($names === null) {
+            return null;
+        }
+        $placeholders = explode(', ', $names);
+
+        return new SqlFragment(
+            'mf.file_extension COLLATE NOCASE IN (' . implode(', ', $placeholders) . ')',
+            array_intersect_key($where->bindings, array_flip($placeholders)),
         );
     }
 

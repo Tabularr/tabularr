@@ -297,8 +297,8 @@ final class BuildScriptTest extends TestCase
 
     /**
      * A git repository with one commit, holding the script and the files its check reads: the
-     * version, the build-number base, two made-up update keys, and a stand-in for the check of the
-     * Windows SQLite build.
+     * version, the build-number base, two made-up update keys, and stand-ins for the checks of the
+     * Windows SQLite build and of the C++ runtime.
      */
     private function checkout(): string
     {
@@ -306,13 +306,16 @@ final class BuildScriptTest extends TestCase
             return $this->root;
         }
         $this->root = $this->scratch() . '\\repo';
-        foreach (['deploy/windows/sqlite', 'src/Core', 'src/Updates'] as $folder) {
+        foreach (['deploy/windows/sqlite', 'deploy/windows/installer', 'src/Core', 'src/Updates'] as $folder) {
             mkdir($this->root . '/' . $folder, 0o777, true);
         }
         copy($this->repository() . '/deploy/build.ps1', $this->root . '/deploy/build.ps1');
         copy($this->repository() . '/src/Core/AppVersion.php', $this->root . '/src/Core/AppVersion.php');
         file_put_contents($this->root . '/deploy/build-number-base', "0\n");
         file_put_contents($this->root . '/deploy/windows/sqlite/build-sqlite.ps1', "param([switch] \$CheckOnly)\n");
+        // The C++ runtime check answers nothing missing, as the SQLite one does; VcRuntimeCheckTest holds it.
+        file_put_contents($this->root . '/deploy/windows/installer/vc-runtime.ps1', "function Get-VcRedistRoots { @() }\nfunction Find-VcRedistDir([string[]] \$roots) { }\nfunction Get-VcRuntimeProblem([string] \$redistDir, [version] \$toolset) { }\n");
+        file_put_contents($this->root . '/deploy/windows/frankenphp-files.json', "{\"vc_toolset\": \"14.52\"}\n");
         file_put_contents($this->root . '/src/Updates/release-signing-keys.txt', "ssh-ed25519 AAAAmadeupone one\nssh-ed25519 AAAAmadeuptwo two\n");
         file_put_contents($this->root . '/.gitignore', "deploy/linux/dist/\n");
         foreach ([['init', '-q', '-b', 'master'], ['add', '-A'], ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', 'Start']] as $arguments) {

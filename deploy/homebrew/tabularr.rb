@@ -23,10 +23,11 @@ class Tabularr < Formula
   depends_on arch: :arm64
   depends_on "ffmpeg"
   depends_on "fswatch"
+  # The oldest macOS the server starts on, the MINIMUM_MACOS of deploy/macos/build-app.sh. brew
+  # audit wants every depends_on in the order of its name, this one included.
+  depends_on macos: :sequoia
   depends_on "media-info"
   depends_on "mkvtoolnix"
-  # The oldest macOS the server starts on, the MINIMUM_MACOS of deploy/macos/build-app.sh.
-  depends_on macos: :sequoia
 
   def install
     libexec.install Dir["*"]
@@ -60,7 +61,8 @@ class Tabularr < Formula
       TABULARR_DATA_DIR:            "#{Dir.home}/Library/Application Support/Tabularr",
       XDG_CONFIG_HOME:              "#{Dir.home}/Library/Application Support/Tabularr/.config",
       XDG_DATA_HOME:                "#{Dir.home}/Library/Application Support/Tabularr/.local/share",
-      PATH:                         "#{HOMEBREW_PREFIX}/bin:#{HOMEBREW_PREFIX}/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+      PATH:                         "#{HOMEBREW_PREFIX}/bin:#{HOMEBREW_PREFIX}/sbin:" \
+                                    "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
       APP_LIFECYCLE_STAY_DOWN_EXIT: "0",
       APP_MACOS_DESKTOP:            "0",
       GOMEMLIMIT:                   "64MiB",

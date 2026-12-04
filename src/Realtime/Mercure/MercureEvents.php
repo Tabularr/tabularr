@@ -53,6 +53,9 @@ final class MercureEvents
     /** A script task's row changed state, or a check recorded an answer, emitted on /script-tasks. */
     public const string SCRIPT_TASKS_UPDATED = 'script_tasks.updated';
 
+    /** An app's job that writes a webhook Setup adds ended, emitted on /setup/webhooks. */
+    public const string SETUP_WEBHOOKS_UPDATED = 'setup.webhooks.updated';
+
     /** Library statistics computation finished, so the panel reloads. */
     public const string LIBRARY_STATS_READY = 'library.stats.ready';
 

@@ -38,6 +38,7 @@ declare(strict_types=1);
 use App\Config\AppDataRoot;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
+use App\Config\ScratchDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\AppVersion;
 use App\Core\Database\MainDatabase;
@@ -265,9 +266,11 @@ function bench_lineage(array $manifest): string
  *
  * Every `*_dir` key is blanked, so the database, logs, temp and runtime files of a run
  * resolve inside the snapshot and a trash directory from another machine cannot stop the
- * boot. The libraries, connections and settings stay as they are.
+ * boot. The port is {@see ScratchDataRoot::PORT}, so a run publishes no event to the hub of
+ * a Tabularr installed on this computer. The libraries, connections and other settings stay
+ * as they are.
  *
- * @return array<string, string> The keys that were changed, with their original values.
+ * @return array<string, string> The `*_dir` keys that were changed, with their original values.
  */
 function bench_write_snapshot_config(string $sourceConfig, string $targetConfig): array
 {
@@ -281,7 +284,7 @@ function bench_write_snapshot_config(string $sourceConfig, string $targetConfig)
         }
     }
     $config['global_config'] = $global;
-    bench_write_json($targetConfig, $config);
+    bench_write_json($targetConfig, ScratchDataRoot::config($config));
 
     return $overrides;
 }

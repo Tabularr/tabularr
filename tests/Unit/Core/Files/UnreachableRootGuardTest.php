@@ -1240,4 +1240,25 @@ final class UnreachableRootGuardTest extends TestCase
         self::assertFalse(UnreachableRootGuard::statAnswer($answers, 2), 'Nothing there is false.');
         self::assertNull(UnreachableRootGuard::statAnswer($guard->ask([[DiskOps::STAT, '//nas/media/a.srt']]), 0), 'No answer is null.');
     }
+
+    /**
+     * A stored path with a NUL byte names no file, and PHP 8.6 throws when a stat call is
+     * handed one, so the guard answers what a missing path gets, never asks the disk, and logs
+     * the refusal once for each path.
+     */
+    public function testAStoredPathWithANulByteIsAnsweredAsMissingAndLogged(): void
+    {
+        $logger = new SpyLogger();
+        $folder = $this->createTemporaryDirectory('nul-byte');
+        $path = $folder . '/a' . chr(0) . 'b.mkv';
+
+        $answers = $this->guard($logger)->ask([[DiskOps::IS_FILE, $path], [DiskOps::STAT, $path], [DiskOps::IS_DIR, $folder]]);
+
+        self::assertFalse($answers[0]);
+        self::assertFalse($answers[1]);
+        self::assertTrue($answers[2]);
+        $warnings = $logger->messagesAt(LogLevel::Warning);
+        self::assertCount(1, $warnings);
+        self::assertStringContainsString('holds a NUL byte', $warnings[0]);
+    }
 }

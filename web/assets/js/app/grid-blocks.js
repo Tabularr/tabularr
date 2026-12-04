@@ -23,6 +23,7 @@
  * @property {number} total_rows
  * @property {number} total_files
  * @property {number | null} total_matches
+ * @property {boolean} [counted] false on a Folder view page shown before its view was counted
  * @property {number} page
  * @property {number | null} per_page
  * @property {string[]} column_keys

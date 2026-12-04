@@ -94,6 +94,7 @@ final class WebDefinitions
     {
         return [
             \App\Web\Query\TransientCountMemo::class => autowire(),
+            \App\Web\Query\FolderCountLock::class => static fn(): \App\Web\Query\FolderCountLock => \App\Web\Query\FolderCountLock::atDefaultPath(),
             ViewRenderer::class => factory(function () {
                 // __DIR__ is src/Kernel/Definitions and the views live at src/Web/Views, so
                 // the path walks up two levels, from Definitions to Kernel to src.
@@ -452,6 +453,9 @@ final class WebDefinitions
             \App\Config\Deployment\PortChangeNotice::class       => factory([\App\Config\Deployment\PortChangeNotice::class, 'atDataRoot']),
             \App\Web\Setup\SetupWebhookPortMove::class           => autowire(),
             \App\Web\Setup\WebhookPortMoveLock::class            => factory([\App\Web\Setup\WebhookPortMoveLock::class, 'atDataRoot']),
+            \App\Web\Setup\SetupWebhookJobs::class               => factory([\App\Web\Setup\SetupWebhookJobs::class, 'atDataRoot']),
+            \App\Web\Setup\SetupWebhookJobLauncher::class        => autowire(),
+            \App\Web\Setup\SetupWebhookJobRunner::class          => autowire(),
             \App\Web\Setup\SetupWebhookPortHealthCheck::class    => autowire(),
             \App\Web\Setup\UnconfirmedWebhookSaves::class        => factory([\App\Web\Setup\UnconfirmedWebhookSaves::class, 'atDataRoot']),
             \App\Config\Deployment\RetiredClaimCodeNotice::class => factory([\App\Config\Deployment\RetiredClaimCodeNotice::class, 'atDataRoot']),

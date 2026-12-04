@@ -5,7 +5,7 @@
  */
 
 import {describe, it, expect, beforeEach} from 'vitest';
-import {setFooterFileTotal, setFooterMatchTotal} from 'app/table-footer-count';
+import {setFooterCountFailed, setFooterFileTotal, setFooterMatchTotal} from 'app/table-footer-count';
 
 /** @param {string} which */
 function footer(which) {
@@ -45,6 +45,37 @@ describe('table-footer-count', () => {
 
         expect(() => setFooterFileTotal(4)).not.toThrow();
         expect(document.body.textContent).toBe('Directory Tree');
+    });
+
+    describe('a page that shows its rows before they are counted', () => {
+        beforeEach(() => {
+            document.body.innerHTML = '<span id="media-table-meta-summary">'
+                + '<span data-footer-count="pending">Tabularr is counting the files.</span></span>';
+        });
+
+        it('shows the count when it arrives', () => {
+            setFooterFileTotal(12345);
+
+            expect(document.body.textContent).toBe('Showing 12,345 files');
+            expect(document.querySelector('[data-footer-count]')).toBeNull();
+        });
+
+        it('says the count failed, and shows a count that arrives later', () => {
+            setFooterCountFailed();
+
+            expect(document.querySelector('[data-footer-count]')?.getAttribute('data-footer-count')).toBe('failed');
+            expect(document.body.textContent).toBe('Tabularr could not count the files and is trying again.');
+
+            setFooterFileTotal(1);
+            expect(document.body.textContent).toBe('Showing 1 file');
+        });
+
+        it('says nothing of a failure once the files are counted', () => {
+            setFooterFileTotal(4);
+            setFooterCountFailed();
+
+            expect(document.body.textContent).toBe('Showing 4 files');
+        });
     });
 
     describe('the match count of an Also Show mode', () => {

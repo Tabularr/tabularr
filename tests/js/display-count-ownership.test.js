@@ -1,7 +1,7 @@
 import {readFileSync, readdirSync} from 'node:fs';
 import {join, relative} from 'node:path';
+import {parse} from 'espree';
 import {describe, expect, it} from 'vitest';
-import {tseslint} from '../../tools/lint/index.mjs';
 
 /** @param {string} directory @returns {string[]} */
 function jsFiles(directory) {
@@ -25,9 +25,17 @@ function phrase(node) {
     return '\0';
 }
 
-/** Finds count noun choices and locale-dependent number formatting. @param {string} source */
+/**
+ * Finds count noun choices and locale-dependent number formatting.
+ *
+ * The files are plain JavaScript, so espree, the parser ESLint itself runs on them, reads them.
+ * typescript-eslint's parser takes about 3.4 s over the 422 files of web/assets/js/app, which a
+ * landing's load pushes past Vitest's 5 s limit, where espree takes about 0.6 s.
+ *
+ * @param {string} source
+ */
 function countChoices(source) {
-    const ast = tseslint.parser.parseForESLint(source, {sourceType: 'module', ecmaVersion: 'latest'}).ast;
+    const ast = parse(source, {sourceType: 'module', ecmaVersion: 'latest'});
     const findings = [];
     const visit = (node) => {
         if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression'
@@ -66,7 +74,7 @@ const NOUN_ONLY = {
 };
 
 describe('display count ownership', () => {
-    it('keeps counts in count-formatter', () => {
+    it('finds a count noun choice and locale-dependent number formatting', () => {
         expect(countChoices('n === 1 ? "file" : "files"')).toEqual(['file|files']);
         expect(countChoices('n === 1 ? "1 file" : `${n} files`')).toEqual(['file|files']);
         expect(countChoices('n === 1 ? "1 entry" : n + " entries"')).toEqual(['entry|entries']);
@@ -79,6 +87,9 @@ describe('display count ownership', () => {
         expect(countChoices('n === 1 ? "is" : "are"')).toEqual([]);
         expect(countChoices('n === 1 ? "it finishes" : "they finish"')).toEqual([]);
         expect(countChoices('n === 1 ? 1 : 0')).toEqual([]);
+    });
+
+    it('keeps counts in count-formatter', () => {
         const root = join(import.meta.dirname, '../../web/assets/js/app');
         const files = jsFiles(root);
         expect(files.length).toBeGreaterThan(200);
@@ -97,6 +108,4 @@ describe('display count ownership', () => {
         expect(findings).toEqual([]);
         expect(allowed).toEqual(Object.fromEntries(Object.keys(NOUN_ONLY).map((key) => [key, 1])));
     });
-
-
 });

@@ -588,6 +588,30 @@ fn response_is_attachment(navigation: &AnyObject) -> bool {
     value.is_some_and(|value| crate::download::is_attachment(&value.to_string()))
 }
 
+/// Brings Tabularr in front of the app the person is in, for a later launch that handed its
+/// arguments to this process.
+///
+/// macOS 14 and later bring an app forward only when the app in front gives way or Launch Services
+/// brings it, so the window's `set_focus` alone left the window behind Finder, measured on macOS 27
+/// on 2026-12-04. Opening this app's own bundle with `open` asks Launch Services, as a click in
+/// Finder or the Dock does, and it finds this process rather than starting another, because the
+/// later launch exits as soon as it has handed on. A window built outside a bundle brings nothing
+/// forward. It may be called from any thread, and it does not wait for `open`.
+pub fn bring_to_front() {
+    let Some(bundle) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.ancestors().find(|folder| folder.extension().is_some_and(|ext| ext == "app")).map(Path::to_path_buf))
+    else {
+        return;
+    };
+
+    std::thread::spawn(move || {
+        if let Err(error) = std::process::Command::new("/usr/bin/open").arg(&bundle).status() {
+            eprintln!("[shell] Tabularr could not be brought to the front: {error}");
+        }
+    });
+}
+
 /// Asks macOS whether Tabularr may send notifications, while Tabularr is in front.
 ///
 /// macOS 27 refuses a request from an app in the background at once, records the app's

@@ -364,7 +364,7 @@ final class MediaTableBehaviorTest extends TestCase
         $state->perPage = 2;
         $payload = $this->namedValues($this->value($this->service(MediaTableService::class)->fetchRows($state)));
         self::assertSame([
-            $names, ['page' => $page, 'per_page' => 2, 'total_rows' => 3, 'total_files' => 3,
+            $names, ['page' => $page, 'per_page' => 2, 'total_rows' => 3, 'total_files' => 3, 'counted' => true,
                 'returned_rows' => count($names), 'returned_files' => count($names), 'total_matches' => null, 'filter_narrows' => false, 'lists_removed_files' => false, 'total_pages' => 2, 'mode' => 'virtual',
                 'shows_titles' => false, 'untitled_files' => 0, 'albums_only' => false],
         ], [$this->filenames($payload['rows']), $payload['meta']]);

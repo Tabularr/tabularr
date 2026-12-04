@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Core\Utils;
 
 use App\Core\Files\DiskOps;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\WindowsLongPath;
 use App\Core\ScriptTaskApi;
@@ -142,6 +145,43 @@ final class PathNormalizer
     public static function isBlank(string $path): bool
     {
         return trim($path) === '';
+    }
+
+    /**
+     * Whether a path holds a NUL byte, which no filesystem allows in a name, so the path names
+     * no file anywhere.
+     *
+     * It is the one check every reader of a path from outside makes before the path reaches the
+     * disk, because PHP throws a `ValueError` for such a path: `realpath()`, `fopen()`, and
+     * `clearstatcache()` on every version, and `is_file()`, `file_exists()`, `stat()`, and the
+     * other stat calls since PHP 8.6, where PHP 8.5 answered false. A scan never stores one, but a
+     * stored row may hold what a connection or an older version wrote, and a connection's answer
+     * is text that service chose.
+     */
+    public static function holdsNulByte(string $path): bool
+    {
+        return str_contains($path, "\0");
+    }
+
+    /**
+     * The path itself, or a failed Result at Warning when it holds a NUL byte, for a reader that
+     * logs why it left the path out.
+     *
+     * `$whose` names where the path came from, as a sentence starts it, such as "The path Sonarr
+     * sent", and the message shows the NUL byte as `\0`, so the log line stays one line of text.
+     *
+     * @return Result<string>
+     */
+    public static function refuseNulByte(string $path, string $whose): Result
+    {
+        if (!self::holdsNulByte($path)) {
+            return Result::successWithString($path, '', LogLevel::Debug);
+        }
+
+        return Result::invalidArgumentFailure(
+            $whose . ', ' . str_replace("\0", '\0', $path) . ', holds a NUL byte, which no file name can hold, so Tabularr left it out.',
+            LogLevel::Warning,
+        )->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -336,10 +376,14 @@ final class PathNormalizer
      *
      * PHP resolves such a path only in the device spelling {@see WindowsLongPath::forPhp()}
      * gives it, and answers `\\.\UNC\server\share\...`, which this turns back into
-     * `\\server\share\...`. Every other path gets `realpath()`'s own answer.
+     * `\\server\share\...`. Every other path gets `realpath()`'s own answer, and a path that
+     * holds a NUL byte, which `realpath()` throws for, is not on disk.
      */
     public static function realpathAnyLength(string $path): string|false
     {
+        if (self::holdsNulByte($path)) {
+            return false;
+        }
         $phpPath = WindowsLongPath::forPhp($path);
         $real = realpath($phpPath);
         if ($real === false || $phpPath === $path) {
@@ -360,7 +404,7 @@ final class PathNormalizer
     public static function landingPath(string $path, ?HostPlatform $platform = null): string|false
     {
         $platform ??= HostPlatform::current();
-        if (!$platform->isWindows()) {
+        if (!$platform->isWindows() || self::holdsNulByte($path)) {
             return self::realpathAnyLength($path);
         }
         return DiskOps::finalPath($path);

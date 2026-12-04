@@ -91,7 +91,10 @@ supervisors act on, and [DATA_DIRECTORY.md](DATA_DIRECTORY.md) the data root.
 `deploy/build.ps1 -Target windows|deb|rpm|arch|all|docker|macos|release` is the one entry point.
 It checks every prerequisite before it builds anything, and the Linux packages, the image, and
 the macOS tarball build in the WSL distribution. `-CheckOnly` runs the check, says what the run
-would build, and builds nothing. `build.cmd` runs the script from Explorer, and without `-Target`
+would build, and builds nothing. The check of a Windows installer judges the C++ runtime the build
+would take as the build does, through `deploy/windows/installer/vc-runtime.ps1`, against
+`vc_toolset` in `deploy/windows/frankenphp-files.json`, the newest Microsoft toolset that linked a
+file of the pinned zip, which `deploy/windows/pin-frankenphp-files.py` reads from the zip. `build.cmd` runs the script from Explorer, and without `-Target`
 the script asks with this menu:
 
 | Choice | Builds | The same from a terminal |
@@ -486,7 +489,7 @@ does not go with, and ImageMagick brought it in. This runtime has neither.
 |---|---|
 | FrankenPHP, PHP, SQLite, Caddy, Mercure, xcaddy, Go's release, the build tags, the extensions, and each library's version | Apple's clang and linker in place of the builder image, so the compiler is the Mac's |
 | The three patches of static-php-cli: the FrankenPHP module's version, SQLite's configure, and xcaddy's version | No patch of `proc_open()`. macOS has `posix_spawn_file_actions_addchdir_np()` since 10.15, and PHP picks it by the deployment target |
-| `SOURCE_DATE_EPOCH`, `-trimpath`, and a fixed `PHP_UNAME` | No Kerberos in curl, so krb5, libedit, and ncurses are out. Apple's Kerberos framework would come with it |
+| `SOURCE_DATE_EPOCH`, `-trimpath`, and a fixed `PHP_UNAME` | No libedit and no ncurses, which the Linux recipe keeps. curl is built without Kerberos on both, so neither runtime carries krb5 or Apple's Kerberos framework |
 
 The stated minimum is the deployment target of every file. A newer SDK also links functions that macOS
 lacks, so the driver compiles with `-Werror=unguarded-availability-new`, which also answers CMake's
@@ -686,11 +689,18 @@ distrusted roots, and a root whose purposes a person turned off in its propertie
 these reads as an empty extended key usage list, the same as a root valid for every purpose.
 `SystemCertificateStore` then leaves out `CURLSSLOPT_NATIVE_CA`, so the file is all a request trusts.
 A start that cannot write the file names `cacert.pem` and keeps libcurl's read of the store, as a
-checkout does. A root removed from Windows stays trusted until the next start writes the file again.
+checkout does. While the server runs, `run-app.ps1` renders the file again every 60 seconds with
+`-OnlyWhenChanged`, which writes it only when its text differs, so a root added to Windows or removed
+from it reaches the next request within a minute without a restart. A store that cannot be read is
+left out of the file with a warning in the supervisor's log that names the store, rather than ending
+the start, because the other stores and `cacert.pem` still hold the roots most requests need.
 Measured on a Windows 11 lab guest with Tabularr's PHP, 2026-12-03: a certificate added to the
 account's CA store was trusted before and refused after, an authority added to the machine's root
 store was trusted both times, the same authority with its purposes turned off was refused both
-times, and the writer took 12 to 14 ms of each start.
+times, and the writer took 12 to 14 ms of each start. Measured on the same guest, 2026-12-04: a
+refresh with nothing changed wrote nothing, a root added to `LocalMachine\Root` was in the file after
+the next refresh and a server certificate it issued passed PHP's check, and once the root was
+removed the next refresh left it out and the same check failed.
 
 `deploy/windows/installer/cacert.json` pins the list by its date and SHA-256, and the build makes the
 address `https://curl.se/ca/cacert-<date>.pem` from the date. curl.se keeps the file of every date,

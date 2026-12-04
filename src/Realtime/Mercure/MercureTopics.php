@@ -87,6 +87,15 @@ final class MercureTopics
         return '/library/stats';
     }
 
+    /**
+     * The end of each app's job that writes a webhook Setup adds, which Setup's Automation step and
+     * Settings, Status subscribe to.
+     */
+    public static function setupWebhooks(): string
+    {
+        return '/setup/webhooks';
+    }
+
     /** Canonical title-tag catalog and effective title membership changes. */
     public static function titleTags(): string
     {

@@ -20,7 +20,7 @@ use App\Tasks\Scripts\ScriptTaskProbeLauncher;
 /**
  * Caps the raw stdout logs under the runtime directory, and expires Windows' per-job ones.
  *
- * Six of these files exist, one per detached launcher, and none is a
+ * Seven of these files exist, one per detached launcher, and none is a
  * {@see \App\Core\Logging\FileLogSink} file. `runtime/worker-bootstrap.log` holds every
  * task worker's stdout, shared as one file on POSIX.
  * `runtime/background/background-runner.log` holds the always-on background runner's.
@@ -28,6 +28,7 @@ use App\Tasks\Scripts\ScriptTaskProbeLauncher;
  * `runtime/embedded-text-extract.log` holds the embedded text extraction workers'.
  * `runtime/notification-worker.log` holds the notification sender's.
  * `runtime/script-task-probe.log` holds the script task probe's.
+ * `runtime/setup-webhook-job.log` holds the jobs that write the webhooks Setup adds.
  *
  * They are shell `>>` redirect targets, so the size cap and rotation that
  * {@see \App\Core\Logging\FileLogSink} applies never runs on them, and
@@ -50,6 +51,9 @@ use App\Tasks\Scripts\ScriptTaskProbeLauncher;
  */
 class RuntimeLogCapper
 {
+    /** The log of the jobs that write the webhooks Setup adds, which their launcher names too. */
+    public const string SETUP_WEBHOOK_JOB_LOG = 'setup-webhook-job.log';
+
     public function __construct(
         private readonly DirectoryTools  $directoryTools,
         private readonly LoggerInterface $logger,
@@ -120,6 +124,9 @@ class RuntimeLogCapper
             $runtime . '/' . EmbeddedTextExtractionLauncher::LOG_FILE,
             $runtime . '/' . NotificationSenderLauncher::LOG_FILE,
             $runtime . '/' . ScriptTaskProbeLauncher::LOG_FILE,
+            // App\Web\Setup\SetupWebhookJobLauncher::LOG_FILE, named here because a task names
+            // nothing of the web layer, and RuntimeLogCapperTest holds the two to the same name.
+            $runtime . '/' . self::SETUP_WEBHOOK_JOB_LOG,
         ];
     }
 

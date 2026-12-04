@@ -952,6 +952,30 @@ final class PrepareReleaseTest extends TestCase
         self::assertStringContainsString('sha256 "' . hash('sha256', "\x1F\x8Bmacos-server") . '"', $formula);
     }
 
+    /**
+     * The formula passes the two style points `brew audit` named on 2026-12-03: its dependencies
+     * stand in the order of their names, the `macos:` one included, and no line but the address of
+     * the tarball, which the audit allows, is longer than Homebrew's 118 characters.
+     */
+    public function testTheFormulaPassesBrewAuditsOrderAndLineLength(): void
+    {
+        $formula = (string) file_get_contents($this->written() . '/tap/tabularr.rb');
+
+        preg_match_all('/^  depends_on (?:"([^"]+)"|(\w+): :\w+)$/m', $formula, $matches, PREG_SET_ORDER);
+        // A quoted name leaves group 2 out, and a `macos:` one leaves group 1 empty.
+        $names = array_map(static fn(array $match): string => $match[2] ?? ($match[1] ?? ''), $matches);
+        $sorted = $names;
+        sort($sorted, SORT_STRING);
+        self::assertContains('macos', $names);
+        self::assertSame($sorted, $names, 'brew audit wants the depends_on lines in the order of their names.');
+
+        foreach (explode("\n", $formula) as $number => $line) {
+            if (preg_match('~^\s*url "https://~', $line) !== 1) {
+                self::assertLessThanOrEqual(118, strlen($line), 'Line ' . ($number + 1) . ' of the formula is longer than brew audit allows.');
+            }
+        }
+    }
+
     /** Each thing the website names is fetched, and a different file or a missing one is named. */
     public function testEveryPublishedLinkIsCompared(): void
     {
@@ -1113,7 +1137,7 @@ final class PrepareReleaseTest extends TestCase
     public function testOnlyThePreparingCommandAsksForTheListsAge(): void
     {
         $command = (string) file_get_contents(self::REPOSITORY . '/tools/prepare-release.php');
-        $call = "CaListPin::releaseProblem(\$facts->caList, max(\$date, gmdate('Y-m-d')), certificate_list_page(...))";
+        $call = "CaListPin::releaseProblem(\$facts->caList, max(\$date, gmdate('Y-m-d')), static fn(): array => certificate_list_page(\$caBundle->path))";
 
         self::assertSame(1, substr_count($command, 'CaListPin::releaseProblem('));
         self::assertIsInt(strpos($command, $call));
