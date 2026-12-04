@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A VobSub subtitle inside a video shows in the video player.** The player drew nothing for
+  a VobSub track when it drew picture subtitles in the browser, because Tabularr sent every picture
+  subtitle in the form that holds only PGS subtitles. Tabularr now sends a VobSub track in a
+  Matroska file, which the player reads, and sends a PGS track as before.
 - **Performance — Folder View opens a filter faster on a large library.** A filter on a file
   extension that few files have, such as srt, opens in a few milliseconds, because it reads only the
   files with that extension rather than every file. A filter with a rule such as Library is TV Shows
@@ -26,6 +30,30 @@ All notable changes to this project are documented here. The format follows
   extension `composer.json` does not name would have passed. It now reads every extension the
   program links, and leaves out only an entry that belongs to one file alone, such as the
   command-line server's.
+- **Library — A title left with no file by a new title depth hands its matches to the titles that
+  took its files.** When a library is added inside a removed library's folder and makes a title of
+  each album folder where the removed library made one of each artist folder, every new album title
+  takes the artist title's Lidarr, Sonarr, or Radarr match, its TMDB and TheTVDB matches, its
+  choices, and its tags, where the album title holds none of its own. A media server's match moves
+  when all the files went to one title. The artist title keeps everything it held, so nothing is
+  lost, and the scan's connections still read each new title and replace a copied match with what
+  they answer.
+- **Library — The progress bar of a scan with connections follows MediaInfo reads that are slower
+  than expected.** MediaInfo that reads beside the connections now sizes what is left by its own
+  pace, as it already did as a step of its own, so a scan of new files on a slow share no longer
+  reads 96% with a third of its time still to go.
+- **UI — Every column template's Size column holds a size such as "1,016.31 MB" whole.** Episode Anomalies, Folder
+  Review, Music Browser, Playback Summary, Quality Review, Season Consistency, Storage Review, and TV Episode Browser
+  give their Size column 110 pixels rather than 100, as Movie Browser does, so the last digits of a size are no
+  longer cut. A TV Episode Browser preset that a new install made and nobody changed takes the new width.
+- **UI — The tables of Media Server Episodes fit a window of 1280 pixels.** Wrong Episodes and Waiting for Episode
+  Matching no longer scroll sideways at 1280 pixels, the File column is wider at 1366 pixels, so more of a long file
+  name shows, and in a wide window a long series name such as "My Magic Pet Morphle (2023)" stays on one line.
+- **UI — The chevron of a series in Set Episode Order in Plex turns when its episodes open.** The button that shows
+  a series' episodes points down while they show and to the right while they are hidden, as other rows that open do.
+- **UI — Clean in Edit Subtitles counts the lines a cue loses.** A cue of a notice, a credit, and a request for a
+  donation said "The cue holds an ad line, which is removed" although it loses two lines. It now says "two ad lines,
+  which are removed", and a cue that loses one line reads as before.
 
 ## [0.1.0-beta] - 2026-12-03
 

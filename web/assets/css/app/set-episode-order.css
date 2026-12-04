@@ -207,6 +207,15 @@
     }
 }
 
+/* The button that opens a series' episodes turns its chevron down while they show. */
+.so-expand > i {
+    transition: transform 0.12s;
+}
+
+.so-expand[aria-expanded="true"] > i {
+    transform: rotate(90deg);
+}
+
 .so-open > td {
     padding: 0;
     background: var(--bg-surface);

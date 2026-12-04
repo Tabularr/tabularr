@@ -106,31 +106,45 @@ function remWidths(property) {
 }
 
 describe("The table of Media Server Episodes", () => {
-    // The table's card measured 1,094 pixels wide in a window of 1366 pixels, with the sidebar,
+    // The table's card measured 1,008 pixels wide in a window of 1280 pixels, with the sidebar,
     // in Chrome on Windows, whose scrollbars take room where a browser with overlay scrollbars
-    // leaves the card 1,104 pixels.
-    const cardAt1366 = 1094 / 16;
+    // leaves the card wider.
+    const cardAt1280 = 1008 / 16;
 
-    it("fits its card at 1366 pixels, so each row's Hide button is in view", () => {
-        expect(remWidths("min-width")["pm-wrong-table"]).toBeLessThanOrEqual(cardAt1366);
+    // File Holds and It Shows each take this share of the table.
+    const share = 10;
+
+    it("fits its card at 1280 pixels, so the table does not scroll sideways and each row's Hide button is in view", () => {
+        expect(remWidths("min-width")["pm-wrong-table"]).toBeLessThanOrEqual(cardAt1280);
     });
 
     // A usual series name with its year, a name of about sixteen letters and a year in brackets,
     // measured up to 168 pixels, and the cell's padding takes 24 more, so the name stays on one line.
-    it("gives Series room for a usual name and year on one line", () => {
+    // A wider window gives Series a share of the table, so a longer name such as
+    // "The Great British Bake Off (2010)" stays on one line there too.
+    it("gives Series room for a usual name and year on one line, and a share of a wider table", () => {
         expect(remWidths("width")["pm-wrong-col--series"]).toBeGreaterThanOrEqual((168 + 24) / 16);
+        expect(CSS).toMatch(/\.pm-wrong-frame \{[^}]*container-type: inline-size;/);
+        expect(CSS).toMatch(/@container \(width >= 1150px\) \{\s*\.pm-wrong-col--series \{\s*width: 18%;/);
+    });
+
+    // An episode number such as S12E104 measured 46 pixels in the table's monospaced font, and the cell's padding takes 24 more.
+    it("gives Episode room for its number and no more", () => {
+        expect(remWidths("width")["pm-wrong-col--episode"]).toBeGreaterThanOrEqual((46 + 24) / 16);
+        expect(remWidths("width")["pm-wrong-col--episode"]).toBeLessThan(5);
     });
 
     it("gives File the room the set widths of the other columns leave, and at least 8rem", () => {
         const widths = remWidths("width");
-        // File Holds and It Shows each take 13% of the table, which is about 8.8rem at its narrowest.
-        const share = (remWidths("min-width")["pm-wrong-table"] * 13) / 100;
-        const set = ["series", "episode", "server", "status", "act"].map((column) => widths[`pm-wrong-col--${column}`]).concat([share, share]);
+        const shared = (remWidths("min-width")["pm-wrong-table"] * share) / 100;
+        const set = ["series", "episode", "server", "status", "act"].map((column) => widths[`pm-wrong-col--${column}`]).concat([shared, shared]);
         const view = readFileSync(path.join(process.cwd(), "src/Web/Views/partials/review-matches-wrong.php"), "utf8");
 
         expect(set.every((width) => width > 0)).toBe(true);
         expect(widths["pm-wrong-col--file"]).toBeUndefined();
         expect(view).toContain("<th>File</th>");
+        expect(CSS).toMatch(new RegExp(String.raw`\.pm-wrong-col--holds \{\s*width: ${share}%;`));
+        expect(CSS).toMatch(new RegExp(String.raw`\.pm-wrong-col--shows \{\s*width: ${share}%;`));
         expect(remWidths("min-width")["pm-wrong-table"] - set.reduce((sum, width) => sum + width, 0)).toBeGreaterThanOrEqual(8);
     });
 

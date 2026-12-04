@@ -977,6 +977,22 @@ describe("mountVideoPlayer()", () => {
         mounted.destroy();
     });
 
+    /** libbitsub chooses its reader by the file name, so a Matroska stream named .sup reads as PGS. */
+    it("hands the bitmap renderer the stream's file name", async () => {
+        const create = vi.fn(() => Promise.resolve({destroy: vi.fn()}));
+        window.BitmapSubtitleRendererFactory = {create};
+        const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true});
+        await mounted.ready;
+
+        await mounted.setSubtitles([{kind: "bitmap", url: "/ui/files/7/embedded-subtitle?track=0&format=mks", fileName: "track.mks"}]);
+
+        expect(create).toHaveBeenCalledTimes(1);
+        expect(create.mock.calls[0][0].sourceUrl).toBe("/ui/files/7/embedded-subtitle?track=0&format=mks");
+        expect(create.mock.calls[0][0].subtitleTrack.filename).toBe("track.mks");
+        mounted.destroy();
+        delete window.BitmapSubtitleRendererFactory;
+    });
+
     it("reloads the stream with a burned-in track and reports it", async () => {
         const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true});
         await mounted.ready;

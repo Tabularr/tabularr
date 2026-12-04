@@ -300,7 +300,7 @@ export function destroyBitmapSubtitleRenderer(videoEl) {
     videoEl._bitmapSubRenderer = null;
 }
 
-/** @param {HTMLVideoElement} videoEl @param {{rawBitmapSrc?: string}} subtitleTrack */
+/** @param {HTMLVideoElement} videoEl @param {{rawBitmapSrc?: string, filename?: string}} subtitleTrack */
 export async function createBitmapSubtitleRenderer(videoEl, subtitleTrack) {
     if (!videoEl || !subtitleTrack?.rawBitmapSrc) {
         throw new Error("The subtitle track has no pictures to draw.");
@@ -449,6 +449,8 @@ export function playbackErrorMessage(err, converted = false) {
  * @typedef {Object} SubtitleSource
  * @property {"text"|"ass"|"bitmap"|"burn"} kind
  * @property {string} [url] where a text, ASS or bitmap track is fetched from
+ * @property {string} [fileName] the name the browser renderer reads a bitmap stream by, whose
+ *     extension says which reader it takes, `.sup` for PGS and `.mks` for Matroska
  * @property {string} [text] a text track's VTT or SRT text, or an ASS track's script
  * @property {"bottom"|"top"} [position] where a text track is drawn, the bottom by default
  * @property {string} [language] a shaka text track's language code
@@ -762,7 +764,7 @@ export function mountVideoPlayer(host, options) {
                 }
             } else if (renderer === "bitmap") {
                 try {
-                    await createBitmapSubtitleRenderer(videoEl, {rawBitmapSrc: source.url});
+                    await createBitmapSubtitleRenderer(videoEl, {rawBitmapSrc: source.url, filename: source.fileName});
                 } catch (e) {
                     const detail = String(/** @type {*} */ (e)?.message || e || "").trim();
                     bitmapError = detail !== ""

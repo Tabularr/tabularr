@@ -50,6 +50,14 @@ final class ScanState
      */
     private array $relinkedFromItemIds = [];
 
+    /**
+     * The files each relink took from one item to another, which tell
+     * {@see \App\Library\Identity\EmptiedTitleHandover} where an emptied title's files went.
+     *
+     * @var array<int, array<int, int>> from item => to item => files
+     */
+    private array $relinkedItemMoves = [];
+
     /** @var array<string, int> title_path => media_title_id, committed titles only */
     private array $titleIdByPath = [];
 
@@ -333,6 +341,27 @@ final class ScanState
     public function getRelinkedFromItemIds(): array
     {
         return array_keys($this->relinkedFromItemIds);
+    }
+
+    /**
+     * Notes that a relink moved a file from item `$fromItemId` to item `$toItemId`, as a new
+     * title depth does, so the title the file left can hand its matches to the title it joined.
+     */
+    public function noteRelinkedItemMove(int $fromItemId, int $toItemId): void
+    {
+        if ($fromItemId > 0 && $toItemId > 0 && $fromItemId !== $toItemId) {
+            $this->relinkedItemMoves[$fromItemId][$toItemId] = ($this->relinkedItemMoves[$fromItemId][$toItemId] ?? 0) + 1;
+        }
+    }
+
+    /**
+     * The files this scan's relinks moved from each item to each other one.
+     *
+     * @return array<int, array<int, int>>
+     */
+    public function getRelinkedItemMoves(): array
+    {
+        return $this->relinkedItemMoves;
     }
 
     public function recordTitlesLeftWithoutFiles(int $titles): void
@@ -906,6 +935,11 @@ final class ScanState
         foreach ($delta->moveDestinations as $source => $destinations) {
             foreach ($destinations as $destination => $count) {
                 $this->moveDestinations[$source][$destination] = ($this->moveDestinations[$source][$destination] ?? 0) + $count;
+            }
+        }
+        foreach ($delta->relinkedItemMoves as $fromItem => $toItems) {
+            foreach ($toItems as $toItem => $count) {
+                $this->relinkedItemMoves[$fromItem][$toItem] = ($this->relinkedItemMoves[$fromItem][$toItem] ?? 0) + $count;
             }
         }
         foreach ($delta->mediaLeft as $source => $isMedia) {

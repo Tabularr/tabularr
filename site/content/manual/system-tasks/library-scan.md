@@ -121,6 +121,10 @@ When you, Sonarr, or Radarr move a show's or a film's folder to another library,
 
 A move to another drive copies the files and then deletes the old ones, so a scan during the copy finds both folders and adds a second title. Once none of the first title's files is left, [Metadata Matches](/manual/media-table/metadata-matches#titles-found-at-a-new-folder) lists the two under *Moved Titles*, where *Keep as One Title* moves the first title to the new folder with its tags and history. A folder you rename yourself, which no app lists, also becomes a new title, and when the scan moved every file of the old title to it, *Moved Titles* lists the two whatever their names.
 
+### A library added inside a removed one passes its matches on
+
+When you remove a library and add a new one inside its folder whose *Title Folders* setting sits one folder deeper, such as a library of one artist's folder whose albums are its titles where the removed library made the whole artist folder one title, the scan places each file in its new title and keeps every file's history. The old title is left with no file, and each new title takes its tags, the choices made for it, and its Sonarr, Radarr, Lidarr, TMDB, and TVDB matches wherever the new title has none of its own. The scan's connections then read each new title, so a connection that knows the new title replaces the copied match with its own. The old title keeps everything it had, and *Remove Empty Titles* on the *Database* page in *Settings* lists it before it removes anything.
+
 ### A file replaced by one of the same size is read again when the watcher saw it
 
 A scan takes a file whose size and modified time match the library's record as unchanged, so it does not read a file twice. A file replaced by another of exactly the same size within the same second keeps both. When *Monitor for Changes* saw the change, the scan it starts reads the start and end of each file the change named and compares them with the record, so the new file gets a record of its own. A plain scan does not read them, as rsync and most scanners do not.

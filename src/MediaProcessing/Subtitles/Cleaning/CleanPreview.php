@@ -12,6 +12,7 @@ use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Cues\CueListAdapter;
 use App\MediaProcessing\Subtitles\LegacyEncoding;
 use App\MediaProcessing\Subtitles\Parsing\SubtitleParser;
+use App\MediaProcessing\Subtitles\SubtitleCleanerLineData;
 use App\MediaProcessing\Subtitles\SubtitleFile;
 use App\MediaProcessing\Subtitles\SubtitleLayout;
 use App\MediaProcessing\Subtitles\SubtitleLine;
@@ -162,7 +163,7 @@ final readonly class CleanPreview
                 $kind === 'protected' && $options->keeps($stringText) => 'The cue holds a string from Strings to Keep.',
                 $kind === 'removed' && $options->removes($stringText) => 'The cue holds a string from Strings to Remove.',
                 $kind === 'removed' && $score >= $options->purgeThreshold => 'The cue matches an ad pattern.',
-                $kind === 'trimmed' => 'The cue holds an ad line, which is removed, and a line of dialogue, which stays.',
+                $kind === 'trimmed' => self::trimmedReason($line->getCleanerData()),
                 $kind === 'removed' => 'The cue is next to an ad.',
                 $kind === 'warning' => 'The score is below the removal threshold.',
                 $kind === 'always_warn' => 'The cue matches a pattern that is always flagged.',
@@ -180,5 +181,32 @@ final readonly class CleanPreview
         }
 
         return $changes;
+    }
+
+    /**
+     * Why a trimmed cue changed, with how many of its lines go and how many stay, such as "The cue
+     * holds two ad lines, which are removed, and a line of dialogue, which stays.", because a cue of
+     * a notice, a credit, and a request for a donation loses two lines and keeps one.
+     */
+    private static function trimmedReason(SubtitleCleanerLineData $data): string
+    {
+        $count = static fn(string $text): int => count(array_filter(explode("
+", str_replace("", '', $text)), static fn(string $row): bool => trim($row) !== ''));
+        $removed = max(1, $count($data->getRemovedRows()));
+        $kept = max(1, $count($data->getKeptText() ?? ''));
+
+        return 'The cue holds ' . self::lines($removed, 'ad line') . ', which ' . ($removed === 1 ? 'is' : 'are') . ' removed, and '
+            . self::lines($kept, 'line') . ' of dialogue, which ' . ($kept === 1 ? 'stays' : 'stay') . '.';
+    }
+
+    /** A count of lines in words, such as "an ad line", "two ad lines", or "12 lines". */
+    private static function lines(int $count, string $noun): string
+    {
+        $words = [2 => 'two', 3 => 'three', 4 => 'four', 5 => 'five', 6 => 'six', 7 => 'seven', 8 => 'eight', 9 => 'nine'];
+
+        return match (true) {
+            $count === 1 => (str_starts_with($noun, 'ad') ? 'an ' : 'a ') . $noun,
+            default => ($words[$count] ?? (string) $count) . ' ' . $noun . 's',
+        };
     }
 }
