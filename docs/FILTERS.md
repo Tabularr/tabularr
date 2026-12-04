@@ -747,9 +747,8 @@ key away at most. Its fill reads to twice the cap for that margin, which costs a
 same as reading to the cap, so a rule such as General Video Count at least 1 is not read again
 while Read Detailed MediaInfo writes.
 
-`UntilChangedMemo` keeps a value that is slow to count in the memory of one process until a table
-it read changes, and `SharedCounts` below keeps its values the same way for every process. It records the statements
-the value ran, and `ConnectionChangeProbe::readsOf()` learns from SQLite's authorizer which
+`SharedCounts` below keeps a value that is slow to count, for every process, until a table it read
+changes. It records the statements the value ran, and `ConnectionChangeProbe::readsOf()` learns from SQLite's authorizer which
 tables and columns they read. The main database and `runtime.db` each have a `app_table_changes`
 table, whose triggers count the updates and deletes of each table a kept count reads, and the
 inserts of a table without an AUTOINCREMENT sequence, while the sequence counts the inserts of
@@ -763,9 +762,7 @@ a table counts only while its counting triggers are all there. A read of a full-
 read of the columns it indexes, because the triggers that keep the index write it in the same
 statement as the table it indexes, so the total of a search that finds a title by its other
 names is kept until a name changes. A value that read anything without a count, such as a TEMP table no
-materializer named, is kept only until the marks above move, as the kept sets are. The memo has no slot table of its
-own, so `ConnectionChangeProbe::keepMarker()` creates an empty TEMP marker table, whose count
-falls to zero when the connection was reopened, which drops every kept value.
+materializer named, is never stored, and is read each time.
 
 `SharedCounts` keeps the few counts that every page reads once for every process, in the
 `cache_shared_counts` table of `runtime.db`, because each FrankenPHP worker has a memo of its own,
@@ -780,7 +777,13 @@ ends, and a page counts a stale row and stores it when no run is running, so a r
 partway or a restart never leaves a count wrong. The web
 kernel counts the stale rows again after a request whose own writes moved a change count, through
 `OwnWrites`, so a decision a person makes, such as Keep Both on a moved title, shows on the next
-page and in the top bar. Neither runs in the background runner's tick, which only enqueues, as
+page and in the top bar. It counts again only the rows that read a table the request's own
+statements wrote, which `ConnectionChangeProbe::writtenBy()` learns from SQLite's authorizer as
+`readsOf()` learns the reads, and asks no source at all when no stored row read one, so a
+decision made while a scan runs counts only what it changed, and the rows the scan left stale wait
+for the task worker. A statement whose writes SQLite cannot say, such as a change of the schema
+or a text of several statements, has every stale row counted again, as before. The tally of the
+rows a request counted again is the `recounts` of the "Slow request detail" line. Neither runs in the background runner's tick, which only enqueues, as
 CODING_STANDARDS "Scheduling" says. The counts of Title Matching are stored under a key that names
 the settings and the connections they follow, so a change to either reads and stores a row of its
 own. A value whose read touched no counted table is never stored, because no change count could

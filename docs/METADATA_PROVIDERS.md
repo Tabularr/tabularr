@@ -544,7 +544,11 @@ provider, over every provider, and Unhide clears the column. It lives on the cho
 attempt, so the 180-day expiry and a fresh search leave it, and Clear Decision keeps it. Hidden
 reads the hidden choices first and looks each title up by ID, because checking every title for
 a hidden choice would scan all of `media_titles`. A Missing view has to scan them, about 20 ms
-over 47,000 movies and series. A Matched view is the Missing view's complement: it lists every
+over 47,000 movies and series. The counts of Missing, Matched, Fetch Failed, and the titles that lack
+a needed match read the titles a provider holds a fetched row for once, as a list from the index
+of fetched rows that V292 makes, and never look each title up in `metadataprovider_titles`, which
+read a row of the table for each title, 36 to 65 ms a count on a large library and 13 to 22 ms
+after. Not Found's count starts from the attempts that found nothing, which are few. A Matched view is the Missing view's complement: it lists every
 movie and series a usable connection of the provider holds a fetched row for and no decision or
 gone record keeps missing, through `matchedPage()` and `matchedCount()`, with the match tools and
 the candidates a search left. Nothing in it waits, so its count is `MatchesTone::Quiet`, only the

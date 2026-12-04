@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — A decision on Metadata Matches while a library scan runs, and the counts of the
+  Metadata Matches pages, take less time.** A decision you make while a scan runs counts again only
+  the counts that read what your decision changed, and leaves the rest of the counts the scan left
+  out of date to the scan, which counts them as it ends, so hiding a title during a scan takes about
+  300 milliseconds on a large library instead of about a second. The counts of titles that lack a
+  match, of matched titles, and of the titles missing for each reason read the fetched records of
+  each provider once, from a new index, so counting them all again takes about 560 milliseconds
+  instead of about a second.
 - **Internal — The development tools keep their temp files under the system temp directory.**
   The visual suite's browser profiles, table benchmark snapshots, the private preview's data root,
   the dev server's rendered files, a gate check's output, and Infection's working files no longer
