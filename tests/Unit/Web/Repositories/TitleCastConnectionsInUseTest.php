@@ -66,13 +66,15 @@ final class TitleCastConnectionsInUseTest extends LibraryMutationDatabaseTest
     /**
      * A cast member's photo comes from a provider connection in use, although one that is off credits
      * the person with a newer photo, and from the one that is off only when no connection in use has one.
+     * The photos come from the person's credits of another title, because a title shows the cast of one
+     * provider, and the photo is the person's wherever a provider credits them.
      */
     public function testAPhotoComesFromAProviderConnectionInUse(): void
     {
         $now = '2026-11-30 00:00:00';
         $this->exec("INSERT INTO connections (id, config_key, name, type, enabled) VALUES (8, 'tvdb-8', 'TheTVDB', 'thetvdb', 1)");
         $this->exec("INSERT INTO media_title_people (media_title_id, person_id, role_kind, sort_order, created_at, updated_at, provider_connection_id, provider_photo_path)
-            VALUES (2, 1, 'writer', 0, '{$now}', '2026-11-01 00:00:00', 8, '/older.jpg'), (1, 1, 'writer', 1, '{$now}', '2026-11-29 00:00:00', 3, '/newer.jpg')");
+            VALUES (1, 1, 'writer', 0, '{$now}', '2026-11-01 00:00:00', 8, '/older.jpg'), (1, 1, 'writer', 1, '{$now}', '2026-11-29 00:00:00', 3, '/newer.jpg')");
         $this->exec("UPDATE media_title_people SET provider_connection_id = 5 WHERE media_title_id = 2 AND person_id = 2");
         $this->exec("INSERT INTO media_title_people (media_title_id, person_id, role_kind, sort_order, created_at, updated_at, provider_connection_id)
             VALUES (2, 1, 'actor', 1, '{$now}', '{$now}', 5)");
