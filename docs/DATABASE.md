@@ -224,6 +224,11 @@ History and Logs deletes a row that no count was stored under for
 `SettingsRegistry::SHARED_COUNT_KEEP_DAYS`, 30 days, such as one of a connection no library names any
 more, and a key a page still asks for is counted and stored again.
 
+`kept_folder_views`, `kept_folder_dirs`, and `kept_folder_members` in `runtime.db` hold the Folder
+views kept across a scan's writes, which CACHING.md "Kept Folder views" describes. `RuntimeSchema`
+creates them, and R93 adds them to an existing `runtime.db`. They are safe to empty, because a view
+that is not kept is counted the usual way.
+
 ### Change counts
 
 `Schema\TableChangeCounts` lists the tables whose changes a kept value can follow, in the main
@@ -257,6 +262,23 @@ from TVDB no longer drop the kept counts of Metadata Matches. V286 adds `file_si
 total size, a Duplicate Group Size filter, and the rollups of titles and volumes are kept across
 commits to other tables. A scan that finds a file changed writes its size and time in the same
 update as the rest of the file, so it moves the count once, as before.
+
+### Change journal
+
+`Schema\MediaChangeJournal` keeps `media_change_journal` in the main database, where triggers write
+the id of each file, media item, and title whose row changes in a column a Folder view's filter can
+read, numbered by an AUTOINCREMENT sequence. A trigger writes a row only when an update gives one
+of those columns a new value, and a delete writes the id it removes. A new file writes no row,
+because a reader takes every `media_files` id above the highest it saw, and so a scan's inserts take
+no statement journal for a trigger. V290 creates the table and its triggers, and a fresh database
+gets them from `CurrentSchema`. The journal stays in the main database because a trigger cannot
+write to another one.
+
+`KeptFolderViews` reads the journal and prunes it, as CACHING.md "Kept Folder views" says, and
+`media_change_journal_pruned` holds the highest number pruned, so a kept view that is behind it
+knows rows it needed are gone. SQLite refuses to drop a column a trigger names, so a schema step
+that drops a journaled column drops that table's journal triggers first and creates them again
+without the column. Renaming a column rewrites the triggers by itself.
 
 ## A replaced file
 

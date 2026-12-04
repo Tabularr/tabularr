@@ -1,0 +1,794 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Query;
+
+use App\Config\SettingsRegistry;
+use App\Core\Database\BuiltQuery;
+use App\Core\Database\Changes\ConnectionChangeProbe;
+use App\Core\Database\Changes\RunEndCount;
+use App\Core\Database\Changes\RunningWriters;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\MediaChangeJournal;
+use App\Core\Database\Schema\TableChangeCounts;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqliteTransactionRunner;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\Json;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
+
+/**
+ * Keeps the files and folders of a Folder view across a scan's writes, so a page of the view counts
+ * only the files that changed since it was last read rather than the whole view.
+ *
+ * A view's count is otherwise kept under a stamp or change counts that every commit of a scan
+ * moves, so each page opened while a scan runs counted the view again, which took 2 to 6 seconds on
+ * a library of a million files. A kept view holds, in runtime.db, the number of its files in each
+ * folder, spelled byte for byte, and the folder each of its files was counted in, see
+ * {@see \App\Core\Database\Schema\RuntimeSchema::keptFolderViewStatements()}. A page reads the files
+ * that changed since from {@see MediaChangeJournal} and from the file ids above the highest the
+ * view saw, runs each of them through the view's filter again, and moves each file that left the
+ * view, joined it, or moved to another folder, so the counts stay those of a full count.
+ *
+ * The journal covers what a file's own row, its media item, its title, and its item's entry link
+ * hold. A view whose filter reads any of those tables more than once, as a rule over a title's other
+ * files does, other than the clause that leaves out the files of hidden work folders, which reads
+ * only the file's own row, or reads a column the journal does not watch, or a TEMP table, is not kept, and is
+ * counted as it was before. Any other table its filter reads is kept by its change count, see
+ * {@see TableChangeCounts}: a write to it leaves the view stale, which a page then counts the usual
+ * way until the next build.
+ *
+ * A view is built the first time it is counted while a task run is running, or as a run ends for
+ * the views the run end counts, because a build reads every file of the view once, about 2 seconds
+ * for a million files, and with no run writing, the usual stored counts answer as fast. Each build
+ * fills TEMP tables in one read of the database, so its files and its journal mark agree, and then
+ * copies them to runtime.db in a short write. The caller holds the view's {@see FolderCountLock},
+ * so one worker builds or brings up to date a view at a time.
+ */
+class KeptFolderViews implements RunEndCount
+{
+    /** The TEMP table of the ids of the files that changed, which {@see FolderGroupQueryBuilder::buildMembershipQuery()} reads. */
+    public const string CHANGED_TABLE = 'kept_folder_changed';
+
+    private const string BUILD_FILES = 'kept_folder_build_files';
+
+    private const string BUILD_DIRS = 'kept_folder_build_dirs';
+
+    private const string BUILD_MEMBERS = 'kept_folder_build_members';
+
+    /**
+     * The clause {@see MediaTableWhereBuilder::libraryScopeCondition()} writes to leave out the files
+     * of hidden work folders, which reads the row of the file it tests under another name.
+     */
+    private const string HIDDEN_LIBRARIES_CLAUSE = '/mf\.id NOT IN \(SELECT hidden\.id FROM media_files hidden INDEXED BY idx_media_files_library_live WHERE hidden\.library_id IN \([0-9,]+\) AND hidden\.deleted_at IS NULL\)/';
+
+    /** What {@see apply()} says when a table the journal does not cover has changed. */
+    private const string FIXED_MOVED = 'fixed moved';
+
+    /** What {@see apply()} says when the view must be built again. */
+    private const string REBUILD = 'rebuild';
+
+    private readonly SqliteStatementRunner $runner;
+
+    private readonly SqliteTransactionRunner $transactions;
+
+    /** @var array<string, true> The query hashes this worker found a journal cannot keep. */
+    private array $refused = [];
+
+    private bool $tempReady = false;
+
+    public function __construct(
+        MainDatabase $mainDatabase,
+        SqliteRunnerFactory $sqliteRunnerFactory,
+        private readonly LoggerInterface $logger,
+        private readonly ResultHandler $resultHandler,
+        private readonly ConnectionChangeProbe $probe,
+        private readonly RunningWriters $writers,
+        private readonly MonotonicClock $clock,
+    ) {
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $this->logger, SqliteRetryPolicy::defaultWrite());
+        $this->transactions = $sqliteRunnerFactory->createTransactionRunner($mainDatabase->getDb(), $this->logger);
+    }
+
+    /**
+     * The files and folders of the view `$key`, read from the view kept of it after the files that
+     * changed since were applied, or built now when `$build` says so or a task run is running, or
+     * null when the view is not kept and is not built now, when its filter cannot be kept, or when a
+     * read failed, and then the caller counts the view.
+     *
+     * `$membership` builds the view's {@see FolderGroupQueryBuilder::buildMembershipQuery()}, of
+     * every file with false and of the changed files with true. The text and bindings of the first
+     * say which filter the kept view holds, so a view whose filter or hidden libraries changed is
+     * built again rather than read.
+     *
+     * @param \Closure(bool): BuiltQuery $membership
+     * @return array{total_files: int, total_dirs: int}|null
+     */
+    public function totals(string $key, \Closure $membership, bool $build = false): ?array
+    {
+        $full = $membership(false);
+        $hash = sha1($full->sql . "\n" . (Json::encodeValue($full->bindings) ?? ''));
+        if (isset($this->refused[$hash])) {
+            return null;
+        }
+        $view = $this->find($key);
+        if ($view !== null && $view['query_hash'] === $hash && !$view['stale']) {
+            $applied = $this->apply($view, $membership(true));
+            if (is_array($applied)) {
+                return $applied;
+            }
+            if ($applied === null) {
+                return null;
+            }
+            if ($applied === self::FIXED_MOVED && !$build) {
+                $this->markStale($view['id']);
+
+                return null;
+            }
+        } elseif ($view !== null && $view['stale'] && !$build) {
+            return null;
+        }
+        if (!$build && !$this->writers->anyRunning()) {
+            return null;
+        }
+        $fixed = $this->fixedTables($full);
+        if ($fixed === null) {
+            $this->refused[$hash] = true;
+            $this->logger->debug('This Folder view reads what the journal of changed files does not cover, so its count is not kept across writes.', LogCategory::forClass(self::class));
+
+            return null;
+        }
+
+        return $this->build($key, $hash, $full, $fixed);
+    }
+
+    /**
+     * The change counts of the tables the view reads that the journal does not cover, read now, or
+     * null when the view reads a journaled table more than once or reads a column of one the journal
+     * does not watch, reads a TEMP table, or reads a table no change count covers.
+     *
+     * @return array<string, int>|null
+     */
+    private function fixedTables(BuiltQuery $full): ?array
+    {
+        // The clause that leaves out the hidden work folders' files reads media_files again, but
+        // only the row of the file it tests, see MediaTableWhereBuilder::libraryScopeCondition().
+        $ownRows = preg_replace(self::HIDDEN_LIBRARIES_CLAUSE, '', $full->sql) ?? $full->sql;
+        foreach (array_keys(MediaChangeJournal::TABLES) as $table) {
+            if (preg_match_all('/\b' . $table . '\b/', $ownRows) > 1) {
+                return null;
+            }
+        }
+        $reads = $this->probe->readsOf([$full->sql]);
+        if ($reads === null) {
+            return null;
+        }
+        $fixed = [];
+        foreach ($reads as $table => $columns) {
+            $dot = strpos($table, '.');
+            $schema = $dot === false ? '' : substr($table, 0, $dot);
+            $name = $dot === false ? $table : substr($table, $dot + 1);
+            if ($schema === 'temp') {
+                return null;
+            }
+            if (($schema === 'main' || $schema === '') && isset(MediaChangeJournal::TABLES[$name])) {
+                foreach (array_keys($columns) as $column) {
+                    if (!self::journaled($name, $column)) {
+                        return null;
+                    }
+                }
+
+                continue;
+            }
+            $fixed[$table] = $columns;
+        }
+        if ($fixed === []) {
+            return [];
+        }
+        $counts = $this->probe->countsBefore();
+
+        return $counts === null ? null : ConnectionChangeProbe::watchedCounts($fixed, $counts);
+    }
+
+    /** Whether a change of `$column` of the journaled `$table` writes a row of the journal. */
+    private static function journaled(string $table, string $column): bool
+    {
+        $spec = MediaChangeJournal::TABLES[$table];
+        if ($column === '' || in_array(strtolower($column), ['rowid', 'oid', '_rowid_'], true) || in_array($column, $spec['columns'], true) || $column === $spec['key']) {
+            return true;
+        }
+        $from = TableChangeCounts::GENERATED[$table][$column] ?? null;
+
+        return $from !== null && array_diff($from, $spec['columns']) === [];
+    }
+
+    /**
+     * Brings the kept view up to date from the journal, in one write of runtime.db that reads the
+     * main database at one moment, and gives its totals, {@see FIXED_MOVED} when a table the journal
+     * does not cover changed, {@see REBUILD} when the journal no longer holds every change since the
+     * view was read or holds more than a build costs, or null when a read or a write failed.
+     *
+     * @param array{id: int, journal_seq: int, file_seq: int, fixed: array<string, int>, total_files: int, total_dirs: int, read_at: int} $view
+     * @return array{total_files: int, total_dirs: int}|string|null
+     */
+    private function apply(array $view, BuiltQuery $changed): array|string|null
+    {
+        if ($view['fixed'] !== []) {
+            $counts = $this->probe->countsBefore();
+            if ($counts === null || !ConnectionChangeProbe::unchanged($view['fixed'], $counts)) {
+                return self::FIXED_MOVED;
+            }
+        }
+        $totals = ['total_files' => $view['total_files'], 'total_dirs' => $view['total_dirs']];
+        // A view no write reached since is read without a write, and its read time is written
+        // once a day, which is all the pruning needs.
+        $marks = $this->journalMarks();
+        if ($marks === null) {
+            return null;
+        }
+        if ($marks['journal'] === $view['journal_seq'] && $marks['files'] === $view['file_seq'] && $marks['pruned'] <= $view['journal_seq']) {
+            $readAt = time();
+            if ($view['read_at'] < $readAt - 86400) {
+                $this->runner->execute(
+                    'UPDATE "runtime"."kept_folder_views" SET read_at = :now WHERE id = :id',
+                    [':now' => [$readAt, SQLITE3_INTEGER], ':id' => [$view['id'], SQLITE3_INTEGER]],
+                    'kept folder view read',
+                    LogCategory::forClass(self::class),
+                )->log($this->resultHandler, __METHOD__);
+            }
+
+            return $totals;
+        }
+        if (!$this->ensureTempTables()) {
+            return null;
+        }
+        $startedAt = $this->clock->now();
+        $moved = 0;
+        $outcome = $this->transactions->runImmediateOn('runtime', 'kept_folder_views', function () use ($view, $changed, $totals, &$moved): array|string|false {
+            $marks = $this->journalMarks();
+            if ($marks === null) {
+                return false;
+            }
+            if ($view['journal_seq'] < $marks['pruned'] || $view['journal_seq'] > $marks['journal'] || $view['file_seq'] > $marks['files']) {
+                return self::REBUILD;
+            }
+            if ($view['journal_seq'] !== $marks['journal'] || $view['file_seq'] !== $marks['files']) {
+                $pending = $this->ok($this->runner->fetchScalarInt(
+                    'SELECT COUNT(*) FROM media_change_journal WHERE seq > :from AND seq <= :to',
+                    [':from' => [$view['journal_seq'], SQLITE3_INTEGER], ':to' => [$marks['journal'], SQLITE3_INTEGER]],
+                    'kept folder view journal size',
+                    LogCategory::forClass(self::class),
+                ));
+                if ($pending === null) {
+                    return false;
+                }
+                if ($pending + $marks['files'] - $view['file_seq'] > SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES) {
+                    return self::REBUILD;
+                }
+                $moves = $this->changes($view, $marks, $changed);
+                if ($moves === null) {
+                    return false;
+                }
+                $moved = count($moves['removed']) + count($moves['added']);
+                $totals = $this->move($view['id'], $moves, $totals);
+                if ($totals === null) {
+                    return false;
+                }
+            }
+            $written = $this->ok($this->runner->execute(
+                'UPDATE "runtime"."kept_folder_views" SET journal_seq = :journal, file_seq = :files, total_files = :total_files, total_dirs = :total_dirs, read_at = :now WHERE id = :id',
+                [
+                    ':journal' => [$marks['journal'], SQLITE3_INTEGER],
+                    ':files' => [$marks['files'], SQLITE3_INTEGER],
+                    ':total_files' => [$totals['total_files'], SQLITE3_INTEGER],
+                    ':total_dirs' => [$totals['total_dirs'], SQLITE3_INTEGER],
+                    ':now' => [time(), SQLITE3_INTEGER],
+                    ':id' => [$view['id'], SQLITE3_INTEGER],
+                ],
+                'kept folder view applied',
+                LogCategory::forClass(self::class),
+            ));
+
+            return $written === null ? false : $totals;
+        }, 'apply kept folder view');
+        if (!is_array($outcome)) {
+            return is_string($outcome) ? $outcome : null;
+        }
+        $outcome = self::totalsOf($outcome);
+        $this->logger->debug(sprintf(
+            'Kept Folder view brought up to date in %.2fms (moved=%s files=%s dirs=%s).',
+            ($this->clock->now() - $startedAt) * 1000,
+            CountFormatter::format($moved),
+            CountFormatter::format($outcome['total_files']),
+            CountFormatter::format($outcome['total_dirs']),
+        ), LogCategory::forClass(self::class));
+
+        return $outcome;
+    }
+
+    /**
+     * The files that left the view or moved to another folder, with the folder row they were
+     * counted in, and the files that joined it or moved, with their folder now, among the files the
+     * journal names after the view's mark and the files above the highest id it saw.
+     *
+     * @param array{id: int, journal_seq: int, file_seq: int} $view
+     * @param array{journal: int, files: int, pruned: int} $marks
+     * @return array{removed: array<int, int>, added: array<int, string>}|null
+     */
+    private function changes(array $view, array $marks, BuiltQuery $changed): ?array
+    {
+        $changedTable = 'temp.' . self::CHANGED_TABLE;
+        $range = [':from' => [$view['journal_seq'], SQLITE3_INTEGER], ':to' => [$marks['journal'], SQLITE3_INTEGER]];
+        $fills = [
+            ["DELETE FROM {$changedTable}", []],
+            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT ref_id FROM media_change_journal WHERE seq > :from AND seq <= :to AND kind = " . MediaChangeJournal::FILE, $range],
+            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT mf.id FROM media_change_journal j JOIN media_files mf ON mf.media_item_id = j.ref_id WHERE j.seq > :from AND j.seq <= :to AND j.kind = " . MediaChangeJournal::ITEM, $range],
+            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT mf.id FROM media_change_journal j JOIN media_items mi ON mi.media_title_id = j.ref_id JOIN media_files mf ON mf.media_item_id = mi.id WHERE j.seq > :from AND j.seq <= :to AND j.kind = " . MediaChangeJournal::TITLE, $range],
+            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT id FROM media_files WHERE id > :above AND id <= :highest", [':above' => [$view['file_seq'], SQLITE3_INTEGER], ':highest' => [$marks['files'], SQLITE3_INTEGER]]],
+        ];
+        foreach ($fills as [$sql, $bindings]) {
+            /* sql-identifier: the TEMP table is a class constant */
+            if ($this->ok($this->runner->execute($sql, $bindings, 'kept folder view changed files', LogCategory::forClass(self::class))) === null) {
+                return null;
+            }
+        }
+        $now = $this->ok($this->runner->fetchAll($changed->sql, $changed->bindings, 'kept folder view changed members', LogCategory::forClass(self::class)));
+        /* sql-identifier: the TEMP table is a class constant */
+        $was = $this->ok($this->runner->fetchAll(
+            "SELECT m.file_id, m.dir_id, d.directory FROM \"runtime\".\"kept_folder_members\" m JOIN \"runtime\".\"kept_folder_dirs\" d ON d.id = m.dir_id
+             WHERE m.view_id = :view AND m.file_id IN (SELECT id FROM {$changedTable})",
+            [':view' => [$view['id'], SQLITE3_INTEGER]],
+            'kept folder view former members',
+            LogCategory::forClass(self::class),
+        ));
+        if ($now === null || $was === null) {
+            return null;
+        }
+        $directories = [];
+        foreach ($now as $row) {
+            $directories[RowCast::int($row['file_id'] ?? null)] = RowCast::string($row['directory'] ?? null);
+        }
+        $removed = [];
+        foreach ($was as $row) {
+            $fileId = RowCast::int($row['file_id'] ?? null);
+            if (($directories[$fileId] ?? null) === RowCast::string($row['directory'] ?? null)) {
+                unset($directories[$fileId]);
+                continue;
+            }
+            $removed[$fileId] = RowCast::int($row['dir_id'] ?? null);
+        }
+
+        return ['removed' => $removed, 'added' => $directories];
+    }
+
+    /**
+     * Takes each removed file off the folder it was counted in, drops the folders left empty, and
+     * counts each added file in its folder, and gives the view's totals after.
+     *
+     * @param array{removed: array<int, int>, added: array<int, string>} $moves
+     * @param array{total_files: int, total_dirs: int} $totals
+     * @return array{total_files: int, total_dirs: int}|null
+     */
+    private function move(int $viewId, array $moves, array $totals): ?array
+    {
+        $category = LogCategory::forClass(self::class);
+        $view = [':view' => [$viewId, SQLITE3_INTEGER]];
+        foreach ($moves['removed'] as $fileId => $dirId) {
+            $file = [':file' => [$fileId, SQLITE3_INTEGER]];
+            $dir = [':dir' => [$dirId, SQLITE3_INTEGER]];
+            if ($this->ok($this->runner->execute('DELETE FROM "runtime"."kept_folder_members" WHERE view_id = :view AND file_id = :file', $view + $file, 'kept folder view file left', $category)) === null
+                || $this->ok($this->runner->execute('UPDATE "runtime"."kept_folder_dirs" SET files = files - 1 WHERE id = :dir', $dir, 'kept folder view folder lost a file', $category)) === null) {
+                return null;
+            }
+            $totals['total_files']--;
+        }
+        $emptied = $this->ok($this->runner->execute('DELETE FROM "runtime"."kept_folder_dirs" WHERE view_id = :view AND files <= 0', $view, 'kept folder view empty folders', $category));
+        if ($emptied === null) {
+            return null;
+        }
+        $totals['total_dirs'] -= $emptied;
+        foreach ($moves['added'] as $fileId => $directory) {
+            $rows = $this->ok($this->runner->executeReturning(
+                'INSERT INTO "runtime"."kept_folder_dirs" (view_id, directory, files) VALUES (:view, :directory, 1)
+                 ON CONFLICT (view_id, directory) DO UPDATE SET files = files + 1 RETURNING id, files',
+                $view + [':directory' => [$directory, SQLITE3_TEXT]],
+                'kept folder view folder gained a file',
+                $category,
+            ));
+            $row = $rows[0] ?? null;
+            if ($row === null) {
+                return null;
+            }
+            if (RowCast::int($row['files'] ?? null) === 1) {
+                $totals['total_dirs']++;
+            }
+            $member = $this->ok($this->runner->execute(
+                'INSERT INTO "runtime"."kept_folder_members" (view_id, file_id, dir_id) VALUES (:view, :file, :dir)
+                 ON CONFLICT (view_id, file_id) DO UPDATE SET dir_id = excluded.dir_id',
+                $view + [':file' => [$fileId, SQLITE3_INTEGER], ':dir' => [RowCast::int($row['id'] ?? null), SQLITE3_INTEGER]],
+                'kept folder view file joined',
+                $category,
+            ));
+            if ($member === null) {
+                return null;
+            }
+            $totals['total_files']++;
+        }
+
+        return $totals;
+    }
+
+    /**
+     * Builds the view from every file its filter keeps: TEMP tables are filled in one read of the
+     * database with the journal's marks, and then copied to runtime.db in place of what the view
+     * held, and the view read longest ago makes room when more than
+     * {@see SettingsRegistry::KEPT_FOLDER_VIEWS_MAX} are kept.
+     *
+     * @param array<string, int> $fixed
+     * @return array{total_files: int, total_dirs: int}|null
+     */
+    private function build(string $key, string $hash, BuiltQuery $full, array $fixed): ?array
+    {
+        if (!$this->ensureTempTables()) {
+            return null;
+        }
+        $startedAt = $this->clock->now();
+        $category = LogCategory::forClass(self::class);
+        $marks = $this->transactions->runImmediateOn('temp', self::BUILD_FILES, function () use ($full, $category): array|false {
+            $marks = $this->journalMarks();
+            if ($marks === null) {
+                return false;
+            }
+            $statements = [
+                ['DELETE FROM temp.' . self::BUILD_MEMBERS, []],
+                ['DELETE FROM temp.' . self::BUILD_DIRS, []],
+                ['DELETE FROM temp.' . self::BUILD_FILES, []],
+                ['INSERT INTO temp.' . self::BUILD_FILES . ' (file_id, directory) SELECT file_id, directory FROM (' . $full->sql . ')', $full->bindings],
+                ['INSERT INTO temp.' . self::BUILD_DIRS . ' (directory, files) SELECT directory, COUNT(*) FROM temp.' . self::BUILD_FILES . ' GROUP BY directory', []],
+                ['INSERT INTO temp.' . self::BUILD_MEMBERS . ' (file_id, dir_id) SELECT f.file_id, d.id FROM temp.' . self::BUILD_FILES . ' f JOIN temp.' . self::BUILD_DIRS . ' d ON d.directory = f.directory', []],
+            ];
+            foreach ($statements as [$sql, $bindings]) {
+                /* sql-identifier: the TEMP tables are class constants and the query is the builder's */
+                if ($this->ok($this->runner->execute($sql, $bindings, 'kept folder view build', $category)) === null) {
+                    return false;
+                }
+            }
+
+            return $marks;
+        }, 'build kept folder view');
+        if (!is_array($marks)) {
+            return null;
+        }
+        $filledMs = ($this->clock->now() - $startedAt) * 1000;
+        $fixedJson = Json::encodeValue((object) $fixed) ?? '{}';
+        $totals = $this->transactions->runImmediateOn('runtime', 'kept_folder_views', function () use ($key, $hash, $fixedJson, $marks, $category): array|false {
+            $now = time();
+            $rows = $this->ok($this->runner->executeReturning(
+                'INSERT INTO "runtime"."kept_folder_views" (view_key, query_hash, fixed_json, journal_seq, file_seq, total_files, total_dirs, stale, built_at, read_at)
+                 VALUES (:key, :hash, :fixed, :journal, :files, 0, 0, 0, :now, :now)
+                 ON CONFLICT (view_key) DO UPDATE SET query_hash = excluded.query_hash, fixed_json = excluded.fixed_json, journal_seq = excluded.journal_seq,
+                     file_seq = excluded.file_seq, stale = 0, built_at = excluded.built_at, read_at = excluded.read_at
+                 RETURNING id',
+                [
+                    ':key' => [$key, SQLITE3_TEXT],
+                    ':hash' => [$hash, SQLITE3_TEXT],
+                    ':fixed' => [$fixedJson, SQLITE3_TEXT],
+                    ':journal' => [$marks['journal'], SQLITE3_INTEGER],
+                    ':files' => [$marks['files'], SQLITE3_INTEGER],
+                    ':now' => [$now, SQLITE3_INTEGER],
+                ],
+                'kept folder view row',
+                $category,
+            ));
+            $viewId = RowCast::int(($rows[0] ?? [])['id'] ?? null);
+            if ($rows === null || $viewId === 0 || !$this->forgetRows([$viewId])) {
+                return false;
+            }
+            $offset = $this->ok($this->runner->fetchScalarInt('SELECT COALESCE(MAX(id), 0) FROM "runtime"."kept_folder_dirs"', [], 'kept folder view folder ids', $category));
+            $totals = $this->ok($this->runner->fetchOne('SELECT COALESCE(SUM(files), 0) AS total_files, COUNT(*) AS total_dirs FROM temp.' . self::BUILD_DIRS, [], 'kept folder view totals', $category));
+            if ($offset === null || $totals === null) {
+                return false;
+            }
+            $bindings = [':view' => [$viewId, SQLITE3_INTEGER], ':offset' => [$offset, SQLITE3_INTEGER]];
+            $totals = ['total_files' => RowCast::int($totals['total_files'] ?? null), 'total_dirs' => RowCast::int($totals['total_dirs'] ?? null)];
+            $statements = [
+                ['INSERT INTO "runtime"."kept_folder_dirs" (id, view_id, directory, files) SELECT :offset + id, :view, directory, files FROM temp.' . self::BUILD_DIRS, $bindings],
+                ['INSERT INTO "runtime"."kept_folder_members" (view_id, file_id, dir_id) SELECT :view, file_id, :offset + dir_id FROM temp.' . self::BUILD_MEMBERS . ' ORDER BY file_id', $bindings],
+                ['UPDATE "runtime"."kept_folder_views" SET total_files = :total_files, total_dirs = :total_dirs WHERE id = :view', [
+                    ':view' => [$viewId, SQLITE3_INTEGER],
+                    ':total_files' => [$totals['total_files'], SQLITE3_INTEGER],
+                    ':total_dirs' => [$totals['total_dirs'], SQLITE3_INTEGER],
+                ]],
+            ];
+            foreach ($statements as [$sql, $bindings]) {
+                /* sql-identifier: the TEMP tables are class constants */
+                if ($this->ok($this->runner->execute($sql, $bindings, 'kept folder view copy', $category)) === null) {
+                    return false;
+                }
+            }
+            $oldest = $this->ok($this->runner->fetchColumnList(
+                'SELECT id FROM "runtime"."kept_folder_views" ORDER BY read_at DESC, id DESC LIMIT -1 OFFSET :max',
+                [':max' => [SettingsRegistry::KEPT_FOLDER_VIEWS_MAX, SQLITE3_INTEGER]],
+                'kept folder views past the most',
+                $category,
+            ));
+            if ($oldest === null || !$this->forgetRows(array_map(RowCast::int(...), $oldest), true)) {
+                return false;
+            }
+
+            return $totals;
+        }, 'store kept folder view');
+        foreach ([self::BUILD_MEMBERS, self::BUILD_DIRS, self::BUILD_FILES] as $table) {
+            $this->runner->execute('DELETE FROM temp.' . $table, [], 'kept folder view build cleared', $category)->log($this->resultHandler, __METHOD__);
+        }
+        $totals = is_array($totals) ? self::totalsOf($totals) : null;
+        if ($totals === null) {
+            return null;
+        }
+        $this->logger->debug(sprintf(
+            'Kept Folder view built in %.2fms (read=%.2fms files=%s dirs=%s).',
+            ($this->clock->now() - $startedAt) * 1000,
+            $filledMs,
+            CountFormatter::format($totals['total_files']),
+            CountFormatter::format($totals['total_dirs']),
+        ), $category);
+
+        return $totals;
+    }
+
+    /**
+     * Deletes the folders and files of the views `$viewIds`, and the views' rows too with `$views`.
+     *
+     * @param list<int> $viewIds
+     */
+    private function forgetRows(array $viewIds, bool $views = false): bool
+    {
+        $category = LogCategory::forClass(self::class);
+        foreach ($viewIds as $viewId) {
+            $bindings = [':view' => [$viewId, SQLITE3_INTEGER]];
+            foreach (['kept_folder_members', 'kept_folder_dirs'] as $table) {
+                /* sql-identifier: the two table names are literals */
+                if ($this->ok($this->runner->execute('DELETE FROM "runtime"."' . $table . '" WHERE view_id = :view', $bindings, 'kept folder view forgotten', $category)) === null) {
+                    return false;
+                }
+            }
+            if ($views && $this->ok($this->runner->execute('DELETE FROM "runtime"."kept_folder_views" WHERE id = :view', $bindings, 'kept folder view dropped', $category)) === null) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** Marks the view stale, so no page reads it until a run end builds it again. */
+    private function markStale(int $viewId): void
+    {
+        $this->runner->execute(
+            'UPDATE "runtime"."kept_folder_views" SET stale = 1 WHERE id = :id',
+            [':id' => [$viewId, SQLITE3_INTEGER]],
+            'kept folder view stale',
+            LogCategory::forClass(self::class),
+        )->log($this->resultHandler, __METHOD__);
+        $this->logger->debug('A table the journal of changed files does not cover changed, so the kept Folder view is counted the usual way until a run end builds it again.', LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The folders of the kept view `$key` that the rows from `$offset` to `$end` reach, in the order
+     * a Folder view lists them, each with the position of its first row, the spelling of its name
+     * that sorts first, its files, and the folders its name holds in other capital letters, or null
+     * when the view is not kept, is stale, or holds another number of files than `$files`, the count
+     * the same page read from it a moment before. A write that landed since is left to the next
+     * page, as the count is, so the page's folders and its count agree. A page reads them in place
+     * of grouping every file of the view again, which took about 400 ms for a view of 700,000 files
+     * after each commit of a scan, and up to 1.2 s while the commits went on.
+     *
+     * @return list<array{pos: int, label: string, count: int, spellings: int}>|null
+     */
+    public function window(string $key, int $files, int $offset, int $end): ?array
+    {
+        $view = $this->find($key);
+        if ($view === null || $view['stale'] || $view['total_files'] !== $files) {
+            return null;
+        }
+        $pos = 0;
+        $groups = [];
+        $read = $this->runner->fetchUntil(
+            'SELECT MIN(directory) AS label, SUM(files) AS cnt, COUNT(*) AS spellings
+             FROM "runtime"."kept_folder_dirs" INDEXED BY kept_folder_dirs_group
+             WHERE view_id = :view GROUP BY directory COLLATE NOCASE ORDER BY directory COLLATE NOCASE',
+            [':view' => [$view['id'], SQLITE3_INTEGER]],
+            'kept folder view window',
+            function (array $row) use (&$pos, &$groups, $offset, $end): bool {
+                $count = RowCast::int($row['cnt'] ?? null);
+                $spellings = max(1, RowCast::int($row['spellings'] ?? null));
+                $groupEnd = $pos + $spellings + $count;
+                if ($groupEnd > $offset) {
+                    $groups[] = ['pos' => $pos, 'label' => RowCast::string($row['label'] ?? null), 'count' => $count, 'spellings' => $spellings];
+                }
+                $pos = $groupEnd;
+
+                return $groupEnd < $end;
+            },
+            LogCategory::forClass(self::class),
+        );
+
+        return $this->ok($read) === null ? null : $groups;
+    }
+
+    /**
+     * The journal's highest number, the highest file id, and the highest number pruned, read in
+     * the caller's transaction.
+     *
+     * @return array{journal: int, files: int, pruned: int}|null
+     */
+    private function journalMarks(): ?array
+    {
+        $row = $this->ok($this->runner->fetchOne(
+            "SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'media_change_journal'), 0) AS journal,
+                    COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'media_files'), 0) AS files,
+                    COALESCE((SELECT through FROM media_change_journal_pruned WHERE id = 1), 0) AS pruned",
+            [],
+            'kept folder view journal marks',
+            LogCategory::forClass(self::class),
+        ));
+
+        return $row === null ? null : [
+            'journal' => RowCast::int($row['journal'] ?? null),
+            'files' => RowCast::int($row['files'] ?? null),
+            'pruned' => RowCast::int($row['pruned'] ?? null),
+        ];
+    }
+
+    /**
+     * The kept view `$key`, or null when none is kept or its row cannot be read.
+     *
+     * @return array{id: int, query_hash: string, journal_seq: int, file_seq: int, fixed: array<string, int>, total_files: int, total_dirs: int, stale: bool, read_at: int}|null
+     */
+    private function find(string $key): ?array
+    {
+        $row = $this->ok($this->runner->fetchOne(
+            'SELECT id, query_hash, fixed_json, journal_seq, file_seq, total_files, total_dirs, stale, read_at FROM "runtime"."kept_folder_views" WHERE view_key = :key',
+            [':key' => [$key, SQLITE3_TEXT]],
+            'kept folder view',
+            LogCategory::forClass(self::class),
+        ));
+        if ($row === null) {
+            return null;
+        }
+        $error = null;
+        $decoded = Json::decodeValue(RowCast::string($row['fixed_json'] ?? null), $error);
+        if (!is_array($decoded)) {
+            return null;
+        }
+        $fixed = [];
+        foreach ($decoded as $table => $count) {
+            if (!is_string($table) || !is_int($count)) {
+                return null;
+            }
+            $fixed[$table] = $count;
+        }
+
+        return [
+            'id' => RowCast::int($row['id'] ?? null),
+            'query_hash' => RowCast::string($row['query_hash'] ?? null),
+            'journal_seq' => RowCast::int($row['journal_seq'] ?? null),
+            'file_seq' => RowCast::int($row['file_seq'] ?? null),
+            'fixed' => $fixed,
+            'total_files' => RowCast::int($row['total_files'] ?? null),
+            'total_dirs' => RowCast::int($row['total_dirs'] ?? null),
+            'stale' => RowCast::int($row['stale'] ?? null) !== 0,
+            'read_at' => RowCast::int($row['read_at'] ?? null),
+        ];
+    }
+
+    /**
+     * The totals a transaction of this class gave back.
+     *
+     * @param array<mixed> $value
+     * @return array{total_files: int, total_dirs: int}
+     */
+    private static function totalsOf(array $value): array
+    {
+        return ['total_files' => RowCast::int($value['total_files'] ?? null), 'total_dirs' => RowCast::int($value['total_dirs'] ?? null)];
+    }
+
+    /** Creates this connection's TEMP tables once. */
+    private function ensureTempTables(): bool
+    {
+        if ($this->tempReady) {
+            return true;
+        }
+        $statements = [
+            'CREATE TEMP TABLE IF NOT EXISTS ' . self::CHANGED_TABLE . ' (id INTEGER PRIMARY KEY)',
+            'CREATE TEMP TABLE IF NOT EXISTS ' . self::BUILD_FILES . ' (file_id INTEGER PRIMARY KEY, directory TEXT NOT NULL)',
+            'CREATE TEMP TABLE IF NOT EXISTS ' . self::BUILD_DIRS . ' (id INTEGER PRIMARY KEY, directory TEXT NOT NULL UNIQUE, files INTEGER NOT NULL)',
+            'CREATE TEMP TABLE IF NOT EXISTS ' . self::BUILD_MEMBERS . ' (file_id INTEGER PRIMARY KEY, dir_id INTEGER NOT NULL)',
+        ];
+        foreach ($statements as $sql) {
+            /* sql-identifier: the TEMP tables are class constants */
+            if ($this->ok($this->runner->execute($sql, [], 'kept folder view temp tables', LogCategory::forClass(self::class))) === null) {
+                return false;
+            }
+        }
+        $this->tempReady = true;
+
+        return true;
+    }
+
+    /**
+     * Deletes the views no page read for {@see SettingsRegistry::KEPT_FOLDER_VIEW_KEEP_DAYS} days
+     * and those further behind the journal than a build costs, and the journal's rows every kept
+     * view has applied, or every row when no view is kept. The number of the last row deleted is
+     * kept, so a view that applied fewer is built again rather than read.
+     *
+     * @return Result<int> How many rows of the journal it deleted.
+     */
+    public function prune(int $now): Result
+    {
+        $category = LogCategory::forClass(self::class);
+        $deleted = 0;
+        $done = $this->transactions->runImmediate(function () use ($now, $category, &$deleted): bool {
+            $marks = $this->journalMarks();
+            $old = $this->ok($this->runner->fetchColumnList(
+                'SELECT id FROM "runtime"."kept_folder_views" WHERE read_at < :before OR journal_seq < :behind',
+                [
+                    ':before' => [$now - SettingsRegistry::KEPT_FOLDER_VIEW_KEEP_DAYS * 86_400, SQLITE3_INTEGER],
+                    ':behind' => [($marks['journal'] ?? 0) - SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES, SQLITE3_INTEGER],
+                ],
+                'kept folder views to drop',
+                $category,
+            ));
+            if ($marks === null || $old === null || !$this->forgetRows(array_map(RowCast::int(...), $old), true)) {
+                return false;
+            }
+            $through = $this->ok($this->runner->fetchScalarInt(
+                'SELECT COALESCE((SELECT MIN(journal_seq) FROM "runtime"."kept_folder_views"), :journal)',
+                [':journal' => [$marks['journal'], SQLITE3_INTEGER]],
+                'kept folder views applied through',
+                $category,
+            ));
+            if ($through === null) {
+                return false;
+            }
+            $count = $this->ok($this->runner->execute('DELETE FROM media_change_journal WHERE seq <= :through', [':through' => [$through, SQLITE3_INTEGER]], 'journal of changed files pruned', $category));
+            $mark = $this->ok($this->runner->execute('UPDATE media_change_journal_pruned SET through = MAX(through, :through) WHERE id = 1', [':through' => [$through, SQLITE3_INTEGER]], 'journal of changed files pruned mark', $category));
+            $deleted = $count ?? 0;
+
+            return $count !== null && $mark !== null;
+        }, 'prune journal of changed files');
+        if ($done !== true) {
+            return Result::databaseFailure('The journal of changed files could not be pruned.')->withCategory($category);
+        }
+
+        return Result::successWithInt($deleted, 'Deleted ' . $deleted . ' row(s) of the journal of changed files.', LogLevel::Debug)->withCategory($category);
+    }
+
+    /** Prunes the journal and the views no page reads any more as a task run ends, see {@see prune()}. */
+    public function countAfterRun(): void
+    {
+        $this->prune(time())->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * The value of a successful `$result`, after it is logged, or null when it failed.
+     *
+     * @template T
+     * @param Result<T> $result
+     * @return T|null
+     */
+    private function ok(Result $result): mixed
+    {
+        $result->log($this->resultHandler, __METHOD__);
+
+        return $result->isSuccess() ? $result->getValue() : null;
+    }
+}

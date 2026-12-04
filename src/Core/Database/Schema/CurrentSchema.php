@@ -1492,6 +1492,11 @@ final class CurrentSchema
         $this->db->exec(self::MOVE_PAIR_OPEN_INDEX);
         // The key a title's credit is unique on, once per provider connection. See V289ProviderCastPerConnection.
         $this->db->exec(self::TITLE_CREDIT_UNIQUE_INDEX);
+        // The journal of the files, media items, and titles that change. See V290MediaChangeJournal.
+        foreach (MediaChangeJournal::statements() as $sql) {
+            /* sql-identifier: MediaChangeJournal::statements() builds its DDL from its own constants */
+            $this->db->exec($sql);
+        }
     }
 
     /**

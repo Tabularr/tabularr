@@ -2813,6 +2813,27 @@ final class SettingsRegistry
     public const int SHARED_COUNT_KEEP_DAYS = 30;
 
     /**
+     * How many Folder views Tabularr keeps the counts of across a scan's writes, see
+     * {@see \App\Web\Query\KeptFolderViews}. A view of every library keeps a row for each of its
+     * files in runtime.db, about 20 bytes, so twelve views of a library of a million files take
+     * about 240 MB at most, and the view read longest ago makes room for a new one.
+     */
+    public const int KEPT_FOLDER_VIEWS_MAX = 12;
+
+    /**
+     * How long a kept Folder view stays after a page last read it, in days, see
+     * {@see \App\Web\Query\KeptFolderViews::prune()}.
+     */
+    public const int KEPT_FOLDER_VIEW_KEEP_DAYS = 7;
+
+    /**
+     * How many changed files a kept Folder view takes from the journal at once. A view further
+     * behind is built again from its filter, which reads every file once and costs about as much
+     * as applying this many changes.
+     */
+    public const int KEPT_FOLDER_VIEW_MAX_CHANGES = 100_000;
+
+    /**
      * How long after a subtitle from a subtitle manager is listed on New Subtitles the background
      * duty still reads its download, in seconds. An older subtitle is read the first time the New
      * Subtitles page shows it.

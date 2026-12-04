@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — A Folder View opened while a library scan runs opens in about 300 ms.** Each
+  batch of files a scan saves used to make Tabularr count the whole view again, so on a library
+  of a million files a filtered Folder View, such as one that shows only series, took 1 to 2.5
+  seconds a page for as long as the scan ran. Tabularr now keeps the files and folders of each
+  Folder View opened during a scan and counts again only the files that changed since, so every
+  page after the first opens in about 300 ms and shows the same counts a full count does. The
+  first page of each view during a scan takes 1 to 5 seconds, because it reads the whole view
+  once.
 - **Performance — Two different Folder views opened at once seldom wait for each other.** The page
   that counts a view holds one of 256 locks rather than one of 16, so a page of another view
   rarely waits for that count. Prune History and Logs also deletes the counts Tabularr stores for

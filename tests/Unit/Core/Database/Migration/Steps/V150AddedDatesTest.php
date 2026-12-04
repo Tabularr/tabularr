@@ -7,6 +7,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\Steps\V150AddedDates;
 use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\Schema\MediaChangeJournal;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
@@ -133,6 +134,12 @@ final class V150AddedDatesTest extends TestCase
         self::assertCount(9, $names);
         foreach ($names as $name) {
             $this->exec("DROP TRIGGER {$name}");
+        }
+        // The change journal arrives with v290, and SQLite refuses to drop a column a trigger names.
+        foreach (array_keys(MediaChangeJournal::TABLES) as $table) {
+            foreach (['updated', 'deleted', 'inserted'] as $event) {
+                $this->exec("DROP TRIGGER IF EXISTS media_change_journal_{$table}_{$event}");
+            }
         }
         $this->exec('DROP TABLE media_file_server_added_dates');
         $this->exec('DROP INDEX idx_media_titles_added_at');

@@ -1,0 +1,314 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Query;
+
+use App\Core\Database\BuiltQuery;
+use App\Core\Database\Changes\ConnectionChangeProbe;
+use App\Core\Database\Changes\RunningWriters;
+use App\Core\Database\Schema\CacheSchema;
+use App\Core\Database\Schema\RuntimeSchema;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
+use App\Core\Utils\SystemMonotonicClock;
+use App\Library\Libraries\FolderGroupCountCacheRepository;
+use App\Web\Models\MediaQueryState;
+use App\Web\Query\FolderCountLock;
+use App\Web\Query\FolderGroupQueryBuilder;
+use App\Web\Query\FolderSetMaterializer;
+use App\Web\Query\FolderStructureKeeper;
+use App\Web\Query\KeptFolderViews;
+use App\Web\Query\MediaTableQueryBuilder;
+use App\Web\Query\TransientCountMemo;
+use App\Web\Repositories\FolderInterleavedPaginator;
+use App\Web\Services\WorkFolderScope;
+use Tests\Support\LibraryMutationDatabaseTest;
+use Tests\Support\Web\RowHydratorFactory;
+use Tests\Support\Web\SeedsMediaTableRows;
+
+/**
+ * Mirrors: src/Web/Query/KeptFolderViews.php
+ *
+ * A Folder view counted while a task run runs is kept, and each page after brings it up to date
+ * from the files the journal names, so its counts stay those of a full count whatever a scan writes:
+ * a new file, a removed one, one moved to another folder, a new extension, a media item moved to
+ * another title, and a title of another kind. A view with no run is counted the usual way, a view
+ * whose filter reads a table the journal does not cover goes stale when that table changes, a view
+ * whose filter reads another file's row is never kept, and the pruning keeps every row a kept view
+ * still needs.
+ */
+final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
+{
+    use SeedsMediaTableRows;
+
+    private bool $running = true;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        self::assertSucceeded((new CacheSchema($this->logger))->ensure($this->db));
+        $this->exec("ATTACH DATABASE ':memory:' AS runtime");
+        foreach (RuntimeSchema::keptFolderViewStatements() as $sql) {
+            $this->exec($sql);
+        }
+        $this->seedTitle(1, 'Alpha', '/media/Alpha', ['kind' => 'series']);
+        $this->seedTitle(2, 'Beta', '/media/Beta', ['kind' => 'movie']);
+        $this->seedFile(100, 1, '/media/Alpha/Season 01/a1.mkv');
+        $this->seedFile(101, 1, '/media/Alpha/Season 01/a1.srt');
+        $this->seedFile(102, 1, '/media/Alpha/Season 02/a2.mkv');
+        $this->seedFile(200, 2, '/media/Beta/b.mkv');
+        $this->seedFile(201, 2, '/media/Beta/b.srt');
+        // A work folder, whose files the page leaves out as the Media page does.
+        $this->exec("INSERT INTO libraries (id, name, kind) VALUES (9, 'Work', 'work_folder')");
+        $this->seedFile(202, 2, '/work/Beta/b.mkv');
+        $this->exec('UPDATE media_files SET library_id = 9 WHERE id = 202');
+        // The seed's write is no change a case makes, so the journal starts empty.
+        $this->exec('DELETE FROM media_change_journal');
+    }
+
+    /** @param list<array<string, mixed>> $rules */
+    #[\PHPUnit\Framework\Attributes\DataProvider('filters')]
+    public function testTheKeptCountsStayThoseOfAFullCountWhateverAScanWrites(array $rules): void
+    {
+        $paginator = $this->paginator();
+        self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules), 'The first count builds the view.');
+        self::assertCount(1, $this->rows('SELECT id FROM runtime.kept_folder_views'));
+
+        $writes = [
+            'a new file in a new folder' => "INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (300, 10, '/media/Alpha/Season 03/a3.mkv', 'a3.mkv', 'mkv', 1, 1, 'now')",
+            'a new subtitle beside it' => "INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (301, 10, '/media/Alpha/Season 03/a3.srt', 'a3.srt', 'srt', 1, 1, 'now')",
+            'a file removed' => "UPDATE media_files SET deleted_at = 'now' WHERE id = 102",
+            'a file moved to another folder' => "UPDATE media_files SET file_path = '/media/Beta/a1.srt' WHERE id = 101",
+            'a folder spelled in other capital letters' => "UPDATE media_files SET file_path = '/media/alpha/Season 01/a1.mkv' WHERE id = 100",
+            'a new extension' => "UPDATE media_files SET file_extension = 'srt' WHERE id = 200",
+            'a media item moved to another title' => 'UPDATE media_items SET media_title_id = 1 WHERE id = 20',
+            'a title of another kind' => "UPDATE media_titles SET kind = 'movie' WHERE id = 1",
+            'a file deleted outright' => 'DELETE FROM media_files WHERE id = 201',
+            'a removed file back' => 'UPDATE media_files SET deleted_at = NULL WHERE id = 102',
+            'a file moved into the work folder' => 'UPDATE media_files SET library_id = 9 WHERE id = 100',
+            'a file moved out of it' => 'UPDATE media_files SET library_id = NULL WHERE id = 202',
+        ];
+        foreach ($writes as $write => $sql) {
+            $this->exec($sql);
+            self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules), 'After ' . $write);
+        }
+        self::assertSame($this->fullCount($rules), $this->pageCount($this->paginator(), $rules), 'Another worker reads the same counts.');
+    }
+
+    /** @return iterable<string, array{list<array<string, mixed>>}> */
+    public static function filters(): iterable
+    {
+        yield 'no filter' => [[]];
+        yield 'the srt extension' => [[['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => ['srt'], 'enabled' => true]]];
+        yield 'series titles' => [[['source' => 'title', 'field' => 'kind', 'operator' => 'eq', 'values' => ['series'], 'enabled' => true]]];
+    }
+
+    /**
+     * A page of a kept view lists the folders it keeps, which match the folders the page groups
+     * from the files on every page, a name in two spellings of capital letters included.
+     *
+     * @param list<array<string, mixed>> $rules
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('filters')]
+    public function testAPageOfAKeptViewListsTheSameFoldersAsOneThatGroupsTheFiles(array $rules): void
+    {
+        $paginator = $this->paginator();
+        $this->pageCount($paginator, $rules);
+        $this->seedFile(300, 1, '/media/alpha/Season 01/a3.srt');
+        $this->seedFile(301, 2, '/media/Beta/Extras/b2.mkv');
+        $this->exec("UPDATE media_files SET deleted_at = 'now' WHERE id = 102");
+        $grouped = $this->paginator(kept: false);
+
+        for ($page = 1; $page <= 5; $page++) {
+            $state = $this->state($rules);
+            $state->perPage = 3;
+            $state->page = $page;
+            $keptPage = $paginator->fetch($state, []);
+            self::assertTrue($keptPage->isSuccess(), $keptPage->getMessage());
+            self::assertNotNull($this->keptViews()->window($state->cacheKey(), $keptPage->getValue()['total_files'], $state->offset(), $state->offset() + 3), 'Page ' . $page . ' reads the kept folders.');
+            $other = $this->state($rules);
+            $other->perPage = 3;
+            $other->page = $page;
+            $groupedPage = $grouped->fetch($other, []);
+            self::assertTrue($groupedPage->isSuccess(), $groupedPage->getMessage());
+            self::assertSame($groupedPage->getValue()['folder_plan'], $keptPage->getValue()['folder_plan'], 'Page ' . $page);
+            self::assertSame($groupedPage->getValue()['total_rows'], $keptPage->getValue()['total_rows'], 'Page ' . $page);
+        }
+    }
+
+    /** A page of a kept view takes its folders from the kept view rather than grouping the files again. */
+    public function testAPageReadsItsFoldersFromTheKeptView(): void
+    {
+        $paginator = $this->paginator();
+        $this->pageCount($paginator, []);
+        $this->exec("UPDATE runtime.kept_folder_dirs SET files = files + 10 WHERE directory = '/media/Alpha/Season 01'");
+
+        $page = $paginator->fetch($this->state([]), []);
+
+        self::assertTrue($page->isSuccess(), $page->getMessage());
+        $folders = array_column(array_filter($page->getValue()['folder_plan'], static fn(array $entry): bool => $entry['kind'] === 'folder'), 'file_count', 'group_label');
+        self::assertSame(12, $folders['/media/Alpha/Season 01'] ?? null);
+    }
+
+    /** The kept totals are moved by the files that changed, so a page after a write counts nothing else. */
+    public function testAPageDuringARunCountsOnlyTheFilesThatChanged(): void
+    {
+        $paginator = $this->paginator();
+        self::assertSame(5, $this->pageCount($paginator, [])['files']);
+        $this->exec('UPDATE runtime.kept_folder_views SET total_files = total_files + 100');
+
+        $this->seedFile(300, 1, '/media/Alpha/Season 01/a3.mkv');
+
+        self::assertSame(106, $this->pageCount($paginator, [])['files'], 'The page added the new file to the kept count.');
+    }
+
+    public function testAViewWithNoRunIsCountedTheUsualWay(): void
+    {
+        $this->running = false;
+
+        self::assertSame($this->fullCount([]), $this->pageCount($this->paginator(), []));
+
+        self::assertSame([], $this->rows('SELECT id FROM runtime.kept_folder_views'));
+    }
+
+    /** A view whose filter reads MediaInfo is kept by the change count of the MediaInfo table, and a write to it leaves the view stale. */
+    public function testAWriteToATableTheJournalDoesNotCoverLeavesTheViewStale(): void
+    {
+        $this->seedGeneral(100, 'Matroska', 100.0);
+        $rules = [['source' => 'general', 'field' => 'format', 'operator' => 'eq', 'values' => ['Matroska'], 'enabled' => true]];
+        $paginator = $this->paginator();
+        self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules));
+        self::assertCount(1, $this->rows('SELECT id FROM runtime.kept_folder_views WHERE stale = 0'));
+
+        $this->seedGeneral(200, 'Matroska', 100.0);
+
+        self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules));
+        self::assertCount(1, $this->rows('SELECT id FROM runtime.kept_folder_views WHERE stale = 1'));
+    }
+
+    public function testAFilterThatReadsAnotherFilesRowIsNeverKept(): void
+    {
+        $kept = $this->keptViews();
+        $query = new BuiltQuery(
+            "SELECT mf.id AS file_id, mf.directory AS directory FROM media_files mf WHERE EXISTS (SELECT 1 FROM media_files other WHERE other.directory = mf.directory AND other.id <> mf.id)",
+            [],
+        );
+
+        self::assertNull($kept->totals('other files', static fn(bool $changedOnly): BuiltQuery => $query, true));
+        self::assertSame([], $this->rows('SELECT id FROM runtime.kept_folder_views'));
+    }
+
+    /** The pruning deletes the journal's rows every kept view applied, and a view behind its mark is built again. */
+    public function testThePruningKeepsWhatAKeptViewNeedsAndAViewBehindItIsBuiltAgain(): void
+    {
+        $paginator = $this->paginator();
+        $this->pageCount($paginator, []);
+        $this->exec("UPDATE media_files SET deleted_at = 'now' WHERE id = 102");
+        $this->pageCount($paginator, []);
+        $this->exec("UPDATE media_files SET deleted_at = 'now' WHERE id = 200");
+        self::assertCount(2, $this->rows('SELECT seq FROM media_change_journal'));
+
+        self::assertSame(1, self::assertSucceeded($this->keptViews()->prune(time())), 'The row the view applied is deleted, and the one it did not apply is kept.');
+
+        $this->exec('UPDATE runtime.kept_folder_views SET journal_seq = 0, total_files = 99');
+        self::assertSame($this->fullCount([]), $this->pageCount($paginator, []), 'A view behind the pruned rows is built again.');
+    }
+
+    /** The run end builds the view it counts, so the next run's pages find it kept. */
+    public function testTheRunEndBuildsTheViewItCounts(): void
+    {
+        $this->running = false;
+        $state = $this->state([]);
+
+        self::assertSucceeded($this->paginator()->countView($state, true));
+
+        self::assertCount(1, $this->rows('SELECT id FROM runtime.kept_folder_views'));
+        self::assertSame($this->fullCount([])['files'], RowCast::int($this->db->querySingle('SELECT total_files FROM runtime.kept_folder_views')));
+    }
+
+    /**
+     * The files and folders a page reports.
+     *
+     * @param list<array<string, mixed>> $rules
+     * @return array{files: int, folders: int}
+     */
+    private function pageCount(FolderInterleavedPaginator $paginator, array $rules): array
+    {
+        $page = $paginator->fetch($this->state($rules), []);
+        self::assertTrue($page->isSuccess(), $page->getMessage());
+
+        return ['files' => $page->getValue()['total_files'], 'folders' => $page->getValue()['total_rows'] - $page->getValue()['total_files']];
+    }
+
+    /**
+     * The files and folders of the view, counted from every file.
+     *
+     * @param list<array<string, mixed>> $rules
+     * @return array{files: int, folders: int}
+     */
+    private function fullCount(array $rules): array
+    {
+        $query = (new FolderGroupQueryBuilder())->buildGroupCountQuery($this->state($rules));
+        $statement = $this->db->prepare($query->sql);
+        self::assertNotFalse($statement);
+        foreach ($query->bindings as $name => [$value, $type]) {
+            $statement->bindValue($name, $value, $type);
+        }
+        $result = $statement->execute();
+        self::assertNotFalse($result);
+        $row = $result->fetchArray(SQLITE3_ASSOC);
+        self::assertIsArray($row);
+
+        return ['files' => RowCast::int($row['total_files'] ?? null), 'folders' => RowCast::int($row['total_dirs'] ?? null)];
+    }
+
+    /** @param list<array<string, mixed>> $rules */
+    private function state(array $rules): MediaQueryState
+    {
+        $state = MediaQueryState::folderViewDefault();
+        $state->filterRules = $rules;
+        WorkFolderScope::apply($state, [9]);
+
+        return $state;
+    }
+
+    /** A paginator of its own, as each FrankenPHP worker has one over the shared database. */
+    private function paginator(bool $kept = true): FolderInterleavedPaginator
+    {
+        $probe = new ConnectionChangeProbe($this->main, $this->factory, $this->logger, new ResultHandler($this->logger));
+
+        return new FolderInterleavedPaginator(
+            new SystemMonotonicClock(),
+            $this->main,
+            $this->logger,
+            new MediaTableQueryBuilder(),
+            new FolderGroupQueryBuilder(),
+            $this->factory,
+            new FolderGroupCountCacheRepository($this->main, $this->logger, $this->factory),
+            new ResultHandler($this->logger),
+            RowHydratorFactory::withoutDiskCheck(),
+            new TransientCountMemo($probe),
+            self::createStub(FolderSetMaterializer::class),
+            self::createStub(FolderStructureKeeper::class),
+            new FolderCountLock(sys_get_temp_dir()),
+            $kept ? $this->keptViews() : self::createStub(KeptFolderViews::class),
+        );
+    }
+
+    private function keptViews(): KeptFolderViews
+    {
+        $writers = new class (fn(): bool => $this->running) implements RunningWriters {
+            /** @param \Closure(): bool $running */
+            public function __construct(private readonly \Closure $running) {}
+
+            public function anyRunning(): bool
+            {
+                return ($this->running)();
+            }
+        };
+        $results = new ResultHandler($this->logger);
+
+        return new KeptFolderViews($this->main, $this->factory, $this->logger, $results, new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results), $writers, new SystemMonotonicClock());
+    }
+}

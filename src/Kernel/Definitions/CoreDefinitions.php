@@ -629,6 +629,7 @@ final class CoreDefinitions
                     ],
                     [
                         self::resolve($container, \App\Web\Repositories\DefaultFolderViewCount::class),
+                        self::resolve($container, \App\Web\Query\KeptFolderViews::class),
                     ],
                 );
             },
