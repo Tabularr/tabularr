@@ -74,6 +74,7 @@ final class IdSequenceFloor
             'metadataprovider_owed_fetches'        => ['media_title_id'],
             'mediaserver_provider_requests'               => ['title_id'],
             'mediaserver_order_reads'                         => ['media_title_id'],
+            'cache_title_set_positions'                       => ['title_id'],
         ],
         'libraries' => [
             'cache_library_statistics'   => ['library_id'],
@@ -141,6 +142,7 @@ final class IdSequenceFloor
         'mediaserver_order_reads.remote_ids'             => 'The IDs of the show at the media server, kept as text.',
         'mediaserver_order_listings.metadata_id'         => 'An ID at the metadata service of Plex.',
         'mediaserver_order_listings.order_id'            => 'The name of an order Plex offers, such as tvdbAiring.',
+        'cache_title_set_positions.set_id'               => 'A row of runtime cache_title_sets.',
     ];
 
     private function __construct() {}

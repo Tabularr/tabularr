@@ -1565,6 +1565,12 @@ final class SettingsRegistry
     public const int TITLE_SETS_KEPT = 2;
 
     /**
+     * How many sets of titles runtime.db keeps for every web worker, see
+     * {@see \App\Web\Query\SharedTitleSets}. A set of 70,000 titles takes about 1.5 MB.
+     */
+    public const int TITLE_SETS_SHARED = 8;
+
+    /**
      * How long, in seconds, the blocks of an open Posters view go on reading its set after the
      * database changed. A scan writes all the time, and each change would match the library again.
      */

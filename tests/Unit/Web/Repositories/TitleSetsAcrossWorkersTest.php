@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Repositories;
+
+use App\Config\SettingsRegistry;
+use App\Core\Database\Schema\CacheSchema;
+use App\Web\Models\MediaQueryState;
+use App\Web\Models\TitleCard;
+use App\Web\Models\TitleCardPage;
+use App\Web\Repositories\TitleCardRepository;
+use Tests\Support\LibraryMutationDatabaseTest;
+use Tests\Support\Sqlite\RowCountingSqliteConnection;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\BuildsPostersViewWorkers;
+use Tests\Support\Web\SeedsMediaTableRows;
+
+/**
+ * Pins that the Posters view's set is built once for every web worker: a second worker, and the
+ * grid's first block when it lands on another worker than the page, read the set the first one
+ * stored and run no statement that matches the library or orders its titles. Each worker is its
+ * own connection to one database file and one runtime.db, as FrankenPHP's workers are.
+ */
+final class TitleSetsAcrossWorkersTest extends LibraryMutationDatabaseTest
+{
+    use BuildsPostersViewWorkers;
+    use CreatesTemporaryDirectories;
+    use SeedsMediaTableRows;
+
+    private string $root;
+
+    protected function databasePath(): string
+    {
+        return ($this->root ??= $this->createTemporaryDirectory('title-sets-workers')) . '/tabularr.db';
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        self::assertSucceeded((new CacheSchema($this->logger))->ensure($this->db));
+        $this->attachRuntimeOf($this->db, $this->root . '/runtime.db');
+        $this->exec("INSERT INTO libraries (id, name) VALUES (1, 'Movies')");
+        $this->seedTitle(1, 'Beta', '/m/Beta (2001)', ['kind' => 'movie', 'release_year' => 2001]);
+        $this->seedTitle(2, 'alpha', '/m/alpha', ['kind' => 'series', 'release_year' => 2010]);
+        $this->seedTitle(3, 'Gamma', '/m/Gamma', ['kind' => 'movie']);
+        $this->seedTitle(5, 'Gone', '/m/Gone', ['kind' => 'movie']);
+        $this->seedFile(100, 1, '/m/Beta (2001)/beta.mkv');
+        $this->seedFile(200, 2, '/m/alpha/s1/a.mkv');
+        $this->seedFile(201, 2, '/m/alpha/s2/b.mkv');
+        $this->seedFile(300, 3, '/m/Gamma/g.mkv');
+        $this->seedFile(500, 5, '/m/Gone/g.mkv');
+        $this->exec("UPDATE media_files SET deleted_at = '2026-11-01 00:00:00' WHERE id = 500");
+        $this->exec('UPDATE media_files SET library_id = 1, file_size = id');
+    }
+
+    protected function tearDown(): void
+    {
+        $this->closeWorkerConnections();
+        parent::tearDown();
+    }
+
+    /** A second worker reads the set the first one built and stored, and builds nothing. */
+    public function testASecondWorkerReadsTheSetTheFirstOneBuilt(): void
+    {
+        self::assertSame(['alpha', 'Beta', 'Gamma'], self::names($this->page($this->worker(), self::postersState())));
+
+        $other = $this->otherConnection();
+        $page = $this->page($this->worker($other), self::postersState());
+
+        self::assertSame(['alpha', 'Beta', 'Gamma'], self::names($page));
+        self::assertSame([3, 4], [$page->totalTitles, $page->totalMatches]);
+        self::assertSame([], self::buildStatements($other), 'The second worker matched or ordered the library again.');
+    }
+
+    /** The grid's first block, served by another worker than the page, reads the page's set. */
+    public function testTheFirstBlockOnAnotherWorkerReadsThePagesSet(): void
+    {
+        $this->page($this->worker(), self::postersState(2));
+
+        $other = $this->otherConnection();
+        $block = self::postersState(2, 2);
+        $block->knownTotalRows = 3;
+
+        self::assertSame(['Gamma'], self::names($this->page($this->worker($other), $block)));
+        self::assertSame([], self::buildStatements($other), 'The block matched or ordered the library again.');
+    }
+
+    /** A file that changed after the set was stored makes the next worker build it again, with the change. */
+    public function testAChangedFileBuildsTheSetAgainOnAnotherWorker(): void
+    {
+        $this->page($this->worker(), self::postersState());
+        $this->exec('UPDATE media_files SET deleted_at = NULL WHERE id = 500');
+
+        $other = $this->otherConnection();
+        self::assertSame(['alpha', 'Beta', 'Gamma', 'Gone'], self::names($this->page($this->worker($other), self::postersState())));
+        self::assertNotSame([], self::buildStatements($other));
+    }
+
+    /** A stored set is read after a write that changes no table it read, however long ago it was built. */
+    public function testAStoredSetOutlivesAWriteThatChangesNoTableItRead(): void
+    {
+        $this->page($this->worker(), self::postersState());
+        $this->exec("INSERT INTO app_settings (setting_key, setting_value) VALUES ('x', 'y')");
+        $this->now += SettingsRegistry::TITLE_SET_STAMP_SECONDS + SettingsRegistry::TITLE_SET_BLOCK_SECONDS;
+
+        $other = $this->otherConnection();
+        self::assertCount(3, $this->page($this->worker($other), self::postersState())->cards);
+        self::assertSame([], self::buildStatements($other));
+    }
+
+    /**
+     * A block on another worker keeps the stored order after a title was renamed, while no file
+     * changed for the stamp's time, as a worker's own set does, and then reads the new name.
+     */
+    public function testABlockOnAnotherWorkerKeepsTheStoredOrderWhileTheStampHolds(): void
+    {
+        $this->page($this->worker(), self::postersState());
+        $this->exec("UPDATE media_titles SET title = 'zeta' WHERE id = 2");
+        $block = self::postersState();
+        $block->knownTotalRows = 3;
+
+        $other = $this->otherConnection();
+        self::assertSame([2, 1, 3], self::ids($this->page($this->worker($other), $block)));
+        self::assertSame([], self::buildStatements($other));
+
+        $this->now += SettingsRegistry::TITLE_SET_STAMP_SECONDS;
+        $later = $this->otherConnection();
+        self::assertSame([1, 3, 2], self::ids($this->page($this->worker($later), $block)), 'Once the stamp has run out, the block reads the new name.');
+    }
+
+    private function worker(?RowCountingSqliteConnection $db = null): TitleCardRepository
+    {
+        return $this->postersWorker($db ?? $this->db, $this->databasePath(), $this->root . '/title-sorts', $this->logger);
+    }
+
+    private function otherConnection(): RowCountingSqliteConnection
+    {
+        return $this->workerConnection($this->databasePath(), $this->root . '/runtime.db', $this->logger);
+    }
+
+    private function page(TitleCardRepository $cards, MediaQueryState $state): TitleCardPage
+    {
+        return $this->successValue($cards->fetchPage($state));
+    }
+
+    /** @return list<string> */
+    private static function names(TitleCardPage $page): array
+    {
+        return array_map(static fn(TitleCard $card): string => $card->name(), $page->cards);
+    }
+
+    /** @return list<int> */
+    private static function ids(TitleCardPage $page): array
+    {
+        return array_map(static fn(TitleCard $card): int => $card->id, $page->cards);
+    }
+}

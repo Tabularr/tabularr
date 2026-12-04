@@ -96,6 +96,7 @@ class TitleSetMaterializer
         private readonly ConnectionChangeProbe $connectionChangeProbe,
         private readonly FolderGroupCountCacheRepository $fileStamps,
         private readonly TitleSortValues $sortValues,
+        private readonly SharedTitleSets $sharedSets,
     ) {
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner(
             $mainDatabase->getDb(),
@@ -119,7 +120,7 @@ class TitleSetMaterializer
             $this->keptSets = [];
             $this->countedKept = false;
 
-            return null;
+            return $this->shared($state);
         }
         $key = self::filterKey($state);
         $set = $this->keptSets[$key] ?? null;
@@ -129,7 +130,40 @@ class TitleSetMaterializer
             $set = $this->keptSets[$key] ?? null;
         }
 
-        return $set !== null && $ordered ? self::described($set) : null;
+        return $set !== null && $ordered ? self::described($set) : $this->shared($state);
+    }
+
+    /**
+     * The set another worker stored for the request, see {@see SharedTitleSets}, or null when none
+     * is stored or the one stored no longer holds. It holds by the rules a worker's own set holds
+     * by: while no table its build read has changed, for a block of an open view for
+     * {@see SettingsRegistry::TITLE_SET_BLOCK_SECONDS} after it was built, and for a view with no
+     * filter and no search for {@see SettingsRegistry::TITLE_SET_STAMP_SECONDS} while no file
+     * changed.
+     *
+     * @return TitleSet|null
+     */
+    private function shared(MediaQueryState $state): ?array
+    {
+        $stored = $this->sharedSets->find(self::sharedKey($state));
+        if ($stored === null) {
+            return null;
+        }
+        $age = $this->sharedSets->now() - $stored['filled_at'];
+        $holds = self::holds($stored['watched'], $this->connectionChangeProbe->changeCounts())
+            || ($state->knownTotalRows !== null && $age < SettingsRegistry::TITLE_SET_BLOCK_SECONDS)
+            || ($age < SettingsRegistry::TITLE_SET_STAMP_SECONDS && $stored['stamp'] !== null && $stored['stamp'] === $this->stampOf($state));
+        if (!$holds) {
+            return null;
+        }
+
+        return [
+            'table' => SharedTitleSets::table($stored['id']),
+            'titles' => $stored['titles'],
+            'matches' => $stored['matches'],
+            'untitled' => $stored['untitled'],
+            'albums_only' => $stored['albums_only'],
+        ];
     }
 
     /**
@@ -235,6 +269,7 @@ class TitleSetMaterializer
         $this->connectionChangeProbe->keepTempSet(self::tableName('order', $set['slot']), $set['watched']);
         $set['order'] = self::orderKey($state);
         $this->keptSets[$key] = $set;
+        $this->sharedSets->store(self::sharedKey($state), $set, self::tableName('order', $set['slot']), $this->sharedSets->now())->log($this->resultHandler, __METHOD__);
         $this->logger->debug(sprintf(
             'Posters view set of %s titles in %.1fms.',
             CountFormatter::format($set['titles']),
@@ -499,6 +534,12 @@ class TitleSetMaterializer
     private static function sortColumn(MediaQueryState $state): string
     {
         return $state->postersSort === '' ? TitleColumnValues::TITLE_COLUMN : $state->postersSort;
+    }
+
+    /** What names a set in runtime.db: its matches and its order. */
+    private static function sharedKey(MediaQueryState $state): string
+    {
+        return self::filterKey($state) . ' | ' . self::orderKey($state);
     }
 
     private static function orderKey(MediaQueryState $state): string

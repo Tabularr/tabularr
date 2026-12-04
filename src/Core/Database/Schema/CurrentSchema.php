@@ -1501,6 +1501,8 @@ final class CurrentSchema
             /* sql-identifier: MATCHES_COUNT_INDEXES holds only literal DDL */
             $this->db->exec($sql);
         }
+        // The live files by media item, which the Posters view's set reads. See V292PostersMatchIndex.
+        $this->db->exec(self::POSTERS_MATCH_INDEX);
     }
 
     /**
@@ -3463,6 +3465,16 @@ END',
         'CREATE INDEX IF NOT EXISTS idx_metadataprovider_volumes_seasons
         ON metadataprovider_volumes(media_title_id, connection_id, season_number, episode_count)',
     ];
+
+    /**
+     * The live files by their media item, with the column that makes them live, so the statement
+     * that builds the Posters view's set, which counts each title's live files, reads this index of
+     * about 13 MB rather than the 320 MB of `media_files` on a library of a million files, and reads
+     * the media items in the order of their ids. With the table not in memory that statement took
+     * 9.4 seconds and takes 0.6 with the index. See V292PostersMatchIndex.
+     */
+    public const string POSTERS_MATCH_INDEX = 'CREATE INDEX IF NOT EXISTS idx_media_files_item_live
+        ON media_files(media_item_id, deleted_at) WHERE deleted_at IS NULL';
 
     /**
      * The key a title's credit is unique on: a person in a role, once from the sources that are no
