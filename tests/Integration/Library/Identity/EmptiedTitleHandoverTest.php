@@ -35,10 +35,11 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * A library added inside a removed library's folder at another title depth relinks every file of
  * an artist folder's title to a new title per album folder, and the artist's title is left with
  * no file. The emptied title hands each of its matches to every new title that holds none of its
- * own: the media manager rows, the TMDB and TheTVDB records, the provider and metadata choices,
- * the manual tags with their pushes, the hidden tag links, and the tag rules taken off it. A media
- * server's row moves when every file went to one title. Real repositories run over a migrated
- * database. See docs/MEDIA_IDENTITY.md "A title emptied by a new title depth hands its matches on".
+ * own: the media manager rows, the provider and metadata choices but the chosen match, the manual
+ * tags with their pushes, the hidden tag links, and the tag rules taken off it. The TMDB and
+ * TheTVDB records, a person's chosen match with its confirmation, and "not on the provider" go
+ * only to a title that took every file, and a media server's row moves only then. Real
+ * repositories run over a migrated database. See docs/MEDIA_IDENTITY.md "A title emptied by a new title depth hands its matches on".
  */
 final class EmptiedTitleHandoverTest extends TestCase
 {
@@ -175,17 +176,101 @@ final class EmptiedTitleHandoverTest extends TestCase
         self::assertSame([(string) $artist], $this->column('SELECT media_title_id FROM mediaserver_titles'));
     }
 
-    /** `metadataprovider_title_choices`: a confirmed match and a hiding go to every new title. */
-    public function testEachNewTitleTakesTheProviderChoices(): void
+    /** @return iterable<string, array{string, string}> The service and the chosen match's columns, as a person leaves them. */
+    public static function chosenMatches(): iterable
     {
-        [$artist, $albums, $moves] = $this->artistSplitIntoAlbums();
-        $this->db()->exec("INSERT INTO metadataprovider_title_choices (media_title_id, service, provider_id, confirmed_at, hidden_at)
-            VALUES ($artist, 'tmdb', '4242', '" . self::BEFORE . "', '" . self::BEFORE . "')");
+        yield 'a confirmed TMDB match' => ['tmdb', "provider_id = '4242', confirmed_at = '" . self::BEFORE . "'"];
+        yield 'a confirmed TheTVDB match' => ['tvdb', "provider_id = '4242', confirmed_at = '" . self::BEFORE . "'"];
+        yield 'not on TMDB' => ['tmdb', "not_on_provider_at = '" . self::BEFORE . "', not_on_provider_folder = '" . self::ARTIST . "'"];
+    }
+
+    /**
+     * `metadataprovider_title_choices`: a person's chosen match, with its confirmation, and the
+     * decision that the provider does not hold the title name one work, as the provider record
+     * does, so the one title that took every file takes them whole.
+     */
+    #[DataProvider('chosenMatches')]
+    public function testTheOneTitleThatTookEveryFileTakesTheChosenMatch(string $service, string $chosen): void
+    {
+        [$artist, [$album], $moves] = $this->artistSplitIntoAlbums(albums: 1);
+        $this->providerChoice($artist, $service, $chosen);
 
         self::assertSucceeded($this->handOverRelinks($moves, self::SINCE));
 
+        self::assertSame($this->choiceRows($artist), $this->choiceRows($album));
+    }
+
+    /**
+     * When the files went to several titles, as a movie collection's folder becomes a title per
+     * film, no new title takes any part of the chosen match, so none holds a confirmation without
+     * its ID, and the provider searches each one. The hiding from Metadata Matches and the episode
+     * order a person chose go to every new title.
+     */
+    #[DataProvider('chosenMatches')]
+    public function testAChosenMatchStaysWhenTheFilesWentToSeveralTitles(string $service, string $chosen): void
+    {
+        [$artist, $albums, $moves] = $this->artistSplitIntoAlbums();
+        $this->providerChoice($artist, $service, $chosen . ", hidden_at = '" . self::BEFORE . "', episode_order = 'dvd', episode_order_group = 'g7',"
+            . " episode_order_name = 'DVD Order', episode_order_chosen_at = '" . self::BEFORE . "'");
+
+        self::assertSame(2, self::assertSucceeded($this->handOverRelinks($moves, self::SINCE)));
+
         foreach ($albums as $album) {
-            self::assertSame(['tmdb:4242:' . self::BEFORE . ':' . self::BEFORE], $this->column("SELECT service || ':' || provider_id || ':' || confirmed_at || ':' || hidden_at FROM metadataprovider_title_choices WHERE media_title_id = $album"));
+            self::assertSame(
+                ["$service:-:-:-:-:" . self::BEFORE . ':dvd:g7:DVD Order:' . self::BEFORE],
+                $this->choiceRows($album),
+            );
+        }
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM metadataprovider_title_choices WHERE media_title_id = $artist AND (provider_id IS NOT NULL OR not_on_provider_at IS NOT NULL)"));
+    }
+
+    /** A choices row that holds only the chosen match gives the new titles of a split no row at all. */
+    #[DataProvider('chosenMatches')]
+    public function testAChosenMatchAloneGivesTheTitlesOfASplitNoRow(string $service, string $chosen): void
+    {
+        [$artist, $albums, $moves] = $this->artistSplitIntoAlbums();
+        $this->providerChoice($artist, $service, $chosen);
+
+        self::assertSucceeded($this->handOverRelinks($moves, self::SINCE));
+
+        self::assertSame([(string) $artist], $this->column('SELECT media_title_id FROM metadataprovider_title_choices'));
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM metadataprovider_title_choices WHERE media_title_id IN (' . implode(', ', $albums) . ')'));
+    }
+
+    /**
+     * A new title that already holds a choices row of the service keeps it with no chosen match
+     * added, and takes the hiding, when its files are one of several titles' worth.
+     */
+    public function testANewTitleOfASplitWithItsOwnRowTakesTheHidingButNotTheMatch(): void
+    {
+        [$artist, [$first], $moves] = $this->artistSplitIntoAlbums();
+        $this->providerChoice($artist, 'tmdb', "provider_id = '4242', confirmed_at = '" . self::BEFORE . "', hidden_at = '" . self::BEFORE . "'");
+        $this->providerChoice($first, 'tmdb', "episode_orders_hidden_at = '" . self::NOW . "'");
+
+        self::assertSucceeded($this->handOverRelinks($moves, self::SINCE));
+
+        self::assertSame(['tmdb:-:-:-:-:' . self::BEFORE . ':-:-:-:-'], $this->choiceRows($first));
+        self::assertSame(self::NOW, $this->scalar("SELECT episode_orders_hidden_at FROM metadataprovider_title_choices WHERE media_title_id = $first"));
+    }
+
+    /**
+     * The relinks of a killed scan and of the next one are worked as one, so a chosen match goes
+     * to neither album, because the files went to two titles across the two scans, and the hiding
+     * goes to both.
+     */
+    public function testAChosenMatchOfAKilledScanAndOfTheNextGoesToNeitherTitle(): void
+    {
+        [$artist, [$first, $second], $moves] = $this->artistSplitIntoAlbums();
+        $this->db()->exec("UPDATE media_titles SET created_at = '" . self::SINCE . "' WHERE id = $first");
+        $this->providerChoice($artist, 'tmdb', "provider_id = '603', confirmed_at = '" . self::BEFORE . "', hidden_at = '" . self::BEFORE . "'");
+        [$artistItem] = array_keys($moves);
+        [$firstItem, $secondItem] = array_keys($moves[$artistItem]);
+        $this->noteRelinks([$artistItem => [$firstItem => 2]], self::SINCE);
+
+        self::assertSame(2, self::assertSucceeded($this->handOverRelinks([$artistItem => [$secondItem => 2]], self::NOW)));
+
+        foreach ([$first, $second] as $album) {
+            self::assertSame(['tmdb:-:-:-:-:' . self::BEFORE . ':-:-:-:-'], $this->choiceRows($album));
         }
     }
 
@@ -452,6 +537,26 @@ final class EmptiedTitleHandoverTest extends TestCase
     {
         $this->db()->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, title, fetched_at, created_at, updated_at)
             VALUES ($titleId, $connectionId, '$service', '4242', 'user', 'Matched', '" . self::BEFORE . "', '" . self::BEFORE . "', '" . self::BEFORE . "')");
+    }
+
+    private function providerChoice(int $titleId, string $service, string $set): void
+    {
+        self::assertTrue($this->db()->exec("INSERT INTO metadataprovider_title_choices (media_title_id, service) VALUES ($titleId, '$service')"));
+        self::assertTrue($this->db()->exec("UPDATE metadataprovider_title_choices SET $set WHERE media_title_id = $titleId AND service = '$service'"));
+    }
+
+    /**
+     * A title's provider choices, each as the service, the chosen ID, its confirmation, not on the
+     * provider with its folder, the hiding, and the episode order with its group, name, and time.
+     *
+     * @return list<string>
+     */
+    private function choiceRows(int $titleId): array
+    {
+        $columns = ['provider_id', 'confirmed_at', 'not_on_provider_at', 'not_on_provider_folder', 'hidden_at', 'episode_order', 'episode_order_group', 'episode_order_name', 'episode_order_chosen_at'];
+
+        return $this->column("SELECT service || ':' || " . implode(" || ':' || ", array_map(static fn(string $c): string => "COALESCE($c, '-')", $columns))
+            . " FROM metadataprovider_title_choices WHERE media_title_id = $titleId ORDER BY service");
     }
 
     private function title(string $path, string $at): int

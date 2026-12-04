@@ -124,6 +124,19 @@ class WrongEpisodeReview
     }
 
     /**
+     * How many files of these kinds each series of a page has in its view, for the series' heading
+     * on Media Server Episodes, hidden ones left out, or only the hidden ones for Hidden.
+     *
+     * @param list<ShownEpisodeKind> $kinds
+     * @param list<array{row: ShownEpisodeRow, link: string}> $page
+     * @return Result<array<int, int>> Keyed by series.
+     */
+    public function seriesFiles(array $kinds, array $page, bool $hidden = false): Result
+    {
+        return $this->shown->filesOfSeries($kinds, array_map(static fn(array $item): int => $item['row']->titleId, $page), $hidden);
+    }
+
+    /**
      * How many files of the kinds that are on a person hid, which Hidden lists beside the hidden
      * titles. Without a search the count is kept until the database changes, because the Matches
      * list counts Hidden on every page of Metadata Matches.
@@ -239,13 +252,15 @@ class WrongEpisodeReview
     }
 
     /**
-     * Hides one file while the server shows it wrong in the same way, or every file of a series.
+     * Hides one file while the server shows it wrong in the same way, or every file of a series,
+     * of every kind that is on, or of `$only` when it names one, as a view of one kind lists them.
      *
      * @return Result<string> The notice the page shows.
      */
-    public function hide(?int $rowId, ?int $titleId): Result
+    public function hide(?int $rowId, ?int $titleId, ?ShownEpisodeKind $only = null): Result
     {
-        $hidden = $this->shown->hide($this->kinds(), $rowId, $titleId);
+        $kinds = $only === null ? $this->kinds() : array_values(array_filter($this->kinds(), static fn(ShownEpisodeKind $kind): bool => $kind === $only));
+        $hidden = $this->shown->hide($kinds, $rowId, $titleId);
 
         return $hidden->isFailure() ? $hidden : Result::successWithString(
             'Hidden while the media server shows it wrong in the same way.',

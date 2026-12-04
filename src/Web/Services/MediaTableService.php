@@ -2041,7 +2041,7 @@ class MediaTableService
                     'episodes_to_review' => Cast::toInt($row['episodes_to_review'] ?? 0),
                     'fetched_at' => Cast::toString($row['fetched_at'] ?? ''),
                     'failure' => Cast::toString($row['failure'] ?? ''),
-                    'gone_note' => $gone ? MetadataProviderGoneMatches::text(MetadataProviderColumnGroups::typeLabel($type)) : '',
+                    'gone_note' => $gone ? MetadataProviderGoneMatches::gist(MetadataProviderColumnGroups::typeLabel($type)) : '',
                     'summary' => Cast::toString($row['summary'] ?? ''),
                     'tagline' => Cast::toString($row['tagline'] ?? ''),
                     'collection' => Cast::toString($row['collection'] ?? ''),

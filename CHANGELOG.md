@@ -49,9 +49,28 @@ All notable changes to this project are documented here. The format follows
   runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
   Kerberos used them and it already left that runtime, so the build no longer makes them and the
   notices, and the License tag of the .rpm, credit only what the runtime holds.
+- **UI — Media Server Episodes on Metadata Matches lists each file under its series.** The table of
+  *Wrong Episodes*, *Waiting for Episode Matching*, and *Hidden*'s files names each series once, in
+  a heading row with how many of its files the view holds and, outside *Hidden*, a *Hide All*
+  button that hides them all. Each file is one row of the same height: its episode number, the episode the file holds over
+  the file's name, and the episode the media server shows, in orange, after the server's logo. The
+  file's name gets about four times the width it had at 1280 pixels, and *Open* and *Hide* are icon
+  buttons at the end of the row.
+- **UI — The advice of a gone ID's warning on Metadata Matches is in the text color.** On *Missing
+  Titles*, the warning of a title whose ID TMDB or TVDB no longer holds keeps its orange for the
+  sentence that says what happened, and the advice after it, from "Search TMDB for the title it
+  was merged into" on, follows in the same paragraph in the ordinary text color. The *Record Gone*
+  line of a confirmed match, on the *Missing TMDB* and *Missing TVDB* views and on a provider's
+  source in the detail panel, is orange only for "TMDB no longer has this record." in the same way.
 
 ### Fixed
 
+- **Library — A movie collection's folder split into a title per film no longer gives every film
+  the TMDB or TVDB match you confirmed for the collection.** A match you confirmed on the Metadata
+  Matches page, and a title you marked as not on TMDB or TVDB there, now go to a new title only
+  when all of the old title's files went to that one title, as the matches TMDB and TVDB found do,
+  so TMDB and TVDB search for each film. Hiding a title and the episode order you chose still go to
+  every new title.
 - **Library — A movie collection's folder split into a title per film no longer gives every film
   the collection's TMDB or TVDB match.** When a library added inside a removed library's folder
   makes a title of each folder one level deeper, the new titles take the old title's matches. A
@@ -74,6 +93,22 @@ All notable changes to this project are documented here. The format follows
   word. Each now writes one Warning on the Events page for each such path, with the byte shown as
   `\0`. Playing, streaming, or downloading a file whose stored path holds the byte now answers that the
   file is not on disk before asking the disk, and logs the same Warning.
+- **Desktop — The folder picker of the desktop app is titled "Choose a folder".** The picker that
+  the folder button beside a path field opens, as in Add Library Path, was titled "Choose
+  directory", with no article and with a word the operating system's own picker does not use.
+- **UI — The video preview draws DVB subtitles, and the Bitmap Subtitles badge says why when
+  this browser cannot draw a track.** A DVB subtitle track drew nothing in the browser renderer,
+  because the renderer cannot read DVB from the Matroska stream Tabularr sent it. Tabularr now
+  sends a DVB track in the layout the renderer reads. When the renderer cannot read a track, or
+  the track holds no picture, the badge beside Bitmap Subtitles now gives the reason and suggests
+  *Burn in at 480p* or *Burn in at Full Quality*, where it said "Drawn by this browser". After a
+  seek back to a moment between two VobSub subtitles, the later subtitle no longer stays on screen.
+- **Library — The scan bar keeps to the time on a slow network share.** On a share slow enough
+  that the file walk took 4.5 times its estimate, the bar read 89% when the walk ended at a fifth
+  of the scan's time and then crept through the MediaInfo step. A walk that runs one and a half
+  times or more slower than its estimate now makes the MediaInfo step's estimate slower by the same
+  factor, up to four times, so the same scan read 64% when its walk ended.
+
 - **Library — After a metadata provider is turned on, later Library Scans reach every title it
   still owes.** A plain Library Scan asks the provider about at most 1,000 of the titles it still
   owes, the ones that waited longest first. A title it could not answer, such as one no source

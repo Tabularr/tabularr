@@ -993,6 +993,22 @@ describe("mountVideoPlayer()", () => {
         delete window.BitmapSubtitleRendererFactory;
     });
 
+    /** The badge shows the renderer's error, and a burn-in draws what the browser cannot. */
+    it("reports why the bitmap renderer failed and suggests a burn-in", async () => {
+        window.BitmapSubtitleRendererFactory = {create: vi.fn(() => Promise.reject(new Error("The subtitle track holds no picture that this browser can read.")))};
+        const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true});
+        await mounted.ready;
+
+        await mounted.setSubtitles([{kind: "bitmap", url: "/ui/files/7/embedded-subtitle?track=0&format=pes", fileName: "track.dvb"}]);
+
+        expect(mounted.subtitleState().bitmapActive).toBe(false);
+        expect(mounted.subtitleState().bitmapError).toBe("This browser could not draw the subtitles. "
+            + "The subtitle track holds no picture that this browser can read. "
+            + "Choose Burn in at 480p or Burn in at Full Quality instead.");
+        mounted.destroy();
+        delete window.BitmapSubtitleRendererFactory;
+    });
+
     it("reloads the stream with a burned-in track and reports it", async () => {
         const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true});
         await mounted.ready;

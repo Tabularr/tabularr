@@ -58,9 +58,21 @@ final readonly class MetadataProviderGoneMatches
         return $out;
     }
 
-    /** The sentence a page shows for a confirmed match whose record the provider no longer holds. */
+    /** What to do about a confirmed match whose record the provider no longer holds. */
+    public const string ADVICE = 'Use Search Match to choose another.';
+
+    /**
+     * The sentence a page shows for a confirmed match whose record the provider no longer holds,
+     * which a warning line colors alone, with {@see self::ADVICE} after it in the text color.
+     */
+    public static function gist(string $label): string
+    {
+        return $label . ' no longer has this record.';
+    }
+
+    /** What happened and what to do about it, as one text for a page that colors neither. */
     public static function text(string $label): string
     {
-        return $label . ' no longer has this record. Use Search Match to choose another.';
+        return self::gist($label) . ' ' . self::ADVICE;
     }
 }

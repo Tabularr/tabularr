@@ -45,16 +45,6 @@ final readonly class CompareTitleRow
     ) {}
 
     /**
-     * The warning of a row whose ID the lacking site no longer holds, as one paragraph: the
-     * sentence that says so, then what to do about it after a space, so the advice wraps under the
-     * sentence's text in the warning's color. It is '' when the ID is not gone.
-     */
-    public function goneMessageHtml(): string
-    {
-        return $this->goneHtml === '' ? '' : $this->goneHtml . ' ' . ViewEscape::escape($this->knows);
-    }
-
-    /**
      * The gist of a gone ID in a few words, which leads the row's warning: the ID the media manager
      * names, that the site no longer holds it, and the two things the site did with the record,
      * deleted or merged, set apart. It is '' unless the ID is gone and no mark of the person's

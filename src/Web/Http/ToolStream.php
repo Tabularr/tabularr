@@ -19,26 +19,34 @@ use App\Core\Utils\ProcessUtils;
  * Off Windows the output is a non-blocking pipe. On Windows a pipe cannot be read without
  * waiting, so output with a byte limit goes to a file that is read as it grows. Output without
  * one, a whole film, stays on a pipe there, where a tool that writes nothing holds the request.
+ *
+ * A filter, when given, takes each piece the tool writes and gives back what is sent in its place,
+ * so a filter that keeps state across pieces can change the stream's layout as it passes. The byte
+ * limit counts what the tool wrote.
  */
 final class ToolStream
 {
     private function __construct() {}
 
-    public static function send(CommandLine $command, ?int $maxBytes): void
+    /** @param ?\Closure(string): string $filter */
+    public static function send(CommandLine $command, ?int $maxBytes, ?\Closure $filter = null): void
     {
         // The browser leaving must not end the script before the tool is ended.
         ignore_user_abort(true);
         if (!HostPlatform::current()->isWindows()) {
-            self::sendPipe(ProcessUtils::mediaToolArgv($command->spawnArgv(false)), $maxBytes, '/dev/null');
+            self::sendPipe(ProcessUtils::mediaToolArgv($command->spawnArgv(false)), $maxBytes, '/dev/null', $filter);
         } elseif ($maxBytes === null) {
-            self::sendPipe($command->spawnArgv(true), null, 'NUL');
+            self::sendPipe($command->spawnArgv(true), null, 'NUL', $filter);
         } else {
-            self::sendFile($command->spawnArgv(true), $maxBytes);
+            self::sendFile($command->spawnArgv(true), $maxBytes, $filter);
         }
     }
 
-    /** @param non-empty-list<string> $argv */
-    private static function sendPipe(array $argv, ?int $maxBytes, string $nullDevice): void
+    /**
+     * @param non-empty-list<string> $argv
+     * @param ?\Closure(string): string $filter
+     */
+    private static function sendPipe(array $argv, ?int $maxBytes, string $nullDevice, ?\Closure $filter): void
     {
         // The UTF-8 locale, which a tool needs for the reason CommandRunner::inheritedEnvironment() gives.
         $process = @proc_open($argv, [['file', $nullDevice, 'r'], ['pipe', 'w'], ['file', $nullDevice, 'w']], $pipes, null, CommandRunner::inheritedEnvironment(), ['bypass_shell' => true]);
@@ -57,7 +65,7 @@ final class ToolStream
             }
             if ($chunk !== '') {
                 $sent += strlen($chunk);
-                self::write($chunk);
+                self::write($chunk, $filter);
                 $lastByteAt = hrtime(true);
                 continue;
             }
@@ -73,8 +81,11 @@ final class ToolStream
         self::end($process);
     }
 
-    /** @param non-empty-list<string> $argv */
-    private static function sendFile(array $argv, int $maxBytes): void
+    /**
+     * @param non-empty-list<string> $argv
+     * @param ?\Closure(string): string $filter
+     */
+    private static function sendFile(array $argv, int $maxBytes, ?\Closure $filter): void
     {
         $output = @tmpfile();
         if ($output === false) {
@@ -96,7 +107,7 @@ final class ToolStream
             $chunk = (string) fread($file, 65536);
             if ($chunk !== '') {
                 $sent += strlen($chunk);
-                self::write($chunk);
+                self::write($chunk, $filter);
                 $lastByteAt = hrtime(true);
                 continue;
             }
@@ -113,8 +124,15 @@ final class ToolStream
         fclose($output);
     }
 
-    private static function write(string $chunk): void
+    /** @param ?\Closure(string): string $filter */
+    private static function write(string $chunk, ?\Closure $filter): void
     {
+        if ($filter !== null) {
+            $chunk = $filter($chunk);
+            if ($chunk === '') {
+                return;
+            }
+        }
         echo $chunk;
         if (ob_get_level() > 0) {
             @ob_flush();

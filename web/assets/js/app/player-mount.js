@@ -285,6 +285,20 @@ export function activeCueText(cues, time) {
     return cues.filter((cue) => cue.start <= time && time < cue.end).map((cue) => cue.text).join("\n");
 }
 
+/**
+ * The badge's text when the browser renderer cannot draw a bitmap track: the renderer's own
+ * reason, and the burn-in options, which draw the track on the server instead.
+ *
+ * @param {*} error what the renderer threw
+ * @returns {string}
+ */
+export function bitmapFailureText(error) {
+    const detail = String(error?.message || error || "").trim();
+    const reason = detail === "" ? "" : (/[.!?]$/.test(detail) ? detail : detail + ".") + " ";
+    return "This browser could not draw the subtitles. " + reason
+        + "Choose Burn in at 480p or Burn in at Full Quality instead.";
+}
+
 /** @param {HTMLVideoElement | null} videoEl */
 export function destroyBitmapSubtitleRenderer(videoEl) {
     const renderer = videoEl?._bitmapSubRenderer;
@@ -766,10 +780,7 @@ export function mountVideoPlayer(host, options) {
                 try {
                     await createBitmapSubtitleRenderer(videoEl, {rawBitmapSrc: source.url, filename: source.fileName});
                 } catch (e) {
-                    const detail = String(/** @type {*} */ (e)?.message || e || "").trim();
-                    bitmapError = detail !== ""
-                        ? ("This browser could not draw the subtitles: " + detail)
-                        : "This browser could not draw the subtitles. Choose a burn-in option instead.";
+                    bitmapError = bitmapFailureText(e);
                 }
             } else if (renderer === "ass") {
                 jassub = createJassub(videoEl, source);
