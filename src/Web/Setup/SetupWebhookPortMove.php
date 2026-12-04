@@ -109,7 +109,10 @@ readonly class SetupWebhookPortMove
         if ($begun->getValue() === null) {
             return Result::invalidArgumentFailure(self::ALREADY_MOVING, LogLevel::Notice)->withFailureReason(MessageAudience::Reader);
         }
+        // By name, as the item on the page names them.
         $names = array_map(static fn(SetupWebhookJob $job): string => $job->name, $steps);
+        natcasesort($names);
+        $names = array_values($names);
 
         return Result::successWithArray([], sprintf(
             "Tabularr is asking %s to move %s to port %d. Each app's result shows here when it ends.",

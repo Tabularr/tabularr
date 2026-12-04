@@ -21,7 +21,6 @@ use App\Tasks\Triggers\TriggerRepository;
 use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use App\Web\Controllers\SetupController;
 use App\Web\Http\Request;
-use App\Web\Setup\SetupTriggers;
 use Tests\Support\AssertsResults;
 use Tests\Support\Web\SavesSetupTriggersNow;
 use Tests\Support\Web\SettingsControllerFixture;
