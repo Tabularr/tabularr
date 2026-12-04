@@ -35,11 +35,11 @@ use App\Tasks\TrackEdit\Compiler\TrackCompilationNoteCode;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackEditApplier;
 use App\Tasks\TrackEdit\TrackEditSecondRun;
+use App\Tasks\TrackEdit\TrackEditStartPlanner;
 use App\Tasks\TrackEdit\TrackFlagEdit;
 use App\Tasks\TrackEdit\TrackLanguageNormalizer;
 use App\Tasks\TrackEdit\TrackPropertyRecorder;
 use App\Tasks\TrackEdit\TrackSnapshotService;
-use App\Tasks\TrackEdit\TrackEditStartPlanner;
 use App\Tasks\TrackEdit\TrackSourceMatcher;
 use App\Tasks\User\Convert\EditTracks;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -48,8 +48,8 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Tasks\PlanSource;
 use Tests\Support\Tasks\TrackEditLeftStatesFactory;
-use Tests\Support\TrackRecipes;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\TrackRecipes;
 
 final class EditTracksTest extends TestCase
 {
