@@ -93,8 +93,8 @@ final class GateSession
             GateGit::out($tree, ['add', '--', $path]);
         }
         echo $branch, ' is now ', substr($renumbered['commit'], 0, 9), ', which renumbers its steps:', "\n  ", implode("\n  ", $lines), "\n";
-        echo 'The merge of ', $repository->target, ' ', substr($head, 0, 9), " is under way in the worktree, with the steps and SCHEMA_VERSION settled. These files conflict for you to settle:\n  ",
-            implode("\n  ", $renumbered['conflicts']), "\nSettle them, `git add` them, and `git commit` finishes the merge.\n";
+        echo 'The merge of ', $repository->target, ' ', substr($head, 0, 9), " is under way in the worktree, with the steps and SCHEMA_VERSION settled. These files conflict for you to settle:\n";
+        echo '  ', implode("\n  ", $renumbered['conflicts']), "\nSettle them, `git add` them, and `git commit` finishes the merge.\n";
     }
 
     private static function moveTo(string $tree, string $branch, string $commit): void
