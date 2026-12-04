@@ -9,6 +9,7 @@ use App\Core\Database\QueryPlanAuditor;
 use App\Core\Database\QueryPlanViolation;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\TitleSearch;
+use App\Core\Utils\RowCast;
 use App\Library\TitleNames\TitleNameRepository;
 use App\MetadataProvider\Matching\MatchCandidate;
 use App\MetadataProvider\Matching\MatchCandidateFacts;
@@ -329,7 +330,7 @@ final class MetadataProviderMatchRepositoryReviewTest extends LibraryMutationDat
         self::assertNotFalse($plan, $this->db->lastErrorMsg());
         $details = [];
         while (($row = $plan->fetchArray(SQLITE3_ASSOC)) !== false) {
-            $details[] = (string) ($row['detail'] ?? '');
+            $details[] = RowCast::string($row['detail'] ?? null);
         }
 
         return $details;
