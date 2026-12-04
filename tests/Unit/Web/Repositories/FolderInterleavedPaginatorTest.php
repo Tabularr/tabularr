@@ -278,6 +278,108 @@ final class FolderInterleavedPaginatorTest extends TestCase
         self::assertSame([], array_values(array_filter(array_slice($recording->prepared, $preparedBefore), static fn(string $sql): bool => str_contains($sql, 'cache_folder_counts'))));
     }
 
+    /**
+     * A page that renders with no kept count lists the folders of its window alone and says it
+     * was not counted, and the request after it counts the view and keeps the count, so the next
+     * page that renders reads it.
+     */
+    public function testAPageThatRendersWithNoKeptCountListsItsFoldersBeforeTheCount(): void
+    {
+        [$paginator, $log] = $this->countingPaginator();
+        $state = $this->folderState();
+        $state->perPage = 2;
+        $state->filterRules = [['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => ['mkv']]];
+        $rendered = clone $state;
+        $rendered->countsAfterPage = true;
+
+        $countsBefore = $this->countsRun($log);
+        $first = $this->successArray($paginator->fetch($rendered, []));
+
+        self::assertFalse($first['counted'] ?? null);
+        self::assertIsArray($first['rows']);
+        self::assertCount(1, $first['rows'], 'A window of two rows holds a folder and one file.');
+        self::assertGreaterThanOrEqual(2, $first['total_rows']);
+        self::assertSame($countsBefore, $this->countsRun($log), 'The page that renders counted the view.');
+
+        $counted = $this->successArray($paginator->fetch($state, []));
+        self::assertSame($countsBefore + 1, $this->countsRun($log), 'The request after the page did not count the view.');
+        self::assertTrue($counted['counted'] ?? null);
+        self::assertSame(6, $counted['total_rows']);
+        self::assertSame(4, $counted['total_files']);
+
+        $countsBefore = $this->countsRun($log);
+        $again = $this->successArray($paginator->fetch($rendered, []));
+        self::assertTrue($again['counted'] ?? null);
+        self::assertSame(6, $again['total_rows']);
+        self::assertSame(4, $again['total_files']);
+        self::assertSame($countsBefore, $this->countsRun($log));
+    }
+
+    /** A view whose first page holds every row it lists is counted by that page, which read it whole. */
+    public function testAPageThatRendersEveryRowOfItsViewCountsItWithNoCountQuery(): void
+    {
+        [$paginator, $log] = $this->countingPaginator();
+        $state = $this->folderState();
+        $state->filterRules = [['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => ['mkv']]];
+        $state->countsAfterPage = true;
+
+        $countsBefore = $this->countsRun($log);
+        $page = $this->successArray($paginator->fetch($state, []));
+
+        self::assertTrue($page['counted'] ?? null);
+        self::assertSame(6, $page['total_rows']);
+        self::assertSame(4, $page['total_files']);
+        self::assertSame($countsBefore, $this->countsRun($log));
+    }
+
+    /**
+     * A paginator over a library of two folders with two mkv files each, with the real count
+     * cache and a logger that keeps what it logs.
+     *
+     * @return array{FolderInterleavedPaginator, \Tests\Support\Logging\SpyLogger}
+     */
+    private function countingPaginator(): array
+    {
+        $this->db = new SqliteConnection(':memory:');
+        $database = self::createStub(MainDatabase::class);
+        $database->method('getDb')->willReturn($this->db);
+        $logger = self::createStub(LoggerInterface::class);
+        $log = new \Tests\Support\Logging\SpyLogger();
+        $handler = new ResultHandler($logger);
+        $factory = new SqliteRunnerFactory();
+        (new CurrentSchema($database, new SchemaDdlOperations($database, $logger)))->create();
+        self::assertTrue((new \App\Core\Database\Schema\CacheSchema($logger))->ensure($this->db)->isSuccess());
+        $this->seedTitle(1, 'Alpha', '/lib/Alpha');
+        foreach ([100, 101, 200, 201] as $id) {
+            $this->seedFile($id, 1, '/lib/Alpha/' . ($id < 200 ? 'Season 1' : 'Season 2') . '/' . $id . '.mkv');
+        }
+
+        return [new FolderInterleavedPaginator(
+            new \App\Core\Utils\SystemMonotonicClock(),
+            $database,
+            $log,
+            new MediaTableQueryBuilder(),
+            new FolderGroupQueryBuilder(),
+            $factory,
+            new FolderGroupCountCacheRepository($database, $logger, $factory),
+            $handler,
+            RowHydratorFactory::withoutDiskCheck(),
+            new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($database, new SqliteRunnerFactory(), $logger, new ResultHandler($logger))),
+            self::createStub(FolderSetMaterializer::class),
+            self::createStub(\App\Web\Query\FolderStructureKeeper::class),
+            new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
+        ), $log];
+    }
+
+    /** How many times the paginator counted a view, by the line it logs for each count. */
+    private function countsRun(\Tests\Support\Logging\SpyLogger $log): int
+    {
+        return count(array_filter(
+            $log->messagesAt(\App\Core\Models\LogLevel::Debug),
+            static fn(string $message): bool => str_starts_with($message, 'Group count computed live'),
+        ));
+    }
+
     private function folderState(): MediaQueryState
     {
         $state = new MediaQueryState();

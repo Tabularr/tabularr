@@ -81,7 +81,7 @@ class MediaTableRepository
      * while Additional files shows more than the matches, and each row carries its match mark.
      *
      * @param string[] $visibleColumnKeys
-     * @return Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int, total_matches: int|null, folder_plan?: list<array{kind: string, group_label?: string, file_count?: int, count?: int, match_count?: int}>}>
+     * @return Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int, total_matches: int|null, folder_plan?: list<array{kind: string, group_label?: string, file_count?: int, count?: int, match_count?: int}>, counted?: bool}>
      */
     public function fetchRows(MediaQueryState $state, array $visibleColumnKeys = []): Result
     {
@@ -375,7 +375,7 @@ class MediaTableRepository
     }
 
     /** @param string[] $visibleColumnKeys
-     * @return Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int, folder_plan?: list<array{kind: string, group_label?: string, file_count?: int, count?: int}>}>
+     * @return Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int, folder_plan?: list<array{kind: string, group_label?: string, file_count?: int, count?: int}>, counted?: bool}>
      */
     private function fetchRowsInner(MediaQueryState $state, array $visibleColumnKeys): Result
     {

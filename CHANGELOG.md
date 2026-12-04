@@ -16,6 +16,11 @@ All notable changes to this project are documented here. The format follows
   opens more than twice as fast the first time. The two pages a view opens with are often asked for
   at the same moment, and one of them now waits up to 5 seconds for the other's count rather than
   counting the same files again.
+- **UI — Folder View shows its first page before it has counted the files.** On a large library a
+  filter that matches many files, such as Series, held the page for seconds while Tabularr counted
+  every folder. The page now shows its first rows at once, the footer says that Tabularr is
+  counting the files, and the count and the length of the scroll bar fill in when the count is
+  ready. The count is kept, so the next time the same view opens it shows the count at once.
 
 ## [0.1.0-beta] - 2026-12-03
 
