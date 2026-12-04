@@ -26,6 +26,7 @@ use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Http\InputNulByteRefusals;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -3305,6 +3306,25 @@ final class SettingsBundleServiceTest extends TestCase
         $missing = $this->service->importBundle($sealed->getValue());
         self::assertTrue($missing->isFailure());
         self::assertStringContainsString('Enter the password', $missing->getMessage());
+    }
+
+    /**
+     * The encrypted part of a file is JSON of its own, read only once the password opens it, so a
+     * text with a NUL byte inside it is left out there, as one in the file's open part is.
+     */
+    public function testASealedFileLeavesOutATextWithANulByteInsideIt(): void
+    {
+        InputNulByteRefusals::take();
+        $this->secretsSection->method('export')->willReturn(Result::successWithArray(['connections' => [['id' => 'sonarr', 'name' => "Sonarr\0", 'enabled' => true]]]));
+        $sealed = $this->service->exportSealedBundle([], [SettingsBundleService::GROUP_SECRETS], 'correct horse battery');
+        self::assertTrue($sealed->isSuccess(), $sealed->getMessage());
+
+        $contents = $this->service->sealedContents($sealed->getValue(), 'correct horse battery');
+
+        self::assertTrue($contents->isSuccess(), $contents->getMessage());
+        $taken = InputNulByteRefusals::take();
+        self::assertCount(1, $taken);
+        self::assertStringContainsString('at `secrets[connections][0][name]`, Sonarr\0, holds a NUL byte', $taken[0]->getMessage());
     }
 
     /** The import dialog's picker learns only how much of each part the file carries. */

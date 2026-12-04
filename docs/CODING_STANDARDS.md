@@ -79,6 +79,7 @@ These rules hold for every change.
   - [Schema naming](#schema-naming)
   - [Database row models — `final readonly` + `fromRow()`](#database-row-models--final-readonly--fromrow)
 - [Paths — `PathNormalizer` is the single normalizer](#paths--pathnormalizer-is-the-single-normalizer)
+  - [A NUL byte is refused where a path comes in](#a-nul-byte-is-refused-where-a-path-comes-in)
 - [Media identity is durable — never auto-delete it](#media-identity-is-durable--never-auto-delete-it)
 - [A library scan fills what it finds — refreshes belong to Scan & Update](#a-library-scan-fills-what-it-finds--refreshes-belong-to-scan--update)
 - [Dependency Injection (PHP-DI)](#dependency-injection-php-di)
@@ -530,6 +531,28 @@ both separators and canonical storage uses `/`. Never a compiled-in mount consta
 Enforced: `SinglePathNormalizerRule` reserves `normalize(string $path)` and rejects the
 canonical trim and slash expression, with or without the whitespace `trim()`, wherever it
 appears: an aliased helper, a closure, a view partial, and top-level code alike.
+
+### A NUL byte is refused where a path comes in
+
+A path with a NUL byte names no file, and PHP throws for one, so Tabularr refuses it where it
+takes a path or a file name in from outside and never where it reads a stored one. Neither
+database then holds such a path, and no read needs a check, a trigger, or a constraint of its
+own. A request is swept in `Request` and `RequestBody`, the JSON inside one in `RequestJson`, a
+connection's paths in `PathMapper`, and a settings file, a command line's `--option`, and the
+online presets each where they are read. `NulByteSweep::of()` leaves out each text that holds
+the byte, which a reader then treats as not sent, and gives each refusal as
+`PathNormalizer::refuseNulByte()`'s failed Result at Warning, which names where the text came
+from, so one bad path is logged and the rest goes on. A new intake of text from outside, such
+as an import read from a file or the answer of a program that is not a connection, sweeps what
+it decodes in the same way and joins the list in `InputNulByteIntakeTest`.
+[PATHS.md](./PATHS.md#names-with-a-nul-byte) lists every intake and what it does.
+
+Enforced: `InputNulByteIntakeTest` fails on code that reads PHP's request input around
+`Request`, and on a listed intake that stops checking. `RequestInputMustUseRequestJsonRule`
+keeps every decode of request JSON in `RequestJson`, and `PathMapperRefusalLogTest` keeps every
+mapper's refusals logged. No rule finds a new intake of a file or of another program's answer,
+because its decode looks like the read of a stored value, so this section is where a developer
+adding one learns the rule.
 
 ---
 
