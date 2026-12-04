@@ -122,7 +122,7 @@ if ($install === ScriptTaskInstall::Docker) {
                                     <p><?php foreach (explode('`', $step['text']) as $position => $part): ?><?php if ($position % 2 === 1): ?><code class="script-tasks-key"><?= ViewEscape::escape($part) ?></code><?php else: ?><?= ViewEscape::escape($part) ?><?php endif; ?><?php endforeach; ?></p>
                                     <?php foreach ($step['lines'] as $line): ?>
                                         <div class="script-tasks-command"><code><?= ViewEscape::escape($line) ?></code>
-                                            <button type="button" class="btn btn--icon btn--xs btn--quiet" title="<?= ViewEscape::escape($step['copy']) ?>" aria-label="<?= ViewEscape::escape($step['copy']) ?>"
+                                            <button type="button" class="btn btn--icon btn--xs btn--quiet" data-tooltip="<?= ViewEscape::escape($step['copy']) ?>" aria-label="<?= ViewEscape::escape($step['copy']) ?>"
                                                     data-action="clipboard.copy" data-copy-text="<?= ViewEscape::escape($line) ?>">
                                                 <i class="<?= Icon::CopyOutline->classes() ?>" aria-hidden="true"></i>
                                             </button></div>

@@ -59,6 +59,7 @@ use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolPaths;
 use Tests\Support\TrashLocationsFactory;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The compare dialog for two versions of one file, and its refusals. */
 final class FileCompareControllerTest extends TestCase
@@ -267,7 +268,7 @@ final class FileCompareControllerTest extends TestCase
 
         $logger = new SpyLogger();
         $config = self::createStub(Config::class);
-        $views = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $views = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         if ($timezone !== null) {
             $config->method('settingString')->willReturnMap([['general.timezone', $timezone], ['general.date_format', DateFormatter::FORMAT_ISO]]);
             $views->setGlobal('dateFormatter', new DateFormatter(DateFormatter::FORMAT_ISO, $timezone));

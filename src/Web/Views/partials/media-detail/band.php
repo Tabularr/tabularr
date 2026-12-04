@@ -9,6 +9,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\ProviderCredit;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -79,7 +80,7 @@ use App\Web\Presenters\ViewEscape;
 
     <div class="media-detail__info">
         <div class="media-detail__line">
-            <?= $copySlot('<h2 class="media-detail__title" title="' . ViewEscape::escape($titleName) . '">' . ViewEscape::escape($titleName) . '</h2>', $titleName, 'Copy the title') ?>
+            <?= $copySlot('<h2 class="media-detail__title"' . ValueTitle::attribute($titleName) . '>' . ViewEscape::escape($titleName) . '</h2>', $titleName, 'Copy the title') ?>
             <?php if ($alternateTitles !== []): ?>
                 <?php // app/tooltip-edge opens the list on hover, and pins it on a click or Enter.?>
                 <span class="chip-tooltip-host media-detail__aka" role="button" aria-label="Alternate titles" aria-haspopup="true">
@@ -170,7 +171,7 @@ use App\Web\Presenters\ViewEscape;
                         <a class="media-detail__connection" href="<?= ViewEscape::escape($source['url']) ?>"
                            target="_blank" rel="noreferrer noopener"
                            style="--media-detail-connection: var(--<?= ViewEscape::escape($source['key']) ?>, var(--accent))"
-                           title="Open <?= ViewEscape::escape($titleName) ?> in <?= ViewEscape::escape($source['label']) ?>"><i class="fa-solid fa-arrow-up-right-from-square media-detail__connection-glyph" aria-hidden="true"></i><?= ViewEscape::escape($source['label']) ?></a>
+                           data-tooltip="Open <?= ViewEscape::escape($titleName) ?> in <?= ViewEscape::escape($source['label']) ?>"><i class="fa-solid fa-arrow-up-right-from-square media-detail__connection-glyph" aria-hidden="true"></i><?= ViewEscape::escape($source['label']) ?></a>
                     <?php endforeach; ?>
                 </span>
             <?php endif; ?>
@@ -178,7 +179,7 @@ use App\Web\Presenters\ViewEscape;
                 <span class="media-detail__tool">
                     <button type="button" class="btn btn--overlay btn--sm btn--icon"
                             data-action="media-panel.toggle-options" aria-haspopup="dialog" aria-expanded="false"
-                            aria-controls="media-panel-options" title="What the band shows" aria-label="Band options">
+                            aria-controls="media-panel-options" data-tooltip="What the band shows" aria-label="Band options">
                         <?= Icon::Options->html() ?>
                     </button>
                 </span>
@@ -192,7 +193,7 @@ use App\Web\Presenters\ViewEscape;
                     <span class="media-detail__tool">
                         <button type="button" class="btn btn--overlay btn--sm btn--icon"
                                 data-action="title-commands.open" aria-haspopup="menu" aria-expanded="false"
-                                title="Title commands" aria-label="Title commands"
+                                data-tooltip="Title commands" aria-label="Title commands"
                                 data-media-title-id="<?= $mediaTitleId ?>"
                                 data-title-name="<?= ViewEscape::escape($titleName) ?>"
                                 data-title-path="<?= ViewEscape::path($titlePath) ?>"
@@ -212,7 +213,7 @@ use App\Web\Presenters\ViewEscape;
                 <span class="media-detail__tools-divider" aria-hidden="true"></span>
                 <span class="media-detail__tool">
                     <button type="button" class="btn btn--overlay btn--sm btn--icon" data-action="detail-panel.back"
-                            title="Back to the library (Esc)" aria-label="Back to the library">
+                            data-tooltip="Back to the library (Esc)" aria-label="Back to the library">
                         <?= Icon::Close->html() ?>
                     </button>
                 </span>
@@ -223,14 +224,14 @@ use App\Web\Presenters\ViewEscape;
                 <?php foreach ($idChips as $site): ?>
                     <?php if ($site['entity'] !== ''): ?>
                         <a class="media-detail__id" href="<?= ViewEscape::escape($site['url']) ?>" target="_blank" rel="noreferrer noopener"
-                           title="Open the <?= ViewEscape::escape(strtolower($site['entity'])) ?> on MusicBrainz"><span class="media-detail__id-site">MusicBrainz</span><?= ViewEscape::escape($site['entity']) ?></a>
+                           data-tooltip="Open the <?= ViewEscape::escape(strtolower($site['entity'])) ?> on MusicBrainz"><span class="media-detail__id-site">MusicBrainz</span><?= ViewEscape::escape($site['entity']) ?></a>
                     <?php else: ?>
                         <?php // A site whose metadata provider has an enabled connection leads with the provider's dot.?>
                         <span class="media-detail__id<?= $site['provider_enabled'] ? ' media-detail__id--provider" style="--media-detail-connection: var(--' . ViewEscape::escape($site['logo']) . ', var(--accent))' : '' ?>">
                             <?php // A provider the person marked the title as not on shows the media manager's id, labeled as the manager's.?>
                             <?php $declinedNote = $site['named_by'] !== '' ? '. ' . $site['named_by'] . ' names this ID, and you marked the title as not on ' . $site['declined_label'] . ', so it is not a match.' : ''; ?>
                             <a href="<?= ViewEscape::escape($site['url']) ?>" target="_blank" rel="noreferrer noopener"
-                               title="Open on <?= ViewEscape::escape($site['label'] . $declinedNote) ?>" class="media-detail__id-site"><?= ViewEscape::escape(($site['named_by'] !== '' ? $site['named_by'] . "'s " : '') . $site['label']) ?></a>
+                               data-tooltip="Open on <?= ViewEscape::escape($site['label'] . $declinedNote) ?>" class="media-detail__id-site"><?= ViewEscape::escape(($site['named_by'] !== '' ? $site['named_by'] . "'s " : '') . $site['label']) ?></a>
                             <?php if ($site['id'] !== ''): ?>
                                 <span class="media-detail__id-number" data-band-part="id-numbers"><?= ViewEscape::escape($site['id']) ?></span>
                             <?php endif; ?>

@@ -231,7 +231,7 @@ function createFilenameTokenBuilder(host, options) {
     const toggle = button("br-builder-toggle", "Insert");
     toggle.setAttribute("aria-expanded", "false");
     toggle.prepend(el("i", "fa-solid fa-caret-right br-builder-caret"));
-    toggle.title = "Show or hide the token list";
+    toggle.dataset.tooltip = "Show or hide the token list";
     const tabs = el("div", "br-builder-categories");
     tabs.setAttribute("role", "tablist");
     const scopeBox = el("div", "br-builder-scope");
@@ -461,7 +461,7 @@ function createFilenameTokenBuilder(host, options) {
             );
             tab.dataset.fieldGroup = group.key;
             tab.setAttribute("aria-pressed", active && group.key === active.key ? "true" : "false");
-            tab.title = group.title || group.label;
+            tab.dataset.tooltip = group.title || group.label;
             if (typeof group.icon === "string") {
                 const icon = el("i", group.icon + " br-builder-source-icon");
                 icon.setAttribute("aria-hidden", "true");
@@ -489,7 +489,7 @@ function createFilenameTokenBuilder(host, options) {
         node.dataset.insert = String(row.insert);
         node.disabled = Boolean(row.disabled);
         if (row.disabledReason) {
-            node.title = String(row.disabledReason);
+            node.dataset.tooltip = String(row.disabledReason);
         }
         if (selected && selected.insert === row.insert && selected.key === row.key) {
             node.classList.add("is-selected");

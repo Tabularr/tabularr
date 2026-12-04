@@ -81,10 +81,10 @@ describe('filter-chips', () => {
             expect(el.querySelector('.path-nav-chip-label').classList.contains('path-nav-chip-label--no-nav')).toBe(true);
         });
 
-        it('carries the full text in a title, since the actions overlay the value tail', () => {
+        it('carries the full text in the title of the label, since the actions overlay the value tail', () => {
             const el = render({key: 'Library: ', value: 'Movies', clearAction: 'c'});
 
-            expect(el.getAttribute('title')).toBe('Library: Movies');
+            expect(el.querySelector('.path-nav-chip-label').getAttribute('title')).toBe('Library: Movies');
         });
 
         it('splits key and value so only the value takes the accent color', () => {

@@ -193,7 +193,7 @@ describe("settings-trash restore feedback", () => {
     it("shows the count and size beside the unfiltered action after counting", async () => {
         await vi.waitFor(() => expect(document.getElementById("trash-empty-total").textContent).toBe("4 files · 4.00 KB"));
         expect(document.getElementById("trash-empty").textContent).toBe("Empty Trash");
-        expect(document.getElementById("trash-empty-total").title).toBe("The count includes copies that may be skipped. Size excludes backups without recorded sizes.");
+        expect(document.getElementById("trash-empty-total").dataset.tooltip).toBe("The count includes copies that may be skipped. Size excludes backups without recorded sizes.");
     });
 
     it("keeps the selection when a restore response refreshes the table", () => {
@@ -408,7 +408,7 @@ describe("settings-trash restore feedback", () => {
         search.value = "missing";
         search.dispatchEvent(new Event("change", {bubbles: true}));
         expect(button.disabled).toBe(true);
-        await vi.waitFor(() => expect(button.title).toBe("No matching files remain in the trash"));
+        await vi.waitFor(() => expect(button.dataset.tooltip).toBe("No matching files remain in the trash"));
         expect(button.disabled).toBe(true);
 
         search.value = "Show";
@@ -424,7 +424,7 @@ describe("settings-trash restore feedback", () => {
         document.getElementById("trash-table").dispatchEvent(new Event("htmx:afterSwap", {bubbles: true}));
 
         expect(button.disabled).toBe(true);
-        await vi.waitFor(() => expect(button.title).toBe("No matching files remain in the trash"));
+        await vi.waitFor(() => expect(button.dataset.tooltip).toBe("No matching files remain in the trash"));
     });
 
     it("confirms the matching count and sends the same filters to deletion", async () => {

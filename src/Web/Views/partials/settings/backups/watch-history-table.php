@@ -80,7 +80,7 @@ $size = static fn(int $bytes): string => $byteFormatter !== null ? $byteFormatte
                 <td class="data-table__fit">
                     <?= ViewEscape::escape(CountFormatter::withNoun(count($save->accounts), 'account', 'accounts')) ?>
                     <?php if ($unread > 0): ?>
-                        <?= Badge::html($unread . ' not read', $failed ? BadgeTone::Warning : BadgeTone::Muted, small: true, attributes: ['title' => $why]) ?>
+                        <?= Badge::html($unread . ' not read', $failed ? BadgeTone::Warning : BadgeTone::Muted, small: true, attributes: ['data-tooltip' => $why]) ?>
                     <?php endif; ?>
                 </td>
                 <td class="data-table__num"><?= ViewEscape::escape(CountFormatter::format($save->marks())) ?></td>

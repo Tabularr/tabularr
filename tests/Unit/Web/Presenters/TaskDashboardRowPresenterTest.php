@@ -293,7 +293,7 @@ final class TaskDashboardRowPresenterTest extends TestCase
 
     public function testRunLinkKeepsItsActionAndIntegerId(): void
     {
-        self::assertSame('<button class="btn btn--link" type="button" title="Open run #12" data-action="task-monitor.open-task" data-job-id="12">#12</button>', (new TaskDashboardRowPresenter())->runLink(12));
+        self::assertSame('<button class="btn btn--link" type="button" data-tooltip="Open run #12" data-action="task-monitor.open-task" data-job-id="12">#12</button>', (new TaskDashboardRowPresenter())->runLink(12));
     }
 
     /** @param array<string, mixed> $overrides */

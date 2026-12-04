@@ -332,8 +332,8 @@ $filterLookupData = $filterLookupData ?? [];
             <?php if ($inWorkFolder): ?>
                 <span class="toolbar-scope-chip">
                     <i class="<?= Icon::FolderOpen->classes() ?>" aria-hidden="true"></i>
-                    <span class="toolbar-scope-chip-label" title="Work folder: <?= ViewEscape::escape($workFolderName) ?>">Work folder: <?= ViewEscape::escape($workFolderName) ?></span>
-                    <a class="btn btn--icon btn--xs btn--ghost" href="/media" aria-label="Show all libraries" title="Show all libraries">
+                    <span class="toolbar-scope-chip-label" data-tooltip="Work folder: <?= ViewEscape::escape($workFolderName) ?>">Work folder: <?= ViewEscape::escape($workFolderName) ?></span>
+                    <a class="btn btn--icon btn--xs btn--ghost" href="/media" aria-label="Show all libraries" data-tooltip="Show all libraries">
                         <i class="<?= Icon::Close->classes() ?>" aria-hidden="true"></i>
                     </a>
                 </span>
@@ -478,7 +478,7 @@ $panelFlag = static fn(string $key, bool $default = true): string => ($panelOpti
                                 <span class="media-selection__size" id="selection-size"></span>
                             </div>
                             <div class="media-selection__tasks">
-                                <span class="media-selection__lead" id="selection-pinned-lead" title="Pinned tasks" hidden><?= Icon::Pin->html() ?></span>
+                                <span class="media-selection__lead" id="selection-pinned-lead" data-tooltip="Pinned tasks" hidden><?= Icon::Pin->html() ?></span>
                                 <span id="actions-pinned-tasks" class="media-selection__pinned"></span>
                                 <button class="btn btn--sm" id="actions-run-task-btn" type="button">
                                     <?= Icon::RunTask->html() ?> Choose Task…
@@ -487,7 +487,7 @@ $panelFlag = static fn(string $key, bool $default = true): string => ($panelOpti
                             </div>
                         </div>
                         <div class="media-detail__side media-selection__side">
-                            <button class="btn btn--sm media-selection__clear" type="button" data-action="media-table.clear-selection" title="Clear the selection (Esc)">
+                            <button class="btn btn--sm media-selection__clear" type="button" data-action="media-table.clear-selection" data-tooltip="Clear the selection (Esc)">
                                 <?= Icon::ClearSelection->html() ?> Clear Selection
                             </button>
                         </div>
@@ -503,7 +503,7 @@ $panelFlag = static fn(string $key, bool $default = true): string => ($panelOpti
                     <div class="media-detail__sheet" hidden>
                         <div class="media-panel-tools media-panel-tools--hang">
                             <button type="button" class="btn btn--quiet btn--sm btn--icon" data-action="media-panel.close-sheet"
-                                    title="Close" aria-label="Close">
+                                    data-tooltip="Close" aria-label="Close">
                                 <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
                             </button>
                         </div>
@@ -559,11 +559,11 @@ include __DIR__ . '/../partials/tags/tag-modal.php';
         */ ?>
             <div class="path-nav-controls">
                 <button type="button" class="path-nav-btn path-nav-btn--history" id="path-nav-back"
-                        title="Back" aria-label="Navigate back" disabled>
+                        data-tooltip="Back" aria-label="Navigate back" disabled>
                     <i class="<?= Icon::Back->classes() ?>" aria-hidden="true"></i>
                 </button>
                 <button type="button" class="path-nav-btn path-nav-btn--history" id="path-nav-forward"
-                        title="Forward" aria-label="Navigate forward" disabled>
+                        data-tooltip="Forward" aria-label="Navigate forward" disabled>
                     <i class="<?= Icon::Forward->classes() ?>" aria-hidden="true"></i>
                 </button>
                 <?php /* data-tooltip rather than title: app/path-nav.js rewrites this on every
@@ -573,12 +573,12 @@ include __DIR__ . '/../partials/tags/tag-modal.php';
                     <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
                 </button>
                 <button type="button" class="path-nav-btn" id="path-nav-refresh"
-                        title="Refresh" aria-label="Refresh current view">
+                        data-tooltip="Refresh" aria-label="Refresh current view">
                     <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
                 </button>
                 <span class="path-nav-divider" aria-hidden="true"></span>
                 <div class="path-nav-scan-combo" id="path-nav-scan-btn"
-                     title="Scan actions"></div>
+                     data-tooltip="Scan actions"></div>
             </div>
 
             <?php /*
@@ -593,7 +593,7 @@ include __DIR__ . '/../partials/tags/tag-modal.php';
                  display:none, so without this button the path field is unreachable by Tab.
             */ ?>
                 <button type="button" class="path-nav-input-icon" id="path-nav-edit-path"
-                        title="Edit path" aria-label="Edit path">
+                        data-tooltip="Edit path" aria-label="Edit path">
                     <i class="<?= Icon::FolderOpen->classes() ?>" aria-hidden="true"></i>
                 </button>
                 <?php /* Breadcrumb chips (shown when a path is active and not editing) */ ?>
@@ -618,7 +618,7 @@ include __DIR__ . '/../partials/tags/tag-modal.php';
                     </button>
                 </div>
                 <button type="button" class="path-nav-clear-all-btn" id="path-nav-clear-all"
-                        title="Clear all filters" aria-label="Clear all filters" hidden>
+                        data-tooltip="Clear all filters" aria-label="Clear all filters" hidden>
                     <i class="<?= Icon::RemoveItem->classes() ?>" aria-hidden="true"></i>
                     <span id="path-nav-clear-all-label">Clear Filters</span>
                 </button>
@@ -647,7 +647,7 @@ include __DIR__ . '/../partials/tags/tag-modal.php';
             <div class="path-nav-actions">
                 <div class="path-nav-dropdown-wrap" id="path-nav-recent-paths-wrap">
                     <button type="button" class="path-nav-btn path-nav-btn--icon" id="path-nav-recent-paths-btn"
-                            title="Recent paths" aria-label="Recent paths" aria-expanded="false"
+                            data-tooltip="Recent paths" aria-label="Recent paths" aria-expanded="false"
                             aria-haspopup="true">
                         <i class="<?= Icon::FileHistory->classes() ?>" aria-hidden="true"></i>
                     </button>
@@ -658,7 +658,7 @@ include __DIR__ . '/../partials/tags/tag-modal.php';
                     <button type="button" class="path-nav-btn path-nav-btn--icon" id="path-nav-favorites-btn"
                             data-path-list-trigger="favorites" data-path-list-source="#path-nav-input"
                             data-favorite-paths="<?= ViewEscape::jsonAttribute($favoritePaths ?? []) ?>"
-                            title="Favorite paths" aria-label="Favorite paths" aria-expanded="false"
+                            data-tooltip="Favorite paths" aria-label="Favorite paths" aria-expanded="false"
                             aria-haspopup="true">
                         <i class="<?= Icon::Favorite->classes() ?>" aria-hidden="true"></i>
                     </button>
@@ -667,7 +667,7 @@ include __DIR__ . '/../partials/tags/tag-modal.php';
                 </div>
                 <div class="path-nav-dropdown-wrap" id="path-nav-tags-wrap">
                     <button type="button" class="path-nav-btn path-nav-btn--icon" id="path-nav-tags-btn"
-                            title="Title tags" aria-label="Title tags" aria-expanded="false"
+                            data-tooltip="Title tags" aria-label="Title tags" aria-expanded="false"
                             aria-haspopup="true">
                         <?= Icon::TitleTags->html(); ?>
                     </button>
@@ -676,7 +676,7 @@ include __DIR__ . '/../partials/tags/tag-modal.php';
                 </div>
                 <div class="path-nav-dropdown-wrap" id="path-nav-task-results-wrap">
                     <button type="button" class="path-nav-btn path-nav-btn--icon" id="path-nav-task-results-btn"
-                            title="Task results" aria-label="Task results" aria-expanded="false"
+                            data-tooltip="Task results" aria-label="Task results" aria-expanded="false"
                             aria-haspopup="true">
                         <?= Icon::Tasks->html(); ?>
                     </button>

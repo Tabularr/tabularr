@@ -175,10 +175,10 @@ export function createConditionRows(host) {
         const group = groupOf(list.items, index);
         return `<div class="condition-row shared-builder-row${group % 2 === 1 ? " shared-builder-row--group-alt" : ""}" data-rule-id="${id}" data-group-index="${group}">
             <div class="shared-builder-row-ctl">
-                <label class="shared-builder-enabled-label" title="Enable/disable rule">
+                <label class="shared-builder-enabled-label" data-tooltip="Enable/disable rule">
                     <input class="shared-builder-enabled-check" type="checkbox" data-rule-id="${id}" data-action="toggle-enabled"${rule.enabled !== false ? " checked" : ""}>
                 </label>
-                ${host.features.drag ? '<button class="shared-builder-drag-handle" type="button" title="Drag to reorder" aria-label="Drag to reorder" tabindex="-1" draggable="true">⣿</button>' : ""}
+                ${host.features.drag ? '<button class="shared-builder-drag-handle" type="button" data-tooltip="Drag to reorder" aria-label="Drag to reorder" tabindex="-1" draggable="true">⣿</button>' : ""}
                 <span class="shared-builder-row-num">${index + 1}</span>
             </div>
             <div class="condition-column" data-role="column">${columnTriggerHtml(host.getCatalog(), wholeColumns(rule), {
@@ -189,9 +189,9 @@ export function createConditionRows(host) {
             ${renderComparisonCell(rule)}
             ${host.features.connector ? `<div class="condition-connector-cell" data-rule-id="${id}">${last ? "" : connectorHtml(rule)}</div>` : ""}
             <div class="shared-builder-row-actions">
-                <button class="shared-builder-row-action shared-builder-row-remove" type="button" title="Remove rule" data-action="remove-rule" data-rule-id="${id}">−</button>
-                <button class="shared-builder-row-action shared-builder-row-duplicate" type="button" title="Duplicate rule" data-action="duplicate-rule" data-rule-id="${id}">◻</button>
-                <button class="shared-builder-row-action shared-builder-row-add" type="button" title="Add rule below" data-action="add-rule-after" data-rule-id="${id}">+</button>
+                <button class="shared-builder-row-action shared-builder-row-remove" type="button" data-tooltip="Remove rule" data-action="remove-rule" data-rule-id="${id}">−</button>
+                <button class="shared-builder-row-action shared-builder-row-duplicate" type="button" data-tooltip="Duplicate rule" data-action="duplicate-rule" data-rule-id="${id}">◻</button>
+                <button class="shared-builder-row-action shared-builder-row-add" type="button" data-tooltip="Add rule below" data-action="add-rule-after" data-rule-id="${id}">+</button>
             </div>
         </div>`;
     };

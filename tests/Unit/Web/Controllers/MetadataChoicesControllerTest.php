@@ -19,12 +19,12 @@ use App\Web\Security\CsrfService;
 use App\Web\Services\MetadataChoiceEditor;
 use App\Web\Services\MetadataChoiceSaved;
 use App\Web\Services\TitleModalArt;
-use App\Web\Templating\ViewRenderer;
 use App\Web\ValueCatalogs\CountryCatalog;
 use App\Web\ValueCatalogs\LanguageCatalog;
 use App\Web\ValueCatalogs\ProviderLocaleCatalog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** What the dialog's routes read and answer. */
 final class MetadataChoicesControllerTest extends TestCase
@@ -121,7 +121,7 @@ final class MetadataChoicesControllerTest extends TestCase
             $editor,
             new ProviderLocaleCatalog(new LanguageCatalog(new LanguageUtils()), new CountryCatalog()),
             self::createStub(CsrfService::class),
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             $mercure,
             new ResultHandler($logger),
             self::createStub(TitleModalArt::class),

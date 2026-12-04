@@ -46,6 +46,7 @@ use Tests\Support\Subtitles\BuildsSubtitleSyncStep;
 use Tests\Support\Subtitles\BuildsSubtitleTree;
 use Tests\Support\Subtitles\FixedSubtitleComparisons;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 final class SubtitleManagerControllerTest extends TestCase
 {
@@ -87,9 +88,9 @@ final class SubtitleManagerControllerTest extends TestCase
         self::assertStringContainsString('data-subtitle-select-hint', $html);
         self::assertStringContainsString('fa-closed-captioning sm-origin sm-origin--embedded', $html);
         // A subtitle file's chip is a file icon as wide as a track's number, so the rows line up.
-        self::assertSame(1, preg_match('/<span class="sm-tn sm-tn--file" title="Subtitle file"><i class="[^"]*fa-file-lines[^"]*"[^>]*><\/i><\/span>/', $html), 'The file chip is a file icon.');
+        self::assertSame(1, preg_match('/<span class="sm-tn sm-tn--file" data-tooltip="Subtitle file"><i class="[^"]*fa-file-lines[^"]*"[^>]*><\/i><\/span>/', $html), 'The file chip is a file icon.');
         self::assertStringNotContainsString('title="File">F</span>', $html);
-        self::assertStringContainsString('<span class="sm-lg" data-col="language" title="English">English</span>', $html);
+        self::assertStringContainsString('<span class="sm-lg" data-col="language" title="English" data-title-value>English</span>', $html);
         self::assertStringNotContainsString('sm-lc sm-lc--plain', $html);
         self::assertStringContainsString('data-subtitle-action="clean"', $html);
         self::assertStringContainsString('data-refuse="convert:0 cover:1 embed:2"', $html, 'The embedded SRT track cannot be converted, covered or embedded again.');
@@ -712,7 +713,7 @@ final class SubtitleManagerControllerTest extends TestCase
                 $mediaServers,
             ),
             $config,
-            $renderer ?? new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            $renderer ?? new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             new ResultHandler($this->logger),
             $this->logger,
             $mixed ?? new MixedEditSelectionResolver(self::createStub(MediaFileScopeRepository::class), self::createStub(TitlePathResolver::class)),

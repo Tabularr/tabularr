@@ -235,7 +235,7 @@ describe('the Edit Subtitles filters', () => {
             block(1).querySelector('.sm-chev').click();
             toggle('external').click();
             post.mockClear();
-            expect(chip('1-c').title).toBe('Hidden by the filters. Click to show it.');
+            expect(chip('1-c').dataset.tooltip).toBe('Hidden by the filters. Click to show it.');
 
             chip('1-c').click();
 

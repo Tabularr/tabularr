@@ -18,7 +18,6 @@ use App\Web\Controllers\ImportController;
 use App\Web\Controllers\LibraryController;
 use App\Web\Controllers\LibraryMaintenanceController;
 use App\Web\Controllers\LibraryStatsController;
-use App\Web\Controllers\MediaCoverController;
 use App\Web\Controllers\MediaDetailController;
 use App\Web\Controllers\MediaTableController;
 use App\Web\Controllers\MediaTablePresetController;
@@ -70,7 +69,6 @@ final class RouteTable
         WatchHistoryController $watchHistoryController,
         TasksController              $tasksController,
         TaskPartialsController      $taskPartialsController,
-        MediaCoverController         $mediaCoverController,
         \App\Web\Controllers\MediaArtworkController $mediaArtworkController,
         \App\Web\Controllers\PersonPhotoController $personPhotoController,
         \App\Web\Controllers\IconProxyController $iconProxyController,
@@ -179,7 +177,7 @@ final class RouteTable
         MediaRoutes::register($router, $controller, $mediaDetailController, $mediaTreeController, $presetController, $libraryMaintenanceController, $selectionTrashController, $valueCatalogController, $styleRangeController, $folderEventsController, $onlinePresetController, $presetBrowserController, $presetFlowController, $newInstallLanding);
         TaskRoutes::register($router, $tasksController, $taskPartialsController, $serveController, $mediainfoController, $stagedFilesController, $stagedFilesPageController, $taskPinsController, $mediaTitleFolderChoicesController, $matcherCalibrationController);
         LibraryRoutes::register($router, $libraryController, $connectionsController, $libraryMaintenanceController, $workFolderController, $noticeController, $mediaLocationController, $connectionAutofillController, $connectionDataController, $libraryPathMetadataController);
-        SettingsRoutes::register($router, $libraryStatsController, $settingsController, $settingsSaveController, $settingsToolsController, $settingsDirectoryController, $settingsStatusController, $versionTagSettingsController, $settingsBackupController, $mediaCoverController, $pathMappingController, $scheduleController, $taskPresetPageController, $triggerController, $settingsSearchController, $settingsKeyboardController, $titleTagController, $titleTagPageController, $titleTagSyncController, $titleTagEditorController, $metadataSettingsController, $titleTagStarterController, $titleTagSetController);
+        SettingsRoutes::register($router, $libraryStatsController, $settingsController, $settingsSaveController, $settingsToolsController, $settingsDirectoryController, $settingsStatusController, $versionTagSettingsController, $settingsBackupController, $pathMappingController, $scheduleController, $taskPresetPageController, $triggerController, $settingsSearchController, $settingsKeyboardController, $titleTagController, $titleTagPageController, $titleTagSyncController, $titleTagEditorController, $metadataSettingsController, $titleTagStarterController, $titleTagSetController);
         ArtworkAndHealthRoutes::register($router, $mediaArtworkController, $personPhotoController, $iconProxyController, $migrationGate);
         HookRoutes::register($router, $triggerHookController);
         ScriptTaskRoutes::register($router, $scriptTaskController);

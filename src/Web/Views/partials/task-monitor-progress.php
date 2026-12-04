@@ -148,7 +148,7 @@ $dryRunLabel = match ($status) {
     <div class="tm-progress-log-row">
         <span id="task-monitor-progress-log"
               class="task-monitor-progress-log"<?= ($isActive && $logLine !== '') ? '' : ' style="display:none"' ?>
-              title="<?= ViewEscape::escape($logLine) ?>">
+              data-tooltip="<?= ViewEscape::escape($logLine) ?>">
             <i class="<?= Icon::BusySpinner->classes() ?> fa-spin task-monitor-progress-log-icon"></i> <?= ViewEscape::escape($logLine) ?>
         </span>
     </div>

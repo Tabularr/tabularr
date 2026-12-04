@@ -19,6 +19,7 @@ import {emptyLineClass} from "app/empty-state";
 import {escapeHtml} from "app/core";
 import {iconClasses, iconGlyph, iconHtml} from "app/icons";
 import {readStoredVolume, storeVolume} from "app/player-volume";
+import {setValueTitle} from "app/value-title";
 
 /** Peak resolution held in memory. The canvas resamples it down to the bar count. */
 const PEAK_BUCKETS = 2048;
@@ -714,7 +715,7 @@ function buildHeader(filename, music, pills) {
     const title = document.createElement("div");
     title.className = "aplayer-title";
     title.textContent = stringTag(music, "title") ?? filename;
-    title.title = filename;
+    setValueTitle(title, filename);
     idents.appendChild(title);
 
     const subtitleParts = [

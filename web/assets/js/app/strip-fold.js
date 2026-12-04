@@ -10,6 +10,7 @@
 
 import {openMenu} from "app/menu-controller";
 import {pinPopoverToAnchor, trackAnchor} from "app/popover-anchor";
+import {setValueTitle} from "app/value-title";
 
 /**
  * The open menu of folded items, with the +N item that opened it.
@@ -59,7 +60,7 @@ export function foldStrip(strip, items, more, kept = () => false) {
         item.hidden = true;
         folded += 1;
         more.textContent = `+${folded}`;
-        more.title = `${folded} more`;
+        more.dataset.tooltip = `${folded} more`;
         if (strip.scrollWidth <= strip.clientWidth) {
             break;
         }
@@ -86,7 +87,7 @@ export function foldLines(items, more, lines) {
         /** @type {HTMLElement} */ (shown.pop()).hidden = true;
         more.hidden = false;
         more.textContent = `+${items.length - shown.length}`;
-        more.title = items.slice(shown.length).map((item) => item.textContent || "").join(", ");
+        setValueTitle(more, items.slice(shown.length).map((item) => item.textContent || "").join(", "));
     }
 }
 

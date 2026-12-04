@@ -27,6 +27,7 @@ use App\Web\Presenters\TaskLogLink;
 use App\Web\Presenters\TaskMonitorRowStatus;
 use App\Web\Presenters\TrashCopyLabel;
 use App\Web\Presenters\TrashCopyRoleVocabulary;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\Files\MediaInfoVersionReader;
 use App\Web\Services\Files\WrittenFileReader;
@@ -300,7 +301,7 @@ $previewControl = static fn(string $action, array $data, string $title, string $
  * @param array<string, string> $data
  */
 $previewAttributes = static function (string $action, array $data, string $title): string {
-    $attributes = ' title="' . ViewEscape::escape($title) . '"'
+    $attributes = ' data-tooltip="' . ViewEscape::escape($title) . '"'
         . ' aria-label="' . ViewEscape::escape($title) . '"'
         . ' data-action="' . ViewEscape::escape($action) . '"';
     foreach ($data as $key => $value) {
@@ -579,7 +580,7 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
     <span class="tmr-time"><?= $resolvedAt !== '' && $rowDateFormatter !== null ? $rowDateFormatter->eventHtml($resolvedAt) : '' ?></span>
     <span class="tmr-status-icon" aria-hidden="true"><i class="<?= ViewEscape::escape($statusIcon) ?>"></i></span>
     <div class="tmr-main">
-        <div class="tmr-name<?= $wholeName ? ' tmr-name--whole' : '' ?>" title="<?= ViewEscape::escape($nameTitle) ?>">
+        <div class="tmr-name<?= $wholeName ? ' tmr-name--whole' : '' ?>"<?= ValueTitle::attribute($nameTitle) ?>>
             <span class="tmr-name-head"><?= $nameHeadHtml ?></span><?php if ($nameParts['tail'] !== []): ?><span class="tmr-name-tail"><?= $nameTailHtml ?></span><?php endif; ?>
         </div>
         <div class="tmr-paths">
@@ -622,7 +623,7 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                             <span class="tmr-detail-label"><?= ViewEscape::escape($detail->label) ?></span>
                             <span class="tmr-detail-items">
                                 <?php foreach ($detail->items as $item): ?>
-                                    <?= Badge::html($item['text'], BadgeTone::forReportTag($detail->tone), wrap: true, attributes: $item['title'] !== '' ? ['title' => $item['title']] : []) ?>
+                                    <?= Badge::html($item['text'], BadgeTone::forReportTag($detail->tone), wrap: true, attributes: $item['title'] !== '' ? ['data-tooltip' => $item['title']] : []) ?>
                                 <?php endforeach; ?>
                             </span>
                         </div>
@@ -647,12 +648,12 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
         <?php elseif ($runFiles === [] && count($writtenFiles) === 1 && !$restoreCandidate): ?>
             <?php $writtenTitle = 'View the written file: ' . $writtenFiles[0]['name']; ?>
             <button class="btn btn--ghost btn--icon btn--quiet tmr-preview-btn" type="button"
-                    title="<?= ViewEscape::escape($writtenTitle) ?>" aria-label="<?= ViewEscape::escape($writtenTitle) ?>"
+                    data-tooltip="<?= ViewEscape::escape($writtenTitle) ?>" aria-label="<?= ViewEscape::escape($writtenTitle) ?>"
                     hx-get="<?= ViewEscape::escape($writtenFiles[0]['url']) ?>" hx-target="#task-monitor-stack-anchor" hx-swap="innerHTML">
                 <i class="<?= Icon::previewControl(false)->classes() ?>" aria-hidden="true"></i>
             </button>
         <?php elseif ($runFiles === [] && $writtenFiles === [] && !$restoreCandidate): ?>
-            <button class="btn btn--ghost btn--icon btn--quiet tmr-preview-btn" type="button" aria-disabled="true" title="<?= ViewEscape::escape($noPreviewTitle) ?>" aria-label="<?= ViewEscape::escape($noPreviewTitle) ?>">
+            <button class="btn btn--ghost btn--icon btn--quiet tmr-preview-btn" type="button" aria-disabled="true" data-tooltip="<?= ViewEscape::escape($noPreviewTitle) ?>" aria-label="<?= ViewEscape::escape($noPreviewTitle) ?>">
                 <i class="<?= Icon::PreviewUnavailable->classes() ?>" aria-hidden="true"></i>
             </button>
         <?php else: ?>
@@ -673,7 +674,7 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                         <span>Files from this run</span>
                         <?php if ($restoreCandidate && $canRestore): ?>
                             <button class="btn btn--sm tmr-restore-btn" type="button"
-                                    title="<?= ViewEscape::escape($restoreTitle) ?>"
+                                    data-tooltip="<?= ViewEscape::escape($restoreTitle) ?>"
                                     hx-post="/ui/files/<?= $origFileId ?>/restore"
                                     hx-swap="none"
                                     hx-confirm="Restore the original <?= ViewEscape::escape($displayPath) ?>?"
@@ -692,7 +693,7 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                                   // is why" is the useful answer. aria-disabled rather than `disabled`,
                                   // because Chrome drops the tooltip of a disabled control.?>
                             <button class="btn btn--sm tmr-restore-btn" type="button" aria-disabled="true"
-                                    title="<?= ViewEscape::escape($restoreTitle) ?>">
+                                    data-tooltip="<?= ViewEscape::escape($restoreTitle) ?>">
                                 <i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i> Restore Original
                             </button>
                         <?php endif; ?>
@@ -711,7 +712,7 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                     <?php foreach ($writtenFiles as $written): ?>
                         <?php $writtenTitle = 'View the written file: ' . $written['name']; ?>
                         <button class="menu-item tmr-files-item--new" type="button" role="menuitem"
-                                title="<?= ViewEscape::escape($writtenTitle) ?>" aria-label="<?= ViewEscape::escape($writtenTitle) ?>"
+                                data-tooltip="<?= ViewEscape::escape($writtenTitle) ?>" aria-label="<?= ViewEscape::escape($writtenTitle) ?>"
                                 hx-get="<?= ViewEscape::escape($written['url']) ?>" hx-target="#task-monitor-stack-anchor" hx-swap="innerHTML">
                             <?= Icon::WrittenFile->html('tmr-files-icon') ?>
                             <span class="menu-item-label tmr-files-role">Written <span class="tmr-files-state"><?= ViewEscape::escape($written['name']) ?></span></span>
@@ -750,14 +751,14 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
         <?php endif; ?>
         <?php if ($compareUrl !== ''): ?>
             <button class="btn btn--ghost btn--icon btn--quiet" type="button"
-                    title="<?= ViewEscape::escape($compareTitle) ?>"
+                    data-tooltip="<?= ViewEscape::escape($compareTitle) ?>"
                     aria-label="<?= ViewEscape::escape($compareTitle) ?>"<?= $compareAttributes ?>>
                 <?= Icon::CompareVersions->html() ?>
             </button>
         <?php endif; ?>
         <?php if ($hasLog && $origFileId > 0): ?>
             <button class="btn btn--ghost btn--icon btn--quiet" type="button"
-                    title="View this file's task log"
+                    data-tooltip="View this file's task log"
                     aria-label="View log"
                     <?= TaskLogLink::attributes($jobId, $origFileId, $fileHistId, stacked: true) ?>>
                 <?= Icon::ViewLog->html(); ?>

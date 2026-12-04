@@ -220,7 +220,7 @@ final class MediaRowPresenterCellCoverageTest extends TestCase
     public function testTaskGroupValuesEscapeTheirTitleAndContent(): void
     {
         self::assertSame(
-            '<span class="task-result-value" title="A &amp; &quot;B&quot; &lt;C&gt;&#039;s">'
+            '<span class="task-result-value" data-tooltip="A &amp; &quot;B&quot; &lt;C&gt;&#039;s">'
             . '&lt;one&gt; <span class="mv-sep" aria-hidden="true">|</span> &amp;two</span>',
             $this->presenter()->renderCellFromMetadata('task_result.summary', ['__task_result' => [
                 'group_values' => ['summary' => '<one> | &two'], 'file_values' => ['summary' => 'wrong scope'],

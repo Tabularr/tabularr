@@ -9,6 +9,7 @@ import {countText, formatCount} from "app/count-formatter";
 import {iconHtml} from "app/icons";
 import {ratingStars, shownAverage} from "app/preset-browser-list";
 import {tagChipHtml} from "app/tag-chip";
+import {valueTitleHtml} from "app/value-title";
 
 /**
  * @typedef {"column"|"filter"|"style"|"tag_set"} PresetKind
@@ -84,7 +85,7 @@ export function marksHtml(marks, most) {
     return '<table class="preset-browser-marks"><tbody>' + marks.slice(0, most).map((mark) => {
         const columns = mark.columns.length > 2 ? `${mark.columns.slice(0, 2).join(", ")}, and ${formatCount(mark.columns.length - 2)} more` : mark.columns.join(", ");
         // The server draws a sample with the table's own presenter, which escapes each value.
-        return `<tr><td class="preset-browser-mark-sample">${mark.sample_html}</td><td class="preset-browser-mark-columns" title="${escapeHtml(columns)}">${escapeHtml(columns)}</td></tr>`;
+        return `<tr><td class="preset-browser-mark-sample">${mark.sample_html}</td><td class="preset-browser-mark-columns"${valueTitleHtml(columns)}>${escapeHtml(columns)}</td></tr>`;
     }).join("") + "</tbody></table>";
 }
 
@@ -198,7 +199,7 @@ export function compactCardHtml(preset, options) {
         : `<span>${escapeHtml(preset.category)}</span>`;
     return `<article class="preset-browser-item preset-browser-item--compact ${escapeHtml(stateClasses(preset, options))}" data-template-id="${escapeHtml(preset.id)}">`
         + `<div class="preset-browser-sample">${sampleHtml(options.kind, preset.card, "compact")}</div>`
-        + `<div class="preset-browser-item-body"><div class="preset-browser-item-head"><h3 title="${escapeHtml(preset.name)}">${escapeHtml(preset.name)}</h3>${size}</div>`
+        + `<div class="preset-browser-item-body"><div class="preset-browser-item-head"><h3${valueTitleHtml(preset.name)}>${escapeHtml(preset.name)}</h3>${size}</div>`
         + `<div class="preset-browser-item-meta">${meta}</div></div>`
         + checkHtml(preset, options) + openButtonHtml(preset, options) + "</article>";
 }

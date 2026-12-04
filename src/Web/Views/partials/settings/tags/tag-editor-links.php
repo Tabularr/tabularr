@@ -89,7 +89,7 @@ $directions = ['inbound' => 'Pull', 'bidirectional' => 'Both Ways'];
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
-            <button type="button" class="btn btn--icon btn--sm btn--ghost" title="Unlink" aria-label="Unlink from <?= ViewEscape::escape($link->connectionName) ?>"
+            <button type="button" class="btn btn--icon btn--sm btn--ghost" data-tooltip="Unlink" aria-label="Unlink from <?= ViewEscape::escape($link->connectionName) ?>"
                     data-action="ttag.editor-unlink" data-unlink-url="<?= ViewEscape::escape($post) ?>/unlink" data-mapping-id="<?= (int) $link->id ?>"
                     data-confirm="<?= ViewEscape::jsonAttribute(TagConfirm::editorUnlink($editor, $link)) ?>"><?= Icon::UnlinkAppTag->html() ?></button>
         </div>

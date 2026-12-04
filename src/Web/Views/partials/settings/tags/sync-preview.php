@@ -239,7 +239,7 @@ $pillClass = static fn(string $tone): string => match ($tone) {
                                             <div class="ttag-preview-actions">
                                                 <?php foreach ($row['actions'] as $action): ?>
                                                     <?php if ($action === 'rename'): ?>
-                                                        <button type="button" class="btn btn--icon btn--sm btn--ghost" data-action="ttag-sync.rename" title="Rename" aria-label="Rename the tag of <?= ViewEscape::escape($row['name']) ?>"><?= Icon::EditItem->html() ?></button>
+                                                        <button type="button" class="btn btn--icon btn--sm btn--ghost" data-action="ttag-sync.rename" data-tooltip="Rename" aria-label="Rename the tag of <?= ViewEscape::escape($row['name']) ?>"><?= Icon::EditItem->html() ?></button>
                                                     <?php elseif ($action === 'link' && $row['linkTagId'] !== null): ?>
                                                         <button type="button" class="btn btn--ghost btn--sm" <?= TagSyncDialogPresenter::postBackAttributes($previewUrl, $container, [$choiceName . '[key]' => $row['key'], $choiceName . '[link]' => (string) $row['linkTagId']]) ?>><?= Icon::LinkAppTag->html() ?> Link Instead</button>
                                                     <?php elseif ($action === 'import'): ?>

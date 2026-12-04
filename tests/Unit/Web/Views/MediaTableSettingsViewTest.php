@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Config\SettingsRegistry;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Media Table settings page: its sections, their order, and the rows each holds.
@@ -257,7 +257,7 @@ final class MediaTableSettingsViewTest extends TestCase
     {
         $_SESSION['_csrf_token'] = 'test-token';
 
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('developmentMode', $developmentMode);
 
         return $renderer->render('pages/settings/media-table.php', [

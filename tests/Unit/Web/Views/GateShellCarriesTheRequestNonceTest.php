@@ -9,10 +9,10 @@ use App\Core\Logging\LoggerInterface;
 use App\Web\Http\Request;
 use App\Web\Security\ResponseHeaderPolicy;
 use App\Web\Services\MigrationGate;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The pages the app serves when it cannot serve itself carry the nonce their own policy
@@ -67,7 +67,7 @@ final class GateShellCarriesTheRequestNonceTest extends TestCase
         $launcher->method('ensureRunning')->willReturn(\App\Core\Models\Result::success('A migration runner is already active.')->withCategory('test'));
         $gate = new MigrationGate(
             $state,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             self::createStub(LoggerInterface::class),
             \App\Core\Files\AppStorageVerdict::fromBootProbes([]),
             $launcher,

@@ -527,7 +527,7 @@ describe("the builder with the tab's unsaved columns", () => {
         expect(appState.columnBuilderDirty).toBe(true);
         const button = document.querySelector('[data-action="toggle-highlight"]');
         expect(button.classList.contains('btn--active')).toBe(true);
-        expect(button.title).toBe('Remove highlight');
+        expect(button.dataset.tooltip).toBe('Remove highlight');
     });
 
     it('applies a save of highlights alone to the live header', async () => {

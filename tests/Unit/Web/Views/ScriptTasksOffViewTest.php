@@ -7,9 +7,9 @@ namespace Tests\Unit\Web\Views;
 use App\Core\Platform\HostPlatform;
 use App\Web\Presenters\RestartEffect;
 use App\Web\Presenters\ScriptTaskInstall;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The Script Tasks page while script tasks are off: each install sees its own steps and no other's. */
 final class ScriptTasksOffViewTest extends TestCase
@@ -94,7 +94,7 @@ final class ScriptTasksOffViewTest extends TestCase
 
     private static function render(ScriptTaskInstall $install, string $configPath, bool $canRestart = true): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/script-tasks/off.php', [
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/script-tasks/off.php', [
             'install'        => $install,
             'configJsonPath' => $configPath,
             'dataRoot'       => str_replace(['/config.json', '\\config.json'], '', $configPath),

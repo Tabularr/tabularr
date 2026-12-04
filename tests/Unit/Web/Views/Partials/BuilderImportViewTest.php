@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views\Partials;
 
 use App\Core\Utils\ImportLimit;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * A preset builder's Import carries the size limit the server reads on its file picker, because
@@ -26,7 +26,7 @@ final class BuilderImportViewTest extends TestCase
     #[DataProvider('kinds')]
     public function testThePickerCarriesTheLimitTheServerReads(string $kind): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/media-table/builder-import-view.php', ['builderKind' => $kind]);
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/media-table/builder-import-view.php', ['builderKind' => $kind]);
 
         self::assertStringContainsString('<input type="file" id="' . $kind . '-builder-import-file" accept="application/json,.json" data-most-bytes="' . ImportLimit::MOST_BYTES . '" hidden>', $html);
     }

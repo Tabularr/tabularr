@@ -11,14 +11,14 @@ declare(strict_types=1);
  */
 ?>
 <div class="topbar-window-controls" data-window-controls role="group" aria-label="Window">
-    <button type="button" class="topbar-window-btn" data-window-action="minimize" title="Minimize" aria-label="Minimize">
+    <button type="button" class="topbar-window-btn" data-window-action="minimize" data-tooltip="Minimize" aria-label="Minimize">
         <span class="topbar-window-glyph topbar-window-glyph--minimize" aria-hidden="true"></span>
     </button>
-    <button type="button" class="topbar-window-btn" data-window-action="maximize" title="Maximize" aria-label="Maximize">
+    <button type="button" class="topbar-window-btn" data-window-action="maximize" data-tooltip="Maximize" aria-label="Maximize">
         <span class="topbar-window-glyph topbar-window-glyph--maximize" aria-hidden="true"></span>
         <span class="topbar-window-glyph topbar-window-glyph--restore" aria-hidden="true"></span>
     </button>
-    <button type="button" class="topbar-window-btn topbar-window-btn--close" data-window-action="close" title="Close" aria-label="Close">
+    <button type="button" class="topbar-window-btn topbar-window-btn--close" data-window-action="close" data-tooltip="Close" aria-label="Close">
         <span class="topbar-window-glyph topbar-window-glyph--close" aria-hidden="true"></span>
     </button>
 </div>

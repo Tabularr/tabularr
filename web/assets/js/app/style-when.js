@@ -41,7 +41,7 @@ export function filledWhen(style) {
 export function whenButtonHtml(style, isOpen) {
     const count = style.when.filter((rule) => isComplete(rule) && rule.enabled !== false).length;
     return `<button class="btn btn--sm style-when-trigger${count > 0 ? " btn--active" : ""}" type="button" data-rule-id="${escapeHtml(style.id)}"
-        data-action="toggle-when" aria-expanded="${isOpen}" title="Choose the files and tracks the style applies to">
+        data-action="toggle-when" aria-expanded="${isOpen}" data-tooltip="Choose the files and tracks the style applies to">
         ${iconHtml("filter-match")}<span>${escapeHtml((count > 0 ? ONLY_WHEN : ALWAYS).label)}</span>${count > 0 ? badgeHtml(formatCount(count), {tone: "accent", small: true}) : ""}</button>`;
 }
 

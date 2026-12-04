@@ -216,7 +216,7 @@ final class SettingsToolsController
             // the column ragged. The `title` is on the span, so hovering anywhere on the
             // line shows all of it.
             return sprintf(
-                '<span class="dir-status--ok dir-status--single-line" title="Found: %s">'
+                '<span class="dir-status--ok dir-status--single-line" data-tooltip="Found: %s">'
                 . '<i class="' . Icon::ActionSucceeded->classes() . '"></i>'
                 . ' Found: <code class="dir-status-path">%s</code></span>',
                 ViewEscape::escape($located),

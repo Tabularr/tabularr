@@ -16,6 +16,7 @@ use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\OptionReason;
 use App\Web\Presenters\StatusTone;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\SelectionTrashDialog;
 
@@ -182,12 +183,12 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                                     <summary class="ctx-dialog-affected-summary"><?= ViewEscape::escape(CountFormatter::withNoun(count($folders), 'folder', 'folders')) ?></summary>
                                     <div class="ctx-dialog-affected-list">
                                         <?php foreach ($folders as $folder): ?>
-                                            <div class="ctx-dialog-affected-item" title="<?= ViewEscape::escape($showPath($folder)) ?>"><?= ViewEscape::escape($showPath($folder)) ?></div>
+                                            <div class="ctx-dialog-affected-item"<?= ValueTitle::attribute($showPath($folder)) ?>><?= ViewEscape::escape($showPath($folder)) ?></div>
                                         <?php endforeach; ?>
                                     </div>
                                 </details>
                             <?php elseif (count($folders) === 1): ?>
-                                <p class="ctx-dialog-note" title="<?= ViewEscape::escape($showPath($folders[0])) ?>"><?= ViewEscape::escape($showPath($folders[0])) ?></p>
+                                <p class="ctx-dialog-note"<?= ValueTitle::attribute($showPath($folders[0])) ?>><?= ViewEscape::escape($showPath($folders[0])) ?></p>
                             <?php endif; ?>
                             <?php if ($hidden > 0): ?>
                                 <?php $sample = Cast::toStringList($hiddenPart['sample'] ?? []); ?>
@@ -274,7 +275,7 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                                         $reach .= ', ' . CountFormatter::format($rowSelected) . ' selected';
                                     }
                                     ?>
-                                    <div class="ctx-dialog-affected-group" title="<?= ViewEscape::escape($showPath(Cast::toString($row['path']))) ?>">
+                                    <div class="ctx-dialog-affected-group"<?= ValueTitle::attribute($showPath(Cast::toString($row['path']))) ?>>
                                         <?= Icon::Title->html() ?>
                                         <span class="ctx-dialog-affected-group-name"><?= ViewEscape::escape(Cast::toString($row['name'])) ?></span>
                                         <span class="ctx-dialog-affected-group-count"><?= ViewEscape::escape($reach) ?></span>

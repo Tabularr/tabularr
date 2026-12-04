@@ -224,33 +224,38 @@ class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSi
         if ($owed->isFailure()) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($owed);
         }
-        $renamed = $this->fileTransfer->rename($taskRunFile->getRealPath(), $new_file)
-            ->log($this->resultHandler, __METHOD__);
-        if ($renamed->isFailure()) {
-            $this->sidecarFiles->settle($owed->getValue());
+        try {
+            $renamed = $this->fileTransfer->rename($taskRunFile->getRealPath(), $new_file)
+                ->log($this->resultHandler, __METHOD__);
+            if ($renamed->isFailure()) {
+                $this->sidecarFiles->settle($owed->getValue());
 
-            return Result::fileSystemFailure('Could not rename the file')->withCause($renamed);
+                return Result::fileSystemFailure('Could not rename the file')->withCause($renamed);
+            }
+
+            $sidecars = $this->sidecarFiles->renameWith($taskRunFile->getRealPath(), $new_file, $override, ownEnding: $ownEnding)->log($this->resultHandler, __METHOD__);
+            $this->sidecarFiles->followed($owed->getValue());
+            $moved = $sidecars->isSuccess() ? $sidecars->getValue() : [];
+
+            $this->logger->verbose('The file is renamed.');
+            return Result::successWithObject(
+                (new ProcessOutcomeBuilder())
+                    ->markChanged()
+                    ->markNeedsUpdate()
+                    ->withOutputs([
+                        new OutputFile($new_file, OutputKind::Move),
+                        ...OutputFile::movedSidecars($moved),
+                    ])
+                    ->report(RenameReport::withSidecars(
+                        ShortenedNameReport::withShortened($this->strippedReport($replaced, $new_file, false), $requestedName, basename($new_file), $override),
+                        $moved,
+                    ))
+                    ->build(),
+            );
+        } finally {
+            // A step that threw leaves no row under this worker, which may go on to other jobs.
+            $this->sidecarFiles->release($owed->getValue());
         }
-
-        $sidecars = $this->sidecarFiles->renameWith($taskRunFile->getRealPath(), $new_file, $override, ownEnding: $ownEnding)->log($this->resultHandler, __METHOD__);
-        $this->sidecarFiles->followed($owed->getValue());
-        $moved = $sidecars->isSuccess() ? $sidecars->getValue() : [];
-
-        $this->logger->verbose('The file is renamed.');
-        return Result::successWithObject(
-            (new ProcessOutcomeBuilder())
-                ->markChanged()
-                ->markNeedsUpdate()
-                ->withOutputs([
-                    new OutputFile($new_file, OutputKind::Move),
-                    ...OutputFile::movedSidecars($moved),
-                ])
-                ->report(RenameReport::withSidecars(
-                    ShortenedNameReport::withShortened($this->strippedReport($replaced, $new_file, false), $requestedName, basename($new_file), $override),
-                    $moved,
-                ))
-                ->build(),
-        );
     }
 
     /**

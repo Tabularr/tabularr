@@ -936,7 +936,7 @@ describe('context menu shape', () => {
         showContextMenu(20, 20, [9, 11], '2 files selected');
         const item = document.querySelector('[data-action="edit-subtitles"]');
         expect(item.classList.contains('is-disabled')).toBe(true);
-        expect(item.getAttribute('title')).toBe('Select subtitle files from one folder');
+        expect(item.getAttribute('data-tooltip')).toBe('Select subtitle files from one folder');
         document.body.innerHTML = '';
     });
 
@@ -950,7 +950,7 @@ describe('context menu shape', () => {
 
         const item = document.querySelector('[data-action="edit-subtitles"]');
         expect(item.classList.contains('is-disabled')).toBe(true);
-        expect(item.getAttribute('title')).toBe('Select a video or subtitle file');
+        expect(item.getAttribute('data-tooltip')).toBe('Select a video or subtitle file');
         document.body.innerHTML = '';
     });
 
@@ -1038,7 +1038,7 @@ describe('context menu shape', () => {
             contextMenuHandler(event);
             const deletedRename = document.querySelector('[data-action="bulk-rename-selected"]');
             expect(deletedRename?.classList.contains('is-disabled')).toBe(true);
-            expect(deletedRename?.getAttribute('title')).toContain('selected files have been deleted');
+            expect(deletedRename?.getAttribute('data-tooltip')).toContain('selected files have been deleted');
         } finally {
             window.htmx = previousHtmx;
             appState.selectedRowIds.clear();

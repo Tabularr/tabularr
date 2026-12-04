@@ -33,6 +33,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The claim page: only the right code ends the claim state, and wrong codes are throttled.
@@ -94,7 +95,7 @@ final class ClaimControllerTest extends TestCase
         });
         $resultHandler = self::createStub(ResultHandler::class);
         // The claim form renders for real, so a test reads what the visitor reads.
-        $views = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $views = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $viewRenderer = self::createStub(ViewRenderer::class);
         $viewRenderer->method('render')->willReturnCallback(
             static function (string $template, array $vars = []) use ($views): string {

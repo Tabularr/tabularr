@@ -7,6 +7,7 @@ use App\MediaServer\EpisodeOrders\KeptOrderSummary;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\Web\Config\Icon;
 use App\Web\Controllers\SetEpisodeOrderController;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -51,16 +52,16 @@ $count = static fn(string $filter): int => match ($filter) {
     </div>
     <div class="list-toolbar__end">
         <span class="data-table__muted so-progress" data-set-order-progress role="status"></span>
-        <button type="button" class="btn btn--sm" data-action="set-episode-order.read-again" title="Reads every series on this page from Plex again, whether or not it changed."><?= Icon::Rescan->html() ?> Read Again from Plex</button>
+        <button type="button" class="btn btn--sm" data-action="set-episode-order.read-again" data-tooltip="Reads every series on this page from Plex again, whether or not it changed."><?= Icon::Rescan->html() ?> Read Again from Plex</button>
         <?php if ($mode === SetEpisodeOrderController::SET): ?>
-            <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-set-order-new-orders title="Fetches the orders of the checked series on this page from TMDB again and asks Plex to refresh them."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
+            <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-set-order-new-orders data-tooltip="Fetches the orders of the checked series on this page from TMDB again and asks Plex to refresh them."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
         <?php endif; ?>
     </div>
 </div>
 <div class="so-table" data-set-order-table>
 <table class="data-table data-table--sm so-list so-series">
     <colgroup><col class="so-series__check"><col class="so-series__name"><col class="so-series__now"><col class="so-series__new"><col class="so-series__libraries"><col class="so-series__episodes"><col class="so-series__watch"><col class="so-series__again"></colgroup>
-    <thead><tr><th class="data-table__fit so-check"><input type="checkbox" id="set-episode-order-select-all" aria-label="Check every series the filter shows" title="Checks or unchecks every series the filter shows, on every page." data-set-order-check-all data-action-change="set-episode-order.check-all"></th><th>Series</th><th>Order Now</th><th><?= $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New Order' ?></th><th>Libraries</th><th>Episodes</th><th>Watch History</th><th class="data-table__fit so-again">Read Again</th></tr></thead>
+    <thead><tr><th class="data-table__fit so-check"><input type="checkbox" id="set-episode-order-select-all" aria-label="Check every series the filter shows" data-tooltip="Checks or unchecks every series the filter shows, on every page." data-set-order-check-all data-action-change="set-episode-order.check-all"></th><th>Series</th><th>Order Now</th><th><?= $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New Order' ?></th><th>Libraries</th><th>Episodes</th><th>Watch History</th><th class="data-table__fit so-again">Read Again</th></tr></thead>
     <?php foreach ($targets as $index => $target): ?>
         <?php
         $summary = $kept[$target->titleId] ?? null;
@@ -71,13 +72,13 @@ $count = static fn(string $filter): int => match ($filter) {
                 <tr<?= $summary->blocked ? ' class="is-disabled"' : '' ?> data-set-order-read data-set-order-summary data-set-order-order="<?= ViewEscape::escape($summary->order) ?>"
                     data-set-order-not-right="<?= (int) $summary->notRight ?>" data-set-order-mixes="<?= (int) $summary->mixes ?>"<?= $summary->preserve ? ' data-set-order-preserve' : '' ?><?= $summary->blocked ? ' data-set-order-blocked' : '' ?>>
                     <td class="data-table__fit so-check"><input type="checkbox"<?= $summary->blocked ? ' disabled' : ($isChecked ? ' checked' : '') ?> aria-label="<?= ViewEscape::escape($target->name) ?>" data-set-order-check data-action-change="set-episode-order.checked"></td>
-                    <td class="so-name"><span class="so-name__text" title="<?= ViewEscape::escape($target->name) ?>"><?= ViewEscape::escape($target->name) ?></span></td>
+                    <td class="so-name"><span class="so-name__text"<?= ValueTitle::attribute($target->name) ?>><?= ViewEscape::escape($target->name) ?></span></td>
                     <td colspan="6"><span class="data-table__muted" data-set-order-waiting="Reading…">Kept from an earlier read.</span></td>
                 </tr>
             <?php else: ?>
                 <tr>
                     <td class="data-table__fit so-check"><input type="checkbox"<?= $isChecked ? ' checked' : '' ?> aria-label="<?= ViewEscape::escape($target->name) ?>" data-set-order-check data-action-change="set-episode-order.checked"></td>
-                    <td class="so-name"><span class="so-name__text" title="<?= ViewEscape::escape($target->name) ?>"><?= ViewEscape::escape($target->name) ?></span></td>
+                    <td class="so-name"><span class="so-name__text"<?= ValueTitle::attribute($target->name) ?>><?= ViewEscape::escape($target->name) ?></span></td>
                     <td colspan="6"><span class="data-table__muted" data-set-order-waiting="Reading…">Not read from Plex yet.</span></td>
                 </tr>
             <?php endif; ?>

@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views\Partials;
 
 use App\Backup\SystemBackup;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Backup History offers Restore only on a backup that finished, and names each status.
@@ -31,7 +31,7 @@ final class BackupListStatusTest extends TestCase
     #[DataProvider('rows')]
     public function testARowShowsItsStatusAndRestoreOnlyWhenItFinished(string $status, string $label, string $class, bool $restore): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views');
         $html = $renderer->render('partials/backup-list-table.php', ['items' => [
             new SystemBackup(3, 'backup_v0.1.0_20261126_193823', '/backups/backup_v0.1.0_20261126_193823.db', 4096, $status, [], null, null, [], '2026-11-26 19:38:23'),
         ]]);

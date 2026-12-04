@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Web\Routing;
 
 use App\Web\Controllers\LibraryStatsController;
-use App\Web\Controllers\MediaCoverController;
 use App\Web\Controllers\SettingsBackupController;
 use App\Web\Controllers\SettingsController;
 use App\Web\Controllers\SettingsDirectoryController;
@@ -32,7 +31,6 @@ final class SettingsRoutes
         SettingsStatusController $settingsStatusController,
         VersionTagSettingsController $versionTagSettingsController,
         SettingsBackupController $settingsBackupController,
-        MediaCoverController $mediaCoverController,
         \App\Web\Controllers\ConnectionPathMappingController $pathMappingController,
         \App\Web\Controllers\ScheduleController $scheduleController,
         \App\Web\Controllers\TaskPresetPageController $taskPresetPageController,
@@ -203,8 +201,5 @@ final class SettingsRoutes
         $router->post('/ui/system/backups/restore', fn(Request $request): Response => $settingsBackupController->backupRestore($request));
         $router->post('/ui/system/backups/{id}/download', fn(Request $request): Response => $settingsBackupController->backupDownloadTicket($request));
         $router->get('/ui/system/backups/{id}/download', fn(Request $request): Response => $settingsBackupController->backupDownload($request));
-
-        $router->get('/MediaCover/{id}/{file}', fn(Request $request): Response => $mediaCoverController->proxy($request));
-        $router->get('/mediacover/{id}/{file}', fn(Request $request): Response => $mediaCoverController->proxy($request));
     }
 }

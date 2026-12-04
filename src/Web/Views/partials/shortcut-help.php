@@ -29,7 +29,7 @@ use App\Web\Presenters\ViewEscape;
                         continue;
                     } ?>
                     <?php $desktop = $command->surface() === KeyboardShortcutSurface::Desktop; ?>
-                    <div class="shortcut-help-row<?= $desktop ? ' shortcut-help-row--desktop' : '' ?>" title="<?= ViewEscape::escape($command->description()) ?>">
+                    <div class="shortcut-help-row<?= $desktop ? ' shortcut-help-row--desktop' : '' ?>" data-tooltip="<?= ViewEscape::escape($command->description()) ?>">
                         <dt class="shortcut-help-name">
                             <?= ViewEscape::escape($command->label()) ?>
                             <?php if ($desktop): ?>
@@ -40,7 +40,7 @@ use App\Web\Presenters\ViewEscape;
                     </div>
                 <?php endforeach; ?>
                 <?php foreach ($group->fixedKeys() as $fixed): ?>
-                    <div class="shortcut-help-row" title="<?= ViewEscape::escape($fixed['description']) ?>">
+                    <div class="shortcut-help-row" data-tooltip="<?= ViewEscape::escape($fixed['description']) ?>">
                         <dt class="shortcut-help-name"><?= ViewEscape::escape($fixed['label']) ?></dt>
                         <dd class="shortcut-help-keys"><?= KeyCaps::html($fixed['chords']) ?></dd>
                     </div>

@@ -19,6 +19,7 @@ use App\Library\Rename\SidecarFiles;
 use App\MediaManager\MediaManagerFileRenamers;
 use App\MediaManager\MediaManagerTitles;
 use App\MediaManager\Models\MediaManagerRenameAdjustments;
+use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
@@ -94,6 +95,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
         RemoteRenameWait                $remoteRenameWait,
         RenamedNameFitter               $renamedNameFitter,
         private readonly TaskRunOptions $taskRunOptions,
+        StoppedMoveLibraryRows          $libraryRows,
     ) {
         parent::__construct(
             $config,
@@ -106,6 +108,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
             $fileTransfer,
             $remoteRenameWait,
             $renamedNameFitter,
+            $libraryRows,
         );
     }
 

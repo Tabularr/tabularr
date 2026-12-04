@@ -57,6 +57,8 @@ final class RenameFilesInMediaManagerTest extends TestCase
 
     private ?\Tests\Support\Library\OwedSidecarMovesFactory $owed = null;
 
+    private ?\App\Tasks\Batch\Processors\StoppedMoveLibraryRows $libraryRows = null;
+
     private string $titlePath = '';
     private ServarrContext $context;
     private ServarrProcessor&Stub $servarrProcessor;
@@ -223,6 +225,50 @@ final class RenameFilesInMediaManagerTest extends TestCase
         self::assertFileDoesNotExist($this->titlePath . '/Season 01/E01 [EN+JA].es.srt');
     }
 
+    /**
+     * Sonarr renames every file named after the video itself, so the library rows of those sidecars
+     * follow them once Sonarr answers, as the recovery of a stopped run has them follow, and the
+     * next library scan counts none of them as missing. The `.trickplay` folder, which Sonarr leaves,
+     * the task renames itself, and its files are outputs of the rename.
+     */
+    public function testTheLibraryRowsOfTheSidecarsSonarrRenamedFollowThem(): void
+    {
+        $file = $this->episode('E01 [EN+JA].mkv');
+        $old = substr($file->getRealPath(), 0, -4);
+        $new = $this->titlePath . '/Season 01/E01 [JA]';
+        foreach (['.en.srt', '.edl', '-thumb.jpg'] as $ending) {
+            file_put_contents($old . $ending, $ending);
+        }
+        mkdir($old . '.trickplay');
+        file_put_contents($old . '.trickplay/0.jpg', 'tile');
+        $this->plan([$file->getRealPath() => MediaManagerFileRename::rename(1329, $file->getRealPath(), $new . '.mkv')]);
+        $this->commands->method('renameFilesAndWait')->willReturnCallback(static function () use ($old, $new): Result {
+            foreach (['.mkv', '.en.srt', '.edl', '-thumb.jpg'] as $ending) {
+                rename($old . $ending, $new . $ending);
+            }
+
+            return Result::successWithObject(ServarrCommandStatus::Completed);
+        });
+        $followed = [];
+        $this->libraryRows = self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class);
+        $this->libraryRows->method('follow')->willReturnCallback(static function (string $from, string $to) use (&$followed): ?\App\Tasks\Batch\Results\MediaMutationFact {
+            $followed[basename($from)] = basename($to);
+
+            return null;
+        });
+
+        $outcome = self::outcome($this->runBatch([$file]), $file);
+
+        ksort($followed);
+        self::assertSame([
+            'E01 [EN+JA]-thumb.jpg' => 'E01 [JA]-thumb.jpg',
+            'E01 [EN+JA].edl' => 'E01 [JA].edl',
+            'E01 [EN+JA].en.srt' => 'E01 [JA].en.srt',
+        ], $followed);
+        self::assertFileExists($new . '.trickplay/0.jpg');
+        self::assertSame([$new . '.mkv', $new . '.trickplay/0.jpg'], array_map(static fn($output): string => $output->path, $outcome->outputs));
+    }
+
     public function testARenameSonarrReportsCompleteButDidNotMakeIsAFailure(): void
     {
         $file = $this->episode('E01 [EN+JA].mkv');
@@ -272,7 +318,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
         $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
         $results->method('groupListItemsStartingWith')->willReturn(Result::successWithArray([]));
         $logger = new SpyLogger();
-        $moved = (new \App\Tasks\Batch\Processors\StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger))->finish();
+        $moved = (new \App\Tasks\Batch\Processors\StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class)))->finish();
 
         self::assertSame(1, $moved);
         self::assertSame('subtitle', file_get_contents($new . '.en.srt'));
@@ -300,7 +346,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
         $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
         $results->method('groupListItemsStartingWith')->willReturn(Result::successWithArray([]));
         $logger = new SpyLogger();
-        $moved = (new \App\Tasks\Batch\Processors\StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger))->finish();
+        $moved = (new \App\Tasks\Batch\Processors\StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class)))->finish();
 
         self::assertSame(1, $moved);
         self::assertSame('subtitle', file_get_contents($new . '.en.srt'));
@@ -635,6 +681,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
             RemoteRenameWaitFactory::onDisk(),
             FileTransferFactory::renamedNameFitter(windowsPathLimit: $windowsPathLimit),
             $taskRunOptions,
+            $this->libraryRows ?? self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class),
         );
     }
 

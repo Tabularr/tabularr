@@ -58,10 +58,10 @@ $dashboardUrlEsc = ViewEscape::escape($dashboardUrl);
                 ['id' => 'td-active-now-switch', 'data-action-change' => 'task-dashboard.active-now', 'data-on-mount' => 'task-dashboard.active-now-mount', 'aria-label' => 'Active Now'],
                 'Active Now',
                 small: true,
-                label: ['title' => 'Shows a card for each task that is running, above the history'],
+                label: ['data-tooltip' => 'Shows a card for each task that is running, above the history'],
             ) ?>
             <button class="btn btn--primary" type="button" data-action="task-picker.open"
-                    title="Run a task">
+                    data-tooltip="Run a task">
                 <i class="<?= Icon::RunTask->classes() ?> button-icon" aria-hidden="true"></i>Run Task
             </button>
         </div>

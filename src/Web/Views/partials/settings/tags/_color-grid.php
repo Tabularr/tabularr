@@ -29,7 +29,7 @@ foreach (TitleTag::COLOR_TOKENS as $token) {
             <div class="ttag-swatch-grid" role="group" aria-label="<?= ViewEscape::escape($groupLabel) ?>">
                 <?php foreach ($swatches as $swatchName => $swatch): ?>
                     <button type="button" class="ttag-swatch<?= $swatch === $selectedColor ? ' is-selected' : '' ?>"
-                            style="--ttag-swatch-color:<?= ViewEscape::escape(TitleTag::cssColor($swatch) ?? '') ?>" title="<?= ViewEscape::escape($swatchName) ?>" aria-label="<?= ViewEscape::escape($swatchName) ?>"
+                            style="--ttag-swatch-color:<?= ViewEscape::escape(TitleTag::cssColor($swatch) ?? '') ?>" data-tooltip="<?= ViewEscape::escape($swatchName) ?>" aria-label="<?= ViewEscape::escape($swatchName) ?>"
                             aria-pressed="<?= $swatch === $selectedColor ? 'true' : 'false' ?>"
                             data-action="ttag-editor.color" data-color="<?= ViewEscape::escape($swatch) ?>"></button>
                 <?php endforeach; ?>

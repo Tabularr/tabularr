@@ -197,8 +197,9 @@ final class CaListPin
 }
 
 /**
- * The files a release carries for people who build the packages: the Windows and macOS runtimes as
- * FrankenPHP published them, their sources archive, and the license texts.
+ * The files a release carries for people who build the packages: the Windows runtime as FrankenPHP
+ * published it, the macOS runtime this project built, the sources archive of each, and the license
+ * texts.
  *
  * FrankenPHP can replace a file under its tag, and the builds then take it from the release. The
  * download page names none of these.
@@ -218,7 +219,7 @@ final class BuilderFiles
     private const array SYSTEMS = [
         'runtime-windows'  => 'Windows runtime, to build the packages',
         'runtime-macos'    => 'macOS runtime, to build the packages',
-        'runtime-sources'  => 'Sources of the Windows and macOS runtimes',
+        'runtime-sources'  => 'Sources of the Windows runtime',
         'sources-macos'    => 'Sources of the macOS runtime',
     ];
 
@@ -230,10 +231,10 @@ final class BuilderFiles
         'sources-macos'   => 'deploy/macos/build-frankenphp.sh writes it beside the runtime it builds.',
     ];
 
-    /** A kind's row in Downloads. Without a macOS runtime from FrankenPHP the archive is the Windows one's. */
-    public static function system(string $kind, string $name): string
+    /** A kind's row in Downloads. */
+    public static function system(string $kind): string
     {
-        return $kind === 'runtime-sources' && !str_contains($name, '-mac-') ? 'Sources of the Windows runtime' : self::SYSTEMS[$kind];
+        return self::SYSTEMS[$kind];
     }
 
     /**
@@ -251,11 +252,10 @@ final class BuilderFiles
         $pins = is_array($pins) ? $pins : [];
         $macos = is_array($pins['macos'] ?? null) ? $pins['macos'] : [];
         $built = isset($macos['build']);
-        $archives = is_array($archive) && is_array($archive['archives'] ?? null) ? $archive['archives'] : [];
         $entries = [
             'runtime-windows' => [$pins['windows'] ?? null, 'published_as', 'sha256'],
             'runtime-macos'   => [$macos, 'published_as', 'sha256'],
-            'runtime-sources' => [$archives[$built ? 'macos-built' : 'macos-upstream'] ?? null, 'name', 'sha256'],
+            'runtime-sources' => [is_array($archive) ? $archive['archive'] ?? null : null, 'name', 'sha256'],
             ...($built ? ['sources-macos' => [$macos, 'sources', 'sources_sha256']] : []),
         ];
         $files = [];
@@ -1966,7 +1966,7 @@ final readonly class ReleasePost
             $downloads .= self::download(self::SYSTEMS[$file->value], $name, $facts);
         }
         foreach ($facts->builders as $kind => ['name' => $name]) {
-            $downloads .= self::download(BuilderFiles::system($kind, $name), $name, $facts);
+            $downloads .= self::download(BuilderFiles::system($kind), $name, $facts);
         }
         $downloads .= self::download('Licenses of what these files hold', BuilderFiles::NOTICES, $facts);
         $before = self::lines($sections['Before You Update'] ?? '');

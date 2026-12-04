@@ -927,7 +927,7 @@ function pathNavUpdateClearAllButton(path, activeFilterChips) {
         label.textContent = count > 1 ? `Clear Filters (${formatCount(count)})` : "Clear Filters";
     }
     clearAllButton.setAttribute(
-        "title",
+        "data-tooltip",
         count > 1 ? `Clear all ${formatCount(count)} filters` : "Clear the active filter",
     );
 }
@@ -988,14 +988,14 @@ function pathNavRenderCrumbs(path) {
             html += `<div class="path-nav-chip${isTitle ? " path-nav-chip--title" : ""}" data-chip-path="${esc(chip.path)}"${isTitle ? " data-title-crumb" : ""}>`;
             // A real <button> rather than a <span data-action>, because the breadcrumb is the
             // way up the tree and a span cannot be reached by Tab.
-            html += `<button type="button" class="path-nav-chip-label" data-action="path-nav-go" data-path="${esc(chip.path)}" title="${esc(tooltip)}">${labelHtml}</button>`;
+            html += `<button type="button" class="path-nav-chip-label" data-action="path-nav-go" data-path="${esc(chip.path)}" data-tooltip="${esc(tooltip)}">${labelHtml}</button>`;
             // The chevron is always rendered and starts hidden, and the subfolder check
             // reveals it.
-            html += `<button type="button" class="path-nav-chip-sep" hidden data-action="path-nav-open-subfolders" data-path="${esc(chip.path)}" title="Browse subfolders" aria-label="Browse subfolders of ${esc(chipLabel)}">${iconHtml("submenu-arrow")}</button>`;
+            html += `<button type="button" class="path-nav-chip-sep" hidden data-action="path-nav-open-subfolders" data-path="${esc(chip.path)}" data-tooltip="Browse subfolders" aria-label="Browse subfolders of ${esc(chipLabel)}">${iconHtml("submenu-arrow")}</button>`;
             html += "</div>";
         });
         html += '<button type="button" class="path-nav-clear-path" data-action="path-nav-clear-path"'
-            + ' title="Clear path filter" aria-label="Clear path filter">'
+            + ' data-tooltip="Clear path filter" aria-label="Clear path filter">'
             + iconHtml("remove-item") + "</button>";
         html += "</div>";
     }

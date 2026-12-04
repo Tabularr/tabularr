@@ -6,12 +6,14 @@ namespace Tests\Unit\Core\Diagnostics;
 
 use App\Core\Diagnostics\AppProcessCommandLine;
 use App\Core\Diagnostics\CommandOutputReader;
+use App\Core\Diagnostics\WindowsProcessSource;
 use App\Core\Diagnostics\WindowsProcessTable;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandLine;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Process\NoNativeWindowsProcesses;
 
 /**
  * Selecting this app's processes out of a Win32 process table.
@@ -87,7 +89,7 @@ final class WindowsProcessTableTest extends TestCase
 
     private function table(): WindowsProcessTable
     {
-        return new WindowsProcessTable(new CommandOutputReader(), HostPlatform::Windows);
+        return new WindowsProcessTable(new CommandOutputReader(), HostPlatform::Windows, new NoNativeWindowsProcesses());
     }
 
     public function testSelectsTheAppsOwnPhpProcesses(): void
@@ -241,7 +243,7 @@ final class WindowsProcessTableTest extends TestCase
             }
         };
 
-        self::assertSame([], (new WindowsProcessTable($reader, HostPlatform::Windows))->appProcesses(self::BIN_DIR, 1));
+        self::assertSame([], (new WindowsProcessTable($reader, HostPlatform::Windows, new NoNativeWindowsProcesses()))->appProcesses(self::BIN_DIR, 1));
     }
 
     /** The reading goes through PowerShell's CIM provider, as argv rather than a shell string. */
@@ -259,7 +261,7 @@ final class WindowsProcessTableTest extends TestCase
             }
         };
 
-        (new WindowsProcessTable($reader, HostPlatform::Windows))->appProcesses(self::BIN_DIR, 1);
+        (new WindowsProcessTable($reader, HostPlatform::Windows, new NoNativeWindowsProcesses()))->appProcesses(self::BIN_DIR, 1);
 
         self::assertSame('powershell.exe', $reader->argv[0] ?? '');
         self::assertContains('-NoProfile', $reader->argv);
@@ -321,8 +323,66 @@ final class WindowsProcessTableTest extends TestCase
 
     public function testMalformedProcessOutputYieldsNoProcesses(): void
     {
-        $table = new WindowsProcessTable(self::createStub(CommandOutputReader::class), HostPlatform::Windows);
+        $table = new WindowsProcessTable(self::createStub(CommandOutputReader::class), HostPlatform::Windows, new NoNativeWindowsProcesses());
         self::assertSame([], $table->parse('{broken', '/app/bin', 1));
     }
 
+    /**
+     * A native answer starts no program, which is what keeps the top bar's memory figure from
+     * holding a web worker for the second PowerShell took. It counts the reads rather than timing
+     * them, so the machine's load cannot change the verdict.
+     */
+    public function testANativeAnswerStartsNoProgram(): void
+    {
+        $reader = $this->countingReader();
+        $native = new class ($this->capturedTable()) implements WindowsProcessSource {
+            /** @param list<array{ProcessId: int, Name: string, WorkingSetSize: int, CommandLine: string|null}> $rows */
+            public function __construct(private readonly array $rows) {}
+
+            public function phpProcesses(int $selfPid, string $binaryName): array
+            {
+                return $this->rows;
+            }
+        };
+
+        $found = (new WindowsProcessTable($reader, HostPlatform::Windows, $native))->appProcesses(self::BIN_DIR, 6100);
+
+        self::assertSame(0, $reader->reads);
+        self::assertSame([6100, 1224, 1300], array_keys($found));
+        self::assertSame(512000000, $found[1300]['bytes']);
+    }
+
+    /**
+     * The table the app builds on Windows reads kernel32, so it lists this process with its
+     * working set and its command line and starts no program.
+     */
+    #[RequiresOperatingSystemFamily('Windows')]
+    public function testTheDefaultTableOnWindowsReadsKernel32(): void
+    {
+        $selfPid = getmypid();
+        self::assertIsInt($selfPid);
+        $reader = $this->countingReader();
+
+        $found = (new WindowsProcessTable($reader))->appProcesses(self::BIN_DIR, $selfPid);
+
+        self::assertSame(0, $reader->reads);
+        self::assertArrayHasKey($selfPid, $found);
+        self::assertGreaterThan(0, $found[$selfPid]['bytes']);
+        self::assertNotSame('', $found[$selfPid]['cmdline']);
+    }
+
+    /** @return CommandOutputReader&object{reads: int} */
+    private function countingReader(): CommandOutputReader
+    {
+        return new class extends CommandOutputReader {
+            public int $reads = 0;
+
+            public function read(CommandLine $command, array $emptyExitCodes = [], ?float $limitSeconds = null): Result
+            {
+                $this->reads++;
+
+                return Result::successWithString('[]');
+            }
+        };
+    }
 }

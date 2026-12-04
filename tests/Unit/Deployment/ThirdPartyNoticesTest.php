@@ -249,14 +249,13 @@ final class ThirdPartyNoticesTest extends TestCase
 
     /**
      * Every library linked into the static FrankenPHP names the version it ships at and carries
-     * its own copyright lines, as a license file of its own or as lines from its source.
+     * its own copyright lines, as a license file of its own or as lines from its source. The macOS
+     * runtime is built from the same recipe and links the same libraries, so its section lists none.
      */
     public function testEveryStaticLibraryNamesItsVersionAndItsCopyright(): void
     {
-        $libraries = [
-            ...self::components('C libraries inside the Linux runtime'),
-            ...self::components('C libraries inside FrankenPHP for macOS'),
-        ];
+        $libraries = self::components('C libraries inside the Linux runtime');
+        self::assertArrayNotHasKey('components', self::sections()['C libraries inside the macOS runtime'] ?? [], 'The macOS runtime\'s section lists libraries of its own, which this test does not read.');
         foreach ($libraries as $library) {
             self::assertIsString($library['name']);
             $name = $library['name'];
