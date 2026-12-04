@@ -50,6 +50,68 @@ final class GateQueue
     }
 
     /**
+     * Gives the place in the line that a branch already waits in the details of the branch's new submission.
+     *
+     * A place matches when it names the same branch and trunk in the same lane. One whose turn has
+     * come keeps what it read, so it is not changed: it is marked as taken, or, from a gate that marks
+     * nothing, it is first while a landing is at work. Everything happens under `order.lock`, which
+     * `take()` holds too, so the place's process reads either the old details or the new ones whole.
+     *
+     * @param array<string,mixed> $details what `join()` would write, with `branch` and `into`
+     * @return string|null the id of the place, or null when no place of the branch waits
+     */
+    public static function renew(string $folder, array $details, string $lane = self::ORDINARY): ?string
+    {
+        $order = self::open($folder . '/order.lock');
+        flock($order, LOCK_EX);
+        try {
+            foreach (self::live($folder) as $index => $place) {
+                $id = (string) $place['id'];
+                // A place from a gate without `--into` lands on the trunk it knew.
+                if (($place['branch'] ?? null) !== $details['branch'] || ($place['into'] ?? GateRepository::TARGET) !== $details['into'] || !str_starts_with($id, $lane . '-')) {
+                    continue;
+                }
+                if (isset($place['taken']) || ($index === 0 && self::isHeld($folder . '/turn.lock'))) {
+                    return null;
+                }
+                $path = $folder . '/' . $id . '.json';
+                GateFile::write($path, ['renewed_at' => time()] + $details + GateFile::read($path));
+
+                return $id;
+            }
+
+            return null;
+        } finally {
+            flock($order, LOCK_UN);
+            fclose($order);
+        }
+    }
+
+    /**
+     * Reads the details of this place once its turn has come, and marks them as taken, so a new
+     * submission of the branch no longer changes them.
+     *
+     * @return array<array-key,mixed>
+     */
+    public function take(): array
+    {
+        $order = self::open($this->folder . '/order.lock');
+        flock($order, LOCK_EX);
+        try {
+            $path = $this->folder . '/' . $this->id . '.json';
+            $details = GateFile::read($path);
+            if ($details !== [] && !isset($details['taken'])) {
+                GateFile::write($path, ['taken' => time()] + $details);
+            }
+
+            return $details;
+        } finally {
+            flock($order, LOCK_UN);
+            fclose($order);
+        }
+    }
+
+    /**
      * Takes the turn for a place in the line that the process which started this one holds.
      *
      * That process keeps the place, so no later ticket comes between, and gives up the turn. The
@@ -160,6 +222,71 @@ final class GateQueue
         }
 
         return $live;
+    }
+
+    /**
+     * What a branch would clash with among the places in the line: a schema version that another
+     * place raises too, and the files a merge with another place would conflict in. Two branches
+     * that each take the next schema number conflict at the second one's turn, after its wait, so
+     * a check and a landing say it when the branch is submitted. It blocks nothing, because a
+     * branch ahead may still be rejected.
+     *
+     * @param list<array<string,mixed>> $places as {@see live()} answers them
+     * @return list<string> one line for each clash
+     */
+    public static function schemaClaims(string $repository, string $branch, string $tip, string $head, array $places): array
+    {
+        $base = self::schemaVersions($repository, $head);
+        $mine = self::schemaVersions($repository, $tip);
+        $raised = array_filter($mine, static fn(?int $version, string $kind): bool => $version !== null && $version > ($base[$kind] ?? 0), ARRAY_FILTER_USE_BOTH);
+        if ($raised === []) {
+            return [];
+        }
+        $lines = [];
+        foreach ($places as $place) {
+            $other = (string) ($place['branch'] ?? '');
+            $theirs = (string) ($place['tip'] ?? '');
+            if ($other === '' || $other === $branch || $theirs === '' || $theirs === $tip) {
+                continue;
+            }
+            $versions = self::schemaVersions($repository, $theirs);
+            $clashed = false;
+            foreach ($raised as $kind => $version) {
+                $taken = $versions[$kind] ?? null;
+                if ($taken !== null && $taken > ($base[$kind] ?? 0)) {
+                    $lines[] = 'gate: ' . $kind . (($base[$kind] ?? 0) + 1) . ' is also taken by ' . $other . ', which is in the line. If it lands first, renumber after it does.';
+                    $clashed = true;
+                }
+            }
+            if ($clashed) {
+                $merged = GateGit::run($repository, ['merge-tree', '--write-tree', '--name-only', '--no-messages', $tip, $theirs]);
+                $files = array_slice(array_values(array_filter(array_map(trim(...), explode("\n", $merged['out'])))), 1);
+                if ($merged['exit'] === 1 && $files !== []) {
+                    $lines[] = 'gate: it would conflict with ' . $other . ' in ' . implode(', ', $files) . '.';
+                }
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * The schema versions a commit declares, of the main database as V and of runtime.db as R, or
+     * null for a file the commit does not have.
+     *
+     * @return array{V: int|null, R: int|null}
+     */
+    private static function schemaVersions(string $repository, string $commit): array
+    {
+        $versions = ['V' => null, 'R' => null];
+        foreach (['V' => 'SchemaMigrator.php', 'R' => 'RuntimeSchemaMigrator.php'] as $kind => $file) {
+            $shown = GateGit::run($repository, ['show', $commit . ':src/Core/Database/Migration/' . $file]);
+            if ($shown['exit'] === 0 && preg_match('/\bSCHEMA_VERSION\s*=\s*(\d+)\s*;/', $shown['out'], $match) === 1) {
+                $versions[$kind] = (int) $match[1];
+            }
+        }
+
+        return $versions;
     }
 
     /**

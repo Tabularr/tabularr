@@ -67,7 +67,7 @@ describe("a category's heading in a list of columns", () => {
     it("has room above it, a line under it, and starts where its rows start", () => {
         const heading = declarations("menu.css", ".menu-heading--category");
         expect(heading["margin-top"]).toMatch(/^var\(--space-\d+\)$/);
-        expect(heading["border-bottom"]).toBe("1px solid var(--border)");
+        expect(heading["border-bottom"]).toBe("1px solid var(--edge)");
         expect(inlineStart(heading)).toBe("var(--menu-category-inset, var(--space-6))");
         // A menu's rows start at its own inset, so a heading in a menu lines up with no setting.
         expect(inlineStart(declarations("menu.css", ".menu-item"))).toBe("var(--space-6)");

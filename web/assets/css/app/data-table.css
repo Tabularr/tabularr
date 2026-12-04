@@ -32,7 +32,7 @@
 .data-table thead th {
     height: 34px;
     border-top: 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--edge);
     background: var(--bg-surface);
     color: var(--text-muted);
     font-size: var(--text-micro);
@@ -632,7 +632,7 @@
         justify-content: center;
         width: 44px;
         padding-top: calc(var(--space-5) + var(--space-1));
-        border-inline-end: 1px solid var(--border);
+        border-inline-end: 1px solid var(--edge);
         background: var(--bg-surface);
     }
 
@@ -688,7 +688,7 @@
     .data-table--lines :is(th, td).data-table__select {
         width: 44px;
         padding-inline: 0;
-        border-inline-end: 1px solid var(--border);
+        border-inline-end: 1px solid var(--edge);
         background: var(--bg-surface);
         text-align: center;
     }

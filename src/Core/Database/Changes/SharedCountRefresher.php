@@ -9,7 +9,8 @@ namespace App\Core\Database\Changes;
  * made the write, before it finishes: a task run's worker as the task ends, and the web kernel
  * after a request whose own writes moved a change count. A value that is still current costs one
  * read of its row and of the change counts, so a run that changed nothing a count reads counts
- * nothing again.
+ * nothing again. The web kernel names the tables the request wrote, so a value only a scan's
+ * writes left stale is left to the scan's worker, see {@see OwnWrites}.
  *
  * A task run also counts again the counts of {@see RunEndCount} as it ends, through
  * {@see refreshAfterRun()}, which the web kernel never calls, because those counts take too long
@@ -30,14 +31,24 @@ final class SharedCountRefresher
         private readonly array $afterRun = [],
     ) {}
 
-    /** Counts again every stale value the sources keep, and stores each for every worker. */
-    public function refreshStale(): void
+    /**
+     * Counts again every stale value the sources keep, and stores each for every worker. With
+     * `$touched`, the tables a request wrote keyed as
+     * {@see ConnectionChangeProbe::changeCounts()} keys them, it counts again only the stale values
+     * that read one of them, and asks no source at all when no stored value read one.
+     *
+     * @param list<string>|null $touched
+     */
+    public function refreshStale(?array $touched = null): void
     {
+        if ($touched !== null && !$this->counts->watchesAny($touched)) {
+            return;
+        }
         $this->counts->refreshing(function (): void {
             foreach ($this->sources as $source) {
                 $source->refreshSharedCounts();
             }
-        });
+        }, $touched);
     }
 
     /**

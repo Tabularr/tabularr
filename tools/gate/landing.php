@@ -259,6 +259,7 @@ final class GateLanding
             restore: fn() => $this->restore($tree, $candidate),
             onRecord: fn(GateFailure $failure): ?bool => $this->onRecord($failure, $head),
             isOwn: fn(GateFailure $failure): bool => $this->isOwn($failure, $changes),
+            finishesFirstPhase: true,
         );
         $this->reportRun($outcome, $prepared);
 
@@ -484,7 +485,12 @@ final class GateLanding
         ) !== [];
     }
 
-    /** Rejects the branch at the first failure that is confirmed as its own. */
+    /**
+     * Rejects the branch at the first failure that is confirmed as its own.
+     *
+     * The first phase ran to its end, so every failure in it is named with its output, and with
+     * whether the target branch is on record to fail it. What failed in the rest is named only.
+     */
     private function endEarly(GateOutcome $outcome, string $head, string $candidate): never
     {
         $this->keepFlaky($outcome, $candidate);
@@ -493,13 +499,37 @@ final class GateLanding
         if ($theirs !== []) {
             self::keepRed($this->repository, $head, $theirs);
         }
-        $open = array_values(array_filter($outcome->failures, static fn(GateFailure $failure): bool => $failure !== $ended && !$failure->isTheTargets()));
+        $others = array_values(array_filter($outcome->failures, static fn(GateFailure $failure): bool => $failure !== $ended && !$failure->isTheTargets()));
+        $first = self::firstPhase($outcome);
+        $inFirst = array_values(array_filter($others, static fn(GateFailure $failure): bool => isset($first[(string) $failure->tool]) || array_intersect_key(array_flip($failure->files), $first) !== []));
+        $open = array_values(array_filter($others, static fn(GateFailure $failure): bool => !in_array($failure, $inFirst, true)));
+        $isKnown = self::known($this->repository);
+        $target = $this->repository->target;
+        $known = array_map(static fn(GateFailure $failure): string => $target . ($isKnown($failure) ? ' is known to fail it.' : ' is not known to fail it.'), $inFirst);
         throw new GateRefusal(
             self::describe($ended === null ? [] : [$ended])
+            . ($inFirst === [] ? '' : "\n\nThese also failed in the first phase, which ran to its end, and did not run again alone:" . self::details($inFirst, $known))
             . "\n\nThe landing ended there. These had not run to their end: " . $outcome->notRun . '.'
             . ($open === [] ? '' : "\n\n" . count($open) . ' more failed beside the other work and did not run again: ' . self::names($open)),
             GateRefusal::REJECTED,
         );
+    }
+
+    /**
+     * The test files and the tools of the first phase, which a landing lets run to its end.
+     *
+     * @return array<string,true>
+     */
+    private static function firstPhase(GateOutcome $outcome): array
+    {
+        $first = [];
+        foreach ($outcome->units as $unit) {
+            if ($unit->tier === GateUnit::FIRST) {
+                $first += array_fill_keys([...$unit->files, ...$unit->scripts], true) + ($unit->isTests() ? [] : [$unit->name => true]);
+            }
+        }
+
+        return $first;
     }
 
     /**
@@ -726,12 +756,15 @@ final class GateLanding
         return count($failures) . (count($failures) === 1 ? ' failure' : ' failures') . ' the target branch does not have:' . self::details($failures);
     }
 
-    /** @param list<GateFailure> $failures */
-    private static function details(array $failures): string
+    /**
+     * @param list<GateFailure> $failures
+     * @param list<string> $notes a line for each failure, between its name and its output
+     */
+    private static function details(array $failures, array $notes = []): string
     {
         $text = '';
-        foreach (array_slice($failures, 0, 10) as $failure) {
-            $text .= "\n\n" . $failure->name . "\n" . implode("\n", array_slice(explode("\n", $failure->message), 0, 40));
+        foreach (array_slice($failures, 0, 10) as $index => $failure) {
+            $text .= "\n\n" . $failure->name . "\n" . (isset($notes[$index]) ? $notes[$index] . "\n" : '') . implode("\n", array_slice(explode("\n", $failure->message), 0, 40));
         }
         $rest = count($failures) - 10;
 

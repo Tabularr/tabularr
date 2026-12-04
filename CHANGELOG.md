@@ -13,6 +13,40 @@ All notable changes to this project are documented here. The format follows
   sort button, now open in Tabularr's tooltip after a short pause, at once on a keyboard focus,
   and wrapped to fit. The browser's own hover stays only for a value cut off at its edge, such as
   a long file name, and a test fails when a page shows one anywhere else.
+- **Performance — A decision on Metadata Matches while a library scan runs, and the counts of the
+  Metadata Matches pages, take less time.** A decision you make while a scan runs counts again only
+  the counts that read what your decision changed, and leaves the rest of the counts the scan left
+  out of date to the scan, which counts them as it ends, so hiding a title during a scan takes about
+  300 milliseconds on a large library instead of about a second. The counts of titles that lack a
+  match, of matched titles, and of the titles missing for each reason read the fetched records of
+  each provider once, from a new index, so counting them all again takes about 560 milliseconds
+  instead of about a second.
+- **Internal — Running `land` again for a branch that waits in the line keeps its place.** The
+  second `php tools/gate.php land` checks the new tip for conflicts and docs, gives the waiting place
+  the new tip and options, and exits, and the command that first submitted the branch lands the new
+  tip on its turn, so renumbering a schema step while queued no longer sends the branch to the end
+  of the line.
+- **Internal — A rejected landing names every failure of its first phase.** When a landing
+  confirms a failure as the branch's while the guards, the changed tests, and the tools still run,
+  it lets them finish, and the rejection names each other failure among them with its output and
+  whether the target branch is known to fail it, so a branch with two broken guards is rejected
+  once, naming both.
+- **Internal — A check and a landing say when a branch in the line takes the same schema number.**
+  `php tools/gate.php check` and `land` name the branch in the line that raises the same schema
+  version and the files the two would conflict in, so a session renumbers its step before the wait
+  rather than after a rejected landing.
+- **Internal — A check runs the tests that list every table when a branch changes the schema.**
+  A branch that adds or changes a table now runs, in `php tools/gate.php check`, every test that
+  checks a rule against the whole schema, such as the names of tables and the list of what a new
+  database starts over, so a problem a landing would find shows in the check first.
+- **Performance — A Folder View opened while a library scan runs opens in about 300 ms.** Each
+  batch of files a scan saves used to make Tabularr count the whole view again, so on a library
+  of a million files a filtered Folder View, such as one that shows only series, took 1 to 2.5
+  seconds a page for as long as the scan ran. Tabularr now keeps the files and folders of each
+  Folder View opened during a scan and counts again only the files that changed since, so every
+  page after the first opens in about 300 ms and shows the same counts a full count does. The
+  first page of each view during a scan takes 1 to 5 seconds, because it reads the whole view
+  once.
 - **UI — The slim band covers the library band too, so the media table stays where it is.** With
   Band Height set to Slim, the band above the media table was one 44 px line for a file or a
   selection but went back to the 122 px library band whenever nothing was selected, so the table
@@ -21,6 +55,13 @@ All notable changes to this project are documented here. The format follows
   the last 30 days, and Explore Library, which still opens the drawer under it. The shelf of recent
   posters shows only with Full.
 
+- **UI — Edges read more clearly in the dark theme.** A panel's edge is a little stronger, and
+  the edge of a field, a button, a chip, a pill, or a badge, a divider inside a menu or a combo
+  menu, and the rule under a table's head are a step stronger than a panel's, so each control
+  reads as one thing while cards and containers stay quiet. The light theme looks as it did.
+- **UI — The Recently Used section of the Run Task dialog stands apart in the dark theme.** Its
+  task rows take a faint teal ground and a faint teal edge, so the section reads as set apart
+  from the categories below it, and a row still lights up under the pointer.
 - **Internal — The development tools keep their temp files under the system temp directory.**
   The visual suite's browser profiles, table benchmark snapshots, the private preview's data root,
   the dev server's rendered files, a gate check's output, and Infection's working files no longer
@@ -115,6 +156,12 @@ All notable changes to this project are documented here. The format follows
   source in the detail panel, is orange only for "TMDB no longer has this record." in the same way.
 
 ### Fixed
+
+- **Performance — An update that adds an index no longer slows metadata merges until that night's
+  maintenance.** The database upgrade analyzes each table that gained an index, so the merge a
+  scan runs for each title it changed plans from true figures at once. On a large library whose
+  upgrade added 13 indexes, merging one title took about two minutes until Prune History and
+  Logs ran, and now takes under a second.
 
 - **Backup — A restore from *This Data Comes from a Newer Version* that is stopped partway no longer
   leaves Tabularr without a database.** A power cut or a killed process between moving the newer

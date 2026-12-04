@@ -7,8 +7,14 @@ namespace App\Core\Database\Changes;
 /**
  * Tells whether a piece of work in this process wrote a table a change count covers, and when it
  * did, has {@see SharedCountRefresher} count the stale shared values again before the work ends.
- * The web kernel marks before a request that may write and settles after it, so a decision a
- * person made, such as Keep Both on a moved title, shows in the top bar of the next page.
+ * The web kernel runs a request that may write through {@see settling()}, so a decision a person
+ * made, such as Keep Both on a moved title, shows in the top bar of the next page.
+ *
+ * Only the values that read a table the work's own statements wrote are counted again, which
+ * {@see ConnectionChangeProbe::writtenBy()} learns from SQLite. While a scan runs, its commits leave
+ * every count of Metadata Matches stale, and counting all of them again after a person's decision
+ * took about a second on a large library, so the values only the scan left stale are left to the
+ * task worker, which counts them as the scan ends.
  *
  * The connection's own write count is read first, because it costs nothing, and the change counts
  * only when it moved, so a request that wrote nothing reads the change counts once.
@@ -19,6 +25,23 @@ final class OwnWrites
         private readonly ConnectionChangeProbe $probe,
         private readonly SharedCountRefresher $refresher,
     ) {}
+
+    /**
+     * Runs `$work`, recording the statements it runs on this connection, and then counts again the
+     * stale shared values that read a table those statements wrote, see {@see settle()}.
+     *
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     */
+    public function settling(callable $work): mixed
+    {
+        $before = $this->mark();
+        [$value, $texts] = $this->probe->recording($work);
+        $this->settle($before, $texts);
+
+        return $value;
+    }
 
     /**
      * The change counts and this connection's own write count now, or null when either could not
@@ -35,13 +58,16 @@ final class OwnWrites
     }
 
     /**
-     * Counts the stale shared values again when this connection wrote since the mark and a change
-     * count moved, and does nothing when it wrote nothing or only to tables no count covers.
+     * Counts again the stale shared values when this connection wrote since the mark and a change
+     * count moved, and does nothing when it wrote nothing or only to tables no count covers. With
+     * the statements the work ran, it counts again only the values that read a table they wrote,
+     * and every stale value when SQLite cannot say what one of them writes.
      *
      * @param array{counts: array<string, array{count: int, columns: list<string>|null}>, own: int}|null $before
+     * @param list<string>|null $texts
      * @return bool Whether the values were counted again.
      */
-    public function settle(?array $before): bool
+    public function settle(?array $before, ?array $texts = null): bool
     {
         if ($before === null) {
             return false;
@@ -54,7 +80,7 @@ final class OwnWrites
         if ($counts === null || $counts == $before['counts']) {
             return false;
         }
-        $this->refresher->refreshStale();
+        $this->refresher->refreshStale($texts === null ? null : $this->probe->writtenBy($texts));
 
         return true;
     }

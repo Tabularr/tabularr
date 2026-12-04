@@ -405,7 +405,8 @@ Three cases paint them differently:
 | `--text-muted` | Supporting text: a key, metadata, a note, a placeholder | None |
 | `--text-disabled` | A disabled control's text | None, as WCAG exempts it |
 | `--contrast` | The strongest text a theme has, black in the light theme and white in the dark one, which a style names as `contrast` for a number written across a bar's fill and the empty track behind it | 4.5 to 1 on both parts of the bar |
-| `--border` | The default border of a card, an input, a button, or a divider | None |
+| `--border` | The edge of a panel, such as a card, a dialog, a menu box, or a toolbar band, a divider between sections, and a line between rows | None |
+| `--edge` | The edge of a thing that must read as one, such as a field, a button, a chip, a pill, or a badge, and a separator inside a menu or under a table's head | None |
 | `--border-muted` | A separator where the default is too strong | None |
 | `--border-hover` | The border of an interactive surface under the pointer | None |
 | `--border-emphasis` | A neutral edge that stands out from the default, such as a dashed edge for something empty, the outline of a brand mark, or a column's resize handle | None |
@@ -417,6 +418,20 @@ Three cases paint them differently:
 The page is `--bg-main`, the card on it is `--bg-surface`, the control in the card is
 `--bg-elevated`, and an inset detail in the control is `--bg-deeper`. A text contrast in the
 table holds on `--bg-main`, `--bg-surface`, and `--bg-elevated`.
+
+A panel's edge and a control's edge are two tokens, because a panel may look almost
+borderless while a control, a chip, or a menu's separator needs an edge to read as one thing.
+`--border` frames the panel and `--edge` outlines the control, and a panel's edge stays the
+quieter of the two on every ground. The light theme leaves `--edge` at `--border`, which its
+light grounds show well. The dark theme sets `--border` faint and `--edge` a step stronger:
+
+| Dark edge | Token | Contrast on a card, `--bg-surface` | On a menu or a field, `--bg-elevated` |
+|---|---|---|---|
+| A panel's edge | `--border` | 1.33 to 1 | 1.19 to 1 |
+| A control's edge or a separator | `--edge` | 1.65 to 1 | 1.47 to 1 |
+
+The neutral control's `--ctl-border`, `--ctl-ghost-border`, and `--ctl-danger-border` take
+`--edge` in every theme but the light one, whose fields keep a darker edge of their own.
 
 A fifth background level is added when at least three places need a structural surface that
 no level fits. The new level is one word, joins the level vocabulary, and gets a row here. A
@@ -743,6 +758,11 @@ role offers gets a component token in `tokens.css`, never a mix in its own style
   bar of a finished run that processed no file.
 - `--task-status-*-bg` and `--task-status-*-border` are the wash and edge of each run state,
   for the task card's status badge.
+- `--task-picker-recent-bg` and `--task-picker-recent-border` are the ground and edge of a task
+  row on the Run Task dialog's Recently Used tray. The dark theme gives the row about a third
+  of the tray's 5% accent tint and the tray's faint accent edge, so the tray reads as set
+  apart from the category list, and the light theme keeps the card and `--border`, because
+  its tray already stands out. A row's hover draws over both.
 - `--header-control-bg-hover` and `--header-control-border-hover` are a control on artwork
   under the pointer or open, such as the details panel's title menu. The picture has no
   surface for an item state, so they lift the header text's color behind the glyph.
@@ -881,6 +901,7 @@ meaning drawn twice.
 | A box that takes dropped files | [Drop zone](#drop-zone) |
 | A row with a problem | The tone's wash with a leading edge in the tone, as Bulk Rename's blocked rows and the log viewer's warning lines draw |
 | A divider between sections | `1px solid var(--border)`, for a head, a foot, or a band of a panel or a dialog |
+| A separator between groups of a menu, or the rule under a table's head | `1px solid var(--edge)`, because it separates rows inside one box rather than framing the box |
 | A divider between rows of one list | `1px solid var(--border-muted)`, because the panel's own border frames the set |
 
 ### Row status badge palette (canonical)
@@ -1137,7 +1158,7 @@ gradient on a button.
 | `.btn .btn--primary`      | Primary action. Fill `--ctl-primary-bg`, text `--ctl-primary-text`, hover `--ctl-primary-bg-hover`. One solid fill per action row, as [Dialog actions](#dialog-actions) sets out. |
 | `.btn .btn--primary-warning` | A commit that warns, such as Dry Run & Monitor. A solid `--warning` fill that takes the primary button's place and never sits beside it.     |
 | `.btn .btn--primary-danger` | The commit of a danger confirm, a solid `--danger` fill. Only the confirm dialog draws it. |
-| `.btn .btn--ghost`        | Secondary / low-emphasis. Transparent idle, `--text`, border `--border`. Every dismiss, Back, and other action in a dialog's action row. |
+| `.btn .btn--ghost`        | Secondary / low-emphasis. Transparent idle, `--text`, border `--ctl-ghost-border`. Every dismiss, Back, and other action in a dialog's action row. |
 | `.btn .btn--danger`       | Destructive. Outline danger idle; **danger-tinted** hover (never accent/green). Every destructive button except a danger confirm's commit. |
 | `.btn .btn--warning`      | The danger outline in the warning tone, for an action that can be taken back, such as Staged Files' Reject when the outputs go to the trash. Without a trash the same button is `.btn--danger`. |
 | `.btn .btn--secondary`    | A secondary action or an alternative commit beside the primary one, such as Run Task beside Scan Libraries or Save beside Save & Close. The theme sets its look through `--ctl-secondary-*`: white with a `--frame` edge in the Light theme and a raised neutral fill with a light edge in the Dark theme. A lone action on a page is the primary button, not this one. |
@@ -1897,8 +1918,8 @@ is not a menu.
   hold a button, and the whole row lights as one. `is-selected` on the row marks the current
   entry. The path bar's Favorites, Tags, and Recent lists use it.
 - `.menu-heading` names a group in `--text-muted` at `--text-label`, `.menu-sep` is a full-width
-  rule, and `.menu-note` is a line of help under the rows. A heading that follows a `.menu-sep`
-  has more room above it, so a later group, such as the Hidden presets of a builder's Preset
+  `--edge` rule, as is the rule between two `.menu-group` boxes, and `.menu-note` is a line of
+  help under the rows. A heading that follows a `.menu-sep` has more room above it, so a later group, such as the Hidden presets of a builder's Preset
   menu, reads as apart from the rows above the rule. `menu-heading--subject` names what
   every row acts on, in `--text-emphasis` at `--text-sm`, with a `.menu-item-meta` after it,
   as the title commands head their menu with the title and its counts. `menu-heading--category`
@@ -2612,7 +2633,7 @@ view, and `badgeHtml()` and `badgeClass()` in `app/badge` in a script, which
 and its `href`. A label that is markup, such as an icon between two words, opens with
 `Badge::open()` and ends with `close()`, and the view writes the label between them.
 
-- The box is a pill with a hairline edge on `--bg-elevated`, in sentence case at weight 600,
+- The box is a pill with a hairline `--edge` edge on `--bg-elevated`, in sentence case at weight 600,
   in the secondary color. It holds the label, an optional leading icon, and an optional live
   [state dot](#state-dot), whose green is the state's and not the text's. A script's
   `badgeHtml()` takes `dotColor`, a color token's name such as `sonarr`, for a data dot in that
@@ -2753,7 +2774,7 @@ Bulk Rename token builder's categories, field groups, wraps, and truncations, Ed
 selector strip, and Edit Subtitles' kind filters. A label that only reports something is a
 badge.
 
-- The box is a 28px pill (`--ctl-height-sm`, so it lines up with the small controls beside it) on `--bg-elevated` at `--text-caption`, a `<button>` or a `<label>`
+- The box is a 28px pill (`--ctl-height-sm`, so it lines up with the small controls beside it) with an `--edge` edge on `--bg-elevated` at `--text-caption`, a `<button>` or a `<label>`
   for the `.chip__input` radio right before it. Hover draws the accent edge, and a pressed
   chip takes the accent fill through `is-active`, `aria-pressed="true"`, or that radio being
   checked.
@@ -2983,7 +3004,7 @@ disclosures. The media table is its own component, because its canvas grid draws
 and a chip tooltip's tables are a grid in a hover panel.
 
 - The head is a 34px strip in uppercase micro type at 700 in the muted color on the surface
-  tint. A row is 44px on subtle rules at `--text-label`, which fits two lines. A `th` in the
+  tint, over an `--edge` rule. A row is 44px on subtle rules at `--text-label`, which fits two lines. A `th` in the
   body labels its row in `--text-muted`, as the key of a fact, and a table with no head starts
   without a rule.
 - `data-table--sm` is 30px rows padded 4 by 8, for a dialog, a panel, and a popover.
