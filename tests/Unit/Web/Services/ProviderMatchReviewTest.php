@@ -171,16 +171,17 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
      */
     public function testAWorkerReadsTheTitleCountsAnotherWorkerCounted(): void
     {
-        $recounts = new \App\Core\Database\Changes\MemoRecounts();
-        $counted = self::assertSucceeded($this->review(recounts: $recounts)->titleFigures());
-        self::assertSame(1, $recounts->count(), 'The first worker counted.');
+        $first = $this->sharedCounts($this->main, $this->logger);
+        $counted = self::assertSucceeded($this->review(counts: $first)->titleFigures());
+        self::assertSame(1, $first->recounts(), 'The first worker counted.');
 
-        self::assertSame($counted, self::assertSucceeded($this->review(recounts: $recounts)->titleFigures()));
-        self::assertSame(1, $recounts->count(), 'The second worker read the stored counts.');
+        $second = $this->sharedCounts($this->main, $this->logger);
+        self::assertSame($counted, self::assertSucceeded($this->review(counts: $second)->titleFigures()));
+        self::assertSame(0, $second->recounts(), 'The second worker read the stored counts.');
 
         self::assertTrue($this->review()->setHidden(3, self::TMDB, true)->isSuccess());
-        self::assertSame($counted['hidden'] + 1, self::assertSucceeded($this->review(recounts: $recounts)->titleFigures())['hidden'], 'A decision shows at once.');
-        self::assertSame(2, $recounts->count());
+        self::assertSame($counted['hidden'] + 1, self::assertSucceeded($this->review(counts: $second)->titleFigures())['hidden'], 'A decision shows at once.');
+        self::assertSame(1, $second->recounts());
     }
 
     public function testTheDefaultSettingAsksTmdbAboutMoviesAndTheTvdbAboutSeries(): void
@@ -510,7 +511,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
                      VALUES ($titleId, $connectionId, 'x', '1', 'source_id', 'now', 'now', 'now')");
     }
 
-    private function review(?LibraryScanService $scans = null, ?\App\Core\Database\Changes\MemoRecounts $recounts = null): ProviderMatchReview
+    private function review(?LibraryScanService $scans = null, ?\App\Core\Database\Changes\SharedCounts $counts = null): ProviderMatchReview
     {
         $config = self::createStub(Config::class);
         $config->method('settingString')->willReturnCallback(fn(string $key): string => $this->required[$key] ?? '');
@@ -565,7 +566,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
                 new MetadataProviderConversionAbsenceRepository($this->main, $this->logger, $this->factory),
                 new ResultHandler($this->logger),
             ),
-            $this->sharedCounts($this->main, $this->logger, recounts: $recounts),
+            $counts ?? $this->sharedCounts($this->main, $this->logger),
         );
     }
 

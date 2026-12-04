@@ -369,6 +369,29 @@ final class SchemaDdlOperationsTest extends TestCase
         self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_stat1 WHERE tbl = 'empty_table'"), 'an empty table records nothing');
     }
 
+    /**
+     * A step that adds an index to a table that keeps its statistics leaves the index without
+     * any. On a library migrated from schema 278 to 292 the planner then took a one-title
+     * metadata merge from 0.3 s to 117 s until the weekly refresh.
+     */
+    public function testAnalyzesATableThatKeptItsStatisticsButGainedAnIndex(): void
+    {
+        $this->db->exec('CREATE TABLE kept (id INTEGER PRIMARY KEY, name TEXT, added TEXT)');
+        $this->db->exec('CREATE INDEX idx_kept_name ON kept (name)');
+        $this->db->exec("INSERT INTO kept (name, added) VALUES ('a', '2026-01-01'), ('b', '2026-01-02')");
+        $this->db->exec('CREATE TABLE untouched (id INTEGER PRIMARY KEY, name TEXT)');
+        $this->db->exec('CREATE INDEX idx_untouched_name ON untouched (name)');
+        $this->db->exec("INSERT INTO untouched (name) VALUES ('a')");
+        $this->db->exec('ANALYZE');
+        $untouched = $this->db->querySingle("SELECT stat FROM sqlite_stat1 WHERE tbl = 'untouched'");
+
+        $this->db->exec('CREATE INDEX idx_kept_added ON kept (added)');
+
+        self::assertSame(['kept'], $this->helper->analyzeTablesWithoutStatistics());
+        self::assertSame('2 1', $this->db->querySingle("SELECT stat FROM sqlite_stat1 WHERE idx = 'idx_kept_added'"));
+        self::assertSame($untouched, $this->db->querySingle("SELECT stat FROM sqlite_stat1 WHERE tbl = 'untouched'"), 'a table whose indexes all have statistics is not analyzed again');
+    }
+
     public function testLeavesADatabaseThatWasNeverAnalyzedAsItIs(): void
     {
         $this->db->exec('CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)');

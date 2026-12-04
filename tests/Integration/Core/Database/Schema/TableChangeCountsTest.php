@@ -6,7 +6,6 @@ namespace Tests\Integration\Core\Database\Schema;
 
 use App\Config\Config;
 use App\Core\Database\Changes\ConnectionChangeProbe;
-use App\Core\Database\Changes\UntilChangedMemo;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\Steps\V279TableChangeCounts;
 use App\Core\Database\Migration\Steps\V280FilterTableChangeCounts;
@@ -28,6 +27,7 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Database\SharedCountsOnTheDatabase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -41,6 +41,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class TableChangeCountsTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    use SharedCountsOnTheDatabase;
 
     private MainDatabase $main;
 
@@ -177,7 +178,7 @@ final class TableChangeCountsTest extends TestCase
         $this->seedProviderRows();
         self::assertTrue($this->db->exec("UPDATE metadataprovider_titles SET fetched_at = 'a'"));
         $logger = self::createStub(LoggerInterface::class);
-        $memo = new UntilChangedMemo(new ConnectionChangeProbe($this->main, new SqliteRunnerFactory(), $logger, new ResultHandler($logger)));
+        $memo = $this->sharedCounts($this->main, $logger);
         $runner = (new SqliteRunnerFactory())->createStatementRunner($this->db, $logger, SqliteRetryPolicy::defaultWrite());
         $reads = ['set' => 0, 'time' => 0];
         $set = static function () use ($runner, &$reads): Result {
@@ -212,7 +213,7 @@ final class TableChangeCountsTest extends TestCase
     {
         self::assertTrue($this->db->exec("INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ('/m/a.mkv', 'a.mkv', 'mkv', 5, 1, 'now')"));
         $logger = self::createStub(LoggerInterface::class);
-        $memo = new UntilChangedMemo(new ConnectionChangeProbe($this->main, new SqliteRunnerFactory(), $logger, new ResultHandler($logger)));
+        $memo = $this->sharedCounts($this->main, $logger);
         $runner = (new SqliteRunnerFactory())->createStatementRunner($this->db, $logger, SqliteRetryPolicy::defaultWrite());
         $reads = 0;
         $total = static function () use ($runner, &$reads): Result {
@@ -289,7 +290,7 @@ final class TableChangeCountsTest extends TestCase
     public function testAKeptValueOfANewlyCountedTableIsReadAgainWhenItsTriggersAreGone(string $table): void
     {
         $logger = self::createStub(LoggerInterface::class);
-        $memo = new UntilChangedMemo(new ConnectionChangeProbe($this->main, new SqliteRunnerFactory(), $logger, new ResultHandler($logger)));
+        $memo = $this->sharedCounts($this->main, $logger);
         $runner = (new SqliteRunnerFactory())->createStatementRunner($this->db, $logger, SqliteRetryPolicy::defaultWrite());
         $reads = 0;
         $read = static function () use ($runner, $table, &$reads): Result {

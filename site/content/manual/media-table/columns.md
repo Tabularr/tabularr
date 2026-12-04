@@ -332,6 +332,8 @@ Tabularr then opens the builder of the preset's kind with its review, the same a
 
 The preset travels in the address after a `#`, which a browser never sends to any server. Nothing leaves until you press *Send* on the website. A column preset is saved first. A preset too large for an address is refused, and you can paste the text from *Export* into the website's form instead.
 
+*Share a Preset on presets.tabularr.com*, beside *Back* at the bottom of *Templates*, opens that form empty in a new tab, so you can paste a preset's text from *Export* there yourself. It is there whether or not {setting:ui.online_presets} is on, because sharing a preset needs nothing from the *Online* side of *Templates*.
+
 ## Collections
 
 A collection on presets.tabularr.com is a named set of presets of every kind, such as the styles, filters, and column presets one person uses together. Its link pasted into *Import*, “Send All to My Tabularr” on its page, and the text “Copy All for import” gives all open one review of the whole collection.

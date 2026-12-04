@@ -82,6 +82,27 @@ final class BuilderTemplatesPreviewTest extends TestCase
         self::assertMatchesRegularExpression('/\.preset-browser-detail-frame\s*\{[^}]*min-height:\s*0;[^}]*overflow:\s*auto;/s', (string) file_get_contents(self::CSS));
     }
 
+    /**
+     * The Templates view links to the page of presets.tabularr.com where a person shares a preset,
+     * in a new tab as the app's other links to its websites open, and says what it opens. The link
+     * is drawn whatever Online Presets is set to, because sharing a preset asks nothing of it.
+     */
+    #[DataProvider('builderProvider')]
+    public function testTheTemplatesViewLinksToTheSharePageOfThePresetsWebsite(string $builder): void
+    {
+        $this->assertStringContainsString("include __DIR__ . '/builder-preset-browser-footer.php'", (string) file_get_contents(self::PARTIAL_DIR . $builder . '-builder-modal.php'));
+        $builderKind = $builder;
+        ob_start();
+        include self::PARTIAL_DIR . 'builder-preset-browser-footer.php';
+        $footer = (string) ob_get_clean();
+
+        $this->assertMatchesRegularExpression(
+            '~<a class="reference-link preset-browser-share" href="https://presets\.tabularr\.com/submit" target="_blank" rel="noopener noreferrer"[^>]*>.*Share a Preset on presets\.tabularr\.com</a>~s',
+            $footer,
+        );
+        $this->assertStringNotContainsString('Feature::', (string) file_get_contents(self::PARTIAL_DIR . 'builder-preset-browser-footer.php'));
+    }
+
     /** The browser as a builder modal renders it. */
     private function html(string $builder): string
     {
