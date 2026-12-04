@@ -21,7 +21,7 @@ Come here after you remove a library or change its paths and its old records are
 
 ## Storage
 
-*Database Directory* shows the folder the database files are in. You can't change it here, because it is set as `db_dir` in `config.json` and needs a restart. If it is blank there, Tabularr uses `databases` in the data folder.
+*Database Folder* shows the folder the database files are in. You can't change it here, because it is set as `db_dir` in `config.json` and needs a restart. If it is blank there, Tabularr uses `databases` in the data folder.
 
 The table below it lists the library database and the runtime database, which holds task logs and events, each with its write-ahead log and the space an optimize would free up. *File History* says in one sentence how many earlier versions of your files the library database keeps, about how much space they take, and what share of all the files it lists they are. *MediaInfo History* below it says:
 

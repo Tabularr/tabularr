@@ -127,7 +127,7 @@ describe("settings-directory-picker", () => {
         expect([...layer.classList]).toEqual(expect.arrayContaining(["popover", "popover--flush", "popover--fixed"]));
         expect(layer.classList.contains("modal-backdrop")).toBe(false);
         expect(layer.querySelector("[data-settings-directory-dialog]").classList.contains("modal-content")).toBe(false);
-        expect(layer.querySelector(".modal-header .modal-title").textContent).toBe("Choose a Directory");
+        expect(layer.querySelector(".modal-header .modal-title").textContent).toBe("Choose a Folder");
 
         layer.querySelector(".modal-close").click();
 

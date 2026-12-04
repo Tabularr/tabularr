@@ -64,7 +64,7 @@ class ServarrFolderRenameProcessor
         }
         if ($suggestion->holdsAnotherTitle()) {
             $this->logger->info(sprintf(
-                'Refusing to rename the title directory %s: its ID %s-%s names %s, and the media manager holds %s, %s-%s.',
+                'Refusing to rename the title folder %s: its ID %s-%s names %s, and the media manager holds %s, %s-%s.',
                 $currentTitlePath,
                 $suggestion->idType,
                 $suggestion->folderId,
@@ -82,7 +82,7 @@ class ServarrFolderRenameProcessor
         $targetFolder = $suggestion->suggestedFolder;
         if (!ServarrRenamePath::isPlainFolderName($targetFolder)) {
             $this->logger->warning(sprintf(
-                'Refusing to rename the title directory %s to "%s", because the suggestion is not one folder name.',
+                'Refusing to rename the title folder %s to "%s", because the suggestion is not one folder name.',
                 $currentTitlePath,
                 $targetFolder,
             ), LogCategory::forClass(self::class));
@@ -98,7 +98,7 @@ class ServarrFolderRenameProcessor
         );
 
         if ($this->runOptions->isDryRun()) {
-            $this->logger->info('DRY RUN: would rename title directory:');
+            $this->logger->info('DRY RUN: would rename title folder:');
             $this->logger->info($currentTitlePath);
             $this->logger->info($newTitlePath);
             return Result::successWithObject(new MediaManagerFolderRename($targetFolder, MediaManagerFolderRenameState::Requested));
@@ -108,7 +108,7 @@ class ServarrFolderRenameProcessor
         $remotePath = $mapper->toUniqueRemote($newTitlePath);
         if ($remotePath === null) {
             $this->logger->warning(
-                'Refusing to rename the title directory from ' . $currentTitlePath . ' to ' . $newTitlePath
+                'Refusing to rename the title folder from ' . $currentTitlePath . ' to ' . $newTitlePath
                 . '. Remote path candidates: ' . implode(', ', $mapper->toNormalizedRemoteCandidates($newTitlePath)) . '.',
                 LogCategory::forClass(self::class),
             );
@@ -125,7 +125,7 @@ class ServarrFolderRenameProcessor
             return Result::commandFailure('The media manager did not accept the title path update');
         }
 
-        $this->logger->info('Renamed title directory:');
+        $this->logger->info('Renamed title folder:');
         $this->logger->info($currentTitlePath);
         $this->logger->info($newTitlePath);
 

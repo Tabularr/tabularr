@@ -374,6 +374,6 @@ is left alone.
 
 Every boot logs a `Data Root:` line, giving the resolved path plus `(default)`
 or `(TABULARR_DATA_DIR)` to say where it came from, followed by the resolved
-`Config File:`, `Log Directory:` and `Database:` paths. If paths look wrong,
+`Config File:`, `Log Folder:` and `Database:` paths. If paths look wrong,
 read those lines first. In a container they are in `app.log`, and its own log ends with where
 the data root is kept.

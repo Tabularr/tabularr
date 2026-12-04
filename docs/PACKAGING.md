@@ -1701,8 +1701,11 @@ moves the service on any run. A new service always gets NetworkService from `pos
 NETWORK_STORAGE.md "The account a new service runs as" covers what the account reaches.
 
 A downgrade first runs `bin/check-downgrade.php` against the data root. It compares the
-database and config schema versions on disk with the target build's. On newer data its report
-names the backup the older build will offer to restore by when it was made, by which update, and
+database and config schema versions on disk with the target build's, which `build-installer.ps1`
+reads from `SchemaMigrator` and `ConfigSchema` with the target's `MIN_SUPPORTED_VERSION`. On newer
+data its report names the backup the older build will offer to restore, picked by the offer's own
+rules, from a schema the target opens and brings up to date, in the backup folder or still
+waiting in the `.backup-working` folder beside the database, by when it was made, by which update, and
 by its folder, and leaves its file name to the offer page, or says there is none, and what is lost, and the
 wizard shows the report's lines as lines and asks whether to install anyway, with No as the default. A check that cannot finish
 asks too. A silent install stops in both cases unless `/FORCEDOWNGRADE` is present.

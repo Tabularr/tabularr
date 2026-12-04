@@ -36,6 +36,14 @@ All notable changes to this project are documented here. The format follows
   while its window was open opened a second window exactly over the first, on the home page. The
   window that is open now comes to the front, restored if it was minimized, and a window opens only
   when none is open, as on a Mac. Ctrl+N, the window's New Window command, opens a second window.
+- **UI — Tabularr says folder where it said directory.** The settings call their folders Backup
+  Folder, Temp Folder, Trash Folder, Transcode Folder, Log Folder, Database Folder, and Data
+  Folder, the Settings → Tasks page has a Working Folder section with a Custom Folder choice, the
+  folder buttons say "Choose a folder", and the messages, the Events page, the Storage section of
+  the Status page, the command-line tools, and the manual say folder too, as Windows, macOS, and
+  the library pages do. Every name a program reads stays as it was, such as `trash_dir`, the keys
+  of config.json, the environment variables, the API, and the addresses of the settings pages, so
+  no configuration, script, or saved link changes.
 - **Performance — The preset website draws its previews sooner.** A preview frame on
   presets.tabularr.com loaded the whole stylesheet of Tabularr, 357 KB, and each card was asked
   for again on every visit. A frame now loads only the rules a preview uses, about 130 KB, which
@@ -101,6 +109,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Backup — A restore from *This Data Comes from a Newer Version* that is stopped partway no longer
+  leaves Tabularr without a database.** A power cut or a killed process between moving the newer
+  database aside and putting the backup in its place left no database, and the next start showed
+  *The database is missing*. The restore now records each step first, so the next start either
+  finishes it, with the newer databases kept beside the restored one, or puts the newer databases
+  back and offers the backup again.
+- **Deploy — Windows Setup names the same backup the older version offers when you install it over
+  newer data.** Setup's question could name a backup from a version too old for the one being
+  installed, or say there was none while a backup made before the update still waited beside the
+  database because the backup folder is on another disk.
+- **Backup — Retention Count keeps the backup that an older version offers to restore.** Of the
+  backups made before an update, Tabularr kept the one with the newest row, so a backup you named
+  by hand like one, with an older date in its name, took its place and the offered backup could be
+  deleted. It now keeps the newest by the date in its name, as the offer picks it.
+- **Library — The scan's progress bar no longer runs ahead while MediaInfo reads files from a slow
+  network share.** After a slow walk of the folders, the bar priced each fast MediaInfo read at a
+  ninth of a full read, but over a slow share a fast read waits on the network as long as a full
+  one, so the bar reached 89% at 70% of the scan's time. It now counts those reads as full reads,
+  and a scan of a fast disk keeps its pace.
 - **Performance — Metadata Matches opens at once after a restart and while a library scan runs.**
   The counts that the Metadata Matches pages, their Matches list, and the top bar's Matches count
   show were kept in the memory of each of Tabularr's web workers, so after a restart, and after each
@@ -148,6 +175,11 @@ All notable changes to this project are documented here. The format follows
   word. Each now writes one Warning on the Events page for each such path, with the byte shown as
   `\0`. Playing, streaming, or downloading a file whose stored path holds the byte now answers that the
   file is not on disk before asking the disk, and logs the same Warning.
+- **Backup — A backup that holds a path with a NUL byte is not restored.** No file name can hold
+  the byte, and a restore cannot leave out one file of a backup, so Restore on Settings → Backups,
+  the recovery at startup, and the offer to restore an older version's backup now refuse such a
+  backup before it replaces the database, name where the paths are, and change nothing. A backup
+  Tabularr made holds no such path unless a connection sent one before Tabularr refused them.
 - **Security — A path with a NUL byte is refused where Tabularr takes it in.** A request, a file
   imported with Import from File, a settings file, the online presets, and a command line's
   `--option` can each carry a path or a name that holds a NUL byte, which no file name can hold.

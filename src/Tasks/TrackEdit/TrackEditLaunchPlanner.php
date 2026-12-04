@@ -372,7 +372,7 @@ final class TrackEditLaunchPlanner
 
         return Result::successWithInt(
             $total,
-            sprintf('Directory scope holds %s file(s); within the launch ceiling.', CountFormatter::format($total)),
+            sprintf('Folder scope holds %s file(s); within the launch ceiling.', CountFormatter::format($total)),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

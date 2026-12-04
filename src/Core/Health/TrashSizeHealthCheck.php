@@ -75,7 +75,7 @@ final class TrashSizeHealthCheck implements HealthCheck
             new HealthIssue(
                 key: self::KEY,
                 severity: HealthSeverity::Warning,
-                title: 'Trash directory is larger than your warning size',
+                title: 'Trash folder is larger than your warning size',
                 message: $this->message($measurement, $thresholdGb),
                 actionUrl: '/settings/trash',
                 actionLabel: 'Open trash settings',
@@ -98,7 +98,7 @@ final class TrashSizeHealthCheck implements HealthCheck
         // renders the same measurement with its own stamp, formatted for the user's
         // preference.
         return sprintf(
-            'The trash directory held %s%s across %s at its last measurement, '
+            'The trash folder held %s%s across %s at its last measurement, '
             . 'over your %d GB warning size. Empty it, or set a trash retention '
             . 'period so old files expire on their own.',
             $prefix,

@@ -164,7 +164,7 @@ class UpdateInstaller
         $directory = $this->stagingDirectory();
         if (!is_dir($directory) && !@mkdir($directory, 0o755, true) && !is_dir($directory)) {
             return Result::fileSystemFailure(
-                'Could not create the update staging directory at ' . $directory,
+                'Could not create the update staging folder at ' . $directory,
             )->withCategory(LogCategory::forClass(self::class));
         }
 
