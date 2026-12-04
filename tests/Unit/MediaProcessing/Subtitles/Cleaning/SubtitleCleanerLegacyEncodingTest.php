@@ -52,6 +52,34 @@ final class SubtitleCleanerLegacyEncodingTest extends TestCase
         self::assertSame($bytes, file_get_contents($path));
     }
 
+    /**
+     * A UTF-16 or UTF-32 sidecar is written back in its own encoding, so reading it in UTF-8 is
+     * no change the clean makes, and a clean sidecar in one of them is left as it is.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function unicodeEncodings(): iterable
+    {
+        yield 'UTF-16LE with its mark' => ["\xFF\xFE" . mb_convert_encoding(self::CLEAN_SIDECAR, 'UTF-16LE', 'UTF-8')];
+        yield 'UTF-16BE with its mark' => ["\xFE\xFF" . mb_convert_encoding(self::CLEAN_SIDECAR, 'UTF-16BE', 'UTF-8')];
+        yield 'UTF-16LE with no mark' => [mb_convert_encoding(self::CLEAN_SIDECAR, 'UTF-16LE', 'UTF-8')];
+        yield 'UTF-32LE with its mark' => ["\xFF\xFE\x00\x00" . mb_convert_encoding(self::CLEAN_SIDECAR, 'UTF-32LE', 'UTF-8')];
+    }
+
+    private const string CLEAN_SIDECAR = "1\r\n00:00:01,000 --> 00:00:03,000\r\nWhere did he go?\r\n\r\n2\r\n00:00:04,000 --> 00:00:06,000\r\nI do not know.\r\n";
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('unicodeEncodings')]
+    public function testACleanUnicodeSidecarIsLeftAsItIs(string $bytes): void
+    {
+        $path = $this->write('Movie.en.srt', $bytes);
+
+        $result = $this->cleaner()->cleanSubtitle(new SubtitleFile($path, new SubtitleCleanerFileData()), new SubtitleCleaningOptions(languages: ['en']));
+
+        self::assertTrue($result->isNoOp(), $result->getMessage());
+        self::assertStringNotContainsString('encoding converted', $result->getMessage());
+        self::assertSame($bytes, file_get_contents($path));
+    }
+
     private function write(string $name, string $bytes): string
     {
         $path = $this->directory . '/' . $name;

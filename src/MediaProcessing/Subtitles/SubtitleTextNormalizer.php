@@ -80,7 +80,7 @@ final class SubtitleTextNormalizer
                 return $contents;
             }
             $this->logger->debug('Converting ' . $unmarked . ' subtitle with no byte order mark to UTF-8', LogCategory::forClass(self::class));
-            $reasons[] = SubtitleChangeReason::EncodingConverted;
+            $reasons[] = SubtitleChangeReason::UnicodeDecoded;
 
             return mb_convert_encoding($contents, 'UTF-8', $unmarked) ?: $contents;
         }
@@ -88,7 +88,7 @@ final class SubtitleTextNormalizer
         $reasons[] = SubtitleChangeReason::ByteOrderMarkRemoved;
         if ($encoding !== 'UTF-8') {
             $this->logger->debug('Converting BOM-marked ' . $encoding . ' subtitle to UTF-8', LogCategory::forClass(self::class));
-            $reasons[] = SubtitleChangeReason::EncodingConverted;
+            $reasons[] = SubtitleChangeReason::UnicodeDecoded;
         }
 
         return self::byteOrderMarkToUtf8($contents);

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Fixing;
 
+use App\MediaProcessing\Subtitles\SubtitleLayout;
+
 /**
  * Where every output cue of one fixed subtitle came from.
  *
@@ -26,17 +28,18 @@ final readonly class FixProvenance
 
     /**
      * Whether the fixer writes every cue it read, in the same order, with the same times and
-     * text, from a file that is already UTF-8. The line endings and the blanks around a cue's
-     * text are layout, so two cues that differ only there are the same, which leaves a subtitle
-     * with Windows line endings or a byte order mark as it is. A file in another encoding, or
-     * with a byte of a legacy code page among its UTF-8, is written as UTF-8, because a player
-     * shows such a byte wrongly however its cues read.
+     * text, from a file in UTF-8, UTF-16, or UTF-32. The line endings and the blanks around a
+     * cue's text are layout, so two cues that differ only there are the same, which leaves a
+     * subtitle with Windows line endings or a byte order mark as it is, and a file in UTF-16 or
+     * UTF-32 too, because the task writes it back in its own encoding. A file in a legacy code
+     * page, or with a byte of one among its UTF-8, is written as UTF-8, because a player shows
+     * such a byte wrongly however its cues read.
      *
      * @param string $sourceBytes The file as it is on disk.
      */
     public function changesNoCue(string $sourceBytes): bool
     {
-        $body = str_starts_with($sourceBytes, "\xEF\xBB\xBF") ? substr($sourceBytes, 3) : $sourceBytes;
+        $body = SubtitleLayout::asUtf8($sourceBytes);
         if (!mb_check_encoding($body, 'UTF-8') || str_contains($body, "\0")) {
             return false;
         }
