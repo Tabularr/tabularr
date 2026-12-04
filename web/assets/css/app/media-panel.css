@@ -25,12 +25,13 @@
 /* Media panel frame, a flush card that lets the library band's peek and the band's menus
    render outside it.
 
-   Its height follows the view it shows, which app/panel-layout writes as `data-view`. Each
-   view is the band, Full at 122px or Slim at 44px for the detail and selection views as the
-   shell's `data-band` says, and the 220px sheet under it while the shell's `data-sheet` is
-   open: the tabs' panes under the detail and selection bands and the drawer under the library
-   band. The sheet always adds the same height, so the table moves by one amount, and
-   only when the user opens or closes it, whichever band and tab it opens at. */
+   Its height is the band's, Full at 122px or Slim at 44px as the shell's `data-band` says, for
+   the library, detail, and selection views alike, so the table stays where it is when the
+   selection changes. The 220px sheet adds to it while the shell's `data-sheet` is open: the
+   tabs' panes under the detail and selection bands and the drawer under the library band, and
+   a slim band opens only the drawer. The sheet always adds the same height, so the table moves
+   by one amount, and only when the user opens or closes it, whichever band and tab it opens
+   at. app/panel-layout writes the view the frame shows as its `data-view`. */
 /* The frame is a card, and its border sits outside the height, so the band and the sheet get
    their full heights inside it and nothing at their bottom edge, such as the tabs, overhangs. */
 .media-panel-frame {
@@ -52,9 +53,8 @@
     transition: none;
 }
 
-/* After the open sheet, which a slim band never shows. */
-.media-panel-shell[data-band="slim"] .media-panel-frame:is([data-view="details"], [data-view="selection"]) {
-    --media-panel-height: 44px;
+.media-panel-shell[data-band="slim"] .media-panel-frame {
+    --media-panel-band: 44px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -198,6 +198,29 @@
 /* The idle view lets the library band's peek leave the frame. */
 .media-panel-view--idle {
     overflow: visible;
+}
+
+/* The slim band's idle view keeps what it shows on its one line: the loading placeholder, and
+   the name and the hint of a work folder, which has no library band. */
+.media-panel-shell[data-band="slim"] .media-panel-loading {
+    height: 100%;
+}
+
+.media-panel-shell[data-band="slim"] .media-panel-view--idle > .empty-state {
+    flex-direction: row;
+    gap: var(--space-5);
+    height: 100%;
+    padding: 0 var(--space-8);
+    white-space: nowrap;
+}
+
+.media-panel-shell[data-band="slim"] .media-panel-view--idle > .empty-state > * {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--text-sm);
+    text-overflow: ellipsis;
 }
 
 /* A poster or a cover: an image in a 2:3 frame on the deep fill, whose width the view sets.

@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The slim band covers the library band too, so the media table stays where it is.** With
+  Band Height set to Slim, the band above the media table was one 44 px line for a file or a
+  selection but went back to the 122 px library band whenever nothing was selected, so the table
+  jumped 78 px each time you clicked a row or went back to the library. The library band is now a
+  44 px line too, with the library's name, its titles, files, and size on disk, the titles added in
+  the last 30 days, and Explore Library, which still opens the drawer under it. The shelf of recent
+  posters shows only with Full.
+
 - **Internal — The development tools keep their temp files under the system temp directory.**
   The visual suite's browser profiles, table benchmark snapshots, the private preview's data root,
   the dev server's rendered files, a gate check's output, and Infection's working files no longer
