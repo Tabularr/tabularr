@@ -6,6 +6,7 @@ namespace App\Backup;
 
 use App\Config\SettingsRegistry;
 use App\Core\Database\Migration\SchemaMigrator;
+use App\Core\Database\SqlIdentifier;
 use App\Core\Database\SqliteConnection;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Files\PrivateDataFile;
@@ -313,24 +314,32 @@ final readonly class BackupStaging
      */
     private function nulByteRefusal(string $backupPath, string $stagingPath): ?Result
     {
-        $columns = [];
-        foreach (self::nulByteColumns() as [$table, $column, $json]) {
-            $columns[] = [$table, $column, $json ? 'instr("' . $column . '", \'\u0000\') > 0' : "instr(CAST(\"{$column}\" AS BLOB), x'00') > 0"];
-        }
-
         $staged = null;
         $found = [];
         $total = 0;
+        /** @var array<string, list<string>> $tableColumns */
+        $tableColumns = [];
 
         try {
             $staged = new SqliteConnection($stagingPath, SQLITE3_OPEN_READONLY);
             $staged->enableExceptions(true);
-            foreach ($columns as [$table, $column, $holdsTheByte]) {
-                $present = $staged->querySingle("SELECT COUNT(*) FROM pragma_table_info('{$table}') WHERE name = '{$column}'");
-                if (Cast::toInt($present) === 0) {
+            foreach (self::nulByteColumns() as [$table, $column, $json]) {
+                $quotedTable = SqlIdentifier::quote($table);
+                if (!isset($tableColumns[$table])) {
+                    $tableColumns[$table] = [];
+                    $info = $staged->query('PRAGMA table_info(' . $quotedTable . ')');
+                    while ($info !== false && is_array($row = $info->fetchArray(SQLITE3_ASSOC))) {
+                        $tableColumns[$table][] = Cast::toString($row['name'] ?? '');
+                    }
+                }
+                if (!in_array($column, $tableColumns[$table], true)) {
                     continue;
                 }
-                $count = Cast::toInt($staged->querySingle("SELECT COUNT(*) FROM \"{$table}\" WHERE {$holdsTheByte}"));
+                $quotedColumn = SqlIdentifier::quote($column);
+                // A JSON column holds the byte as the escape \u0000, and any other column holds the byte itself.
+                $count = Cast::toInt($json
+                    ? $staged->querySingle('SELECT COUNT(*) FROM ' . $quotedTable . ' WHERE instr(' . $quotedColumn . ", '\\u0000') > 0")
+                    : $staged->querySingle('SELECT COUNT(*) FROM ' . $quotedTable . ' WHERE instr(CAST(' . $quotedColumn . " AS BLOB), x'00') > 0"));
                 if ($count > 0) {
                     $found[] = number_format($count) . ' in ' . $table . '.' . $column;
                     $total += $count;

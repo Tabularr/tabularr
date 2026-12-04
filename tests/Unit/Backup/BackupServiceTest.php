@@ -3158,24 +3158,26 @@ final class BackupServiceTest extends TestCase
 
     /**
      * A restore stopped while it staged leaves a copy the size of the database beside it. Only a
-     * later restore swept it, which may never come, so the scheduled backup sweeps it too.
+     * later restore swept it, which may never come, so the scheduled backup sweeps it too. No
+     * restore holds the staging lock for such a copy, so the backup deletes it however new it is,
+     * and {@see testABackupKeepsTheStagingCopyOfARestoreThatIsStillRunning} holds the other half.
      */
     public function testABackupRemovesTheCopyAStoppedRestoreLeftBesideTheDatabase(): void
     {
         mkdir($this->backupDir, 0777, true);
         $livePath = $this->liveDir . '/tabularr.db';
         file_put_contents($livePath, '');
-        $abandoned = $livePath . '.restore-aaaaaaaaaaaa.tmp';
-        file_put_contents($abandoned, 'a whole database');
-        touch($abandoned, time() - SettingsRegistry::BACKUP_SCRATCH_TTL_SECONDS - 60);
-        $inFlight = $livePath . '.restore-bbbbbbbbbbbb.tmp';
-        file_put_contents($inFlight, 'a restore staging now');
+        $old = $livePath . '.restore-aaaaaaaaaaaa.tmp';
+        file_put_contents($old, 'a whole database');
+        touch($old, time() - SettingsRegistry::BACKUP_SCRATCH_TTL_SECONDS - 60);
+        $new = $livePath . '.restore-bbbbbbbbbbbb.tmp';
+        file_put_contents($new, 'a copy a restore stopped a moment ago left');
 
         $result = $this->createServiceWithSettings([], $this->backupDir, $livePath)->createBackup('sweeps-restore-staging');
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertFileDoesNotExist($abandoned);
-        self::assertFileExists($inFlight);
+        self::assertFileDoesNotExist($old);
+        self::assertFileDoesNotExist($new, 'A copy no restore holds is left by a stopped restore, whatever its age.');
     }
 
     // ---------------------------------------------------------------------
