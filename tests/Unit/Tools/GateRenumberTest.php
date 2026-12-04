@@ -416,19 +416,20 @@ final class GateRenumberTest extends TestCase
      */
     private static function idFloor(array $titles, array $libraries = ['cache_statistics' => "['library_id']"]): string
     {
-        /** @param array<string,string> $lines */
-        $group = static function (array $lines): string {
-            $text = '';
-            foreach ($lines as $table => $columns) {
-                $text .= "            '{$table}' => {$columns},\n";
-            }
-
-            return $text;
-        };
-
         return "<?php\n\nnamespace App\\Core\\Database;\n\nfinal class IdSequenceFloor\n{\n    private const array COLUMNS = [\n"
-            . "        'titles' => [\n" . $group($titles) . "        ],\n"
-            . "        'libraries' => [\n" . $group($libraries) . "        ],\n    ];\n}\n";
+            . "        'titles' => [\n" . self::floorLines($titles) . "        ],\n"
+            . "        'libraries' => [\n" . self::floorLines($libraries) . "        ],\n    ];\n}\n";
+    }
+
+    /** @param array<string,string> $lines table to columns */
+    private static function floorLines(array $lines): string
+    {
+        $text = '';
+        foreach ($lines as $table => $columns) {
+            $text .= "            '{$table}' => {$columns},\n";
+        }
+
+        return $text;
     }
 
     /** Another branch takes V292 on the trunk while this one waits. */
