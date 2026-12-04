@@ -93,9 +93,20 @@
                 }
             }
 
-            // 2) Common function factory names.
+            // 2) The vendored libbitsub, through its loader, whose signature is known. It is asked
+            // once and its error is passed out, because the badge shows it, and asking again in
+            // another shape would fetch the stream, and demux the video, once more.
+            if (typeof window.libbitsub?.createRenderer === "function") {
+                const out = await window.libbitsub.createRenderer({video, sourceUrl, subtitleTrack});
+                const handle = normalizeRendererHandle(out);
+                if (handle) {
+                    return handle;
+                }
+                throw new Error("libbitsub did not give back a renderer.");
+            }
+
+            // 3) Common function factory names.
             const fnFactories = [
-                window.libbitsub?.createRenderer,
                 window.libpgsjs?.createRenderer,
                 window.libpgs?.createRenderer,
             ];
@@ -106,7 +117,7 @@
                 }
             }
 
-            // 3) Common constructor names.
+            // 4) Common constructor names.
             const ctors = [
                 window.LibBitSubRenderer,
                 window.BitSubRenderer,

@@ -1863,6 +1863,7 @@ final class MediaServerSatelliteWriterTest extends TestCase
             false,
             MusicSectionMode::Include,
             $servedPaths,
+            new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()),
         );
     }
 

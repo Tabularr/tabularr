@@ -1168,6 +1168,29 @@ final class SqliteFileSwap
     }
 
     /**
+     * Moves a file that {@see setAside()} moved, and its sidecars, back to `$dbPath`, which a
+     * choice that stopped partway uses to leave everything as it found it.
+     *
+     * @return Result<null>
+     */
+    public static function putBack(string $setAsidePath, string $dbPath): Result
+    {
+        foreach (['', '-wal', '-shm'] as $suffix) {
+            $from = $setAsidePath . $suffix;
+            if ($setAsidePath === '' || !file_exists($from)) {
+                continue;
+            }
+            if (file_exists($dbPath . $suffix) || !@rename($from, $dbPath . $suffix)) {
+                return Result::fileSystemFailure('Could not move ' . $from . ' back to ' . $dbPath . $suffix . ', so it is kept there.')
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+        }
+
+        return Result::success('Moved ' . $setAsidePath . ' back to ' . $dbPath . '.', LogLevel::Info)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The dated set-aside name for `$dbPath`, numbered when it is taken, because a rename onto an
      * earlier set-aside file replaces it on Linux.
      */

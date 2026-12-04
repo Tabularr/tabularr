@@ -1764,7 +1764,7 @@ final class MediaServerSyncPipeline
         // connections a bare library name does not say which server is being read.
         $namesConnection = count($this->connectionRegistry->getEnabledConnections($service->value)) > 1;
 
-        $run = MediaServerSyncRun::start($connection, $connectionId, $service, $baseUrl, $token, $stats, $progress, $scopePaths, $sweep, $respectWatermark, $musicSections, $this->servedPaths($connectionId), $namesConnection, $cover, $fenced);
+        $run = MediaServerSyncRun::start($connection, $connectionId, $service, $baseUrl, $token, $stats, $progress, $scopePaths, $sweep, $respectWatermark, $musicSections, $this->servedPaths($connectionId), $this->resultHandler, $namesConnection, $cover, $fenced);
         $adapter->confirmServer($run);
         $paused = $this->pause->reason($connectionId, $connection->name);
         if ($paused !== '') {
@@ -1793,7 +1793,7 @@ final class MediaServerSyncPipeline
         if ($baseUrl === '' || $token === '') {
             return '';
         }
-        $adapter->confirmServer(MediaServerSyncRun::start($connection, $connectionId, $service, $baseUrl, $token, new MediaServerSyncStats(), $progress, null, false, false, MusicSectionMode::Include, []));
+        $adapter->confirmServer(MediaServerSyncRun::start($connection, $connectionId, $service, $baseUrl, $token, new MediaServerSyncStats(), $progress, null, false, false, MusicSectionMode::Include, [], $this->resultHandler));
         $paused = $this->pause->reason($connectionId, $connection->name);
         if ($paused !== '') {
             $this->logger->notice($paused, LogCategory::forClass(self::class));
@@ -1817,7 +1817,7 @@ final class MediaServerSyncPipeline
         if ($baseUrl === '' || $token === '') {
             return;
         }
-        $run = MediaServerSyncRun::start($connection, $connectionId, $service, $baseUrl, $token, new MediaServerSyncStats(), $progress, null, false, false, MusicSectionMode::Include, $this->servedPaths($connectionId));
+        $run = MediaServerSyncRun::start($connection, $connectionId, $service, $baseUrl, $token, new MediaServerSyncStats(), $progress, null, false, false, MusicSectionMode::Include, $this->servedPaths($connectionId), $this->resultHandler);
 
         $librariesResult = $adapter->listLibraries($run);
         $librariesResult->log($this->resultHandler, __METHOD__);

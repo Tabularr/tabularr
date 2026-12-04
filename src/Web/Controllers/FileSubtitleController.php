@@ -21,6 +21,7 @@ use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextState;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrackKind;
 use App\MediaProcessing\Subtitles\SubtitleTextNormalizer;
 use App\Realtime\Mercure\MercureTopics;
+use App\Streaming\MpegTsPesUnwrapper;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Web\Http\ApiResponder;
 use App\Web\Http\OpenedFile;
@@ -295,12 +296,15 @@ final class FileSubtitleController
     }
 
     /**
-     * GET /ui/files/{mediaFileId}/embedded-subtitle?track=N&format=vtt|ass|sup|mks, and the same
-     * under /ui/staged/{id}/outputs/{index} and /ui/trash-copies/{id}
+     * GET /ui/files/{mediaFileId}/embedded-subtitle?track=N&format=vtt|ass|sup|pes|mks, and the
+     * same under /ui/staged/{id}/outputs/{index} and /ui/trash-copies/{id}
      *
-     * `sup` and `mks` copy a bitmap track's packets unchanged. `sup` is for PGS alone, because
-     * FFmpeg's sup muxer refuses every other codec, and `mks` puts VobSub or any other bitmap
-     * codec in a Matroska file that the browser renderer reads.
+     * `sup`, `pes`, and `mks` copy a bitmap track's packets unchanged. `sup` is for PGS alone,
+     * because FFmpeg's sup muxer refuses every other codec. `pes` is for DVB, which libbitsub reads
+     * only from MPEG PES packets: FFmpeg copies the track into MPEG-TS with no mux delay, because
+     * the delay would move every cue 1.4 s later, and {@see MpegTsPesUnwrapper} sends the PES
+     * packets the transport packets carry. `mks` puts VobSub or any other bitmap codec in a
+     * Matroska file that the browser renderer reads.
      *
      * A library file's trashed copy is included: the preview modal offers the same track list
      * for a trashed file as for a live one, so refusing it left every one of those tracks
@@ -317,12 +321,14 @@ final class FileSubtitleController
         $trackIndex = max(0, $request->getIntQuery('track', 0));
 
         $format = strtolower($request->getStringQuery('format', 'vtt'));
-        $format = in_array($format, ['vtt', 'ass', 'sup', 'mks'], true) ? $format : 'vtt';
-        $isBitmap = $format === 'sup' || $format === 'mks';
+        $format = in_array($format, ['vtt', 'ass', 'sup', 'pes', 'mks'], true) ? $format : 'vtt';
+        $isBitmap = $format === 'sup' || $format === 'pes' || $format === 'mks';
+        $asPes = $format === 'pes';
 
         $outputFormat = match ($format) {
             'ass' => 'ass',
             'sup' => 'sup',
+            'pes' => 'mpegts',
             'mks' => 'matroska',
             default => 'webvtt',
         };
@@ -337,6 +343,7 @@ final class FileSubtitleController
             ->with('-i', WindowsLongPath::forToolArgument($realFilePath))
             ->with('-map', '0:s:' . $trackIndex)
             ->withWhen($isBitmap, '-c:s', 'copy')
+            ->withWhen($asPes, '-muxdelay', '0', '-muxpreload', '0')
             // ffmpeg ends at the size itself, because on Windows it writes ahead of a browser that reads slowly.
             ->with('-fs', (string) SettingsRegistry::EMBEDDED_SUBTITLE_STREAM_MAX_BYTES)
             ->with('-f', $outputFormat, 'pipe:1');
@@ -344,8 +351,13 @@ final class FileSubtitleController
         $this->logger->debug('embeddedSubtitle() ffmpeg cmd subject=' . $subject->key . ' track=' . $trackIndex . ' format=' . $outputFormat, LogCategory::forClass(self::class));
 
         return Response::withStream(
-            static function () use ($command): void {
-                ToolStream::send($command, SettingsRegistry::EMBEDDED_SUBTITLE_STREAM_MAX_BYTES);
+            static function () use ($command, $asPes): void {
+                $unwrapper = $asPes ? new MpegTsPesUnwrapper() : null;
+                ToolStream::send(
+                    $command,
+                    SettingsRegistry::EMBEDDED_SUBTITLE_STREAM_MAX_BYTES,
+                    $unwrapper === null ? null : $unwrapper->push(...),
+                );
             },
             ['Content-Type' => $contentType, 'Cache-Control' => 'no-store'],
         );

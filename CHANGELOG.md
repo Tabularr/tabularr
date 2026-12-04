@@ -23,6 +23,20 @@ All notable changes to this project are documented here. The format follows
   answered held it for about two minutes. Both now end at once and ask every app at the same
   time, and each app's result shows on the page as soon as that app answers or its 40-second wait
   ends. Leaving the page does not stop them, and the page shows the results when you come back.
+- **Backup — An older version offers the backup from before the update.** When Tabularr starts on
+  a database or a settings file that a newer version changed, it no longer only refuses. It shows
+  *This Data Comes from a Newer Version*, which names the backup Tabularr made before that update,
+  says when it was made, and that everything recorded since then is lost and your media files are
+  not touched. It restores the backup only when you confirm, moves the newer files aside rather than
+  deleting them, and asks a browser on another computer for the recovery code from the data folder.
+  The newest backup made before an update is now kept outside *Retention Count* until the next
+  update makes another, and Settings → Backups marks it *Kept*. Windows Setup no longer refuses to
+  install an older version over newer data. It says whether such a backup is there and what is lost,
+  and asks. This works when you go back to 0.2.0 or any later version.
+- **Deploy — A release of bug fixes is a patch release.** A version whose last number moves, such as
+  0.2.1, now holds bug fixes of any size, and still never changes the database or the settings file,
+  so you can go back from it by installing the version before it. A new feature or a change to the
+  database or the settings file moves the middle number.
 - **Performance — The first Folder View page after a scan that added files opens as fast as any
   other.** A scan that adds files now counts the files and folders of the Folder View that shows
   every library with no filter as it ends, so the first page after it reads that count rather than
@@ -35,6 +49,13 @@ All notable changes to this project are documented here. The format follows
   runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
   Kerberos used them and it already left that runtime, so the build no longer makes them and the
   notices, and the License tag of the .rpm, credit only what the runtime holds.
+- **UI — Media Server Episodes on Metadata Matches lists each file under its series.** The table of
+  *Wrong Episodes*, *Waiting for Episode Matching*, and *Hidden*'s files names each series once, in
+  a heading row with how many of its files the view holds and, outside *Hidden*, a *Hide All*
+  button that hides them all. Each file is one row of the same height: its episode number, the episode the file holds over
+  the file's name, and the episode the media server shows, in orange, after the server's logo. The
+  file's name gets about four times the width it had at 1280 pixels, and *Open* and *Hide* are icon
+  buttons at the end of the row.
 
 ### Fixed
 
@@ -64,6 +85,28 @@ All notable changes to this project are documented here. The format follows
   ranked them in their built-in order for the cast, while the title's name and poster came from the
   provider the merge put first, so a title could show TVDB's cast beside TMDB's name. The cast now
   follows the order the merge uses.
+- **Connections — A path with a NUL byte that a connection sends is logged wherever Tabularr leaves
+  it out.** Plex, Jellyfin, Emby, Bazarr, Tdarr, Lidarr, and the other connections already mapped such
+  a path to no file, because no file name can hold the byte, but most of them left it out without a
+  word. Each now writes one Warning on the Events page for each such path, with the byte shown as
+  `\0`. Playing, streaming, or downloading a file whose stored path holds the byte now answers that the
+  file is not on disk before asking the disk, and logs the same Warning.
+- **Desktop — The folder picker of the desktop app is titled "Choose a folder".** The picker that
+  the folder button beside a path field opens, as in Add Library Path, was titled "Choose
+  directory", with no article and with a word the operating system's own picker does not use.
+- **UI — The video preview draws DVB subtitles, and the Bitmap Subtitles badge says why when
+  this browser cannot draw a track.** A DVB subtitle track drew nothing in the browser renderer,
+  because the renderer cannot read DVB from the Matroska stream Tabularr sent it. Tabularr now
+  sends a DVB track in the layout the renderer reads. When the renderer cannot read a track, or
+  the track holds no picture, the badge beside Bitmap Subtitles now gives the reason and suggests
+  *Burn in at 480p* or *Burn in at Full Quality*, where it said "Drawn by this browser". After a
+  seek back to a moment between two VobSub subtitles, the later subtitle no longer stays on screen.
+- **Library — The scan bar keeps to the time on a slow network share.** On a share slow enough
+  that the file walk took 4.5 times its estimate, the bar read 89% when the walk ended at a fifth
+  of the scan's time and then crept through the MediaInfo step. A walk that runs one and a half
+  times or more slower than its estimate now makes the MediaInfo step's estimate slower by the same
+  factor, up to four times, so the same scan read 64% when its walk ended.
+
 - **Library — After a metadata provider is turned on, later Library Scans reach every title it
   still owes.** A plain Library Scan asks the provider about at most 1,000 of the titles it still
   owes, the ones that waited longest first. A title it could not answer, such as one no source

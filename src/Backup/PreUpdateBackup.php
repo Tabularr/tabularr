@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Backup;
 
+use App\Backup\Recovery\PreUpdateBackupName;
 use App\Core\AppVersion;
 use App\Core\Database\Migration\UpdateBackup;
 use App\Core\Database\SqliteConnection;
@@ -20,7 +21,9 @@ use App\Core\Models\Result;
  * may run yet. Its name starts with `pre_update_` and says which version of Tabularr updated the
  * database from which schema, as in `pre_update_v0.1.0.16300-beta_from_v246_20261128_101500.db.gz`.
  * It goes straight into the backup folder when that folder is on the disk of the database, and
- * otherwise once the update finishes. There it counts toward the backups kept like any other backup.
+ * otherwise once the update finishes. The newest of them is kept outside Retention Count until the
+ * next update makes another, because it is the one an older version offers to restore, and every
+ * older one counts toward the backups kept like any other backup.
  */
 final readonly class PreUpdateBackup implements UpdateBackup
 {
@@ -37,7 +40,7 @@ final readonly class PreUpdateBackup implements UpdateBackup
         // A try that was stopped while it copied left its half copy, which goes before this copy
         // needs its room.
         $this->copies->removeStoppedRuns($dbPath, $this->runLock);
-        $stem = 'pre_update_' . AppVersion::display() . '_from_v' . $fromVersion . '_' . gmdate('Ymd_His');
+        $stem = PreUpdateBackupName::stem(AppVersion::display(), $fromVersion, time());
         $made = $this->runLock->whileRunning(fn(): WaitingCopyOutcome => $this->copies->make($db, $dbPath, $stem, intoTheFolder: true));
         if ($made->path !== '') {
             $this->logger->info('Backed up the database before the update to ' . $made->path

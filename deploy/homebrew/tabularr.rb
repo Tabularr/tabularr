@@ -16,6 +16,9 @@ class Tabularr < Formula
   desc "Library manager for movies, series, and music, used in a browser"
   homepage "https://tabularr.com"
   url "https://github.com/tabularr/tabularr/releases/download/v0.1.0.10237-beta/tabularr-0.1.0.10237-beta-macos-arm64.tar.gz"
+  # The formula names its version because Homebrew misreads it from the tarball's name,
+  # Tabularr.<version>.macos-arm64-server.tar.gz: it reads a beta's version with a dot after it and
+  # a release's version without its build number. brew audit accepts the line for that name.
   version "0.1.0.10237-beta"
   sha256 "8e31a3d597926e53683b8a7b98c7e23328bf6c627005fa7d9a4f665be834ffe2"
   license "AGPL-3.0-or-later"

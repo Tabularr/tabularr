@@ -860,6 +860,49 @@ final class ScanProgressReporter implements WorkProgressListener
     }
 
     /**
+     * Prices media info's files by the walk's pace when the walk runs slower than its estimate.
+     * Media info's costs were measured on a fast disk, and its reads come from the same share the
+     * walk lists, so a walk 4 times slower than its estimate says the reads will be slower too.
+     * Without it a lab guest's slow share showed 88% when its walk ended at 21% of the scan's
+     * time, because media info shows its own pace only once it has read a tenth of its files
+     * for 10 s, and the bar never moves back.
+     *
+     * The walk's pace is its time over the cost of the files it has compared, taken once it has
+     * run {@see SettingsRegistry::SCAN_PACE_EVIDENCE_SECONDS} and compared {@see PACE_AFTER_SHARE}
+     * of its estimate, which is {@see runningSeconds()}'s rule. It is taken again at each update
+     * until the walk ends, so the walk's whole time sets the last one, and it stops at
+     * {@see SettingsRegistry::SCAN_SLOW_WALK_MEDIA_INFO_SLOWDOWN_CAP}. A walk less than
+     * {@see SettingsRegistry::SCAN_SLOW_WALK_FACTOR} times slower than its estimate leaves media
+     * info at its cost, because production's own walks vary that much. The time media info has
+     * earned stays as it is, and the part of its estimate still to come is scaled, as
+     * {@see useMediaInfoReads()} scales it.
+     */
+    private function followTheWalkPace(): void
+    {
+        $estimate = $this->estimates[ScanPhase::reconcile()->value] ?? 0.0;
+        $ran = max(0.0, $this->clock->now() - ($this->stageStartedAt[ScanPhase::reconcile()->value] ?? $this->phaseStartedAt));
+        $compared = min($this->reconcileSecondsDone, $estimate);
+        if ($estimate <= 0.0 || $compared < self::PACE_AFTER_SHARE * $estimate || $ran < SettingsRegistry::SCAN_PACE_EVIDENCE_SECONDS) {
+            return;
+        }
+        $pace = $ran / $compared;
+        $slowdown = $pace < SettingsRegistry::SCAN_SLOW_WALK_FACTOR ? 1.0 : min(SettingsRegistry::SCAN_SLOW_WALK_MEDIA_INFO_SLOWDOWN_CAP, $pace);
+        if ($slowdown === $this->costs->mediaInfoSlowdown()) {
+            return;
+        }
+        $scale = $slowdown / $this->costs->mediaInfoSlowdown();
+        $key = ScanPhase::mediaInfo()->value;
+        if (isset($this->estimates[$key])) {
+            $done = min($this->mediaInfoSecondsDone, $this->estimates[$key]);
+            $this->estimates[$key] = $done + ($this->estimates[$key] - $done) * $scale;
+            $this->mediaInfoSecondsDone = $done;
+        }
+        $this->laneWaveOneSeconds *= $scale;
+        $this->unreadMediaInfoSeconds *= $scale;
+        $this->costs = $this->costs->withMediaInfoSlowdown($slowdown);
+    }
+
+    /**
      * Counts one file the walk's comparison or media info has finished, at its class's cost. It
      * publishes nothing, because it runs once per file and the caller's own advance publishes.
      */
@@ -2603,6 +2646,9 @@ final class ScanProgressReporter implements WorkProgressListener
      */
     private function timePercent(bool $complete): int
     {
+        if ($this->phase === ScanPhase::reconcile()) {
+            $this->followTheWalkPace();
+        }
         [$earned, $total, $walk] = $this->scanTime();
         $gained = $earned - $this->timeEarned;
         $left = $total - $this->timeEarned;

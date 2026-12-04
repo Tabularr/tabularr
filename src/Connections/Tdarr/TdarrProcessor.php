@@ -197,7 +197,7 @@ class TdarrProcessor
             $this->monotonicClock->now(),
             $ttl,
             $fetch,
-            static fn(): PathMapper => new PathMapper($connection->pathMappings),
+            fn(): PathMapper => (new PathMapper($connection->pathMappings))->withRefusalLog($this->logger, self::class),
         );
 
         // The snapshot reports the first failure of an outage once, so the warning logs once

@@ -343,7 +343,7 @@ if [ -d /run/systemd/system ]; then
         # dpkg passes the version configured before this one, which apt and a store replace with
         # an older one without a question.
         if [ -n "${2:-}" ] && dpkg --compare-versions "$2" gt "$(dpkg-query -W -f='${Version}' tabularr)"; then
-            log "this is an older version than the one that was installed. If it cannot read the database, the page says so and changes nothing."
+            log "this is an older version than the one that was installed. If a newer version changed the data, the page offers the backup from before that update and changes nothing until you confirm."
         fi
         log "restarting the service"
         service_action try-restart || true

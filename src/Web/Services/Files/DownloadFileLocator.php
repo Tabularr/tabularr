@@ -63,7 +63,8 @@ final class DownloadFileLocator
             return $this->refuse('database_failed media_file_id=' . $mediaFileId, ReaderMessage::of($read), 503, 'db_error');
         }
         $file = $read?->getValue();
-        if ($file === null || $file->deletedAt !== null || $file->filePath === '') {
+        if ($file === null || $file->deletedAt !== null || $file->filePath === ''
+            || PathNormalizer::refuseNulByte($file->filePath, 'The stored path of media_file_id=' . $mediaFileId)->log($this->resultHandler, __METHOD__)->isFailure()) {
             return $this->refuse('file_not_found media_file_id=' . $mediaFileId, 'File not found', 404, 'not_found');
         }
 

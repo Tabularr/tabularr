@@ -170,7 +170,7 @@ final class BazarrAdapterTest extends TestCase
         for ($episode = 1; $episode <= 20; $episode++) {
             $lookups[] = new SubtitleDownloadLookup('/tv/Show/Show - S01E' . $episode . '.en.srt', MediaKind::Series, [(string) (100 + $episode)]);
         }
-        $answers = (new BazarrDownloadHistory(new BazarrSubtitleHistory(new BazarrApi($fixture->http, $fixture->logger))))->downloadsOf(self::bazarr([]), $lookups)->getValue();
+        $answers = (new BazarrDownloadHistory(new BazarrSubtitleHistory(new BazarrApi($fixture->http, $fixture->logger), new \App\Core\Utils\ResultHandler($fixture->logger))))->downloadsOf(self::bazarr([]), $lookups)->getValue();
 
         self::assertSame(array_fill(0, 20, SubtitleDownloadOutcome::NotListed), array_map(static fn($answer): SubtitleDownloadOutcome => $answer->outcome, $answers));
         $urls = array_column($fixture->requests, 1);
@@ -192,7 +192,7 @@ final class BazarrAdapterTest extends TestCase
             ]])),
             Fixture::response((string) json_encode(['data' => [$movie]])),
         ]);
-        $answers = (new BazarrDownloadHistory(new BazarrSubtitleHistory(new BazarrApi($fixture->http, $fixture->logger))))->downloadsOf(self::bazarr([]), [
+        $answers = (new BazarrDownloadHistory(new BazarrSubtitleHistory(new BazarrApi($fixture->http, $fixture->logger), new \App\Core\Utils\ResultHandler($fixture->logger))))->downloadsOf(self::bazarr([]), [
             3 => new SubtitleDownloadLookup('/tv/Show/Show - S01E01.en.srt', MediaKind::Series, ['101']),
             5 => new SubtitleDownloadLookup('/tv/Show/Show - S01E02.en.srt', MediaKind::Series, ['102']),
             8 => new SubtitleDownloadLookup('/movies/Film (2020)/Film.en.srt', MediaKind::Movie, ['7']),
@@ -251,7 +251,7 @@ final class BazarrAdapterTest extends TestCase
         for ($episode = 1; $episode <= 5; $episode++) {
             $lookups[] = new SubtitleDownloadLookup('/tv/Show/Show - S01E' . $episode . '.en.srt', MediaKind::Series, [(string) (100 + $episode)]);
         }
-        $answers = (new BazarrDownloadHistory(new BazarrSubtitleHistory(new BazarrApi($fixture->http, $fixture->logger))))->downloadsOf(self::bazarr([]), $lookups);
+        $answers = (new BazarrDownloadHistory(new BazarrSubtitleHistory(new BazarrApi($fixture->http, $fixture->logger), new \App\Core\Utils\ResultHandler($fixture->logger))))->downloadsOf(self::bazarr([]), $lookups);
 
         self::assertTrue($answers->isSuccess());
         self::assertSame([0], array_keys($answers->getValue()), 'Only the first subtitle was answered about.');
@@ -275,7 +275,7 @@ final class BazarrAdapterTest extends TestCase
         for ($episode = 1; $episode <= 3; $episode++) {
             $lookups[] = new SubtitleDownloadLookup('/tv/Show/Show - S01E' . $episode . '.en.srt', MediaKind::Series, [(string) (100 + $episode)]);
         }
-        $answers = (new BazarrDownloadHistory(new BazarrSubtitleHistory(new BazarrApi($fixture->http, $fixture->logger))))->downloadsOf(self::bazarr([]), $lookups);
+        $answers = (new BazarrDownloadHistory(new BazarrSubtitleHistory(new BazarrApi($fixture->http, $fixture->logger), new \App\Core\Utils\ResultHandler($fixture->logger))))->downloadsOf(self::bazarr([]), $lookups);
 
         self::assertTrue($answers->isSuccess());
         self::assertSame([1, 2], array_keys($answers->getValue()), 'The subtitles after the one Bazarr failed on are answered.');
@@ -309,7 +309,7 @@ final class BazarrAdapterTest extends TestCase
         for ($episode = 1; $episode <= 10; $episode++) {
             $lookups[] = new SubtitleDownloadLookup('/tv/Show/Show - S01E' . $episode . '.en.srt', MediaKind::Series, [(string) (100 + $episode)]);
         }
-        $answers = (new BazarrDownloadHistory(new BazarrSubtitleHistory(new BazarrApi($fixture->http, $fixture->logger))))
+        $answers = (new BazarrDownloadHistory(new BazarrSubtitleHistory(new BazarrApi($fixture->http, $fixture->logger), new \App\Core\Utils\ResultHandler($fixture->logger))))
             ->downloadsOf(self::bazarr([]), $lookups, SubtitleReadDeadline::after($clock, 20));
 
         self::assertTrue($answers->isSuccess());
@@ -648,14 +648,14 @@ final class BazarrAdapterTest extends TestCase
     {
         $api = new BazarrApi($fixture->http, $fixture->logger);
 
-        return new BazarrSubtitleRejection(new BazarrSubtitleHistory($api), $api);
+        return new BazarrSubtitleRejection(new BazarrSubtitleHistory($api, new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger())), $api);
     }
 
     private static function resync(Fixture $fixture): BazarrSubtitleResync
     {
         $api = new BazarrApi($fixture->http, $fixture->logger);
 
-        return new BazarrSubtitleResync(new BazarrSubtitleHistory($api), $api);
+        return new BazarrSubtitleResync(new BazarrSubtitleHistory($api, new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger())), $api);
     }
 
     /**
@@ -665,7 +665,7 @@ final class BazarrAdapterTest extends TestCase
      */
     private static function downloadOf(Fixture $fixture, Connection $connection, SubtitleDownloadLookup $lookup): Result
     {
-        $answers = (new BazarrDownloadHistory(new BazarrSubtitleHistory(new BazarrApi($fixture->http, $fixture->logger))))->downloadsOf($connection, [$lookup]);
+        $answers = (new BazarrDownloadHistory(new BazarrSubtitleHistory(new BazarrApi($fixture->http, $fixture->logger), new \App\Core\Utils\ResultHandler($fixture->logger))))->downloadsOf($connection, [$lookup]);
         if ($answers->isFailure()) {
             return $answers;
         }

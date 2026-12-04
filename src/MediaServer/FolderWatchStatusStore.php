@@ -85,7 +85,7 @@ class FolderWatchStatusStore
     {
         $this->recordJellyfin(
             $this->idForTest($definition),
-            new PathMapper(ConfigNormalizer::normalizePathMappings($definition['path_mappings'] ?? null)),
+            (new PathMapper(ConfigNormalizer::normalizePathMappings($definition['path_mappings'] ?? null)))->withRefusalLog($this->resultHandler, __METHOD__),
             $libraries,
         );
     }

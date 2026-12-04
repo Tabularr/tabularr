@@ -731,6 +731,10 @@ services:
                 # that every path answers with the recovery page, opens no database, and comes
                 # back on the next request after a restore.
                 - Tests\Integration\Web\WebKernelUnavailableDatabaseTest
+                # A start on data a newer version wrote runs the real kernel, because its claim is
+                # that the restore offer answers, holds the newer database open nowhere, and
+                # restores only when a person confirms.
+                - Tests\Integration\Web\RestoreOfferTest
                 # A start with a restore parked for it runs the real composition root, because its
                 # claim is that the swap lands before the startup check opens the database file.
                 - Tests\Integration\Kernel\BootstrapParkedRestoreTest
@@ -826,6 +830,9 @@ services:
                 - App\Config\Writing\ConfigJsonStore
                 - App\Core\Lifecycle\PowerIntentFile
                 - App\Core\Diagnostics\AppProcessTableCache
+                # The restore offer writes the settings file a backup carries beside config.json
+                # and renames it over, as ConfigJsonStore does, without this version's schema.
+                - App\Backup\Recovery\NewerDataRestore
                 # A cached catalog icon under the data root, not a media file. Two workers
                 # may fetch the same icon at once, so the entry is written beside itself
                 # and renamed over, or a reader opens half an icon.
@@ -927,6 +934,7 @@ services:
                 # turns, the addresses of the Plex connections' host names, the names of this computer that
                 # only the resolver gives, the receipts of the address check's codes, and the data root's
                 # own folders.
+                - App\Backup\Recovery\NewerDataRestore
                 - App\Config\Deployment\ClaimCodeFile
                 - App\Config\Deployment\ListenScopeNotice
                 - App\Config\Deployment\PortChangeNotice

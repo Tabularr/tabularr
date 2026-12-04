@@ -230,7 +230,7 @@ class ServarrTrashUnmonitorProcessor implements MediaManagerTrashUnmonitor
      */
     private function stillOfThePath(ServarrContext $context, MonitorTarget $target, array $remoteIds, string $restoredPath, array &$notes): array
     {
-        $mapper = new PathMapper($context->getPathMappings());
+        $mapper = (new PathMapper($context->getPathMappings()))->withRefusalLog($this->resultHandler, __METHOD__);
         $kept = [];
         foreach ($remoteIds as $remoteId) {
             $folder = $this->monitorClient->folderOf($context, $target, $remoteId)->log($this->resultHandler, __METHOD__);
@@ -426,7 +426,7 @@ class ServarrTrashUnmonitorProcessor implements MediaManagerTrashUnmonitor
      */
     private function matchFiles(ServarrContext $context, array $remoteFiles, array $paths): array
     {
-        $mapper = new PathMapper($context->getPathMappings());
+        $mapper = (new PathMapper($context->getPathMappings()))->withRefusalLog($this->resultHandler, __METHOD__);
         /** @var array<string, int> $byLocal */
         $byLocal = [];
         foreach ($remoteFiles as $file) {

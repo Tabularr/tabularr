@@ -12,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
 use App\Nfo\OtherWriters\NfoOtherWriter;
 use App\Nfo\OtherWriters\NfoOtherWriting;
 use Override;
@@ -27,6 +28,7 @@ final readonly class JellyfinFamilyNfoSavers implements NfoOtherWriter
     public function __construct(
         private JellyfinFamilyApiClient $client,
         private ConnectionRegistry $connections,
+        private ResultHandler $resultHandler,
     ) {}
 
     #[Override]
@@ -43,7 +45,7 @@ final readonly class JellyfinFamilyNfoSavers implements NfoOtherWriter
         if ($libraries->isFailure()) {
             return $libraries;
         }
-        $mapper = new PathMapper($connection->pathMappings);
+        $mapper = (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         $writings = [];
         foreach ($libraries->getValue() as $library) {
             if (!in_array(strtolower(Cast::toString($library['CollectionType'] ?? '')), self::TYPES, true) || !self::saves($library['LibraryOptions'] ?? null)) {

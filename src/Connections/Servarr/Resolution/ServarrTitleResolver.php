@@ -75,7 +75,7 @@ class ServarrTitleResolver
         }
 
         $externalId = $this->contexts->extractExternalId($titlePath, $context->getIdType());
-        $paths = new ServarrTitlePath($context->getPathMappings());
+        $paths = (new ServarrTitlePath($context->getPathMappings()))->withRefusalLog($this->resultHandler, __METHOD__);
         if ($externalId === null) {
             return $this->refusal($context, $titlePath, invalidArgument: true);
         }

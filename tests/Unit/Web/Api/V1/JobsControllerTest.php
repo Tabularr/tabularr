@@ -791,7 +791,7 @@ final class JobsControllerTest extends TestCase
             $this->presets,
             new TaskRegistry(),
             new V1TaskOptions(new LaunchOptionSanitizer($logger), new TaskPresetOptionsValidator(), $this->optionKeys()),
-            new CallerPathTranslator(new MountMapResolver($config, $logger)),
+            new CallerPathTranslator(new MountMapResolver($config, $logger), new \App\Core\Utils\ResultHandler($logger)),
             new JobResource(new TaskRegistry(), $this->optionKeys()),
             new V1JobAnswer($this->jobs, new JobResource(new TaskRegistry(), $this->optionKeys()), new ResultHandler($logger), $logger),
             new ResultHandler($logger),

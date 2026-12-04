@@ -118,7 +118,7 @@ class ProviderMatchReview
      * `absent` is the sentence that says which view the address named and why it is not there,
      * when To Decide is shown in its place, and '' otherwise.
      *
-     * @return Result<array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, wrong: list<array{row: ShownEpisodeRow, link: string}>, groups: array<string, int>, whole: int, kinds: array<string, int>, series: string, total: int, page: int, pages: int, label: string, episodes: bool, absent: string}>
+     * @return Result<array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, wrong: list<array{row: ShownEpisodeRow, link: string}>, seriesFiles?: array<int, int>, groups: array<string, int>, whole: int, kinds: array<string, int>, series: string, total: int, page: int, pages: int, label: string, episodes: bool, absent: string}>
      */
     public function page(ReviewMatchesQuery $query): Result
     {
@@ -208,17 +208,20 @@ class ProviderMatchReview
         }
         if ($query->isHiddenFiles()) {
             $files = $this->wrong->hiddenPage($query->pageSize, $offset, $search);
+            $seriesFiles = $files->isFailure() ? $files : $this->wrong->seriesFiles($this->wrong->kinds(), $files->getValue(), hidden: true);
 
-            return $files->isFailure()
-                ? $files
-                : Result::successWithArray(['wrong' => $files->getValue()] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return $seriesFiles->isFailure()
+                ? $seriesFiles
+                : Result::successWithArray(['wrong' => $files->getValue(), 'seriesFiles' => $seriesFiles->getValue()] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         if ($query->isWrong()) {
-            $wrong = $this->wrong->page($query->wrongKinds($this->wrong->kinds()), $query->pageSize, $offset, $query->titleId, $search, $split);
+            $wrongKinds = $query->wrongKinds($this->wrong->kinds());
+            $wrong = $this->wrong->page($wrongKinds, $query->pageSize, $offset, $query->titleId, $search, $split);
+            $seriesFiles = $wrong->isFailure() ? $wrong : $this->wrong->seriesFiles($wrongKinds, $wrong->getValue());
 
-            return $wrong->isFailure()
-                ? $wrong
-                : Result::successWithArray(['wrong' => $wrong->getValue()] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return $seriesFiles->isFailure()
+                ? $seriesFiles
+                : Result::successWithArray(['wrong' => $wrong->getValue(), 'seriesFiles' => $seriesFiles->getValue()] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         if ($query->isMoved()) {
             $pairs = $this->moved->page($query->movedKinds(), $query->pageSize, $offset, $search);

@@ -88,7 +88,7 @@ abstract class WatchHistoryDatabaseTest extends LibraryMutationDatabaseTest
 
     protected function restorer(): WatchHistoryRestorer
     {
-        return new WatchHistoryRestorer($this->histories(), StubConnectionRegistry::of([$this->connection()]), $this->watchFiles(), new WatchHistoryStore($this->logger), $this->databases(), new WatchRestoreRunFactory(), new ResultHandler($this->logger));
+        return new WatchHistoryRestorer($this->histories(), StubConnectionRegistry::of([$this->connection()]), $this->watchFiles(), new WatchHistoryStore($this->logger), $this->databases(), new WatchRestoreRunFactory(new ResultHandler($this->logger)), new ResultHandler($this->logger));
     }
 
     protected function servers(): WatchHistoryServers

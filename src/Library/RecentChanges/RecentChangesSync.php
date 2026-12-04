@@ -511,7 +511,7 @@ class RecentChangesSync
         $cursor = $cursor->withTimedOutReads(0);
 
         $overlap = SettingsRegistry::RECENT_CHANGES_OVERLAP_SECONDS;
-        $mapper = new PathMapper($connection->pathMappings, $this->libraryRoots());
+        $mapper = (new PathMapper($connection->pathMappings, $this->libraryRoots()))->withRefusalLog($this->resultHandler, __METHOD__);
         $titles = ConnectionRole::forType($connection->type) === ConnectionRole::MediaServer
             ? new ChangedTitles(SettingsRegistry::RECENT_CHANGES_READ_PART_TITLES, fn(string $remote): ?string => $this->localPath($mapper, $remote)[1] ?? null)
             : null;

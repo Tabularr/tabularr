@@ -271,7 +271,7 @@ class WatchPutBackService
 
             return Result::dependencyFailure($connection->name . ' did not list the series.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
-        $shown = self::paths(array_merge(...array_values($seen->getValue())), new PathMapper($connection->pathMappings));
+        $shown = self::paths(array_merge(...array_values($seen->getValue())), (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__));
         if (!$ledger->saved($connection->id, $save->name, $shown)) {
             $ledger->finish();
 
@@ -543,7 +543,7 @@ class WatchPutBackService
         $alike = 0;
         $before = '';
         $asked = false;
-        $mapper = new PathMapper($connection->pathMappings);
+        $mapper = (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         while (true) {
             if ($stop()) {
                 return Result::runtimeFailure('The run was stopped before ' . $connection->name . ' listed the files.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
@@ -615,7 +615,7 @@ class WatchPutBackService
             return $seen;
         }
         $shown = [];
-        $mapper = new PathMapper($connection->pathMappings);
+        $mapper = (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         foreach ($series as $id => $name) {
             $paths = self::paths($seen->getValue()[$id] ?? [], $mapper);
             if ($paths === []) {

@@ -2982,9 +2982,6 @@ and a chip tooltip's tables are a grid in a hover panel.
   `data-table--inset` pads the first and last cell by the card gutter, for a table that fills
   a flush card, which is every settings table. `data-table--flush` pads them by nothing and
   drops the strip, for a table inside a padded box such as a report or the memory panel.
-- `data-table--roomy` is a list whose rows can hold two or three lines, such as Wrong Episodes on
-  Metadata Matches. Each cell keeps 12px above and below its text and no row height of its own,
-  so a row grows with its tallest cell and its buttons and badges stay in the middle of the row.
 - `data-table--pan` is a comparison of more columns than a narrow view holds. Below 960px its
   rows are one line of 26px at `--text-caption`, and it scrolls sideways under its first column.
   A column whose cells are all empty carries `data-table__empty` and is left out there, and a

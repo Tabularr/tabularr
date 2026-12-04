@@ -521,6 +521,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         $wrong->method('kinds')->willReturn([ShownEpisodeKind::Another]);
         $wrong->method('hiddenCount')->willReturn(Result::successWithInt(0));
         $wrong->method('hiddenPage')->willReturn(Result::successWithArray([]));
+        $wrong->method('seriesFiles')->willReturn(Result::successWithArray([]));
         $wrong->method('counts')->willReturnCallback(fn(?int $titleId = null): Result => Result::successWithArray($titleId === null ? $this->wrongKinds : ['another' => 2]));
         $wrong->method('seriesName')->willReturnCallback(static fn(int $titleId): Result => Result::successWithString($titleId === 7 ? 'Some Show (2024)' : ''));
         $wrong->method('page')->willReturnCallback(function (array $kinds, int $limit, int $offset, ?int $titleId): Result {

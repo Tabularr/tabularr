@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Services\Files;
 use App\Config\Config;
 use App\Core\Files\DiskOps;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Files\MediaFileRepository;
@@ -20,6 +21,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileLookup;
 use Tests\Support\Files\UnreadableMediaFiles;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Temp\ReachesLongSharePaths;
 
@@ -99,9 +101,35 @@ final class PlayableFileLocatorTest extends TestCase
         }
     }
 
-    private function locator(?\App\Core\Files\UnreachableRootGuard $rootGuard = null, ?\App\Library\Scanner\ShareMountPoints $shares = null): PlayableFileLocator
+    /**
+     * A stored path with a NUL byte names no file, so playing it, or a sidecar at it, is refused
+     * as not on disk before the disk is asked, and the refusal is logged at Warning with the
+     * byte shown as `\0` rather than written raw into the log.
+     */
+    public function testAPathWithANulByteIsRefusedBeforeTheDiskIsAsked(): void
     {
-        $logger = self::createStub(LoggerInterface::class);
+        $disk = new \Tests\Support\Files\InProcessDiskQuestions();
+        $logger = new SpyLogger();
+        $locator = $this->locator(\Tests\Support\Files\ProbeGuardFactory::silentShare('//nas/media', $disk), null, $logger);
+
+        foreach ([$locator->locateFile($this->mediaFile("//nas/media/a\0b.mkv"), 'test'), $locator->locatePath("//nas/media/a\0b.srt", 'test')] as $refused) {
+            self::assertInstanceOf(Response::class, $refused);
+            self::assertSame(404, $refused->getStatusCode());
+        }
+        $warnings = $logger->messagesAt(LogLevel::Warning);
+        self::assertCount(2, $warnings);
+        self::assertStringContainsString('//nas/media/a\0b.mkv, holds a NUL byte', $warnings[0]);
+        self::assertStringContainsString('//nas/media/a\0b.srt, holds a NUL byte', $warnings[1]);
+        foreach ($logger->entries as $entry) {
+            self::assertIsString($entry['message']);
+            self::assertStringNotContainsString("\0", $entry['message']);
+        }
+        self::assertSame([], $disk->asked);
+    }
+
+    private function locator(?\App\Core\Files\UnreachableRootGuard $rootGuard = null, ?\App\Library\Scanner\ShareMountPoints $shares = null, ?LoggerInterface $logger = null): PlayableFileLocator
+    {
+        $logger ??= self::createStub(LoggerInterface::class);
 
         return new PlayableFileLocator(
             $this->mediaFileRepository,
