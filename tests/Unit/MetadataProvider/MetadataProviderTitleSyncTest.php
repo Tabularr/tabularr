@@ -2140,6 +2140,36 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertCount(5, $this->owed(), 'The rest stay owed for the next scan.');
     }
 
+    /**
+     * A title no source names stays owed through a pass that cannot search, so a bounded pass that
+     * took it and left it owed puts it at the back of the owed list. The owed list is otherwise worked
+     * oldest first, and a thousand such titles at its front would be the whole share of every later
+     * plain scan, which would then never reach a title behind them that it could answer.
+     */
+    public function testAnOwedTitleABoundedPassCouldNotAnswerGoesToTheBackOfTheOwedList(): void
+    {
+        $bound = SettingsRegistry::METADATA_PROVIDER_OWED_TITLES_PER_PASS;
+        for ($id = 1; $id <= $bound; $id++) {
+            // No source names these titles, so a pass that does not search leaves each one owed.
+            $this->title($id, '/tv/Nameless ' . $id);
+            $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at) VALUES (3, {$id}, '2026-12-01 00:00:00')");
+        }
+        foreach ([$bound + 1, $bound + 2] as $id) {
+            $this->title($id, '/tv/Show ' . $id);
+            $this->sonarr($id, ['tmdb_id' => 10_000 + $id]);
+            $this->exec("INSERT INTO runtime.metadataprovider_owed_fetches (connection_id, media_title_id, owed_at) VALUES (3, {$id}, '2026-12-02 00:00:00')");
+            $this->provider->titles['series:' . (10_000 + $id)] = FakeMetadataProviderTitles::title((string) (10_000 + $id), MediaKind::Series, 'Show ' . $id);
+        }
+
+        foreach ([1, 2] as $scan) {
+            $result = $this->service()->syncTitles($this->connection(), [], false, true, new NullWorkProgress());
+            self::assertTrue($result->isSuccess(), 'Scan ' . $scan . ': ' . $result->getMessage());
+        }
+
+        self::assertSame(['series:' . (10_000 + $bound + 1), 'series:' . (10_000 + $bound + 2)], array_values(array_unique($this->provider->fetched)), 'The second plain scan reaches the titles behind the ones the first could not answer.');
+        self::assertCount($bound, $this->owed(), 'The titles no source names stay owed.');
+    }
+
     public function testAnOwedTitleWhoseFetchFailedStaysOwed(): void
     {
         $this->title(1, '/tv/Show');
