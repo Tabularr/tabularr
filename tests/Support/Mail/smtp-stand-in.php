@@ -11,7 +11,8 @@ declare(strict_types=1);
  * it listens on, then serves until it is ended.
  */
 
-[, $folder, $account] = $argv + ['', '', ''];
+$arguments          = array_values(array_filter(is_array($_SERVER['argv'] ?? null) ? $_SERVER['argv'] : [], is_string(...)));
+[, $folder, $account] = $arguments + ['', '', ''];
 $password = (string) file_get_contents($folder . '/password');
 $context  = stream_context_create(['ssl' => ['local_cert' => $folder . '/server.pem']]);
 $server   = stream_socket_server('tcp://127.0.0.1:0', $errno, $error, STREAM_SERVER_BIND | STREAM_SERVER_LISTEN, $context);
