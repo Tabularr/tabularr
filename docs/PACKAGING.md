@@ -727,6 +727,16 @@ the publisher was refused 11, 31 and 92 seconds after the removal, the last with
 just before the supervisor's write. The hub logged every new connection as a full TLS 1.3
 handshake.
 
+That left up to about two minutes, the supervisor's interval plus the handle's, so each client also
+replaces its handle before the first request after the supervisor wrote the file again, which
+`SystemCertificateStore::trustedRootsStamp()` tells from the file's size and its modified and created
+times, read with a `stat()` before each request. A root removed from Windows therefore stops a hub
+within the supervisor's 60 seconds. Measured on a Windows 11 guest the same way on 2026-12-04, with the
+removal placed just after a supervisor check that found nothing to write and the handles renewed 5
+seconds before the next one, the worst case for both: the supervisor wrote the file 57.6 seconds after
+the removal, the publisher with the age alone was refused 112.4 seconds after it, and the publisher
+that also reads the stamp was refused 58.4 seconds after it, on its first publish after the write.
+
 `deploy/windows/installer/cacert.json` pins the list by its date and SHA-256, and the build makes the
 address `https://curl.se/ca/cacert-<date>.pem` from the date. curl.se keeps the file of every date,
 back to 2016, so an old version still finds its list. The build compares the file after the download,

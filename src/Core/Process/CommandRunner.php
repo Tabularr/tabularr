@@ -1241,8 +1241,8 @@ class CommandRunner
     {
         $this->neverSpawned = true;
         $fault = $directory !== null
-            ? 'its output directory ' . $directory . ' is not writable.'
-            : 'its output directory could not be created. ' . $reason;
+            ? 'its output folder ' . $directory . ' is not writable.'
+            : 'its output folder could not be created. ' . $reason;
 
         return 'Cannot run ' . $command->program() . ': ' . $fault
             . ' On this platform a command writes its output to files there rather than to pipes,'

@@ -75,7 +75,7 @@ final class RefusedAppDirectoryLineTest extends TestCase
     public function testAWritableOrMissingFolderIsNotThisLine(): void
     {
         self::assertNull(RefusedAppDirectoryLine::for(null, self::TRASH, WriteProbeResult::writable(1), InstallShape::Service));
-        self::assertNull(RefusedAppDirectoryLine::for(null, self::TRASH, WriteProbeResult::missing('The directory does not exist.', 1), InstallShape::Service));
+        self::assertNull(RefusedAppDirectoryLine::for(null, self::TRASH, WriteProbeResult::missing('The folder does not exist.', 1), InstallShape::Service));
     }
 
     private function record(WriteProbeStatus $status, string $detail): DirectoryWriteProbeRecord

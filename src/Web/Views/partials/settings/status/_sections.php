@@ -18,7 +18,7 @@ $healthDescription = Cast::toString($healthDescription ?? 'What needs attention 
 
 $shellSections = [
     'health'  => ['title' => 'Health', 'icon' => Icon::Health, 'description' => $healthDescription],
-    'storage' => ['title' => 'Storage', 'icon' => 'fa-hard-drive', 'description' => 'Where Tabularr keeps its data and how much is there. Directory sizes are the last measurement, not live values.'],
+    'storage' => ['title' => 'Storage', 'icon' => 'fa-hard-drive', 'description' => 'Where Tabularr keeps its data and how much is there. Folder sizes are the last measurement, not live values.'],
     'version' => ['title' => 'Version', 'icon' => Icon::StatusInfo, 'description' => 'What is installed, and its license.'],
     'runtime' => ['title' => 'Runtime', 'icon' => 'fa-microchip', 'description' => 'The software that this installation runs on.'],
     'updates' => ['title' => 'Updates', 'icon' => Icon::AppUpdates, 'description' => 'Whether something newer exists, and the channel this installation follows.'],

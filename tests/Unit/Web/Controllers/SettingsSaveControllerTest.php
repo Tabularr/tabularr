@@ -426,7 +426,7 @@ final class SettingsSaveControllerTest extends TestCase
             'temp_dir' => '  ',
         ]));
 
-        self::assertStringContainsString('Custom Directory needs a Temp Directory', $response->getBody());
+        self::assertStringContainsString('Custom Folder needs a Temp Folder', $response->getBody());
         self::assertSame([], $this->written);
     }
 
@@ -439,7 +439,7 @@ final class SettingsSaveControllerTest extends TestCase
             'temp_dir' => '',
         ]));
 
-        self::assertStringNotContainsString('needs a Temp Directory', $response->getBody());
+        self::assertStringNotContainsString('needs a Temp Folder', $response->getBody());
     }
 
     /**

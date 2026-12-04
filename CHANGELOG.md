@@ -25,6 +25,26 @@ All notable changes to this project are documented here. The format follows
   while its window was open opened a second window exactly over the first, on the home page. The
   window that is open now comes to the front, restored if it was minimized, and a window opens only
   when none is open, as on a Mac. Ctrl+N, the window's New Window command, opens a second window.
+- **UI — Tabularr says folder where it said directory.** The settings call their folders Backup
+  Folder, Temp Folder, Trash Folder, Transcode Folder, Log Folder, Database Folder, and Data
+  Folder, the Settings → Tasks page has a Working Folder section with a Custom Folder choice, the
+  folder buttons say "Choose a folder", and the messages, the Events page, the Storage section of
+  the Status page, the command-line tools, and the manual say folder too, as Windows, macOS, and
+  the library pages do. Every name a program reads stays as it was, such as `trash_dir`, the keys
+  of config.json, the environment variables, the API, and the addresses of the settings pages, so
+  no configuration, script, or saved link changes.
+- **Desktop — On Linux, opening Tabularr again while its window is open brings that window to the
+  front.** Opening Tabularr from the app menu or a dock while its window was open opened a second
+  window exactly over the first, on the home page. The window that is open now comes to the front,
+  restored if it was minimized, and a window opens only when none is open, as on a Mac. The tray
+  icon's New Window and Ctrl+N open a second window.
+- **Desktop — On Windows, the tray icon and the taskbar button's menu have New Window.** Every
+  launch of Tabularr on Windows opens a new window, from the Start menu, the desktop icon, or
+  Shift+click on the taskbar button, as Chrome, Edge, and File Explorer do, while a plain click on
+  the taskbar button switches to the open window. The tray icon's menu and the menu that a
+  right-click on the taskbar button opens now offer New Window as well, which the Linux and macOS
+  tray icons already did, and windows opened from the Start menu and from the desktop icon share
+  one taskbar button.
 - **Performance — The preset website draws its previews sooner.** A preview frame on
   presets.tabularr.com loaded the whole stylesheet of Tabularr, 357 KB, and each card was asked
   for again on every visit. A frame now loads only the rules a preview uses, about 130 KB, which
@@ -238,11 +258,12 @@ All notable changes to this project are documented here. The format follows
   24 hours, so a change to the file of trusted roots reached it only a day later. It now reads the
   file again every 60 seconds, as often as Tabularr writes it.
 - **Deploy — A Mercure hub whose root certificate was removed from Windows stops being trusted
-  within about two minutes.** The connection that sends live page updates to a hub at an https
+  within about a minute.** The connection that sends live page updates to a hub at an https
   address stays open and resumes its encrypted session, and neither is checked against the trusted
   roots again, so a hub whose root was removed stayed trusted for as long as Tabularr kept sending.
-  Tabularr now opens a new connection to the hub every minute, which checks the hub's certificate
-  in full.
+  Tabularr now opens a new connection to the hub as soon as it writes the change to its file of
+  trusted roots, which it does within a minute, and at least every minute, and the new connection
+  checks the hub's certificate in full.
 - **UI — A VobSub subtitle inside a video shows in the video player.** The player drew nothing for
   a VobSub track when it drew picture subtitles in the browser, because Tabularr sent every picture
   subtitle in the form that holds only PGS subtitles. Tabularr now sends a VobSub track in a

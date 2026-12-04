@@ -26,9 +26,9 @@ final class MeasureFolderSizesSystemTaskTest extends TestCase
     /** @return iterable<string, array{int, string}> */
     public static function counts(): iterable
     {
-        yield 'none' => [0, 'Measured 0 data directories.'];
-        yield 'one' => [1, 'Measured 1 data directory.'];
-        yield 'several' => [8, 'Measured 8 data directories.'];
+        yield 'none' => [0, 'Measured 0 data folders.'];
+        yield 'one' => [1, 'Measured 1 data folder.'];
+        yield 'several' => [8, 'Measured 8 data folders.'];
     }
 
     #[DataProvider('counts')]
@@ -38,7 +38,7 @@ final class MeasureFolderSizesSystemTaskTest extends TestCase
         $meter->method('run')->willReturn(Result::successWithInt($count));
         $task = new MeasureFolderSizesSystemTask($meter, self::createStub(LoggerInterface::class), $this->trashRootWait());
         $reporter = $this->createMock(TaskProgressReporter::class);
-        $reporter->expects(self::once())->method('emit')->with('running', 5, 'Measuring the data directories.', null, 'info');
+        $reporter->expects(self::once())->method('emit')->with('running', 5, 'Measuring the data folders.', null, 'info');
         $context = new TaskExecutionContext(5, TaskKeys::of(MeasureFolderSizesSystemTask::class), [], [], null);
         self::assertTrue($task->validate($context)->isSuccess());
         $result = $task->execute($context, $reporter);
@@ -66,7 +66,7 @@ final class MeasureFolderSizesSystemTaskTest extends TestCase
 
         self::assertTrue($result->isRuntimeFailure());
         self::assertSame('Report write refused.', $result->getMessage());
-        self::assertSame(['failed', 100, 'Could not measure the data directories: Report write refused.', null, 'error'], end($events));
+        self::assertSame(['failed', 100, 'Could not measure the data folders: Report write refused.', null, 'error'], end($events));
     }
 
     /** A trash folder on a share that does not answer is waited for, and the wait is the run's line. */
@@ -84,7 +84,7 @@ final class MeasureFolderSizesSystemTaskTest extends TestCase
         $result = $task->execute(new TaskExecutionContext(5, TaskKeys::of(MeasureFolderSizesSystemTask::class), [], [], null), $reporter);
 
         self::assertTrue($result->isSuccess());
-        self::assertSame(['Measuring the data directories.', 'Waiting for //nas/media/Trash to answer, silent for 3 seconds.'], $lines);
+        self::assertSame(['Measuring the data folders.', 'Waiting for //nas/media/Trash to answer, silent for 3 seconds.'], $lines);
     }
 
     /** The wait for the folders a trash lives in, here a configured one held for `$silences`. */

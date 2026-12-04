@@ -31,7 +31,7 @@ $trashDirHint = SettingsDefaultHint::of('trash_dir', '', 'Inside each library');
 
         <div class="settings-row">
             <div class="settings-row-key">
-                <strong>Trash Directory</strong>
+                <strong>Trash Folder</strong>
                 <span class="settings-row-desc">Files moved to the trash go here. Blank keeps them in a hidden .trash folder at the top of each library folder, or beside a file outside every library.</span>
                 <div class="settings-row-extra">
                     <?php // Always shown, and static. The trash hop is a whole-file copy whenever
@@ -39,7 +39,7 @@ $trashDirHint = SettingsDefaultHint::of('trash_dir', '', 'Inside each library');
                     // a stat on an offline share hangs the page, so this says what is
                     // always true rather than guessing at this install's case.?>
                     <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true) ?>
-                        <span>With the trash inside each library, moving a file to the trash is usually instant, because the file stays on its drive. A trash directory on a different drive from your media makes every move to the trash a full copy, which is verified and then removed.</span>
+                        <span>With the trash inside each library, moving a file to the trash is usually instant, because the file stays on its drive. A trash folder on a different drive from your media makes every move to the trash a full copy, which is verified and then removed.</span>
                     <?= Callout::close() ?>
                 </div>
             </div>
@@ -55,7 +55,7 @@ $trashDirHint = SettingsDefaultHint::of('trash_dir', '', 'Inside each library');
                         </div>
                         <button type="button" class="btn btn--icon control-join__end settings-directory-picker"
                                 data-directory-picker hidden
-                                aria-label="Choose Trash Directory" title="Choose directory">
+                                aria-label="Choose Trash Folder" title="Choose a folder">
                             <i class="<?= Icon::BrowseFolder->classes() ?>" aria-hidden="true"></i>
                         </button>
                     </div>
@@ -83,7 +83,7 @@ $trashDirHint = SettingsDefaultHint::of('trash_dir', '', 'Inside each library');
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Warn Above Size</strong>
-                <span class="settings-row-desc">A warning appears on the <?= AppLink::html(SettingsDestination::Status, setting: 'status.health', section: 'health') ?> page and in the top bar once the trash directory passes this size. 0 turns the warning off.</span>
+                <span class="settings-row-desc">A warning appears on the <?= AppLink::html(SettingsDestination::Status, setting: 'status.health', section: 'health') ?> page and in the top bar once the trash folder passes this size. 0 turns the warning off.</span>
             </div>
             <div class="settings-row-value">
                 <div class="control-affix control-affix--with-unit">

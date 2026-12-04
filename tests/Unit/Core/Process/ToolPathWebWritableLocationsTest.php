@@ -52,8 +52,8 @@ final class ToolPathWebWritableLocationsTest extends TestCase
         yield 'a task output folder in a library' => ['{media}/.tabularr-output'];
         yield 'a library trash folder' => ['{media}/.trash'];
         yield 'the temp directory' => ['{root}/temp'];
-        yield 'the transcode directory' => ['{root}/transcode'];
-        yield 'the backup directory' => ['{root}/backups'];
+        yield 'the transcode folder' => ['{root}/transcode'];
+        yield 'the backup folder' => ['{root}/backups'];
         yield 'the log directory' => ['{root}/logs'];
         yield 'the runtime directory, where subtitle uploads stage' => ['{root}/runtime/received'];
         yield 'the image cache' => ['{root}/cache'];

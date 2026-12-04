@@ -88,7 +88,7 @@ class ScriptTaskProbeLauncher
 
         $runtimeDir = AppDataRoot::runtimeDir();
         if (!is_dir($runtimeDir) && !@mkdir($runtimeDir, 0o775, true) && !is_dir($runtimeDir)) {
-            return Result::fileSystemFailure('Cannot create the runtime directory: ' . $runtimeDir)
+            return Result::fileSystemFailure('Cannot create the runtime folder: ' . $runtimeDir)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $logFile = $runtimeDir . DIRECTORY_SEPARATOR . self::LOG_FILE;

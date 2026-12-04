@@ -36,11 +36,11 @@ final class AppFolderInLibraryHealthCheckTest extends TestCase
             array_map(static fn(HealthIssue $issue): string => $issue->key, $issues),
         );
         self::assertSame(HealthSeverity::Warning, $issues[0]->severity);
-        self::assertSame("The Temp Directory is also a library's folder", $issues[0]->title);
+        self::assertSame("The Temp Folder is also a library's folder", $issues[0]->title);
         self::assertStringContainsString('the same folder as /media/Movies.', $issues[0]->message);
         self::assertStringEndsWith("Choose a folder that is not a library's folder or a work folder, and that holds neither.", $issues[0]->message);
         self::assertSame('/settings/tasks', $issues[0]->actionUrl);
-        self::assertSame('The Transcode Directory holds a library', $issues[1]->title);
+        self::assertSame('The Transcode Folder holds a library', $issues[1]->title);
         self::assertStringContainsString('which holds /media/TV, /media/Anime, and /media/Kids, and more.', $issues[1]->message);
         self::assertSame('/settings/media-table', $issues[1]->actionUrl);
     }
@@ -56,11 +56,11 @@ final class AppFolderInLibraryHealthCheckTest extends TestCase
     public static function sameFolders(): iterable
     {
         yield 'the same spelling' => ['/media/Movies', ['/media/Movies'],
-            'The Temp Directory is /media/Movies, which is also the path of a library or a work folder.'];
+            'The Temp Folder is /media/Movies, which is also the path of a library or a work folder.'];
         yield 'another spelling' => ['/mnt/movies', ['/media/Movies'],
-            'The Temp Directory is /mnt/movies, which is the same folder as /media/Movies.'];
+            'The Temp Folder is /mnt/movies, which is the same folder as /media/Movies.'];
         yield 'both spellings' => ['/media/Movies', ['/media/Movies', '/mnt/movies'],
-            'The Temp Directory is /media/Movies, which is also the path of a library or a work folder, and the same folder as /mnt/movies.'];
+            'The Temp Folder is /media/Movies, which is also the path of a library or a work folder, and the same folder as /mnt/movies.'];
     }
 
     /** @param list<string> $same */

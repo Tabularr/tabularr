@@ -637,7 +637,7 @@ class FileTransfer
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if (!is_dir(WindowsLongPath::forPhp(dirname($destination)))) {
-            return Result::fileSystemFailure($options->label . ': destination directory does not exist: ' . dirname($destination))
+            return Result::fileSystemFailure($options->label . ': destination folder does not exist: ' . dirname($destination))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if (file_exists(WindowsLongPath::forPhp($destination)) || FilesystemLink::isLink($destination)) {
@@ -702,7 +702,7 @@ class FileTransfer
             return Result::fileNotFoundFailure($options->label . ': source is not a folder: ' . $folder)->withCategory(LogCategory::forClass(self::class));
         }
         if (!is_dir(WindowsLongPath::forPhp(dirname($destination)))) {
-            return Result::fileSystemFailure($options->label . ': destination directory does not exist: ' . dirname($destination))
+            return Result::fileSystemFailure($options->label . ': destination folder does not exist: ' . dirname($destination))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if ((file_exists(WindowsLongPath::forPhp($destination)) || FilesystemLink::isLink($destination)) && !$this->sameFileUnderAnotherCase($folder, $destination)) {
@@ -859,7 +859,7 @@ class FileTransfer
         $directory = dirname($destination);
         if (!is_dir(WindowsLongPath::forPhp($directory))) {
             return Result::fileSystemFailure(
-                $options->label . ': destination directory does not exist: ' . $directory,
+                $options->label . ': destination folder does not exist: ' . $directory,
             )->withCategory(LogCategory::forClass(self::class));
         }
         if (!$options->overwrite && file_exists(WindowsLongPath::forPhp($destination))) {
@@ -875,7 +875,7 @@ class FileTransfer
         $staging = $this->stagingDirectory($stagingDirectory, $options);
         if ($staging->isFailure()) {
             return Result::fileSystemFailure(sprintf(
-                '%s: could not create the staging directory %s. %s',
+                '%s: could not create the staging folder %s. %s',
                 $options->label,
                 $stagingDirectory,
                 $staging->getMessage(),
@@ -1681,7 +1681,7 @@ class FileTransfer
         $destinationDirectory = dirname($destination);
         if (!is_dir(WindowsLongPath::forPhp($destinationDirectory))) {
             return Result::fileSystemFailure(
-                $options->label . ': destination directory does not exist: ' . $destinationDirectory,
+                $options->label . ': destination folder does not exist: ' . $destinationDirectory,
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -2113,7 +2113,7 @@ class FileTransfer
         $staging = $this->stagingDirectory($stagingDirectory, $options);
         if ($staging->isFailure()) {
             return Result::fileSystemFailure(sprintf(
-                '%s: could not create the staging directory %s. %s',
+                '%s: could not create the staging folder %s. %s',
                 $options->label,
                 $stagingDirectory,
                 $staging->getMessage(),

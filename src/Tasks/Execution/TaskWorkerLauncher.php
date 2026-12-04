@@ -69,7 +69,7 @@ class TaskWorkerLauncher
         if (HostPlatform::current()->isWindows()) {
             $runtimeDir = WorkerBootstrapLog::windowsDirectory();
             if (!is_dir($runtimeDir) && !@mkdir($runtimeDir, 0775, true) && !is_dir($runtimeDir)) {
-                return Result::fileSystemFailure('Failed to create worker runtime directory: ' . $runtimeDir)->withCategory(LogCategory::forClass(self::class));
+                return Result::fileSystemFailure('Failed to create worker runtime folder: ' . $runtimeDir)->withCategory(LogCategory::forClass(self::class));
             }
 
             $logFile = WorkerBootstrapLog::path($jobId);

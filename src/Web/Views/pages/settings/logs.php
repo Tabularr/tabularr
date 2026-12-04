@@ -111,8 +111,8 @@ require __DIR__ . '/../../partials/settings/_advanced.php';
 $showAdvancedSettings = (bool) ($showAdvancedSettings ?? false);
 
 $shellSections = [
-        'log-settings' => ['title' => 'Log Settings', 'icon' => Icon::Options, 'description' => 'Which messages are logged, when a log file is archived and how long archives are kept, and the log directory that config.json names.'],
-        'log-files' => ['title' => 'Log Files', 'icon' => Icon::FolderOpen, 'description' => 'Every log in the directory, grouped by what wrote it.'],
+        'log-settings' => ['title' => 'Log Settings', 'icon' => Icon::Options, 'description' => 'Which messages are logged, when a log file is archived and how long archives are kept, and the log folder that config.json names.'],
+        'log-files' => ['title' => 'Log Files', 'icon' => Icon::FolderOpen, 'description' => 'Every log in the folder, grouped by what wrote it.'],
         'support' => ['title' => 'Support', 'icon' => 'fa-life-ring', 'description' => 'What to send when someone asks for a copy of your database or your logs.'],
 ];
 require __DIR__ . '/../../partials/settings/_shell.php';

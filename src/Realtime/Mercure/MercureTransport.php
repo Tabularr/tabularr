@@ -45,6 +45,9 @@ final class MercureTransport
     /** When the reused handle was made, on the monotonic clock. */
     private float $curlMadeAt = 0.0;
 
+    /** The {@see SystemCertificateStore::trustedRootsStamp()} the reused handle was made under. */
+    private string $curlRootsStamp = '';
+
     /** Consecutive connectivity failures, meaning a curl error or no response. */
     private int $consecutiveFailures = 0;
 
@@ -56,6 +59,8 @@ final class MercureTransport
         private readonly MercureSettings $settings,
         private readonly LoggerInterface $logger,
         private readonly ServerPortCheck $portCheck,
+        /** The file of trusted roots whose changes replace the handle, and null is the ini's `curl.cainfo`. */
+        private readonly ?string $trustedRootsFile = null,
     ) {}
 
     /**
@@ -255,13 +260,16 @@ final class MercureTransport
 
     /**
      * The reused cURL handle, replaced with a new one once it is
-     * {@see SystemCertificateStore::CA_CACHE_SECONDS} old.
+     * {@see SystemCertificateStore::CA_CACHE_SECONDS} old, and as soon as the file of trusted roots
+     * was written again, which {@see SystemCertificateStore::trustedRootsStamp()} tells.
      *
      * libcurl resumes the TLS session the handle holds with a hub at an https address, and a
      * resumed session is not checked against the trusted roots again, so a hub whose root was
      * removed from Windows would stay trusted on this handle for as long as libcurl resumes it.
      * A new handle makes the full handshake, which checks the hub against the roots as they are
-     * then, so a removed root stops the hub within about a minute, at the cost of one full
+     * then. The supervisor writes the file within a minute of the change, and the next publish
+     * after that write makes a new handle, so a removed root stops the hub within about a minute.
+     * The age keeps the same bound where no supervisor writes the file, at the cost of one full
      * handshake a minute. Turning the session cache off would cost one on every publish. A hub at
      * an http address gets a new handle on the same schedule, which costs one new connection a
      * minute and keeps one rule for every hub.
@@ -269,7 +277,11 @@ final class MercureTransport
     private function handle(): ?\CurlHandle
     {
         $now = $this->monotonicClock->now();
-        if ($this->curl instanceof \CurlHandle && $now - $this->curlMadeAt < SystemCertificateStore::CA_CACHE_SECONDS) {
+        $rootsStamp = SystemCertificateStore::trustedRootsStamp($this->trustedRootsFile);
+        if ($this->curl instanceof \CurlHandle
+            && $now - $this->curlMadeAt < SystemCertificateStore::CA_CACHE_SECONDS
+            && $rootsStamp === $this->curlRootsStamp
+        ) {
             return $this->curl;
         }
 
@@ -281,6 +293,7 @@ final class MercureTransport
 
         $this->curl = $ch;
         $this->curlMadeAt = $now;
+        $this->curlRootsStamp = $rootsStamp;
         return $this->curl;
     }
 

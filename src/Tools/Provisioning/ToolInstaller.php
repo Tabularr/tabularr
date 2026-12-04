@@ -91,7 +91,7 @@ final class ToolInstaller
 
         if (!$this->makeDirectory($stagingDir)) {
             return Result::fileSystemFailure(
-                "Could not create the staging directory {$stagingDir}. Is the data root writable?",
+                "Could not create the staging folder {$stagingDir}. Is the data root writable?",
             );
         }
 
@@ -142,7 +142,7 @@ final class ToolInstaller
 
             if (!is_dir($sourceDir)) {
                 return Result::unexpectedValueFailure(
-                    "The {$download->package->label()} archive did not contain the expected directory "
+                    "The {$download->package->label()} archive did not contain the expected folder "
                     . "'{$download->stripPrefix}'. The upstream layout has changed; the catalog entry needs updating.",
                 );
             }

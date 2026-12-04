@@ -42,10 +42,15 @@ final class MercurePresenceClient implements MercurePresenceProbe
     /** When the reused handle was made, on the monotonic clock. */
     private float $curlMadeAt = 0.0;
 
+    /** The {@see SystemCertificateStore::trustedRootsStamp()} the reused handle was made under. */
+    private string $curlRootsStamp = '';
+
     public function __construct(
         private readonly MercureSettings $settings,
         private readonly ServerPortCheck $portCheck,
         private readonly MonotonicClock $monotonicClock,
+        /** The file of trusted roots whose changes replace the handle, and null is the ini's `curl.cainfo`. */
+        private readonly ?string $trustedRootsFile = null,
     ) {}
 
     #[\Override]
@@ -195,14 +200,19 @@ final class MercurePresenceClient implements MercurePresenceProbe
 
     /**
      * The reused cURL handle, replaced with a new one once it is
-     * {@see SystemCertificateStore::CA_CACHE_SECONDS} old, for the reason
-     * {@see \App\Realtime\Mercure\MercureTransport} gives: a resumed TLS session is not checked
-     * against the trusted roots again, and a new handle makes the full handshake that is.
+     * {@see SystemCertificateStore::CA_CACHE_SECONDS} old, and as soon as the file of trusted roots
+     * was written again, for the reason {@see \App\Realtime\Mercure\MercureTransport} gives: a
+     * resumed TLS session is not checked against the trusted roots again, and a new handle makes the
+     * full handshake that is.
      */
     private function handle(): ?\CurlHandle
     {
         $now = $this->monotonicClock->now();
-        if ($this->curl instanceof \CurlHandle && $now - $this->curlMadeAt < SystemCertificateStore::CA_CACHE_SECONDS) {
+        $rootsStamp = SystemCertificateStore::trustedRootsStamp($this->trustedRootsFile);
+        if ($this->curl instanceof \CurlHandle
+            && $now - $this->curlMadeAt < SystemCertificateStore::CA_CACHE_SECONDS
+            && $rootsStamp === $this->curlRootsStamp
+        ) {
             return $this->curl;
         }
 
@@ -214,6 +224,7 @@ final class MercurePresenceClient implements MercurePresenceProbe
 
         $this->curl = $ch;
         $this->curlMadeAt = $now;
+        $this->curlRootsStamp = $rootsStamp;
         return $this->curl;
     }
 

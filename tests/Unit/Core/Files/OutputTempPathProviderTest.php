@@ -113,7 +113,7 @@ final class OutputTempPathProviderTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('Working File Location', $result->getMessage());
-        self::assertStringContainsString('Temp Directory', $result->getMessage());
+        self::assertStringContainsString('Temp Folder', $result->getMessage());
     }
 
     /**
@@ -392,7 +392,7 @@ final class OutputTempPathProviderTest extends TestCase
 
         self::assertDirectoryDoesNotExist(
             $directory,
-            'The empty .tmp/ directory outlived the file it was made for.',
+            'The empty .tmp/ folder outlived the file it was made for.',
         );
     }
 
@@ -439,7 +439,7 @@ final class OutputTempPathProviderTest extends TestCase
 
         self::assertDirectoryExists(
             $custom,
-            'release() deleted the temp directory the user configured.',
+            'release() deleted the temp folder the user configured.',
         );
     }
 

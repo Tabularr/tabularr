@@ -379,7 +379,7 @@ final class MachineBundleSectionTest extends TestCase
         );
 
         self::assertSame(['server.port' => 8000], $accepted);
-        self::assertSame('Working File Location, which needs that Temp Directory', $kept['temp_placement']);
+        self::assertSame('Working File Location, which needs that Temp Folder', $kept['temp_placement']);
         self::assertSame(
             [['temp_placement' => 'custom'], []],
             MachineBundleSection::keepPlacementWithItsFolder(['temp_placement' => 'custom'], []),
@@ -394,7 +394,7 @@ final class MachineBundleSectionTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertSame(
-            ["These keep this installation's values, because this machine does not have the folder or tool: Trash Directory /srv/only-on-source."],
+            ["These keep this installation's values, because this machine does not have the folder or tool: Trash Folder /srv/only-on-source."],
             $skipped,
         );
     }
@@ -410,7 +410,7 @@ final class MachineBundleSectionTest extends TestCase
         self::assertTrue($this->section(places: $places)->import(['global' => ['trash_dir' => $folder, 'transcode_dir' => $folder]], $skipped)->isSuccess());
 
         self::assertSame(['transcode_dir' => $folder], $this->stored(['trash_dir', 'transcode_dir']));
-        self::assertStringContainsString('Trash Directory ' . $folder, implode(' ', $skipped));
+        self::assertStringContainsString('Trash Folder ' . $folder, implode(' ', $skipped));
     }
 
     public function testTheMachineGroupCarriesFoldersServerAndSignIn(): void

@@ -336,7 +336,7 @@ class StagedOutputDecisions
             if (!TempDirectoryNames::isOutputTempDirectory(dirname($file->tempPath))
                 || $resolved === false
                 || !TempDirectoryNames::isOutputTempDirectory(dirname(PathNormalizer::normalize($resolved)))) {
-                return Result::fileSystemFailure(basename($row->sourcePath) . ': The staged output is outside the output temp directory: ' . $file->tempPath)
+                return Result::fileSystemFailure(basename($row->sourcePath) . ': The staged output is outside the output temp folder: ' . $file->tempPath)
                     ->withCategory(LogCategory::forClass(self::CATEGORY));
             }
             $noTrash = $toTrashOnly ? $this->trashPaths->unavailableReason($file->finalPath) : '';
