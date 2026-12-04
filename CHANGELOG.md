@@ -8,6 +8,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The Episode Matching card shows what each order can do, and Set Episode Order in Plex keeps its settings over its list.**
+  The name of each order in a series' season table opens a menu with *Use in Tabularr*, *Set in
+  Plex…*, and *Compare Episodes*, and a note that you can close says so. The table says how many
+  files each order holds at their own number and whether Plex offers it. When several orders fit
+  equally well, Tabularr chooses the one Plex offers and names the others. *Use* keeps the card
+  with a line that says what changed and an *Undo* that puts back the order and the first source.
+  A way out the series doesn't need says *Not needed* and why. For one series, Set Episode Order
+  in Plex puts its libraries, its order now, and *New Order* over the columns they change, only its
+  list scrolls, each file takes one line, *Read Again from Plex* shows that it is reading, and
+  *Look for New Orders* says when Plex didn't take the refresh instead of blaming a permission.
 - **Internal — The development tools keep their temp files under the system temp directory.**
   The visual suite's browser profiles, table benchmark snapshots, the private preview's data root,
   the dev server's rendered files, a gate check's output, and Infection's working files no longer

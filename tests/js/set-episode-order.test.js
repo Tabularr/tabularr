@@ -320,6 +320,55 @@ describe("set-episode-order", () => {
         expect(document.querySelector("[data-set-order-read]").dataset.setOrderOrder).toBe("order:b");
     });
 
+    it("shows that Read Again was pressed until the series is read", async () => {
+        const root = one(9);
+        answers = {9: `<div data-set-order-read data-set-order-order="order:a" data-set-order-preserve><span class="so-read"><span class="data-table__muted">Read from Plex just now</span><button data-set-order-again><i class="fa-solid fa-rotate"></i> Read Again from Plex</button></span></div>`};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        /** @type {(value?: unknown) => void} */
+        let answer = () => {};
+        const ajax = window.htmx.ajax;
+        window.htmx.ajax = vi.fn((...args) => new Promise((resolve) => {
+            answer = () => resolve(ajax(...args));
+        }));
+        answers = {9: block("order:b")};
+        const button = document.querySelector("[data-set-order-again]");
+        actions["set-episode-order.read-one"](button);
+        await settle();
+        const part = document.querySelector("[data-set-order-series]");
+        expect(button.disabled).toBe(true);
+        expect(button.querySelector("i").classList.contains("fa-spin")).toBe(true);
+        expect(part.querySelector(".data-table__muted").textContent).toBe("Reading from Plex…");
+        expect(part.getAttribute("aria-busy")).toBe("true");
+        expect(part.querySelector(".so-loading").textContent).toBe("Reading the series from Plex again…");
+        answer();
+        await settle();
+        expect(part.hasAttribute("aria-busy")).toBe(false);
+        expect(part.querySelector(".so-loading")).toBeNull();
+        expect(document.querySelector("[data-set-order-read]").dataset.setOrderOrder).toBe("order:b");
+    });
+
+    it("says that Plex did not take the refresh when the connection allows it", async () => {
+        const root = one(9);
+        answers = {9: block("order:a")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        requestJson.mockImplementation((url) => Promise.resolve(url.endsWith("/new-orders")
+            ? {ok: true, data: {data: {refreshed: false, allowed: true, fetched: false, problems: ["Plex did not answer."]}}}
+            : {ok: true, data: {data: {forgotten: []}}}));
+        actions["set-episode-order.new-orders"](document.createElement("button"));
+        await settle();
+        expect(document.querySelector("[data-set-order-status]").textContent).toContain("Plex did not take the request to refresh the series. Plex did not answer.");
+        expect(document.querySelector("[data-set-order-status]").textContent).not.toContain("is off in its connection");
+    });
+
+    it("names why no series was refreshed", async () => {
+        const {refreshNote} = await import("../../web/assets/js/app/set-episode-order.js");
+        expect(refreshNote(2, true)).toContain("Tabularr asked Plex to refresh 2 series.");
+        expect(refreshNote(0, true)).toBe("Plex did not take the request to refresh the series.");
+        expect(refreshNote(0, false)).toBe("Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection.");
+    });
+
     it("looks for new orders of the checked series on the page, one after another, then reads them again", async () => {
         const root = several([1, 2, 3], {pageSize: 2});
         answers = {1: row("order:a"), 2: row("order:b")};
