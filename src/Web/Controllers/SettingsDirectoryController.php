@@ -105,14 +105,14 @@ final class SettingsDirectoryController
         if (count($submittedDirectoryKeys) === 1) {
             $directoryKey = $submittedDirectoryKeys[0];
             $candidate = trim(Cast::toString($bodyParams[$directoryKey]));
-            $this->logger->debug('-> using sole directory field "' . $directoryKey . '" value="' . $candidate . '"', LogCategory::forClass(self::class));
+            $this->logger->debug('-> using sole folder field "' . $directoryKey . '" value="' . $candidate . '"', LogCategory::forClass(self::class));
             return $candidate;
         }
 
         if (count($submittedDirectoryKeys) > 1) {
-            $this->logger->notice('Ambiguous directory validation request without HX-Trigger-Name.', LogCategory::forClass(self::class));
+            $this->logger->notice('Ambiguous folder validation request without HX-Trigger-Name.', LogCategory::forClass(self::class));
         } else {
-            $this->logger->debug('-> empty (no supported directory field)', LogCategory::forClass(self::class));
+            $this->logger->debug('-> empty (no supported folder field)', LogCategory::forClass(self::class));
         }
 
         return '';
@@ -171,7 +171,7 @@ final class SettingsDirectoryController
             return Response::html($this->directoryStatusHtml('error', $path, $csrfToken, ReaderMessage::of($created)));
         }
 
-        $this->logger->info('Created directory "' . $path . '".', LogCategory::forClass(self::class));
+        $this->logger->info('Created folder "' . $path . '".', LogCategory::forClass(self::class));
         return Response::html($this->directoryStatusHtml('ok', $path, $csrfToken));
     }
 
@@ -181,7 +181,7 @@ final class SettingsDirectoryController
         if ($status === 'not-found') {
             $creationValues = Json::encodeValue(['path' => $path, '_csrf' => $csrfToken]);
             if ($creationValues === null) {
-                $this->logger->notice('Directory creation action cannot encode path=' . Json::encodeDisplayValue($path) . '.', LogCategory::forClass(self::class));
+                $this->logger->notice('Folder creation action cannot encode path=' . Json::encodeDisplayValue($path) . '.', LogCategory::forClass(self::class));
                 return $this->directoryStatusHtml('error', $path, $csrfToken, 'This path cannot be created from here.');
             }
         }

@@ -61,7 +61,7 @@ Tabularr moves files to the trash instead of deleting them, so a file a task rep
 - The newer version a restore set aside, and whatever stood at the path it restored
 - A new file you rejected on [Staged Files](staged-files.md)
 - A new file that {task:0add3a7e} refused because it failed a check, listed as *Failed output*
-- A file that {task:180b9ff0}, {task:f3dfaf96}, or {task:df956d14} replaced, wherever it was. Outside every library and work folder it goes to the trash directory when one is set, and otherwise to a hidden `.trash` folder in its own folder
+- A file that {task:180b9ff0}, {task:f3dfaf96}, or {task:df956d14} replaced, wherever it was. Outside every library and work folder it goes to the trash folder when one is set, and otherwise to a hidden `.trash` folder in its own folder
 
 The run that put a copy there lists it under *Files* in [its task monitor](task-monitor.md), and [File History](file-history.md) shows the version it belongs to.
 
@@ -201,7 +201,7 @@ A drive that is gone doesn't come back: the disk failed, was wiped, or now holds
 
 ## Find files the trash does not list
 
-A task stopped in an older version could leave files in the trash that this page does not list. *Find Unrecorded Files* in the *Trashed Files* heading runs {task:ee46c31f} to look for them. It looks through the trash directory and each library's `.trash` folder, takes only names that end in `.trashed`, and changes nothing. The line under the heading says what it found.
+A task stopped in an older version could leave files in the trash that this page does not list. *Find Unrecorded Files* in the *Trashed Files* heading runs {task:ee46c31f} to look for them. It looks through the trash folder and each library's `.trash` folder, takes only names that end in `.trashed`, and changes nothing. The line under the heading says what it found.
 
 When it found files, the line offers two buttons.
 

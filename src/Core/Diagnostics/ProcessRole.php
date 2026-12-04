@@ -82,7 +82,7 @@ enum ProcessRole: string
             self::MediaInfoWorker => 'Files are probed with MediaInfo / ffprobe.',
             self::LibraryScan     => 'The filesystem is walked by a running library scan.',
             self::ScanLane        => 'One connection type is read for a running library scan, beside the scan itself.',
-            self::Cli             => 'A one-off CLI command runs from Tabularr\'s bin/ directory.',
+            self::Cli             => 'A one-off CLI command runs from Tabularr\'s bin/ folder.',
         };
     }
 }

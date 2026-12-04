@@ -129,7 +129,7 @@ final class ConfigDocumentLoader
         // created owner-only, since the root goes on to hold the databases and the logs.
         $configDir = dirname($configJsonPath);
         if (!is_dir($configDir) && !@mkdir($configDir, self::PRIVATE_DIR_MODE, true) && !is_dir($configDir)) {
-            return Result::fileSystemFailure('Failed to create config directory: ' . $configDir)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Failed to create config folder: ' . $configDir)->withCategory(LogCategory::forClass(self::class));
         }
 
         $reserved = self::reservePrivateFile($configJsonPath);

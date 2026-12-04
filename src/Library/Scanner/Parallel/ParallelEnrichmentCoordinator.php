@@ -273,7 +273,7 @@ class ParallelEnrichmentCoordinator
     ): ?LaneSupervisor {
         $temporaryDirectory = rtrim($this->config->getTempDir(), '/\\') . '/' . TempDirectoryNames::LANES_PREFIX . (int) getmypid() . '.' . uniqid('', true);
         if (!@mkdir($temporaryDirectory, 0777, true) && !is_dir($temporaryDirectory)) {
-            $this->logger->warning('Could not create the lane temp directory. Enriching sequentially. ' . $temporaryDirectory . ': ' . PhpErrorMessage::last('the system gave no reason'), LogChannel::PARALLEL_ENRICHMENT);
+            $this->logger->warning('Could not create the lane temp folder. Enriching sequentially. ' . $temporaryDirectory . ': ' . PhpErrorMessage::last('the system gave no reason'), LogChannel::PARALLEL_ENRICHMENT);
             return null;
         }
 
@@ -376,7 +376,7 @@ class ParallelEnrichmentCoordinator
     ): ?array {
         $temporaryDirectory = rtrim($this->config->getTempDir(), '/\\') . '/' . TempDirectoryNames::LANES_PREFIX . (int) getmypid() . '.' . uniqid('', true);
         if (!@mkdir($temporaryDirectory, 0777, true) && !is_dir($temporaryDirectory)) {
-            $this->logger->warning('Could not create the wave 2 lane temp directory, so wave 2 reads its sources one after another. ' . $temporaryDirectory . ': ' . PhpErrorMessage::last('the system gave no reason'), LogChannel::PARALLEL_ENRICHMENT);
+            $this->logger->warning('Could not create the wave 2 lane temp folder, so wave 2 reads its sources one after another. ' . $temporaryDirectory . ': ' . PhpErrorMessage::last('the system gave no reason'), LogChannel::PARALLEL_ENRICHMENT);
             return null;
         }
 

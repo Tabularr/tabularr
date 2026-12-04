@@ -551,7 +551,7 @@ class BackupService
     {
         $query = $db->query('SELECT id, backup_path FROM system_backups');
         if ($query === false) {
-            $this->logger->warning('Could not read indexed backup paths; skipping directory adoption.', LogCategory::forClass(self::class));
+            $this->logger->warning('Could not read indexed backup paths; skipping folder adoption.', LogCategory::forClass(self::class));
             return null;
         }
 
@@ -653,7 +653,7 @@ class BackupService
         $db = $this->mainDatabase->getDb();
         $backupDir = $this->getBackupDir();
         if (!is_dir($backupDir) && !@mkdir($backupDir, 0777, true) && !is_dir($backupDir)) {
-            return Result::fileSystemFailure('Failed to create backup directory: ' . $backupDir . ': ' . PhpErrorMessage::last('the system gave no reason'))->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Failed to create backup folder: ' . $backupDir . ': ' . PhpErrorMessage::last('the system gave no reason'))->withCategory(LogCategory::forClass(self::class));
         }
 
         // Refused before the copy rather than during it. A backup of a real library is
@@ -662,9 +662,9 @@ class BackupService
         $notWritable = $this->directoryWriteAccess->notWritableDetail($backupDir);
         if ($notWritable !== null) {
             return Result::fileSystemFailure(sprintf(
-                'The backup directory cannot be written: %s%s No backup can be created until '
+                'The backup folder cannot be written: %s%s No backup can be created until '
                 . 'that is fixed. Check ownership and permissions on it, or set a different '
-                . 'backup directory in ' . SettingsPath::Backups->value . '.',
+                . 'backup folder in ' . SettingsPath::Backups->value . '.',
                 $backupDir,
                 $notWritable === '' ? '.' : ': ' . $notWritable . '.',
             ))->withCategory(LogCategory::forClass(self::class));
@@ -866,7 +866,7 @@ class BackupService
         if ($placed->isFailure()) {
             $this->cleanupFailedBackup($db, $backupId);
 
-            return Result::fileSystemFailure('The backup could not be moved into the backup directory ' . $backupDir . '. ' . ReaderMessage::of($placed))
+            return Result::fileSystemFailure('The backup could not be moved into the backup folder ' . $backupDir . '. ' . ReaderMessage::of($placed))
                 ->withCause($placed)->withCategory(LogCategory::forClass(self::class));
         }
         $backupPath = $placed->getValue();

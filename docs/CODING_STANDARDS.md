@@ -1307,7 +1307,7 @@ with the description carrying "Relative shows 3 hours ago; Absolute shows
 2026-05-31 14:22:00".
 
 A field label is a noun phrase of two to four words in title case, such as
-`Backup Directory` or `Retention Count`. It is not a question, not a sentence, and carries
+`Backup Folder` or `Retention Count`. It is not a question, not a sentence, and carries
 no trailing colon.
 
 A checkbox that turns on an action is labeled with that action as a verb phrase of at most
@@ -1432,9 +1432,23 @@ website holds each path in a page's Markdown as it renders it. A view's link thr
 Enforced: `SettingsPathOnOneLineTest` refuses a "Settings →" written anywhere else in the app's
 PHP, JavaScript, and Rust, and in the website's code and templates.
 
-There is one name per thing across the whole UI: library, title, file, task, connection,
-scan, trash. Never write "media", "item", or "entry" for a file, never "service" for a
-connection, and never "job" for a task in user-facing text.
+There is one name per thing across the whole UI: library, title, file, folder, task,
+connection, scan, trash. Never write "media", "item", or "entry" for a file, never "directory"
+for a folder, never "service" for a connection, and never "job" for a task in user-facing text.
+
+A folder is a folder in every text a person reads, as Windows, macOS, and the library pages say
+it: a setting's label such as `Trash Folder`, a description, a tooltip such as "Choose a folder",
+an `aria-label`, a message, an Events row and its log line, the command line's output, the
+manual, and the guides. A name that a program reads keeps the word, because changing it would
+break a configuration, a script, or a saved link: a setting key such as `trash_dir`, a key of
+config.json such as `global_config.db_dir`, an environment variable, an API field, a URL or an
+anchor such as `#working-directory`, a class, a file, a log context key, and a value the command
+line takes. A manual page that shows such a name keeps it in a code span and says folder in the
+sentence around it. A search keyword keeps the word too, so a person who types directory still
+finds the setting.
+Enforced: `UserTextSaysFolderTest` fails on the word in the views, the PHP strings, the scripts,
+the website, the installers' scripts, and the desktop shell, and lists each use that stays beside
+its reason.
 
 Text a person reads calls Tabularr by its name, never "the app", "this app", or "the
 application". "Allow this app to write" is "Allow Tabularr to write", and "the app restarts" is

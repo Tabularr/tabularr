@@ -287,7 +287,7 @@ final class ConfigJsonStore
 
         return Result::successWithBool(
             true,
-            'Config file written in place; this directory does not permit an atomic replace.',
+            'Config file written in place; this folder does not permit an atomic replace.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

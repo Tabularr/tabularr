@@ -1884,7 +1884,7 @@ class MediaColumnReferenceCatalog
         }
 
         if ($column === 'root_dir') {
-            return 'Root Directory';
+            return 'Root Folder';
         }
 
         // The two raw JSON dumping grounds on every mediainfo track table: `extra` is

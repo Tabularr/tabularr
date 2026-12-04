@@ -376,7 +376,7 @@ class LibraryScanner implements LibraryScannerInterface
             && !$gates->reconcileFiles;
         if ($needsExplicitScope && $dirs === [] && $files === []) {
             return Result::invalidArgumentFailure(
-                'Scope is required. Directories or files must be set on Config when using force-populate gates without reconcile.',
+                'Scope is required. Folders or files must be set on Config when using force-populate gates without reconcile.',
                 LogLevel::Warning,
             )->withCategory(LogChannel::LIBRARY_SCAN);
         }

@@ -94,7 +94,7 @@ if ($configSchema > $targetConfigSchema) {
 }
 
 if (!is_string($configuredDataRoot)) {
-    fwrite(STDOUT, "The data directory in {$shown($configPath)} is invalid.\n");
+    fwrite(STDOUT, "The data folder in {$shown($configPath)} is invalid.\n");
     exit(2);
 }
 $effectiveDataRoot = trim($configuredDataRoot) !== ''
@@ -102,7 +102,7 @@ $effectiveDataRoot = trim($configuredDataRoot) !== ''
     : $dataRoot;
 $configuredDirectory = $global['db_dir'] ?? '';
 if (!is_string($configuredDirectory)) {
-    fwrite(STDOUT, "The database directory in {$shown($configPath)} is invalid.\n");
+    fwrite(STDOUT, "The database folder in {$shown($configPath)} is invalid.\n");
     exit(2);
 }
 $databaseDirectory = trim($configuredDirectory) !== ''

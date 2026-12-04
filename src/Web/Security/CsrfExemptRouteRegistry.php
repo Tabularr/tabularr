@@ -52,7 +52,7 @@ final class CsrfExemptRouteRegistry
      */
     public const array EXEMPT_ROUTES = [
         'POST /settings/validate-directory' => 'Validation preview. Reports whether a typed path is a '
-            . 'directory and writes nothing. It runs while a path field is being typed into, including '
+            . 'folder and writes nothing. It runs while a path field is being typed into, including '
             . 'the fields on the first-run setup page.',
         'POST /settings/validate-tool' => 'Validation preview, on the same typing path as '
             . '/settings/validate-directory. Reports whether a typed tool path runs, and writes nothing.',

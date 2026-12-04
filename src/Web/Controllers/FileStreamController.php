@@ -116,9 +116,9 @@ final class FileStreamController
         $notWritable = $transcodeDir === '' ? null : $this->directoryWriteAccess->notWritableDetail($transcodeDir);
         if ($notWritable !== null) {
             $message = sprintf(
-                'The transcode directory cannot be written: %s%s Playback that needs converting '
+                'The transcode folder cannot be written: %s%s Playback that needs converting '
                 . 'cannot start. Check ownership and permissions on it, or set a different '
-                . 'transcode directory in ' . SettingsPath::MediaTable->value . '.',
+                . 'transcode folder in ' . SettingsPath::MediaTable->value . '.',
                 $transcodeDir,
                 $notWritable === '' ? '.' : '. ' . $notWritable . '.',
             );
@@ -139,7 +139,7 @@ final class FileStreamController
 
         if (!is_dir($hlsDir) && !@mkdir($hlsDir, 0775, true) && !is_dir($hlsDir)) {
             $this->logger->warning('hlsAsset mkdir_failed hls_dir=' . $hlsDir, LogCategory::forClass(self::class));
-            return ApiResponder::error('Unable to create HLS cache directory', 500, 'server_error');
+            return ApiResponder::error('Unable to create HLS cache folder', 500, 'server_error');
         }
         if ($this->processSupervisor->isSessionCanceled($hlsDir)) {
             $this->logger->debug('hlsAsset() refused a canceled session subject=' . $subject->key
@@ -520,7 +520,7 @@ final class FileStreamController
 
         if (!is_dir($hlsDir) && !@mkdir($hlsDir, 0775, true) && !is_dir($hlsDir)) {
             $this->logger->warning('hlsProbe mkdir_failed hls_dir=' . $hlsDir, LogCategory::forClass(self::class));
-            return ApiResponder::error('Unable to create HLS cache directory', 500, 'server_error');
+            return ApiResponder::error('Unable to create HLS cache folder', 500, 'server_error');
         }
         if ($this->processSupervisor->isSessionCanceled($hlsDir)) {
             $this->logger->debug('hlsProbe() refused a canceled session subject=' . $subject->key

@@ -379,7 +379,7 @@ final class ScanScopeResolver
         }
 
         foreach ($unavailable as $directory) {
-            $this->logger->debug('Configured scan directory is not on disk: ' . $directory->describe(), LogCategory::forClass(self::class));
+            $this->logger->debug('Configured scan folder is not on disk: ' . $directory->describe(), LogCategory::forClass(self::class));
         }
 
         // An untouched library-wide run stays unscoped. Handing back the expanded library
@@ -614,7 +614,7 @@ final class ScanScopeResolver
         if ($result->isFailure()) {
             $this->logger->error(
                 'Could not check indexed files under ' . $directory . ': ' . $result->getMessage()
-                . '. Skipping the directory rather than reconciling it.',
+                . '. Skipping the folder rather than reconciling it.',
                 LogCategory::forClass(self::class),
             );
 

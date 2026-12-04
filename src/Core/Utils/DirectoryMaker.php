@@ -57,7 +57,7 @@ final class DirectoryMaker
             return;
         }
 
-        throw new \RuntimeException('Failed to create directory: ' . $directory);
+        throw new \RuntimeException('Failed to create folder: ' . $directory);
     }
 
     /** Creates the directory and its parents, and returns whether it exists afterwards. */

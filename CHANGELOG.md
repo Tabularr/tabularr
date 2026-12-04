@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Tabularr says folder where it said directory.** The settings call their folders Backup
+  Folder, Temp Folder, Trash Folder, Transcode Folder, Log Folder, Database Folder, and Data
+  Folder, the Settings → Tasks page has a Working Folder section with a Custom Folder choice, the
+  folder buttons say "Choose a folder", and the messages, the Events page, the Storage section of
+  the Status page, the command-line tools, and the manual say folder too, as Windows, macOS, and
+  the library pages do. Every name a program reads stays as it was, such as `trash_dir`, the keys
+  of config.json, the environment variables, the API, and the addresses of the settings pages, so
+  no configuration, script, or saved link changes.
 - **Performance — The preset website draws its previews sooner.** A preview frame on
   presets.tabularr.com loaded the whole stylesheet of Tabularr, 357 KB, and each card was asked
   for again on every visit. A frame now loads only the rules a preview uses, about 130 KB, which
