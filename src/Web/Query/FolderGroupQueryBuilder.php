@@ -396,6 +396,7 @@ final class FolderGroupQueryBuilder
         bool $forCount = false,
         bool $hasDirectoryBand = false,
         bool $walks = false,
+        bool $fewFiles = false,
     ): string {
         // A task's results are its job's files, which the membership seeks by id. With no
         // statistics in either database SQLite walks the grouping index instead and probes
@@ -418,8 +419,17 @@ final class FolderGroupQueryBuilder
         }
 
         // A filter whose Library rules confine the view counts as its scope when the library
-        // picker names none, see MediaTableIndexHints::ruleLibraryIds().
-        $libraryCount = count($state->scopeLibraryIds() ?: MediaTableIndexHints::ruleLibraryIds($state, $whereSql));
+        // picker names none, see MediaTableIndexHints::ruleLibraryIds(). Rules that name two or
+        // more libraries seek them only when they hold few files, see buildFilterBreadthQuery(),
+        // and otherwise walk the global index, as the view did before rules narrowed it.
+        $libraryIds = $state->scopeLibraryIds();
+        if ($libraryIds === []) {
+            $libraryIds = MediaTableIndexHints::ruleLibraryIds($state, $whereSql);
+            if (count($libraryIds) > 1 && !$fewFiles) {
+                $libraryIds = [];
+            }
+        }
+        $libraryCount = count($libraryIds);
         // One library forces the scoped index even through a JOIN, for both the structure
         // and the count query. A count over two or more libraries with no joins uses the
         // same index, because the count has no ordering requirement and seeking one range
@@ -564,7 +574,15 @@ final class FolderGroupQueryBuilder
         if ($filter === null) {
             $indexedBy = ($state->directChildrenOnly && $state->path !== '' && $joinSql === '' && !$state->listsRemovedFiles())
                 ? ' INDEXED BY idx_media_files_sort_group_file_extension'
-                : $this->folderGroupIndexFor($state, $joinSql, $where->sql, true, $band !== null, $walks);
+                : $this->folderGroupIndexFor(
+                    $state,
+                    $joinSql,
+                    $where->sql,
+                    true,
+                    $band !== null,
+                    $walks,
+                    $expectedFiles !== null && $expectedFiles <= SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS,
+                );
         }
         $extension = $this->narrowExtensionSeek($state, $where, $expectedFiles);
         if ($extension !== null) {
@@ -599,6 +617,10 @@ final class FolderGroupQueryBuilder
      * Series, which matches 336,000 files there, counted in 345 ms rather than 740 ms. A filter
      * that names titles, leaves files out, or matches few enough keys for a filter set has no
      * such count, and neither has a view that a scope, a search, or a folder narrows.
+     *
+     * A Library rule that names two or more libraries counts their files in the library index,
+     * which decides whether the count seeks the libraries, see folderGroupIndexFor(). A rule that
+     * names one library has no such count, because one library is always sought.
      */
     public function buildFilterBreadthQuery(MediaQueryState $state): ?BuiltQuery
     {
@@ -607,6 +629,20 @@ final class FolderGroupQueryBuilder
         }
         $alloc = new SqlPlaceholderAllocator();
         $where = $this->whereBuilder->buildWhere($state, MediaTableJoins::resolveDependencies($state, [], true), $alloc, everyFile: true);
+        $libraryIds = MediaTableIndexHints::ruleLibraryIds($state, $where->sql);
+        if (count($libraryIds) > 1) {
+            $libraries = [];
+            foreach ($libraryIds as $libraryId) {
+                $libraries[$alloc->next()] = [$libraryId, SQLITE3_INTEGER];
+            }
+
+            return new BuiltQuery(
+                'SELECT COUNT(1) FROM (SELECT 1 FROM media_files mf INDEXED BY idx_media_files_group_dir_by_library'
+                . ' WHERE mf.deleted_at IS NULL AND mf.library_id IN (' . implode(', ', array_keys($libraries)) . ')'
+                . ' LIMIT ' . (SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS + 1) . ')',
+                $libraries,
+            );
+        }
         $extension = self::extensionTerm($where);
         if ($extension !== null) {
             return new BuiltQuery(

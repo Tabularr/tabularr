@@ -305,6 +305,47 @@ final class FolderGroupIndexSelectionTest extends TestCase
     }
 
     /**
+     * A rule that names two or more libraries counts their folders from the library index only
+     * when the libraries hold few files, because each library's folders then need sorting
+     * together. On the 1,076,000-file copy of 2026-12-04 two libraries of 81,000 files counted in
+     * 200 ms sought and 1,060 ms walked, and two of 506,000 files in 1,430 ms sought and 1,220 ms
+     * walked. With no breadth known the count walks, as it did before rules narrowed it.
+     */
+    public function testATwoLibraryRuleCountSeeksTheLibrariesOnlyWhenTheyHoldFewFiles(): void
+    {
+        $state = $this->libraryRuleState([['10', '11']]);
+        $builder = new FolderGroupQueryBuilder();
+        $sought = $builder->buildGroupCountQuery($state, [], 3);
+
+        self::assertStringContainsString('INDEXED BY ' . self::BY_LIBRARY, $sought->sql);
+        foreach ([null, SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS + 1] as $files) {
+            $walked = $builder->buildGroupCountQuery($state, [], $files);
+            self::assertStringContainsString('INDEXED BY ' . self::GLOBAL_SORTED, $walked->sql);
+            self::assertSame($this->countRowFor($this->inline($walked)), $this->countRowFor($this->inline($sought)));
+        }
+    }
+
+    /** How many files a rule's libraries hold comes from the library index, up to the seek limit. */
+    public function testTheBreadthOfATwoLibraryRuleCountsItsFilesInTheLibraryIndex(): void
+    {
+        $query = (new FolderGroupQueryBuilder())->buildFilterBreadthQuery($this->libraryRuleState([['10', '11']]));
+
+        self::assertNotNull($query);
+        self::assertStringContainsString('INDEXED BY ' . self::BY_LIBRARY, $query->sql);
+        self::assertStringContainsString('LIMIT ' . (SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS + 1), $query->sql);
+        self::assertSame(
+            RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL AND library_id IN (10, 11)')),
+            RowCast::int($this->db->querySingle($this->inline($query))),
+        );
+    }
+
+    /** A rule that names one library always seeks it, so how broad it is needs no reading. */
+    public function testAOneLibraryRuleHasNoBreadthToRead(): void
+    {
+        self::assertNull((new FolderGroupQueryBuilder())->buildFilterBreadthQuery($this->libraryRuleState([['10']])));
+    }
+
+    /**
      * A rule joined by "or" lets the files of every library through, and Library is not
      * names the libraries a file is outside, so neither confines the view.
      *
