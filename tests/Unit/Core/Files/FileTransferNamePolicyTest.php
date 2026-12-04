@@ -83,6 +83,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\Library\Cleanup\TrashPathProvider::createTrashFolder' => 'Creates internal trash folders and prunes failed folder creations.',
         'App\Library\Cleanup\TrashPathProvider::prepareFolder' => 'Creates internal trash folders. Folder names are never shortened.',
         'App\Library\Cleanup\TrashPathProvider::withFolder' => 'Creates the internal trash root. Folder names are never shortened.',
+        'App\Tasks\User\Manage\FollowingSidecars::plan' => 'Asks whether a folder may be renamed into another folder on the same drive, and produces no name.',
         'App\Library\Rename\SidecarFiles::isTaken' => 'Checks file identity at a collision and produces no name.',
         'App\Library\Restore\FileRestoreService::moveAside' => 'Displaces an occupant into the internal trash before restore.',
         'App\Library\Restore\FileRestoreService::readOnlyRefusal' => 'Asks every file a restore moves about the read-only attribute before any moves, and moves and names nothing.',
