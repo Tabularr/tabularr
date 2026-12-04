@@ -22,6 +22,7 @@ data is and how it goes stale, never by convenience.
 | Configuration read on every request | `App\Core\Cache\VersionedCache` | Each process's memory | A version bump from the writer, or a TTL |
 | A response fetched while walking a library | `App\Core\Cache\LruMemoryCache` | One object's memory | Eviction by size |
 | A count a page repeats | `FolderGroupCountCacheRepository` | `cache_folder_counts` in the main database | A generation stamp the schema's triggers advance |
+| A Folder view's files and folders while a task run writes | `App\Web\Query\KeptFolderViews` | `cache_folder_views` and its two tables in `runtime.db` | Nothing: the files the change journal names are run through the view's filter again |
 | The library's file count and size | `App\Library\Statistics\LibraryTotalsCache` | `cache_library_totals` in the main database | The same stamp, summed over every library |
 | The group of each series in Metadata Matches' Episode Matching area | `App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupStore` | `cache_episode_order_groups` in the main database | Triggers that mark a series as owed, which the background runner groups again |
 | A picture a source gave | `ArtworkCacheStore` | Files in `cache/artwork` under the data root | A question to its source, its origin, or a limit on size |
@@ -151,6 +152,42 @@ one row for every search and filter stays at about a megabyte. The schema's trig
 transaction as any change that could alter which files a count includes, so a row whose
 stamp no longer matches is ignored and overwritten. A writer makes no invalidation call,
 and a write from outside the app cannot leave a stale count.
+
+### Kept Folder views
+
+Each commit of a library scan moves the stamp and the change counts above, so without more, every
+Folder view page opened while a scan runs counted its view again, about 2 seconds for a filter on a
+library of a million files. `KeptFolderViews` keeps such a view instead: `runtime.db` holds the
+number of the view's files in each folder, spelled byte for byte, and the folder each of its files
+was counted in. A page reads the files that changed since the view was last read from the change
+journal, which DATABASE.md "Change journal" describes, and from the `media_files` IDs above the
+highest the view saw, runs only those files through the view's filter again with
+`FolderGroupQueryBuilder::buildMembershipQuery()`, and moves each file that left the view, joined
+it, or moved to another folder, so the totals equal those of a full count. The page then reads its
+folders from the kept view as well, so it reads none of the view's other files.
+
+A view is built the first time it is counted while a task run is running, and as a run ends for
+the default Folder view, because a build reads every file of the view once, about 1 to 5 seconds on
+a library of a million files, and with no run writing, the stored counts answer as fast. A build
+fills TEMP tables in one read, so its files and its journal mark agree, and copies them to
+`runtime.db` in a short write. The view's `FolderCountLock` lets one worker build or update a view
+at a time. A view is also built again after a restore, because the restored change journal has
+a token other than the one the view keeps.
+
+A view is kept only when its filter reads the journaled tables once each, for the file's own row,
+its media item, its title, and its entry link, and reads only the columns the journal watches. The
+clause that leaves out hidden work folders is the one second read of `media_files` that is allowed,
+because it tests only the file's own row. Any other table the filter reads, such as a MediaInfo
+track table, is followed by its change count, and a write to it marks the view stale, so pages
+count it the usual way until the next build. A Folder view with a search, a path, a sort by folder,
+a task result, or files that were removed is not kept.
+
+`KeptFolderViews` runs at the end of each task run after the default view's count, and then
+removes the views nobody read for `SettingsRegistry::KEPT_FOLDER_VIEW_KEEP_DAYS`, 7 days, and the
+views more than `SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES`, 100,000 rows, behind the journal,
+and deletes the journal rows every kept view has applied, or all of them when none is kept. At most
+`SettingsRegistry::KEPT_FOLDER_VIEWS_MAX`, 12 views, are kept, and a build past that removes the
+view read longest ago.
 
 `LibraryTotalsCache` keeps one row, the file count, the total size, and the titles of each kind
 that `GET /api/v1/system/summary` answers. Its stamp is the sum of every library's file

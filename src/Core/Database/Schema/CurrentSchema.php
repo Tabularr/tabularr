@@ -1501,6 +1501,11 @@ final class CurrentSchema
             /* sql-identifier: MATCHES_COUNT_INDEXES holds only literal DDL */
             $this->db->exec($sql);
         }
+        // The journal of the files, media items, and titles that change. See V292MediaChangeJournal.
+        foreach (MediaChangeJournal::statements() as $sql) {
+            /* sql-identifier: MediaChangeJournal::statements() builds its DDL from its own constants */
+            $this->db->exec($sql);
+        }
     }
 
     /**

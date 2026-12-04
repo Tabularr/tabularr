@@ -428,10 +428,13 @@
     font-style: italic;
 }
 
+/* The header's rule takes the edge of a table's separator, so it marks where the rows start,
+   and the lines between the rows keep the quieter --border. */
 .media-table th {
     position: sticky;
     top: 0;
     z-index: var(--z-table-header);
+    border-bottom-color: var(--edge);
     background: var(--bg-elevated);
     color: var(--text-muted);
     text-align: left;

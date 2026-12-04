@@ -16,6 +16,29 @@ All notable changes to this project are documented here. The format follows
   Settings sidebar showed no sign of an update before. A dismissed reminder comes back when a newer
   release is found, and installing the update clears it. The dot beside the version in the
   Settings sidebar and the update card stay as they were.
+- **Performance — A Folder View opened while a library scan runs opens in about 300 ms.** Each
+  batch of files a scan saves used to make Tabularr count the whole view again, so on a library
+  of a million files a filtered Folder View, such as one that shows only series, took 1 to 2.5
+  seconds a page for as long as the scan ran. Tabularr now keeps the files and folders of each
+  Folder View opened during a scan and counts again only the files that changed since, so every
+  page after the first opens in about 300 ms and shows the same counts a full count does. The
+  first page of each view during a scan takes 1 to 5 seconds, because it reads the whole view
+  once.
+- **UI — The slim band covers the library band too, so the media table stays where it is.** With
+  Band Height set to Slim, the band above the media table was one 44 px line for a file or a
+  selection but went back to the 122 px library band whenever nothing was selected, so the table
+  jumped 78 px each time you clicked a row or went back to the library. The library band is now a
+  44 px line too, with the library's name, its titles, files, and size on disk, the titles added in
+  the last 30 days, and Explore Library, which still opens the drawer under it. The shelf of recent
+  posters shows only with Full.
+
+- **UI — Edges read more clearly in the dark theme.** A panel's edge is a little stronger, and
+  the edge of a field, a button, a chip, a pill, or a badge, a divider inside a menu or a combo
+  menu, and the rule under a table's head are a step stronger than a panel's, so each control
+  reads as one thing while cards and containers stay quiet. The light theme looks as it did.
+- **UI — The Recently Used section of the Run Task dialog stands apart in the dark theme.** Its
+  task rows take a faint teal ground and a faint teal edge, so the section reads as set apart
+  from the categories below it, and a row still lights up under the pointer.
 - **Internal — The development tools keep their temp files under the system temp directory.**
   The visual suite's browser profiles, table benchmark snapshots, the private preview's data root,
   the dev server's rendered files, a gate check's output, and Infection's working files no longer

@@ -150,7 +150,7 @@
 }
 
 .chip-tooltip-table thead {
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--edge);
 }
 
 .chip-tooltip-table thead th {

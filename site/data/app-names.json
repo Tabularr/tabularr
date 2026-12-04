@@ -1223,7 +1223,7 @@
         "ui.media_panel_band": {
             "label": "Band Height",
             "page": "Settings.MediaTable",
-            "description": "Full draws the band 122 px tall, with tabs that open the sheet, and Slim draws it as one line 44 px tall."
+            "description": "Full draws the band 122 px tall, with tabs that open the sheet, and Slim draws it as one line 44 px tall, whether it shows the library, a file, or a selection, so the table stays where it is when you click a row or clear the selection. On the slim line, the Explore Library button still opens the library's drawer under it."
         },
         "ui.media_panel_connections": {
             "label": "Connection Links",

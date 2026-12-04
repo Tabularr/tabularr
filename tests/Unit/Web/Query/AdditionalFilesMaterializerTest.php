@@ -86,7 +86,7 @@ final class AdditionalFilesMaterializerTest extends TestCase
             $builder,
             $factory,
             $hydrator,
-            new FolderInterleavedPaginator($clock, $database, $logger, $builder, $folderGroups, $factory, $cache, $handler, $hydrator, new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($database, new SqliteRunnerFactory(), $logger, new ResultHandler($logger))), self::createStub(FolderSetMaterializer::class), self::createStub(\App\Web\Query\FolderStructureKeeper::class), new \App\Web\Query\FolderCountLock(sys_get_temp_dir())),
+            new FolderInterleavedPaginator($clock, $database, $logger, $builder, $folderGroups, $factory, $cache, $handler, $hydrator, new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($database, new SqliteRunnerFactory(), $logger, new ResultHandler($logger))), self::createStub(FolderSetMaterializer::class), self::createStub(\App\Web\Query\FolderStructureKeeper::class), new \App\Web\Query\FolderCountLock(sys_get_temp_dir()), self::createStub(\App\Web\Query\KeptFolderViews::class)),
             self::createStub(CalculatedRollupMaterializer::class),
             self::createStub(FilterSetMaterializer::class),
             $this->materializer,
