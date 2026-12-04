@@ -61,6 +61,11 @@ final readonly class MediaServerLibraryState
         public ?int    $walkedEntryTotal = null,
         /** Whether the library reads NFO files, null where the server does not say. */
         public ?bool   $readsNfo = null,
+        /**
+         * The server's id of the episode order the library's series follow when they set none,
+         * such as Plex's `tmdbAiring` or `aired`, null where the server does not say.
+         */
+        public ?string $episodeOrder = null,
     ) {}
 
     /**
@@ -85,6 +90,7 @@ final readonly class MediaServerLibraryState
             remoteSavedWatermark  : $remoteSavedWatermark,
             walkedEntryTotal      : $walkedEntryTotal,
             readsNfo              : $this->readsNfo,
+            episodeOrder          : $this->episodeOrder,
         );
     }
 
@@ -106,8 +112,10 @@ final readonly class MediaServerLibraryState
      * null when the section carries no usable numeric key and there is nothing to gate on.
      *
      * @param array<array-key, mixed> $section
+     * @param string|null $episodeOrder The order the section's series follow when they set none,
+     *                                  which the section's own settings hold, or null where it was not read.
      */
-    public static function fromPlexSection(array $section): ?self
+    public static function fromPlexSection(array $section, ?string $episodeOrder = null): ?self
     {
         $sectionId = Cast::toIntOrNull($section['key'] ?? null);
         if ($sectionId === null || $sectionId < 1) {
@@ -121,6 +129,7 @@ final readonly class MediaServerLibraryState
             remoteUpdatedAt       : self::positiveIntOrNull($section['updatedAt'] ?? null),
             remoteScannedAt       : self::positiveIntOrNull($section['scannedAt'] ?? null),
             remoteContentChangedAt: self::positiveIntOrNull($section['contentChangedAt'] ?? null),
+            episodeOrder          : $episodeOrder === null || trim($episodeOrder) === '' ? null : trim($episodeOrder),
         );
     }
 

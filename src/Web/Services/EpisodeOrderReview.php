@@ -23,6 +23,7 @@ use App\Library\MetadataChoices\MetadataChoiceResolver;
 use App\Library\Models\ArtworkKind;
 use App\MediaServer\EpisodeOrders\OrderChange;
 use App\MediaServer\EpisodeOrders\OrderChangeRepository;
+use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\MediaServer\Plexmatch\PlexmatchReaders;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeMap\EpisodeMatch;
@@ -683,6 +684,20 @@ class EpisodeOrderReview
     }
 
     /**
+     * The order a series that sets none follows on its media server, its library's, named as the
+     * Set Episode Order in Plex dialog names it, such as "the library's default, TheTVDB (Aired)",
+     * or without a name where the library's order is not known yet.
+     *
+     * @param array<string, mixed> $row
+     */
+    private static function libraryDefault(array $row): string
+    {
+        $name = ShowOrder::libraryOrderName(RowCast::string($row['library_episode_order'] ?? null), RowCast::nullableString($row['remote_episode_orders_json'] ?? null));
+
+        return $name === '' ? 'the library\'s default order' : 'the library\'s default, ' . $name;
+    }
+
+    /**
      * @param array<string, mixed> $row
      * @param list<StoredEpisodeOrder> $orders
      * @param array<int, int> $onDisk
@@ -711,7 +726,7 @@ class EpisodeOrderReview
             $shown,
             RowCast::nullableString($row['server_service'] ?? null) === null
                 ? ''
-                : (ConnectionTypes::find(RowCast::string($row['server_service'] ?? null))->label ?? '') . ': ' . ($order !== '' ? $order : 'the library\'s default order'),
+                : (ConnectionTypes::find(RowCast::string($row['server_service'] ?? null))->label ?? '') . ': ' . ($order !== '' ? $order : self::libraryDefault($row)),
             $this->artworkUrls->build(RowCast::int($row['id'] ?? null), ArtworkKind::Poster->value),
             MetadataProviderTitlePage::url($tmdb, MediaKind::Series->titleKind(), RowCast::string($row['tmdb_provider_id'] ?? null)),
             RowCast::string($row['status'] ?? null) === 'continuing' && $newestFits === 0 && $group === EpisodeOrderGroup::Needs,

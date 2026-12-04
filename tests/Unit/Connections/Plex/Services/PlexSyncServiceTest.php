@@ -143,6 +143,30 @@ final class PlexSyncServiceTest extends TestCase
         self::assertSame([], $logger->messagesAt(LogLevel::Warning));
     }
 
+    /**
+     * The listing reads the order each library of series follows when its series set none, from the
+     * library's own settings, and asks nothing of another kind of library. A library whose settings
+     * cannot be read leaves the order unknown, so the stored one stays.
+     */
+    public function testListingReadsTheEpisodeOrderOfEachLibraryOfSeries(): void
+    {
+        $api = $this->createMock(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([
+            ['key' => 1, 'type' => 'movie'],
+            ['key' => 2, 'type' => 'show'],
+            ['key' => 3, 'type' => 'show'],
+        ]));
+        $api->expects(self::exactly(2))->method('getSectionEpisodeOrder')->willReturnCallback(
+            static fn(string $baseUrl, string $token, string $section): Result => $section === '2'
+                ? Result::successWithString('aired')
+                : Result::dependencyFailure('Plex did not answer.', LogLevel::Debug),
+        );
+
+        $libraries = $this->service($api)->listLibraries($this->listingRun())->getValue();
+
+        self::assertSame([null, 'aired', null], array_map(static fn($library): ?string => $library->listingState?->episodeOrder, $libraries));
+    }
+
     /** Library listings preserve all locations and normalize supported section kinds. */
     public function testListingKeepsEveryLocationAndNormalizesSupportedKinds(): void
     {
@@ -4297,6 +4321,7 @@ final class PlexSyncServiceTest extends TestCase
         $api->method('getFolderWatchStatus')->willReturn(Result::successWithObject(\App\Connections\Registry\FolderWatchStatus::Unknown));
         $api->method('getIdentity')->willReturn(Result::successWithString('server-machine-id'));
         $api->method('getSections')->willReturn(Result::successWithArray([]));
+        $api->method('getSectionEpisodeOrder')->willReturn(Result::successWithString(''));
 
         $logger ??= self::createStub(LoggerInterface::class);
         $factory = new SqliteRunnerFactory();
@@ -4636,6 +4661,8 @@ final class PlexSyncServiceTest extends TestCase
     {
         $api->method('getFolderWatchStatus')->willReturn(Result::successWithObject(\App\Connections\Registry\FolderWatchStatus::Unknown));
         $api->method('getIdentity')->willReturn(Result::successWithString('server-machine-id'));
+        // A library of series names no order of its own unless the test says one.
+        $api->method('getSectionEpisodeOrder')->willReturn(Result::successWithString(''));
 
         $logger ??= self::createStub(LoggerInterface::class);
         $factory = new SqliteRunnerFactory();

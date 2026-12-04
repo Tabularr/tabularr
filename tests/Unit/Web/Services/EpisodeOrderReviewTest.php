@@ -583,6 +583,28 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame(EpisodeOrderLine::OFFERED_UNKNOWN, $row->best()?->offered, 'A show Plex has not refreshed lists no TMDB order, which is no answer.');
     }
 
+    /**
+     * A series that sets no order in Plex follows its library's, which the card names as the Set
+     * Episode Order in Plex dialog does, from the show's own list of names, once the library's order
+     * is known.
+     */
+    public function testARowNamesTheOrderOfTheLibraryASeriesFollows(): void
+    {
+        $this->series(1, fits: 0);
+        $this->order(1, 'g1', same: 2);
+        $this->plex(1, offers: '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"},{"id":"tvdbAiring","name":"TheTVDB (Aired)","tmdb":""}]');
+        $serverOrder = fn(): string => $this->review()->rowFor(1)->getValue()?->serverOrder ?? 'no row';
+
+        self::assertSame("Plex: the library's default order", $serverOrder(), 'Nothing is known of the library yet.');
+
+        $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, episode_order, created_at, updated_at)
+            VALUES (2, 'plex', '7', 'Series', 'show', '" . self::NOW . "', 'aired', '" . self::NOW . "', '" . self::NOW . "')");
+        self::assertSame("Plex: the library's default, TheTVDB (Aired)", $serverOrder());
+
+        $this->exec("UPDATE mediaserver_libraries SET episode_order = 'tmdbAiring'");
+        self::assertSame("Plex: the library's default, The Movie Database (Aired)", $serverOrder());
+    }
+
     public function testTheSideBySideListHoldsEachFileAndTheEpisodesNoFileIsSureOf(): void
     {
         $this->mapped();

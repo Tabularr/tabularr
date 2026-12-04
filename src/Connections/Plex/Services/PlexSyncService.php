@@ -340,6 +340,14 @@ final class PlexSyncService implements MediaServerSyncAdapter
             $sectionId = Cast::toIntOrNull($section['key'] ?? null);
             $sectionType = strtolower(Cast::toString($section['type'] ?? ''));
             $title = Cast::toString($section['title'] ?? '');
+            // A library of series names the order its series follow when they set none in its own
+            // settings, one request a library, which the Episode Matching area of Metadata Matches
+            // names. A library that cannot say keeps the order stored before.
+            $episodeOrder = null;
+            if ($sectionType === 'show' && $sectionId !== null && $sectionId > 0) {
+                $order = $this->plexApiClient->getSectionEpisodeOrder($run->baseUrl, $run->token, (string) $sectionId)->log($this->resultHandler, __METHOD__);
+                $episodeOrder = $order->isSuccess() ? $order->getValue() : null;
+            }
             $libraries[] = new MediaServerLibrary(
                 id: $sectionId !== null && $sectionId > 0 ? (string) $sectionId : '',
                 name: $title,
@@ -353,7 +361,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
                 type: $sectionType,
                 locations: self::sectionLocations($section),
                 raw: $section,
-                listingState: MediaServerLibraryState::fromPlexSection($section),
+                listingState: MediaServerLibraryState::fromPlexSection($section, $episodeOrder),
             );
         }
 

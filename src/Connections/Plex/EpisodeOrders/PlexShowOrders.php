@@ -27,9 +27,6 @@ use Override;
  */
 final class PlexShowOrders implements MediaServerShowOrders
 {
-    /** What a library's order is called on a show. A library has TMDB's and TheTVDB's alone. */
-    private const array LIBRARY_ORDERS = ['aired' => 'tvdbAiring'];
-
     public function __construct(
         private readonly PlexApiClient $plex,
         private readonly PlexMetadataClient $metadata,
@@ -200,7 +197,7 @@ final class PlexShowOrders implements MediaServerShowOrders
                 }
             }
         }
-        $asShow = self::LIBRARY_ORDERS[$libraryOrder] ?? $libraryOrder;
+        $asShow = ShowOrder::LIBRARY_ORDERS[$libraryOrder] ?? $libraryOrder;
         // A show Plex scanned and did not refresh offers TheTVDB's orders under the library's ids.
         $listed = array_any($orders, static fn(ShowOrder $order): bool => $order->id === $asShow);
 

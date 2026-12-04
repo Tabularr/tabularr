@@ -99,7 +99,7 @@ class MediaServerLibraryRepository
      * (connection_id, remote_library_id), the INSERT preserves `created_at`, and the ON CONFLICT
      * branch refreshes everything else. The stamp trio is stored verbatim, because those are
      * opaque version stamps. Callers advance this only when the library's walk finished with
-     * no failed page.
+     * no failed page. An episode order the listing could not read keeps the stored one.
      *
      * @return Result<int>
      */
@@ -109,9 +109,9 @@ class MediaServerLibraryRepository
             'INSERT INTO mediaserver_libraries
                 (connection_id, service, remote_library_id, uuid, title, library_type,
                  remote_updated_at, remote_scanned_at, remote_content_changed_at,
-                 last_walked_at, remote_saved_watermark, walked_entry_total, reads_nfo, created_at, updated_at)
+                 last_walked_at, remote_saved_watermark, walked_entry_total, reads_nfo, episode_order, created_at, updated_at)
              VALUES
-                (:cid, :service, :sid, :uuid, :title, :type, :updated, :scanned, :changed, :now, :mark, :entries, :nfo, :now, :now)
+                (:cid, :service, :sid, :uuid, :title, :type, :updated, :scanned, :changed, :now, :mark, :entries, :nfo, :order, :now, :now)
              ON CONFLICT(connection_id, remote_library_id) DO UPDATE SET
                 uuid = excluded.uuid, title = excluded.title, library_type = excluded.library_type,
                 remote_updated_at = excluded.remote_updated_at, remote_scanned_at = excluded.remote_scanned_at,
@@ -120,6 +120,7 @@ class MediaServerLibraryRepository
                 remote_saved_watermark = excluded.remote_saved_watermark,
                 walked_entry_total = excluded.walked_entry_total,
                 reads_nfo = excluded.reads_nfo,
+                episode_order = COALESCE(excluded.episode_order, mediaserver_libraries.episode_order),
                 updated_at = excluded.updated_at',
             [
                 ':cid'     => [$connectionId, SQLITE3_INTEGER],
@@ -134,6 +135,7 @@ class MediaServerLibraryRepository
                 ':mark'    => $this->nullableBinding($state->remoteSavedWatermark, SQLITE3_INTEGER),
                 ':entries' => $this->nullableBinding($state->walkedEntryTotal, SQLITE3_INTEGER),
                 ':nfo'     => $this->nullableBinding($state->readsNfo === null ? null : (int) $state->readsNfo, SQLITE3_INTEGER),
+                ':order'   => $this->nullableBinding($state->episodeOrder, SQLITE3_TEXT),
                 ':now'     => [$now, SQLITE3_TEXT],
             ],
             'upsertLibraryState',
@@ -151,10 +153,11 @@ class MediaServerLibraryRepository
      * and Update learn a remote rename without turning that cosmetic change into an
      * item-by-item refresh.
      *
-     * It writes only a row whose title, type, or NFO setting differs, because every pass reads
-     * the listing, and `updated_at` then stays the time a walk last wrote the row, which
+     * It writes only a row whose title, type, NFO setting, or episode order differs, because every
+     * pass reads the listing, and `updated_at` then stays the time a walk last wrote the row, which
      * {@see MediaServerTargetRepository::countItemsFirstStoredAfter()} reads as the time the
-     * incremental baseline was recorded.
+     * incremental baseline was recorded. A listing that could not read the episode order keeps the
+     * stored one, as {@see upsertLibraryState()} does.
      *
      * @return Result<int>
      */
@@ -165,13 +168,16 @@ class MediaServerLibraryRepository
                 SET title = :title,
                     library_type = :type,
                     reads_nfo = :nfo,
+                    episode_order = COALESCE(:order, episode_order),
                     updated_at = :now
               WHERE connection_id = :cid AND remote_library_id = :sid
-                AND (title IS NOT :title OR library_type IS NOT :type OR reads_nfo IS NOT :nfo)',
+                AND (title IS NOT :title OR library_type IS NOT :type OR reads_nfo IS NOT :nfo
+                     OR (:order IS NOT NULL AND episode_order IS NOT :order))',
             [
                 ':title' => $this->nullableBinding($state->title, SQLITE3_TEXT),
                 ':type'  => $this->nullableBinding($state->libraryType, SQLITE3_TEXT),
                 ':nfo'   => $this->nullableBinding($state->readsNfo === null ? null : (int) $state->readsNfo, SQLITE3_INTEGER),
+                ':order' => $this->nullableBinding($state->episodeOrder, SQLITE3_TEXT),
                 ':now'   => [$now, SQLITE3_TEXT],
                 ':cid'   => [$connectionId, SQLITE3_INTEGER],
                 ':sid'   => [$state->libraryId, SQLITE3_TEXT],

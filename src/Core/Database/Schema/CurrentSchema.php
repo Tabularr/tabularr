@@ -1508,6 +1508,8 @@ final class CurrentSchema
         }
         // The index of the fetched provider records the counts of Metadata Matches read. See V293MatchesFetchedIndex.
         $this->db->exec(self::MATCHES_FETCHED_INDEX);
+        // The episode order each media server library follows. See V294LibraryEpisodeOrder.
+        $this->ddl->addColumnIfMissing('mediaserver_libraries', 'episode_order', self::MEDIASERVER_LIBRARY_EPISODE_ORDER);
     }
 
     /**
@@ -3056,6 +3058,13 @@ SQL;
 
     /** The type of `mediaserver_libraries.reads_nfo`, null where the server does not say. */
     public const string MEDIASERVER_READS_NFO = 'INTEGER';
+
+    /**
+     * The type of `mediaserver_libraries.episode_order`, the server's id of the order the library's
+     * series follow when they set none, such as Plex's `tmdbAiring` or `aired`, null where the
+     * server does not say.
+     */
+    public const string MEDIASERVER_LIBRARY_EPISODE_ORDER = 'TEXT';
 
     /**
      * The MediaInfo fields common enough to leave `misc_json` for a column of their own, by

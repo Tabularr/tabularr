@@ -169,6 +169,13 @@ the rule that no session outlives the dialog.
   `JellyfinFamilyApiClient` names it in a listing of series alone, because naming it in every
   listing would change the URL of every recorded request. Emby answers `Aired` for a series that sets
   no order, so `JellyfinFamilyItemMapper::episodeOrder()` stores an Emby `Aired` as no order.
+- `mediaserver_libraries.episode_order` holds the ID of the order a library's shows follow when they
+  set none, which a Plex library's own settings hold as `tmdbAiring` or `aired`. Each reading of a
+  Plex server's libraries reads it again, one request for each library of shows, and a reading that
+  cannot keeps the stored one. The Episode Matching area of Metadata Matches names it as the Set
+  Episode Order in Plex dialog does, with `ShowOrder::libraryOrderName()`, which takes the name from
+  the show's own list, so `aired` reads as "TheTVDB (Aired)". It is NULL until a reading fills it,
+  and the card then says only that the show follows its library's default.
 - `mediaserver_titles.remote_episode_orders_json` holds every order the server offers for the show,
   each with its ID, its name, and the TMDB order it stands for, in the shape `ShowOrder::listJson()`
   writes. It is NULL where the server offers none, as Jellyfin and Emby do. A scan writes it when it
