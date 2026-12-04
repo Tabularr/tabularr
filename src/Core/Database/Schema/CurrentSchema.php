@@ -1492,6 +1492,11 @@ final class CurrentSchema
         $this->db->exec(self::MOVE_PAIR_OPEN_INDEX);
         // The key a title's credit is unique on, once per provider connection. See V289ProviderCastPerConnection.
         $this->db->exec(self::TITLE_CREDIT_UNIQUE_INDEX);
+        // The indexes the counts of Metadata Matches read. See V290MatchesCountIndexes.
+        foreach (self::MATCHES_COUNT_INDEXES as $sql) {
+            /* sql-identifier: MATCHES_COUNT_INDEXES holds only literal DDL */
+            $this->db->exec($sql);
+        }
     }
 
     /**
@@ -3422,6 +3427,22 @@ END',
 
     /** The type of `metadataprovider_titles.collection`, the one collection a provider puts a movie in. */
     public const string METADATA_PROVIDER_COLLECTION = 'TEXT';
+
+    /**
+     * The indexes the counts of Metadata Matches read, so each count reads an index rather than
+     * every row of its table: the movies and series by their kind, the episodes each media server
+     * shows of its series from the index alone, and the episode count of each season for Different
+     * Seasons. See V290MatchesCountIndexes.
+     *
+     * @var list<string>
+     */
+    public const array MATCHES_COUNT_INDEXES = [
+        'CREATE INDEX IF NOT EXISTS idx_media_titles_kind ON media_titles(kind)',
+        'CREATE INDEX IF NOT EXISTS idx_mediaserver_titles_series_leaves
+        ON mediaserver_titles(connection_id, library_type, leaf_count)',
+        'CREATE INDEX IF NOT EXISTS idx_metadataprovider_volumes_seasons
+        ON metadataprovider_volumes(media_title_id, connection_id, season_number, episode_count)',
+    ];
 
     /**
      * The key a title's credit is unique on: a person in a role, once from the sources that are no

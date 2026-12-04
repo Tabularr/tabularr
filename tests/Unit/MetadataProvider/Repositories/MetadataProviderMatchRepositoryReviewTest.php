@@ -256,10 +256,11 @@ final class MetadataProviderMatchRepositoryReviewTest extends LibraryMutationDat
     }
 
     /**
-     * Hidden starts from the hidden choices, so it looks titles up by id. A Missing view has to
-     * scan the titles, which shows the auditor sees a scan when there is one.
+     * Hidden starts from the hidden choices, so it looks titles up by id. A Missing view reads
+     * every title of its kinds through the index on `kind`, so it reads no album and neither view
+     * scans the whole table.
      */
-    public function testHiddenLooksTitlesUpByIdWhileAMissingViewScansThem(): void
+    public function testHiddenLooksTitlesUpByIdAndAMissingViewReadsTheKindIndex(): void
     {
         $this->db->setAuditor(new QueryPlanAuditor($this->logger));
         $matches = $this->repository();
@@ -279,7 +280,7 @@ final class MetadataProviderMatchRepositoryReviewTest extends LibraryMutationDat
         }
 
         self::assertSame(0, self::titleScans($hidden));
-        self::assertSame(1, self::titleScans($missing));
+        self::assertSame(0, self::titleScans($missing));
     }
 
     /** @param list<QueryPlanViolation> $violations */
