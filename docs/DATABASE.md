@@ -175,7 +175,9 @@ Every branch but the first runs under `MigrationLock`, the fresh build included,
 database with no tables and one with tables and no stamp are the same database a moment
 apart. Before the first step of an upgrade changes the database, `SchemaMigrator` asks its
 `UpdateBackup` port, which `App\Backup\PreUpdateBackup` implements, for a backup in the backup
-folder named `pre_update_`. A backup that cannot be made runs no step and records
+folder named `pre_update_`, which `App\Backup\Recovery\PreUpdateBackupName` spells and reads
+back, because an older version offers the newest one when it finds this database newer than it
+reads. A backup that cannot be made runs no step and records
 `not_backed_up`, and a retry of a failed step or an upgrade that follows a restore makes no
 second one. An update that stopped before its first step and whose backup is gone since makes
 the backup again. HEALTH.md "The migration gate" covers who runs a pending migration and what the user

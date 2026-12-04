@@ -1688,9 +1688,11 @@ moves the service on any run. A new service always gets NetworkService from `pos
 NETWORK_STORAGE.md "The account a new service runs as" covers what the account reaches.
 
 A downgrade first runs `bin/check-downgrade.php` against the data root. It compares the
-database and config schema versions on disk with the target build's. Newer data refuses the
-downgrade and changes nothing. A check that cannot finish asks in the wizard, and a silent
-install needs `/FORCEDOWNGRADE`.
+database and config schema versions on disk with the target build's. On newer data its report
+names the backup the older build will offer to restore, or says there is none, and what is lost,
+and the wizard asks whether to install anyway, with No as the default. A check that cannot finish
+asks too. A silent install stops in both cases unless `/FORCEDOWNGRADE` is present.
+DATABASE_RESTORE.md "Going back to an older version" has what the older build then does.
 
 ## The macOS app
 

@@ -23,6 +23,20 @@ All notable changes to this project are documented here. The format follows
   answered held it for about two minutes. Both now end at once and ask every app at the same
   time, and each app's result shows on the page as soon as that app answers or its 40-second wait
   ends. Leaving the page does not stop them, and the page shows the results when you come back.
+- **Backup — An older version offers the backup from before the update.** When Tabularr starts on
+  a database or a settings file that a newer version changed, it no longer only refuses. It shows
+  *This Data Comes from a Newer Version*, which names the backup Tabularr made before that update,
+  says when it was made, and that everything recorded since then is lost and your media files are
+  not touched. It restores the backup only when you confirm, moves the newer files aside rather than
+  deleting them, and asks a browser on another computer for the recovery code from the data folder.
+  The newest backup made before an update is now kept outside *Retention Count* until the next
+  update makes another, and Settings → Backups marks it *Kept*. Windows Setup no longer refuses to
+  install an older version over newer data. It says whether such a backup is there and what is lost,
+  and asks. This works when you go back to 0.2.0 or any later version.
+- **Deploy — A release of bug fixes is a patch release.** A version whose last number moves, such as
+  0.2.1, now holds bug fixes of any size, and still never changes the database or the settings file,
+  so you can go back from it by installing the version before it. A new feature or a change to the
+  database or the settings file moves the middle number.
 - **Performance — The first Folder View page after a scan that added files opens as fast as any
   other.** A scan that adds files now counts the files and folders of the Folder View that shows
   every library with no filter as it ends, so the first page after it reads that count rather than
