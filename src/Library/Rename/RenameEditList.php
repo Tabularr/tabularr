@@ -43,7 +43,10 @@ final readonly class RenameEditList
         if (trim($json) === '') {
             return Result::successWithObject(self::empty(), 'No edits.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
-        $raw = RequestJson::decodeValue($json, $jsonError, true, 8);
+        // RenameEdit refuses an insert with a NUL byte, with the sentence rename-edits.js gives
+        // too, so the byte is kept for that refusal rather than left out, which would read the
+        // insert as empty.
+        $raw = RequestJson::decodeValue($json, $jsonError, true, 8, keepNulBytes: true);
         if (!is_array($raw)) {
             return Result::invalidArgumentFailure('The edits could not be read.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
@@ -61,7 +64,7 @@ final readonly class RenameEditList
      */
     private static function itemsAreAnObject(string $json): bool
     {
-        $shape = RequestJson::decodeValue($json, $jsonError, false, 8);
+        $shape = RequestJson::decodeValue($json, $jsonError, false, 8, keepNulBytes: true);
 
         return $shape instanceof \stdClass && ($shape->items ?? null) instanceof \stdClass;
     }

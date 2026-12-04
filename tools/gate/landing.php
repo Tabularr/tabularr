@@ -243,6 +243,11 @@ final class GateLanding
         }
         $this->phase('checking out the merge');
         $tree->checkOut($candidate);
+        // After the checkout, because the gate makes its worktree there and refuses a folder in its place.
+        $emptied = GateTests::boundCompiled($tree->path);
+        if ($emptied !== null) {
+            echo 'gate: ', $emptied, "\n";
+        }
         $check = $this->check($tree->path);
         $check->tools->restorePhpstanCache();
         $prepared = microtime(true) - $began;

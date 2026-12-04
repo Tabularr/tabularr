@@ -8,11 +8,13 @@ use App\Config\SettingsRegistry;
 use App\Core\AppVersion;
 use App\Core\Http\CurlErrno;
 use App\Core\Http\HttpClient;
+use App\Core\Http\InputNulByteRefusals;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\GzipText;
 use App\Core\Utils\Json;
+use App\Core\Utils\NulByteSweep;
 use App\MediaTable\Presets\PresetMaker;
 
 /**
@@ -340,6 +342,13 @@ final readonly class OnlinePresetClient
             return self::problem(OnlinePresetProblem::TooLarge);
         }
         $data = Json::decodeValue($body, $jsonError, depth: self::JSON_DEPTH);
+        // The answer is text another program chose, so a text with a NUL byte in it is left out
+        // here, and the request that asked logs the refusal, as docs/PATHS.md says.
+        if (str_contains($body, '\u0000')) {
+            $sweep = NulByteSweep::of($data, 'A value in the answer of ' . self::HOST);
+            InputNulByteRefusals::hold($sweep);
+            $data = $sweep->value;
+        }
         $version = is_array($data) ? $data['version'] ?? null : null;
         if (!is_array($data) || !is_int($version) || $version < 1) {
             return self::problem(OnlinePresetProblem::Unreadable);

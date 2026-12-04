@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Http;
 
 use App\Config\SettingsRegistry;
+use App\Core\Http\InputNulByteRefusals;
 use App\Core\Http\RequestJson;
 use App\Core\Utils\Json;
 use PHPUnit\Framework\TestCase;
@@ -95,5 +96,28 @@ final class RequestJsonTest extends TestCase
             ['decoded' => false, 'error' => 'The value needs more memory to read than Tabularr has left, so it was not read.'],
             json_decode($process->getOutput(), true),
         );
+    }
+
+    /**
+     * JSON writes a NUL byte as `\u0000`, which no typed read of the field sees, so the decode
+     * leaves such a text out, whatever reads the JSON: a tag set, a preset, a settings file, or a
+     * list of file names.
+     */
+    public function testATextWithAnEscapedNulByteIsLeftOutOfTheDecodedValue(): void
+    {
+        InputNulByteRefusals::take();
+
+        self::assertSame(['names' => ['a.mkv', 'c.mkv'], 'to' => '/m'], RequestJson::decodeValue('{"names":["a.mkv","b\u0000.mkv","c.mkv"],"to":"/m","from":"/m\u0000"}', $error));
+        self::assertNull($error);
+        self::assertSame(['to' => '/m'], RequestJson::decodeObjectOrEmpty('{"to":"/m","from":"/m\u0000"}'));
+        self::assertSame(['/m'], RequestJson::decodeArrayOrEmpty('["/m","/n\u0000"]'));
+        self::assertSame(['a' => '/m'], RequestJson::decodeStored((string) Json::encodeStored(['a' => '/m', 'b' => "/n\0"]), $storedError));
+        self::assertEquals((object) ['to' => '/m'], RequestJson::decodeValue('{"to":"/m","from":"/m\u0000"}', $objectError, false));
+
+        $taken = InputNulByteRefusals::take();
+        self::assertCount(6, $taken);
+        self::assertSame(['a' => "x\0"], RequestJson::decodeValue('{"a":"x\u0000"}', $keptError, keepNulBytes: true), 'A caller that refuses the byte itself gets the text as it came.');
+        self::assertSame([], InputNulByteRefusals::take());
+        self::assertStringStartsWith('A value in JSON a request carried at `names[1]`, b\0.mkv, holds a NUL byte', $taken[0]->getMessage());
     }
 }

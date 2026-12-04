@@ -102,6 +102,16 @@ All notable changes to this project are documented here. The format follows
   ninth of a full read, but over a slow share a fast read waits on the network as long as a full
   one, so the bar reached 89% at 70% of the scan's time. It now counts those reads as full reads,
   and a scan of a fast disk keeps its pace.
+- **Performance — Metadata Matches opens at once after a restart and while a library scan runs.**
+  The counts that the Metadata Matches pages, their Matches list, and the top bar's Matches count
+  show were kept in the memory of each of Tabularr's web workers, so after a restart, and after each
+  write a library scan made, every worker counted them again, which took 1.5 to 2.9 seconds a page
+  on a large library, and a page whose Matches list then refreshed in another worker took about 5
+  seconds in all. The counts are now stored once for every worker and counted again by the task
+  that changed what they count as it ends, or by your own decision as you make it. While a scan
+  runs, the pages show the counts from before it until it ends. The counts also read two new
+  indexes, so the episodes each media server shows add up in a few milliseconds instead of more
+  than a second.
 - **Backup — Tabularr no longer stays on *Database from a newer release* once the database reads
   again.** When the record of the last database update said a newer version wrote the database
   while the database itself was one this version reads, every page answered that the database comes
@@ -139,6 +149,13 @@ All notable changes to this project are documented here. The format follows
   word. Each now writes one Warning on the Events page for each such path, with the byte shown as
   `\0`. Playing, streaming, or downloading a file whose stored path holds the byte now answers that the
   file is not on disk before asking the disk, and logs the same Warning.
+- **Security — A path with a NUL byte is refused where Tabularr takes it in.** A request, a file
+  imported with Import from File, a settings file, the online presets, and a command line's
+  `--option` can each carry a path or a name that holds a NUL byte, which no file name can hold.
+  Tabularr now leaves such a text out where it takes it in, goes on with the rest, and writes a
+  Warning on the Events page that says where the text came from, with the byte shown as `\0`. A
+  settings file, config.json, that holds such a setting is refused as one that cannot be read, and
+  the message names the setting to correct.
 - **Desktop — The folder picker of the desktop app is titled "Choose a folder".** The picker that
   the folder button beside a path field opens, as in Add Library Path, was titled "Choose
   directory", with no article and with a word the operating system's own picker does not use.

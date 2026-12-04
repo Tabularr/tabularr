@@ -203,6 +203,7 @@ because several worktrees run the same tool at once. `PreviewServer::treeTempFol
 | Where | What writes it |
 |---|---|
 | `tabularr-visual-chrome/tree-<port>` | The visual suite's browser profiles. Global setup empties the tree's folder and removes those of trees idle for a day. |
+| `tabularr-visual-fixture/tree-<port>/slot-<n>` | The visual suite's fixture data root and server log of each worker slot, which each run seeds again. Global setup removes the folders of trees idle for a day. |
 | `tabularr-bench-snapshots/<name>` | `tools/table-bench.php` snapshots, removed once nothing has used one for 30 days. |
 | `tabularr-preview-data/<tree>` | The `tabularr-private` preview's data root, through `--data-root={temp}/...`. |
 | `tabularr-dev-server/<tree>-<hash>` | `tools/dev-server.php`'s rendered Caddyfile, php.ini, and Caddy state. |
@@ -212,10 +213,12 @@ because several worktrees run the same tool at once. `PreviewServer::treeTempFol
 
 What stays in the checkout is read back by a later run: the merge gate's PHPStan caches, compiled
 PHP, ESLint cache, and dependency records under `var/local/`, the mutation captures in
-`var/local/gate/` and the last mutation run's reports in `var/local/infection/`, PHP CS Fixer's
-cache in `var/cache/`, and the visual suite's fixture data roots and server logs, which each run
-replaces. `NoThrowawayFolderInTheCheckoutTest` fails when a tool, a script, the visual suite, or a
-launch entry names a new folder under `var/`, and its list of kept folders says why each one stays.
+`var/local/gate/` and the last mutation run's reports in `var/local/infection/`, and PHP CS Fixer's
+cache in `var/cache/`. The compiled PHP in `var/local/opcache` gains a file for each source file a
+test process compiles and loses none, so the gate empties it at the start of a landing or a check
+when it was last emptied over a week ago or holds more than 300 MB. `NoThrowawayFolderInTheCheckoutTest`
+fails when a tool, a script, the visual suite, or a launch entry names a new folder under `var/`,
+and its list of kept folders says why each one stays.
 
 ## Running the app and querying the database
 

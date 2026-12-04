@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Config\Cli;
 
+use App\Core\Models\Result;
 use App\Core\Utils\Json;
+use App\Core\Utils\NulByteSweep;
 
 /**
  * Parses the repeatable `--option key=value` flag into a task-options map.
@@ -58,17 +60,46 @@ final class TaskOptionArgParser
             }
 
             $key = trim(substr($entry, 0, $position));
-            if ($key === '') {
+            $value = trim(substr($entry, $position + 1));
+            if ($key === '' || !self::nulByteSweep($key, $value)->isClean()) {
                 continue;
             }
 
-            $options[$key] = self::parseValue(
-                trim(substr($entry, $position + 1)),
-                $shapes[$key] ?? OptionValueShape::Scalar,
-            );
+            $options[$key] = self::parseValue($value, $shapes[$key] ?? OptionValueShape::Scalar);
         }
 
         return $options;
+    }
+
+    /**
+     * The refusal of each `--option` whose value holds a NUL byte once it is read as JSON, which
+     * writes the byte as `\u0000`, at Warning and naming the option, for the caller to log.
+     * {@see parse()} leaves such an option out whole, whatever its shape, because a text option
+     * can hold JSON that the task reads later, and the run goes on with the other options.
+     *
+     * @return list<Result<string>>
+     */
+    public function nulByteRefusals(mixed $raw): array
+    {
+        $refusals = [];
+        foreach ((is_array($raw) ? $raw : [$raw]) as $entry) {
+            $position = is_string($entry) ? strpos($entry, '=') : false;
+            if (!is_string($entry) || $position === false) {
+                continue;
+            }
+            $sweep = self::nulByteSweep(trim(substr($entry, 0, $position)), trim(substr($entry, $position + 1)));
+            array_push($refusals, ...$sweep->refusals);
+        }
+
+        return $refusals;
+    }
+
+    /** The value read as JSON when it is JSON, else as text, swept for a NUL byte. */
+    private static function nulByteSweep(string $key, string $value): NulByteSweep
+    {
+        $decoded = Json::decodeValue($value, $jsonError);
+
+        return NulByteSweep::of($jsonError === null ? $decoded : $value, 'The value of --option ' . $key);
     }
 
     /** Keys that could not be understood, for a caller that wants to complain loudly. */

@@ -11,8 +11,6 @@ use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionDataClearRepository;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypeChangePurge;
-use App\Core\Database\Changes\ConnectionChangeProbe;
-use App\Core\Database\Changes\UntilChangedMemo;
 use App\Core\Database\TitleSearch;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -54,6 +52,8 @@ use Tests\Support\StubConnectionRegistry;
  */
 final class CompareProvidersTest extends LibraryMutationDatabaseTest
 {
+    use \Tests\Support\Database\SharedCountsOnTheDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -100,13 +100,15 @@ final class CompareProvidersTest extends LibraryMutationDatabaseTest
         $reads = ['records' => 0, 'seasons' => 0, 'searched' => 0];
         $repository = self::createStub(CompareProvidersRepository::class);
         $repository->method('titlesCount')->willReturn(Result::successWithInt(15));
-        $repository->method('recordsCounts')->willReturnCallback(static function (CompareSide $side, CompareSites $sites, ?TitleSearch $search = null) use (&$reads): Result {
+        $repository->method('recordsCounts')->willReturnCallback(function (CompareSide $side, CompareSites $sites, ?TitleSearch $search = null) use (&$reads): Result {
+            $this->standInRead();
             $reads[$search === null ? 'records' : 'searched']++;
 
             return Result::successWithArray(['other' => $side === CompareSide::Tmdb ? 348 : 40, 'none' => $reads['records']]);
         });
         $repository->method('recordsPage')->willReturn(Result::successWithArray([]));
-        $repository->method('seasonsCounts')->willReturnCallback(static function (CompareSites $sites, ?TitleSearch $search = null) use (&$reads): Result {
+        $repository->method('seasonsCounts')->willReturnCallback(function (CompareSites $sites, ?TitleSearch $search = null) use (&$reads): Result {
+            $this->standInRead();
             $reads[$search === null ? 'seasons' : 'searched']++;
 
             return Result::successWithArray(['differ' => 1034, 'noOrder' => 911]);
@@ -137,7 +139,8 @@ final class CompareProvidersTest extends LibraryMutationDatabaseTest
     {
         $reads = ['missing' => 0, 'waiting' => 0, 'searched' => 0];
         $repository = self::createStub(CompareProvidersRepository::class);
-        $repository->method('titlesCount')->willReturnCallback(static function (CompareSide $side, CompareSites $sites, ?TitleSearch $search = null, MetadataProviderMatchState $state = MetadataProviderMatchState::NotFound) use (&$reads): Result {
+        $repository->method('titlesCount')->willReturnCallback(function (CompareSide $side, CompareSites $sites, ?TitleSearch $search = null, MetadataProviderMatchState $state = MetadataProviderMatchState::NotFound) use (&$reads): Result {
+            $this->standInRead();
             $reads[$search !== null ? 'searched' : ($state === MetadataProviderMatchState::NotFound ? 'missing' : 'waiting')]++;
 
             return Result::successWithInt($side === CompareSide::Tmdb ? 15 : 4);
@@ -254,7 +257,7 @@ final class CompareProvidersTest extends LibraryMutationDatabaseTest
             $connections,
             new ArtworkProxyUrlBuilder(),
             new ResultHandler($this->logger),
-            new UntilChangedMemo(new ConnectionChangeProbe($this->main, $this->factory, $this->logger, new ResultHandler($this->logger))),
+            $this->sharedCounts($this->main, $this->logger),
             $titleMatching,
             $this->links(),
         );
@@ -288,5 +291,15 @@ final class CompareProvidersTest extends LibraryMutationDatabaseTest
             self::createStub(PlexNotSentColumnResolver::class),
             self::createStub(TitleEpisodeOrderColumnResolver::class),
         );
+    }
+
+    /**
+     * Reads the names of the connections, as a stand-in repository's count does in place of its
+     * own statements, so the stored count depends on a table a change count covers and a write to
+     * a connection leaves it stale.
+     */
+    private function standInRead(): void
+    {
+        self::assertTrue($this->factory->createStatementRunner($this->db, $this->logger)->fetchScalarInt("SELECT COUNT(*) FROM connections WHERE name <> ''", [], 'stand-in count')->isSuccess());
     }
 }

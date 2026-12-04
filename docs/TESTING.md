@@ -178,13 +178,13 @@ reading every changed image.
 
 | Part | What it does |
 |---|---|
-| Workers | 12 by default, `VISUAL_WORKERS` sets 1 to 16. Each worker gets its own `php -S` server and data root, `var/visual-regression/` then `var/visual-regression-1/` and onward. |
+| Workers | 12 by default, `VISUAL_WORKERS` sets 1 to 16. Each worker gets its own `php -S` server and data root, `tabularr-visual-fixture/tree-<port>/slot-<n>` under the system temp directory, which `tests/Visual/prepare.mjs` hands to the seeder and the server through the environment. Global setup removes the folders of trees that have not run for a day. |
 | Priority | `tools/playwright-run.php` starts Playwright below normal CPU priority, which also holds Chrome, about eight processes per worker. An idle machine runs the suite at full speed, and the desktop stays responsive on a busy one. `npx playwright test` skips it. |
 | Port | `tests/Visual/fixture-port.mjs` derives slot 0's port from the checkout path, FNV-1a over the lowercased path, `8900 + hash % 5000`. Later slots take the next unbound ports. `VISUAL_PORT` overrides it. |
 | Reaper | `tests/Visual/release-fixture-processes.php` runs before a run and after it. It frees the fixture database's lease holder and a server whose command line names this checkout's document root. |
 | Server settings | `tests/Visual/fixture-server.mjs` starts each server with `memory_limit=1G` and the opcode cache on, because a development php.ini gives the built-in server 128 MB and no opcode cache, and a page that needed a little more failed in a worktree. |
 | Background runner | `webServer.env` sets `APP_DISABLE_BACKGROUND_RUNNER=1`, which `BackgroundSupervisor::ensureRunning()` honors before it reads the lease, and `APP_DISABLE_OUTBOUND_REQUESTS=1`, because Setup's step that looks for services would otherwise ask the Sonarr, Plex, or Jellyfin of the machine that runs the suite. |
-| Server output | `tests/Visual/fixture-server.mjs` writes each slot's access log to `var/visual-server.log` and its own suffix, and forwards boot lines, failed binds, warnings, and 4xx and 5xx lines to the reporter. |
+| Server output | `tests/Visual/fixture-server.mjs` writes each slot's access log to `server.log` in the slot's data root, and forwards boot lines, failed binds, warnings, and 4xx and 5xx lines to the reporter. |
 | Browser temp | `tests/Visual/fixture-paths.mjs` points `TEMP` and `TMP` at `tabularr-visual-chrome/tree-<port>` under the system temp directory, and hands PHP the host's temp back. No profile lands in a checkout, because the host refuses to release some profiles, and a refused one under a checkout is a folder the maintainer cannot delete. Global setup empties the tree's own folder and removes the folders of trees that have not run for a day, and a folder the host refuses stays for a later run without failing this one. |
 | Specs | Every spec imports `test` and `expect` from `tests/Visual/fixtures.js`, which points the worker at its own server. |
 

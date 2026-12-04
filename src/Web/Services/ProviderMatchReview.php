@@ -10,7 +10,7 @@ use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
-use App\Core\Database\Changes\UntilChangedMemo;
+use App\Core\Database\Changes\SharedCounts;
 use App\Core\Database\TitleSearch;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -88,7 +88,7 @@ class ProviderMatchReview
         private readonly WrongEpisodeReview $wrong,
         private readonly MetadataProviderMatching $matching,
         private readonly MetadataProviderGoneMatches $goneMatches,
-        private readonly UntilChangedMemo $kept,
+        private readonly SharedCounts $kept,
     ) {}
 
     /**
@@ -331,9 +331,10 @@ class ProviderMatchReview
      * it, and every other count reads 0. Matched waits for nothing, so it is read only in full.
      *
      * The counts take about 300 ms on a large library, and the overview, the Matches list and the
-     * top bar read them on every page of Metadata Matches, so they are kept until a table they read
-     * changes. The settings and the connections they follow are part of the key. Moved Titles is
-     * read from {@see MovedTitleReview::waiting()}, which every worker reads from one stored value.
+     * top bar read them on every page of Metadata Matches, so they are stored once for every
+     * worker in {@see SharedCounts} and kept until a table they read changes. The settings and the
+     * connections they follow are part of the key. Moved Titles is read from
+     * {@see MovedTitleReview::waiting()}, which every worker reads from a stored value of its own.
      *
      * @return Result<array{toDecide: int, notFound: array<string, int>, moved: int, hidden: int, missing: list<array{service: string, label: string, count: int, needed: int, unneeded: array<string, int>, fetchFailed: int}>, titles: int, lacking: int, matched: list<array{service: string, label: string, count: int}>}>
      */

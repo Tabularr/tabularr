@@ -116,7 +116,7 @@ final class VisualFixtureSeedTest extends TestCase
                 $prefix,
                 $relativePath,
                 "media_files row {$fileId} is written outside the directory the fixture aliases to "
-                . VisualFixtureSeed::MEDIA_CLIENT_ROOT . ', so the Media Table would print the checkout it was generated in.',
+                . VisualFixtureSeed::MEDIA_CLIENT_ROOT . ', so the Media Table would print the temp folder it was generated in.',
             );
         }
     }

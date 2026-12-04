@@ -301,10 +301,12 @@ function visual_kill_pid(int $pid): int
 // path differently: Node passes a forward-slashed absolute path, PHP's __FILE__ is native.
 $visualEntryPoint = Cast::toString($_SERVER['SCRIPT_FILENAME'] ?? '');
 if (PHP_SAPI === 'cli' && $visualEntryPoint !== '' && realpath($visualEntryPoint) === realpath(__FILE__)) {
+    // Told, like the port, by tests/Visual/global-teardown.mjs, which names each slot's database.
     $visualDatabase = getenv('TABULARR_DB_PATH');
-    $visualDatabase = is_string($visualDatabase) && $visualDatabase !== ''
-        ? $visualDatabase
-        : dirname(__DIR__, 2) . '/var/visual-regression/tabularr.db';
+    if (!is_string($visualDatabase) || $visualDatabase === '') {
+        fwrite(STDERR, "TABULARR_DB_PATH is not set, so no fixture database was named. Run this through `npm run test:visual`.\n");
+        exit(1);
+    }
     $visualRawPort = getenv('VISUAL_PORT');
     $visualPort = is_string($visualRawPort) && ctype_digit($visualRawPort) ? (int) $visualRawPort : null;
 

@@ -11,7 +11,6 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypeChangePurge;
 use App\Core\Database\Changes\ConnectionChangeProbe;
-use App\Core\Database\Changes\UntilChangedMemo;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\Schema\TableChangeCounts;
 use App\Core\Models\Result;
@@ -143,8 +142,12 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         // The first read stores Moved Titles' count for every worker, which writes the store, so
         // the read recorded is the one a page makes once it is stored.
         self::assertSucceeded($review->titleFigures());
+        // The counts are stored for every worker, so the next read reads the store. With the
+        // stored counts dropped it counts again, and what it read, the store left out, is recorded.
+        $this->exec("DELETE FROM runtime.cache_shared_counts WHERE count_key LIKE 'title-figures:%'");
         $review = $this->review();
-        [$counted, $texts] = $this->db->recordingStatements(static fn(): Result => $review->titleFigures());
+        [$counted, $recorded] = $this->db->recordingStatements(static fn(): Result => $review->titleFigures());
+        $texts = array_values(array_filter($recorded, static fn(string $sql): bool => !str_contains($sql, 'cache_shared_counts')));
         $probe = new ConnectionChangeProbe($this->main, $this->factory, $this->logger, new ResultHandler($this->logger));
         $reads = $probe->readsOf($texts);
         $counts = $probe->changeCounts();
@@ -160,6 +163,24 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
         self::assertTrue($review->setHidden(3, self::TMDB, true)->isSuccess());
         self::assertSame($counted->getValue()['hidden'] + 1, $review->titleFigures()->getValue()['hidden']);
+    }
+
+    /**
+     * The counts of Title Matching are stored once for every worker, so a newly started worker
+     * shows what another worker counted and counts nothing again until a table they read changes.
+     */
+    public function testAWorkerReadsTheTitleCountsAnotherWorkerCounted(): void
+    {
+        $recounts = new \App\Core\Database\Changes\MemoRecounts();
+        $counted = self::assertSucceeded($this->review(recounts: $recounts)->titleFigures());
+        self::assertSame(1, $recounts->count(), 'The first worker counted.');
+
+        self::assertSame($counted, self::assertSucceeded($this->review(recounts: $recounts)->titleFigures()));
+        self::assertSame(1, $recounts->count(), 'The second worker read the stored counts.');
+
+        self::assertTrue($this->review()->setHidden(3, self::TMDB, true)->isSuccess());
+        self::assertSame($counted['hidden'] + 1, self::assertSucceeded($this->review(recounts: $recounts)->titleFigures())['hidden'], 'A decision shows at once.');
+        self::assertSame(2, $recounts->count());
     }
 
     public function testTheDefaultSettingAsksTmdbAboutMoviesAndTheTvdbAboutSeries(): void
@@ -489,7 +510,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
                      VALUES ($titleId, $connectionId, 'x', '1', 'source_id', 'now', 'now', 'now')");
     }
 
-    private function review(?LibraryScanService $scans = null): ProviderMatchReview
+    private function review(?LibraryScanService $scans = null, ?\App\Core\Database\Changes\MemoRecounts $recounts = null): ProviderMatchReview
     {
         $config = self::createStub(Config::class);
         $config->method('settingString')->willReturnCallback(fn(string $key): string => $this->required[$key] ?? '');
@@ -544,7 +565,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
                 new MetadataProviderConversionAbsenceRepository($this->main, $this->logger, $this->factory),
                 new ResultHandler($this->logger),
             ),
-            new UntilChangedMemo(new ConnectionChangeProbe($this->main, $this->factory, $this->logger, new ResultHandler($this->logger))),
+            $this->sharedCounts($this->main, $this->logger, recounts: $recounts),
         );
     }
 
