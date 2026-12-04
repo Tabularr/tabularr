@@ -7,6 +7,8 @@
  * - document.body.dataset.page (page-init identity)
  */
 
+import {clearUnmarkedTitles, unmarkedTitles} from "./support/native-titles.js";
+
 // jsdom has no top layer or viewport hit testing.
 HTMLElement.prototype.showPopover = function () {};
 HTMLElement.prototype.hidePopover = function () {};
@@ -246,3 +248,20 @@ window.getComputedStyle = function getComputedStyle(...args) {
         },
     });
 };
+
+// A test fails when its document ends with a native title that carries no value mark. Help is
+// a data-tooltip, and a native title is only for a clipped value set through app/value-title,
+// so a title a module built at run time from a fixture's server message is caught here, where
+// the lint rule cannot read it. The titles are taken away once reported, so the next test of
+// the file starts clean. tests/js/support/native-titles.js is the check.
+afterEach(() => {
+    const found = unmarkedTitles(document);
+    if (found.length === 0) {
+        return;
+    }
+    clearUnmarkedTitles(document);
+    throw new Error(
+        "The document ends with a native title outside a clipped value. Move help to a data-tooltip, "
+        + "and set a clipped value's title through app/value-title:\n  " + found.join("\n  "),
+    );
+});

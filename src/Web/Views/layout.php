@@ -359,6 +359,8 @@ $__pageLayout = match (true) {
       data-client-mounts="<?= $clientMountsJson ?>"
       data-client-filesystem="<?= ViewEscape::escape($clientFilesystemValue) ?>"
       data-path-display="<?= ViewEscape::escape($pathDisplayMode) ?>"
+      <?php // app/tooltip reports a native title outside a clipped value only in development mode. ?>
+      <?= ($developmentMode ?? false) ? 'data-development-mode' : '' ?>
         <?php
         // Whether the server runs on Windows, where a folder field that names a share on
         // another computer makes the server sign in to it. share-note.js warns there only.

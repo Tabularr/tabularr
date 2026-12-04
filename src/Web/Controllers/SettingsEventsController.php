@@ -32,6 +32,9 @@ use App\Web\Templating\ViewRenderer;
  */
 final class SettingsEventsController
 {
+    /** How much of a reported element a native title warning keeps, in characters. */
+    private const int NATIVE_TITLE_ELEMENT_LENGTH = 300;
+
     public function __construct(
         private readonly EventRepository $repository,
         private readonly ViewRenderer $viewRenderer,
@@ -66,6 +69,34 @@ final class SettingsEventsController
         ]);
 
         return Response::html($html);
+    }
+
+    /**
+     * Records a native title a page drew outside a clipped value, which app/tooltip reports
+     * while development_mode is on.
+     *
+     * The report is a warning, so it reaches this page beside the server's own warnings, and a
+     * browser check sees a title built at run time from a server message or a provider's text,
+     * which no source scan can read. The element is cut to a few hundred characters, so one
+     * report cannot fill the log. Without development_mode the route does not exist, as every
+     * developer surface.
+     */
+    public function reportNativeTitle(Request $request): Response
+    {
+        if (!$this->config->fileSettingBool('development_mode')) {
+            return Response::json(['ok' => false, 'error' => 'Route not found'], 404);
+        }
+        $element = $request->getStringInput('element');
+        if (mb_strlen($element) > self::NATIVE_TITLE_ELEMENT_LENGTH) {
+            $element = mb_substr($element, 0, self::NATIVE_TITLE_ELEMENT_LENGTH) . '…';
+        }
+        $this->logger->warning(
+            'A page drew a native title outside a clipped value, which belongs in a data-tooltip or app/value-title: '
+            . 'page=' . mb_substr($request->getStringInput('page'), 0, 200) . ' element=' . $element,
+            LogCategory::forClass(self::class),
+        );
+
+        return new Response('', 204, ['Cache-Control' => 'no-store']);
     }
 
     public function table(Request $request): Response
