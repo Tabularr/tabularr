@@ -74,16 +74,19 @@ inside `ToolAvailability`, so the badge pays for it once per cache generation.
 
 A `HealthIssue` is one fault phrased for the person who has to fix it: a stable `key` such
 as `tool.ffmpeg`, a `HealthSeverity` of warning or error, a title, a message saying what
-breaks and how to fix it, and an optional link to where the fix is made.
+breaks and how to fix it, and an optional link to where the fix is made. A link to another
+site, such as a release's notes, opens in a new tab, and the row's title and icon say so.
 
 A third severity, reminder, names a choice a person may keep on purpose, such as no password
-on a trusted network. It is no problem, so the topbar badge counts the problems alone and names
+on a trusted network or an older release while a newer one is out. It is no problem, so the topbar badge counts the problems alone and names
 the reminders beside them, and while only reminders are listed the badge counts them in a calm
 blue. Settings → Status lists a reminder in a row of that blue, and its header counts the
 reminders apart from the items that need attention. The API's `status` names the worst problem,
 so a new install without a password reads `ok`, and no Health Alert target is ever sent a
 reminder. A reminder is dismissable, because keeping the choice is the person's to make.
-`AuthenticationDisabledHealthCheck` is the one reminder.
+`AuthenticationDisabledHealthCheck` and `UpdateAvailableHealthCheck` are the two reminders. The
+second stands while the last update check found a newer release, with the new version as its
+fingerprint, so a dismissal holds until a check finds a newer one and an installed update clears it.
 
 An issue may carry `commands`, the shell commands its fix runs, one per line. Settings →
 Status shows them under the message for copying, and the API leaves them out, because the

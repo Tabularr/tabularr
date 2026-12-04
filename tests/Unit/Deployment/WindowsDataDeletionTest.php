@@ -515,7 +515,7 @@ final class WindowsDataDeletionTest extends TestCase
             array_push($databases, $database, $database . '-wal', $database . '-shm', $database . '.lock');
         }
         foreach ([
-            SqliteFileSwap::APPLY_LOCK_SUFFIX, SqliteFileSwap::JOURNAL_SUFFIX, SqliteFileSwap::LANDED_LOCK_SUFFIX, SqliteFileSwap::PENDING_SUFFIX,
+            SqliteFileSwap::APPLY_LOCK_SUFFIX, SqliteFileSwap::JOURNAL_SUFFIX, SqliteFileSwap::LANDED_LOCK_SUFFIX, SqliteFileSwap::STAGING_LOCK_SUFFIX, SqliteFileSwap::PENDING_SUFFIX,
             SqliteFileSwap::PENDING_CONFIG_SUFFIX, SqliteFileSwap::PENDING_SERVING_SUFFIX, SqliteFileSwap::PENDING_REPORT_SUFFIX,
             SqliteFileSwap::APPLICABLE_CONFIG_SUFFIX, SqliteFileSwap::APPLICABLE_SERVING_SUFFIX, SqliteFileSwap::APPLICABLE_REPORT_SUFFIX,
             SqliteFileSwap::SET_ASIDE_INFIX . '20261123-101112-2-wal', '.swap-0123456789ab', SqliteFileSwap::STAGING_INFIX . '0123456789ab' . SqliteFileSwap::STAGING_SUFFIX,

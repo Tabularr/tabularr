@@ -19,6 +19,9 @@ final class GateCommands
           check [--keep-going] [<test file>]...
                        run what this worktree's change affects, or the test files named,
                        to the first failure, or to the end with --keep-going
+          renumber [--into=master]
+                       merge develop into this worktree's branch, or master with --into=master,
+                       and give the branch's new schema steps the numbers after develop's
 
         docs/MERGE_GATES.md describes them.
         TEXT;
@@ -29,13 +32,14 @@ final class GateCommands
         $command = array_shift($args) ?? '';
         GateEnvironment::settle();
         try {
-            $repository = GateRepository::of($sourceTree, $command === 'land' ? self::into($args) : GateRepository::TARGET);
+            $repository = GateRepository::of($sourceTree, in_array($command, ['land', 'renumber'], true) ? self::into($args) : GateRepository::TARGET);
 
             return match ($command) {
                 'land' => self::land($repository, $sourceTree, $args),
                 'status' => self::status($repository),
                 'stop' => self::stop($repository, $sourceTree, $args[0] ?? null),
                 'check' => GateSession::check($repository, $sourceTree, $args),
+                'renumber' => GateSession::renumber($repository, $sourceTree, $args),
                 'turn' => self::turn($repository, $args[0] ?? ''),
                 default => self::usage(),
             };
@@ -104,7 +108,10 @@ final class GateCommands
     {
         $head = $repository->head();
         // A conflict or a missing changelog entry is known at once, so it waits in no line.
-        GateLanding::merge($repository, $head, $request['tip'], 'trial', !$request['no_verify']);
+        $trial = GateLanding::merge($repository, $head, $request['tip'], 'trial', !$request['no_verify'], $request['branch']);
+        if ($trial['renumbered'] !== []) {
+            echo 'gate: ', $repository->target, ' already holds a number the branch\'s steps take, so its landing renumbers them at its turn, as of now so:', "\n  ", implode("\n  ", $trial['renumbered']), "\n";
+        }
 
         $folder = $repository->state('queue');
         foreach (GateQueue::schemaClaims($repository->common, $request['branch'], $request['tip'], $head, GateQueue::live($folder)) as $line) {

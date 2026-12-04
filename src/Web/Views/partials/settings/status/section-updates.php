@@ -7,10 +7,10 @@ use App\Web\Presenters\Callout;
 /**
  * The Updates section of Settings → Status: the update island, each row's control under its text.
  *
- * The update island is the only place the app mentions updates: no modal, no banner,
- * nothing to dismiss. `#update-status` sits outside `#update-card`, because the banner
- * is the swap target of the two POSTs and re-rendering the card must not replace the
- * banner narrating the run that triggered the re-render.
+ * The update island is where an update is installed or its steps are given, and the
+ * reminder in the top bar's health badge sends a person here. `#update-status` sits outside
+ * `#update-card`, because the banner is the swap target of the two POSTs and re-rendering
+ * the card must not replace the banner narrating the run that triggered the re-render.
  *
  * Expects from pages/settings/status.php: `$sectionHead`.
  *

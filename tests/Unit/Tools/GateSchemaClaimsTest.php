@@ -26,8 +26,8 @@ final class GateSchemaClaimsTest extends TestCase
     public function testABranchThatTakesTheNumberABranchAheadTakesIsWarned(): void
     {
         $this->commit([self::MAIN => self::migrator(289), self::RUNTIME => self::migrator(93)], 'schema');
-        $this->branch('ahead', [self::MAIN => self::migrator(290, 'V290Ahead'), 'src/Core/Database/Migration/Steps/V290Ahead.php' => "<?php\n"]);
-        $this->branch('mine', [self::MAIN => self::migrator(290, 'V290Mine'), 'src/Core/Database/Migration/Steps/V290Mine.php' => "<?php\n"]);
+        $this->branch('ahead', [self::MAIN => self::migrator(290, 'V290Ahead'), 'src/Core/Database/Migration/Steps/V290Ahead.php' => "<?php\n", 'docs/DATABASE.md' => "V290 adds ahead.\n"]);
+        $this->branch('mine', [self::MAIN => self::migrator(290, 'V290Mine'), 'src/Core/Database/Migration/Steps/V290Mine.php' => "<?php\n", 'docs/DATABASE.md' => "V290 adds mine.\n"]);
         $this->branch('runtime', [self::RUNTIME => self::migrator(94, 'R94Runtime')]);
         $ahead = [['branch' => 'ahead', 'tip' => $this->tip('ahead')]];
 
@@ -35,8 +35,9 @@ final class GateSchemaClaimsTest extends TestCase
 
         self::assertCount(2, $lines, implode("\n", $lines));
         self::assertStringContainsString('V290 is also taken by ahead', $lines[0]);
-        self::assertStringContainsString('conflict with ahead', $lines[1]);
-        self::assertStringContainsString(self::MAIN, $lines[1]);
+        self::assertStringContainsString('`php tools/gate.php renumber`', $lines[0], 'The warning names the command that gives the branch its numbers.');
+        self::assertStringContainsString('conflict with ahead in docs/DATABASE.md.', $lines[1]);
+        self::assertStringNotContainsString(self::MAIN, $lines[1], 'The landing writes the migrator of a clash, so it is no conflict to name.');
 
         self::assertSame([], \GateQueue::schemaClaims($this->root . '/repo', 'runtime', $this->tip('runtime'), $this->head(), $ahead), 'Another number clashes with nothing.');
         self::assertSame([], \GateQueue::schemaClaims($this->root . '/repo', 'ahead', $this->tip('ahead'), $this->head(), $ahead), 'Its own place is no clash.');

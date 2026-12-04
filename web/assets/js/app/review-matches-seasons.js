@@ -7,10 +7,16 @@
  * counts above each table are drawn here without a request. The pair is remembered in this browser
  * and held in this module for the visit, so a view, a search, or a row swapped in later draws
  * with the same pair even where the browser refuses storage.
+ *
+ * In an Episode Matching card each order's name opens its menu, which `toggleOrderMenu()` places
+ * in the window under the name, because the table scrolls sideways inside a box that would cut a
+ * menu off at its edge.
  */
 import {registerActions} from "app/actions";
 import {badgeHtml} from "app/badge";
 import {countNoun, formatCount} from "app/count-formatter";
+import {openMenu} from "app/menu-controller";
+import {pinPopoverToAnchor} from "app/popover-anchor";
 
 const STORAGE_KEY = "review_matches_compare";
 
@@ -295,7 +301,68 @@ document.addEventListener("scroll", (event) => {
     }
 }, {capture: true, passive: true});
 
+/**
+ * The order menu that is open: its name button, its menu, and its handle in the menu controller.
+ *
+ * @type {{button: HTMLElement, menu: HTMLElement, handle: import("app/menu-controller").MenuHandle}|null}
+ */
+let openOrder = null;
+
+/** Closes the open order menu, if one is open, without moving the focus. */
+export function closeOrderMenu() {
+    if (!openOrder) {
+        return;
+    }
+    const {button, menu, handle} = openOrder;
+    openOrder = null;
+    handle.release();
+    menu.hidden = true;
+    button.classList.remove("is-open");
+    button.setAttribute("aria-expanded", "false");
+}
+
+/**
+ * Opens the menu of an order's name under it, or closes it when it is open. A row chosen in it
+ * closes it, after the row's own click has run, so a dialog the row opens is not drawn behind an
+ * open menu.
+ *
+ * @param {HTMLElement} button the order's name
+ */
+export function toggleOrderMenu(button) {
+    const id = button.getAttribute("aria-controls");
+    const menu = id ? document.getElementById(id) : null;
+    const wasOpen = openOrder?.button === button;
+    closeOrderMenu();
+    if (wasOpen || !(menu instanceof HTMLElement)) {
+        return;
+    }
+    menu.hidden = false;
+    pinPopoverToAnchor(button, menu, {gap: 2});
+    button.classList.add("is-open");
+    button.setAttribute("aria-expanded", "true");
+    if (menu.dataset.closesOnPick !== "1") {
+        menu.dataset.closesOnPick = "1";
+        menu.addEventListener("click", (event) => {
+            const row = event.target instanceof Element ? event.target.closest(".menu-item") : null;
+            if (row && !row.matches(":disabled, [aria-disabled='true']")) {
+                closeOrderMenu();
+            }
+        });
+    }
+    openOrder = {
+        button,
+        menu,
+        handle: openMenu({
+            element: menu,
+            anchor: button,
+            dismiss: closeOrderMenu,
+            returnFocus: button,
+        }),
+    };
+}
+
 registerActions({
+    "review-matches.order-menu": (button) => toggleOrderMenu(button),
     "review-matches.season-picker-mount": (picker) => showPair(picker, currentPair()),
     "review-matches.season-pick": (select) => {
         const picker = select.closest("[data-season-picker]");

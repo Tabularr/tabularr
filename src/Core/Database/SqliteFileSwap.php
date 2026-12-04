@@ -176,6 +176,14 @@ final class SqliteFileSwap
     /** The suffix of the lock a boot holds while it applies what a landed restore brought. */
     public const string LANDED_LOCK_SUFFIX = '.restored.lock';
 
+    /**
+     * The suffix of the lock every restore holds shared from {@see stagingPath()} until
+     * {@see releaseStaging()}, so a start deletes a staging copy only when it can hold the lock
+     * exclusively, which is when no restore is running. The system releases it when the restore's
+     * process dies, so the copy a killed restore left is deleted by the next start.
+     */
+    public const string STAGING_LOCK_SUFFIX = '.staging.lock';
+
     /** The infix of a database {@see setAside()} moved out of the way, before its date. */
     public const string SET_ASIDE_INFIX = '.set-aside-';
 
@@ -205,6 +213,14 @@ final class SqliteFileSwap
      */
     private static array $inPlace = [];
 
+    /**
+     * The shared lock each staging copy of this process holds, by the copy's path, until
+     * {@see releaseStaging()}. Null where the lock file cannot be opened.
+     *
+     * @var array<string, resource|null>
+     */
+    private static array $stagingHolds = [];
+
     private function __construct() {}
 
     /**
@@ -214,10 +230,70 @@ final class SqliteFileSwap
      * and a rename is atomic, and on most platforms a rename at all, only within one
      * filesystem. The random tail keeps two concurrent restores apart and marks the file as
      * nobody's data.
+     *
+     * It takes the shared lock of {@see STAGING_LOCK_SUFFIX} before the copy exists, so a start
+     * never deletes the copy of a running restore, and the caller gives it back with
+     * {@see releaseStaging()} once the copy is gone or in place. A lock file that cannot be opened
+     * holds nothing, so a start that cannot open it either deletes nothing.
      */
     public static function stagingPath(string $dbPath): string
     {
-        return $dbPath . self::STAGING_INFIX . bin2hex(random_bytes(6)) . self::STAGING_SUFFIX;
+        $stagingPath = $dbPath . self::STAGING_INFIX . bin2hex(random_bytes(6)) . self::STAGING_SUFFIX;
+        $lock = @fopen(self::stagingLockPath($dbPath), 'ce');
+        if ($lock !== false && !flock($lock, LOCK_SH)) {
+            fclose($lock);
+            $lock = false;
+        }
+        self::$stagingHolds[$stagingPath] = $lock === false ? null : $lock;
+
+        return $stagingPath;
+    }
+
+    /** Gives back the lock {@see stagingPath()} took for `$stagingPath`, after the copy is gone or in place. */
+    public static function releaseStaging(string $stagingPath): void
+    {
+        $lock = self::$stagingHolds[$stagingPath] ?? null;
+        unset(self::$stagingHolds[$stagingPath]);
+        if ($lock !== null) {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    /** The lock every restore holds shared while its staging copy exists. */
+    public static function stagingLockPath(string $dbPath): string
+    {
+        return $dbPath . self::STAGING_LOCK_SUFFIX;
+    }
+
+    /**
+     * Deletes every staging copy beside `$dbPath`, with its sidecars, when no restore holds the
+     * lock of {@see STAGING_LOCK_SUFFIX}, which is when a restore that was killed left them.
+     *
+     * A start with no staging copy reads the folder once and takes no lock. One that finds a copy
+     * while a restore runs deletes nothing, and a later start deletes what is left.
+     */
+    private static function deleteAbandonedStaging(string $dbPath): void
+    {
+        $copies = glob(self::stagingGlob($dbPath)) ?: [];
+        if ($copies === []) {
+            return;
+        }
+        $lock = @fopen(self::stagingLockPath($dbPath), 'ce');
+        if ($lock === false) {
+            return;
+        }
+        if (flock($lock, LOCK_EX | LOCK_NB)) {
+            foreach ($copies as $copy) {
+                foreach (['', '-wal', '-shm', '-journal'] as $sidecar) {
+                    if (is_file($copy . $sidecar)) {
+                        @unlink($copy . $sidecar);
+                    }
+                }
+            }
+            flock($lock, LOCK_UN);
+        }
+        fclose($lock);
     }
 
     /** Glob matching every staging file for `$dbPath`, for sweeping abandoned ones. */
@@ -796,8 +872,15 @@ final class SqliteFileSwap
      */
     public static function applyPending(string $dbPath, ?\Closure $secureOutgoing = null): ?Result
     {
-        // The ordinary boot costs these three looks and takes no lock.
-        if (!self::somethingPending($dbPath) || isset(self::$leftForNextStart[$dbPath])) {
+        if (isset(self::$leftForNextStart[$dbPath])) {
+            return null;
+        }
+        // The ordinary boot costs these three looks and a read of the folder, and takes no lock.
+        // With no journal left, no swap names a staging copy as its incoming file, so a copy that
+        // no running restore holds is one a killed restore left.
+        if (!self::somethingPending($dbPath)) {
+            self::deleteAbandonedStaging($dbPath);
+
             return null;
         }
 
@@ -805,10 +888,16 @@ final class SqliteFileSwap
         $limit = (int) ini_get('max_execution_time');
         set_time_limit(0);
         try {
-            return self::applyPendingInTurn($dbPath, $secureOutgoing);
+            $applied = self::applyPendingInTurn($dbPath, $secureOutgoing);
         } finally {
             set_time_limit($limit);
         }
+        clearstatcache(true, self::journalPath($dbPath));
+        if (!isset(self::$leftForNextStart[$dbPath]) && !is_file(self::journalPath($dbPath))) {
+            self::deleteAbandonedStaging($dbPath);
+        }
+
+        return $applied;
     }
 
     /**
@@ -872,6 +961,9 @@ final class SqliteFileSwap
             self::release($lock);
         }
         self::$inPlace = [];
+        foreach (array_keys(self::$stagingHolds) as $stagingPath) {
+            self::releaseStaging($stagingPath);
+        }
     }
 
     /**
