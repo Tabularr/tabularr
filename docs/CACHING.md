@@ -120,7 +120,15 @@ They stay in the main database, beside the data they describe.
 
 `FolderGroupCountCacheRepository` stores the media table's totals for states whose filter
 reads only files, paths, libraries, and the identity chain. Each row carries the stamp read
-before the count ran.
+before the count ran. A new file raises the stamp of every row, so after a scan that added files
+the first page of a view counted it again, about 300 ms for every library on a library of a
+million files. The task run that wrote counts the default Folder view again as it ends, through
+`DefaultFolderViewCount` and `SharedCountRefresher::refreshAfterRun()`, so that page reads the
+stored count. The default view is every library with no filter and no search, as the Media page
+first opens, and it is counted only when a page counted it before, so its row is in the table. A
+web request never runs it, because the count is too long to add to a person's own action, and
+every other view is still counted by the page that opens it, because its key follows what a person
+chose.
 
 A filtered total is kept by each worker's `TransientCountMemo` while the change counts of
 `app_table_changes` that cover what it read stay where they were. Such a count holds for every

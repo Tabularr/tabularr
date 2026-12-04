@@ -6,6 +6,7 @@ namespace App\Tasks\Cli;
 
 use App\Config\Cli\RunOptions;
 use App\Core\Cache\VersionedCache;
+use App\Core\Database\Changes\SharedCountRefresher;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\TaskLogCapture;
@@ -50,6 +51,7 @@ final class LibraryScanCliRunner
         private readonly ScanNotifier $scanNotifier,
         private readonly LibraryConfigSyncService $libraryConfigSyncService,
         private readonly WorkerMemoryLimit $workerMemoryLimit,
+        private readonly SharedCountRefresher $sharedCounts,
     ) {}
 
     /**
@@ -156,6 +158,12 @@ final class LibraryScanCliRunner
             $scanFailureMessage = $e->getMessage();
             $this->logger->error('Scan failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
         }
+
+        // The counts every page shows are stored once for every worker, and the process that
+        // wrote the tables they read counts them again before it finishes, as the task worker
+        // does when a run ends, so the first page after this scan does not. It comes before the
+        // job ends, so a scan that failed after it wrote leaves no stale count either.
+        $this->sharedCounts->refreshAfterRun();
 
         // Finalize the owned job.
         if ($ownsTaskJob && $cliTaskJobId !== null) {
