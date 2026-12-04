@@ -15,7 +15,7 @@ It runs by itself every day at 06:00. Press *Check Now* on {page:Settings.Status
 
 ## What it does
 
-It asks the release feed whether a newer version of Tabularr is out, and the update card on {page:Settings.Status} shows the answer. It runs as a task rather than from the page, because waiting on the feed while the page loads would freeze every other tab of Tabularr in that browser.
+It asks the release feed whether a newer version of Tabularr is out, and the update card on {page:Settings.Status} shows the answer. When a newer version is out, the badge in the top bar also shows a reminder on every page. It runs as a task rather than from the page, because waiting on the feed while the page loads would freeze every other tab of Tabularr in that browser.
 
 ## How it works
 

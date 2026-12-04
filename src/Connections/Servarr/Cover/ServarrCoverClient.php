@@ -14,9 +14,8 @@ use App\ImageCache\ImageValidator;
 /**
  * The single source of truth for talking to a Servarr instance's MediaCover endpoint. It
  * owns the upstream path and URL variants, the poster-size filename fallbacks and the HTTP
- * fetch and probe primitives, so the cover proxy
- * {@see \App\Web\Controllers\MediaCoverController} and the source-agnostic artwork proxy
- * share one implementation rather than each keeping a copy.
+ * fetch and probe primitives, which the source-agnostic artwork proxy reaches through
+ * {@see ServarrArtworkSource}.
  *
  * The candidate list is narrow, and every entry was measured against the live Sonarr, Radarr
  * and Lidarr instances on 2026-08-01. Lidarr's API spellings were measured on 2026-11-15.
@@ -47,8 +46,6 @@ final readonly class ServarrCoverClient
      * path variant in turn. Returns the first candidate that responds with a 2xx image, or
      * null when none resolve.
      *
-     * @param array<string, mixed> $query Extra query parameters forwarded upstream, already
-     *                                     stripped of the proxy-only keys.
      * @param (\Closure(): bool)|null $outOfTime Whether the caller's time is spent, checked
      *                                           before each candidate after the first.
      * @param ImageValidator|null $held What the caller holds, which the candidate it came from is
@@ -61,7 +58,6 @@ final readonly class ServarrCoverClient
         string            $filename,
         #[\SensitiveParameter]
         string            $apiKey,
-        array             $query = [],
         ServarrCoverScope $scope = ServarrCoverScope::Title,
         bool $original = false,
         ?ArtworkFetchDiagnostics $diagnostics = null,
@@ -71,7 +67,6 @@ final readonly class ServarrCoverClient
         if (!self::namesACoverFile($coverId, $filename)) {
             return null;
         }
-        $queryString = http_build_query($query);
         $serviceAnswered = false;
         $asked = false;
 
@@ -88,7 +83,7 @@ final readonly class ServarrCoverClient
                     return null;
                 }
                 $asked = true;
-                $url = $baseUrl . $path . ($queryString !== '' ? '?' . $queryString : '');
+                $url = $baseUrl . $path;
                 $attempt = $this->attemptFetch($url, $apiKey, $diagnostics, $held);
                 if ($attempt['image'] !== null) {
                     return $attempt['image'];
@@ -207,12 +202,7 @@ final readonly class ServarrCoverClient
             return ['image' => $image, 'answered' => $answered];
         }
 
-        $urlWithKey = $this->appendApiKeyToUrl($url, $apiKey);
-        if ($urlWithKey === $url) {
-            return ['image' => null, 'answered' => $answered];
-        }
-
-        $retry = $this->httpFetch($urlWithKey, '', false, $held?->conditions($url) ?? []);
+        $retry = $this->httpFetch($this->appendApiKeyToUrl($url, $apiKey), '', false, $held?->conditions($url) ?? []);
         $diagnostics?->record($retry['status'], $retry['body'], $retry['content_type']);
 
         return [
@@ -221,19 +211,16 @@ final readonly class ServarrCoverClient
         ];
     }
 
+    /** The address with the key as its query, which the upstream reads when it refused the header. */
+    private function appendApiKeyToUrl(string $url, #[\SensitiveParameter] string $apiKey): string
+    {
+        return $url . '?apikey=' . rawurlencode($apiKey);
+    }
+
     /** A 401 or 403 means the credential was not accepted rather than that there is no such image. */
     private function isAuthRejection(int $status): bool
     {
         return $status === 401 || $status === 403;
-    }
-
-    private function appendApiKeyToUrl(string $url, #[\SensitiveParameter] string $apiKey): string
-    {
-        if ($apiKey === '' || str_contains($url, 'apikey=')) {
-            return $url;
-        }
-
-        return $url . (str_contains($url, '?') ? '&' : '?') . 'apikey=' . rawurlencode($apiKey);
     }
 
     /**

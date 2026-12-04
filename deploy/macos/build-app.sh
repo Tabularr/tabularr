@@ -191,7 +191,12 @@ BUILD="${BUILD:-0}"
 if [ -z "$WINDOW" ]; then
     command -v cargo >/dev/null || die "cargo is not installed, and no --window was given"
     log "building the window for macOS $MINIMUM_MACOS and later"
-    (cd "$APP_ROOT/desktop" && MACOSX_DEPLOYMENT_TARGET="$MINIMUM_MACOS" cargo build --release --locked >&2)
+    # A warning in Tabularr's own crate stops the build, as it does in deploy/linux/build-desktop.sh.
+    # `cargo rustc` hands `-D warnings` to the crate itself and not to its dependencies, whose lints
+    # Cargo caps. The refusal is safe because desktop/rust-toolchain.toml pins the compiler, which
+    # rustup's cargo reads in desktop/, so a new Rust release cannot add a warning between two builds.
+    (cd "$APP_ROOT/desktop" && MACOSX_DEPLOYMENT_TARGET="$MINIMUM_MACOS" cargo rustc --release --locked -- -D warnings >&2) ||
+        die "the window did not compile, or it warned, see above"
     WINDOW="$APP_ROOT/desktop/target/release/TabularrShell"
 fi
 [ -x "$WINDOW" ] || die "no window binary at $WINDOW"

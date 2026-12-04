@@ -10,6 +10,7 @@ use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerOffer;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequest;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestAction;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestState;
+use App\Web\Services\SubtitleManager\SubtitleAction;
 
 /**
  * Everything one row of New Subtitles draws: the listing, its status, the episode's title, the
@@ -251,10 +252,11 @@ final readonly class NewSubtitlePageRow
     /**
      * The address Review opens Edit Subtitles at: the subtitle's own video, with the subtitle
      * checked and the strip of this row, and with a Basic Sync speed and offset when they are
-     * named, which open Basic Sync with them filled in. A subtitle file whose video is not known
+     * named, which open Basic Sync with them filled in, and with the step of an alert when one
+     * is named, which opens the dialog on that step. A subtitle file whose video is not known
      * opens on its folder.
      */
-    public function reviewUrl(string $speed = '', ?int $offsetMs = null): string
+    public function reviewUrl(string $speed = '', ?int $offsetMs = null, ?SubtitleAction $step = null): string
     {
         $row = $this->listing;
         $pairs = match (true) {
@@ -263,6 +265,9 @@ final readonly class NewSubtitlePageRow
             default => [['folder_path', dirname($row->filePath)], ['opened_ids[]', (string) $row->mediaFileId]],
         };
         $pairs[] = ['new_subtitle', (string) $row->id];
+        if ($step !== null) {
+            $pairs[] = ['step', $step->value];
+        }
         if ($speed !== '' || $offsetMs !== null) {
             $pairs[] = ['speed', $speed !== '' ? $speed : 'none'];
         }

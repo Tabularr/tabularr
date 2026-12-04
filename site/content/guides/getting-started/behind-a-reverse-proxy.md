@@ -125,17 +125,19 @@ services:
     container_name: tabularr
     ports:
       - "0.0.0.0:7676:7676"
+    # user: "568:568"
+    volumes:
+      - tabularr-data:/data
+      - [[/srv/media]]:/media
+    stop_grace_period: 45s
+    restart: unless-stopped
     environment:
-      PUID: [[1000]]
-      PGID: [[1000]]
       TABULARR_STAY_DOWN: "1"
+      PUID: "[[1000]]"
+      PGID: "[[1000]]"
       # Remove the # on the next line to ask for a claim code.
       # TABULARR_CLAIM_CODE: "1"
-    volumes:
-      - ./data:/data
-      - [[/srv/media]]:/media
-    restart: unless-stopped
-    stop_grace_period: 45s
+    init: false
     labels:
       - traefik.enable=true
       - traefik.http.routers.tabularr.rule=Host(`[[tabularr.example.com]]`)
@@ -163,7 +165,23 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./letsencrypt:/letsencrypt
     restart: unless-stopped
+
+volumes:
+  tabularr-data:
 ```
+
+The two `volumes` lines at the end stay below the `traefik` service, because they make the volume `tabularr-data` that keeps Tabularr's settings and databases.
+
+<!-- fold What do the other lines of Tabularr's part do? -->
+
+| Line | What it does |
+|---|---|
+| `container_name: tabularr` | Names the container `tabularr`, the name Docker's commands take |
+| `# user: "568:568"` | Names the account Tabularr runs as, in place of `PUID` and `PGID`. The `#` keeps it off |
+| `tabularr-data:/data` | Shows the volume `tabularr-data`, a folder that Docker keeps, to Tabularr as `/data`, so the data stays when the container is removed |
+| `init: false` | Tells Docker to add no starting program of its own, because the image starts one already |
+
+<!-- /fold -->
 
 Start both from the folder that holds the file:
 

@@ -8,6 +8,7 @@ use FeedbackSite\Store\Database;
 use FeedbackSite\Store\DatabaseFailure;
 use FeedbackSite\Store\MessageStore;
 use FeedbackSite\Store\Schema;
+use Site\Mail\Mailbox;
 
 /**
  * Checks a tree on the host it runs on: PHP, the operator's folder, the config, and the database.
@@ -19,8 +20,8 @@ final class HostCheck
     /** The oldest PHP the feedback website runs on, which the upload command holds the host to. */
     public const string PHP_FLOOR = '8.4.1';
 
-    /** The extensions it needs, beside the function `mail`. */
-    public const array EXTENSIONS = ['mbstring', 'pdo_mysql'];
+    /** The extensions it needs. openssl carries the notice to the mail server over TLS. */
+    public const array EXTENSIONS = ['mbstring', 'openssl', 'pdo_mysql'];
 
     /** The oldest MariaDB the website was tested on, the host's own. MySQL is refused. */
     public const string MARIADB_FLOOR = '11.8.9';
@@ -44,7 +45,6 @@ final class HostCheck
         foreach (self::EXTENSIONS as $extension) {
             $this->say(extension_loaded($extension), "The extension {$extension} is on.", "Turn on {$extension} in hPanel under PHP Configuration, PHP Extensions.");
         }
-        $this->say(function_exists('mail'), 'PHP can send mail.', 'The function mail is turned off, so no notice says that messages arrived.');
         $file = $this->root . '/' . FeedbackConfig::FILE;
         if (is_file($file) && PHP_OS_FAMILY !== 'Windows') {
             $mode = fileperms($file) & 0o777;
@@ -55,6 +55,7 @@ final class HostCheck
         if ($config instanceof FeedbackConfig) {
             $this->say(strlen($config->databasePassword) >= self::SHORTEST_PASSWORD, 'The database password is long enough.', 'Give the database user a password of at least ' . self::SHORTEST_PASSWORD . ' characters.');
             $this->inbox($config);
+            $this->mailbox($config);
             $this->database($config);
         }
         print $this->failures === 0 ? "\nEverything is in place.\n" : "\n{$this->failures} to put right.\n";
@@ -100,6 +101,13 @@ final class HostCheck
             return;
         }
         $this->say(extension_loaded('curl'), 'The Inbox is on, and the extension curl is on.', 'The Inbox needs the extension curl. Turn it on in hPanel under PHP Configuration, PHP Extensions.');
+    }
+
+    /** Signs in to the mailbox the notices go through, which sends nothing. */
+    private function mailbox(FeedbackConfig $config): void
+    {
+        $problem = (new Mailbox($config->mailPassword))->signIn();
+        $this->say($problem === null, 'The mailbox ' . Mailbox::ADDRESS . ' signs in at ' . Mailbox::HOST . '.', $problem . ' Until then no notice says that messages arrived.');
     }
 
     private function database(FeedbackConfig $config): void

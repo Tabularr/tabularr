@@ -898,9 +898,11 @@ $__pageLayout = match (true) {
                      style="display:none"></div>
                 <?php
                 // The version as plain text, and, when the last check found one, a dot saying a
-                // newer release exists. That dot is the app's only unsolicited notification: no
-                // modal, no page-top banner, nothing to dismiss. It sits on the version because
-                // that is where someone goes to ask "what am I running?".
+                // newer release exists. It sits on the version because that is where someone goes
+                // to ask "what am I running?". A dot alone tells nobody what it means, and pages
+                // without this sidebar show none, so the top bar's health badge also carries a
+                // dismissable reminder that names the new version, which
+                // App\Updates\UpdateAvailableHealthCheck gives.
                 //
                 // $updateAvailable is a template global set per request by
                 // WebRuntimeBootstrapper from persisted state, and it never touches the network.

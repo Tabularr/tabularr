@@ -25,7 +25,6 @@ final class DevRouterThroughServerTest extends TestCase
     /** @return iterable<string, array{string, string}> */
     public static function answersTheRouterGivesItself(): iterable
     {
-        yield 'a cover the router short-circuits' => ['/MediaCover/7/poster.jpg', 'HTTP/1.1 204 No Content'];
         yield 'a static stylesheet' => ['/assets/css/app/auth.css', 'HTTP/1.1 200 OK'];
     }
 

@@ -86,7 +86,6 @@ final class RouteAuthCoverageTest extends TestCase
         '/settings/connections/library-paths',
         '/settings/connections/library-paths/add',
         '/logout',
-        '/MediaCover/1/poster.jpg',
     ];
 
     public function testSharedPathListRoutesReplaceEveryOldListRoute(): void
@@ -205,6 +204,17 @@ final class RouteAuthCoverageTest extends TestCase
     private function registeredRoutes(): array
     {
         return RegisteredRoutes::all();
+    }
+
+    /**
+     * The media manager's cover route was a fallback no page reached, because a row without a title has no
+     * media manager title either, and its address named no version, so it is gone in both spellings.
+     */
+    public function testTheAppServesNoMediaCoverRouteOfItsOwn(): void
+    {
+        $covers = array_filter(array_column($this->registeredRoutes(), 'path'), static fn(string $path): bool => stripos($path, '/mediacover') === 0);
+
+        self::assertSame([], array_values($covers));
     }
     /**
      * THE ALLOWLIST IS PINNED ENTRY BY ENTRY, NOT MERELY SPOT-CHECKED.
