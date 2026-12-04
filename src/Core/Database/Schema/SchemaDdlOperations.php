@@ -78,7 +78,7 @@ final class SchemaDdlOperations
      * around it keep theirs, and a step that adds an index to a table leaves the index without
      * statistics while its table keeps the rest. The planner weighs an index it knows nothing of
      * against indexes it has counted, and on a library migrated from schema 278 to 292 that took
-     * a one-title metadata merge from 0.3 s to 117 s until the weekly refresh. Analyzing the 13
+     * a one-title metadata merge from 0.3 s to 117 s until the nightly refresh. Analyzing the 13
      * tables that had gained an index took 1.8 s there. A partial index that holds no row has its
      * zero count forgotten afterwards, so its table is analyzed again at the next walk, which is
      * the only time this runs. A database with no `sqlite_stat1` was never analyzed and is left

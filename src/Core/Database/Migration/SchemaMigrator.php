@@ -811,8 +811,9 @@ class SchemaMigrator
 
         $this->currentSchema->ensure();
         // A step that rebuilds or renames a table, or adds an index, leaves a table or an index
-        // without planner statistics, and the weekly refresh is days away. On a library migrated
-        // from schema 278 this took 1.8 s, and it kept a metadata merge at 0.3 s rather than 117 s.
+        // without planner statistics until Prune History and Logs refreshes them that night. On a
+        // library migrated from schema 278 this took 1.8 s, and it kept a metadata merge at 0.3 s
+        // rather than 117 s.
         $analyzed = $this->ddl->analyzeTablesWithoutStatistics();
         $this->ddl->forgetEmptyStatistics();
         $this->db->exec('PRAGMA user_version = ' . self::SCHEMA_VERSION);

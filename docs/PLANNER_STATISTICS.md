@@ -100,8 +100,8 @@ A forward walk ends with `SchemaDdlOperations::analyzeTablesWithoutStatistics()`
 each main table that has no `sqlite_stat1` row, or has an index with none. A step that rebuilds
 or renames a table loses the table's row, and a step that adds an index with a plain
 `CREATE INDEX` leaves the new index without one while its table keeps the rest. The planner then
-weighs an index it knows nothing of against indexes it has counted, and the weekly refresh is
-days away.
+weighs an index it knows nothing of against indexes it has counted until Prune History and Logs
+runs that night, and a scan right after the upgrade runs before then.
 
 Measured on a 6.6 GB library migrated from schema 278 to 292, whose steps added 13 such indexes:
 
