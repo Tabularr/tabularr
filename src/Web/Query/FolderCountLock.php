@@ -11,7 +11,7 @@ use App\Config\AppDataRoot;
  * worker waits for that count rather than counting the same files again.
  *
  * The browser asks for a view's first two pages at once, and each web worker takes one. With no
- * kept count both used to count the whole view: on the live server on 2026-12-03, three times
+ * kept count both used to count the whole view: on the live server, three times in one day
  * after a library change, both workers spent 0.8 to 2.2 s each counting the same 1,076,066 files.
  * The request that waits reads the count the other one stored as soon as it gets the lock.
  *

@@ -611,8 +611,8 @@ final class FolderGroupQueryBuilder
      * the files it expects, which a count of the view counted before reads from the files it found.
      *
      * The keys are read the way the rule's filter set reads them, so the count reads no file row:
-     * about 10 ms for a rule that matches more than the limit, on the 689,000-file copy of
-     * 2026-12-03. A media item holds about one file, so its items say how broad the filter is.
+     * about 10 ms for a rule that matches more than the limit, on a copy of 689,000 files. A
+     * media item holds about one file, so its items say how broad the filter is.
      * The count then walks the grouping index rather than seeking every file it matches, and
      * Series, which matches 336,000 files there, counted in 345 ms rather than 740 ms. A filter
      * that names titles, leaves files out, or matches few enough keys for a filter set has no
@@ -682,7 +682,7 @@ final class FolderGroupQueryBuilder
      *
      * Walking the grouping index tests the rule on every file of the library, and seeking the
      * extension reads only the files the rule keeps and groups them in a temporary B-tree. On the
-     * 1,076,000-file copy of 2026-12-03, File Extension is srt, 898 files, counted its folders in
+     * copy of the live library, 1,076,000 files, File Extension is srt, 898 files, counted its folders in
      * 610 ms walked and 2 ms sought, and the walk took 1.9 to 6.0 s on the live server. A rule that
      * keeps most of the library, as mkv or nfo there, keeps the walk, because it finds every page's
      * folders early in the grouping order.
