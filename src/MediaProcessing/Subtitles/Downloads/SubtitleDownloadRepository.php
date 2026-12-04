@@ -23,7 +23,7 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
  * subtitle it downloaded, by the subtitle's content hash, finds the New Subtitles rows that
  * still owe a read of the subtitle manager's history, and keeps the rows an open page asked the
  * background to read first in `runtime.media_subtitle_download_asks`, with the time of the last pass
- * that no subtitle manager answered beside them in `runtime.media_subtitle_download_away`.
+ * that no subtitle manager answered beside them in `runtime.media_subtitle_download_failures`.
  *
  * Every query is bound, and a page or a pass asks for a whole list of rows at once through
  * `json_each`, so one query serves any number of rows.
@@ -390,7 +390,7 @@ class SubtitleDownloadRepository
 
     /**
      * How many seconds ago the last pass that no subtitle manager answered ended, as
-     * {@see self::recordAway()} kept it in `runtime.media_subtitle_download_away`, or null when no
+     * {@see self::recordAway()} kept it in `runtime.media_subtitle_download_failures`, or null when no
      * such pass is kept, because a pass stored a read since or none failed.
      *
      * @return Result<int|null>
@@ -400,7 +400,7 @@ class SubtitleDownloadRepository
         // The database's clock measures the seconds, as it wrote the time with the same clock.
         $rows = $this->runner->fetchAll(
             "SELECT max(0, CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', failed_at) AS INTEGER)) AS seconds
-             FROM \"runtime\".\"media_subtitle_download_away\" WHERE id = 1 AND strftime('%s', failed_at) IS NOT NULL",
+             FROM \"runtime\".\"media_subtitle_download_failures\" WHERE id = 1 AND strftime('%s', failed_at) IS NOT NULL",
             [],
             'Read when a subtitle manager last did not answer',
             self::category(),
@@ -422,7 +422,7 @@ class SubtitleDownloadRepository
     public function recordAway(): Result
     {
         return $this->runner->execute(
-            'INSERT INTO "runtime"."media_subtitle_download_away" (id, failed_at) VALUES (1, :now)
+            'INSERT INTO "runtime"."media_subtitle_download_failures" (id, failed_at) VALUES (1, :now)
              ON CONFLICT(id) DO UPDATE SET failed_at = excluded.failed_at',
             [':now' => [DbClock::now(), SQLITE3_TEXT]],
             'Keep the time a subtitle manager did not answer',
@@ -438,7 +438,7 @@ class SubtitleDownloadRepository
     public function endAway(): Result
     {
         return $this->runner->execute(
-            'DELETE FROM "runtime"."media_subtitle_download_away" WHERE id = 1',
+            'DELETE FROM "runtime"."media_subtitle_download_failures" WHERE id = 1',
             [],
             'Forget the time a subtitle manager did not answer',
             self::category(),

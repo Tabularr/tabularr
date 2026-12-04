@@ -41,7 +41,7 @@ final class R95SubtitleDownloadAwayTest extends TestCase
     private static function tables(SqliteConnection $db): array
     {
         $tables = [];
-        $result = $db->query("SELECT name, sql FROM runtime.sqlite_master WHERE name LIKE 'media_subtitle_download_away' OR tbl_name LIKE 'media_subtitle_download_away' ORDER BY name");
+        $result = $db->query("SELECT name, sql FROM runtime.sqlite_master WHERE name LIKE 'media_subtitle_download_failures' OR tbl_name LIKE 'media_subtitle_download_failures' ORDER BY name");
         self::assertNotFalse($result);
         while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
             // An index SQLite makes for a UNIQUE or PRIMARY KEY constraint has no SQL of its own.

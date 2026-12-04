@@ -746,7 +746,7 @@ for a file skips it with a reason rather than guessing.
 A delayed launch of Edit Tracks with presets, such as a Bazarr trigger's, plans its files when
 the run starts rather than at the call, so a video that lands in a named folder during the wait
 is planned and a file that changes during it is planned from its tracks then. The launch runs the
-checks that need no plan and keeps the presets, the files it named by id, and whether it walks
+checks that need no plan and keeps the presets, the IDs of the files it named, and whether it walks
 its folders on the job under `TrackEditPlanAtStart::OPTION`. `BatchTaskAdapter` asks a processor
 that implements `PlansAtRunStartInterface` for the plan when the job carries none, and a refusal
 only the plan finds fails the run with its reason, which the task log and the Tasks page show.

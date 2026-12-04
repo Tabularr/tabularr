@@ -269,7 +269,7 @@ final class SubtitleDownloadReaderTest extends LibraryMutationDatabaseTest
         self::assertTrue($repository->recordAway()->isSuccess(), 'A second failed pass replaces the time.');
         self::assertLessThanOrEqual(1, $repository->secondsSinceAway()->getValue());
 
-        $this->exec("UPDATE runtime.media_subtitle_download_away SET failed_at = '" . DbClock::fromTimestamp(time() - 120) . "'");
+        $this->exec("UPDATE runtime.media_subtitle_download_failures SET failed_at = '" . DbClock::fromTimestamp(time() - 120) . "'");
         self::assertGreaterThanOrEqual(120, $repository->secondsSinceAway()->getValue());
 
         self::assertTrue($repository->endAway()->isSuccess());

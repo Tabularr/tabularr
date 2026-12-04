@@ -1292,7 +1292,7 @@ final class RuntimeSchema
     }
 
     /**
-     * `runtime.media_subtitle_download_away`, which holds one row with the UTC time of the last pass
+     * `runtime.media_subtitle_download_failures`, which holds one row with the UTC time of the last pass
      * of the background that no subtitle manager answered, so it stored nothing, and no row once a
      * pass stores a read. For five minutes after that time the background reads only the rows a
      * page asks for, as the asks beside it say, and the row keeps those minutes across a restart of
@@ -1303,7 +1303,7 @@ final class RuntimeSchema
     public static function subtitleDownloadAwayStatements(): array
     {
         return [
-            'CREATE TABLE IF NOT EXISTS "runtime"."media_subtitle_download_away" (
+            'CREATE TABLE IF NOT EXISTS "runtime"."media_subtitle_download_failures" (
                 id          INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
                 failed_at   TEXT    NOT NULL
             )',

@@ -150,15 +150,16 @@ final class TrackEditLaunchPlannerPayloadTest extends TestCase
     }
 
     /**
- * A target path arrives from a form and may carry surrounding whitespace; it is
- * trimmed before anything looks at it, so a padded path is the same target rather
- * than one more "no longer a live media file" the user has to make sense of.
- */
+     * A target path may arrive from a form or a script with spaces before it and a line break
+     * after it, which are dropped before anything looks at it, so a padded path is the same
+     * target rather than one more "no longer a live media file" the user has to make sense of.
+     * A space at the end of a name is part of the name, so it is kept.
+     */
     public function testAPaddedTargetPathResolvesToTheSameFile(): void
     {
         $path = $this->temporaryMediaPath('mkv');
 
-        $result = $this->planner($this->repositoryFor(2, $path))->compile([$this->preset()], [], ['  ' . $path . '  ']);
+        $result = $this->planner($this->repositoryFor(2, $path))->compile([$this->preset()], [], ['  ' . $path . "\r\n"]);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $payload = $result->getValue()->plan;

@@ -14,7 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * Creates `runtime.media_subtitle_download_away`, which keeps the time of the last pass of the
+ * Creates `runtime.media_subtitle_download_failures`, which keeps the time of the last pass of the
  * background against a subtitle manager that stored nothing, so a restart of the background runner
  * within the five minutes after it keeps asking only about the rows a page asks for. It starts
  * empty, which is how a runner that has seen no such pass starts.
