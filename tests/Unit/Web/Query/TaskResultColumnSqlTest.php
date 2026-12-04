@@ -83,7 +83,7 @@ final class TaskResultColumnSqlTest extends TestCase
             $builder,
             $factory,
             $hydrator,
-            new FolderInterleavedPaginator($clock, $database, $logger, $builder, new FolderGroupQueryBuilder(), $factory, $cache, $handler, $hydrator, $memo, self::createStub(FolderSetMaterializer::class), self::createStub(\App\Web\Query\FolderStructureKeeper::class)),
+            new FolderInterleavedPaginator($clock, $database, $logger, $builder, new FolderGroupQueryBuilder(), $factory, $cache, $handler, $hydrator, $memo, self::createStub(FolderSetMaterializer::class), self::createStub(\App\Web\Query\FolderStructureKeeper::class), new \App\Web\Query\FolderCountLock(sys_get_temp_dir())),
             self::createStub(CalculatedRollupMaterializer::class),
             self::createStub(FilterSetMaterializer::class),
             new AdditionalFilesMaterializer($clock, $database, $factory, $logger, $handler, $builder, new ConnectionChangeProbe($database, $factory, $logger, $handler)),

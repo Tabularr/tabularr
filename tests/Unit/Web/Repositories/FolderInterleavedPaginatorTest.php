@@ -85,6 +85,7 @@ final class FolderInterleavedPaginatorTest extends TestCase
             new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($mainDatabase, new SqliteRunnerFactory(), $logger, new ResultHandler($logger))),
             self::createStub(FolderSetMaterializer::class),
             self::createStub(\App\Web\Query\FolderStructureKeeper::class),
+            new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
         );
 
         $hidden = $this->folderState();
@@ -134,6 +135,7 @@ final class FolderInterleavedPaginatorTest extends TestCase
                 $memo,
                 self::createStub(FolderSetMaterializer::class),
                 self::createStub(\App\Web\Query\FolderStructureKeeper::class),
+                new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
             );
             $state = $this->folderState();
             $state->filterRules = $rules;
@@ -183,6 +185,7 @@ final class FolderInterleavedPaginatorTest extends TestCase
                 $memo,
                 self::createStub(FolderSetMaterializer::class),
                 self::createStub(\App\Web\Query\FolderStructureKeeper::class),
+                new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
             );
             $state = $this->folderState();
             $state->filterRules = $rules;
@@ -239,6 +242,7 @@ final class FolderInterleavedPaginatorTest extends TestCase
             new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($database, new SqliteRunnerFactory(), $logger, new ResultHandler($logger))),
             self::createStub(FolderSetMaterializer::class),
             self::createStub(\App\Web\Query\FolderStructureKeeper::class),
+            new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
         );
         $state = $this->folderState();
         $state->filterRules = [['source' => 'general', 'field' => 'duration', 'operator' => 'is_not_null', 'values' => []]];

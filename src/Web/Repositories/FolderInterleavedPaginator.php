@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Repositories;
 
+use App\Core\Database\BuiltQuery;
 use App\Core\Database\Changes\ConnectionChangeMarks;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
@@ -21,6 +22,7 @@ use App\Core\Utils\RowCast;
 use App\Library\Libraries\FolderGroupCountCacheRepository;
 use App\Web\Models\MediaQueryState;
 use App\Web\Models\MediaTableRow;
+use App\Web\Query\FolderCountLock;
 use App\Web\Query\FolderGroupQueryBuilder;
 use App\Web\Query\FolderSetMaterializer;
 use App\Web\Query\FolderStructureKeeper;
@@ -57,6 +59,7 @@ class FolderInterleavedPaginator
         private readonly TransientCountMemo $transientCountMemo,
         private readonly FolderSetMaterializer $folderSets,
         private readonly FolderStructureKeeper $structures,
+        private readonly FolderCountLock $folderCountLock,
     ) {
         $this->db = $mainDatabase->getDb();
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
@@ -272,54 +275,128 @@ class FolderInterleavedPaginator
         }
 
         if ($cached !== null) {
-            $totalFiles = $cached['total_files'];
-            $folderCount = $cached['total_dirs'];
-            $countMs = ($this->monotonicClock->now() - $countT0) * 1000;
-            $this->logger->debug(sprintf(
-                'Group count cache hit in %.2fms (files=%s dirs=%s).',
-                $countMs,
-                CountFormatter::format($totalFiles),
-                CountFormatter::format($folderCount),
-            ), LogCategory::forClass(self::class));
-        } else {
-            $countQuery ??= $this->folderGroupQueryBuilder->buildGroupCountQuery($state, $visibleColumnKeys, null);
-            $countResult = $this->sqliteStatementRunner->fetchOne(
-                $countQuery->sql,
-                $countQuery->bindings,
-                'group count',
-                LogCategory::forClass(self::class),
-            );
-            $countMs = ($this->monotonicClock->now() - $countT0) * 1000;
-            if ($countResult->isFailure()) {
-                return $countResult;
-            }
-            $countRow = $countResult->getValue();
-            if ($countRow === null) {
-                return Result::databaseFailure('Group count query returned no row.')->withCategory(LogCategory::forClass(self::class));
-            }
-            $totalFiles = RowCast::int($countRow['total_files'] ?? 0);
-            $folderCount = RowCast::int($countRow['total_dirs'] ?? 0);
-            $this->logger->debug(sprintf(
-                'Group count computed live in %.2fms (files=%s dirs=%s).',
-                $countMs,
-                CountFormatter::format($totalFiles),
-                CountFormatter::format($folderCount),
-            ), LogCategory::forClass(self::class));
+            return $this->totalsRead($cached, $countT0, 'Group count cache hit in %.2fms (files=%s dirs=%s).');
+        }
 
-            // Best-effort: a failed cache write degrades to "recompute every time,"
-            // never the main request. An unknown stamp stores nothing, because the
-            // count could not be told apart from one that raced a write.
-            if (!$persistable) {
-                $stamp = $this->transientCountMemo->storeUnlessChanged($cacheKey, $marks, $totalFiles, $folderCount, [$countQuery->sql]);
-            }
-            if ($stamp !== null) {
-                $this->folderGroupCountCacheRepository
-                    ->store($rowKey, $stamp, $totalFiles, $folderCount)
-                    ->log($this->resultHandler, __METHOD__);
+        // The browser asks for a view's first two pages at once, and the other web worker may be
+        // counting this view now. The lock lets one of them count, and the other reads the count
+        // it stored as soon as the lock is free, see FolderCountLock.
+        $countQuery ??= $this->folderGroupQueryBuilder->buildGroupCountQuery($state, $visibleColumnKeys, null);
+        // A filter this worker never counted says how broad it is through a count of its keys,
+        // which a count it did count reads from the files it found.
+        if (!$persistable && $this->transientCountMemo->lastFiles($cacheKey) === null) {
+            $keys = $this->filterBreadth($state);
+            if ($keys !== null) {
+                $countQuery = $this->folderGroupQueryBuilder->buildGroupCountQuery($state, $visibleColumnKeys, $keys);
             }
         }
 
+        return $this->folderCountLock->run($rowKey, function () use ($cacheKey, $rowKey, $persistable, $stamp, $marks, $countQuery, $countT0): Result {
+            $stored = null;
+            if (!$persistable) {
+                $stored = $this->sharedCount($cacheKey, $rowKey, $marks, $countQuery->sql);
+            } elseif ($stamp !== null) {
+                $found = $this->folderGroupCountCacheRepository->find($cacheKey, $stamp)->log($this->resultHandler, __METHOD__);
+                $stored = $found->isSuccess() ? $found->getValue() : null;
+            }
+            if ($stored !== null) {
+                return $this->totalsRead($stored, $countT0, 'Group count read in %.2fms after another request counted it (files=%s dirs=%s).');
+            }
+
+            return $this->countLive($cacheKey, $rowKey, $persistable, $stamp, $marks, $countQuery, $countT0);
+        });
+    }
+
+    /**
+     * How many media items or files the view's filter matches, read up to just past the number
+     * at which a count walks the grouping index, or null when the filter has no such count or it
+     * failed, see {@see FolderGroupQueryBuilder::buildFilterBreadthQuery()}.
+     */
+    private function filterBreadth(MediaQueryState $state): ?int
+    {
+        $query = $this->folderGroupQueryBuilder->buildFilterBreadthQuery($state);
+        if ($query === null) {
+            return null;
+        }
+        $startedAt = $this->monotonicClock->now();
+        $result = $this->sqliteStatementRunner
+            ->fetchScalarInt($query->sql, $query->bindings, 'filter breadth', LogCategory::forClass(self::class))
+            ->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure()) {
+            return null;
+        }
+        $this->logger->debug(sprintf(
+            'Filter breadth read in %.2fms (keys=%s).',
+            ($this->monotonicClock->now() - $startedAt) * 1000,
+            CountFormatter::format($result->getValue()),
+        ), LogCategory::forClass(self::class));
+
+        return $result->getValue();
+    }
+
+    /**
+     * Counts the files and folders of a view whose count no one kept, and keeps the count.
+     *
+     * @return Result<array{files: int, folders: int, ms: float}>
+     */
+    private function countLive(string $cacheKey, string $rowKey, bool $persistable, ?int $stamp, ?ConnectionChangeMarks $marks, BuiltQuery $countQuery, float $countT0): Result
+    {
+        $countResult = $this->sqliteStatementRunner->fetchOne(
+            $countQuery->sql,
+            $countQuery->bindings,
+            'group count',
+            LogCategory::forClass(self::class),
+        );
+        $countMs = ($this->monotonicClock->now() - $countT0) * 1000;
+        if ($countResult->isFailure()) {
+            return $countResult;
+        }
+        $countRow = $countResult->getValue();
+        if ($countRow === null) {
+            return Result::databaseFailure('Group count query returned no row.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $totalFiles = RowCast::int($countRow['total_files'] ?? 0);
+        $folderCount = RowCast::int($countRow['total_dirs'] ?? 0);
+        $this->logger->debug(sprintf(
+            'Group count computed live in %.2fms (files=%s dirs=%s).',
+            $countMs,
+            CountFormatter::format($totalFiles),
+            CountFormatter::format($folderCount),
+        ), LogCategory::forClass(self::class));
+
+        // Best-effort: a failed cache write degrades to "recompute every time,"
+        // never the main request. An unknown stamp stores nothing, because the
+        // count could not be told apart from one that raced a write.
+        if (!$persistable) {
+            $stamp = $this->transientCountMemo->storeUnlessChanged($cacheKey, $marks, $totalFiles, $folderCount, [$countQuery->sql]);
+        }
+        if ($stamp !== null) {
+            $this->folderGroupCountCacheRepository
+                ->store($rowKey, $stamp, $totalFiles, $folderCount)
+                ->log($this->resultHandler, __METHOD__);
+        }
+
         return Result::successWithArray(['files' => $totalFiles, 'folders' => $folderCount, 'ms' => $countMs], 'Folder totals read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The totals of a count kept earlier, logged with `$message`.
+     *
+     * @param array{total_files: int, total_dirs: int} $kept
+     * @return Result<array{files: int, folders: int, ms: float}>
+     */
+    private function totalsRead(array $kept, float $countT0, string $message): Result
+    {
+        $countMs = ($this->monotonicClock->now() - $countT0) * 1000;
+        $this->logger->debug(sprintf(
+            $message,
+            $countMs,
+            CountFormatter::format($kept['total_files']),
+            CountFormatter::format($kept['total_dirs']),
+        ), LogCategory::forClass(self::class));
+
+        return Result::successWithArray(['files' => $kept['total_files'], 'folders' => $kept['total_dirs'], 'ms' => $countMs], 'Folder totals read.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

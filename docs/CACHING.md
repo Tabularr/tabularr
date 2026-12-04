@@ -127,8 +127,11 @@ A filtered total is kept by each worker's `TransientCountMemo` while the change 
 worker, so the memo also stores it in `cache_folder_counts`, under a stamp that is a hash of
 those counts, and another worker finds it there under the counts it reads now. The browser asks
 for a view's next block of rows beside its folder values, so the next block often reaches the
-other worker, which no longer counts the view again. A count that reads something no change
-count covers stays in the one worker's memo. A filter on a time from now, such as 90 minutes ago
+other worker, which no longer counts the view again. When neither worker has a count yet, as
+after a library change, both would count it at once, so `FolderCountLock` lets one count while
+the other waits on a file lock in the runtime directory and then reads the stored count. The
+lock is taken only after a lookup missed, so a kept count is never held up. A count that reads
+something no change count covers stays in the one worker's memo. A filter on a time from now, such as 90 minutes ago
 or today, names a different time each second, so the memo and the stored row key its count by
 `MediaQueryState::keptKey()`, which adds the times its rules name now, and the count is read again
 once that time has moved. `cache_folder_counts` keeps its newest 5,000 rows,

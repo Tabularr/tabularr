@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Performance — Folder View opens a filter faster on a large library.** A filter whose rule
+  says Library is reads only the folders of those libraries, so its first view counts its files 6
+  to 12 times faster. A filter that matches most of a library counts its folders about twice as
+  fast the first time. The two pages a view opens with are often answered at the same moment, and
+  one of them now waits for the other's count rather than counting the same files again.
+
 ## [0.1.0-beta] - 2026-12-03
 
 The first public release, and a beta. 0.0.1 was everything before GitHub.

@@ -409,7 +409,9 @@ final class FolderGroupQueryBuilder
             return '';
         }
 
-        $libraryCount = count($state->scopeLibraryIds());
+        // A filter whose Library rules confine the view counts as its scope when the library
+        // picker names none, see MediaTableIndexHints::ruleLibraryIds().
+        $libraryCount = count($state->scopeLibraryIds() ?: MediaTableIndexHints::ruleLibraryIds($state, $whereSql));
         // One library forces the scoped index even through a JOIN, for both the structure
         // and the count query. A count over two or more libraries with no joins uses the
         // same index, because the count has no ordering requirement and seeking one range
@@ -568,6 +570,40 @@ final class FolderGroupQueryBuilder
             . $scoped->sql
             . " GROUP BY {$dirExprForIndex} COLLATE NOCASE)",
             $scoped->bindings,
+        );
+    }
+
+    /**
+     * Counts the media items or files a filter of one rule matches, up to one past
+     * {@see SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS}, or null when the filter has no such
+     * count. A count of a view no one counted yet passes it to {@see buildGroupCountQuery()} as
+     * the files it expects, which a count of the view counted before reads from the files it found.
+     *
+     * The keys are read the way the rule's filter set reads them, so the count reads no file row:
+     * about 10 ms for a rule that matches more than the limit, on the 689,000-file copy of
+     * 2026-12-03. A media item holds about one file, so its items say how broad the filter is.
+     * The count then walks the grouping index rather than seeking every file it matches, and
+     * Series, which matches 336,000 files there, counted in 345 ms rather than 740 ms. A filter
+     * that names titles, leaves files out, or matches few enough keys for a filter set has no
+     * such count, and neither has a view that a scope, a search, or a folder narrows.
+     */
+    public function buildFilterBreadthQuery(MediaQueryState $state): ?BuiltQuery
+    {
+        if ($state->view !== 'folder' || $state->q !== '' || $state->path !== '' || $state->type !== 'all'
+            || $state->scopeLibraryIds() !== [] || $state->taskResultJobId !== null
+            || $state->filterMembership !== null || $state->materializedFilterSets !== []
+            || count($state->filterRules) !== 1
+        ) {
+            return null;
+        }
+        $source = FilterSetSourceBuilder::filterSetSourceForRule('folder-breadth', array_values($state->filterRules)[0], $state->useMaterializedCalcRollups, new SqlPlaceholderAllocator());
+        if ($source === null || $source->negated || !in_array($source->keyColumn, ['id', 'media_item_id'], true)) {
+            return null;
+        }
+
+        return new BuiltQuery(
+            'SELECT COUNT(1) FROM (' . $source->keySelectSql . ' LIMIT ' . (SettingsRegistry::ADDITIONAL_FILES_SEEK_MAX_ROWS + 1) . ')',
+            $source->bindings,
         );
     }
 

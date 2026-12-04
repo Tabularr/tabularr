@@ -596,6 +596,7 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
             new TransientCountMemo(new ConnectionChangeProbe($this->main, $this->factory, $this->logger, new ResultHandler($this->logger))),
             self::createStub(FolderSetMaterializer::class),
             self::createStub(\App\Web\Query\FolderStructureKeeper::class),
+            new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
         );
         $state = new MediaQueryState();
         $state->q = '';
