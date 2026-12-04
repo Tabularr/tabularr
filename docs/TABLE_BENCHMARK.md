@@ -154,14 +154,20 @@ what makes two runs months apart comparable, because the library underneath them
 changed. Its `config.json` names port 1, through `App\Config\ScratchDataRoot`, so a run publishes
 no event to the Mercure hub of a Tabularr installed on the same computer.
 
+A snapshot is several gigabytes that the tool can make again, so it lives under the system temp
+directory, never in a checkout or a data root. The runs are small files that `compare` and
+`accept` read back, so they stay under the data root.
+
 ```text
-$TABULARR_DATA_DIR/bench/
-  snapshots/<name>/
+<system temp>/tabularr-bench-snapshots/
+  <name>/
     config.json              copied from $TABULARR_DATA_DIR, with every *_dir key blanked and port 1
     databases/tabularr.db
     snapshot.json            the source, row counts, schema, page layout and config changes
     values.json              the sampled filter values, written by the first run
+    run.lock                 the run lock, whose time is when a run last used the snapshot
     logs/  runtime/  ...     what the app writes while a run boots on it
+$TABULARR_DATA_DIR/bench/
   runs/<name>/
     <run id>.jsonl           the run: a meta line, one line per case, an end line
     <run id>.md              its report
@@ -193,6 +199,22 @@ the comparison notes the schema difference.
 
 Each snapshot holds a run lock. A second run on the same snapshot stops at once, because two
 runs slow each other down and empty each other's count cache.
+
+The system temp directory is `%TEMP%` on Windows and `/tmp` on Linux and macOS, and `TMPDIR`
+names another one, which a Linux machine whose `/tmp` is held in memory needs for a snapshot of
+several gigabytes. Snapshot names are shared by every data root on one computer, so a second
+data root picks names of its own.
+
+`snapshot`, `run`, and `list` first remove what has expired, and say what they removed:
+
+| What | Removed when |
+|---|---|
+| A snapshot | Nothing has run on it or cloned it for 30 days. A snapshot another run holds the lock of stays. |
+| A snapshot's runs | The snapshot is gone, no clone names it as its lineage, and its newest run is over 180 days old. |
+
+A snapshot in weekly use therefore never expires, and one left from a finished investigation
+gives its disk back a month later. `list` still shows the runs of a removed snapshot, so
+`report` and `compare` keep working on them.
 
 ## Reading a report
 
@@ -288,8 +310,8 @@ TABULARR_DATA_DIR=/var/lib/tabularr /opt/tabularr/runtime/frankenphp/frankenphp 
 TABULARR_DATA_DIR=/var/lib/tabularr /opt/tabularr/runtime/frankenphp/frankenphp php-cli /opt/tabularr/tools/table-bench.php run --profile=standard --drop-os-cache
 ```
 
-Copy the `bench/` directory off the guest before it is thrown away, since the snapshot's baseline
-lives there.
+Copy the `bench/` directory off the guest before it is thrown away, since the baseline run lives
+there. The snapshot itself is in the guest's temp directory and is made again on the next guest.
 
 ## Handing a run to an agent
 

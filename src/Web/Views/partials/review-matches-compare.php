@@ -215,7 +215,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
                             <?php endif; ?>
                         </p>
                         <?php if ($titleRow->goneHtml !== ''): ?>
-                            <?= InlineStatus::markupHtml($titleRow->goneMessageHtml(), StatusTone::Warning, small: true) ?>
+                            <?= InlineStatus::markupHtml($titleRow->goneHtml, StatusTone::Warning, small: true, advice: $titleRow->knows) ?>
                         <?php else: ?>
                             <p class="pm-row-knows"><?= ViewEscape::escape($titleRow->knows) ?></p>
                         <?php endif; ?>

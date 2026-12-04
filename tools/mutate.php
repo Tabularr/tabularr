@@ -273,13 +273,23 @@ function mutate_main(array $argv): int
         return mutate_fail($env->getMessage());
     }
 
-    $process = proc_open($command, [0 => STDIN, 1 => STDOUT, 2 => STDERR], $pipes, $root, $env->getValue());
+    // Infection's coverage and mutated copies go to a folder of this tree under the system temp,
+    //   because tools/infection.json5 names no tmpDir and Infection then uses the temp it is given.
+    //   Nothing reads them after the run, and the folder goes when the run ends.
+    $infectionTemp = MutateResolve::infectionTempDir(sys_get_temp_dir(), $root);
+    if (!is_dir($infectionTemp) && !mkdir($infectionTemp, 0o777, true) && !is_dir($infectionTemp)) {
+        return mutate_fail('could not create ' . $infectionTemp . '.');
+    }
+    $childEnv = [...$env->getValue(), 'TMP' => $infectionTemp, 'TEMP' => $infectionTemp, 'TMPDIR' => $infectionTemp];
+
+    $process = proc_open($command, [0 => STDIN, 1 => STDOUT, 2 => STDERR], $pipes, $root, $childEnv);
 
     if (!is_resource($process)) {
         return mutate_fail('could not start Infection.');
     }
 
     $exitCode = proc_close($process);
+    mutate_remove_tree($infectionTemp);
 
     // The JSON report is read once, here, and used twice, by the summary below (which needs
     //   the void count, a number `summary.log` does not carry) and by the capture after it.
@@ -604,6 +614,23 @@ function mutate_report(string $summaryPath, array $sources, int $exitCode, ?arra
 /**
  * Prints a refusal and returns the tool's own failure code.
  */
+/** Deletes a folder and what is in it, best effort, because a leftover costs only disk. */
+function mutate_remove_tree(string $directory): void
+{
+    if (!is_dir($directory)) {
+        return;
+    }
+    $entries = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST,
+    );
+    foreach ($entries as $entry) {
+        /** @var SplFileInfo $entry */
+        $entry->isDir() && !$entry->isLink() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
+    }
+    @rmdir($directory);
+}
+
 function mutate_fail(string $message): int
 {
     fwrite(STDERR, 'mutate: ' . $message . "\n");

@@ -120,10 +120,19 @@ final readonly class ReviewMatchRow
         return !$this->decided() && $this->state !== 'matched';
     }
 
-    /** The sentence a row shows when the provider no longer holds the record a person confirmed, else ''. */
+    /**
+     * The sentence a row shows in the warning color when the provider no longer holds the record a
+     * person confirmed, else ''. {@see self::goneAdvice()} follows it in the text color.
+     */
     public function goneText(): string
     {
-        return $this->state === 'record_gone' ? MetadataProviderGoneMatches::text($this->label) : '';
+        return $this->state === 'record_gone' ? MetadataProviderGoneMatches::gist($this->label) : '';
+    }
+
+    /** What to do when the provider no longer holds the record a person confirmed, else ''. */
+    public function goneAdvice(): string
+    {
+        return $this->state === 'record_gone' ? MetadataProviderGoneMatches::ADVICE : '';
     }
 
     /** The badge a Missing view shows, with the provider named where the state is about it. */

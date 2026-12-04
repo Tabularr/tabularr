@@ -1856,6 +1856,21 @@ final class MutateResolve
     }
 
     /**
+     * The folder Infection works in, its coverage and mutated copies, under the system temp.
+     *
+     * Nothing reads it after the run, so it stays out of the checkout. It is one folder per
+     * tree, named by the tree's folder and a hash of its whole path, because two sessions may
+     * mutate at once in two worktrees and Infection empties its folder when it finishes.
+     */
+    public static function infectionTempDir(string $systemTemp, string $tree): string
+    {
+        $tree = strtolower(rtrim(str_replace('\\', '/', $tree), '/'));
+
+        return rtrim(str_replace('\\', '/', $systemTemp), '/') . '/tabularr-mutate/'
+            . basename($tree) . '-' . substr(md5($tree), 0, 8);
+    }
+
+    /**
      * `before` -> `<dir>/mutate-before.json`; a path is taken as written.
      *
      * The `mutate-` prefix tells a mutation snapshot from any other file of the directory.

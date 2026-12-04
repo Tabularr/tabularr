@@ -92,6 +92,32 @@ final class ShownEpisodeRepositoryTest extends LibraryMutationDatabaseTest
         }
     }
 
+    /**
+     * The heading of a series on Media Server Episodes counts every file of the series its view
+     * holds, of the kinds asked, hidden or not as asked, on a server that is judged now, which is
+     * what the whole list holds of the series however it is paged.
+     */
+    public function testTheFilesOfEachSeriesAreWhatTheWholeListHoldsOfIt(): void
+    {
+        $repository = $this->repository();
+        foreach (['both kinds' => [ShownEpisodeKind::cases(), false], 'one kind' => [[ShownEpisodeKind::Another], false], 'hidden' => [ShownEpisodeKind::cases(), true]] as $label => [$kinds, $hidden]) {
+            $expected = [];
+            foreach ($repository->page($kinds, -1, 0, hidden: $hidden)->getValue() as $row) {
+                $expected[$row->titleId] = ($expected[$row->titleId] ?? 0) + 1;
+            }
+            unset($expected[4]);
+            ksort($expected);
+            self::assertNotSame([], $expected, $label . ' lists something.');
+
+            $counted = $repository->filesOfSeries($kinds, [1, 2, 3, 2], $hidden)->getValue();
+            ksort($counted);
+
+            self::assertSame($expected, $counted, $label . ': series 4 was not asked for, and a series asked twice is counted once.');
+        }
+        self::assertSame([], $repository->filesOfSeries([], [1])->getValue());
+        self::assertSame([], $repository->filesOfSeries(ShownEpisodeKind::cases(), [])->getValue());
+    }
+
     /** A row of a page carries what the whole list says of it. */
     public function testARowOfAPageCarriesWhatTheWholeListSaysOfIt(): void
     {

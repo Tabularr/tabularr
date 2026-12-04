@@ -39,6 +39,8 @@ for the reasoning.
   reader new to Linux, with the basics in a `<!-- fold -->` an experienced reader passes by.
 - A change to the logo, an app icon or a brand guide page runs `python brand/logo/build.py` and
   commits all it writes. See brand/README.md.
+- Temp files, scratch data roots, database copies, and benchmark snapshots go under the system
+  temp directory, never into the checkout. See the guide's "Temp files stay out of the checkout".
 - Every change a person can see in the web UI is looked at in the browser before it lands, with a
   screenshot of each changed page and state. A session that cannot open the browser stops and says
   so. The guide's "Running the app and querying the database" has the states to cover.

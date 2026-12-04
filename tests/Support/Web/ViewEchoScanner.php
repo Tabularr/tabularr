@@ -197,7 +197,6 @@ final class ViewEchoScanner
         // which escapes each name, and the renumbered note also escapes the server and the count.
         'purposeHtml'             => \App\Web\Presenters\MatchesArea::class,
         'areaPurposeHtml'         => \App\Web\Presenters\ReviewMatchesQuery::class,
-        'goneMessageHtml'         => \App\Web\Presenters\CompareTitleRow::class,
         'matchesNoteHtml'         => \App\Web\Presenters\MatchesNote::class,
         'renumberedNoteHtml'      => \App\Web\Presenters\RenumberedNote::class,
         'shortcutDescriptionHtml' => \App\Web\Config\KeyboardShortcut::class,

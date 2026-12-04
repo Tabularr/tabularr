@@ -236,6 +236,30 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertSame(['', ProviderMatchController::CHANGED_EVENT], [$response->getBody(), $response->getHeaders()['HX-Trigger'] ?? null]);
     }
 
+    /**
+     * Hide All on the table of Media Server Episodes hides the files of the series of the kind its
+     * view lists, or of every kind on All, and answers with nothing, which takes the series' rows
+     * off the table, where the series' Order tab gets the tab drawn again.
+     */
+    public function testHideAllOnTheTableHidesTheViewsKindAndTakesTheSeriesAway(): void
+    {
+        $asked = [];
+        $wrong = $this->createMock(WrongEpisodeReview::class);
+        $wrong->expects(self::exactly(2))->method('hide')->willReturnCallback(static function (?int $rowId, ?int $titleId, ?ShownEpisodeKind $only = null) use (&$asked): Result {
+            $asked[] = [$rowId, $titleId, $only];
+
+            return Result::successWithString('Hidden.');
+        });
+        $controller = $this->controller(null, $wrong);
+
+        $one = $controller->hideTitle($this->post(['from' => 'review', 'group' => 'unmatched']));
+        $all = $controller->hideTitle($this->post(['from' => 'review', 'group' => '']));
+
+        self::assertSame(['', ProviderMatchController::CHANGED_EVENT], [$one->getBody(), $one->getHeaders()['HX-Trigger'] ?? null]);
+        self::assertSame('', $all->getBody());
+        self::assertSame([[null, 1, ShownEpisodeKind::Unmatched], [null, 1, null]], $asked);
+    }
+
     /** Unhide on Hidden takes the file's row away there and tells every open page, so Hidden's count and the view the file returns to follow it. */
     public function testAnUnhiddenFileTakesItsRowAwayFromHidden(): void
     {

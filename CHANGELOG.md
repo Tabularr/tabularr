@@ -16,6 +16,11 @@ All notable changes to this project are documented here. The format follows
   page after the first opens in about 300 ms and shows the same counts a full count does. The
   first page of each view during a scan takes 1 to 5 seconds, because it reads the whole view
   once.
+- **Internal — The development tools keep their temp files under the system temp directory.**
+  The visual suite's browser profiles, table benchmark snapshots, the private preview's data root,
+  the dev server's rendered files, a gate check's output, and Infection's working files no longer
+  land in the checkout. The table benchmark removes a snapshot nothing has used for 30 days, and a
+  test fails when a tool names a new throwaway folder under the checkout.
 - **Performance — The preset website draws its previews sooner.** A preview frame on
   presets.tabularr.com loaded the whole stylesheet of Tabularr, 357 KB, and each card was asked
   for again on every visit. A frame now loads only the rules a preview uses, about 130 KB, which
@@ -57,9 +62,28 @@ All notable changes to this project are documented here. The format follows
   runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
   Kerberos used them and it already left that runtime, so the build no longer makes them and the
   notices, and the License tag of the .rpm, credit only what the runtime holds.
+- **UI — Media Server Episodes on Metadata Matches lists each file under its series.** The table of
+  *Wrong Episodes*, *Waiting for Episode Matching*, and *Hidden*'s files names each series once, in
+  a heading row with how many of its files the view holds and, outside *Hidden*, a *Hide All*
+  button that hides them all. Each file is one row of the same height: its episode number, the episode the file holds over
+  the file's name, and the episode the media server shows, in orange, after the server's logo. The
+  file's name gets about four times the width it had at 1280 pixels, and *Open* and *Hide* are icon
+  buttons at the end of the row.
+- **UI — The advice of a gone ID's warning on Metadata Matches is in the text color.** On *Missing
+  Titles*, the warning of a title whose ID TMDB or TVDB no longer holds keeps its orange for the
+  sentence that says what happened, and the advice after it, from "Search TMDB for the title it
+  was merged into" on, follows in the same paragraph in the ordinary text color. The *Record Gone*
+  line of a confirmed match, on the *Missing TMDB* and *Missing TVDB* views and on a provider's
+  source in the detail panel, is orange only for "TMDB no longer has this record." in the same way.
 
 ### Fixed
 
+- **Library — A movie collection's folder split into a title per film no longer gives every film
+  the TMDB or TVDB match you confirmed for the collection.** A match you confirmed on the Metadata
+  Matches page, and a title you marked as not on TMDB or TVDB there, now go to a new title only
+  when all of the old title's files went to that one title, as the matches TMDB and TVDB found do,
+  so TMDB and TVDB search for each film. Hiding a title and the episode order you chose still go to
+  every new title.
 - **Library — A movie collection's folder split into a title per film no longer gives every film
   the collection's TMDB or TVDB match.** When a library added inside a removed library's folder
   makes a title of each folder one level deeper, the new titles take the old title's matches. A

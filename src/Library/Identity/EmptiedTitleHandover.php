@@ -19,11 +19,12 @@ use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
  * and the scan relinks each file to its new title.
  *
  * Each new title takes, where it holds none of its own, the emptied title's media manager rows
- * (its Sonarr, Radarr, or Lidarr match), its provider choices, its metadata choices, its manual
- * tags with the pushes they owe, its hidden tag links, and the tag rules taken off it. A TMDB or
- * TheTVDB record names one work, so a new title takes a copy of it only when every file of the
- * emptied title went to that one title, and a collection's folder split into a title per film
- * leaves the provider to search each film. A media server keys its row by the item it holds, so
+ * (its Sonarr, Radarr, or Lidarr match), its hidings from Metadata Matches and its episode orders,
+ * its metadata choices, its manual tags with the pushes they owe, its hidden tag links, and the tag
+ * rules taken off it. A TMDB or TheTVDB record names one work, as a person's chosen match with its
+ * confirmation and "not on the provider" do, so a new title takes a copy of them only when every
+ * file of the emptied title went to that one title, and a collection's folder split into a title
+ * per film leaves the provider to search each film. A media server keys its row by the item it holds, so
  * that row moves rather than copies, and only in the same case. A tag a connection's sync put on
  * the emptied title is read again by that sync.
  *
@@ -283,7 +284,12 @@ class EmptiedTitleHandover
             fn(): Result => $this->folds->carryHiddenLinks($sourceId, $targetId),
             fn(): Result => $this->folds->carryRuleExclusions($sourceId, $targetId),
             fn(): Result => $this->folds->carryMetadataChoices($sourceId, $targetId),
-            fn(): Result => $this->folds->carryProviderChoices($sourceId, $targetId),
+            // A person's chosen TMDB or TheTVDB match and "not on the provider" name one work, as
+            // the record does, so a title that took only some files takes the hidings and the
+            // episode order alone.
+            $wentToOneTitle
+                ? fn(): Result => $this->folds->carryProviderChoices($sourceId, $targetId)
+                : fn(): Result => $this->folds->carryProviderChoicesButTheMatch($sourceId, $targetId),
             fn(): Result => $this->handovers->carryMediaManagerRows($sourceId, $targetId, $now),
         ];
         // A TMDB or TheTVDB record names one work, as a media server's row names one item, so it

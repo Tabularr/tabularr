@@ -113,12 +113,13 @@ connection of that root, as an installed app does.
 
 ## Private data root
 
-A runner, a job, or a connection is tested on `tabularr-private`. It serves this worktree on a
-data root of its own, `var/local/preview-data`, with jobs allowed and requests held to the
-stand-in on port 8372. Setup and the Detect button ask this computer's default Sonarr, Radarr,
-and Plex ports, so an unlimited private root would still reach real services. Git ignores the
-folder, and the first start creates it as a new install. Its `config.json` names the preview's own
-port, so the runner never calls an installed app on the default one.
+A runner, a job, or a connection is tested on `tabularr-private`. It serves this worktree on a data
+root of its own, `tabularr-preview-data/<worktree folder>` under the system temp directory, with
+jobs allowed and requests held to the stand-in on port 8372. Setup and the Detect button ask this
+computer's default Sonarr, Radarr, and Plex ports, so an unlimited private root would still reach
+real services. The folder is outside the checkout, and the first start creates it as a new install.
+Its `config.json` names the preview's own port, so the runner never calls an installed app on the
+default one.
 
 1. Start `tabularr-private` and open `http://127.0.0.1:8371/`.
 2. Start `stand-in-service`. It answers a connection test on port 8372 and replies with an empty
@@ -126,8 +127,9 @@ port, so the runner never calls an installed app on the default one.
 3. In Settings → Connections, add a Sonarr connection at `127.0.0.1`, port 8372, with any key.
 4. Read what the app sent in the stand-in's output, which lists every request. A second stand-in
    on another port needs its own `--stand-in` option.
-5. Stop both servers. Delete `var/local/preview-data` to start over as a new install. A new
-   root's `config.json` names the preview's port and starts read only, as a new install does.
+5. Stop both servers. Delete the worktree's folder under `tabularr-preview-data` to start over
+   as a new install. A new root's `config.json` names the preview's port and starts read only, as
+   a new install does.
 
 The stand-in also answers a path under `/3/` as TMDB and one under `/v4/` as TheTVDB: a title,
 its seasons and episodes, an ID search, a name search, TheTVDB's login, and the connection test
@@ -501,15 +503,16 @@ is production's except where it listens and how it stops.
   waits one second for open connections.
 - The Mercure hub is on the same port, and the app reaches it through `MERCURE_HUB_URL`, which
   wins over the address the app builds from the data root's `server.port`. The hub keeps its history in
-  `var/local/dev-server/caddy-data/mercure-history.db` of the checkout, because worktree
-  previews share one data root and two hubs cannot hold one history file.
+  `caddy-data/mercure-history.db` of the checkout's own folder under the system temp directory,
+  `tabularr-dev-server/<checkout folder>-<hash>`, because worktree previews share one data root
+  and two hubs cannot hold one history file.
 - `--watch` restarts the workers when a PHP file changes. Edited CSS and JavaScript reach the
   browser without a restart, because every asset URL carries its file's modification time.
-- The rendered Caddyfile and `php.ini` land in `var/local/dev-server/` of the checkout, because
-  the data root's own copies belong to the installed app.
+- The rendered Caddyfile and `php.ini` land in that same folder, because the data root's own
+  copies belong to the installed app, and a start renders them again.
 - A server an earlier start left running is stopped first. A second start of the same checkout
   replaces the first one even on another port, because both write the one Caddyfile in
-  `var/local/dev-server/`, so one checkout runs one dev server at a time.
+  the checkout's folder, so one checkout runs one dev server at a time.
 - The server ends with every process it started, the background runner among them, once the tool
   or the program that started it ends, because `tools/dev-server-watch.ps1` watches both. A
   preview stopped by ending its own process alone otherwise left the server answering the next

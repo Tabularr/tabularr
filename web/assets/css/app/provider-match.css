@@ -466,79 +466,153 @@
     font-size: var(--text-sm);
 }
 
-/* The files of Media Server Episodes and of Hidden. The table is a fixed one, so a long value
-   wraps inside its column, but the file's name stays on one line, cut in the middle, with its
-   whole name in the cell's tooltip. Every column keeps a set width but File, which takes the
-   room the others leave, so the table fits its card at 1280 pixels with each row's buttons in
-   view and no sideways scroll, and a wider window shows more of each file's name: File has about
-   8rem at 1280 pixels, 13rem at 1366, and 35rem at 1920. Series has room for a usual name and year
-   on one line, and a share of a wider table, so a longer name stays on one line there. File Holds
-   and It Shows both name an episode, so they keep one share of the width each, which at the
-   table's narrowest is narrower than Status, because an episode's name wraps and the badge of
-   Shows Another Episode does not, so a narrower Status would let the badge run over the row's
-   buttons. The time Tabularr found the file is in the Status badge's tooltip, so a usual row is
-   one line. Below its narrowest width, where File keeps 8rem, the table scrolls sideways inside
-   its card. That width is the set widths and File's 8rem, 49.75rem, over the 80% of the table
-   that File Holds and It Shows leave, rounded up. */
+/* A table of Metadata Matches in a flush card: a window narrower than the table's columns scrolls
+   it sideways inside the card rather than widening the page. */
 .pm-table-card {
     overflow-x: auto;
 }
 
-/* The box around the table of Media Server Episodes, as wide as its card, which decides the width of Series. */
-.pm-wrong-frame {
-    container-type: inline-size;
-}
-
+/* The files of Media Server Episodes and of Hidden, as a list of episodes under their series.
+   The table is a fixed one, and every column keeps a set width but On Disk, which takes the room
+   the others leave, so the file's name has about 39rem at 1280 pixels and is nearly always whole.
+   Every value stays on one line, cut with an ellipsis and whole in its tooltip, so every row is the
+   same height: two lines, the episode's name over the file's name. Below the narrowest width its
+   columns fit, the set widths and 16rem for On Disk, the table scrolls sideways inside its card. */
 .pm-wrong-table {
-    min-width: 62.25rem;
+    min-width: 40rem;
 }
 
-/* A usual series name with its year fits on one line, and a longer one in a wider window, where
-   18% of the table is wider than 12rem, which it is in a card of 1150 pixels. The page holds the
-   card to about 1180 pixels in a wide window, where 18% holds "My Magic Pet Morphle (2023)". A
-   fixed table does not take max() of a length and a share, so the box around the table decides. */
-.pm-wrong-col--series {
-    width: 12rem;
+.pm-wrong-table td {
+    overflow: hidden;
 }
 
-@container (width >= 1150px) {
-    .pm-wrong-col--series {
-        width: 18%;
-    }
-}
-
-/* An episode number such as S12E104 and the cell's padding. */
+/* An episode number such as S12E104 in its code token, with the cell's padding. */
 .pm-wrong-col--episode {
-    width: 4.5rem;
-}
-
-/* File Holds and It Shows each take a share of the table, so a wider window gives a usual episode
-   name room for one line, rather than giving all of its room to File. */
-.pm-wrong-col--holds {
-    width: 10%;
-}
-
-.pm-wrong-col--shows {
-    width: 10%;
-}
-
-.pm-wrong-col--server {
     width: 6rem;
 }
 
-.pm-wrong-col--status {
-    width: 10rem;
+.pm-wrong-col--shows {
+    width: 19%;
 }
 
+/* Open and Hide, two small icon buttons, with the cell's padding. */
 .pm-wrong-col--act {
-    width: 9.25rem;
+    width: 6.5rem;
+}
+
+/* The episode number inside its code token, which keeps it on one line. */
+.pm-wrong-code {
+    color: var(--text-emphasis);
+}
+
+/* The heading row of a series: its name at the size of a title on To Decide, how many files of it
+   the view holds, and Hide All at the right edge, in line with the Hide of each row under it. */
+.data-table .pm-wrong-head > th {
+    height: 52px;
+    padding-block: 0;
+    border-top: 1px solid var(--border);
+    background: var(--bg-surface);
+    color: var(--text);
+    font-size: var(--text-label);
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.pm-wrong-head__in {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+    min-width: 0;
+}
+
+.pm-wrong-head__name {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-emphasis);
+    font-size: var(--text-md);
+    font-weight: 600;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pm-wrong-head__name:hover {
+    color: var(--accent-text);
+}
+
+.pm-wrong-head__count {
+    flex: none;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.pm-wrong-head__hide {
+    flex: none;
+    margin-left: auto;
+}
+
+/* A series whose last listed file was hidden keeps no heading over nothing: Hide takes the file's
+   row away, which leaves the heading the last row of its group. */
+.pm-wrong-head:last-child {
+    display: none;
+}
+
+/* The episode the file holds over the file's name. Its least height, with the cell's 4px above
+   and below, makes every file's row 52px high, the height of a series' heading row. */
+.pm-wrong-disk {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 44px;
+}
+
+.pm-wrong-holds {
+    overflow: hidden;
+    color: var(--text-emphasis);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* The file name is cut in the middle, see MiddleCut, so the end that tells two files of one
    episode apart, such as a quality or a release group, always shows. */
 .pm-wrong-file {
     overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
     white-space: nowrap;
+}
+
+/* What the media server shows, after its logo: another episode in orange, the one color kept for a
+   media server that shows files wrong, and no episode in muted italics. */
+.pm-wrong-shows {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+    color: var(--warning-text);
+    font-weight: 600;
+}
+
+.pm-wrong-shows--none {
+    color: var(--text-muted);
+    font-style: italic;
+    font-weight: 400;
+}
+
+.pm-wrong-shows__text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pm-wrong-act {
+    display: inline-flex;
+    gap: var(--space-2);
 }
 
 .pm-list {
