@@ -490,8 +490,6 @@
         {"name": "ngtcp2", "version": "1.26.0", "license": "MIT", "url": "https://github.com/ngtcp2/ngtcp2", "texts": [{"file": "texts/ngtcp2.COPYING"}]},
         {"name": "c-ares", "version": "1.34.9", "license": "MIT", "url": "https://c-ares.org", "texts": [{"file": "texts/c-ares.LICENSE.md"}]},
         {"name": "OpenSSL", "version": "3.5.10", "license": "Apache-2.0", "url": "https://openssl-library.org", "copyright": ["Copyright (c) 1998-2026 The OpenSSL Project Authors", "Copyright (c) 1995-1998 Eric A. Young, Tim J. Hudson"], "texts": [{"spdx": "Apache-2.0"}]},
-        {"name": "libedit", "version": "20260512-3.1", "license": "BSD-3-Clause", "url": "https://thrysoee.dk/editline", "texts": [{"file": "texts/libedit.COPYING"}]},
-        {"name": "ncurses", "version": "6.6", "license": "X11", "url": "https://invisible-island.net/ncurses", "texts": [{"file": "texts/ncurses.COPYING"}]},
         {"name": "GNU libiconv and libcharset", "version": "1.19.1", "license": "LGPL-2.1-or-later", "url": "https://www.gnu.org/software/libiconv", "source": "https://ftp.gnu.org/gnu/libiconv/libiconv-1.19.1.tar.gz", "copyright": ["Copyright (C) 1999-2026 Free Software Foundation, Inc."], "texts": [{"spdx": "LGPL-2.1-or-later"}]},
         {"name": "GNU C++ library (libstdc++) from GCC", "version": "16.2.0", "license": "GPL-3.0-or-later WITH GCC-exception-3.1", "url": "https://gcc.gnu.org/onlinedocs/libstdc++", "where": "inside the runtime, for ICU and the other libraries written in C++, from the builder image's GCC.", "copyright": ["Copyright (C) Free Software Foundation, Inc."], "notes": ["The GCC Runtime Library Exception lets a program compiled with GCC carry these parts under terms of its own choosing. Its text follows, and the GPL it is an exception to is in the appendix."], "texts": [{"file": "spdx/GCC-exception-3.1.txt", "label": "GCC Runtime Library Exception"}, {"spdx": "GPL-3.0-or-later"}]},
         {"name": "libffi", "version": "3.8.2", "license": "MIT", "url": "https://sourceware.org/libffi", "source": "https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz", "texts": [{"file": "texts/libffi.LICENSE"}]}
@@ -500,7 +498,7 @@
     {
       "title": "C libraries inside the macOS runtime", "when": "macos-built",
       "intro": [
-        "The Mac app. deploy/macos/build-frankenphp.sh builds the runtime with StaticPHP from the sources of the Linux one, and links the libraries of the section above without libedit and ncurses. Each has the version, the copyright, and the license printed there.",
+        "The Mac app. deploy/macos/build-frankenphp.sh builds the runtime with StaticPHP from the sources of the Linux one, and links the libraries of the section above. Each has the version, the copyright, and the license printed there.",
         "GNU libiconv, with its libcharset, and PHP's libmbfl are under the GNU LGPL. A release publishes every source the runtime is built from, the recipe, and the build scripts as frankenphp-mac-arm64-sources.tar beside the Mac app, and deploy/macos/build-frankenphp.sh builds it again with a changed library. No library in it is under the GNU GPL."
       ]
     },

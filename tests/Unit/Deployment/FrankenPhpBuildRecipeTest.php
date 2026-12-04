@@ -23,7 +23,14 @@ final class FrankenPhpBuildRecipeTest extends TestCase
     /** The platforms the recipe builds a runtime for, as static-php-cli and the pin name them. */
     private const array PLATFORMS = ['linux-x86_64', 'linux-aarch64'];
 
-    /** Each library source in the recipe, with the name its entry in the notices carries. */
+    /**
+     * Each library the Linux runtime links, by its source in the recipe, with the name its entry in the notices carries.
+     *
+     * The runtime is stripped, so the list is read from its strings: each library leaves text of
+     * its own in the binary, such as libedit's editrc or ncurses' TERMINFO, which Debian's builds
+     * of the same libraries carry too. A library static-php-cli builds and nothing calls leaves
+     * no object in the binary, so it is neither pinned nor credited.
+     */
     private const array NOTICE_NAMES = [
         'libavif' => 'libavif', 'libaom' => 'libaom', 'freetype' => 'FreeType', 'libjpeg' => 'libjpeg-turbo',
         'libpng' => 'libpng', 'libwebp' => 'libwebp and libsharpyuv', 'libxml2' => 'libxml2', 'sqlite' => 'SQLite',
@@ -31,7 +38,6 @@ final class FrankenPhpBuildRecipeTest extends TestCase
         'zlib' => 'zlib', 'brotli' => 'Brotli', 'icu' => 'ICU', 'curl' => 'curl and libcurl',
         'nghttp2' => 'nghttp2', 'nghttp3' => 'nghttp3', 'ngtcp2' => 'ngtcp2', 'libcares' => 'c-ares',
         'openssl' => 'OpenSSL',
-        'libedit' => 'libedit', 'ncurses' => 'ncurses',
         'libiconv' => 'GNU libiconv and libcharset', 'libffi' => 'libffi',
     ];
 
@@ -117,6 +123,30 @@ final class FrankenPhpBuildRecipeTest extends TestCase
                 : $this->text($recipe, 'sources', $key, 'version');
             self::assertSame($expected, $versions[$name], "The notices name another {$name} than the recipe builds.");
         }
+    }
+
+    /**
+     * The Linux runtime's notices credit only the libraries it links, and the recipe builds no other.
+     *
+     * PHP, Go's toolchain, and Watcher are sources the notices credit in sections of their own, and
+     * libstdc++ comes from the builder image's compiler rather than from a source the recipe pins.
+     * Everything else the recipe pins is a library the runtime links, so a library that nothing
+     * links any more leaves the recipe, its pin, and the notices together.
+     */
+    public function testTheNoticesCreditOnlyTheLibrariesTheRuntimeLinks(): void
+    {
+        $sources = array_map('strval', array_keys($this->map($this->json(self::RECIPE), 'sources')));
+        $libraries = array_values(array_diff($sources, ['php-src', 'go-xcaddy', 'watcher']));
+        sort($libraries);
+        $linked = array_keys(self::NOTICE_NAMES);
+        sort($linked);
+        self::assertSame($linked, $libraries, 'The recipe builds a library the runtime does not link, or no longer builds one it links.');
+
+        $credited = array_keys($this->linuxNoticeVersions());
+        sort($credited);
+        $expected = [...array_values(self::NOTICE_NAMES), 'GNU C++ library (libstdc++) from GCC'];
+        sort($expected);
+        self::assertSame($expected, $credited, "The Linux runtime's notices credit a library it does not link, or leave out one it links.");
     }
 
     /**
