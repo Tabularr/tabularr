@@ -438,7 +438,7 @@ $TabularrDataKinds = @{
             '|database-(damage\.json|epoch|opened|recovery\.lock|recovery-(form|code|attempts|account))|new-database-consent' +
             '|directory-sizes\.json|known-browser\.key|login-form\.key|api-token-fingerprint\.key|address-check\.key|download-ticket\.key|preset-source-key|plex-provider(-activity|-hosts)?\.json|this-machine-names\.json' +
             '|migrat(e\.log|ion\.lock|ion-state\.json|ion-runner\.started)|worker-bootstrap\.log|embedded-text-extract\.log' +
-            '|notification-worker\.log|notifications\.lock|script-task-probe\.(log|lock|request)|setup-webhook-job\.log|setup-webhooks-(save|move)\.json|process-table\.json' +
+            '|notification-worker\.log|notifications\.lock|script-task-probe\.(log|lock|request)|setup-webhook-job\.log|setup-webhooks-(save|move)\.json|process-table\.json|tool-identity\.json' +
             '|web-activity\.stamp|restore-report\.json|media-location-move\.json|changed-folder-scan\.lock|webhook-port-move\.lock|cli-viewer\.lock|online-presets\.lock' +
             '|listen-scope-moved\.(txt|told)|port-changed\.json|webhook-saves-unconfirmed\.json|claim-code-removed\.txt|(loopback-relay|plain-http-visitor|refused-host-names|untrusted-proxy)\.json' +
             '|startup-issue\.txt|mercure-history\.db|earlier-hub-history\.txt|backup-run\.lock|restore\.lock|poster-fetch\.lock|library-draw\.lock)' +
