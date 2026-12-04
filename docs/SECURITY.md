@@ -2412,7 +2412,7 @@ fixed in code with no setting.
 | Cloud metadata, `169.254.169.254`, `169.254.170.2`, `100.100.100.200`, `fd00:ec2::254` | Refused | Refused |
 | Unspecified, `0.0.0.0/8` and `::` | Refused | Refused |
 | Multicast and broadcast | Refused | Refused |
-| This app's port on any address of this computer | Refused | Refused, except the app's own probe of its workers |
+| This app's port on any address of this computer | Refused | Refused, except the app's own probe of its workers and the check code it posts to Tabularr Address before it writes Bazarr's webhook |
 | Loopback and the LAN on any other port | Allowed | Allowed |
 | Anywhere else | Allowed | Allowed |
 

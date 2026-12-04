@@ -6,6 +6,7 @@ namespace App\Web\Services;
 
 use App\Auth\ApiTokenRepository;
 use App\Auth\ApiTokenService;
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Events\EventRecorder;
@@ -17,10 +18,13 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerWebhookSetups;
 use App\Tasks\Triggers\Trigger;
 use App\Tasks\Triggers\TriggerHookPath;
 use App\Tasks\Triggers\TriggerRepository;
+use App\Web\Http\RequestTimeLimit;
+use App\Web\Setup\AppReachCheck;
 
 /**
  * Writes a Bazarr trigger of Settings → Triggers into the webhook of a subtitle manager
@@ -29,15 +33,24 @@ use App\Tasks\Triggers\TriggerRepository;
  * Bazarr keeps one webhook address. An address there that is not this trigger, and not a hook of
  * a trigger this install no longer holds, is something the person may rely on, so the first write
  * answers it instead of replacing it, and only a second write that says the person answered
- * Replace writes over it.
+ * Replace writes over it. Bazarr sends the token at its next subtitle event and has no test message,
+ * so the address the URL starts with is proved to lead to this install through
+ * {@see AppReachCheck::reachFromHere()} before the token is written. A deleted trigger's webhook is
+ * left in Bazarr, because a person may rely on that one address, and {@see linesAfterDelete()}
+ * says so.
  */
 final readonly class SubtitleManagerTriggerWebhook
 {
+    /** The longest one read of a Bazarr connection's webhook can take, with 15 seconds for Tabularr's own work. */
+    private const int READ_STEP_SECONDS = SettingsRegistry::BAZARR_API_TIMEOUT_SECONDS + 15;
+
     public function __construct(
         private ConnectionRegistry $connectionRegistry,
         private SubtitleManagerWebhookSetups $webhookSetups,
         private TriggerRepository $triggerRepository,
         private ApiTokenRepository $apiTokenRepository,
+        private AppReachCheck $reachCheck,
+        private RequestTimeLimit $timeLimit,
         private EventRecorder $eventRecorder,
         private ResultHandler $resultHandler,
         private LoggerInterface $logger,
@@ -99,6 +112,23 @@ final readonly class SubtitleManagerTriggerWebhook
             return Result::successWithArray(['written' => false, 'current' => UrlRedactor::redact($current), 'message' => ''], 'The webhook calls another address.', LogLevel::Debug);
         }
 
+        // Bazarr sends the token at its next subtitle event and has no test message, so this install
+        // proves first that the address the URL starts with leads to it.
+        $address = substr($url, 0, (int) strpos($url, TriggerHookPath::of($trigger->uid)));
+        $proof = $this->reachCheck->reachFromHere($address);
+        if ($proof->isFailure()) {
+            return Result::dependencyFailure(ReaderMessage::of($proof), LogLevel::Notice)->withCause($proof);
+        }
+        if (!$proof->getValue()->reached()) {
+            return Result::dependencyFailure(sprintf(
+                'Tabularr sent its own check message to %1$s and %2$s, so it did not set the webhook of %3$s or send it the token. Check the address at the start of the URL, which is Tabularr Address on %4$s.',
+                $address,
+                AppReachCheck::reachLabel($proof->getValue()->reach->value),
+                $connection->name,
+                SettingsPath::General->value,
+            ), LogLevel::Notice);
+        }
+
         $installed = $setup->install($connection, $url, $model->token)->log($this->resultHandler, __METHOD__);
         if ($installed->isFailure()) {
             return Result::dependencyFailure(ReaderMessage::of($installed), LogLevel::Notice)->withCause($installed);
@@ -111,6 +141,53 @@ final readonly class SubtitleManagerTriggerWebhook
             'current' => '',
             'message' => sprintf('%s now calls this trigger. Use Test Connection in %s to check that it reaches Tabularr.', $connection->name, $connection->name),
         ], 'Webhook written.', LogLevel::Info);
+    }
+
+    /**
+     * The lines a deletion of a Bazarr trigger answers: for each Bazarr connection whose one webhook
+     * still calls the trigger, that it does and where to clear it, because Tabularr leaves that
+     * webhook as it is, and for each one that is turned off or did not answer, that Tabularr could
+     * not ask. A trigger of another source has none, and so has a webhook that calls anything else.
+     *
+     * @return list<array{line: string, error: bool}>
+     */
+    public function linesAfterDelete(Trigger $trigger): array
+    {
+        if ($trigger->source !== Trigger::SOURCE_BAZARR || $trigger->uid === '') {
+            return [];
+        }
+        $lines = [];
+        foreach ($this->connectionRegistry->getConnections() as $connection) {
+            $setup = $connection->type === $trigger->source ? $this->webhookSetups->forType($connection->type) : null;
+            if ($setup === null) {
+                continue;
+            }
+            if (!$connection->enabled) {
+                $lines[] = ['line' => sprintf('%1$s is turned off, so Tabularr did not ask it. If its webhook calls this trigger, it still does. %2$s', $connection->name, self::whereToClear()), 'error' => true];
+                continue;
+            }
+            $held = $this->timeLimit->step(self::READ_STEP_SECONDS, fn(): Result => $setup->installed($connection)->log($this->resultHandler, __METHOD__));
+            if ($held->isFailure()) {
+                $lines[] = ['line' => sprintf('%1$s did not answer, so if its webhook calls this trigger, it still does. %2$s', $connection->name, self::whereToClear()), 'error' => true];
+                continue;
+            }
+            $webhook = $held->getValue();
+            if ($webhook !== null && TriggerHookPath::segmentIn($webhook->url) === $trigger->uid) {
+                $lines[] = ['line' => sprintf('The webhook of %1$s still calls the deleted trigger, because %1$s keeps one webhook, which Tabularr leaves as it is. %2$s', $connection->name, self::whereToClear()), 'error' => true];
+            }
+        }
+
+        return $lines;
+    }
+
+    /** Where a person clears Bazarr's webhook, in each release that has one. */
+    private static function whereToClear(): string
+    {
+        return sprintf(
+            'Clear it in Bazarr under %s, or under %s before Bazarr 1.6.1.',
+            SettingsPath::of('Settings', 'Application', 'General', 'Incoming Webhooks'),
+            SettingsPath::of('Settings', 'General', 'External Integrations'),
+        );
     }
 
     /** Whether a URL is this trigger's hook at an http or https address. */

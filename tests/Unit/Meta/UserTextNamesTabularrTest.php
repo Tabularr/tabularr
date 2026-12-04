@@ -148,6 +148,7 @@ final class UserTextNamesTabularrTest extends TestCase
     private const array ALLOWED = [
         'src/Connections/Bazarr/BazarrModule.php: Application' => 'Bazarr 1.6.1 names its own settings page Application.',
         'src/Web/Views/partials/settings/triggers/wizard-modal.php: Application' => "Bazarr names its own settings page Application.",
+        'src/Web/Services/SubtitleManagerTriggerWebhook.php: Application' => 'Bazarr 1.6.1 names its own settings page Application, where its webhook is cleared.',
         'src/Web/Views/pages/settings/about.php: This application' => 'TMDB requires its attribution notice in its own words.',
         'src/Core/Utils/BitrateFormatter.php: the app' => 'A script task API mark, which docs/SCRIPT_TASKS.md lists for developers.',
         'src/Core/Utils/CountFormatter.php: the app' => 'A script task API mark, which docs/SCRIPT_TASKS.md lists for developers.',

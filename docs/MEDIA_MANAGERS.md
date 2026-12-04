@@ -249,6 +249,16 @@ compared as Norwegian.
   test counts only when this install's hook left a receipt for its code, as docs/API.md
   "Setup's address check at `/hooks/check`" says. `MediaManagerWebhookCheck::$waitedOut` marks a check that got no answer
   within the wait, which the port move lists as held by a firewall, as it lists a save that waited out.
+- Bazarr sends the trigger's token at its next subtitle event and has no test message to ask for,
+  so before `SetupTriggers` or the wizard's Set in Bazarr writes Bazarr's webhook,
+  `AppReachCheck::reachFromHere()` posts a check code to `/hooks/check` at the address from this
+  install itself and the webhook is written only when this install's hook left a receipt for it.
+  That proves that the address leads to this install, though not that Bazarr reaches it there.
+  The request may reach Tabularr's own port, because it carries only the check code.
+- Bazarr keeps one webhook, which a person may rely on, so deleting a Bazarr trigger leaves it
+  as it is, and `SubtitleManagerTriggerWebhook::linesAfterDelete()` answers an error line for each
+  Bazarr connection whose webhook still calls the trigger, or that is turned off or did not answer,
+  which says where to clear it in Bazarr.
 
 `ServarrConnectionTester` reads `GET /api` only after the status route fails with an HTTP error
 that is not a refused key. A healthy service costs no second request. When `/api` lists the

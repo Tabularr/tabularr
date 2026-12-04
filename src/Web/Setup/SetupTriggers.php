@@ -44,8 +44,10 @@ use App\Web\Routing\HookRoutes;
  * A media manager gets a webhook named {@see WEBHOOK_NAME} beside any others it holds, through
  * {@see MediaManagerWebhookSetups}. A subtitle manager such as Bazarr holds one webhook address
  * only, which {@see SubtitleManagerWebhookSetups} writes, so an address there that is not one of
- * Tabularr's triggers is replaced only when the person said yes to replacing it, and no check
- * message can be sent to an address the subtitle manager has not saved.
+ * Tabularr's triggers is replaced only when the person said yes to replacing it. The subtitle
+ * manager sends no check message to an address it has not saved, so before Save writes its webhook,
+ * Tabularr posts a check code to the address itself and writes the webhook only once its own hook
+ * received the code.
  *
  * Nothing is written before Save. The check sends each app's own test message to
  * `/hooks/check`, which stores nothing anywhere. Save writes Tabularr Address as Settings → General
@@ -74,7 +76,8 @@ final readonly class SetupTriggers
      * The shortest time limit one app's step runs under, in seconds: the longest its waits can take,
      * which are four reads of Sonarr, Radarr, or Lidarr, the check whose test the app sends with the
      * check code, and the write whose test the app sends with the token, 100 seconds, or a read and a
-     * write of Bazarr, 40, with 15 seconds for Tabularr's own work. A shorter configured limit, which
+     * write of Bazarr with Tabularr's own check of the address between them, 45, with 15 seconds for
+     * Tabularr's own work. A shorter configured limit, which
      * the setting allows down to 30, would end the request inside an app.
      */
     public const int APP_STEP_SECONDS = 4 * SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS + SettingsRegistry::SERVARR_WEBHOOK_TEST_TIMEOUT_SECONDS
@@ -157,6 +160,37 @@ final readonly class SetupTriggers
         }
 
         return ['address' => $address, 'stored' => $stored, 'apps' => $apps, 'split' => $split];
+    }
+
+    /**
+     * What the list of what Setup adds shows for one app at `$address`, the fields of {@see view()}
+     * that the list draws, read from the trigger Setup keeps for the app and from nothing else, so
+     * drawing the list again after a save asks no app. Null for a connection that is removed, turned
+     * off, or not one whose webhook Setup writes.
+     *
+     * @return array{id: string, name: string, triggerUid: string, triggerName: string, task: string, address: string, events: list<string>, uncheckedEvent: string, subtitles: bool}|null
+     */
+    public function adds(string $connectionId, string $address): ?array
+    {
+        $connection = $this->connectionRegistry->getConnection($connectionId);
+        if ($connection === null || !$connection->enabled || !$this->hasSetup($connection)) {
+            return null;
+        }
+        $found = $this->triggerFor($connection);
+        $trigger = $found->isSuccess() ? $found->getValue() : null;
+        $setup = $this->webhookSetups->forType($connection->type);
+
+        return [
+            'id'             => $connection->id,
+            'name'           => $connection->name,
+            'triggerUid'     => $trigger->uid ?? '',
+            'triggerName'    => $trigger->name ?? $this->freeTriggerName($connection),
+            'task'           => $this->taskRegistry->nameOf($trigger->taskKey ?? $this->taskRegistry->scanKeyFor(self::TRIGGER_TASK)),
+            'address'        => rtrim($address, '/'),
+            'events'         => $setup?->checkedEvents($connection->type) ?? [],
+            'uncheckedEvent' => $this->webhookReaders->forType($connection->type)?->missingFileEventName($connection->type) ?? '',
+            'subtitles'      => $setup === null,
+        ];
     }
 
     /** The name segment of a trigger's URL, such as `sonarr-library-scan`, as {@see TriggerHookPath::named()} writes it. */
@@ -354,21 +388,22 @@ final readonly class SetupTriggers
         }
 
         // The app's own test of the webhook carries the token, so the address is proved with the check
-        // code first, and an address where another server answers never receives a token.
-        if ($setup !== null) {
-            $proof = $this->reachCheck->reach($connection, $address);
-            if ($proof->isFailure()) {
-                return Result::dependencyFailure(ReaderMessage::of($proof), LogLevel::Notice)->withCause($proof);
-            }
-            $check = $proof->getValue();
-            if (!$check->reached()) {
-                return Result::dependencyFailure(sprintf(
-                    '%1$s tried %2$s and %3$s, so Setup sent %1$s no token and wrote no webhook. Set Tabularr Address to an address that %1$s can reach.',
-                    $connection->name,
-                    $address,
-                    AppReachCheck::reachLabel($check->reach->value),
-                ), LogLevel::Notice)->withFailureReason($check->waitedOut ? MediaManagerWebhookSaveFailure::TestUnanswered : MediaManagerWebhookSaveFailure::TestFailed);
-            }
+        // code first, and an address where another server answers never receives a token. Bazarr
+        // sends no test message, so this install posts the check code to the address itself.
+        $proof = $setup !== null ? $this->reachCheck->reach($connection, $address) : $this->reachCheck->reachFromHere($address);
+        if ($proof->isFailure()) {
+            return Result::dependencyFailure(ReaderMessage::of($proof), LogLevel::Notice)->withCause($proof);
+        }
+        $check = $proof->getValue();
+        if (!$check->reached()) {
+            return Result::dependencyFailure(sprintf(
+                $setup !== null
+                    ? '%1$s tried %2$s and %3$s, so Setup sent %1$s no token and wrote no webhook. Set Tabularr Address to an address that %1$s can reach.'
+                    : 'Tabularr sent its own check message to %2$s and %3$s, so Setup sent %1$s no token and did not set its webhook. %1$s sends no test message, so Tabularr checks the address itself. Set Tabularr Address to an address of this Tabularr that %1$s can reach.',
+                $connection->name,
+                $address,
+                AppReachCheck::reachLabel($check->reach->value),
+            ), LogLevel::Notice)->withFailureReason($check->waitedOut ? MediaManagerWebhookSaveFailure::TestUnanswered : MediaManagerWebhookSaveFailure::TestFailed);
         }
 
         $minted = $this->apiTokenService->mint($connection->name . ' Trigger', [ApiTokenService::SCOPE_TRIGGERS_FIRE], $connection->pathMappings)

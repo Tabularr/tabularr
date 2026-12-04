@@ -842,14 +842,22 @@ A restore runs under `DatabaseRecoveryLock` and looks at the files again first, 
 2. when `config.json` is newer, reads the settings file the backup carries from its own newest
    `system_backups` row, and refuses a backup that carries none this version reads;
 3. ends the runs that waited in the backup and raises its ID sequences above the newer database's;
-4. moves `tabularr.db` and `runtime.db` aside to `.set-aside-` names, or neither, and puts the
-   backup in place;
+4. moves `runtime.db` and then `tabularr.db` aside to `.set-aside-` names, or neither, and puts
+   the backup in place, so a restore stopped between the two moves leaves the newer `tabularr.db`
+   where it was and the next start offers the backup again;
 5. when `config.json` is newer, moves it aside too and writes the backup's settings file in its
    place, exactly as it was, so the next start converts it. A settings file this version reads
    stays, because it holds the libraries and connections as they are now.
 
 Nothing is deleted, and `runtime.db` starts empty, because a newer version's runtime tables may not
-be this version's. The migration state is cleared, the restore leaves the report the next start
+be this version's. A restore stopped after `tabularr.db` moved aside and before the backup took
+its place leaves no database, so the next start shows the recovery page for a missing database,
+which offers the same backup and builds nothing, and the newer file stays under its `.set-aside-`
+name. One stopped before the settings file was put back leaves the settings file newer, so the
+start offers the backup again, and restoring it a second time finishes the job and keeps both
+databases it moved aside. `RestoreOfferInterruptedTest` builds each of those states.
+
+The migration state is cleared, the restore leaves the report the next start
 shows, and that start converts the backup behind the progress page.
 
 The newest backup an update made stays outside Retention Count, as [Retention deletes only

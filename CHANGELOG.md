@@ -41,8 +41,8 @@ All notable changes to this project are documented here. The format follows
   deleting them, and asks a browser on another computer for the recovery code from the data folder.
   The newest backup made before an update is now kept outside *Retention Count* until the next
   update makes another, and Settings → Backups marks it *Kept*. Windows Setup no longer refuses to
-  install an older version over newer data. It says whether such a backup is there and what is lost,
-  and asks. This works when you go back to 0.2.0 or any later version.
+  install an older version over newer data. It says whether such a backup is there, names it by when
+  it was made, by which update, and by its folder, says what is lost, and asks. This works when you go back to 0.2.0 or any later version.
 - **Deploy — A release of bug fixes is a patch release.** A version whose last number moves, such as
   0.2.1, now holds bug fixes of any size, and still never changes the database or the settings file,
   so you can go back from it by installing the version before it. A new feature or a change to the
@@ -93,6 +93,11 @@ All notable changes to this project are documented here. The format follows
   runs, the pages show the counts from before it until it ends. The counts also read two new
   indexes, so the episodes each media server shows add up in a few milliseconds instead of more
   than a second.
+- **Backup — Tabularr no longer stays on *Database from a newer release* once the database reads
+  again.** When the record of the last database update said a newer version wrote the database
+  while the database itself was one this version reads, every page answered that the database comes
+  from a newer release until Tabularr was restarted. The next request now finds the record wrong,
+  clears it, and opens the database.
 - **Library — A movie collection's folder split into a title per film no longer gives every film
   the TMDB or TVDB match you confirmed for the collection.** A match you confirmed on the Metadata
   Matches page, and a title you marked as not on TMDB or TVDB there, now go to a new title only
@@ -144,6 +149,20 @@ All notable changes to this project are documented here. The format follows
   such titles waited there, every later scan asked about the same titles and never reached the
   rest. A title a scan could not answer now goes to the back, so the next scan reaches the titles
   behind it.
+- **Security — A trigger's token goes to Bazarr only at an address that leads to this Tabularr.**
+  Bazarr sends no test message, so before Setup's Automation step or Set in Bazarr in the trigger
+  wizard writes Bazarr's webhook, Tabularr sends its own check message to the address and writes the
+  webhook only when it received that message itself. A mistyped address gets no token, and the step
+  says why. Deleting a Bazarr trigger now says that Bazarr's webhook still calls it and where to
+  clear it in Bazarr, because Tabularr leaves Bazarr's one webhook as it is.
+- **UI — The list of what Setup adds under an app shows the new trigger's own URL as soon as its
+  save ends**, instead of a placeholder for its ID until the page is reloaded. A page drawn while a
+  webhook job writes its result no longer shows the run as missing for a moment, and a job that
+  starts more than a minute late ends without asking its app, so it never asks the app beside a
+  newer save.
+- **Deploy — Deleting the data root on Windows when Tabularr is uninstalled also deletes the
+  receipts of the address check**, which it used to keep and list as a folder that is not
+  Tabularr's.
 - **Security — A trigger's token goes to Sonarr, Radarr, or Lidarr only after this Tabularr received
   the app's test message at that address.** Setup's Automation step, Add to Sonarr in the trigger
   wizard, and Update Webhooks on Settings, Status ask the app to send a test with a check code first,
