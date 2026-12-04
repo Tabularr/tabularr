@@ -686,11 +686,18 @@ distrusted roots, and a root whose purposes a person turned off in its propertie
 these reads as an empty extended key usage list, the same as a root valid for every purpose.
 `SystemCertificateStore` then leaves out `CURLSSLOPT_NATIVE_CA`, so the file is all a request trusts.
 A start that cannot write the file names `cacert.pem` and keeps libcurl's read of the store, as a
-checkout does. A root removed from Windows stays trusted until the next start writes the file again.
+checkout does. While the server runs, `run-app.ps1` renders the file again every 60 seconds with
+`-OnlyWhenChanged`, which writes it only when its text differs, so a root added to Windows or removed
+from it reaches the next request within a minute without a restart. A store that cannot be read is
+left out of the file with a warning in the supervisor's log that names the store, rather than ending
+the start, because the other stores and `cacert.pem` still hold the roots most requests need.
 Measured on a Windows 11 lab guest with Tabularr's PHP, 2026-12-03: a certificate added to the
 account's CA store was trusted before and refused after, an authority added to the machine's root
 store was trusted both times, the same authority with its purposes turned off was refused both
-times, and the writer took 12 to 14 ms of each start.
+times, and the writer took 12 to 14 ms of each start. Measured on the same guest, 2026-12-04: a
+refresh with nothing changed wrote nothing, a root added to `LocalMachine\Root` was in the file after
+the next refresh and a server certificate it issued passed PHP's check, and once the root was
+removed the next refresh left it out and the same check failed.
 
 `deploy/windows/installer/cacert.json` pins the list by its date and SHA-256, and the build makes the
 address `https://curl.se/ca/cacert-<date>.pem` from the date. curl.se keeps the file of every date,

@@ -75,6 +75,7 @@ so the app can ask the hub whether anyone is listening before it publishes.
 | `/events` | `MercureTopics::events()` | The Events settings page |
 | `/script-tasks` | `MercureTopics::scriptTasks()` | The Script Tasks settings page |
 | `/library/stats` | `MercureTopics::libraryStats()` | The library stats panel |
+| `/setup/webhooks` | `MercureTopics::setupWebhooks()` | Setup's Automation step and the Status page, which redraw each app's webhook result when its job ends |
 | `/media/title-tags` | `MercureTopics::titleTags()` | The Media Table, for title tags |
 | `/subtitles/embedded/{mediaFileId}` | `MercureTopics::embeddedText($id)` | The subtitle editor, waiting on one video |
 | `/notifications` | `MercureTopics::notifications()` | The Notifications settings page |
