@@ -314,7 +314,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
      */
     public function testWhatSetupAddsNamesTheTaskOfTheTriggerThatExists(): void
     {
-        self::assertStringContainsString('<dt>Task</dt>' . "\n" . '                            <dd><span class="option-name">Library Scan</span> on each file it hands over</dd>', $this->automationPage());
+        self::assertStringContainsString('<dt>Task</dt>' . "\n" . '    <dd><span class="option-name">Library Scan</span> on each file it hands over</dd>', $this->automationPage());
 
         $token = $this->service(ApiTokenService::class)->mint('Mine', [ApiTokenService::SCOPE_TRIGGERS_FIRE])->getValue()['model'];
         self::assertSucceeded($this->service(TriggerRepository::class)->create('Sonarr: Library Scan', 'sonarr', $this->service(TaskRegistry::class)->scanKeyFor('scan-and-update'), [], $token->id, true));
@@ -471,6 +471,36 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertStringContainsString('Sonarr calls trigger', $this->automationPage(), 'a person who comes back sees the result');
     }
 
+    /**
+     * Before a save the list of what Setup adds names the new trigger's ID with a placeholder, so it
+     * asks to be drawn again when a job ends, and then shows the saved trigger's own URL.
+     */
+    public function testWhatSetupAddsShowsTheSavedTriggersUrlOnceItsJobEnded(): void
+    {
+        $this->launcher->hold = true;
+        $before = $this->automationPage();
+        self::assertStringContainsString('<var>ID</var>', $before);
+        self::assertStringContainsString('hx-get="/setup/automation/adds?app=sonarr" hx-trigger="setup-webhooks-updated from:body"', $before, 'the list is drawn again when a job ends');
+
+        $this->service(SetupController::class)->saveAutomation($this->post('/setup/automation/save', [
+            'app_address' => 'http://192.168.1.10:7676', 'split_addresses' => '0', 'app_ids' => ['sonarr'], 'trigger' => ['sonarr'], 'update_check' => '1',
+        ]));
+        $run = $this->jobs()->last(SetupWebhookJobKind::Save);
+        self::assertNotNull($run);
+        self::assertSame(200, $this->service(SetupController::class)->automationAdds(new Request('GET', '/setup/automation/adds', ['app' => 'sonarr']))->getStatusCode());
+        $still = $this->realRenderer->render('partials/setup/automation-adds.php', Cast::toStringKeyedArray($this->rendered['partials/setup/automation-adds.php']));
+        self::assertStringContainsString('<var>ID</var>', $still, 'no trigger is saved while the job waits');
+
+        self::assertSucceeded($this->service(SetupWebhookJobRunner::class)->runStep(SetupWebhookJobKind::Save, $run->id, 0));
+        $this->service(SetupController::class)->automationAdds(new Request('GET', '/setup/automation/adds', ['app' => 'sonarr']));
+        $after = $this->realRenderer->render('partials/setup/automation-adds.php', Cast::toStringKeyedArray($this->rendered['partials/setup/automation-adds.php']));
+
+        self::assertStringContainsString('<code>/hooks/triggers/' . $this->trigger()->uid . '/sonarr-library-scan</code>', $after);
+        self::assertStringContainsString('http://192.168.1.10:7676', $after);
+        self::assertStringNotContainsString('<var>ID</var>', $after);
+        self::assertStringNotContainsString('hx-trigger', $after, 'a list that names its trigger is drawn again only with the page');
+    }
+
     /** An app whose job stopped without a word, as after a restart, reads as failed once it would have ended. */
     public function testAJobThatStoppedWithoutAWordReadsAsFailed(): void
     {
@@ -486,6 +516,26 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertSame(SetupWebhookJob::FAILED, $late->jobs[0]->state);
         self::assertStringStartsWith('Tabularr stopped waiting for Sonarr, because the job that asked Sonarr ended without a result', $late->jobs[0]->line);
         self::assertNotNull(self::assertSucceeded($jobs->begin(SetupWebhookJobKind::Save, [], now: 1001 + SetupWebhookJobs::STALE_SECONDS)), 'a stopped job holds no new save back');
+    }
+
+    /**
+     * A job that starts more than a minute after its save could still ask the app once the page read
+     * it as stopped and a new save asked the same app, so it ends without asking.
+     */
+    public function testAJobThatStartsTooLateEndsWithoutAskingTheApp(): void
+    {
+        $startedAt = time() - SetupWebhookJobs::START_SECONDS - 5;
+        $begun = $this->jobs()->begin(SetupWebhookJobKind::Save, [new SetupWebhookJob('sonarr', 'Sonarr', SetupWebhookJob::RUNNING, '', $startedAt, 0, 'http://192.168.1.10:7676')], now: $startedAt);
+        $run = self::assertSucceeded($begun);
+        self::assertNotNull($run);
+
+        $ended = self::assertSucceeded($this->service(SetupWebhookJobRunner::class)->runStep(SetupWebhookJobKind::Save, $run->id, 0));
+
+        self::assertSame([], $this->asked, 'the app was not asked');
+        self::assertSame([], $this->installs());
+        self::assertSame(SetupWebhookJob::FAILED, $ended->state);
+        self::assertStringStartsWith('Tabularr did not ask Sonarr, because the job that asks it started more than a minute late', $ended->line);
+        self::assertSame(SetupWebhookJob::FAILED, $this->jobs()->last(SetupWebhookJobKind::Save)?->jobs[0]->state, 'the record says so');
     }
 
     public function testSaveCreatesTheTokenTheTriggerAndTheWebhookOnce(): void
@@ -1337,7 +1387,11 @@ final class SetupAutomationTest extends SettingsControllerFixture
             $stepSeconds,
             'a step lasts at least as long as the reads and the write of one app can wait',
         );
-        self::assertGreaterThanOrEqual(2 * SettingsRegistry::BAZARR_API_TIMEOUT_SECONDS, $stepSeconds, 'and as long as the read and the write of Bazarr');
+        self::assertGreaterThanOrEqual(
+            2 * SettingsRegistry::BAZARR_API_TIMEOUT_SECONDS + SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS,
+            $stepSeconds,
+            'and as long as the read and the write of Bazarr with Tabularr\'s own check of the address',
+        );
         $this->order[] = 'restart';
     }
 

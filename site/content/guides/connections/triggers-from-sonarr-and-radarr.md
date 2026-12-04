@@ -118,7 +118,7 @@ The save itself ends at once, and Tabularr then asks each checked app in the bac
 
 Saving the step again changes nothing in an app whose webhook already calls its trigger at the same address. When the address changed, the save writes the webhook again with a new token and revokes the old one. Every event you checked in the media manager yourself, such as *On Episode File Delete*, stays checked. Setup remembers which connection each trigger is for, so renaming the connection or the trigger changes nothing here. When the media manager cannot reach Tabularr at the address, the save sends it no token, saves nothing, and the step says why, because the media manager's own test of a webhook would carry the token to whatever answers there.
 
-For Bazarr, the save writes the trigger's address into Bazarr's one webhook, with `token` as the username and the token as the password. A webhook that already calls a trigger of Tabularr keeps calling it, with that trigger's task. When the webhook calls something else, such as Autopulse, the step asks in a dialog before it replaces that address, and leaves it as it is when you answer *Cancel*. Bazarr sends no test message to an address it has not saved, so the check button leaves Bazarr out.
+For Bazarr, the save writes the trigger's address into Bazarr's one webhook, with `token` as the username and the token as the password. A webhook that already calls a trigger of Tabularr keeps calling it, with that trigger's task. When the webhook calls something else, such as Autopulse, the step asks in a dialog before it replaces that address, and leaves it as it is when you answer *Cancel*. Bazarr sends no test message to an address it has not saved, so the check button leaves Bazarr out. Instead, before the save writes Bazarr's webhook, Tabularr sends a check message to the address itself, and when that message does not reach this Tabularr, the save sends Bazarr no token, changes nothing in Bazarr, and the step says why.
 
 Unchecking an app that is set up switches its trigger off and leaves the webhook in the media manager, so checking it again is all it takes. Setup never rewrites a webhook it did not add. When the media manager already holds one named Tabularr that calls something else, the save says so, and you rename or remove that one in the media manager first. An app that does not answer when the step opens is left as it is. When you gave the trigger that *Setup* added a task that a trigger cannot start, the save names the trigger and the reason and leaves it off, and you change its task on {page:Settings.Triggers} before you save the step again.
 
@@ -173,7 +173,9 @@ In Bazarr 1.6.1 and later, open Settings → Application → General and find In
 
 Bazarr's Test reads the saved settings, so a test before *Save* checks the old values, or nothing on a first setup.
 
-With a [Bazarr connection](bazarr.md#add-the-connection), you can skip these steps: the wizard's last step has *Set in Bazarr*, which saves the URL, the username, and the token in Bazarr for you.
+With a [Bazarr connection](bazarr.md#add-the-connection), you can skip these steps: the wizard's last step has *Set in Bazarr*, which saves the URL, the username, and the token in Bazarr for you. It first sends a check message to the address at the start of the URL, and saves nothing when that message does not reach this Tabularr.
+
+Bazarr keeps one webhook, so deleting a Bazarr trigger leaves that webhook in Bazarr, and the message after the deletion says so. Clear the webhook in Bazarr, in the same place you set it, or point it at another trigger.
 
 ## Set up a script or another app
 

@@ -929,6 +929,8 @@ nonce in `address-check-receipts` beside the key, and anything else answers `401
 and Lidarr pass a test whenever the address answers with a success, which a server that answers
 every request does as well, so `AppReachCheck` counts a passed test as reaching this install only
 when it finds the receipt, which it then removes. The code fires no trigger and reads no data.
+Bazarr sends no test message, so before Tabularr writes Bazarr's webhook it posts a code to this
+route at the address itself, as Bearer, and writes the webhook only when it finds the receipt.
 
 ### Bazarr external webhook
 

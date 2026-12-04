@@ -16,11 +16,13 @@ use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Events\EventRecorder;
+use App\Core\Http\HttpClient;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\MediaManager\MediaManagerWebhookSetups;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerWebhook;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerWebhookSetup;
@@ -73,6 +75,15 @@ final class TriggerControllerTest extends TestCase
     /** @var list<array{string, string}> each URL and token written into the fake Bazarr */
     private array $bazarrWrites = [];
 
+    /** Whether the fake Bazarr answers when asked for its webhook. */
+    private bool $bazarrAnswers = true;
+
+    /** Whether the address Tabularr checks before it writes Bazarr's webhook leads to this Tabularr, rather than a server that answers every request. */
+    private bool $addressLeadsHere = true;
+
+    /** The check codes of this test's install, which the fake address hands to the hook when it leads here. */
+    private AddressCheckCode $checkCode;
+
     protected function setUp(): void
     {
         $_SESSION['_csrf_token'] = 'tok';
@@ -96,6 +107,7 @@ final class TriggerControllerTest extends TestCase
         $readers = WebhookReadersFactory::create();
         $this->triggers = new TriggerRepository($mainDatabase, $runners, $logger, $resultHandler, $registry, $this->presets, $this->tokens, $readers, $this->receipts);
 
+        $this->checkCode = new AddressCheckCode(UnusedTempPath::with('address-check-', '.key'));
         $csrf = self::createStub(CsrfService::class);
         $csrf->method('ensureSessionToken')->willReturn('tok');
         $this->controller = new TriggerController(
@@ -126,7 +138,7 @@ final class TriggerControllerTest extends TestCase
         return new MediaManagerTriggerWebhook(
             $connections,
             $setups,
-            new AppReachCheck($connections, $setups, new AddressCheckCode(UnusedTempPath::with('address-check-', '.key')), $resultHandler, new RequestTimeLimit()),
+            new AppReachCheck($connections, $setups, new AddressCheckCode(UnusedTempPath::with('address-check-', '.key')), self::createStub(HttpClient::class), $resultHandler, new RequestTimeLimit()),
             $this->triggers,
             $this->tokens,
             new AppAddress(self::createStub(Config::class)),
@@ -143,6 +155,7 @@ final class TriggerControllerTest extends TestCase
         $bazarr = new Connection('bazarr', 'Bazarr', 'bazarr', true, 'bazarr.invalid', 6767, false, '', 'key', '');
         $connections = self::createStub(ConnectionRegistry::class);
         $connections->method('getEnabledConnections')->willReturn(['bazarr' => $bazarr]);
+        $connections->method('getConnections')->willReturn(['bazarr' => $bazarr]);
         $connections->method('getConnection')->willReturnCallback(static fn(?string $id): ?Connection => $id === 'bazarr' ? $bazarr : null);
         $setup = new class ($this) implements SubtitleManagerWebhookSetup {
             public function __construct(private readonly TriggerControllerTest $test) {}
@@ -154,7 +167,9 @@ final class TriggerControllerTest extends TestCase
 
             public function installed(Connection $connection): Result
             {
-                return Result::successWithNullableObject($this->test->bazarrWebhook(), SubtitleManagerWebhook::class, '', LogLevel::Debug);
+                return $this->test->bazarrAnswers()
+                    ? Result::successWithNullableObject($this->test->bazarrWebhook(), SubtitleManagerWebhook::class, '', LogLevel::Debug)
+                    : Result::dependencyFailure('Bazarr did not answer.', LogLevel::Notice);
             }
 
             public function install(Connection $connection, string $url, #[\SensitiveParameter] string $token): Result
@@ -165,15 +180,53 @@ final class TriggerControllerTest extends TestCase
             }
         };
 
+        // The address the wizard's URL starts with, which hands the check code to this test's hook
+        // when it leads here and answers 200 without it when it is a server that answers every request.
+        $address = new class ($this) extends HttpClient {
+            public function __construct(private readonly TriggerControllerTest $test)
+            {
+                // No parent constructor: nothing is sent.
+            }
+
+            public function request(string $method, string $url, #[\SensitiveParameter] array $headers = [], array|string|null $jsonBody = null, array $options = []): array
+            {
+                $this->test->checkArrived($headers);
+
+                return ['ok' => true, 'status' => 200, 'body' => '{}', 'error' => null, 'errno' => CURLE_OK, 'content_type' => 'application/json'];
+            }
+        };
+
         return new SubtitleManagerTriggerWebhook(
             $connections,
             new SubtitleManagerWebhookSetups(['bazarr' => $setup]),
             $this->triggers,
             $this->tokens,
+            new AppReachCheck($connections, new MediaManagerWebhookSetups([]), $this->checkCode, $address, $resultHandler, new RequestTimeLimit()),
+            new RequestTimeLimit(),
             self::createStub(EventRecorder::class),
             $resultHandler,
             $logger,
         );
+    }
+
+    /**
+     * Hands the check code Tabularr posted to this test's hook, as the hook does, when the address
+     * leads to this Tabularr.
+     *
+     * @param array<int, string> $headers
+     */
+    public function checkArrived(#[\SensitiveParameter] array $headers): void
+    {
+        foreach ($headers as $header) {
+            if ($this->addressLeadsHere && str_starts_with($header, 'Authorization: Bearer ')) {
+                $this->checkCode->accept(substr($header, strlen('Authorization: Bearer ')));
+            }
+        }
+    }
+
+    public function bazarrAnswers(): bool
+    {
+        return $this->bazarrAnswers;
     }
 
     public function bazarrWebhook(): ?SubtitleManagerWebhook
@@ -422,6 +475,58 @@ final class TriggerControllerTest extends TestCase
         // Bazarr now calls this trigger, so a second write asks nothing.
         $this->controller->writeSubtitleManagerWebhook($this->post('/ui/settings/triggers/' . $id . '/subtitle-manager-webhook', ['connection' => 'bazarr', 'url' => $url], $id));
         self::assertCount(2, $this->bazarrWrites);
+    }
+
+    /**
+     * Set in Bazarr writes the token only to an address that leads to this Tabularr, because Bazarr
+     * sends it at its next subtitle event, and a mistyped address where another server answers every
+     * request would receive it.
+     */
+    public function testSetInBazarrWritesNoTokenToAnAddressThatDoesNotLeadToThisTabularr(): void
+    {
+        $id = self::assertSucceeded($this->triggers->create('Bazarr subtitles', 'bazarr', TaskKeys::of(CleanSubtitleFiles::class), [], $this->token(), true));
+        $url = 'http://192.168.1.11:7676/hooks/triggers/' . self::assertSucceeded($this->triggers->getById($id))->uid . '/bazarr-subtitles';
+        $this->addressLeadsHere = false;
+
+        $refused = $this->controller->writeSubtitleManagerWebhook($this->post('/x', ['connection' => 'bazarr', 'url' => $url], $id));
+
+        self::assertSame(502, $refused->getStatusCode());
+        self::assertStringContainsString('Tabularr sent its own check message to http://192.168.1.11:7676 and reached a server that did not answer as Tabularr, so it did not set the webhook of Bazarr or send it the token.', $refused->getBody());
+        self::assertSame([], $this->bazarrWrites);
+
+        $this->addressLeadsHere = true;
+        $written = $this->controller->writeSubtitleManagerWebhook($this->post('/x', ['connection' => 'bazarr', 'url' => $url], $id));
+        self::assertTrue($this->payload($written)['written']);
+        self::assertCount(1, $this->bazarrWrites);
+    }
+
+    /**
+     * Deleting a Bazarr trigger leaves Bazarr's one webhook as it is, because a person may rely on
+     * it, so the delete's answer says that Bazarr still calls the deleted trigger and where to clear
+     * it, or that Tabularr could not ask, and says nothing of a webhook that calls anything else.
+     */
+    public function testDeletingABazarrTriggerSaysBazarrStillCallsIt(): void
+    {
+        $token = $this->token();
+        $id = self::assertSucceeded($this->triggers->create('Bazarr subtitles', 'bazarr', TaskKeys::of(CleanSubtitleFiles::class), [], $token, true));
+        $this->bazarrUrl = 'http://192.168.1.10:7676/hooks/triggers/' . self::assertSucceeded($this->triggers->getById($id))->uid . '/bazarr-subtitles';
+
+        $deleted = $this->payload($this->controller->delete($this->post('/x', [], $id)));
+
+        self::assertSame([[
+            'line'  => 'The webhook of Bazarr still calls the deleted trigger, because Bazarr keeps one webhook, which Tabularr leaves as it is. Clear it in Bazarr under ' . SettingsPath::of('Settings', 'Application', 'General', 'Incoming Webhooks') . ', or under ' . SettingsPath::of('Settings', 'General', 'External Integrations') . ' before Bazarr 1.6.1.',
+            'error' => true,
+        ]], $deleted['webhooks']);
+
+        $other = self::assertSucceeded($this->triggers->create('Other subtitles', 'bazarr', TaskKeys::of(CleanSubtitleFiles::class), [], $token, true));
+        self::assertSame([], $this->payload($this->controller->delete($this->post('/x', [], $other)))['webhooks'], 'a webhook that calls another trigger says nothing');
+
+        $unanswered = self::assertSucceeded($this->triggers->create('Unanswered subtitles', 'bazarr', TaskKeys::of(CleanSubtitleFiles::class), [], $token, true));
+        $this->bazarrAnswers = false;
+        self::assertSame([[
+            'line'  => 'Bazarr did not answer, so if its webhook calls this trigger, it still does. Clear it in Bazarr under ' . SettingsPath::of('Settings', 'Application', 'General', 'Incoming Webhooks') . ', or under ' . SettingsPath::of('Settings', 'General', 'External Integrations') . ' before Bazarr 1.6.1.',
+            'error' => true,
+        ]], $this->payload($this->controller->delete($this->post('/x', [], $unanswered)))['webhooks']);
     }
 
     /** Only the trigger's own URL, for a Bazarr trigger, is written. */

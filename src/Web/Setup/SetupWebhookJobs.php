@@ -23,10 +23,17 @@ use App\Core\Utils\Json;
 final readonly class SetupWebhookJobs
 {
     /**
-     * How long after its start a job that never ended reads as stopped: the longest one app's step
-     * can take, {@see SetupTriggers::APP_STEP_SECONDS}, with a minute for the job's own start.
+     * How long after the save or the click a job may start and still ask its app. A job that starts
+     * later ends without asking, see {@see startedTooLate()}.
      */
-    public const int STALE_SECONDS = SetupTriggers::APP_STEP_SECONDS + 60;
+    public const int START_SECONDS = 60;
+
+    /**
+     * How long after its start a job that never ended reads as stopped: the longest one app's step
+     * can take, {@see SetupTriggers::APP_STEP_SECONDS}, with {@see START_SECONDS} for the job's own
+     * start, so a job that started in time has ended before then.
+     */
+    public const int STALE_SECONDS = SetupTriggers::APP_STEP_SECONDS + self::START_SECONDS;
 
     /** How long after the last of its apps answered a run's results still show on the page. */
     public const int RESULT_SHOWN_SECONDS = 86400;
@@ -91,7 +98,11 @@ final readonly class SetupWebhookJobs
         return $changed->isFailure() ? $changed : Result::successWithNullableObject($after, SetupWebhookRun::class, 'Step recorded.', LogLevel::Debug);
     }
 
-    /** The last run of `$kind`, with each job that stopped without a word read as failed, or null. */
+    /**
+     * The last run of `$kind`, with each job that stopped without a word read as failed, or null.
+     * The record is read under a shared lock, because a job that writes it empties the file before
+     * it writes the run again, and a read between the two would find no run.
+     */
     public function last(SetupWebhookJobKind $kind, ?int $now = null): ?SetupWebhookRun
     {
         $path = $this->path($kind);
@@ -99,7 +110,17 @@ final readonly class SetupWebhookJobs
         if (!is_file($path)) {
             return null;
         }
-        $run = SetupWebhookRun::fromArray(Json::decodeObjectOrEmpty((string) @file_get_contents($path)));
+        $handle = @fopen($path, 'r');
+        if ($handle === false) {
+            return null;
+        }
+        try {
+            $text = flock($handle, LOCK_SH) ? (string) stream_get_contents($handle) : '';
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+        $run = SetupWebhookRun::fromArray(Json::decodeObjectOrEmpty($text));
 
         return $run === null ? null : self::settled($run, $now ?? time());
     }
@@ -120,6 +141,17 @@ final readonly class SetupWebhookJobs
     public function isRunning(SetupWebhookJobKind $kind, ?int $now = null): bool
     {
         return $this->last($kind, $now)?->isRunning() ?? false;
+    }
+
+    /**
+     * Whether a job that starts now started too late to ask its app. Its step can take
+     * {@see SetupTriggers::APP_STEP_SECONDS}, so a job that starts more than {@see START_SECONDS}
+     * late could still ask the app after the page read it as stopped and a new run asked the same
+     * app beside it.
+     */
+    public static function startedTooLate(SetupWebhookJob $job, int $now): bool
+    {
+        return $now - $job->startedAt > self::START_SECONDS;
     }
 
     /** The run with each job that started too long ago to still run read as failed. */

@@ -193,7 +193,6 @@ $untimed = static fn(string $value): bool => $value === SetupSchedules::OFF || (
         <?php if ($apps !== []): ?>
             <div class="setup-options">
                 <?php foreach ($apps as $index => $app): ?>
-                    <?php $base = $app['address'] !== '' ? $app['address'] : 'http://…'; ?>
                     <label class="choice-card choice-card--with-desc choice-card--roomy setup-option">
                         <input type="checkbox" name="trigger[]" value="<?= ViewEscape::escape($app['id']) ?>"<?= $app['checked'] ? ' checked' : '' ?><?= $addressBlank || $app['unread'] ? ' disabled' : '' ?><?= $app['unread'] ? '' : ' data-setup-trigger' ?><?= $app['checked'] && !$app['set'] ? ' data-setup-proposal' : '' ?><?= $app['elsewhere'] !== '' ? ' data-setup-replaces="' . ViewEscape::escape($app['elsewhere']) . '" data-setup-app-name="' . ViewEscape::escape($app['name']) . '"' : '' ?>>
                         <?php if ($app['elsewhere'] !== ''): ?>
@@ -220,31 +219,7 @@ $untimed = static fn(string $value): bool => $value === SetupSchedules::OFF || (
                     </label>
                     <details class="setup-adds"<?= $index === 0 ? ' open' : '' ?>>
                         <summary>What Setup Adds in <?= ViewEscape::escape($app['name']) ?></summary>
-                        <dl class="setup-adds__list">
-                            <?php if ($app['subtitles']): ?>
-                            <dt>Setting</dt>
-                            <dd>The webhook in the settings of <?= ViewEscape::escape($app['name']) ?>, turned on</dd>
-                            <?php else: ?>
-                            <dt>Connection</dt>
-                            <dd>Webhook, named <?= ViewEscape::escape(SetupTriggers::WEBHOOK_NAME) ?></dd>
-                            <?php endif; ?>
-                            <dt>URL</dt>
-                            <dd><code data-setup-url-base="<?= ViewEscape::escape($app['id']) ?>"><?= ViewEscape::escape($base) ?></code><code>/hooks/triggers/<?= $app['triggerUid'] !== '' ? ViewEscape::escape($app['triggerUid']) : '<var>ID</var>' ?>/<?= ViewEscape::escape(SetupTriggers::urlNameFor($app['triggerName'])) ?></code><?= $app['triggerUid'] !== '' ? '' : ', where ID is the new trigger\'s own ID' ?></dd>
-                            <dt>Token</dt>
-                            <?php if ($app['subtitles']): ?>
-                            <dd>A new API token as the password, with the username token, which <?= ViewEscape::escape($app['name']) ?> sends in the request's Authorization header, never in the URL</dd>
-                            <dt>Task</dt>
-                            <dd><?= OptionName::html($app['task']) ?> on each subtitle it downloads</dd>
-                            <?php else: ?>
-                            <dd>A new API token in the request's Authorization header, never in the URL</dd>
-                            <dt>Task</dt>
-                            <dd><?= OptionName::html($app['task']) ?> on each file it hands over</dd>
-                            <dt>Checked events</dt>
-                            <dd><?= ViewEscape::escape(implode(', ', $app['events'])) ?></dd>
-                            <dt>Left unchecked</dt>
-                            <dd><?= $app['uncheckedEvent'] !== '' ? ViewEscape::escape($app['uncheckedEvent']) . ', and every other event' : 'Every other event' ?></dd>
-                            <?php endif; ?>
-                        </dl>
+                        <?php include __DIR__ . '/automation-adds.php'; ?>
                     </details>
                 <?php endforeach; ?>
             </div>
