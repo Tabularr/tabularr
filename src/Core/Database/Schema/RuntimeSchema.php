@@ -511,6 +511,11 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
+        foreach (self::sharedTitleSetStatements() as $sql) {
+            /* sql-identifier: sharedTitleSetStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
         // After every table it watches, because a trigger needs its table. See R85TableChangeCounts
         // and R86OwedReadCountsWithoutOldPlexRequests.
         foreach (TableChangeCounts::statements(TableChangeCounts::RUNTIME, 'runtime') as $sql) {
@@ -1496,6 +1501,43 @@ final class RuntimeSchema
                 value_json   TEXT    NOT NULL,
                 watched_json TEXT    NOT NULL,
                 counted_at   INTEGER NOT NULL
+            ) WITHOUT ROWID',
+        ];
+    }
+
+    /**
+     * `runtime.cache_title_sets` and `runtime.cache_title_set_positions`, the sets of titles the
+     * Posters view lists, stored once for every web worker, see {@see \App\Web\Query\SharedTitleSets}.
+     * A row of the first is one view in one order, named by `set_key`, with the totals its footer
+     * shows, the stamp of its files and the change count of each table its build read, which say
+     * whether it still holds, and `filled_at`, the Unix time it was built. The second holds the
+     * view's titles in that order, one row for each position. A key can have two rows while a
+     * newer build replaces an older one, so a block that read the older row's id reads its titles
+     * to the end. Tabularr can lose every row, because the next page that misses one builds it.
+     *
+     * @return list<string>
+     */
+    public static function sharedTitleSetStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_title_sets" (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                set_key      TEXT    NOT NULL,
+                titles       INTEGER NOT NULL,
+                matches      INTEGER NOT NULL,
+                untitled     INTEGER NOT NULL,
+                albums_only  INTEGER NOT NULL,
+                stamp        INTEGER,
+                watched_json TEXT,
+                filled_at    INTEGER NOT NULL
+            )',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_title_sets_key" ON "cache_title_sets" (set_key, id)',
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_title_set_positions" (
+                set_id   INTEGER NOT NULL,
+                position INTEGER NOT NULL,
+                title_id INTEGER NOT NULL,
+                matches  INTEGER NOT NULL,
+                PRIMARY KEY (set_id, position)
             ) WITHOUT ROWID',
         ];
     }

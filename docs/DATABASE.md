@@ -239,6 +239,13 @@ views kept across a scan's writes, which CACHING.md "Kept Folder views" describe
 creates them, and R94 adds them to an existing `runtime.db`. They are safe to empty, because a view
 that is not kept is counted the usual way.
 
+`cache_title_sets` and `cache_title_set_positions` in `runtime.db` hold the titles of the Posters
+view, in their order, stored once for every process by `SharedTitleSets`, with the change counts and
+the stamp each set was built at. `RuntimeSchema` creates them, and R95 adds them to an existing
+`runtime.db`. A build stores a new set and drops the sets of its view older than the two newest,
+and every set past the newest sixteen, so the tables hold at most sixteen views' titles.
+VIRTUAL_SCROLL.md "Its blocks" says when a stored set is read.
+
 ### Change counts
 
 `Schema\TableChangeCounts` lists the tables whose changes a kept value can follow, in the main

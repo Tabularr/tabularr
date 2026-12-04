@@ -74,6 +74,7 @@ final class IdSequenceFloor
             'metadataprovider_owed_fetches'        => ['media_title_id'],
             'mediaserver_provider_requests'               => ['title_id'],
             'mediaserver_order_reads'                         => ['media_title_id'],
+            'cache_title_set_positions'                       => ['title_id'],
         ],
         'libraries' => [
             'cache_library_statistics'   => ['library_id'],
@@ -145,6 +146,7 @@ final class IdSequenceFloor
         'cache_folder_view_members.view_id'                => 'A row of runtime cache_folder_views.',
         'cache_folder_view_members.dir_id'                 => 'A row of runtime cache_folder_view_dirs.',
         'cache_folder_view_members.file_id'                => 'A file of the database a kept Folder view was built from, which a restore never reads, because the restored change journal has a new token and the view is built again.',
+        'cache_title_set_positions.set_id'               => 'A row of runtime cache_title_sets.',
     ];
 
     private function __construct() {}
