@@ -19,9 +19,10 @@ use App\Web\Http\Request;
  * asks for one of its own names or addresses and the port the app serves, while a relay's
  * visitor asks for the relay's name or port. A browser writes the port whenever it is not its
  * scheme's own, 80 or 443, so a Host with no port is this computer's only when the app serves
- * that port, or when it is a loopback name, which the install summary and the desktop shell's
- * health check write. This computer's host name with no port is what a proxy on port 80 of this
- * computer passes, so it counts as a relay. docs/SECURITY.md "Network access" holds the rule.
+ * that port, 80 or 443. Tabularr's own programs on this computer, the install summary and the
+ * desktop window, write the port as a browser does, so any name with no port counts as a relay
+ * on another port, because that is what a proxy on port 80 of this computer passes.
+ * docs/SECURITY.md "Network access" holds the rule.
  */
 final readonly class LoopbackRelay
 {
@@ -85,8 +86,7 @@ final readonly class LoopbackRelay
 
         [$host, $port] = self::split($hostHeader);
         $servedPort = ServedPort::of($this->config);
-        $isServedPort = $port === $servedPort
-            || ($port === null && (in_array($servedPort, [80, 443], true) || ThisMachineNames::isLoopbackName(ThisMachineNames::canonical($host))));
+        $isServedPort = $port === $servedPort || ($port === null && in_array($servedPort, [80, 443], true));
         if ($isServedPort && $this->isAskedForFromThisComputer($host)) {
             return null;
         }

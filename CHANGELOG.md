@@ -19,6 +19,18 @@ All notable changes to this project are documented here. The format follows
   filter that matches most of a library, such as Series, opens more than twice as fast the first
   time. The two pages a view opens with are often asked for at the same moment, and one of them now
   waits up to 5 seconds for the other's count rather than counting the same files again.
+- **Desktop — Opening the Mac app again brings its window to the front instead of starting a second
+  copy.** A second launch handed nothing to the running app when another account on the Mac had
+  used Tabularr, so it opened a second window and a second menu bar icon. The Mac app now keeps its
+  lock in the account's own temporary folder, and the running app comes to the front.
+- **Desktop — The Mac app opened from its disk image says at once to move it to the Applications
+  folder.** It showed its moving logo for a minute and a half before it said so, and it now says
+  in its first seconds to quit Tabularr, drag it into the Applications folder, and open it from
+  there.
+- **Security — A visit from this computer that names no port counts as this computer only on port
+  80 or 443.** The desktop window and the install summary now write their port, as a browser does,
+  so on any other port a Host of `localhost` with no port is a relay's mark, which is what a proxy
+  on this computer that passes no X-Forwarded-For sends.
 - **Deploy — The check of the Mac runtime refuses an extension nobody asked for again.**
   `deploy/macos/check-runtime.php` looked for extensions only among the symbols the program
   exports, which in the PHP 8.6 runtime held one extension of thirty, so a build that carried an

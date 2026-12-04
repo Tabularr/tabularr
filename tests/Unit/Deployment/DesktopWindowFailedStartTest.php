@@ -45,8 +45,14 @@ final class DesktopWindowFailedStartTest extends TestCase
             '"shell://failed", &self.reason);' . "\n" . '        let _ = window.emit_to(window.label(), CAN_START_EVENT, self.startable);',
             $this->source(),
         );
-        self::assertSame(6, substr_count($start, 'return fail('));
+        self::assertSame(7, substr_count($start, 'return fail('));
         self::assertStringContainsString('return fail(complaint.unwrap_or_default(), false);', $start, 'Nothing registered is nothing to start.');
+        self::assertStringContainsString(
+            "if complaint.as_deref().is_some_and(launch_agent::is_final) {
+        return fail(complaint.unwrap_or_default(), false);",
+            $start,
+            'A Mac app that must be moved first says so at once, with no Start Server.',
+        );
 
         $source = $this->source();
         $event = (int) strpos($source, 'const CAN_START_EVENT: &str = "shell://can-start";');

@@ -570,9 +570,9 @@ computer. A browser on this computer asks for one of its own names or a loopback
 the port the running server serves, which `ServedPort` reads from the rendered Caddyfile, while a
 relay's visitor asks for the relay's name or port. A browser writes the port
 whenever it is not its scheme's own, 80 or 443, so a Host with no port counts as this computer only
-when the app serves that port, or when it is a loopback name, which the install summary and the
-desktop shell's health check write. This computer's host name with no port is what a proxy on port
-80 of this computer passes, so it is a relay's mark. A proxy on this computer that passes Host
+when the app serves port 80 or 443. The install summary and the desktop window write their port as a
+browser does. Any name with no port, `localhost` and this computer's host name included, is what a
+proxy on port 80 of this computer passes, so on any other port it is a relay's mark. A proxy on this computer that passes Host
 `127.0.0.1:<port>` and no forwarded header, as nginx does without its `proxy_set_header` lines,
 cannot be told from a browser on this computer, which is why the reverse proxy guide says that such
 a proxy must send `X-Forwarded-For`. This computer's own

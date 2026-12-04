@@ -289,7 +289,8 @@ final class ProcessUtilsTest extends TestCase
     {
         $command = ProcessUtils::detachedShellCommand('/usr/bin/frankenphp php-cli run.php', '/tmp/x.log');
 
-        $closeAt = strpos($command, '/proc/self/fd/');
+        // A Mac lists the descriptors under /dev/fd, which has no /proc.
+        $closeAt = strpos($command, HostPlatform::current() === HostPlatform::MacOs ? '/dev/fd/' : '/proc/self/fd/');
         $execAt = strpos($command, 'exec /usr/bin/frankenphp php-cli run.php');
         self::assertIsInt($closeAt, 'The descriptor-closing loop is gone.');
         self::assertIsInt($execAt, 'The command is no longer exec-ed.');

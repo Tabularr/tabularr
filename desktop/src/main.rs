@@ -66,6 +66,8 @@ mod service;
 mod session_end;
 mod settings;
 mod shape;
+#[cfg(target_os = "macos")]
+mod single_instance;
 mod text;
 mod timeline;
 mod title_bar;
@@ -350,91 +352,34 @@ fn main() {
         }
     }
 
-    tauri::Builder::default()
-        // A second launch opens a second window, the way it does in Explorer.
-        //
-        // Bringing the first one forward reads a second launch as a request to show the app.
-        // That is right for a taskbar click and wrong for a deliberate second launch, and it
-        // leaves the app unable to have two folders open side by side and drag between them.
-        //
-        // It is still one process, as DESKTOP.md "Windows" requires. Every window is a client of
-        // the same server, like two browser tabs. The process owns the close contract, and two of
-        // them would each believe they were the last window.
-        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            // Showing the app and opening another window are different requests, and only
-            // the caller knows which it is making. A second launch from the Start menu or the
-            // desktop icon means another window, which is Explorer's behavior. The tray's Open
-            // means showing the app, and closing the window to the tray is the default, so
-            // Open is the ordinary way back into an app that is already running. Answering it
-            // with a new window every time stacks them up.
-            //
-            // It goes through the parser main() uses rather than a hand-rolled scan of argv.
-            // There is one authority on what this command line means, and a second reading of
-            // it is how the two drift. argv[0] is this exe's own path, as it is for any
-            // process, so it is skipped, or a shell installed under a directory called
-            // "--focus" would answer for the user.
-            //
-            // A parse failure cannot reach here, because the second process parses its own
-            // command line in main() and refuses before Tauri is initialized, so this callback
-            // sees only argv that already passed. `false` is the safe reading either way,
-            // because it opens a window, which is what a launch asked for.
-            //
-            // `--server-stopped` and `--server-restarting` are the tray's Stop Server and
-            // Restart Server. Each tells every window, which covers its page with the overlay
-            // that says so, rather than opening or showing one.
-            let launch = args::parse(argv.iter().skip(1).cloned()).unwrap_or_default();
-            let asked_to_focus = launch.focus;
+    // On macOS the plugin's socket sits in `/tmp`, which every account shares, so this module
+    // takes its place there. See single_instance.rs.
+    #[cfg(target_os = "macos")]
+    let instance = match single_instance::claim() {
+        single_instance::Claim::First(instance) => Some(instance),
+        single_instance::Claim::HandedOn => return,
+        single_instance::Claim::Unchecked(reason) => {
+            eprintln!("[shell] {reason}, so this launch runs on its own");
+            None
+        }
+    };
 
-            // Sign-in's autostart reached a process that is already running, which already
-            // has its tray icon.
-            if launch.tray {
-                return;
-            }
+    let builder = tauri::Builder::default();
+    // A second launch opens a second window, the way it does in Explorer.
+    //
+    // Bringing the first one forward reads a second launch as a request to show the app.
+    // That is right for a taskbar click and wrong for a deliberate second launch, and it
+    // leaves the app unable to have two folders open side by side and drag between them.
+    //
+    // It is still one process, as DESKTOP.md "Windows" requires. Every window is a client of
+    // the same server, like two browser tabs. The process owns the close contract, and two of
+    // them would each believe they were the last window.
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+        answer_another_launch(app, &argv);
+    }));
 
-            let told = if launch.server_stopped {
-                Some(SERVER_STOPPED_EVENT)
-            } else if launch.server_restarting {
-                Some(SERVER_RESTARTING_EVENT)
-            } else {
-                None
-            };
-            if let Some(event) = told {
-                if event == SERVER_RESTARTING_EVENT {
-                    if let Some(shell) = app.try_state::<Arc<Shell>>() {
-                        shell.ask_restart(String::new());
-                    }
-                }
-                let handle = app.clone();
-                std::thread::spawn(move || tell_every_window(&handle, event));
-
-                return;
-            }
-
-            // The notification's button already wrote the key in its own process. The open
-            // windows are told, so a settings page on screen does not save the old value back.
-            if launch.silence_notice || launch.start_at_sign_in.is_some() {
-                let handle = app.clone();
-                std::thread::spawn(move || tell_every_window_the_settings(&handle));
-
-                return;
-            }
-
-            // The answer runs on a later turn of the event loop, never in this callback.
-            //
-            // This runs inside the single-instance plugin's own window procedure, where tao
-            // does not buffer nested window messages. Building a window here runs
-            // tauri-plugin-window-state's restore while Tauri holds its plugin-store lock, and
-            // a restored position sends WM_MOVE straight back into the event handler, which
-            // takes the same lock. A std Mutex is not reentrant, so the main thread waits on
-            // itself and every window stops responding. A thread that asks the event loop for
-            // a turn is how `new_window` and `on_new_window` open theirs.
-            let handle = app.clone();
-            std::thread::spawn(move || {
-                let _ = handle.clone().run_on_main_thread(move || {
-                    answer_a_second_launch(&handle, asked_to_focus);
-                });
-            });
-        }))
+    builder
         .plugin(tauri_plugin_dialog::init())
         // Where the window was last time: position, size, maximized state.
         //
@@ -497,6 +442,13 @@ fn main() {
             notify_task,
         ])
         .setup(move |app| {
+            // The account's later launches reach this process from here on.
+            #[cfg(target_os = "macos")]
+            if let Some(instance) = instance {
+                let handle = app.handle().clone();
+                instance.serve(move |argv| answer_another_launch(&handle, &argv));
+            }
+
             // The tray's Stop Server or Restart Server reached a process with no window open.
             // There is no window to tell, and opening one over a Server that is going away is
             // the opposite of what was asked.
@@ -921,6 +873,93 @@ fn can_start_the_service() -> bool {
     {
         false
     }
+}
+
+/// Answer a later launch of the app, which handed its arguments to this process.
+///
+/// The single-instance plugin calls it on Windows and Linux, and single_instance.rs on macOS.
+/// `argv` is the later launch's whole argument list, its own path first.
+fn answer_another_launch(app: &tauri::AppHandle, argv: &[String]) {
+    // Showing the app and opening another window are different requests, and only
+    // the caller knows which it is making. A second launch from the Start menu or the
+    // desktop icon means another window, which is Explorer's behavior. The tray's Open
+    // means showing the app, and closing the window to the tray is the default, so
+    // Open is the ordinary way back into an app that is already running. Answering it
+    // with a new window every time stacks them up.
+    //
+    // It goes through the parser main() uses rather than a hand-rolled scan of argv.
+    // There is one authority on what this command line means, and a second reading of
+    // it is how the two drift. argv[0] is this exe's own path, as it is for any
+    // process, so it is skipped, or a shell installed under a directory called
+    // "--focus" would answer for the user.
+    //
+    // A parse failure cannot reach here, because the second process parses its own
+    // command line in main() and refuses before Tauri is initialized, so this callback
+    // sees only argv that already passed. `false` is the safe reading either way,
+    // because it opens a window, which is what a launch asked for.
+    //
+    // `--server-stopped` and `--server-restarting` are the tray's Stop Server and
+    // Restart Server. Each tells every window, which covers its page with the overlay
+    // that says so, rather than opening or showing one.
+    let launch = args::parse(argv.iter().skip(1).cloned()).unwrap_or_default();
+    // A Mac app that is opened again comes to the front, as Finder does it, and opens a
+    // window only when none is open, so a second launch there never stacks up windows.
+    let asked_to_focus = launch.focus || cfg!(target_os = "macos");
+
+    // Sign-in's autostart reached a process that is already running, which already
+    // has its tray icon.
+    if launch.tray {
+        return;
+    }
+
+    let told = if launch.server_stopped {
+        Some(SERVER_STOPPED_EVENT)
+    } else if launch.server_restarting {
+        Some(SERVER_RESTARTING_EVENT)
+    } else {
+        None
+    };
+    if let Some(event) = told {
+        if event == SERVER_RESTARTING_EVENT {
+            if let Some(shell) = app.try_state::<Arc<Shell>>() {
+                shell.ask_restart(String::new());
+            }
+        }
+        let handle = app.clone();
+        std::thread::spawn(move || tell_every_window(&handle, event));
+
+        return;
+    }
+
+    // The notification's button already wrote the key in its own process. The open
+    // windows are told, so a settings page on screen does not save the old value back.
+    if launch.silence_notice || launch.start_at_sign_in.is_some() {
+        let handle = app.clone();
+        std::thread::spawn(move || tell_every_window_the_settings(&handle));
+
+        return;
+    }
+
+    // The answer runs on a later turn of the event loop, never in this callback.
+    //
+    // This runs inside the single-instance plugin's own window procedure, where tao
+    // does not buffer nested window messages. Building a window here runs
+    // tauri-plugin-window-state's restore while Tauri holds its plugin-store lock, and
+    // a restored position sends WM_MOVE straight back into the event handler, which
+    // takes the same lock. A std Mutex is not reentrant, so the main thread waits on
+    // itself and every window stops responding. A thread that asks the event loop for
+    // a turn is how `new_window` and `on_new_window` open theirs.
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let _ = handle.clone().run_on_main_thread(move || {
+            answer_a_second_launch(&handle, asked_to_focus);
+        });
+    });
+
+    // A window brought forward inside a Mac app that is not in front stays behind the app in
+    // front, so the app as a whole comes forward too.
+    #[cfg(target_os = "macos")]
+    appkit::bring_to_front();
 }
 
 /// Front a window or open another, for a launch while this process is running.
@@ -2196,6 +2235,14 @@ fn start_the_server(window: &WebviewWindow, endpoint: &Endpoint) -> Result<Insta
     // The complaint already says why and what to do, and saying it now beats saying it
     // after the full countdown.
     if shape == InstallShape::None {
+        return fail(complaint.unwrap_or_default(), false);
+    }
+
+    // A Mac app opened from its disk image, or from the copy macOS runs a downloaded app from,
+    // copies no Server, so it is the same: the splash says at once to move the app, where it
+    // used to show the moving logo for the whole countdown. Start Server would only ask again.
+    #[cfg(target_os = "macos")]
+    if complaint.as_deref().is_some_and(launch_agent::is_final) {
         return fail(complaint.unwrap_or_default(), false);
     }
 
