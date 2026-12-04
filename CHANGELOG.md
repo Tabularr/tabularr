@@ -45,7 +45,7 @@ All notable changes to this project are documented here. The format follows
   on a large library, and a page whose Matches list then refreshed in another worker took about 5
   seconds in all. The counts are now stored once for every worker and counted again by the task
   that changed what they count as it ends, or by your own decision as you make it. While a scan
-  runs, the pages show the counts from before it until it ends. The counts also read three new
+  runs, the pages show the counts from before it until it ends. The counts also read two new
   indexes, so the episodes each media server shows add up in a few milliseconds instead of more
   than a second.
 - **Library — A movie collection's folder split into a title per film no longer gives every film

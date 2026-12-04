@@ -13,16 +13,18 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v289 to v290: three indexes that the counts of Metadata Matches read, so the counts take a
+ * v289 to v290: two indexes that the counts of Metadata Matches read, so the counts take a
  * fraction of the time when the database is not in memory.
  *
  * The episodes each media server shows add up `leaf_count` over the series rows of
  * `mediaserver_titles`, and without an index that holds the library type and the count, the sum
  * reads every title row of each server, about 50,000 a server on a large library, which took 1.4
- * seconds on the live server. The counts of Title Matching and Compare Providers read every movie
- * and series by its kind, and without an index on `kind` they read every title. Different Seasons
- * reads each season's episode count, which the unique index of `metadataprovider_volumes` lacks,
- * so it read a row of the table for each season.
+ * seconds on the live server. Different Seasons reads each season's episode count, which the
+ * unique index of `metadataprovider_volumes` lacks, so it read a row of the table for each season.
+ *
+ * It makes no index on `media_titles.kind`. Without statistics, SQLite would take such an index
+ * over a far more selective condition, such as a list of title ids, and read every movie and
+ * series where it reads a few rows by their key.
  *
  * The step changes no row. One transaction covers it, so a failure changes nothing, and a second
  * run finds every index and makes none of them again.
@@ -37,7 +39,6 @@ final class V290MatchesCountIndexes implements MigrationStep
      * @var array<string, string>
      */
     private const array INDEXES = [
-        'idx_media_titles_kind' => 'CREATE INDEX IF NOT EXISTS idx_media_titles_kind ON media_titles(kind)',
         'idx_mediaserver_titles_series_leaves' => 'CREATE INDEX IF NOT EXISTS idx_mediaserver_titles_series_leaves
         ON mediaserver_titles(connection_id, library_type, leaf_count)',
         'idx_metadataprovider_volumes_seasons' => 'CREATE INDEX IF NOT EXISTS idx_metadataprovider_volumes_seasons

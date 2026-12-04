@@ -19,7 +19,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 /**
  * Mirrors: src/Core/Database/Migration/Steps/V290MatchesCountIndexes.php
  *
- * V290 gives a database of V289 the three indexes the counts of Metadata Matches read, as a fresh
+ * V290 gives a database of V289 the two indexes the counts of Metadata Matches read, as a fresh
  * database has them, and keeps every row. The episodes each media server shows read the index on
  * `mediaserver_titles` alone, and a second run makes none of the indexes again.
  */
@@ -27,7 +27,7 @@ final class V290MatchesCountIndexesTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
-    private const array INDEXES = ['idx_media_titles_kind', 'idx_mediaserver_titles_series_leaves', 'idx_metadataprovider_volumes_seasons'];
+    private const array INDEXES = ['idx_mediaserver_titles_series_leaves', 'idx_metadataprovider_volumes_seasons'];
 
     private MainDatabase $main;
 
@@ -63,7 +63,7 @@ final class V290MatchesCountIndexesTest extends TestCase
     public function testTheStepGivesADatabaseOfV289TheIndexesAFreshOneHasAndKeepsEveryRow(): void
     {
         $fresh = $this->indexes();
-        self::assertSame(self::INDEXES, array_keys($fresh), 'A fresh database has the three indexes.');
+        self::assertSame(self::INDEXES, array_keys($fresh), 'A fresh database has the two indexes.');
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'plex', 'Plex', 'plex')");
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'Some Show', '/tv/Some Show', 'series', 'now', 'now')");
         $this->exec("INSERT INTO mediaserver_titles (connection_id, service, remote_id, media_title_id, library_type, leaf_count, created_at, updated_at)
@@ -103,7 +103,7 @@ final class V290MatchesCountIndexesTest extends TestCase
 ", $details));
     }
 
-    /** @return array<string, string> Each of the three indexes that exists, by name, with its DDL. */
+    /** @return array<string, string> Each of the two indexes that exists, by name, with its DDL. */
     private function indexes(): array
     {
         $found = $this->db->query("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND name IN ('" . implode("', '", self::INDEXES) . "') ORDER BY name");

@@ -3430,14 +3430,12 @@ END',
 
     /**
      * The indexes the counts of Metadata Matches read, so each count reads an index rather than
-     * every row of its table: the movies and series by their kind, the episodes each media server
-     * shows of its series from the index alone, and the episode count of each season for Different
-     * Seasons. See V290MatchesCountIndexes.
+     * every row of its table: the episodes each media server shows of its series from the index
+     * alone, and the episode count of each season for Different Seasons. See V290MatchesCountIndexes.
      *
      * @var list<string>
      */
     public const array MATCHES_COUNT_INDEXES = [
-        'CREATE INDEX IF NOT EXISTS idx_media_titles_kind ON media_titles(kind)',
         'CREATE INDEX IF NOT EXISTS idx_mediaserver_titles_series_leaves
         ON mediaserver_titles(connection_id, library_type, leaf_count)',
         'CREATE INDEX IF NOT EXISTS idx_metadataprovider_volumes_seasons
