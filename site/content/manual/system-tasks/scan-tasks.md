@@ -107,7 +107,10 @@ then searches by name for the titles no source named, which waits for every sour
 few minutes at the end. While a step runs, the bar counts the time the
 step has taken plus what its estimate says is left. A step slower than its estimate slows the
 bar rather than stopping it, and the bar never moves backward. A step that finishes early
-while media info is still reading moves the bar no further than media info does.
+while media info is still reading moves the bar no further than media info does. Once media info
+has read for a little while, files that read slower than estimated, as they do from a slow
+network share, set how long the rest takes, whether media info runs alone or beside the
+connections.
 
 *Scan & Update* and *Deep Scan & Update* follow time the same way. Their media managers and media
 servers read every title and file in the folders, not only the new ones, so the scan first
