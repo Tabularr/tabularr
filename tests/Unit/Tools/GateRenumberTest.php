@@ -117,6 +117,39 @@ final class GateRenumberTest extends TestCase
         self::assertStringContainsString('nothing to renumber', $again['out']);
     }
 
+    public function testAnotherConflictRejectsTheLandingAndRenumberLeavesOnlyThatOneToSettle(): void
+    {
+        $this->baseOfMain();
+        $this->branch('mine', [
+            self::MAIN => self::migrator(292, 'V290Old', 'V291Prior', 'V292Mine'),
+            self::STEPS . 'V292Mine.php' => self::step('V292Mine', 292),
+            'docs/DATABASE.md' => "# Database\n\nV291 adds the prior table.\n\nV292 adds the mine table.\n",
+        ]);
+        $this->tookAhead();
+        $this->commit(['docs/DATABASE.md' => "# Database\n\nV291 adds the prior table.\n\nV292 adds the ahead table.\n"], 'ahead too');
+        $before = $this->head();
+
+        $landing = $this->land('mine', '--no-verify');
+
+        self::assertSame(1, $landing['exit'], $landing['out']);
+        self::assertStringContainsString("in\n  docs/DATABASE.md\nwhich renumbering its steps does not settle. `php tools/gate.php renumber` in the branch's worktree", $landing['out']);
+        self::assertSame($before, $this->head());
+
+        $result = $this->gateIn('mine', 'renumber');
+
+        self::assertSame(1, $result['exit'], $result['out']);
+        self::assertStringContainsString("These files conflict for you to settle:\n  docs/DATABASE.md\n", $result['out']);
+        $worktree = $this->root . '/mine';
+        self::assertSame("UU docs/DATABASE.md\nM  " . self::MAIN, implode("\n", array_values(array_filter(
+            explode("\n", $this->gitIn($worktree, 'status', '--porcelain')),
+            static fn(string $line): bool => str_contains($line, 'SchemaMigrator') || str_contains($line, 'DATABASE'),
+        ))), 'The migrator is settled and staged, and only the other file waits.');
+        self::assertSame(self::migrator(293, 'V290Old', 'V291Prior', 'V292Ahead', 'V293Mine'), (string) file_get_contents($worktree . '/' . self::MAIN));
+        self::assertFileExists($worktree . '/' . self::STEPS . 'V293Mine.php');
+        self::assertSame($this->head(), trim($this->gitIn($worktree, 'rev-parse', 'MERGE_HEAD')));
+        self::assertStringContainsString('Renumbered: V292Mine to V293Mine', (string) file_get_contents(trim($this->gitIn($worktree, 'rev-parse', '--git-path', 'MERGE_MSG'))));
+    }
+
     public function testACheckNamesTheRenumberCommandWhenTheTrunkHoldsTheBranchsNumber(): void
     {
         $this->baseOfMain();
