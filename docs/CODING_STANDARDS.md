@@ -68,7 +68,9 @@ These rules hold for every change.
 
 ## Contents
 
-- [No backward-compatibility code](#no-backward-compatibility-code)
+- [Backward compatibility](#backward-compatibility)
+  - [No backward-compatibility code inside Tabularr](#no-backward-compatibility-code-inside-tabularr)
+  - [Public contracts and their deprecation period](#public-contracts-and-their-deprecation-period)
 - [Schema changes](#schema-changes)
 - [Follow the Happy Path](#follow-the-happy-path)
 - [Result Class (No Exceptions)](#result-class-no-exceptions)
@@ -130,7 +132,15 @@ These rules hold for every change.
 - [Versioning](#versioning)
 - [Custom PHPStan rules index](#custom-phpstan-rules-index)
 
-## No backward-compatibility code
+## Backward compatibility
+
+Tabularr's own code carries one way to do each thing, but what other people build on changes only
+after a deprecation period. That covers the released database schemas, the `#[ScriptTaskApi]` set,
+and every promise of VERSIONING.md, and the two parts below keep the code and the contracts apart,
+so a shim inside the code is never defended as a contract and a contract is never broken as a
+cleanup.
+
+### No backward-compatibility code inside Tabularr
 
 Code carries one way to do a thing: no legacy shim, no deprecated alias, no dual-format reader. A
 `@deprecated` alias, a `LEGACY_*` constant, or a kept-in-case branch is the same debt under another
@@ -142,21 +152,23 @@ drains never sees it drain, because the branch teaches the old spelling and noth
 writer producing it. Convert the rows in a `MigrationStep` and narrow every reader to one value in
 the same change.
 
-From the first public release, people update from an earlier version, and these hold as well:
+### Public contracts and their deprecation period
 
-- A step that shipped in a release is a promise. It is never edited, and a mistake in one is repaired
-  by a new step.
-- No step that a public version needs is deleted, so `MIN_SUPPORTED_VERSION` never rises above the
-  first public release's schema.
-- What other people write against keeps the promises of VERSIONING.md
-  [What a user is promised](VERSIONING.md#what-a-user-is-promised): `/api/v1`, `/hooks/`,
-  `/api/health`, the script tasks' public set, backups, and settings files. A break of one, or of a
-  name the command line takes for a task, is the maintainer's decision and is named under Before You
-  Update.
-- A second version of such a contract, such as `/api/v2` beside `/api/v1`, is the one case where two
-  ways of doing a thing stand together.
+A public contract is what a user's install, script, or program relies on across an update, and from
+the first public release it changes only as the table below says. Each row names how long the old
+form keeps working, and every change to a contract is named under Before You Update in the release
+that makes it.
 
-Enforced: `ReleasedSchemasTest`, which reads `tools/released-schemas.json`.
+| Contract | Deprecation period | Held by |
+|---|---|---|
+| Released database schemas | A migration step that shipped in a release is never edited, so a mistake in one is repaired by a new step. No step that a public version needs is deleted, so `MIN_SUPPORTED_VERSION` never rises above the first public release's schema, and every public version updates directly to any later one until 2.0. | `ReleasedSchemasTest`, which reads `tools/released-schemas.json` |
+| The `#[ScriptTaskApi]` set | Until 1.0, a class leaves the set, or a public method of it changes its signature, only in a MINOR release. From 1.0 on that happens only in a MAJOR release, announced at least one MINOR release before. | `ScriptTaskApiInventoryTest`, by the rules of SCRIPT_TASKS.md [The public set](SCRIPT_TASKS.md#the-public-set) |
+| VERSIONING.md [What a user is promised](VERSIONING.md#what-a-user-is-promised) | `/api/v1`, `/hooks/`, `/api/health`, backups, settings files, and settings keep the promise of their row there. From 1.0 a breaking change to `/api/v1` becomes `/api/v2`, served beside v1 while the `Deprecation` and `Sunset` headers announce v1's end. | The tests each row of that table names |
+
+A break outside these rules, or of a name the command line takes for a task, is the maintainer's
+decision, and it is named under Before You Update too. A second version of a contract, such as
+`/api/v2` beside `/api/v1`, is the one case where two ways of doing a thing stand together in the
+code, and the old one is deleted when its deprecation period ends.
 
 ## Schema changes
 
