@@ -29,6 +29,13 @@ All notable changes to this project are documented here. The format follows
   series' name, the note on what happens when the task runs stands at the top of the dialog, the
   progress keeps to the toolbar's line, and an opened series stands inset under its row.
 
+- **UI — Four long tooltips say what the control does, and a help popover beside it gives the
+  reason.** The sort buttons in the Column Preset Builder, the *Kept* badge on the Backups page of
+  Settings, and *Keep Held Libraries* and *Remove Held Libraries* on the Status page of Settings
+  now say in one short sentence what they do. The help icon over the sort buttons says how a sort
+  works in Folder View, the one beside *Kept* says why that backup stays, and the one beside the two
+  held-library buttons says which to press when.
+
 - **UI — Help on buttons, badges, and headers shows in Tabularr's own tooltip.** About 440 hints
   that the browser showed late, in its own font, on one long line, such as the Column Builder's
   sort button, now open in Tabularr's tooltip after a short pause, at once on a keyboard focus,

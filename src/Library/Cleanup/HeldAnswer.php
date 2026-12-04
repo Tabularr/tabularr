@@ -39,7 +39,19 @@ enum HeldAnswer: string
         };
     }
 
-    /** The button's name and the case it is for, as plain words for a tooltip or a health message. */
+    /**
+     * What the button does, as the words of its tooltip, short enough for a hover. The case each
+     * button is for stands in the help beside the two, from {@see when()}.
+     */
+    public function does(): string
+    {
+        return match ($this) {
+            self::Remove => 'Removes the held libraries from Tabularr, because config.json no longer names them.',
+            self::Keep   => "Keeps the held libraries, and config.json takes Tabularr's libraries in place of its own.",
+        };
+    }
+
+    /** The button's name and the case it is for, as plain words for the help beside the buttons or a health message. */
     public function when(): string
     {
         return $this->label() . ' ' . $this->condition();
