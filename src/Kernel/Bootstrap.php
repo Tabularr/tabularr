@@ -30,6 +30,7 @@ use App\Config\Model\MountMap;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Database\DatabaseDamageMarker;
 use App\Core\Database\DatabaseDamageWatch;
+use App\Core\Database\DatabaseEpoch;
 use App\Core\Database\DatabaseFileInspection;
 use App\Core\Database\DatabaseFileInspector;
 use App\Core\Database\DatabaseFileState;
@@ -44,6 +45,7 @@ use App\Core\Database\Migration\MigrationState;
 use App\Core\Database\Migration\MigrationStatus;
 use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\NewDatabaseConsent;
+use App\Core\Database\ReplaceableDatabase;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\SqliteFileSwap;
 use App\Core\DevDatabaseOverride;
@@ -143,7 +145,7 @@ class Bootstrap
      */
     public function initialize(array $customConfig = [], ?string $configJsonPath = null): Config
     {
-        if ($this->isInitialized) {
+        if ($this->isInitialized && !$this->clearedWrongTooNewState()) {
             return $this->config ?? throw new \LogicException('Config not available after initialization.');
         }
 
@@ -851,20 +853,74 @@ class Bootstrap
     }
 
     /**
+     * Clears a `too_new` migration state that the database on disk contradicts, and says whether
+     * this process's start must run again.
+     *
+     * The gate holds every request while the state file says `too_new`, and a started worker
+     * never runs the migrator again, which is what clears a stale state at a start. So a state
+     * written wrongly, as a worker once wrote it after a restore through a connection to the file
+     * the restore had replaced, held the app at 503 until someone deleted the file. The header
+     * read here is the one {@see refuseNewerDatabase()} makes, read-only and leaving no trace, and
+     * it runs only while the state says `too_new`, so a healthy request pays one `is_file()`.
+     *
+     * The start runs again when it was the one that stopped at the newer schema, because it then
+     * ended before the settings hydrator, and when the schema is older than this version's,
+     * because the database then needs its update. Every connection reopens first, so the start
+     * reads the file that is on disk now and not one it held before.
+     */
+    private function clearedWrongTooNewState(): bool
+    {
+        if ($this->container === null || $this->config === null) {
+            return false;
+        }
+        $state = $this->resolve($this->container, MigrationState::class);
+        if ($state->read()->status !== MigrationStatus::TooNew) {
+            return false;
+        }
+        $mainPath = self::databasePaths($this->config)[0];
+        $schema = $this->resolve($this->container, DatabaseFileInspector::class)->inspectWithoutTrace($mainPath)->schemaVersion;
+        if ($schema === null || $schema > SchemaMigrator::SCHEMA_VERSION || $schema < SchemaMigrator::MIN_SUPPORTED_VERSION) {
+            return false;
+        }
+
+        $state->clear();
+        $this->resolve($this->container, LoggerInterface::class)->warning(sprintf(
+            'The migration state said a newer version of Tabularr wrote the database, but this version reads it at schema v%d, so the state was cleared and Tabularr serves it: %s',
+            $schema,
+            $mainPath,
+        ), LogCategory::forClass(self::class));
+        if (!$this->databaseRefused && $schema === SchemaMigrator::SCHEMA_VERSION) {
+            return false;
+        }
+
+        $this->isInitialized = false;
+        $this->databaseRefused = false;
+        $this->resolve($this->container, DatabaseEpoch::class)->bump()
+            ->log($this->resolve($this->container, ResultHandler::class), __METHOD__);
+        $this->resolve($this->container, ReplaceableDatabase::class)->reopenIfReplaced();
+
+        return true;
+    }
+
+    /**
      * A container for the restore offer while config.json comes from a newer version.
      *
      * It is kept apart from this process's own, because the next start builds that one from the
      * settings file the offer puts back. Its Config reads the newer document only for the folders
-     * it names, and nothing in it opens a database until a person confirms the restore.
+     * it names, and nothing in it opens a database until a person confirms the restore. It takes
+     * the options the caller gives {@see initialize()}, so a web request's restore logs to the
+     * log file and prints nothing, because what a request prints is sent ahead of its answer.
+     *
+     * @param array<string, mixed> $customConfig
      */
-    public function restoreOfferContainer(): Container
+    public function restoreOfferContainer(array $customConfig): Container
     {
         ConnectionTypes::install(ConnectionsDefinitions::MODULES);
         $this->applyLocalTimezone();
         $builder = new ContainerBuilder();
         $builder->addDefinitions($this->getDefinitions());
         $container = $builder->build();
-        $container->set(Config::class, static fn(): Config => new Config([], null, readsNewerSchema: true));
+        $container->set(Config::class, static fn(): Config => new Config($customConfig, null, readsNewerSchema: true));
 
         return $container;
     }

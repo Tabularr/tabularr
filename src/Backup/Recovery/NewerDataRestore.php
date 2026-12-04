@@ -246,23 +246,27 @@ final readonly class NewerDataRestore
     }
 
     /**
-     * Moves the newer `tabularr.db` and `runtime.db` aside, or neither.
+     * Moves the newer `runtime.db` and `tabularr.db` aside, or neither.
+     *
+     * `runtime.db` goes first, so a restore stopped between the two, by a power cut or a killed
+     * process, leaves the newer `tabularr.db` in its place, and the next start shows the offer
+     * again rather than a database that is missing. The next start makes a new `runtime.db`.
      *
      * @return Result<array{0: string, 1: string}> Where each went, '' for a file that was not there.
      */
     private function moveDatabasesAside(string $dbPath, string $runtimePath): Result
     {
-        $database = SqliteFileSwap::setAside($dbPath)->log($this->resultHandler, __METHOD__);
-        if ($database->isFailure()) {
-            return Result::fileSystemFailure('The newer database could not be moved aside, so nothing was changed. ' . ReaderMessage::of($database))
-                ->withCause($database)->withCategory(LogCategory::forClass(self::class));
-        }
         $runtime = SqliteFileSwap::setAside($runtimePath)->log($this->resultHandler, __METHOD__);
         if ($runtime->isFailure()) {
-            SqliteFileSwap::putBack($database->getValue(), $dbPath)->log($this->resultHandler, __METHOD__);
-
             return Result::fileSystemFailure('The newer runtime database could not be moved aside, so nothing was changed. ' . ReaderMessage::of($runtime))
                 ->withCause($runtime)->withCategory(LogCategory::forClass(self::class));
+        }
+        $database = SqliteFileSwap::setAside($dbPath)->log($this->resultHandler, __METHOD__);
+        if ($database->isFailure()) {
+            SqliteFileSwap::putBack($runtime->getValue(), $runtimePath)->log($this->resultHandler, __METHOD__);
+
+            return Result::fileSystemFailure('The newer database could not be moved aside, so nothing was changed. ' . ReaderMessage::of($database))
+                ->withCause($database)->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithArray([$database->getValue(), $runtime->getValue()], 'Moved the newer databases aside.', LogLevel::Debug);

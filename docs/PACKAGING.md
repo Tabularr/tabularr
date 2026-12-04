@@ -1702,8 +1702,9 @@ NETWORK_STORAGE.md "The account a new service runs as" covers what the account r
 
 A downgrade first runs `bin/check-downgrade.php` against the data root. It compares the
 database and config schema versions on disk with the target build's. On newer data its report
-names the backup the older build will offer to restore, or says there is none, and what is lost,
-and the wizard asks whether to install anyway, with No as the default. A check that cannot finish
+names the backup the older build will offer to restore by when it was made, by which update, and
+by its folder, and leaves its file name to the offer page, or says there is none, and what is lost, and the
+wizard shows the report's lines as lines and asks whether to install anyway, with No as the default. A check that cannot finish
 asks too. A silent install stops in both cases unless `/FORCEDOWNGRADE` is present.
 DATABASE_RESTORE.md "Going back to an older version" has what the older build then does.
 
