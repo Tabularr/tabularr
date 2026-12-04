@@ -32,7 +32,7 @@ final class StateDotTest extends TestCase
     public function testADotWithALabelIsAnImageThatNamesItsState(): void
     {
         self::assertSame(
-            '<span class="state-dot state-dot--warning" role="img" title="Last &quot;sync&quot; failed" aria-label="Last &quot;sync&quot; failed"></span>',
+            '<span class="state-dot state-dot--warning" role="img" data-tooltip="Last &quot;sync&quot; failed" aria-label="Last &quot;sync&quot; failed"></span>',
             StateDot::html(StateDotTone::Warning, 'Last "sync" failed'),
         );
     }
@@ -40,7 +40,7 @@ final class StateDotTest extends TestCase
     public function testAHookAndAttributesFollowTheLabel(): void
     {
         self::assertSame(
-            '<span class="state-dot state-dot--warning hook" role="img" title="Unreachable" aria-label="Unreachable" hidden data-x="a&amp;b"></span>',
+            '<span class="state-dot state-dot--warning hook" role="img" data-tooltip="Unreachable" aria-label="Unreachable" hidden data-x="a&amp;b"></span>',
             StateDot::html(StateDotTone::Warning, 'Unreachable', ['hidden' => true, 'data-x' => 'a&b'], 'hook'),
         );
     }

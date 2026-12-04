@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 final class LayoutTopSearchTest extends TestCase
 {
@@ -112,7 +112,7 @@ final class LayoutTopSearchTest extends TestCase
         $_SERVER['DOCUMENT_ROOT'] = $projectRoot . '/web';
 
         try {
-            return (new ViewRenderer($projectRoot . '/src/Web/Views'))->render('layout.php', [
+            return (new CheckedViewRenderer($projectRoot . '/src/Web/Views'))->render('layout.php', [
                 'activeNav' => 'none',
                 'contentHtml' => '',
                 'csrfToken' => 'test-token',

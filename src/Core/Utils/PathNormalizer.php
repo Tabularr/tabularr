@@ -148,6 +148,16 @@ final class PathNormalizer
     }
 
     /**
+     * A path as a caller, a schedule, or a launch gave it, and '' for a blank one. A file or folder
+     * name may end in a space, so only the space before the path and the line breaks a script
+     * leaves after it are dropped, and a space at the end of the last name stays.
+     */
+    public static function asGiven(string $path): string
+    {
+        return self::isBlank($path) ? '' : rtrim(ltrim($path), "\r\n");
+    }
+
+    /**
      * Whether a path holds a NUL byte, which no filesystem allows in a name, so the path names
      * no file anywhere.
      *

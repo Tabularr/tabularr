@@ -141,7 +141,7 @@ final class ServarrCoverClientTest extends TestCase
         $client = $this->recordingClient(['status' => 404]);
         $sut = new ServarrCoverClient($client);
 
-        $sut->fetchCover('http://host:8686', 'lidarr', '636', 'poster.jpg', '', [], ServarrCoverScope::Artist);
+        $sut->fetchCover('http://host:8686', 'lidarr', '636', 'poster.jpg', '', ServarrCoverScope::Artist);
 
         // Lidarr's wire API is v1. /api/v3 on it is a guaranteed 404.
         self::assertSame([
@@ -187,7 +187,7 @@ final class ServarrCoverClientTest extends TestCase
         $client = $this->recordingClient(['status' => 404]);
         $sut = new ServarrCoverClient($client);
 
-        $sut->fetchCover('http://host:8686', 'lidarr', '636', 'fanart.jpg', '', [], ServarrCoverScope::Artist);
+        $sut->fetchCover('http://host:8686', 'lidarr', '636', 'fanart.jpg', '', ServarrCoverScope::Artist);
 
         self::assertSame(['http://host:8686/api/v1/MediaCover/Artist/636/fanart.jpg'], $this->requestedUrls);
     }
@@ -202,8 +202,8 @@ final class ServarrCoverClientTest extends TestCase
         $client = $this->recordingClient(['status' => 0]);
         $sut = new ServarrCoverClient($client);
 
-        $sut->fetchCover('http://host:8686', 'lidarr', '4703', 'cover.jpg', '', [], ServarrCoverScope::Title, true);
-        $sut->fetchCover('http://host:8686', 'lidarr', '636', 'fanart.jpg', '', [], ServarrCoverScope::Artist);
+        $sut->fetchCover('http://host:8686', 'lidarr', '4703', 'cover.jpg', '', ServarrCoverScope::Title, true);
+        $sut->fetchCover('http://host:8686', 'lidarr', '636', 'fanart.jpg', '', ServarrCoverScope::Artist);
 
         self::assertSame([
             'http://host:8686/api/v1/MediaCover/Album/4703/cover.jpg',
@@ -278,7 +278,7 @@ final class ServarrCoverClientTest extends TestCase
         $client = $this->recordingClient(['status' => 404]);
         $sut = new ServarrCoverClient($client);
 
-        $cover = $sut->fetchCover('http://host/lidarr', 'lidarr', '9', 'cover.jpg', '', [], ServarrCoverScope::Title);
+        $cover = $sut->fetchCover('http://host/lidarr', 'lidarr', '9', 'cover.jpg', '', ServarrCoverScope::Title);
 
         self::assertNull($cover);
         self::assertSame([
@@ -299,7 +299,7 @@ final class ServarrCoverClientTest extends TestCase
         $client = $this->recordingClient(['status' => 404]);
         $sut = new ServarrCoverClient($client);
 
-        $cover = $sut->fetchCover('http://host/lidarr', 'Lidarr', '9', 'poster.jpg', '', [], ServarrCoverScope::Title);
+        $cover = $sut->fetchCover('http://host/lidarr', 'Lidarr', '9', 'poster.jpg', '', ServarrCoverScope::Title);
 
         self::assertNull($cover);
         self::assertSame([
@@ -378,16 +378,6 @@ final class ServarrCoverClientTest extends TestCase
         self::assertSame(TinyImages::jpeg(), $cover->body);
         self::assertSame('image/jpeg', $cover->contentType);
         self::assertSame(['http://host/radarr/api/v3/MediaCover/42/poster-500.jpg'], $this->requestedUrls);
-    }
-
-    public function testFetchCoverForwardsQueryParamsUpstream(): void
-    {
-        $client = $this->recordingClient(['status' => 404]);
-        $sut = new ServarrCoverClient($client);
-
-        $sut->fetchCover('http://host/radarr', 'radarr', '42', 'landscape.jpg', '', ['lastWrite' => '123']);
-
-        self::assertSame(['http://host/radarr/api/v3/MediaCover/42/landscape.jpg?lastWrite=123'], $this->requestedUrls);
     }
 
     // coverExists() → buildUpstreamPaths

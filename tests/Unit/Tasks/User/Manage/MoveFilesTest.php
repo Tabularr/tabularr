@@ -979,6 +979,46 @@ final class MoveFilesTest extends TestCase
         self::assertSame(PathNormalizer::normalize($this->tmp . '/src/Movie (2020).en.srt'), PathNormalizer::normalize((string) $outcome->outputs[2]->fromPath));
     }
 
+    /**
+     * The video's `.trickplay` folder and its folder in `Subs` go with it to a folder on the same
+     * drive, as Rename to Episode Order takes them along. Before, they stayed in the folder the
+     * video left.
+     */
+    public function testAVideosOwnFoldersMoveWithIt(): void
+    {
+        $src = $this->makeFile('src/Movie (2020).mkv');
+        $this->makeFile('src/Movie (2020).trickplay/320 - 10x10/0.jpg');
+        $this->makeFile('src/Subs/Movie (2020)/2_English.srt');
+        $dest = $this->tmp . '/dest';
+        $this->seed($dest, $src);
+
+        $this->runTask($src);
+
+        self::assertFileExists($dest . '/Movie (2020).trickplay/320 - 10x10/0.jpg');
+        self::assertFileExists($dest . '/Subs/Movie (2020)/2_English.srt');
+        self::assertDirectoryDoesNotExist($this->tmp . '/src/Movie (2020).trickplay');
+        self::assertDirectoryDoesNotExist($this->tmp . '/src/Subs/Movie (2020)');
+    }
+
+    /** A folder is only ever renamed, so on a move to another drive the folders stay and the video and its files go. */
+    public function testAVideosOwnFoldersStayOnAMoveToAnotherDrive(): void
+    {
+        $src = $this->makeFile('src/Movie (2020).mkv');
+        $this->makeFile('src/Movie (2020).en.srt');
+        $this->makeFile('src/Movie (2020).trickplay/320 - 10x10/0.jpg');
+        $dest = $this->tmp . '/dest';
+        $this->seed($dest, $src);
+
+        $result = $this->task(transfer: FileTransferFactory::crossDevice())->processItem($this->taskRunFile($src));
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+
+        self::assertFileExists($dest . '/Movie (2020).en.srt');
+        self::assertFileExists($this->tmp . '/src/Movie (2020).trickplay/320 - 10x10/0.jpg');
+        self::assertSame([OutputKind::Move, OutputKind::MoveAuxiliary], array_column($outcome->outputs, 'kind'));
+    }
+
     /** The claim holds every sidecar the move takes, so no other run changes one while it moves, and lets them all go after. */
     public function testTheClaimHoldsEverySidecarTheMoveTakes(): void
     {

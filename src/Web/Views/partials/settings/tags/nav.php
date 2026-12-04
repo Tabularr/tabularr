@@ -49,7 +49,7 @@ if ($summary->connections !== []) {
     }
     usort($apps, static fn(array $a, array $b): int => strnatcasecmp($a[2], $b[2]));
     $apps[] = ['review', $icon('fa-solid fa-inbox'), 'To review', $reviewCount > 0
-        ? Badge::html(CountFormatter::format($reviewCount), BadgeTone::Info, small: true, attributes: ['title' => CountFormatter::format($reviewCount) . ' app tags wait for review'])
+        ? Badge::html(CountFormatter::format($reviewCount), BadgeTone::Info, small: true, attributes: ['data-tooltip' => CountFormatter::format($reviewCount) . ' app tags wait for review'])
         : $count(0), ''];
     $apps[] = ['unlinked', $icon(Icon::UnlinkAppTag->classes()), 'Unlinked', $count($summary->unlinkedCount), ''];
 }
@@ -90,7 +90,7 @@ $sections = array_filter($sections, static fn(array $items): bool => $items !== 
     <?php foreach ($sections as $heading => $items): ?>
         <?php if ($heading === 'Groups'): ?>
             <div class="ttag-nav-heading ttag-nav-heading--action"><?= ViewEscape::escape($heading) ?>
-                <button type="button" class="btn btn--icon btn--xs btn--quiet ttag-nav-add" title="New Group" aria-label="New Group"
+                <button type="button" class="btn btn--icon btn--xs btn--quiet ttag-nav-add" data-tooltip="New Group" aria-label="New Group"
                         hx-get="/partials/tags/group-editor" hx-target="#ctx-dialog-anchor" hx-swap="innerHTML"><?= Icon::AddItem->html() ?></button>
             </div>
         <?php elseif ($heading !== ''): ?>

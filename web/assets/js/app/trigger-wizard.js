@@ -359,7 +359,7 @@ function setCredentialCopyDisabled(disabled) {
             return;
         }
         btn.disabled = disabled;
-        btn.title = disabled ? "The token could not be read" : "Copy to clipboard";
+        btn.dataset.tooltip = disabled ? "The token could not be read" : "Copy to clipboard";
     });
 }
 

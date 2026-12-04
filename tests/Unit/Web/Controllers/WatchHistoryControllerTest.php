@@ -23,10 +23,10 @@ use App\Tasks\System\WatchHistoryRestoreSystemTask;
 use App\Tasks\System\WatchHistorySaveSystemTask;
 use App\Web\Controllers\WatchHistoryController;
 use App\Web\Http\Request;
-use App\Web\Templating\ViewRenderer;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\WatchHistoryDatabaseTest;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The Watch History section: its table, its dialogs, and the runs they start. */
 final class WatchHistoryControllerTest extends WatchHistoryDatabaseTest
@@ -46,7 +46,7 @@ final class WatchHistoryControllerTest extends WatchHistoryDatabaseTest
 
         self::assertStringContainsString('Plex, everything', $html);
         self::assertStringContainsString('2 accounts', $html);
-        self::assertStringContainsString('title="Alex: Friends outside the Plex Home are left alone."', $html);
+        self::assertStringContainsString('data-tooltip="Alex: Friends outside the Plex Home are left alone."', $html);
         self::assertStringContainsString('data-watch-save="' . $save->name . '"', $html);
         self::assertStringNotContainsString('Robin', $html, 'The table says nothing of who watched.');
     }
@@ -268,7 +268,7 @@ final class WatchHistoryControllerTest extends WatchHistoryDatabaseTest
         });
 
         return new WatchHistoryController(
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             new WatchHistoryStore($this->logger),
             $this->servers(),
             $this->histories(),

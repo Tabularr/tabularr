@@ -309,6 +309,9 @@ and the segment title with mkvmerge before the edit, and `TrackPropertyRecorder`
 after it. The difference, with the file's size and modification time, goes in
 `task_track_reverts` in the main database, keyed by the old version's `media_file_id`, with the
 edit's version in `output_media_file_id`. A newer edit of the same version replaces the record.
+The record names a track by its UID, or by its position, as `#N`, when it had no UID before the
+edit. mkvpropedit gives such a track a UID when it edits the file, so the read after the edit and
+both reads of the write back key a track by its position wherever the record does.
 
 `TrackPropertyReverter::check()` answers whether that record can be written back. It refuses
 when the edit's version is no longer live, when library access refuses a write, when a safety
@@ -369,7 +372,7 @@ states its rules.
 A version with no trash entry and no stored track edit never had a copy, so it shows no control
 and reads "No copy was kept", and so does a task monitor row in that state. A version that kept
 a copy which is gone, or one library access refuses, still shows the control, inert, with the
-reason as its `title`. It uses `aria-disabled` rather than
+reason as its tooltip. It uses `aria-disabled` rather than
 `disabled`, because Chrome suppresses pointer events on a disabled control and with them the
 tooltip that carries the reason. A moved or renamed version shows no control, because its
 successor holds the same bytes.

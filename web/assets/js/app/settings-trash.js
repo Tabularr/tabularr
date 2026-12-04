@@ -394,14 +394,14 @@ export function initTrashPage() {
         emptyButton.textContent = label;
         emptyButton.disabled = state === "removed" || count === 0 || deleting;
         if (countLoading && state !== "removed") {
-            emptyButton.title = "Counting matching files";
+            emptyButton.dataset.tooltip = "Counting matching files";
         } else {
-            emptyButton.title = state === "removed" || count === 0 ? "No matching files remain in the trash" : "";
+            emptyButton.dataset.tooltip = state === "removed" || count === 0 ? "No matching files remain in the trash" : "";
         }
         if (emptyTotal) {
             emptyTotal.hidden = state === "removed";
             emptyTotal.textContent = countLoading ? "Counting…" : `${countText(count, "file", "files")} · ${formatBytes(bytes)}`;
-            emptyTotal.title = countLoading || count === 0 ? ""
+            emptyTotal.dataset.tooltip = countLoading || count === 0 ? ""
                 : "The count includes copies that may be skipped. Size excludes backups without recorded sizes.";
         }
     }

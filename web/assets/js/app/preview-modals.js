@@ -882,7 +882,7 @@ function openCliViewerModal(mediaFileId, tool, filename) {
                     <label class="cli-viewer-pretty-label" id="cli-viewer-pretty-wrap" style="${savedFormat === "json" ? "" : "display:none"}">
                         <input type="checkbox" id="cli-viewer-pretty"${jsonPrettyChecked}> Pretty
                     </label>
-                    <button class="cli-viewer-copy-btn btn" type="button" title="Copy to clipboard" aria-label="Copy output to clipboard">
+                    <button class="cli-viewer-copy-btn btn" type="button" data-tooltip="Copy to clipboard" aria-label="Copy output to clipboard">
                         <i class="${iconClasses("copy-action")}" aria-hidden="true"></i>
                     </button>
                     ${modalHelpHtml("tool-output")}

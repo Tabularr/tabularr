@@ -40,6 +40,7 @@ import {hasOpenSurface, topSurfaceElement} from "app/escape-layers";
 import {iconClasses} from "app/icons";
 import {registerShortcut} from "app/shortcuts";
 import {toast} from "app/toast";
+import {valueTitleHtml} from "app/value-title";
 
 /**
  * @typedef {object} RowMenuItem
@@ -284,7 +285,7 @@ function itemHtml(action, icon, label, state = {}) {
     const off = state.refusal !== null && state.refusal !== undefined;
     const tone = {danger: " menu-item--danger", warning: " menu-item--warning"}[state.tone || ""] || "";
     const classes = tone + (off ? " is-disabled" : "");
-    const title = off && state.refusal !== "" ? ` title="${escapeHtml(String(state.refusal))}"` : "";
+    const title = off && state.refusal !== "" ? ` data-tooltip="${escapeHtml(String(state.refusal))}"` : "";
     const glyph = icon !== "" ? `<i class="${escapeHtml(icon)}" aria-hidden="true"></i> ` : "";
     return ctxItem(action, `${glyph}${escapeHtml(label)}`, classes, title);
 }
@@ -422,7 +423,7 @@ export function buildRowMenu(row, declaration) {
                 });
             }).join(""));
     const body = groups.filter((group) => group !== "").join('<div class="menu-sep"></div>');
-    const head = heading === "" ? "" : `<div class="menu-heading" title="${escapeHtml(heading)}">${escapeHtml(heading)}</div><div class="menu-sep"></div>`;
+    const head = heading === "" ? "" : `<div class="menu-heading"${valueTitleHtml(heading)}>${escapeHtml(heading)}</div><div class="menu-sep"></div>`;
     return {html: body === "" ? "" : head + body, runs};
 }
 

@@ -242,7 +242,7 @@ never hold half.
 |---|---|
 | [Move Files](../site/content/manual/manage-tasks/move-files.md) | The video's sidecars, every file of a sidecar folder, and every file below a folder link it renames |
 | [Rename Files](../site/content/manual/manage-tasks/rename-files.md), [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md), and [Rename to Episode Order](../site/content/manual/rename-tasks/rename-to-episode-order.md) | The video's sidecars and every file of a sidecar folder |
-| [Shorten Long Filenames](../site/content/manual/rename-tasks/shorten-long-filenames.md) | The video's sidecars, and each sidecar the run lists claims itself again when its own item reports the rename, which `relocatedSource()` finds at its new path |
+| [Shorten Long Filenames](../site/content/manual/rename-tasks/shorten-long-filenames.md) | The video's sidecars and every file of a sidecar folder, and each sidecar the run lists claims itself again when its own item reports the rename, which `relocatedSource()` finds at its new path |
 | [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) | The later parts and every part's subtitles, which go to the trash |
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | The archived files of a join, which leave with the original |
 
@@ -257,6 +257,13 @@ ended or the computer stopped, and the sidecars then keep the video's old name, 
 has any more, so no later run would find them. Every task that moves a video with its sidecars
 writes the sidecar moves down in `runtime.media_file_owed_sidecar_moves` before the video moves,
 through `SidecarFiles::writeDown()` or `writeDownMoves()`, and deletes the row once they followed.
+The moves name the video's `.trickplay` folder and its folder in `Subs` too, which
+`SidecarFiles::folderMoves()` finds for every task that renames or moves a video, so a folder named
+after the video never keeps the old name. Move Files takes a folder only to a folder on the same
+device, which `FileTransfer::mayRenameFolderInto()` answers, because a folder is only ever renamed.
+Each place that writes the moves down calls `SidecarFiles::release()` in a `finally`, so a task
+that throws in between settles the row when the video never moved and hands it to the next run
+when it did, and the row never waits under a worker that goes on to other jobs.
 At the start of the next run of a task that writes files, and before that run finds its files,
 `StoppedSidecarMoves` makes the moves of every row whose process is gone. A sidecar moves only
 when its video is at the new name and no video has the old name again, and one whose new name
@@ -265,9 +272,20 @@ sidecar moves are added to that run's list, so Undo brings them back with the vi
 of an Undo reads that list again for each video, because its own recovery can add to it after
 Undo was launched. `StoppedMoveLibraryRows` then has the library row of the video and of each
 sidecar follow its file, keeping the item and the MediaInfo as a rename the scan finds keeps
-them, so the next library scan counts nothing as missing. It leaves a file whose size or time
-changed to that scan, because a new version a task installed under a new name needs its
-MediaInfo read again.
+them, so the next library scan counts nothing as missing, and the files of a sidecar folder
+follow as the sidecars do. It leaves a file whose size or time changed to that scan, because a new
+version a task installed under a new name needs its MediaInfo read again. `StoppedMoveUpdates`
+then sends what a finished rename sends: the media servers are asked to read the folders of the
+video and its sidecars when the run asks connections to rescan, and an open Media Table replaces
+the row of each file whose library row followed.
+
+A run leaves out of its own files, through `StoppedSidecarMoves::leftOut()` and
+`BatchFileDiscoverer::discover()`, every file that a row another live run holds names, and each
+sidecar a row still owes a move, when the task carries sidecars. Of two runs that start at once
+after a stop, the one that does not take the row never takes those sidecars as files of its own
+under the old name of their video, and its log says that another run moves them. A dry run moves nothing and changes no row, and
+`StoppedSidecarMoves::wouldFinish()` names in its log each move the real run would make first,
+and leaves those sidecars out of the dry run's files too.
 
 A row stays for a later run when it cannot be finished now: a folder cannot be listed, as on a
 share that is away, a sidecar could not be moved, as a file another program holds open on Windows
@@ -742,6 +760,14 @@ with `requiresPlan` cannot launch without one and never appears in the Run Task 
 Subtitles, and [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) require a plan. [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) and the other subtitle tasks
 accept one, which Edit Subtitles authors. A planner that has no confident plan
 for a file skips it with a reason rather than guessing.
+
+A delayed launch of Edit Tracks with presets, such as a Bazarr trigger's, plans its files when
+the run starts rather than at the call, so a video that lands in a named folder during the wait
+is planned and a file that changes during it is planned from its tracks then. The launch runs the
+checks that need no plan and keeps the presets, the IDs of the files it named, and whether it walks
+its folders on the job under `TrackEditPlanAtStart::OPTION`. `BatchTaskAdapter` asks a processor
+that implements `PlansAtRunStartInterface` for the plan when the job carries none, and a refusal
+only the plan finds fails the run with its reason, which the task log and the Tasks page show.
 
 ### A task over a share that does not answer
 

@@ -23,6 +23,7 @@ use App\Web\Confirm\ScannedData;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\HeldLibrariesLink;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 $workFolders = is_array($work_folders ?? null) ? $work_folders : [];
@@ -78,7 +79,7 @@ require __DIR__ . '/../_shell.php';
                     ?>
                     <tr data-work-folder-key="<?= ViewEscape::escape($workFolder->configKey) ?>">
                         <td><?= ViewEscape::escape($workFolder->name) ?></td>
-                        <td class="data-table__fill data-table__mono" title="<?= ViewEscape::escape($showPath($workFolder->path)) ?>"><?= ViewEscape::escape($showPath($workFolder->path)) ?></td>
+                        <td class="data-table__fill data-table__mono"<?= ValueTitle::attribute($showPath($workFolder->path)) ?>><?= ViewEscape::escape($showPath($workFolder->path)) ?></td>
                         <td class="data-table__num"><?= ViewEscape::escape(CountFormatter::format($workFolder->fileCount)) ?></td>
                         <td class="data-table__num data-table__muted settings-col-wide"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($workFolder->lastUsedAt, 'Never') : ViewEscape::escape($workFolder->lastUsedAt ?? 'Never') ?></td>
                         <td class="data-table__actions">

@@ -68,7 +68,7 @@
         "automatic": true,
         "tooltip": "Rule: Anime titles"
       },
-      "expected": "<a class=\"title-tag-chip is-automatic\" href=\"/media\" data-temp-filter title=\"Rule: Anime titles\" style=\"--title-tag-color:var(--style-red);--title-tag-fill:var(--style-red-fill)\"><i class=\"fa-solid fa-tag\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\">Anime</span><i class=\"fa-solid fa-wand-magic-sparkles title-tag-chip-auto\" aria-hidden=\"true\"></i></a>"
+      "expected": "<a class=\"title-tag-chip is-automatic\" href=\"/media\" data-temp-filter data-tooltip=\"Rule: Anime titles\" style=\"--title-tag-color:var(--style-red);--title-tag-fill:var(--style-red-fill)\"><i class=\"fa-solid fa-tag\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\">Anime</span><i class=\"fa-solid fa-wand-magic-sparkles title-tag-chip-auto\" aria-hidden=\"true\"></i></a>"
     },
     {
       "name": "an extra class follows the automatic marker class",
@@ -86,7 +86,7 @@
         "tooltip": "Rule: Tom & Jerry's <\"best\">",
         "href": "/media?q=a&b=1"
       },
-      "expected": "<a class=\"title-tag-chip\" href=\"/media?q=a&amp;b=1\" data-temp-filter title=\"Rule: Tom &amp; Jerry&#039;s &lt;&quot;best&quot;&gt;\"><span class=\"title-tag-chip-label\">Tom &amp; Jerry&#039;s &lt;&quot;best&quot;&gt;</span></a>"
+      "expected": "<a class=\"title-tag-chip\" href=\"/media?q=a&amp;b=1\" data-temp-filter data-tooltip=\"Rule: Tom &amp; Jerry&#039;s &lt;&quot;best&quot;&gt;\"><span class=\"title-tag-chip-label\">Tom &amp; Jerry&#039;s &lt;&quot;best&quot;&gt;</span></a>"
     },
     {
       "name": "an icon is escaped too, so a stored glyph cannot open an attribute",

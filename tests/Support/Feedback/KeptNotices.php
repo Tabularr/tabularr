@@ -7,7 +7,7 @@ namespace Tests\Support\Feedback;
 use FeedbackSite\Mail\Mail;
 use FeedbackSite\Mail\MailSender;
 
-/** Keeps each notice in place of the host's mail program, and refuses while told to. */
+/** Keeps each notice in place of the mail server, and refuses while told to. */
 final class KeptNotices implements MailSender
 {
     /** @var list<array{subject: string, text: string}> */
@@ -15,13 +15,13 @@ final class KeptNotices implements MailSender
 
     public bool $refuse = false;
 
-    public function send(Mail $mail): bool
+    public function send(Mail $mail): ?string
     {
         if ($this->refuse) {
-            return false;
+            return 'The test refuses the notice.';
         }
         $this->sent[] = ['subject' => $mail->subject, 'text' => str_replace("\r\n", "\n", (string) base64_decode($mail->body(), true))];
 
-        return true;
+        return null;
     }
 }

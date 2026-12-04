@@ -6,10 +6,10 @@ namespace Tests\Unit\Web\Views;
 
 use App\Core\AppVersion;
 use App\Core\Utils\SettingsPath;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Guards the Status page's read-only presentation on the settings shell: a wide page with
@@ -241,7 +241,7 @@ final class SettingsStatusViewTest extends TestCase
         preg_match_all('/\.(status-[a-z0-9-]+)/', $css, $cssMatches);
         $defined = array_unique($cssMatches[1]);
 
-        $health = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/status/health.php', [
+        $health = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/status/health.php', [
             'healthIssues'  => [
                 new \App\Core\Health\HealthIssue('a', \App\Core\Health\HealthSeverity::Warning, 'A', 'a.', '/x', 'Open', true, '1'),
                 new \App\Core\Health\HealthIssue('b', \App\Core\Health\HealthSeverity::Error, 'B', 'b.'),
@@ -301,7 +301,7 @@ final class SettingsStatusViewTest extends TestCase
         string $dbSizeLabel = '1.2 GB',
         array $extra = [],
     ): string {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         return $renderer->render('pages/settings/status.php', $extra + [
             'appVersion'          => 'v1.2.3',

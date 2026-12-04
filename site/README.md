@@ -67,7 +67,7 @@ the app's button texts and menu labels, which `Site\Content\UiControls` reads fr
 and scripts: a `button`, a link, or a `summary` with the `btn` class and a confirm's OK label
 are buttons, and a `ctxItem` label, an icon entry of an action menu or of a row's menu, a submenu
 and a combobox footer label are menu items. A text the app shows both ways counts as a button. A `btn` that
-shows an icon alone is a button named by its `aria-label` or `title`, and `button_icons` keeps
+shows an icon alone is a button named by its `aria-label`, `title`, or `data-tooltip`, and `button_icons` keeps
 its glyph, unless the app also writes the name as text or draws it with two icons. A setting's
 label, a task option's label, a page's name, a heading and a tab are never a button or a menu item, and nor
 is a single word the app also shows as a field label, a column, a select's option or a

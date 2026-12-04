@@ -6,6 +6,7 @@ use App\Web\Config\Icon;
 use App\Web\Help\HelpDialog;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\ModalChrome;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -30,7 +31,7 @@ $writtenOn = $written['writtenAt'];
                 <?= ModalChrome::titleIcon(Icon::WrittenFile) ?>
                 <?= ModalChrome::title('Written File', id: 'written-file-modal-title') ?>
                 <?php if ($written['name'] !== ''): ?>
-                    <p class="modal-header__subtitle" title="<?= ViewEscape::path($written['name']) ?>"><?= ViewEscape::path($written['name']) ?></p>
+                    <p class="modal-header__subtitle"<?= ValueTitle::attribute($written['name']) ?>><?= ViewEscape::path($written['name']) ?></p>
                 <?php endif; ?>
             </div>
             <div class="modal-header__actions">
@@ -45,7 +46,7 @@ $writtenOn = $written['writtenAt'];
         <?php else: ?>
             <div class="compare-files">
                 <span class="compare-files__side">Now</span>
-                <span class="compare-files__name" title="<?= ViewEscape::path($written['name']) ?>"><?= ViewEscape::path($written['name']) ?></span>
+                <span class="compare-files__name"<?= ValueTitle::attribute($written['name']) ?>><?= ViewEscape::path($written['name']) ?></span>
                 <span class="compare-files__meta"><?php if ($written['writtenAt'] !== ''): ?><span>Written by this run on <?= ViewEscape::escape($writtenOn) ?></span><?php endif; ?></span>
             </div>
             <div class="compare-scroll">

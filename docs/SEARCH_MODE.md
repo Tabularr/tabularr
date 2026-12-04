@@ -101,8 +101,9 @@ the library is read.
   it gives itself at their turn, with no row made for them.
 - A task implementing `CarriesSidecarsInterface` renames or moves each video with its sidecars,
   such as its subtitles, its `.nfo`, and its pictures, so the files that were found lose every
-  sidecar of a video in their folder, by `SidecarFiles::withoutSidecars()`, and the run counts
-  the rest. The video counts whether or not the run holds it, because a run that left the video
+  sidecar of a video in their folder, by `SidecarFiles::withoutSidecars()`, and every file in a
+  video's `.trickplay` folder or its folder in `Subs`, which follow the video whole, and the run
+  counts the rest. The video counts whether or not the run holds it, because a run that left the video
   out must not rename the sidecar away from it either, and a folder that cannot be listed keeps
   its files. `SidecarCarryingTaskInventoryTest` holds every task that takes sidecars along to the
   interface, except [Shorten Long Filenames](../site/content/manual/rename-tasks/shorten-long-filenames.md),

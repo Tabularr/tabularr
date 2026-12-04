@@ -7,6 +7,7 @@ use App\Web\Help\HelpDialog;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\NfoCompare\NfoCompareDiff;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -27,7 +28,7 @@ $nfoKey = $compare['key'];
                 <?= ModalChrome::titleIcon(Icon::CompareVersions) ?>
                 <?= ModalChrome::title('Compare NFO File', id: 'nfo-compare-modal-title') ?>
                 <?php if ($compare['name'] !== ''): ?>
-                    <p class="modal-header__subtitle" title="<?= ViewEscape::path($compare['name']) ?>"><?= ViewEscape::path($compare['name']) ?></p>
+                    <p class="modal-header__subtitle"<?= ValueTitle::attribute($compare['name']) ?>><?= ViewEscape::path($compare['name']) ?></p>
                 <?php endif; ?>
             </div>
             <div class="modal-header__actions">
@@ -42,7 +43,7 @@ $nfoKey = $compare['key'];
         <?php else: ?>
             <div class="compare-files">
                 <span class="compare-files__side">Now</span>
-                <span class="compare-files__name" title="<?= ViewEscape::path($compare['name']) ?>"><?= $compare['found'] ? ViewEscape::path($compare['name']) : 'No file yet' ?></span>
+                <span class="compare-files__name"<?= ValueTitle::attribute($compare['name']) ?>><?= $compare['found'] ? ViewEscape::path($compare['name']) : 'No file yet' ?></span>
                 <span class="compare-files__meta"><?php if ($compare['found']): ?><span><?= ($compare['another'] ?? false) ? 'Written by another Tabularr installation' : ($compare['theirs'] ? 'Written by someone else' : 'Written by Tabularr') ?></span><?php if ($compare['changed'] !== ''): ?><span><?= ViewEscape::escape($compare['changed']) ?></span><?php endif; ?><?php endif; ?></span>
                 <span class="compare-files__side">After</span>
                 <span class="compare-files__name"><?= ($compare['fills'] ?? false) ? 'What Fill Missing Tags would write' : ($compare['theirs'] ? 'What Replace would write' : 'What this run would write') ?></span>

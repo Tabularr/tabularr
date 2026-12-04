@@ -65,7 +65,11 @@ final class FrankenPhpPinTest extends TestCase
         return is_array($pin['macos'] ?? null) && isset($pin['macos']['build']);
     }
 
-    /** The sources archive a release publishes is of the pinned runtimes, and every file in it is pinned. */
+    /**
+     * The sources archive a release publishes is of the pinned Windows runtime, and every file in it
+     * is pinned. The macOS runtime is this project's own build, which writes its own sources archive,
+     * so the notices describe that one and no FrankenPHP release for macOS.
+     */
     public function testTheSourcesArchiveIsOfThePinnedRuntimes(): void
     {
         $pin = json_decode($this->read(self::PIN), true);
@@ -76,68 +80,33 @@ final class FrankenPhpPinTest extends TestCase
 
         self::assertSame($version, $this->field($list, 'frankenphp'), 'The pins moved and the sources did not. Read docs/PACKAGING.md "The Windows and macOS runtime files".');
         self::assertSame($this->field($pin, 'linux-x86_64', 'php'), $this->field($list, 'php'));
-        $archives = ['macos-upstream' => "frankenphp-{$version}-windows-mac-sources.tar", 'macos-built' => "frankenphp-{$version}-windows-sources.tar"];
-        foreach ($archives as $runtime => $name) {
-            self::assertSame($name, $this->field($list, 'archives', $runtime, 'name'));
-            self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $this->field($list, 'archives', $runtime, 'sha256'));
-        }
-        // The notices are built for the runtime the pin names, and name no other's archive.
+        self::assertTrue($this->macIsBuilt($pin), 'The macOS pin is not this project\'s build, and the notices describe only that one.');
+        $archive = "frankenphp-{$version}-windows-sources.tar";
+        self::assertSame($archive, $this->field($list, 'archive', 'name'));
+        self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $this->field($list, 'archive', 'sha256'));
+        self::assertArrayNotHasKey('archives', $list, 'runtime-sources.json pins more than the Windows archive.');
+
+        // The notices say where both runtimes' sources are, and name no archive of a macOS runtime from FrankenPHP.
         $notices = $this->read('THIRD-PARTY-NOTICES.txt');
-        $built = $this->macIsBuilt($pin);
-        self::assertGreaterThan(1, substr_count($notices, $archives[$built ? 'macos-built' : 'macos-upstream']), 'The notices no longer say where the sources are, on one line each. Rebuild them: python deploy/notices/build.py build');
-        self::assertStringNotContainsString($archives[$built ? 'macos-upstream' : 'macos-built'], $notices, 'The notices are of the other macOS runtime. Rebuild them: python deploy/notices/build.py build');
-        self::assertSame($built, str_contains($notices, 'frankenphp-mac-arm64-sources.tar'));
+        self::assertGreaterThan(1, substr_count($notices, $archive), 'The notices no longer say where the sources are, on one line each. Rebuild them: python deploy/notices/build.py build');
+        self::assertStringNotContainsString('windows-mac-sources', $notices, 'The notices name the sources of a macOS runtime no package ships. Rebuild them: python deploy/notices/build.py build');
+        self::assertStringContainsString('frankenphp-mac-arm64-sources.tar', $notices);
 
         $sources = $list['sources'] ?? null;
         self::assertIsArray($sources);
-        $linked = ['windows' => [], 'macos' => []];
+        $names = [];
         foreach ($sources as $source) {
             self::assertIsArray($source);
             self::assertMatchesRegularExpression('/^[A-Za-z0-9._-]+$/', $this->field($source, 'file'));
             self::assertStringStartsWith('https://', $this->field($source, 'url'));
             self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $this->field($source, 'sha256'));
-            self::assertIsArray($source['linked_by']);
-            foreach ($source['linked_by'] as $platform) {
-                self::assertIsString($platform);
-                self::assertContains($platform, ['windows', 'macos']);
-                $linked[$platform][] = $this->field($source, 'name');
-            }
+            self::assertSame(['windows'], $source['linked_by'] ?? null, $this->field($source, 'name') . ' is listed for a runtime other than the Windows one.');
+            $names[] = $this->field($source, 'name');
         }
-        foreach ($linked as $platform => $names) {
-            self::assertContains('FrankenPHP', $names, $platform);
-            self::assertContains('PHP, with libmbfl and libbcmath', $names, $platform);
-        }
+        self::assertContains('FrankenPHP', $names);
+        self::assertContains('PHP, with libmbfl and libbcmath', $names);
         self::assertContains($version, array_column($sources, 'version', 'name'));
         self::assertSame($this->field($list, 'php'), array_column($sources, 'version', 'name')['PHP, with libmbfl and libbcmath']);
-    }
-
-    /** Every library under the GPL or the LGPL that the notices list for the macOS runtime has its sources in the archive, at the version listed. */
-    public function testTheArchiveHoldsEveryCopyleftLibraryOfTheMacRuntime(): void
-    {
-        $components = json_decode($this->read('deploy/notices/components.json'), true);
-        $list = json_decode($this->read('deploy/notices/runtime-sources.json'), true);
-        self::assertIsArray($components);
-        self::assertIsArray($list);
-        self::assertIsArray($components['sections']);
-        self::assertIsArray($list['sources']);
-        $held = array_column(array_filter($list['sources'], static fn(mixed $source): bool => is_array($source) && is_array($source['linked_by'] ?? null) && in_array('macos', $source['linked_by'], true)), 'version', 'name');
-
-        $checked = 0;
-        foreach ($components['sections'] as $section) {
-            if (!is_array($section) || ($section['title'] ?? '') !== 'C libraries inside FrankenPHP for macOS') {
-                continue;
-            }
-            self::assertIsArray($section['components']);
-            foreach ($section['components'] as $library) {
-                self::assertIsArray($library);
-                $license = $this->field($library, 'license');
-                if (str_contains($license, 'GPL-') && !str_contains($license, 'chosen from')) {
-                    self::assertSame($this->field($library, 'version'), $held[$this->field($library, 'name')] ?? null, $this->field($library, 'name') . ' is linked into the macOS runtime and its sources are not in the archive.');
-                    $checked++;
-                }
-            }
-        }
-        self::assertSame(9, $checked);
     }
 
     /** The file list belongs to the pinned zip, and `pin-frankenphp-files.py` writes it again for the next one. */

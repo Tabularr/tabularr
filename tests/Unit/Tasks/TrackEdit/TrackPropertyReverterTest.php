@@ -236,6 +236,31 @@ final class TrackPropertyReverterTest extends TestCase
         ], $calls);
     }
 
+    /**
+     * mkvpropedit gave every track a UID when it edited a file whose tracks had none, so the file
+     * is read with its tracks keyed as the record names them, by position, both before the write
+     * and after it.
+     */
+    public function testARecordThatNamesTracksByPositionReadsTheFileByPosition(): void
+    {
+        $record = new TrackPropertyRevert(100, 200, [['uid' => '#2', 'changes' => ['default' => ['before' => true, 'after' => false]]]]);
+        $reads = 0;
+        $this->recorder->method('read')->willReturnCallback(static function (string $path, array $keyedAs = []) use (&$reads): Result {
+            $default = $reads++ > 0;
+            $key = array_key_exists('#2', $keyedAs) ? '#2' : '9002';
+
+            return Result::successWithArray([$key => ['default' => $default]]);
+        });
+        $this->files->method('findFileById')->willReturn(FileLookup::found(self::file(9)));
+        $processor = self::createStub(MkvPropEditProcessor::class);
+        $processor->method('applyTrackProperties')->willReturn(Result::success());
+
+        $result = $this->reverter(processor: $processor, lifecycle: $this->replacing())->revert(TrackRevertCheck::ready($record, self::file(8), 70));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(2, $reads);
+    }
+
     /** A write that fails still leaves the processor as the earlier task set it. */
     public function testAFailedWriteStillPutsTheProcessorSettingsBack(): void
     {

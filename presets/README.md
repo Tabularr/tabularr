@@ -138,6 +138,7 @@ and nothing opens a database.
 | `operator_github_id` | The operator's numeric GitHub id. It is never read from the database |
 | `database` | `host`, `name`, `user`, and `password` of the site's own user |
 | `github` | `client_id`, `client_secret`, and `webhook_secret` of the GitHub App |
+| `mail` | `password`, the password of the mailbox noreply@tabularr.com that the mail to the reviewer is sent through. It may stay empty, and then no mail goes and the host check fails on it |
 
 An empty file `private/READ-ONLY` stops every change, and the connection tells MariaDB so. An empty
 file `private/NO-SIGN-IN` signs nobody in and counts nobody as signed in. `private/log/` holds what
@@ -198,7 +199,9 @@ turns `innodb_snapshot_isolation` off on MariaDB 11.6.2 and later, so a locking 
 than failing with error 1020. `bin/check-host.php` prints the server's `SELECT VERSION()` and
 names the server and its version. It refuses MySQL and a MariaDB older than `HostCheck::MARIADB_FLOOR`, the version the
 tests ran on and the host's own. It says what is missing on a
-host, and which privilege is one too many, and has a preset drawn. Three cron jobs run beside it.
+host, and which privilege is one too many, and has a preset drawn. It signs in to the mailbox and sends nothing, and fails
+while `mail.password` is empty with a sentence that names the key, so an upload waits until it is filled. Three cron jobs
+run beside it.
 
 | Job | Does |
 |---|---|
@@ -280,7 +283,11 @@ transaction with its line of the log.
 - A person who deletes their account takes their public presets along or leaves them behind, by a former user.
 - `WaitingMail` mails presets@tabularr.com at most once in an hour when a preset or a collection newly waits or a preset is
   reported, and once a week while anything does. A collection is new when it came after the last mail. It holds no word a
-  stranger typed.
+  stranger typed. It goes through Hostinger's mail server, `smtp.hostinger.com` on port 465 over TLS, signed in as the
+  mailbox noreply@tabularr.com with `mail.password` from the config, and that address is the sender in the envelope and
+  in From, so Hostinger signs it with tabularr.com's DKIM key and it passes DMARC. `Site\Mail\Mailbox` sends it, as it
+  sends the feedback website's notice, and a mail the server did not take is written to the log with the server's
+  answer. tabularr.com's DMARC record stays at `p=none` until the source of one mail shows `dkim=pass` and `dmarc=pass`.
 
 `PublicPresets` reads what everyone sees: each preset's public version, in a list of its own apart from Tabularr's own
 and under the same kind of address. A browser asks for each again, because one can be taken down.

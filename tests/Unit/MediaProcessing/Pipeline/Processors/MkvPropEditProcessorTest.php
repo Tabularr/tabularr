@@ -137,6 +137,41 @@ final class MkvPropEditProcessorTest extends TestCase
         );
     }
 
+    /**
+     * A track with no UID is named by its position, so mkvpropedit still edits it in place. One
+     * mkvpropedit command tells its tracks apart by their UIDs and applies the edits of two tracks
+     * without one to the same track, so while an edited track has none, each track's edits run in
+     * a command of their own, with the segment's title in the first.
+     */
+    public function testEachTrackWithNoUidIsEditedByItsPositionInACommandOfItsOwn(): void
+    {
+        $this->processor->setContainerTitle('Show');
+        $this->processor->setTrackDefault(MkvPropEditProcessor::trackKey(null, 2), false);
+        $this->processor->setTrackDefault(MkvPropEditProcessor::trackKey(null, 3), true);
+        $this->processor->setTrackHearingImpaired(MkvPropEditProcessor::trackKey(null, 3), true);
+
+        self::assertSame('#3', MkvPropEditProcessor::trackKey(null, 3));
+        self::assertSame('42', MkvPropEditProcessor::trackKey('42', 1));
+        self::assertSame('#1', MkvPropEditProcessor::trackKey('', 1));
+        $file = 'mkvpropedit ' . CommandLine::quote(self::PATH);
+        self::assertSame([
+            $file . ' --edit info --set title=Show --edit track:2 --set flag-default=0',
+            $file . ' --edit track:3 --set flag-default=1 --set flag-hearing-impaired=1',
+        ], $this->captureApplyCommands());
+    }
+
+    /** Edits of tracks that all have a UID stay in one command. */
+    public function testTracksWithUidsAreEditedInOneCommand(): void
+    {
+        $this->processor->setTrackDefault('41', false);
+        $this->processor->setTrackTitle('42', 'Main');
+
+        self::assertSame(
+            ['mkvpropedit ' . CommandLine::quote(self::PATH) . ' --edit track:=41 --set flag-default=0 --edit track:=42 --set name=Main'],
+            $this->captureApplyCommands(),
+        );
+    }
+
     public function testATrackNameAndBcp47LanguageAreDeletedRatherThanSetBlank(): void
     {
         $this->processor->deleteTrackTitle('42');
@@ -216,6 +251,20 @@ final class MkvPropEditProcessorTest extends TestCase
 
         $this->assertIsString($command, 'CommandRunner::run was never called');
         return $command;
+    }
+
+    /** @return list<string> Every command the processor ran, in order. */
+    private function captureApplyCommands(): array
+    {
+        $commands = [];
+        $this->execCommand->method('run')->willReturnCallback(static function (CommandLine $c) use (&$commands): Result {
+            $commands[] = $c->render();
+            return Result::success();
+        });
+
+        self::assertTrue($this->processor->applyTrackProperties($this->taskRunFile)->isSuccess());
+
+        return $commands;
     }
 
     /** Restore reads the three settings to put them back, so each reads what was last set. */

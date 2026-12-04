@@ -7,8 +7,8 @@ namespace Tests\Unit\Web\Presenters;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
 use App\Web\Presenters\MediaServerTypes;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The browser's list of media server types is the catalog's, rendered once by layout.php, so
@@ -41,7 +41,7 @@ final class MediaServerTypesTest extends TestCase
     /** `app/service-icons` reads the list from this key, so the layout renders it on every page. */
     public function testTheLayoutRendersTheListOnTheBootstrap(): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('layout.php', ['contentHtml' => '', 'csrfToken' => 'view-test-token']);
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('layout.php', ['contentHtml' => '', 'csrfToken' => 'view-test-token']);
 
         preg_match('/window\.mediaUiBootstrap\.mediaServers = (.*);/', $html, $match);
         self::assertSame(MediaServerTypes::forBrowser(), json_decode($match[1] ?? 'null', true, flags: JSON_THROW_ON_ERROR));

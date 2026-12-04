@@ -12,11 +12,11 @@ use App\Tasks\Jobs\TaskHistorySummary;
 use App\Tasks\Jobs\TaskJob;
 use App\Web\Models\TaskFailureReasons;
 use App\Web\Models\TaskRunLinks;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Pins the dashboard's complete HTML for fixed runs and access policies. */
 final class TaskDashboardGoldenViewTest extends TestCase
@@ -96,7 +96,7 @@ final class TaskDashboardGoldenViewTest extends TestCase
         if ($empty) {
             $jobs = [];
         }
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('libraryReadOnly', $readOnly);
 
         return $renderer->render('partials/task-dashboard-content.php', [

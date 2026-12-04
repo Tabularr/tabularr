@@ -6,8 +6,8 @@ namespace Tests\Unit\Web\Views;
 
 use App\Web\Controllers\SetEpisodeOrderController;
 use App\Web\Presenters\OrderPreview;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** One series of the Set Episode Order in Plex dialog, and the names its texts send a person to. */
 final class SetEpisodeOrderSeriesViewTest extends TestCase
@@ -21,7 +21,7 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
     {
         $preview = new OrderPreview(7, 'Show', [], null, '', null, null, best: 'TMDB DVD Order');
 
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
             'preview'    => $preview,
             'mode'       => SetEpisodeOrderController::SET,
             'connection' => 'plex_main',

@@ -1219,14 +1219,14 @@ describe('the clear-all button', () => {
         const btn = /** @type {HTMLElement} */ (document.getElementById('path-nav-clear-all'));
         expect(btn.hidden).toBe(false);
         expect(document.getElementById('path-nav-clear-all-label')?.textContent).toBe('Clear Filters (2)');
-        expect(btn.getAttribute('title')).toBe('Clear all 2 filters');
+        expect(btn.getAttribute('data-tooltip')).toBe('Clear all 2 filters');
     });
 
     it('drops the count when there is only one thing to clear', () => {
         bootNavBar();
         nav.pathNavRenderCrumbs('/mnt/movies');
         expect(document.getElementById('path-nav-clear-all-label')?.textContent).toBe('Clear Filters');
-        expect(document.getElementById('path-nav-clear-all')?.getAttribute('title')).toBe('Clear the active filter');
+        expect(document.getElementById('path-nav-clear-all')?.getAttribute('data-tooltip')).toBe('Clear the active filter');
     });
 
     it('hides itself when nothing is active', () => {

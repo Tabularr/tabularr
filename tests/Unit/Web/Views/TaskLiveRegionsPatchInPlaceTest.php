@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Scheduling\Models\Schedule;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The regions a task's events refresh carry `data-live-morph`, so `app/live-morph` patches them
@@ -155,7 +155,7 @@ final class TaskLiveRegionsPatchInPlaceTest extends TestCase
     /** @param array<string, mixed> $variables */
     private function render(string $view, array $variables): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($view, $variables);
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($view, $variables);
     }
 
     private function renderLayout(): string

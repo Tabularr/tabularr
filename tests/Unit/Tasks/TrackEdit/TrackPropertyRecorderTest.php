@@ -68,9 +68,26 @@ final class TrackPropertyRecorderTest extends TestCase
         ]], $snapshot);
     }
 
-    public function testATrackWithNoUidAndAFileWithNoTracksLeaveOnlyTheSegmentTitle(): void
+    /**
+     * A track with no UID is kept by its position, counted from 1 as mkvpropedit's `track:N`
+     * counts, so File History can write back an in-place edit of it. A track mkvmerge gives no
+     * number either cannot be named and is left out.
+     */
+    public function testATrackWithNoUidIsKeptByItsPosition(): void
     {
-        self::assertSame(['segment' => ['title' => null]], TrackPropertyRecorder::snapshot(['tracks' => [['properties' => ['language' => 'eng']]]]));
+        $snapshot = TrackPropertyRecorder::snapshot(['tracks' => [
+            ['id' => 0, 'properties' => ['uid' => 7]],
+            ['id' => 1, 'properties' => ['language' => 'eng', 'default_track' => false]],
+            ['properties' => ['language' => 'fre']],
+        ]]);
+
+        self::assertSame(['segment', '7', '#2'], array_map('strval', array_keys($snapshot)));
+        self::assertSame('eng', $snapshot['#2']['language']);
+        self::assertFalse($snapshot['#2']['default']);
+    }
+
+    public function testAFileWithNoTracksLeavesOnlyTheSegmentTitle(): void
+    {
         self::assertSame(['segment' => ['title' => null]], TrackPropertyRecorder::snapshot([]));
     }
 
@@ -97,6 +114,37 @@ final class TrackPropertyRecorderTest extends TestCase
             'file_mtime' => filemtime($path),
             'tracks'     => [['uid' => '1', 'changes' => ['language' => ['before' => 'eng', 'after' => 'fre']]]],
         ], $item->getItemDataValue(TrackPropertyRevert::ITEM_KEY));
+    }
+
+    /**
+     * mkvpropedit gives every track a UID when it edits a file whose tracks had none, so the record
+     * of the edit names each track the way the snapshot before it did, by its position, and holds
+     * only the changes the edit made.
+     */
+    public function testAnEditOfAFileWhoseTracksHadNoUidIsRecordedByPosition(): void
+    {
+        $path = $this->tempFile('12345');
+        $provider = self::createStub(MkvMergeProvider::class);
+        $provider->method('readFresh')->willReturn(Result::successWithArray(['tracks' => [
+            ['id' => 0, 'properties' => ['uid' => 901, 'language' => 'und']],
+            ['id' => 1, 'properties' => ['uid' => 902, 'language' => 'eng', 'default_track' => false]],
+            ['id' => 2, 'properties' => ['uid' => 903, 'language' => 'jpn', 'default_track' => true, 'flag_hearing_impaired' => true]],
+        ]]));
+        $item = new TaskRunFile($path);
+        $before = TrackPropertyRecorder::snapshot(['tracks' => [
+            ['id' => 0, 'properties' => ['language' => 'und']],
+            ['id' => 1, 'properties' => ['language' => 'eng', 'default_track' => true]],
+            ['id' => 2, 'properties' => ['language' => 'jpn', 'default_track' => false]],
+        ]]);
+
+        $this->recorder($provider)->recordEdit($item, $before);
+
+        $record = $item->getItemDataValue(TrackPropertyRevert::ITEM_KEY);
+        self::assertIsArray($record);
+        self::assertSame([
+            ['uid' => '#2', 'changes' => ['default' => ['before' => true, 'after' => false]]],
+            ['uid' => '#3', 'changes' => ['default' => ['before' => false, 'after' => true], 'hearing_impaired' => ['before' => false, 'after' => true]]],
+        ], $record['tracks']);
     }
 
     public function testAFileThatCannotBeReadBackKeepsItsEditWithNoRecord(): void

@@ -197,7 +197,7 @@ describe("a row's right-click menu", () => {
         const item = /** @type {HTMLElement} */ ([...(menu()?.querySelectorAll(".menu-item") ?? [])].find((row) => row.textContent?.includes("Run Again")));
 
         expect(item.classList.contains("is-disabled")).toBe(true);
-        expect(item.title).toBe("Library Access is read only");
+        expect(item.dataset.tooltip).toBe("Library Access is read only");
     });
 
     it("keeps the browser's menu on a link, a field, a player, selected text, and with Shift", () => {
@@ -460,7 +460,7 @@ describe("a row whose actions are a three-dot menu", () => {
         expect(shape()).toEqual(["Nightly Scan", "|", "Edit", "Run Now", "|", "Delete", "Move to Trash"]);
         const off = /** @type {HTMLElement} */ (menu()?.querySelectorAll(".menu-item")[1]);
         expect(off.classList.contains("is-disabled")).toBe(true);
-        expect(off.title).toBe("Library Access is read only");
+        expect(off.dataset.tooltip).toBe("Library Access is read only");
         const tones = [...(menu()?.querySelectorAll(".menu-item") ?? [])].slice(2)
             .map((item) => ["menu-item--danger", "menu-item--warning"].filter((name) => item.classList.contains(name)));
         expect(tones).toEqual([["menu-item--danger"], ["menu-item--warning"]]);

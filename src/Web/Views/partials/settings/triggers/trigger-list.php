@@ -14,6 +14,7 @@ use App\Web\Presenters\RowMenu;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
 use App\Web\Presenters\ToggleSwitch;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\TrackEditor\TrackPresetLabels;
 
@@ -107,7 +108,7 @@ $presetLine = static function (string ...$names): string {
                         data-preset-ids="<?= ViewEscape::escape(implode(',', $trigger->presetIds)) ?>"
                         data-token-id="<?= ViewEscape::escape($trigger->tokenId ?? '') ?>"<?= RowMenu::row('actions', $trigger->name) ?>>
                         <td class="data-table__fill triggers-trigger">
-                            <span class="data-table__line" title="<?= ViewEscape::escape($trigger->name) ?>"><span class="triggers-name"><?= ViewEscape::escape($trigger->name) ?></span></span>
+                            <span class="data-table__line"<?= ValueTitle::attribute($trigger->name) ?>><span class="triggers-name"><?= ViewEscape::escape($trigger->name) ?></span></span>
                             <?php if ($offReason !== ''): ?>
                                 <span class="data-table__line" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape($offReason) ?>"><span class="triggers-problem"><?= StateDot::html(StateDotTone::Warning) ?> <?= ViewEscape::escape($offReason) ?></span></span>
                             <?php elseif (!$trigger->isEnabled && trim($trigger->offReason ?? '') !== ''): ?>
@@ -122,14 +123,14 @@ $presetLine = static function (string ...$names): string {
                         </td>
                         <td class="data-table__fit data-table__muted"><?= ViewEscape::escape($row['sourceLabel']) ?></td>
                         <td class="data-table__fill triggers-task settings-col-wide">
-                            <span class="data-table__line" title="<?= ViewEscape::escape($row['taskLabel']) ?>"><?= ViewEscape::escape($row['taskLabel']) ?></span>
-                            <span class="data-table__line data-table__muted" title="<?= ViewEscape::escape($presets . ($row['removesTracks'] ? '. ' . TrackPresetLabels::REMOVES_TRACKS_TIP : '')) ?>"><?= ViewEscape::escape($presets) ?><?php if ($row['removesTracks']): ?> <?= Badge::html(TrackPresetLabels::REMOVES_TRACKS, BadgeTone::Warning, small: true) ?><?php endif; ?></span>
+                            <span class="data-table__line"<?= ValueTitle::attribute($row['taskLabel']) ?>><?= ViewEscape::escape($row['taskLabel']) ?></span>
+                            <span class="data-table__line data-table__muted" data-tooltip="<?= ViewEscape::escape($presets . ($row['removesTracks'] ? '. ' . TrackPresetLabels::REMOVES_TRACKS_TIP : '')) ?>"><?= ViewEscape::escape($presets) ?><?php if ($row['removesTracks']): ?> <?= Badge::html(TrackPresetLabels::REMOVES_TRACKS, BadgeTone::Warning, small: true) ?><?php endif; ?></span>
                         </td>
                         <td class="data-table__fit settings-col-standard">
                             <?php if ($latest === null): ?>
                                 <span class="data-table__none">Never</span>
                             <?php else: ?>
-                                <span class="data-table__line"<?= $latest->reason !== null ? ' title="' . ViewEscape::escape($latest->reason) . '"' : '' ?>><span class="triggers-outcome"><?= StateDot::html(StateDotTone::forTriggerOutcome($latest->outcome)) ?><?= ViewEscape::escape($latest->outcome->label()) ?></span></span>
+                                <span class="data-table__line"<?= $latest->reason !== null ? ' data-tooltip="' . ViewEscape::escape($latest->reason) . '"' : '' ?>><span class="triggers-outcome"><?= StateDot::html(StateDotTone::forTriggerOutcome($latest->outcome)) ?><?= ViewEscape::escape($latest->outcome->label()) ?></span></span>
                                 <span class="data-table__line data-table__muted"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($latest->receivedAt) : ViewEscape::escape($latest->receivedAt) ?></span>
                             <?php endif; ?>
                         </td>

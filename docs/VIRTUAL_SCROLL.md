@@ -443,7 +443,15 @@ A title kept as one loose file has that file as its path. Its card is marked `lo
 about as a folder, and opens through its title's place.
 
 `TitleSetMaterializer` keeps the titles a view shows in TEMP tables of the worker's connection, in
-the order they sort by, and a block reads 200 positions of them.
+the order they sort by, and a block reads 200 positions of them. `SharedTitleSets` stores each set it
+builds in `runtime.cache_title_sets` and `runtime.cache_title_set_positions` as well, so a worker that
+has no set of its own reads the stored one rather than building it again. FrankenPHP runs two workers
+or more, and the page and the grid's first block often land on two of them, so before the sets were
+stored each worker built the set, and a restart or an idle spell left the next visit to build it from
+a cold disk. A stored set holds by the same rules as a worker's own, below, which read change counts,
+the stamp of the files, and when the set was built, and all of those are the same in every worker.
+Runtime.db keeps two sets of each view, the newest of `TITLE_SETS_SHARED`, 8, views, so a block that
+read the set a newer build replaced reads its titles to the end.
 
 - A set is read while nothing was written to the database, and while a write changed none of the
   tables its fill read, when each of them has a change count, as FILTERS.md "Kept match sets"
@@ -457,9 +465,16 @@ the order they sort by, and a block reads 200 positions of them.
   value again. A worker keeps `TITLE_SETS_KEPT`, 2, sets.
 - The first cases of `nameSql()`, whose rules [Sort order](#sort-order) gives, look at a name's
   first letters alone, which keeps the sort as fast as one by the whole name.
+- The match that counts each title's live files reads `idx_media_files_item_live`, which holds the
+  media item of each live file and the column that makes it live, about 13 MB on a library of a
+  million files. Without it SQLite read every row of `media_files`, 320 MB, and the first visit after
+  an idle spell took 9 seconds where it takes 1. `PostersSetPlansOnLiveStatisticsTest` holds the
+  plan of every statement of the build on the statistics of such a library.
 
-On a large library the first block takes about 0.7 s, a later block 0.1 s, and a
-page that finds its set 0.07 s.
+On a library of 70,000 titles and a million files, two workers on a Debian guest, the first visit
+after a restart with the disk cache dropped takes about 1.8 s when the set is built and 0.8 to 1.2 s
+when it is stored, and the grid's first block on the other worker 0.2 to 0.3 s. With the database in
+memory the page takes about 0.27 s and a block on the other worker 0.06 s.
 
 ### Its strip and its sort
 

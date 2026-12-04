@@ -32,6 +32,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The Task presets page lists presets by task with what uses each, and offers tasks with options. */
 final class TaskPresetPageControllerTest extends TestCase
@@ -84,7 +85,7 @@ final class TaskPresetPageControllerTest extends TestCase
             $this->preset(2, 'Keep forced', $clean),
         ]));
         $this->presets->method('usageByPreset')->willReturn(Result::successWithArray([]));
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('helpTopics', new HelpTopics([HelpTopic::task($clean)]));
 
         $html = $this->controller($renderer)->listPartial(new Request('GET', '/settings/task-presets/list'))->getBody();
@@ -297,7 +298,7 @@ final class TaskPresetPageControllerTest extends TestCase
             $this->presets,
             new TaskRegistry(),
             new TaskDefinitionPresenter(RunOptionsFactory::with([])),
-            $renderer ?? new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            $renderer ?? new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             $csrf,
             new ResultHandler($logger),
             new MercureSettings('', null, null, false),

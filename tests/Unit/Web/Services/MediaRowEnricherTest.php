@@ -38,7 +38,6 @@ use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Repositories\MediaManagerLookupRepository;
 use App\Web\Repositories\MediaRowEnrichmentRepository;
 use App\Web\Services\ArtworkProxyUrlBuilder;
-use App\Web\Services\CoverProxyUrlBuilder;
 use App\Web\Services\MediaRowEnricher;
 use App\Web\Services\MediaServerGroupVisibility;
 use App\Web\Services\StyleEvaluator;
@@ -204,7 +203,6 @@ final class MediaRowEnricherTest extends TestCase
             $config,
             // Real: the URL shape under test is the production one, and nothing
             // here needs to fake it.
-            new CoverProxyUrlBuilder(),
             new ArtworkProxyUrlBuilder(),
             $mediaManagerDeepLinks,
             $mediaServerDeepLinks,

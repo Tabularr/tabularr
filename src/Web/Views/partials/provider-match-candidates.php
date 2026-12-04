@@ -15,6 +15,7 @@ use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ProviderMark;
 use App\Web\Presenters\ReviewMatchDetails;
 use App\Web\Presenters\SiteIdLink;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -94,10 +95,10 @@ $providerLabel = ConnectionTypes::find($service)->label ?? $service;
                         <?php endforeach; ?>
                     </ul>
                     <?php if ($candidate->overview !== ''): ?>
-                        <p class="pm-overview" title="<?= ViewEscape::escape($candidate->overview) ?>"><?= ViewEscape::escape($candidate->overview) ?></p>
+                        <p class="pm-overview"<?= ValueTitle::attribute($candidate->overview) ?>><?= ViewEscape::escape($candidate->overview) ?></p>
                     <?php endif; ?>
                 </div>
-                <b class="pm-score" title="The match score">Score <?= ViewEscape::escape($percent($candidate->score)) ?></b>
+                <b class="pm-score" data-tooltip="The match score">Score <?= ViewEscape::escape($percent($candidate->score)) ?></b>
                 <?php if ($details !== null): ?>
                     <button type="button" class="pm-candidate-toggle" aria-expanded="false" aria-label="<?= ViewEscape::escape('Details of ' . $name . ', ' . $providerLabel . ' ' . $candidate->providerId) ?>" data-action="review-matches.candidate-details" data-on-mount="review-matches.candidate-details-mount"><?= Icon::CandidateDetails->html() ?></button>
                 <?php endif; ?>
@@ -134,9 +135,9 @@ $providerLabel = ConnectionTypes::find($service)->label ?? $service;
                                 <?php foreach ($rows as $line): ?>
                                     <tr<?= $line['state'] === '' ? '' : ' class="is-' . ViewEscape::escape($line['state']) . '"' ?>><th scope="row"><?= ViewEscape::escape($line['signal']) ?></th>
                                         <?php $cut = !ReviewMatchDetails::wraps($line['signal']); ?>
-                                        <td class="pm-details-side<?= $cut ? ' pm-details-cut" title="' . ViewEscape::escape($line['title']) : '' ?>"><?php $idLinks = $line['titleLinks'] ?? []; $idText = $line['title']; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
+                                        <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['titleLinks'] ?? []; $idText = $line['title']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
                                         <td class="pm-details-arrow"><?= Icon::SignalSides->html() ?></td>
-                                        <td class="pm-details-side<?= $cut ? ' pm-details-cut" title="' . ViewEscape::escape($line['candidate']) : '' ?>"><?php $idLinks = $line['candidateLinks'] ?? []; $idText = $line['candidate']; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
+                                        <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['candidateLinks'] ?? []; $idText = $line['candidate']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
                                         <td class="pm-details-sign"><?= $line['match'] === '' ? '' : Icon::SignalScore->html() ?></td>
                                         <td class="pm-details-match"><?= ViewEscape::escape($line['match']) ?></td>
                                     </tr>

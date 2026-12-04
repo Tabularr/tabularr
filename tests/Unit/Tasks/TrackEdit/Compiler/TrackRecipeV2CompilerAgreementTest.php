@@ -203,7 +203,7 @@ final class TrackRecipeV2CompilerAgreementTest extends TestCase
             $this->parser(),
             $this->compiler(),
             new LanguageUtils(),
-            new TrackEditRepeatGuard($this->compiler(), new LanguageUtils(), new TrackEditLeftStatesFactory()->repository, $resultHandler),
+            new TrackEditRepeatGuard($this->compiler(), new LanguageUtils(), new TrackEditLeftStatesFactory()->repository, new TrackSnapshotService(new TrackLanguageNormalizer(new LanguageUtils())), $resultHandler),
             $logger,
             $resultHandler,
         );

@@ -211,7 +211,7 @@ $copySlot = static function (string $innerHtml, string $copyText, string $label)
     return '<span class="copy-slot">' . $innerHtml
         . '<button type="button" class="copy-slot__button" data-action="clipboard.copy"'
         . ' data-copy-text="' . ViewEscape::escape($copyText) . '"'
-        . ' title="' . ViewEscape::escape($label) . '" aria-label="' . ViewEscape::escape($label) . '">'
+        . ' data-tooltip="' . ViewEscape::escape($label) . '" aria-label="' . ViewEscape::escape($label) . '">'
         . Icon::CopyOutline->html() . '</button></span>';
 };
 

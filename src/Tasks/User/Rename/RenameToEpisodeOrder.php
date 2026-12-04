@@ -488,27 +488,32 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         if ($owed->isFailure()) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($owed);
         }
-        $moved = $this->move($taskRunFile, $file, $places);
-        if ($moved->isFailure()) {
-            $this->sidecarFiles->settle($owed->getValue());
+        try {
+            $moved = $this->move($taskRunFile, $file, $places);
+            if ($moved->isFailure()) {
+                $this->sidecarFiles->settle($owed->getValue());
 
-            return $moved;
-        }
-        $landed = $this->followingSidecars->move($sidecars);
-        $this->countNfo($landed, $file);
-        foreach ($landed as $sidecar) {
-            RenameMoveList::recordSidecar($this->getResultRecorder(), $sidecar->oldPath, $sidecar->newPath, $file->newPath);
-        }
-        $this->sidecarFiles->followed($owed->getValue());
-        $failed = array_values(array_filter($sidecars, static fn(SidecarMove $sidecar): bool => !in_array($sidecar, $landed, true)));
+                return $moved;
+            }
+            $landed = $this->followingSidecars->move($sidecars);
+            $this->countNfo($landed, $file);
+            foreach ($landed as $sidecar) {
+                RenameMoveList::recordSidecar($this->getResultRecorder(), $sidecar->oldPath, $sidecar->newPath, $file->newPath);
+            }
+            $this->sidecarFiles->followed($owed->getValue());
+            $failed = array_values(array_filter($sidecars, static fn(SidecarMove $sidecar): bool => !in_array($sidecar, $landed, true)));
 
-        return Result::successWithObject(
-            (new ProcessOutcomeBuilder())
-                ->markChanged()
-                ->withOutputs([new OutputFile($file->newPath, OutputKind::Move, plexPlaces: $places), ...OutputFile::movedSidecars($landed)])
-                ->report($this->report($file, $landed, $failed))
-                ->build(),
-        );
+            return Result::successWithObject(
+                (new ProcessOutcomeBuilder())
+                    ->markChanged()
+                    ->withOutputs([new OutputFile($file->newPath, OutputKind::Move, plexPlaces: $places), ...OutputFile::movedSidecars($landed)])
+                    ->report($this->report($file, $landed, $failed))
+                    ->build(),
+            );
+        } finally {
+            // A step that threw leaves no row under this worker, which may go on to other jobs.
+            $this->sidecarFiles->release($owed->getValue());
+        }
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Web\Config\Icon;
 use App\Web\Controllers\PathListMode;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\JumpLinks;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /** Renders Recent with searchable path rows and favorite actions. */
@@ -34,7 +35,7 @@ $jumpLinks = ($jumpLinks ?? null) instanceof JumpLinks ? $jumpLinks : new JumpLi
     <div class="jump-list-header-actions">
         <button type="button" class="jump-list-header-btn"
                 data-path-list-action="clear"
-                title="Clear recent paths">Clear
+                data-tooltip="Clear recent paths">Clear
         </button>
     </div>
 </div>
@@ -58,7 +59,7 @@ require __DIR__ . '/_jump-list-search.php';
                 <<?= $navigate ? 'a' : 'button' ?> class="menu-item jump-list-link"
                    <?= $navigate ? 'href="' . ViewEscape::escape($jumpLinks->toPath($path)) . '"' : 'type="button"' ?>
                    data-jump-list-link data-path-list-choose
-                   title="<?= ViewEscape::escape($showPath($path)) ?>">
+                  <?= ValueTitle::attribute($showPath($path)) ?>>
                     <i class="<?= Icon::Time->classes() ?> jump-list-icon" aria-hidden="true"></i>
                     <span class="jump-list-path"><?= ViewEscape::escape($showPath($path)) ?></span>
                 </<?= $navigate ? 'a' : 'button' ?>>
@@ -70,7 +71,7 @@ require __DIR__ . '/_jump-list-search.php';
                         <button type="button" class="btn btn--xs btn--quiet btn--icon"
                                 data-path-list-action="edit-favorite"
                                 data-id="<?= ViewEscape::escape($favoriteId) ?>"
-                                title="Edit favorite"
+                                data-tooltip="Edit favorite"
                                 aria-label="Edit favorite">
                             <i class="<?= Icon::FavoriteSelected->classes() ?>" aria-hidden="true"></i>
                         </button>
@@ -78,7 +79,7 @@ require __DIR__ . '/_jump-list-search.php';
                         <button type="button" class="btn btn--xs btn--quiet btn--icon"
                                 data-path-list-action="favorite"
                                 data-path="<?= ViewEscape::path($path) ?>"
-                                title="Add to favorites"
+                                data-tooltip="Add to favorites"
                                 aria-label="Add to favorites">
                             <i class="<?= Icon::Favorite->classes() ?>" aria-hidden="true"></i>
                         </button>

@@ -19,10 +19,10 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Web\Config\AppDestination;
 use App\Web\Presenters\AppLink;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The reviewed mark: who may carry it, how the history hides it and what the counts say. */
 final class TaskJobReviewTest extends TestCase
@@ -133,7 +133,7 @@ final class TaskJobReviewTest extends TestCase
         $ids = self::ids($runs);
         sort($ids);
         self::assertSame([1, 2, 5], $ids);
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-dashboard-content.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-dashboard-content.php', [
             'jobs' => $runs,
             'status' => $filter->status,
             'summary' => self::assertSucceeded($this->jobs->summarizeHistory($filter)),

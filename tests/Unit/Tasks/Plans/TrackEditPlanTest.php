@@ -95,6 +95,29 @@ final class TrackEditPlanTest extends TestCase
         self::assertSame(['D:/m/movie.mkv'], $plan->targetPaths());
     }
 
+    /** A repeat check the launch left on an entry reads back as it was written, and a broken one is refused. */
+    public function testReadsTheRepeatCheckOfAnEntry(): void
+    {
+        $withCheck = function (mixed $check): array {
+            $plan = $this->plan([$this->track('video', 0)]);
+            $entries = $plan['entries'];
+            self::assertIsArray($entries);
+            self::assertIsArray($entries[0]);
+            $entries[0]['repeat_check'] = $check;
+            $plan['entries'] = $entries;
+
+            return $plan;
+        };
+
+        $check = TrackEditPlan::fromArray($withCheck(['preset_key' => 'k', 'presets' => ['Flip default'], 'original_language' => 'ja']))->getValue()->entries()[0]->repeatCheck;
+
+        self::assertSame(['preset_key' => 'k', 'presets' => ['Flip default'], 'original_language' => 'ja'], $check?->toArray());
+        self::assertNull(TrackEditPlan::fromArray($this->plan([$this->track('video', 0)]))->getValue()->entries()[0]->repeatCheck);
+        foreach (['junk', ['preset_key' => '', 'presets' => ['A']], ['preset_key' => 'k', 'presets' => []], ['preset_key' => 'k', 'presets' => ['A'], 'original_language' => 3]] as $bad) {
+            self::assertTrue(TrackEditPlan::fromArray($withCheck($bad))->isInvalidArgumentFailure());
+        }
+    }
+
     public function testRejectsUnknownStreamKind(): void
     {
         self::assertTrue(TrackEditPlan::fromArray($this->plan([$this->track('holographic', 0)]))->isFailure());

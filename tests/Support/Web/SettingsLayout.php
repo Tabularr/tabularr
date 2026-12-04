@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Support\Web;
 
-use App\Web\Templating\ViewRenderer;
-
 /** Renders settings navigation with the real template globals. */
 final class SettingsLayout
 {
@@ -16,7 +14,7 @@ final class SettingsLayout
         $_SERVER['DOCUMENT_ROOT'] = $root . '/web';
 
         try {
-            $renderer = new ViewRenderer($root . '/src/Web/Views');
+            $renderer = new CheckedViewRenderer($root . '/src/Web/Views');
             $renderer->setGlobal('developmentMode', $developmentMode);
 
             return $renderer->render('layout.php', [
