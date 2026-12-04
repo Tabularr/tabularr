@@ -147,7 +147,7 @@ enum HelpDialog: string
             self::CopyToFolder => 'Copy to Folder…',
             self::Delete => 'Delete',
             self::DeleteTag => 'Delete Tag',
-            self::DirectoryPicker => 'Choose a Directory',
+            self::DirectoryPicker => 'Choose a Folder',
             self::DismissTaskAlert => 'Dismiss Task Alert',
             self::DownloadBackup => 'Download Backup',
             self::EditSubtitles => 'Edit Subtitles',

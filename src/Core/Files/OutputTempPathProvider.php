@@ -114,7 +114,7 @@ class OutputTempPathProvider
         $created = $this->fileTransfer->createDirectory($root)->log($this->resultHandler, __METHOD__);
         if ($created->isFailure()) {
             return Result::fileSystemFailure(
-                'Could not create the output temp directory: ' . $root,
+                'Could not create the output temp folder: ' . $root,
             )->withCause($created)->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -262,7 +262,7 @@ class OutputTempPathProvider
             // install would put the people who never opened this setting back on the
             // cross-device path without telling them.
             return Result::invalidArgumentFailure(
-                'Working File Location is Custom Directory, and Temp Directory is empty. Choose a Temp Directory in '
+                'Working File Location is Custom Folder, and Temp Folder is empty. Choose a Temp Folder in '
                 . SettingsPath::Tasks->value . ', or set Working File Location back to Beside the File.',
                 LogLevel::Error,
             )->withCategory(LogCategory::forClass(self::class));
@@ -277,9 +277,9 @@ class OutputTempPathProvider
         $detail = $this->directoryWriteAccess->notWritableDetail($custom);
         if ($detail !== null) {
             return Result::fileSystemFailure(sprintf(
-                'The working directory cannot be written: %s%s A task that produces a file has '
+                'The working folder cannot be written: %s%s A task that produces a file has '
                 . 'nowhere to put it. Check ownership and permissions on it, or set a different '
-                . 'directory in ' . SettingsPath::Tasks->value . '.',
+                . 'folder in ' . SettingsPath::Tasks->value . '.',
                 $custom,
                 $detail === '' ? '.' : '. ' . $detail . '.',
             ))->withCategory(LogCategory::forClass(self::class));
@@ -287,7 +287,7 @@ class OutputTempPathProvider
 
         return Result::successWithString(
             TempDirectoryNames::outputTempDirectoryFor($custom),
-            'Output temp placed in the configured directory.',
+            'Output temp placed in the configured folder.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

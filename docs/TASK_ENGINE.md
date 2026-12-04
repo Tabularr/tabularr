@@ -84,7 +84,7 @@ A runner's `execute()` hands back a `TaskOutcome`, which the worker reads to end
 stale, through `SharedCountRefresher::refreshAfterRun()`, right after `execute()` returns and before
 it ends the run, also for a run that was stopped or failed after it wrote. A page shows the stored
 count while a run is running, so the count is made once for every web worker by the process that
-wrote, and FILTERS.md describes the store beside `UntilChangedMemo`. The same call counts the default
+wrote, and FILTERS.md "Kept match sets" describes the store. The same call counts the default
 Folder view again, which CACHING.md describes. A run from the command line makes the same call as it
 ends: `bin/library-scan.php` before it ends its job, and `bin/run.php --run` after a batch task, which
 runs outside the worker. A system task run there goes through `TaskWorkerService::runJob()`, which

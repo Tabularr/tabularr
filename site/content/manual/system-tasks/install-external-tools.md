@@ -1,6 +1,6 @@
 ---
 title: Install External Tools
-description: Install External Tools downloads a pinned FFmpeg, MediaInfo, or MKVToolNix build into Tabularr's data directory, on Windows.
+description: Install External Tools downloads a pinned FFmpeg, MediaInfo, or MKVToolNix build into Tabularr's data folder, on Windows.
 order: 36
 covers:
   - task:34c8eda0

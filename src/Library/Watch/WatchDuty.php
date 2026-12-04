@@ -1996,7 +1996,7 @@ class WatchDuty implements BackgroundDuty
         }
 
         $this->logger->debug(sprintf(
-            'Watching %s, %s directories (limit %d): %s',
+            'Watching %s, %s folders (limit %d): %s',
             $pathCount,
             $this->directoryCountLabel,
             $limit,

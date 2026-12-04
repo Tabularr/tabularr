@@ -32,7 +32,7 @@ final class PostersSetPlansOnLiveStatisticsTest extends LibraryMutationDatabaseT
 
     /**
      * `sqlite_stat1` of the copy for the three tables the build reads, as `ANALYZE` wrote it. The
-     * index of the live files by media item is as V292PostersMatchIndex's `ANALYZE` wrote it.
+     * index of the live files by media item is as V294PostersMatchIndex's `ANALYZE` wrote it.
      */
     private const array LIVE_STATISTICS = [
         ['media_files', 'idx_media_files_deleted_at', '574 9'],

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Database\Changes;
 
 use App\Config\SettingsRegistry;
-use App\Core\Database\Changes\MemoRecounts;
 use App\Core\Database\Changes\SharedCountRefresher;
 use App\Core\Database\Changes\SharedCounts;
 use App\Core\Database\Changes\SharedCountSource;
@@ -38,11 +37,14 @@ final class SharedCountsTest extends LibraryMutationDatabaseTest
 
     public function testOneProcessCountsAndAnotherReadsTheStoredCount(): void
     {
-        $recounts = new MemoRecounts();
-        self::assertSame(2, self::assertSucceeded($this->counts($recounts)->remember('titles', $this->titles(...))));
-        self::assertSame(2, self::assertSucceeded($this->counts()->remember('titles', $this->titles(...))));
+        $first = $this->counts();
+        self::assertSame(2, self::assertSucceeded($first->remember('titles', $this->titles(...))));
+        $second = $this->counts();
+        self::assertSame(2, self::assertSucceeded($second->remember('titles', $this->titles(...))));
         self::assertSame(1, $this->reads);
-        self::assertSame(1, $recounts->count(), 'The count is tallied for the slow request line.');
+        self::assertSame([1, 0], [$first->recounts(), $second->recounts()], 'The count is tallied for the slow request line.');
+        $first->beginRequest();
+        self::assertSame([0, 0.0], [$first->recounts(), $first->recountMilliseconds()], 'A new request starts the tally from zero.');
     }
 
     /**
@@ -194,8 +196,8 @@ final class SharedCountsTest extends LibraryMutationDatabaseTest
         return $runner->fetchScalarInt('SELECT COUNT(*) FROM media_titles', [], 'titles');
     }
 
-    private function counts(?MemoRecounts $recounts = null): SharedCounts
+    private function counts(): SharedCounts
     {
-        return $this->sharedCounts($this->main, $this->logger, fn(): bool => $this->running, $recounts);
+        return $this->sharedCounts($this->main, $this->logger, fn(): bool => $this->running);
     }
 }

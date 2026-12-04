@@ -295,7 +295,7 @@ final class SettingsDirectoryControllerTest extends TestCase
         self::assertCount(1, $sink->records);
         $record = $sink->records[0];
         self::assertSame(LogLevel::Notice, $record->level);
-        self::assertSame('Directory creation action cannot encode path="' . substr($path, 0, -1) . "\u{FFFD}" . '".', $record->message);
+        self::assertSame('Folder creation action cannot encode path="' . substr($path, 0, -1) . "\u{FFFD}" . '".', $record->message);
         self::assertSame('SettingsDirectoryController', $record->category);
         self::assertSame(1, preg_match('//u', $record->toLine()));
         self::assertSame([], $events->records);

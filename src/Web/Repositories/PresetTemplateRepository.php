@@ -50,13 +50,13 @@ final readonly class PresetTemplateRepository
 
         if (!is_dir($dir)) {
             // There is no templates directory yet, which is empty rather than an error.
-            return Result::successWithArray([], 'No templates directory for type "' . $type . '".', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithArray([], 'No templates folder for type "' . $type . '".', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         $files = glob($dir . '/*.json');
         if ($files === false) {
             return Result::runtimeFailure(
-                sprintf('glob() failed for directory "%s".', $dir),
+                sprintf('glob() failed for folder "%s".', $dir),
             )->withCategory(LogCategory::forClass(self::class));
         }
 

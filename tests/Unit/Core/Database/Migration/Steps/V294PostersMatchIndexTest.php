@@ -6,7 +6,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V292PostersMatchIndex;
+use App\Core\Database\Migration\Steps\V294PostersMatchIndex;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -17,13 +17,13 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V292PostersMatchIndex.php
+ * Mirrors: src/Core/Database/Migration/Steps/V294PostersMatchIndex.php
  *
- * V292 gives a database of V291 the index of the live files by media item, as a fresh database has
+ * V294 gives a database of V293 the index of the live files by media item, as a fresh database has
  * it, with its statistics, and keeps every row. The Posters view's match reads that index alone,
  * and a second run makes the index no second time.
  */
-final class V292PostersMatchIndexTest extends TestCase
+final class V294PostersMatchIndexTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -51,7 +51,7 @@ final class V292PostersMatchIndexTest extends TestCase
 
     public function testTheStepNamesItsOwnIndexes(): void
     {
-        $file = (new \ReflectionClass(V292PostersMatchIndex::class))->getFileName();
+        $file = (new \ReflectionClass(V294PostersMatchIndex::class))->getFileName();
         self::assertIsString($file);
         $source = (string) file_get_contents($file);
 
@@ -60,7 +60,7 @@ final class V292PostersMatchIndexTest extends TestCase
         self::assertStringContainsString('private const string INDEX', $source);
     }
 
-    public function testTheStepGivesADatabaseOfV291TheIndexAFreshOneHasWithItsStatisticsAndKeepsEveryRow(): void
+    public function testTheStepGivesADatabaseOfV293TheIndexAFreshOneHasWithItsStatisticsAndKeepsEveryRow(): void
     {
         $fresh = $this->indexes();
         self::assertSame(self::INDEXES, array_keys($fresh), 'A fresh database has the index.');
@@ -73,8 +73,8 @@ final class V292PostersMatchIndexTest extends TestCase
         self::assertSame([], $this->indexes());
         $rows = $this->rows();
         $logger = self::createStub(LoggerInterface::class);
-        $step = new V292PostersMatchIndex();
-        self::assertSame(292, $step->targetVersion());
+        $step = new V294PostersMatchIndex();
+        self::assertSame(294, $step->targetVersion());
 
         self::assertTrue($step->apply($this->db, new SchemaDdlOperations($this->main, $logger), $logger)->isSuccess());
         self::assertSame($fresh, $this->indexes());

@@ -99,8 +99,8 @@ final class SelectionTrashController
             return Response::html(InlineStatus::error('Select files, folders, or a title to delete.'));
         }
         if ($this->includesTrashDirectory($selection['folders'])) {
-            $this->logger->notice('The Delete dialog refused the trash directory.', LogCategory::forClass(self::class));
-            return Response::html(InlineStatus::error('The trash directory cannot go to the trash.'));
+            $this->logger->notice('The Delete dialog refused the trash folder.', LogCategory::forClass(self::class));
+            return Response::html(InlineStatus::error('The trash folder cannot go to the trash.'));
         }
 
         $described = $this->describe($request, $selection, $mode, false);
@@ -218,7 +218,7 @@ final class SelectionTrashController
         }
 
         if ($mode === 'folders' && $this->includesTrashDirectory($description['folders']['folders'])) {
-            return 'The trash directory cannot go to the trash.';
+            return 'The trash folder cannot go to the trash.';
         }
         $resolution = $mode === 'files' ? $description['files']['resolution'] : $description['folders']['resolution'];
         $scope = self::scope($request);

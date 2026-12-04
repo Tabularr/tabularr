@@ -77,7 +77,7 @@ final class PartialIndexKeySetCoverageTest extends TestCase
         'idx_media_files_edge_live' => 'soft-delete live-row edge-hash probe index (WHERE deleted_at IS NULL)',
         // The Posters view's match states `deleted_at IS NULL` and reads this index whole as a
         // covering index, joining each live file to its media item, so nothing seeks both columns.
-        // See V292PostersMatchIndex.
+        // See V294PostersMatchIndex.
         'idx_media_files_item_live' => 'soft-delete live-row covering index the Posters view match reads whole (WHERE deleted_at IS NULL)',
         // The deleted rows by their deletion date. Every read states `deleted_at IS NOT NULL`
         // and seeks a range of dates or none, never an equality on the column.

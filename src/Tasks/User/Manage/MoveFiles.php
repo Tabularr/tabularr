@@ -64,7 +64,7 @@ use App\Tasks\Plans\TaskPlanRegistry;
     label              : 'Move Files',
     writesFiles        : true,
     schedulable        : Schedulable::NeedsAPlan,
-    description        : 'Selected files are moved into a destination directory.',
+    description        : 'Selected files are moved into a destination folder.',
     changeVerb         : 'moved',
     icon               : 'fa-scissors',
     category           : 'manage',
@@ -92,7 +92,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
     private const string NO_PLAN_ENTRY = 'No plan entry for this file';
 
     #[SkipReason(when: 'The destination folder is the folder the file is in.')]
-    private const string ALREADY_THERE = 'File is already in the destination directory';
+    private const string ALREADY_THERE = 'File is already in the destination folder';
 
     #[SkipReason(when: 'The file was deleted or moved after the run was queued.', blocked: true)]
     private const string SOURCE_MISSING = 'Source file is missing on disk';
@@ -962,7 +962,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         // rmdir succeeds only on an empty directory, so a folder still holding untracked
         // files is left untouched.
         if (@rmdir(WindowsLongPath::forPhp($dir))) {
-            $this->logger->debug('Pruned empty source directory: ' . $dir, LogCategory::forClass(self::class));
+            $this->logger->debug('Pruned empty source folder: ' . $dir, LogCategory::forClass(self::class));
         }
     }
 }

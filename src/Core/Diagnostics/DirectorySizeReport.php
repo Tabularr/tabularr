@@ -56,7 +56,7 @@ final class DirectorySizeReport
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT,
         );
         if ($payload === null) {
-            return Result::invalidJsonFailure('Could not encode the directory size report for storage.');
+            return Result::invalidJsonFailure('Could not encode the folder size report for storage.');
         }
 
         $path = self::path();
@@ -91,7 +91,7 @@ final class DirectorySizeReport
 
         $decoded = Json::decodeValue($raw, $jsonError);
         if ($jsonError !== null || !is_array($decoded)) {
-            $problem = StoredJsonProblem::file('Directory size report', $path, $jsonError ?? 'Expected an array or object.', 'no measurement');
+            $problem = StoredJsonProblem::file('Folder size report', $path, $jsonError ?? 'Expected an array or object.', 'no measurement');
         }
         if (!is_array($decoded) || !isset($decoded['directories']) || !is_array($decoded['directories'])) {
             return null;

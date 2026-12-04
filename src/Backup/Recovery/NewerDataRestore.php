@@ -150,17 +150,11 @@ final readonly class NewerDataRestore
                 return $settled;
             }
 
-            $moved = $this->moveDatabasesAside($dbPath, $runtimePath);
-            if ($moved->isFailure()) {
-                return $moved;
-            }
-            [$databaseAside, $runtimeAside] = $moved->getValue();
-
-            $swapped = SqliteFileSwap::swapIntoPlace($stagingPath, $dbPath)->log($this->resultHandler, __METHOD__);
+            $setAside = self::setAsideNames($dbPath, $runtimePath);
+            $databaseAside = $setAside[$dbPath] ?? '';
+            $runtimeAside = $setAside[$runtimePath] ?? '';
+            $swapped = SqliteFileSwap::swapIntoPlace($stagingPath, $dbPath, [], $setAside)->log($this->resultHandler, __METHOD__);
             if ($swapped->isFailure()) {
-                SqliteFileSwap::putBack($runtimeAside, $runtimePath)->log($this->resultHandler, __METHOD__);
-                SqliteFileSwap::putBack($databaseAside, $dbPath)->log($this->resultHandler, __METHOD__);
-
                 return Result::fileSystemFailure('The backup could not be put in place, so the newer files were moved back. ' . ReaderMessage::of($swapped))
                     ->withCause($swapped)->withCategory(LogCategory::forClass(self::class));
             }
@@ -246,30 +240,25 @@ final readonly class NewerDataRestore
     }
 
     /**
-     * Moves the newer `runtime.db` and `tabularr.db` aside, or neither.
+     * Where the newer `tabularr.db` and `runtime.db` go, for each of them that is there.
      *
-     * `runtime.db` goes first, so a restore stopped between the two, by a power cut or a killed
-     * process, leaves the newer `tabularr.db` in its place, and the next start shows the offer
-     * again rather than a database that is missing. The next start makes a new `runtime.db`.
+     * The swap's journal names both, so a restore stopped at any rename, by a power cut or a
+     * killed process, is finished by the next start with both kept aside, or taken back with both
+     * in their places, and the next start never finds the database missing. The start after a
+     * restore makes a new `runtime.db`.
      *
-     * @return Result<array{0: string, 1: string}> Where each went, '' for a file that was not there.
+     * @return array<string, string>
      */
-    private function moveDatabasesAside(string $dbPath, string $runtimePath): Result
+    private static function setAsideNames(string $dbPath, string $runtimePath): array
     {
-        $runtime = SqliteFileSwap::setAside($runtimePath)->log($this->resultHandler, __METHOD__);
-        if ($runtime->isFailure()) {
-            return Result::fileSystemFailure('The newer runtime database could not be moved aside, so nothing was changed. ' . ReaderMessage::of($runtime))
-                ->withCause($runtime)->withCategory(LogCategory::forClass(self::class));
-        }
-        $database = SqliteFileSwap::setAside($dbPath)->log($this->resultHandler, __METHOD__);
-        if ($database->isFailure()) {
-            SqliteFileSwap::putBack($runtime->getValue(), $runtimePath)->log($this->resultHandler, __METHOD__);
-
-            return Result::fileSystemFailure('The newer database could not be moved aside, so nothing was changed. ' . ReaderMessage::of($database))
-                ->withCause($database)->withCategory(LogCategory::forClass(self::class));
+        $names = [];
+        foreach ([$dbPath, $runtimePath] as $path) {
+            if (is_file($path)) {
+                $names[$path] = SqliteFileSwap::setAsidePathFor($path);
+            }
         }
 
-        return Result::successWithArray([$database->getValue(), $runtime->getValue()], 'Moved the newer databases aside.', LogLevel::Debug);
+        return $names;
     }
 
     /**

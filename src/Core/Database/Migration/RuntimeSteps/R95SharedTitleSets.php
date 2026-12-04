@@ -19,11 +19,11 @@ use App\Core\Models\Result;
  * {@see \App\Web\Query\SharedTitleSets}. They start empty, so the first Posters view after the update
  * builds its set once and stores it.
  */
-final class R94SharedTitleSets implements RuntimeMigrationStep
+final class R95SharedTitleSets implements RuntimeMigrationStep
 {
     public function targetVersion(): int
     {
-        return 94;
+        return 95;
     }
 
     public function describe(): string

@@ -13,7 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v291 to v292: an index of the live files by their media item, which the statement that builds the
+ * v293 to v294: an index of the live files by their media item, which the statement that builds the
  * Posters view's set reads, so the first visit after an idle spell reads 13 MB rather than every row
  * of `media_files`.
  *
@@ -29,7 +29,7 @@ use App\Core\Models\Result;
  * The step changes no row. One transaction covers it, so a failure changes nothing, and a second
  * run finds the index and makes it no second time.
  */
-final class V292PostersMatchIndex implements MigrationStep
+final class V294PostersMatchIndex implements MigrationStep
 {
     /**
      * The index, copied from {@see \App\Core\Database\Schema\CurrentSchema::POSTERS_MATCH_INDEX} when
@@ -40,7 +40,7 @@ final class V292PostersMatchIndex implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 292;
+        return 294;
     }
 
     public function describe(): string

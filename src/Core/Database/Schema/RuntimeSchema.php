@@ -506,6 +506,11 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
+        foreach (self::keptFolderViewStatements() as $sql) {
+            /* sql-identifier: keptFolderViewStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
         foreach (self::sharedTitleSetStatements() as $sql) {
             /* sql-identifier: sharedTitleSetStatements() returns only literal DDL */
             $main->exec($sql);
@@ -1558,6 +1563,51 @@ final class RuntimeSchema
                 scan_started_at TEXT    NOT NULL,
                 files           INTEGER NOT NULL,
                 PRIMARY KEY (from_item_id, to_item_id, scan_started_at)
+            ) WITHOUT ROWID',
+        ];
+    }
+
+    /**
+     * The Folder views whose counts Tabularr keeps across a scan's writes, with the folders and
+     * the files of each, see {@see \App\Web\Query\KeptFolderViews}. A view's row names the
+     * journal's token, the journal number and the highest file id it applied, and the change counts of the tables its
+     * filter reads that the journal does not cover. Its folders are counted byte for byte, and
+     * each file names its folder's row, so a file that leaves the view, or moves to another folder,
+     * is taken off the folder it was counted in. The folders are also indexed in the order a Folder
+     * view lists them, with their files, so a page reads its window of folders from the index.
+     *
+     * @return list<string>
+     */
+    public static function keptFolderViewStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_folder_views" (
+                id          INTEGER PRIMARY KEY,
+                view_key    TEXT    NOT NULL UNIQUE,
+                query_hash  TEXT    NOT NULL,
+                fixed_json  TEXT    NOT NULL,
+                journal_token TEXT  NOT NULL,
+                journal_seq INTEGER NOT NULL,
+                file_seq    INTEGER NOT NULL,
+                total_files INTEGER NOT NULL,
+                total_dirs  INTEGER NOT NULL,
+                stale       INTEGER NOT NULL DEFAULT 0,
+                built_at    INTEGER NOT NULL,
+                read_at     INTEGER NOT NULL
+            )',
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_folder_view_dirs" (
+                id        INTEGER PRIMARY KEY,
+                view_id   INTEGER NOT NULL,
+                directory TEXT    NOT NULL,
+                files     INTEGER NOT NULL,
+                UNIQUE (view_id, directory)
+            )',
+            'CREATE INDEX IF NOT EXISTS "runtime"."cache_folder_view_dirs_group" ON "cache_folder_view_dirs" (view_id, directory COLLATE NOCASE, files)',
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_folder_view_members" (
+                view_id INTEGER NOT NULL,
+                file_id INTEGER NOT NULL,
+                dir_id  INTEGER NOT NULL,
+                PRIMARY KEY (view_id, file_id)
             ) WITHOUT ROWID',
         ];
     }

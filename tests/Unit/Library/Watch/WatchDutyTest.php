@@ -1244,9 +1244,9 @@ final class WatchDutyTest extends TestCase
     {
         yield 'unknown deleted season' => ['DELETE,KIND_UNKNOWN|/media/TV/Show/Season 01', ['/media/TV/Show']];
         yield 'unknown moved season' => ['KIND_UNKNOWN,MOVED_FROM|/media/TV/Show/Season 01', ['/media/TV/Show']];
-        yield 'known directory' => ['DELETE,ISDIR|/media/TV/Show/Season 01', ['/media/TV/Show']];
+        yield 'known folder' => ['DELETE,ISDIR|/media/TV/Show/Season 01', ['/media/TV/Show']];
         yield 'partial unknown token' => ['DELETE,NOT_KIND_UNKNOWN|/media/TV/Show/Season 01', []];
-        yield 'partial directory token' => ['DELETE,NOT_ISDIR|/media/TV/Show/Season 01', []];
+        yield 'partial folder token' => ['DELETE,NOT_ISDIR|/media/TV/Show/Season 01', []];
         yield 'tokens in path' => ['DELETE|/media/TV/Show/KIND_UNKNOWN|ISDIR|OVERFLOW.txt', []];
     }
 
@@ -1888,14 +1888,14 @@ final class WatchDutyTest extends TestCase
         $this->fill([$root]);
         $this->invoke('logWatchScope', [[$root]]);
         // 3 children plus the root itself.
-        self::assertSame('Watching 1 path, ~4 directories (limit 100000): ' . $root, $this->lastScopeLine());
+        self::assertSame('Watching 1 path, ~4 folders (limit 100000): ' . $root, $this->lastScopeLine());
 
         mkdir($root . '/added-after-the-count');
         $this->setDutyState('fillSignature', '');
         $this->fill([$root]);
         $this->invoke('logWatchScope', [[$root]]);
 
-        self::assertSame('Watching 1 path, ~4 directories (limit 100000): ' . $root, $this->lastScopeLine());
+        self::assertSame('Watching 1 path, ~4 folders (limit 100000): ' . $root, $this->lastScopeLine());
     }
 
     /** A path new to the scope is counted, and the paths already counted keep their counts. */
@@ -1910,7 +1910,7 @@ final class WatchDutyTest extends TestCase
         $this->fill([$root, $other]);
         $this->invoke('logWatchScope', [[$root, $other]]);
 
-        self::assertSame('Watching 2 paths, ~6 directories (limit 100000): ' . $root . ', ' . $other, $this->lastScopeLine());
+        self::assertSame('Watching 2 paths, ~6 folders (limit 100000): ' . $root . ', ' . $other, $this->lastScopeLine());
         self::assertSame(4, $this->scopeRecord->rows[$root]->directories);
         self::assertSame(2, $this->scopeRecord->rows[$other]->directories);
     }
@@ -3447,7 +3447,7 @@ final class WatchDutyTest extends TestCase
         try {
             self::assertTrue($this->duty->tick()->isSuccess());
             self::assertSame(
-                'Watching 1 path and 1 linked folder, ~2 directories (limit 1000): ' . $library . ', ' . $link,
+                'Watching 1 path and 1 linked folder, ~2 folders (limit 1000): ' . $library . ', ' . $link,
                 $this->lastScopeLine(),
             );
         } finally {

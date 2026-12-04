@@ -333,7 +333,7 @@ final class SqliteConnectionFactory
         $uid = function_exists('posix_geteuid') ? (string) posix_geteuid() : 'n/a';
         $logger->warning(sprintf(
             '%s is not writable by this process (euid=%s): %s. In WAL mode the DB file, '
-            . 'its directory, and the -wal/-shm sidecars must all be writable. Check cross-user file ownership.',
+            . 'its folder, and the -wal/-shm sidecars must all be writable. Check cross-user file ownership.',
             basename($dbPath),
             $uid,
             implode(', ', $problems),

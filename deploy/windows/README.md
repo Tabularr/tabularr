@@ -207,7 +207,8 @@ who gets the grant and what other accounts see.
 Setup checks the database and configuration before a downgrade replaces any files. When a newer
 version changed them, `bin/check-downgrade.php` exits 3 and its report names the backup the older
 version will offer to restore, which is the newest one an update made from a schema the older version
-opens, or says that there is none, and what restoring it loses. The report names that backup by when it
+opens and brings up to date, in the backup folder or still waiting in the `.backup-working` folder
+beside the database, as the offer itself picks it, or says that there is none, and what restoring it loses. The report names that backup by when it
 was made, by the update that made it, and by its folder, and leaves its file name to the offer page,
 because that name has no space and is wider than the message box's text, so the box broke it in the
 middle wherever it stood. Setup keeps the report's lines. An interactive install shows the

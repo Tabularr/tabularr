@@ -36,6 +36,61 @@ final class GateLandingTest extends TestCase
         self::assertSame($measured, is_array($used) && ($used['job'] ?? 0.0) > 0.0);
     }
 
+    public function testABranchLandedAgainWhileItWaitsKeepsItsPlaceAndTheFirstCommandLandsTheNewTip(): void
+    {
+        $this->branch('slow', ['tests/Unit/TwoTest.php' => "<?php // SLEEPS\n"]);
+        $this->branch('a', ['src/B.php' => "<?php\n"]);
+        $this->branch('after', ['src/C.php' => "<?php\n"]);
+        $slow = $this->start('slow', '--no-verify');
+        $this->waitFor($this->root . '/asleep');
+        $first = $this->start('a', '--no-verify');
+        $this->waitForTickets('queue', 2);
+        $after = $this->start('after', '--no-verify');
+        $this->waitForTickets('queue', 3);
+        $place = \GateQueue::live($this->state('queue'))[1]['id'];
+        file_put_contents($this->root . '/a/src/B.php', "<?php // renumbered\n");
+        $this->gitIn($this->root . '/a', 'commit', '-q', '-am', 'renumbered');
+        $tip = trim($this->gitIn($this->root . '/a', 'rev-parse', 'HEAD'));
+
+        $result = $this->land('a', '--no-verify');
+
+        self::assertSame(0, $result['exit'], $result['out']);
+        self::assertStringContainsString('gate: the place of a in the line now lands ' . substr($tip, 0, 9) . '.', $result['out']);
+        $line = \GateQueue::live($this->state('queue'));
+        self::assertSame(['slow', 'a', 'after'], array_column($line, 'branch'));
+        $request = $line[1]['request'] ?? null;
+        self::assertIsArray($request);
+        self::assertSame([$place, $tip, $tip], [$line[1]['id'], $line[1]['tip'], $request['tip'] ?? null]);
+        touch($this->root . '/wake');
+        self::assertSame(0, proc_close($slow), (string) file_get_contents($this->root . '/slow.out'));
+        self::assertSame(0, proc_close($first), (string) file_get_contents($this->root . '/a.out'));
+        self::assertSame(0, proc_close($after), (string) file_get_contents($this->root . '/after.out'));
+        self::assertStringContainsString('gate: a was submitted again while it waited, so this place lands ' . substr($tip, 0, 9) . '.', (string) file_get_contents($this->root . '/a.out'));
+        $this->git('merge-base', '--is-ancestor', $tip, 'develop');
+        self::assertSame(['landed', 'landed', 'landed'], array_column(\GateFile::tail($this->state('history.jsonl'), 5), 'result'));
+    }
+
+    public function testABranchThatMovedWhileItWaitedWithoutBeingSubmittedAgainIsNotLanded(): void
+    {
+        $head = $this->head();
+        $this->branch('slow', ['tests/Unit/TwoTest.php' => "<?php // SLEEPS\n"]);
+        $this->branch('a', ['src/B.php' => "<?php\n"]);
+        $slow = $this->start('slow', '--no-verify');
+        $this->waitFor($this->root . '/asleep');
+        $first = $this->start('a', '--no-verify');
+        $this->waitForTickets('queue', 2);
+        file_put_contents($this->root . '/a/src/B.php', "<?php // moved\n");
+        $this->gitIn($this->root . '/a', 'commit', '-q', '-am', 'moved');
+
+        touch($this->root . '/wake');
+
+        self::assertSame(0, proc_close($slow), (string) file_get_contents($this->root . '/slow.out'));
+        self::assertSame(3, proc_close($first), (string) file_get_contents($this->root . '/a.out'));
+        self::assertStringContainsString('the branch moved while it waited. Submit it again.', (string) file_get_contents($this->root . '/a.err') . file_get_contents($this->root . '/a.out'));
+        self::assertNotSame($head, $this->head());
+        self::assertSame(1, \GateGit::run($this->root . '/repo', ['merge-base', '--is-ancestor', 'a', 'develop'])['exit']);
+    }
+
     public function testALandingRewritesNoFileOfTheGatesFolderMoreThanAFewTimes(): void
     {
         $this->branch('long', ['tests/Unit/TwoTest.php' => "<?php // SLEEPS\n"]);

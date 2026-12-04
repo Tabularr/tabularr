@@ -123,11 +123,11 @@ class FileCleanupSystemTask implements ExecutableTask
             ['label' => 'Artwork cache', 'did' => 'cached artwork', 'run' => fn(): Result => $this->sweepArtworkCache()],
             ['label' => 'Icon cache', 'did' => 'cached icons', 'run' => fn(): Result => $this->sweepIconCache()],
             ['label' => 'Online presets', 'did' => 'kept lists of online presets', 'run' => fn(): Result => $this->sweepOnlinePresets()],
-            ['label' => 'Temp directories', 'did' => 'temporary files', 'run' => fn(): Result => $this->tempDirectorySweeper->run()],
+            ['label' => 'Temp folders', 'did' => 'temporary files', 'run' => fn(): Result => $this->tempDirectorySweeper->run()],
             ['label' => 'HLS sessions', 'did' => 'finished streaming sessions', 'run' => fn(): Result => $this->hlsSessionSweeper->run()],
             ['label' => 'Trash retention', 'did' => 'expired items in the trash', 'trash' => true, 'run' => fn(): Result => $this->trashRetentionSweeper->run()],
             ['label' => 'Trash volumes', 'run' => fn(): Result => $this->trashVolumeRecorder->run()],
-            ['label' => 'Directory sizes', 'run' => fn(): Result => $this->directorySizeMeter->run()],
+            ['label' => 'Folder sizes', 'run' => fn(): Result => $this->directorySizeMeter->run()],
         ];
 
         $stages = StepStages::declare(array_column($steps, 'label'), $reporter);

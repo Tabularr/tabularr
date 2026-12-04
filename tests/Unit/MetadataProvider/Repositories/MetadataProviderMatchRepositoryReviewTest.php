@@ -9,6 +9,7 @@ use App\Core\Database\QueryPlanAuditor;
 use App\Core\Database\QueryPlanViolation;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\TitleSearch;
+use App\Core\Utils\RowCast;
 use App\Library\TitleNames\TitleNameRepository;
 use App\MetadataProvider\Matching\MatchCandidate;
 use App\MetadataProvider\Matching\MatchCandidateFacts;
@@ -280,6 +281,59 @@ final class MetadataProviderMatchRepositoryReviewTest extends LibraryMutationDat
 
         self::assertSame(0, self::titleScans($hidden));
         self::assertSame(1, self::titleScans($missing));
+    }
+
+    /**
+     * A count of Title Matching reads the titles a provider holds a fetched row for once, from the
+     * index of fetched rows, and never looks each title up in `metadataprovider_titles`, which on a
+     * large library read a row of the table for each of about 46,000 titles. Not Found starts from
+     * the titles the matcher found nothing for, which are few. The plans are those of a database
+     * without statistics, which a fresh install has.
+     */
+    public function testTheCountsReadTheFetchedRowsOnceFromTheirIndex(): void
+    {
+        $this->fetched(3, 1);
+        $this->seedAttempt(3, 2, 'not_found', '2026-11-01');
+        $matches = $this->repository();
+        $both = [MediaKind::Movie, MediaKind::Series];
+        $schemes = ['themoviedb' => 'tmdb'];
+
+        [, $texts] = $this->db->recordingStatements(static function () use ($matches, $both, $schemes): void {
+            self::assertSame(3, $matches->missingCount('themoviedb', [3], $both, null, $schemes)->getValue());
+            self::assertSame(1, $matches->matchedCount('themoviedb', [3], $both, null, $schemes)->getValue());
+            self::assertSame(3, $matches->lackingCount(['themoviedb' => [[3], $both]], $schemes)->getValue());
+            self::assertSame(['themoviedb' => 0], $matches->missingCounts(['themoviedb' => [[3], $both]], MetadataProviderMatchRepository::ONLY_FETCH_FAILED)->getValue());
+            self::assertSame(['themoviedb' => 1], $matches->missingCounts(['themoviedb' => [[3], $both]], MetadataProviderMatchRepository::ONLY_NOT_FOUND)->getValue());
+        });
+        $counts = array_values(array_filter($texts, static fn(string $text): bool => str_starts_with($text, 'SELECT COUNT(*)')));
+        self::assertCount(5, $counts);
+
+        foreach ($counts as $text) {
+            $plan = $this->planOf($text);
+            $reads = array_values(array_filter($plan, static fn(string $line): bool => preg_match('/^(SEARCH|SCAN) r /', $line) === 1));
+            if (str_contains($text, 'nfa')) {
+                self::assertMatchesRegularExpression('/^(SEARCH|SCAN) nfa /', $plan[0] ?? '', 'Not Found starts from the attempts: ' . implode("\n", $plan));
+
+                continue;
+            }
+            self::assertNotSame([], $reads, implode("\n", $plan));
+            foreach ($reads as $line) {
+                self::assertStringContainsString('idx_metadataprovider_titles_fetched (connection_id=?)', $line, implode("\n", $plan));
+            }
+        }
+    }
+
+    /** @return list<string> The plan of a statement the repository ran, its values left unbound. */
+    private function planOf(string $sql): array
+    {
+        $plan = $this->db->query('EXPLAIN QUERY PLAN ' . $sql);
+        self::assertNotFalse($plan, $this->db->lastErrorMsg());
+        $details = [];
+        while (($row = $plan->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $details[] = RowCast::string($row['detail'] ?? null);
+        }
+
+        return $details;
     }
 
     /** @param list<QueryPlanViolation> $violations */

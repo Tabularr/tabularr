@@ -44,8 +44,17 @@
         --badge-row-ground: var(--bg-elevated);
 
         /* Borders, as dark.css sets them. */
-        --border: oklch(29.5% 0.010 250);
-        --border-muted: oklch(26.0% 0.008 250);
+        --border: oklch(32.0% 0.010 250);
+        --border-muted: oklch(28.5% 0.008 250);
+        /* The edge of a control, a chip, a pill or a badge, and a menu's or a table's separator, a
+           step stronger than a panel's --border, so it reads on the dark grounds a panel's edge fades
+           into. At 1.5 to 1 on a menu or a field it stays a quiet line rather than an outline. */
+        --edge: oklch(37.5% 0.010 250);
+        /* A task row on the Run Task dialog's Recently Used tray takes about a third of the tray's
+           5% accent tint and the tray's own faint accent edge, so the tray reads as one set apart
+           from the category list without glowing. */
+        --task-picker-recent-bg: color-mix(in oklab, var(--accent) 1.5%, var(--bg-surface));
+        --task-picker-recent-border: var(--accent-border-muted);
         --border-hover: oklch(58.0% 0.085 185);
 
         /* Text */
@@ -459,9 +468,9 @@
         --style-black-fill: oklch(0.340 0.007 260.01);
 
         /* Neutral control, as dark.css sets it. */
-        --ctl-border: color-mix(in oklch, oklch(32.5% 0.010 250) 95%, var(--theme-fg-target));
-        --ctl-ghost-border: oklch(32.5% 0.010 250);
-        --ctl-danger-border: oklch(32.5% 0.010 250);
+        --ctl-border: var(--edge);
+        --ctl-ghost-border: var(--edge);
+        --ctl-danger-border: var(--edge);
 
         /* The filled accent controls and the danger outline label, as dark.css sets them. */
         --ctl-primary-bg: oklch(0.55 0.097 185);

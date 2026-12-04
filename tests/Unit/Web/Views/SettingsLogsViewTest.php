@@ -325,7 +325,7 @@ final class SettingsLogsViewTest extends TestCase
         self::assertSame(0, $this->countNodes($xpath, '//*[@id="logs-open-viewer"]'));
         self::assertSame(
             1,
-            $this->countNodes($xpath, '//p[contains(@class, "data-table-caption")][contains(normalize-space(.), "No log directory is configured")]'),
+            $this->countNodes($xpath, '//p[contains(@class, "data-table-caption")][contains(normalize-space(.), "No log folder is configured")]'),
         );
         self::assertSame(0, $this->countNodes($xpath, '//*[contains(@class, "table-empty")]'));
     }
