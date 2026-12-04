@@ -154,7 +154,7 @@ final class RequestBody
     /**
      * The decoded fields with every text that holds a NUL byte left out, and the refusals held for
      * the kernel to log. JSON writes the byte as `\u0000`, and a form as `%00`, so a body without
-     * either is not walked, because a posted selection can carry the ids of a whole library.
+     * either is not walked, because a posted selection can carry the IDs of a whole library.
      *
      * @param array<string, mixed> $fields
      * @return array<string, mixed>

@@ -20,7 +20,7 @@ use App\Core\Models\Result;
  * Result at Warning, and names where the text was, as `files[0][path]`.
  *
  * A value that holds no such text is answered as it was given, without a copy, because a request
- * can carry the ids of a whole library.
+ * can carry the IDs of a whole library.
  */
 final readonly class NulByteSweep
 {

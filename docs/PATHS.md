@@ -106,14 +106,14 @@ is logged and skipped, and the rest of the request, the import, or the sync goes
 
 | Where a path comes in | What happens |
 |---|---|
-| A request's query, form, JSON body, or route | `Request` and `RequestBody` leave the text out where the request is taken in, so the raw readers, such as `getBodyParams()` and `getInputParam()`, never see it either. `InputNulByteRefusals` holds each refusal, and the web kernel logs them at the end of the request under its log id. A form or a JSON body is walked only when its bytes hold `%00` or `\u0000`, because a posted selection can carry a whole library's ids |
+| A request's query, form, JSON body, or route | `Request` and `RequestBody` leave the text out where the request is taken in, so the raw readers, such as `getBodyParams()` and `getInputParam()`, never see it either. `InputNulByteRefusals` holds each refusal, and the web kernel logs them at the end of the request under its log ID. A form or a JSON body is walked only when its bytes hold `%00` or `\u0000`, because a posted selection can carry the IDs of a whole library |
 | JSON inside a request field, which is every Import from File: tag sets, presets, the tracks builder, task presets, and a settings file, the encrypted part of one included | `RequestJson` leaves the text out of what it decodes, as the request's own fields are, because JSON writes the byte as `\u0000`, which the request's sweep does not see |
 | A trigger, a webhook, or a call to `/api/v1` | A request like any other, through the two rows above |
 | `config.json` | `ConfigDocumentLoader` refuses the whole file as one it cannot read and names the setting, as for a file that is not JSON, because a setting left out takes its default, and a default database folder opens another database |
 | A command line's `--option` | A command line cannot carry the byte, but its JSON can, so `TaskOptionArgParser` leaves out an option whose value holds one once read, whatever its shape, and the task runner logs the refusal |
 | The answer of the online presets website | `OnlinePresetClient` leaves the text out, and the request that asked logs the refusal |
 | A library scan's walk, the folder watcher, and a file's MediaInfo | The system names no file with the byte, and an NFO's XML cannot hold one, so nothing is checked |
-| A database restore | Not checked yet. A restore cannot leave one row out, so the choice between refusing a backup that holds such a path and taking it is the owner's |
+| A database restore | Not checked yet. A restore cannot leave one row out, so whether to refuse a backup that holds such a path or to take it is a decision for the maintainers |
 | A connection's answer, through `PathMapper` | `localCandidatesOf()` refuses it, `toLocalCandidates()` answers an empty list, and `toLocal()` answers null. The Servarr file sync and the media server file writer log the refusal and leave the file out. Every other mapper Tabularr builds for a connection gets `withRefusalLog()` where it is built, so `toLocalCandidates()` and `toLocal()` log each refused path once at Warning, and `PathMapperRefusalLogTest` fails on a new mapper that maps a remote path without one |
 
 `InputNulByteIntakeTest` fails on code that reads PHP's request input around `Request` and on a

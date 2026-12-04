@@ -806,6 +806,10 @@ no sign-in yet.
   request values. It does not follow a value handed to a view template into the template, a
   value used as an array key, or a decoder called through a first-class callable such as
   `Json::decodeValue(...)`.
+- A text with a NUL byte names no file and is no honest value of any field, so `Request`,
+  `RequestBody`, and `RequestJson` leave it out where they take a request and its JSON in, and
+  every reader treats it as not sent. Each refusal is logged at Warning under the request, as
+  [PATHS.md](./PATHS.md#names-with-a-nul-byte) says.
 
 The refusal of a body past 8 MB follows the network gate and the host-name check, so a client outside them gets
 their `403`. It starts no session. `OversizedBodyGuard` logs every refusal as a notice and adds
