@@ -48,7 +48,7 @@ final class GateDeclaredFoldersTest extends TestCase
         foreach (['tests/Unit', 'tests/Integration'] as $suite) {
             $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::ROOT . '/' . $suite, \FilesystemIterator::SKIP_DOTS));
             foreach ($files as $file) {
-                $path = str_replace('\\', '/', (string) $file);
+                $path = $file instanceof \SplFileInfo ? str_replace('\\', '/', $file->getPathname()) : '';
                 if (!str_ends_with($path, 'Test.php')) {
                     continue;
                 }

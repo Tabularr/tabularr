@@ -416,7 +416,15 @@ final class GateRenumberTest extends TestCase
      */
     private static function idFloor(array $titles, array $libraries = ['cache_statistics' => "['library_id']"]): string
     {
-        $group = static fn(array $lines): string => implode('', array_map(static fn(string $table, string $columns): string => "            '{$table}' => {$columns},\n", array_keys($lines), $lines));
+        /** @param array<string,string> $lines */
+        $group = static function (array $lines): string {
+            $text = '';
+            foreach ($lines as $table => $columns) {
+                $text .= "            '{$table}' => {$columns},\n";
+            }
+
+            return $text;
+        };
 
         return "<?php\n\nnamespace App\\Core\\Database;\n\nfinal class IdSequenceFloor\n{\n    private const array COLUMNS = [\n"
             . "        'titles' => [\n" . $group($titles) . "        ],\n"
