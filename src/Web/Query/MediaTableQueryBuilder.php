@@ -263,6 +263,28 @@ class MediaTableQueryBuilder
     }
 
     /**
+     * {@see buildAllIdsQuery()} over the files `$candidates` names, which it reads first, so the
+     * statement tests those files alone and stops at its LIMIT as soon as enough of them match.
+     * `$candidates` yields each file once as `id`, and its placeholders take a prefix of their own.
+     */
+    public function buildAllIdsQueryOver(MediaQueryState $state, BuiltQuery $candidates): BuiltQuery
+    {
+        $all = $this->buildAllIdsQuery($state);
+        $from = 'FROM media_files mf';
+        $at = strpos($all->sql, $from);
+        if ($at === false) {
+            return $all;
+        }
+
+        // CROSS JOIN keeps the candidates as the outer loop, because SQLite never reorders it.
+        return new BuiltQuery(
+            substr($all->sql, 0, $at) . 'FROM (' . $candidates->sql . ') _candidate CROSS JOIN media_files mf ON mf.id = _candidate.id'
+            . substr($all->sql, $at + strlen($from)),
+            array_merge($candidates->bindings, $all->bindings),
+        );
+    }
+
+    /**
      * {@see buildAllIdsQuery()} narrowed to one keyset page: the ids past `$seek`, in
      * `$orderBy`, at most `$limitPlaceholder` of them. A v1 search pages with it.
      *

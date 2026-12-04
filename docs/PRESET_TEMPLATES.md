@@ -150,6 +150,18 @@ its conditions. A style with hundreds of conditions costs milliseconds a file, a
 count of a large library took 20 s and more, while the library's first hundred files with the style on them take what the
 Media page's first page takes.
 
+A style whose conditions each read one source, as Recently Added's read a date on the file, the title, a Servarr app's title or
+file, and a media server's title, season, or episode, and Missing IDs' read the title, is counted by `StyleMarkedSets` rather
+than by the table's statement, which would test every file against every condition because no index answers an OR of
+conditions on different tables. It reads the rows of each source by that source's own table and index, such as the Plex
+episodes added this week, and keeps the files those rows belong to that the Media Table shows. A set reads its rows as the
+table does, a title's winning row and only rows of a connection in use, so the count is the table's, and
+`StyleMarkedSetsTest` holds every shipped style it answers to the table's count. Date Added reads a media server's date or else
+the file's modified time, so its two sets hold more files than it marks, and the table's condition tests their files. A style
+with a condition no set reads, such as one on a file's tracks, is counted by the table's statement. The count names the files,
+so a style under the cap draws its first hundred from them and tests no condition again. The dates added have the indexes
+V290 made, which lead with the service on a media server's tables.
+
 The page sends the IDs of the style presets it has on as `style_preset_ids`, as its Styles menu does, and a column or filter
 preset is drawn with them through `ActiveStylePresets`, the same choice the Media page makes, so *Preview* shows each value as
 that person's table would. A drawing is held for each set of style presets, so turning a style on or off draws it again.
