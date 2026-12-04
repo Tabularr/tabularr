@@ -32,6 +32,7 @@ use App\Tasks\Triggers\TriggerRepository;
 use App\Web\Controllers\SetupController;
 use App\Web\Http\Request;
 use App\Web\Http\RequestTimeLimit;
+use App\Web\Setup\AddressCheckCode;
 use App\Web\Setup\AppReachCheck;
 use App\Web\Setup\SetupSchedules;
 use App\Web\Setup\SetupTriggers;
@@ -69,6 +70,9 @@ final class SetupAutomationTest extends SettingsControllerFixture
 
     /** What the fake Sonarr's test with the check code found at the address. */
     public MediaManagerWebhookReach $checkReach = MediaManagerWebhookReach::Reached;
+
+    /** Whether the fake Sonarr's passing test reached this install's hook, rather than a server that answers every request with a success. */
+    public bool $hookReceives = true;
 
     /** What the fake Sonarr answers to an install, success or a refusal. */
     private bool $installSucceeds = true;
@@ -1122,6 +1126,28 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertSame(['check', 'check', 'install'], array_column($this->calls, 'kind'));
     }
 
+    /**
+     * A server that answers every request with a success passes the app's own test, so Setup hands
+     * over a token only when this install's hook received the check code.
+     */
+    public function testSaveSendsNoTokenToAnAddressWhereEveryRequestSucceeds(): void
+    {
+        $this->hookReceives = false;
+
+        $refused = $this->saveNow('http://192.168.1.10:7676', [], ['sonarr']);
+
+        self::assertTrue($refused->isFailure());
+        self::assertSame(['check'], array_column($this->calls, 'kind'), 'only the check, with its code, reached the app');
+        self::assertStringContainsString('Sonarr tried http://192.168.1.10:7676 and ' . AppReachCheck::reachLabel(MediaManagerWebhookReach::Refused->value) . ', so Setup sent Sonarr no token', $refused->getMessage());
+        self::assertSame([], $this->service(TriggerRepository::class)->listAll()->getValue());
+    }
+
+    /** Hands the check's code to this install's hook, as the app's test does when it reaches Tabularr. */
+    public function hookAccepts(MediaManagerWebhook $webhook): void
+    {
+        $this->service(AddressCheckCode::class)->accept($webhook->token);
+    }
+
     public function testAWebhookTheAppRefusesLeavesNoTriggerAndNoUsableToken(): void
     {
         $this->installSucceeds = false;
@@ -1252,6 +1278,9 @@ final class SetupAutomationTest extends SettingsControllerFixture
             public function check(Connection $connection, MediaManagerWebhook $webhook): Result
             {
                 $this->test->record('check', $connection, $webhook);
+                if ($this->test->checkReach === MediaManagerWebhookReach::Reached && $this->test->hookReceives) {
+                    $this->test->hookAccepts($webhook);
+                }
 
                 return Result::successWithObject(new MediaManagerWebhookCheck($this->test->checkReach));
             }

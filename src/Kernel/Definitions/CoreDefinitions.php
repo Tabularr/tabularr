@@ -627,6 +627,9 @@ final class CoreDefinitions
                         self::resolve($container, \App\MediaManager\Health\UnplacedAlbumsHealthCheck::class),
                         self::resolve($container, \App\Library\Files\LibraryFileCount::class),
                     ],
+                    [
+                        self::resolve($container, \App\Web\Repositories\DefaultFolderViewCount::class),
+                    ],
                 );
             },
         ];

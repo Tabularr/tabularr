@@ -28,9 +28,45 @@ All notable changes to this project are documented here. The format follows
   0.2.1, now holds bug fixes of any size, and still never changes the database or the settings file,
   so you can go back from it by installing the version before it. A new feature or a change to the
   database or the settings file moves the middle number.
+- **Performance — The first Folder View page after a scan that added files opens as fast as any
+  other.** A scan that adds files now counts the files and folders of the Folder View that shows
+  every library with no filter as it ends, so the first page after it reads that count rather than
+  counting them, which took about 300 ms on a library of a million files. A task run from the
+  command line counts again the counts the top bar and the pages show as it ends, as a run that
+  Tabularr starts does, so the first page after it does not count them either. The "Slow request
+  detail" line in the log now says how long a request waited for a busy worker before Tabularr
+  started on it, and a page that a person waited for that long counts as slow.
+- **Deploy — The third-party notices no longer name libedit and ncurses as part of the Linux
+  runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
+  Kerberos used them and it already left that runtime, so the build no longer makes them and the
+  notices, and the License tag of the .rpm, credit only what the runtime holds.
 
 ### Fixed
 
+- **Library — After a metadata provider is turned on, later Library Scans reach every title it
+  still owes.** A plain Library Scan asks the provider about at most 1,000 of the titles it still
+  owes, the ones that waited longest first. A title it could not answer, such as one no source
+  gives an ID for while Match Titles by Name is off, kept its place at the front, so once 1,000
+  such titles waited there, every later scan asked about the same titles and never reached the
+  rest. A title a scan could not answer now goes to the back, so the next scan reaches the titles
+  behind it.
+- **Security — A trigger's token goes to Sonarr, Radarr, or Lidarr only after this Tabularr received
+  the app's test message at that address.** Setup's Automation step, Add to Sonarr in the trigger
+  wizard, and Update Webhooks on Settings, Status ask the app to send a test with a check code first,
+  and the app reports that test as passed when any server answers it, so an address where a server
+  other than Tabularr answers every request now reads as a server that did not answer as Tabularr, and
+  gets no token and no webhook.
+- **Library — Keep Both on a moved title stays kept, and a moved title a scan finds stays offered,
+  when another page counts the moved titles at the same moment.** The count could write over a
+  decision made or a pair found while it read, so a kept pair came back on the Moved Titles view of
+  the Metadata Matches page with buttons that both said it was no longer offered, or a new pair was
+  never offered. The count now writes only when nothing it read has changed, and the next page counts
+  again otherwise.
+- **Performance — Every page answers a few milliseconds sooner on a library with many folders bound
+  to a media manager.** Each stored count a page shows read every table's change count again, which
+  took about a millisecond each time and twenty times a page with twenty library folders bound to
+  Sonarr, Radarr, or Lidarr. The change counts are now read again only when something could have
+  changed them.
 - **Library — A title that both TheTVDB and TMDB give a cast keeps both casts, and a Deep Scan &
   Update no longer writes them again every time.** Each provider replaces only the cast it gave, so a
   second Deep Scan & Update of a title that did not change writes no credit. The title shows the cast
@@ -103,6 +139,11 @@ All notable changes to this project are documented here. The format follows
   Such a path names no file. When Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby sends one, or a
   stored row holds one, Tabularr leaves it out and says so in the log, where PHP 8.6, which Tabularr
   runs on, threw an error at the first check of the disk.
+- **Processing — Clean Subtitle Files and Fix Subtitle Files leave a UTF-16 or UTF-32 subtitle that needs
+  nothing as it is.** Both tasks write such a subtitle back in its own encoding, but they still counted
+  reading it as a change, so Clean Subtitle Files rewrote a clean UTF-16 subtitle and said its encoding
+  was converted to UTF-8, and Fix Subtitle Files rewrote one whose cues it kept as they were. Both now
+  leave it as they leave the same subtitle in UTF-8, and the subtitle preview still says it is not UTF-8.
 
 ## [0.1.0-beta] - 2026-12-03
 

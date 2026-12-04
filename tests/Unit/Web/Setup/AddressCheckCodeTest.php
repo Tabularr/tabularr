@@ -49,6 +49,35 @@ final class AddressCheckCodeTest extends TestCase
         self::assertFalse($codes->validates('tbr_0123456789abcdef', 1_000_000));
     }
 
+    /**
+     * A server that answers every request with a success also answers the app's test, so a check
+     * passes only when the hook of this install received its code, and one receipt proves one check.
+     */
+    public function testACodeIsReceivedOnlyOnceTheHookAcceptedIt(): void
+    {
+        $codes = new AddressCheckCode($this->keyPath);
+        $code = $codes->issue();
+        $other = $codes->issue();
+
+        self::assertFalse($codes->wasReceived($code), 'a code no hook accepted was not received');
+        self::assertTrue($codes->accept($code));
+        self::assertFalse($codes->wasReceived($other), 'a receipt proves only its own code');
+        self::assertTrue($codes->wasReceived($code));
+        self::assertFalse($codes->wasReceived($code), 'a receipt proves one check');
+    }
+
+    /** The hook refuses a code this install did not sign, and records no receipt for it. */
+    public function testTheHookRecordsNoReceiptForACodeItRefuses(): void
+    {
+        $codes = new AddressCheckCode($this->keyPath);
+        $parts = explode('.', $codes->issue());
+        $altered = $parts[0] . '.' . $parts[1] . '.' . str_repeat('0', 64);
+
+        self::assertFalse($codes->accept($altered));
+        self::assertFalse($codes->accept('../../x'));
+        self::assertFalse($codes->wasReceived($altered));
+    }
+
     public function testNoKeyFileMeansNoCodeValidates(): void
     {
         self::assertFalse((new AddressCheckCode($this->keyPath))->validates(str_repeat('1', 10) . '.' . str_repeat('a', 32) . '.' . str_repeat('b', 64), 1));

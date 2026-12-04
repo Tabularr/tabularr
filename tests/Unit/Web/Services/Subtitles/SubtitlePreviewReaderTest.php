@@ -55,6 +55,18 @@ final class SubtitlePreviewReaderTest extends TestCase
         self::assertTrue($content->legacyEncoding);
     }
 
+    /** A file in UTF-16 is not UTF-8 either, although a clean of it no longer counts its decoding as a change. */
+    public function testAUtf16FileIsReadAndMarked(): void
+    {
+        file_put_contents($this->season . '/Harbor Lights - S01E04 - The Tide Table.en.srt', "\xFF\xFE" . mb_convert_encoding(self::SRT_TEXT, 'UTF-16LE', 'UTF-8'));
+
+        $content = $this->reader()->read($this->located($this->externalKey('.en.srt')));
+
+        self::assertSame(SubtitlePreviewState::Ready, $content->state);
+        self::assertSame('The tide table says', $content->cues->cues[0]->text);
+        self::assertTrue($content->legacyEncoding);
+    }
+
     public function testAnExternalPgsStreamReadsAsTimingWithTheStreamForThePlayer(): void
     {
         $content = $this->reader()->read($this->located($this->externalKey('.en.sup')));

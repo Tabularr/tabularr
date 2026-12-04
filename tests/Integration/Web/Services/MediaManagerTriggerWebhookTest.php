@@ -24,6 +24,7 @@ use App\Tasks\Triggers\TriggerRepository;
 use App\Web\Controllers\TriggerController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Setup\AddressCheckCode;
 use App\Web\Setup\SetupTriggers;
 use Tests\Support\AssertsResults;
 use Tests\Support\Web\SettingsControllerFixture;
@@ -58,6 +59,9 @@ final class MediaManagerTriggerWebhookTest extends SettingsControllerFixture
 
     /** @var list<string> the addresses where a server answers that is not Tabularr */
     public array $refusing = [];
+
+    /** @var list<string> the addresses where a server answers every request with a success, so the app's test passes there but never reaches this Tabularr */
+    public array $answeringEverything = [];
 
     /** Whether the fake Sonarrs answer Tabularr at all. */
     public bool $answering = true;
@@ -249,6 +253,23 @@ final class MediaManagerTriggerWebhookTest extends SettingsControllerFixture
         $this->refusing = [];
         $this->add($id, ['sonarr']);
         self::assertSame([$this->tokenOf($id)], $this->sentTokens, 'a proved address gets the token');
+    }
+
+    /**
+     * A server that answers every request with a success passes the app's own test, so only a test
+     * that this install's hook received proves the address, and the token never goes to such a server.
+     */
+    public function testAnAddressWhereEveryRequestSucceedsGetsNoToken(): void
+    {
+        $id = $this->trigger('Imports');
+        $this->answeringEverything = [self::BROWSER];
+
+        self::assertFalse($this->check($id)['apps'][0]['reached'], 'the check step does not call it Tabularr');
+        $added = $this->addAnswer($id, ['sonarr']);
+
+        self::assertSame([], $this->sentTokens, 'no token left Tabularr');
+        self::assertFalse($added['apps'][0]['added']);
+        self::assertStringContainsString('reached a server that did not answer as Tabularr, so Tabularr sent it no token', $added['apps'][0]['line']);
     }
 
     /**
@@ -494,6 +515,18 @@ final class MediaManagerTriggerWebhookTest extends SettingsControllerFixture
         return array_any($this->reachable, static fn(string $address): bool => str_starts_with($url, $address . '/'));
     }
 
+    /** Whether a server that answers every request with a success, and is not Tabularr, answers at the start of `$url`. */
+    public function answersEverything(string $url): bool
+    {
+        return array_any($this->answeringEverything, static fn(string $address): bool => str_starts_with($url, $address . '/'));
+    }
+
+    /** Hands the check's code to this install's hook, as the app's test does when it reaches Tabularr, and answers what the app then reports. */
+    public function hookReceives(MediaManagerWebhook $webhook): MediaManagerWebhookReach
+    {
+        return $this->service(AddressCheckCode::class)->accept($webhook->token) ? MediaManagerWebhookReach::Reached : MediaManagerWebhookReach::Refused;
+    }
+
     /** Whether a server that is not Tabularr answers at the start of `$url`. */
     public function refuses(string $url): bool
     {
@@ -550,7 +583,8 @@ final class MediaManagerTriggerWebhookTest extends SettingsControllerFixture
                 }
                 $reach = match (true) {
                     $this->test->refuses($webhook->url) => MediaManagerWebhookReach::Refused,
-                    $this->test->reaches($webhook->url) => MediaManagerWebhookReach::Reached,
+                    $this->test->answersEverything($webhook->url) => MediaManagerWebhookReach::Reached,
+                    $this->test->reaches($webhook->url) => $this->test->hookReceives($webhook),
                     default => MediaManagerWebhookReach::NoAnswer,
                 };
 

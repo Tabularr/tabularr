@@ -480,16 +480,16 @@ does not go with, and ImageMagick brought it in. This runtime has neither.
 
 | Part | What it is |
 |---|---|
-| `deploy/macos/frankenphp-build.json` | What differs from `deploy/linux/frankenphp-build.json`: the libraries, the darwin-arm64 Go of the same release, macOS 15.0, and the lists the check reads |
+| `deploy/macos/frankenphp-build.json` | What differs from `deploy/linux/frankenphp-build.json`: the libraries it builds and refuses, the darwin-arm64 Go of the same release, macOS 15.0, and the lists the check reads |
 | `deploy/linux/frankenphp-build.php` | The driver of all three runtimes. `plan --platform=macos-aarch64` prepares the build on Linux and stops before it |
 | `deploy/macos/check-runtime.php` | Refuses any other file. It reads the Mach-O file, so it runs on every system |
 | `deploy/macos/pin-runtime.py` | Puts the built file into the pin |
 
 | The same as on Linux | Other than on Linux |
 |---|---|
-| FrankenPHP, PHP, SQLite, Caddy, Mercure, xcaddy, Go's release, the build tags, the extensions, and each library's version | Apple's clang and linker in place of the builder image, so the compiler is the Mac's |
+| FrankenPHP, PHP, SQLite, Caddy, Mercure, xcaddy, Go's release, the build tags, the extensions, and each library and its version | Apple's clang and linker in place of the builder image, so the compiler is the Mac's |
 | The three patches of static-php-cli: the FrankenPHP module's version, SQLite's configure, and xcaddy's version | No patch of `proc_open()`. macOS has `posix_spawn_file_actions_addchdir_np()` since 10.15, and PHP picks it by the deployment target |
-| `SOURCE_DATE_EPOCH`, `-trimpath`, and a fixed `PHP_UNAME` | No libedit and no ncurses, which the Linux recipe keeps. curl is built without Kerberos on both, so neither runtime carries krb5 or Apple's Kerberos framework |
+| `SOURCE_DATE_EPOCH`, `-trimpath`, and a fixed `PHP_UNAME` | No link to Apple's Kerberos framework, because curl is built without Kerberos on both, which keeps krb5 out of the Linux runtime too |
 
 The stated minimum is the deployment target of every file. A newer SDK also links functions that macOS
 lacks, so the driver compiles with `-Werror=unguarded-availability-new`, which also answers CMake's

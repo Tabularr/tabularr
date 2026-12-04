@@ -245,11 +245,15 @@ final class AdditionalFilesMatchSetCacheTest extends TestCase
         return $events;
     }
 
-    /** @return list<string> */
+    /**
+     * The TEMP tables of this connection, leaving out the marker the change probe keeps beside its counts.
+     *
+     * @return list<string>
+     */
     private function tempTables(): array
     {
         $tables = [];
-        $result = $this->db->query("SELECT name FROM sqlite_temp_master WHERE type = 'table' ORDER BY name");
+        $result = $this->db->query("SELECT name FROM sqlite_temp_master WHERE type = 'table' AND name <> '" . ConnectionChangeProbe::COUNTS_MARKER . "' ORDER BY name");
         self::assertNotFalse($result);
         while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
             $tables[] = RowCast::string($row['name'] ?? '');

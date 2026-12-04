@@ -228,7 +228,10 @@ refuses is listed under "Can't be processed" with the gate's reason.
   SubFixer's layout. An external file is compared byte by byte, and a result that differs
   only in its layout, such as its line endings or a byte order mark, while
   `FixProvenance::changesNoCue()` finds every cue's times and text unchanged, needs no fix
-  and is not written.
+  and is not written. A file in UTF-16 or UTF-32 is read in UTF-8 for that comparison,
+  because the task writes it back in its own encoding, and its decoding is
+  `SubtitleChangeReason::UnicodeDecoded`, a normalization, so Clean Subtitle Files leaves
+  such a file as it is when nothing else changes.
 
 ## Legacy code pages
 

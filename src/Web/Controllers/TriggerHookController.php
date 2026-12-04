@@ -345,7 +345,7 @@ final class TriggerHookController
         if ($presented === '') {
             $presented = ApiAuthGuard::basicToken($request);
         }
-        if (!$this->addressCheckCode->validates($presented)) {
+        if (!$this->addressCheckCode->accept($presented)) {
             $this->logger->notice('The address check hook refused a request without a valid check code.', LogCategory::forClass(self::class));
 
             return V1Responder::problem($request, new Problem(ErrorCode::Unauthenticated, 'This request carries no valid address check code.'));

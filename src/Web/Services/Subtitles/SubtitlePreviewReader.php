@@ -140,7 +140,7 @@ final readonly class SubtitlePreviewReader
             $source->path,
             null,
             $bytes,
-            in_array(SubtitleChangeReason::EncodingConverted, $normalized->reasons, true),
+            in_array(SubtitleChangeReason::EncodingConverted, $normalized->reasons, true) || in_array(SubtitleChangeReason::UnicodeDecoded, $normalized->reasons, true),
         );
     }
 
