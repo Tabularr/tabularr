@@ -205,7 +205,7 @@ class LidarrUpdateProcessor
             return $this->fallbackRescan($context, $oldPath, $newPath, 'artist record could not be read');
         }
 
-        $mapper = new PathMapper($context->getPathMappings());
+        $mapper = (new PathMapper($context->getPathMappings()))->withRefusalLog($this->resultHandler, __METHOD__);
         $artistPath = is_string($artist['path'] ?? null) ? $artist['path'] : '';
         $intentMatchedReality = false;
         foreach ($mapper->toLocalCandidates($artistPath) as $candidate) {
@@ -290,7 +290,7 @@ class LidarrUpdateProcessor
     /** @param list<string> $localFolders */
     private function rescanFolders(ServarrContext $context, array $localFolders): bool
     {
-        $mapper = new PathMapper($context->getPathMappings());
+        $mapper = (new PathMapper($context->getPathMappings()))->withRefusalLog($this->resultHandler, __METHOD__);
         $remoteFolders = [];
         foreach ($localFolders as $folder) {
             foreach ($mapper->toRemoteCandidates($folder) as $remoteFolder) {

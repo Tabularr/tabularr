@@ -105,7 +105,7 @@ class LibrarySuggestions
         $candidatesByFolder = [];
         $everyCandidate = [];
         foreach ($reads as $read) {
-            $mapper = new PathMapper($read['connection']->pathMappings);
+            $mapper = (new PathMapper($read['connection']->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
             foreach ($read['libraries'] as $held) {
                 foreach ($held->folders as $folder) {
                     $candidates = $mapper->toLocalCandidates($folder);

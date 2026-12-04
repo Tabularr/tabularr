@@ -7,8 +7,10 @@ namespace Tests\Unit\Config\Model;
 use App\Config\Model\PathMapper;
 use App\Core\Models\LogLevel;
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Logging\SpyLogger;
 
 final class PathMapperTest extends TestCase
 {
@@ -475,5 +477,35 @@ final class PathMapperTest extends TestCase
         $mapped = (new PathMapper([['remote' => '/data', 'local' => '/srv']]))->localCandidatesOf('/data/a.mkv');
         self::assertTrue($mapped->isSuccess());
         self::assertSame(['/srv/a.mkv'], $mapped->getValue());
+    }
+
+    /**
+     * A mapper given a refusal log logs each path it refuses at Warning once, under the place
+     * that built it, so a sync that asks about one location many times logs it once, and a
+     * mapper with no refusal log stays silent, as a caller that logs the refusal itself needs.
+     */
+    public function testARefusalLogHearsEachRefusedPathOnce(): void
+    {
+        $logger = new SpyLogger();
+        $mapper = (new PathMapper([['remote' => '/data', 'local' => '/srv']]))->withRefusalLog(new ResultHandler($logger), 'PlexSyncService::run');
+
+        self::assertSame([], $mapper->toLocalCandidates("/data/a\0b.mkv"));
+        self::assertSame([], $mapper->toLocalCandidates("/data/a\0b.mkv"));
+        self::assertNull($mapper->toLocal("/data/a\0b.mkv"));
+        self::assertNull($mapper->toLocal("/data/c\0d.mkv"));
+        self::assertSame(['/srv/a.mkv'], $mapper->toLocalCandidates('/data/a.mkv'));
+
+        $warnings = $logger->messagesAt(LogLevel::Warning);
+        self::assertCount(2, $warnings, 'Each refused path is logged once.');
+        self::assertStringContainsString('/data/a\0b.mkv, holds a NUL byte', $warnings[0]);
+        self::assertStringContainsString('/data/c\0d.mkv, holds a NUL byte', $warnings[1]);
+        self::assertSame('PlexSyncService::run', $logger->entries[0]['origin']);
+
+        $silent = new SpyLogger();
+        $plain = new PathMapper([]);
+        self::assertSame([], $plain->toLocalCandidates("/data/a\0b.mkv"));
+        self::assertSame([], $silent->entries);
+        self::assertSame(['/data/a.mkv'], $plain->withRefusalLog(new ResultHandler($silent), 'Test')->toLocalCandidates('/data/a.mkv'), 'The copy maps as the mapper does.');
+        self::assertSame([], $silent->entries);
     }
 }

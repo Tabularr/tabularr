@@ -74,7 +74,7 @@ abstract class EncoderQueueProbe implements FileUseProbe
             }
             [$inProgress, $queued] = $this->snapshots[$connection->id] ??= [new RemotePathSnapshot(), new RemotePathSnapshot()];
             $baseUrl = $this->connectionRegistry->buildConnectionBaseUrl($connection);
-            $mapper = static fn(): PathMapper => new PathMapper($connection->pathMappings);
+            $mapper = fn(): PathMapper => (new PathMapper($connection->pathMappings))->withRefusalLog($this->logger, self::class);
             $now = $this->monotonicClock->now();
 
             $this->report($connection, $inProgress->refreshIfDue(

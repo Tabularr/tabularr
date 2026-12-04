@@ -92,7 +92,7 @@ class ServarrReleaseEditor
             foreach ($read->getValue() as $file) {
                 $remoteFiles[$file->id] = $file;
             }
-            $mapper = new PathMapper($context->getPathMappings());
+            $mapper = (new PathMapper($context->getPathMappings()))->withRefusalLog($this->resultHandler, __METHOD__);
             foreach ($group['files'] as $id => $selected) {
                 $file = $remoteFiles[$selected['remote']] ?? null;
                 $matches = false;

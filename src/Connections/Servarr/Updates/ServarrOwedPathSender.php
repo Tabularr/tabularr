@@ -84,7 +84,7 @@ class ServarrOwedPathSender
      */
     public function settle(ServarrContext $context, array $item, string $titlePath): Result
     {
-        $paths = new ServarrTitlePath($context->getPathMappings(), $this->contexts->coveredLibraryPaths());
+        $paths = (new ServarrTitlePath($context->getPathMappings(), $this->contexts->coveredLibraryPaths()))->withRefusalLog($this->resultHandler, __METHOD__);
         $servicePath = Cast::toString($item['path'] ?? '');
         $itemId = Cast::toInt($item['id'] ?? 0);
         if ($servicePath === '' || $itemId < 1 || $paths->serviceHoldsTitleAt($servicePath, $titlePath)) {
@@ -117,7 +117,7 @@ class ServarrOwedPathSender
             return 0;
         }
 
-        $paths = new ServarrTitlePath($context->getPathMappings(), $this->contexts->coveredLibraryPaths());
+        $paths = (new ServarrTitlePath($context->getPathMappings(), $this->contexts->coveredLibraryPaths()))->withRefusalLog($this->resultHandler, __METHOD__);
         $sent = 0;
         foreach ($rows->getValue() as $row) {
             $read = $this->items->findItem($context, $row->remoteId);

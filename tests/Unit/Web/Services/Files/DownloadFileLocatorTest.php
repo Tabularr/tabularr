@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Services\Files;
 
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -22,6 +23,7 @@ use Tests\Support\Files\FileLookup;
 use Tests\Support\Files\InProcessDiskQuestions;
 use Tests\Support\Files\ProbeGuardFactory;
 use Tests\Support\Files\UnreadableMediaFiles;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesDirectoryLinks;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -155,8 +157,32 @@ final class DownloadFileLocatorTest extends TestCase
         self::assertSame(503, $located instanceof \App\Web\Http\Response ? $located->getStatusCode() : 200);
     }
 
-    private function locator(?MediaFile $row, ?UnreachableRootGuard $rootGuard = null, ?MediaFileRepository $files = null): DownloadFileLocator
+    /**
+     * A stored path with a NUL byte names no file, so the download is refused as not found
+     * before the disk is asked, and the refusal is logged at Warning with the byte shown as
+     * `\0` rather than written raw into the log.
+     */
+    public function testAStoredPathWithANulByteIsRefusedBeforeTheDiskIsAsked(): void
     {
+        $disk = new InProcessDiskQuestions();
+        $logger = new SpyLogger();
+
+        $refusal = $this->locator($this->row($this->library . "/Show/a\0b.mkv"), ProbeGuardFactory::silentShare('//nas/media', $disk), null, $logger)->locate(5);
+
+        $this->assertRefused($refusal, 404, 'File not found');
+        $warnings = $logger->messagesAt(LogLevel::Warning);
+        self::assertCount(1, $warnings);
+        self::assertStringContainsString('/Show/a\0b.mkv, holds a NUL byte', $warnings[0]);
+        foreach ($logger->entries as $entry) {
+            self::assertIsString($entry['message']);
+            self::assertStringNotContainsString("\0", $entry['message']);
+        }
+        self::assertSame([], $disk->asked);
+    }
+
+    private function locator(?MediaFile $row, ?UnreachableRootGuard $rootGuard = null, ?MediaFileRepository $files = null, ?LoggerInterface $logger = null): DownloadFileLocator
+    {
+        $logger ??= self::createStub(LoggerInterface::class);
         if ($files === null) {
             $files = self::createStub(MediaFileRepository::class);
             $files->method('findFileById')->willReturn(FileLookup::found($row));
@@ -168,7 +194,7 @@ final class DownloadFileLocatorTest extends TestCase
         ));
         $guard = new LibraryPathGuard($libraries, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
 
-        return new DownloadFileLocator($files, $guard, $rootGuard ?? ProbeGuardFactory::probesEverything(), self::createStub(LoggerInterface::class), new \App\Core\Utils\ResultHandler(self::createStub(LoggerInterface::class)));
+        return new DownloadFileLocator($files, $guard, $rootGuard ?? ProbeGuardFactory::probesEverything(), $logger, new \App\Core\Utils\ResultHandler($logger));
     }
 
     private function row(string $path, ?string $deletedAt = null): MediaFile

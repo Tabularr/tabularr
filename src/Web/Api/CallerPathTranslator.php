@@ -9,6 +9,7 @@ use App\Config\Model\PathMapper;
 use App\Core\Utils\Cast;
 use App\Core\Utils\MountMapResolver;
 use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
 
 /**
  * Rewrites the paths a token caller sends into server paths and the server paths an answer
@@ -28,7 +29,10 @@ use App\Core\Utils\PathNormalizer;
  */
 final class CallerPathTranslator
 {
-    public function __construct(private readonly MountMapResolver $mountMapResolver) {}
+    public function __construct(
+        private readonly MountMapResolver $mountMapResolver,
+        private readonly ResultHandler $resultHandler,
+    ) {}
 
     /**
      * @param list<string> $paths
@@ -39,7 +43,7 @@ final class CallerPathTranslator
     {
         // Built per call. The services outlive the request in FrankenPHP worker mode, and
         // the rules belong to the caller.
-        $callerMapper = new PathMapper($token === null ? [] : $token->pathMappings);
+        $callerMapper = (new PathMapper($token === null ? [] : $token->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
 
         $translated = [];
         foreach ($paths as $path) {
@@ -73,7 +77,7 @@ final class CallerPathTranslator
      */
     public function toCallerThrough(array $pathMappings): \Closure
     {
-        $callerMapper = $pathMappings === [] ? null : new PathMapper($pathMappings);
+        $callerMapper = $pathMappings === [] ? null : (new PathMapper($pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
 
         return function (string $path) use ($callerMapper): string {
             $clientPath = $this->mountMapResolver->mapServerToClient($path);

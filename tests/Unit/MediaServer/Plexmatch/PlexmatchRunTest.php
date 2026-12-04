@@ -692,7 +692,7 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
             $merge,
             new PlexmatchWatchHistory(
                 new WatchHistorySaver($histories, $registry, $files, $store, $databases, $this->handler()),
-                new WatchHistoryRestorer($histories, $registry, $files, $store, $databases, new WatchRestoreRunFactory(), $this->handler()),
+                new WatchHistoryRestorer($histories, $registry, $files, $store, $databases, new WatchRestoreRunFactory($this->handler()), $this->handler()),
                 $store,
                 $this->handler(),
                 'why',

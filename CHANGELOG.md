@@ -54,6 +54,12 @@ All notable changes to this project are documented here. The format follows
   ranked them in their built-in order for the cast, while the title's name and poster came from the
   provider the merge put first, so a title could show TVDB's cast beside TMDB's name. The cast now
   follows the order the merge uses.
+- **Connections — A path with a NUL byte that a connection sends is logged wherever Tabularr leaves
+  it out.** Plex, Jellyfin, Emby, Bazarr, Tdarr, Lidarr, and the other connections already mapped such
+  a path to no file, because no file name can hold the byte, but most of them left it out without a
+  word. Each now writes one Warning on the Events page for each such path, with the byte shown as
+  `\0`. Playing, streaming, or downloading a file whose stored path holds the byte now answers that the
+  file is not on disk before asking the disk, and logs the same Warning.
 - **Library — After a metadata provider is turned on, later Library Scans reach every title it
   still owes.** A plain Library Scan asks the provider about at most 1,000 of the titles it still
   owes, the ones that waited longest first. A title it could not answer, such as one no source

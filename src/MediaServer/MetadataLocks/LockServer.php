@@ -12,18 +12,18 @@ use App\Core\Utils\PathNormalizer;
 /** One media server whose items have field locks, as it is connected. */
 final readonly class LockServer
 {
-    private PathMapper $mapper;
-
-    /** @param string $id What tells the server, as it answered. */
+    /**
+     * @param string $id What tells the server, as it answered.
+     * @param PathMapper $mapper The connection's mapper, which logs a path it refuses.
+     */
     public function __construct(
         private MediaServerMetadataLocks $service,
         public Connection $connection,
         private string $baseUrl,
         public int $connectionId,
         public string $id,
-    ) {
-        $this->mapper = new PathMapper($connection->pathMappings);
-    }
+        private PathMapper $mapper,
+    ) {}
 
     /**
      * @param list<string> $remoteIds

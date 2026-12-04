@@ -4843,7 +4843,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         ]));
         $api->expects(self::once())->method('findTitlesByName')->with(self::anything(), self::anything(), 'tv', 'Series', 'Scrubs')
             ->willReturn(Result::successWithArray([['Id' => '2026', 'Name' => $remoteName, 'Path' => '/srv/TV/Scrubs (2026)/']]));
-        $run = \App\MediaServer\Sync\MediaServerSyncRun::start($connection, 1, MediaServerService::from($type), 'http://host', 'key', new MediaServerSyncStats(), new \App\Core\Progress\NullWorkProgress(), null, false, false, MusicSectionMode::Exclude, ['/media']);
+        $run = \App\MediaServer\Sync\MediaServerSyncRun::start($connection, 1, MediaServerService::from($type), 'http://host', 'key', new MediaServerSyncStats(), new \App\Core\Progress\NullWorkProgress(), null, false, false, MusicSectionMode::Exclude, ['/media'], new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()));
 
         self::assertSame([7 => [['remote_id' => '2026', 'library_type' => 'series', 'remote_library_id' => 'tv']]], $this->service($api, $connection)->locateTitles($run, [7 => ['title' => 'Scrubs', 'kind' => 'series', 'title_path' => '/media/TV/Scrubs (2026)']]));
     }
@@ -5143,6 +5143,27 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         yield 'folder on the page' => [true];
     }
 
+    /**
+     * A folder Jellyfin sends with a NUL byte names no file, so the title is not located there,
+     * and the refusal is logged once at Warning though two libraries hold the folder.
+     */
+    public function testAServerPathWithANulByteLocatesNothingAndIsLoggedOnce(): void
+    {
+        $api = self::createStub(JellyfinFamilyApiClient::class);
+        $api->method('getLibraries')->willReturn(Result::successWithArray([
+            ['ItemId' => 'a', 'CollectionType' => 'tvshows', 'Locations' => ['/media']],
+            ['ItemId' => 'b', 'CollectionType' => 'tvshows', 'Locations' => ['/media']],
+        ]));
+        $api->method('findTitlesByName')->willReturn(Result::successWithArray([['Id' => 'show', 'Path' => "/media/Sh\0ow"]]));
+        $refusals = new \Tests\Support\Logging\SpyLogger();
+        $run = $this->adapterRun(null, 'jellyfin', $refusals);
+
+        self::assertSame([], $this->service($api)->locateTitles($run, [7 => ['title' => 'Show', 'kind' => 'series', 'title_path' => '/media/Show']]));
+        $warnings = $refusals->messagesAt(\App\Core\Models\LogLevel::Warning);
+        self::assertCount(1, $warnings);
+        self::assertStringContainsString('/media/Sh\0ow, holds a NUL byte', $warnings[0]);
+    }
+
     /** A failed search in one library may hide a second item at the folder in that library. */
     public function testAFailedSearchInOneLibraryLocatesNothingFromAnother(): void
     {
@@ -5160,7 +5181,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         self::assertSame(1, $run->stats->getPagesFailed());
     }
 
-    private function adapterRun(?\App\Core\Progress\WorkProgressListener $progress = null, string $service = 'jellyfin'): \App\MediaServer\Sync\MediaServerSyncRun
+    private function adapterRun(?\App\Core\Progress\WorkProgressListener $progress = null, string $service = 'jellyfin', ?\Tests\Support\Logging\SpyLogger $refusals = null): \App\MediaServer\Sync\MediaServerSyncRun
     {
         return \App\MediaServer\Sync\MediaServerSyncRun::start(
             $this->connection(),
@@ -5175,6 +5196,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
             false,
             MusicSectionMode::Include,
             ['/media'],
+            new \App\Core\Utils\ResultHandler($refusals ?? new \Tests\Support\Logging\SpyLogger()),
         );
     }
 

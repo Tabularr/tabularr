@@ -118,7 +118,7 @@ final readonly class MediaServerFolderCheck
             return $roots;
         }
 
-        $mapper = new PathMapper($connection->pathMappings);
+        $mapper = (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         $folders = [];
         foreach ($roots->getValue() as $root) {
             foreach ($mapper->toLocalCandidates($root) as $candidate) {
