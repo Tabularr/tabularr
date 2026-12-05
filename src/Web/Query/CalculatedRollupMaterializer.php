@@ -105,12 +105,17 @@ class CalculatedRollupMaterializer
                 $keys[$derivedKey] = $derivedKey . ' ' . hash('sha256', $statements['select']);
             }
         }
-        $stored = $this->sharedQuerySets->find(SharedQuerySets::ROLLUP, array_values($keys));
-        $now = $stored === [] ? null : $this->connectionChangeProbe->changeCounts();
+        $now = null;
         $reused = 0;
         $waited = 0;
         foreach ($keys as $derivedKey => $key) {
-            if ($this->read($derivedKey, $stored[$key] ?? null, $now)) {
+            // Each rollup is looked up just before it is read, because storing an earlier one
+            // removes the builds past the cap, which can be this one.
+            $stored = $this->sharedQuerySets->find(SharedQuerySets::ROLLUP, [$key])[$key] ?? null;
+            if ($stored !== null) {
+                $now ??= $this->connectionChangeProbe->changeCounts();
+            }
+            if ($this->read($derivedKey, $stored, $now)) {
                 $reused++;
                 continue;
             }
