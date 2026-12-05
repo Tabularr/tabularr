@@ -39,7 +39,7 @@ Podman's version decides whether this works, and one line of the quadlet differs
 | Rocky 8 and AlmaLinux 8 | 4.9, which cannot run it as your own account | Not available |
 | Debian 12 | 4.3, too old for a quadlet | Not installed |
 
-These are the versions each system installed when the page was tested. On Debian 12, use the [Debian and Ubuntu](debian-and-ubuntu.md) package instead. On Rocky 8 and AlmaLinux 8, use the [Fedora, Rocky, and RHEL](fedora-rocky-and-rhel.md) package, because the system does not let your account run a container under systemd and no repository offers passt.
+The table gives the version each system's own repositories install. On Debian 12, use the [Debian and Ubuntu](debian-and-ubuntu.md) package instead. On Rocky 8 and AlmaLinux 8, use the [Fedora, Rocky, and RHEL](fedora-rocky-and-rhel.md) package, because the system does not let your account run a container under systemd and no repository offers passt.
 
 passt is the package that holds `pasta`, the network this page uses. It hands Tabularr each visitor's own address, so Tabularr can tell a visitor on your network from one anywhere else.
 
@@ -190,7 +190,7 @@ Press Ctrl+O and Enter to save, then Ctrl+X to leave `nano`.
 
 | Line | What it does |
 |---|---|
-| `Network=pasta:--host-lo-to-ns-lo,-4` | Hands Tabularr each visitor's own address. Podman 5 does this already, and Podman 4 otherwise hands it every visitor from 10.0.2.100, which Tabularr takes for a local address. Tabularr then asks every visitor for the password once one is set, and {page:Settings.Status} warns while none is. `--host-lo-to-ns-lo` matters only when this computer has no address on your network, such as a rented server reached only at a public address: without it, opening Tabularr from this computer itself is refused as if it came from the internet. `-4` keeps Tabularr on IPv4, so a visitor over IPv6 gets no answer. Podman can hand Tabularr such a visitor as if it came from this computer, and then *Network Access* could not refuse one from the internet. A visitor over IPv6 reaches Tabularr through a [reverse proxy](behind-a-reverse-proxy.md) |
+| `Network=pasta:--host-lo-to-ns-lo,-4` | Hands Tabularr each visitor's own address, so it can tell your network from the internet, and keeps it on IPv4, so a visitor over IPv6 reaches it only through a [reverse proxy](behind-a-reverse-proxy.md). The fold below the table says why each part is there |
 | `Network=pasta:--map-gw,-4` | The line for Podman 4. It hands Tabularr each visitor's own address as well, and lets Tabularr reach other programs on this computer, as [Reach a program on this computer](#reach-a-program-on-this-computer) says |
 | `UserNS=keep-id:uid=1000,gid=1000` | Runs Tabularr as you, so it can change the files you own. Without it your files look like a stranger's inside the container, and every rename fails |
 | `Volume=tabularr-data:/data` | Keeps Tabularr's settings, databases, and logs in a Podman volume |
@@ -201,6 +201,12 @@ Press Ctrl+O and Enter to save, then Ctrl+X to leave `nano`.
 | `HealthCmd=` and the four lines after it | Let Podman ask Tabularr every 30 seconds whether it answers, so `podman ps` shows the container as `healthy`, or as `unhealthy` when Tabularr stops answering. Podman runs each check from a timer of your own account, so `systemctl --user list-timers` lists one you did not add |
 | `TimeoutStartSec=300` | Gives the first start time to prepare the image |
 | `RestartPreventExitStatus=69 78` | Keeps a start Tabularr refused stopped, rather than retrying it every 10 seconds |
+
+<!-- fold Why does the `Network` line have those parts? -->
+
+Podman 5 hands Tabularr each visitor's own address already, and Podman 4 without this line hands it every visitor from 10.0.2.100, which Tabularr takes for a local address. `--host-lo-to-ns-lo` matters only when this computer has no address on your network, such as a rented server reached only at a public address, because without it opening Tabularr from this computer itself is refused as if it came from the internet. `-4` keeps Tabularr on IPv4, because Podman can hand Tabularr a visitor over IPv6 as if it came from this computer, and *Network Access* could then not refuse one from the internet.
+
+<!-- /fold -->
 
 ## Let it run while you are signed out
 
@@ -232,10 +238,7 @@ The first command turns the quadlet into a service, and the second starts it. Th
 
 Open `http://localhost:7676` in a browser on the computer itself. From another computer, use this computer's address and port 7676, such as `http://192.168.1.20:7676`. [The computer's address](../monitoring/uptime-monitors.md#the-computers-address) says how to find it. A new install opens {page:Setup}, which connects your apps and adds your libraries, as [Your first hour](your-first-hour.md#connect-your-apps) shows. A library's path is the one inside the container, such as `/media/Movies`.
 
-Another program in a container reaches Tabularr at a different address, which [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists.
-
-> [!CAUTION]
-> **A quadlet whose `Network` line does not end in `,-4` needs that ending added.** An earlier copy of this guide left it out, and Podman can then let a visitor over IPv6 in as if they sat at this computer. In `~/.config/containers/systemd/tabularr.container`, add `,-4` to the end of the `Network` line, so it reads as the quadlet above does, then run `systemctl --user daemon-reload` and `systemctl --user restart tabularr`.
+When Sonarr, Radarr, or Bazarr runs in a container, it reaches Tabularr at a different address, which [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists.
 
 > [!NOTE]
 > **A new install serves your local network only, and asks no one to sign in.** [Sign in and secure it](sign-in-and-secure-it.md) sets a password and opens it to other networks.

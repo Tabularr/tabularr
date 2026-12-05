@@ -56,6 +56,7 @@ Read `ID`, and `ID_LIKE` when the system is built on another one. Then pick the 
 | `fedora`, `rhel`, `rocky`, or `almalinux` | [Fedora, Rocky, and RHEL](fedora-rocky-and-rhel.md) |
 | `opensuse-leap` or `opensuse-tumbleweed` | [openSUSE](opensuse.md) |
 | `arch` | [Arch Linux](arch-linux.md) |
+| Anything else, such as Gentoo or NixOS | [Install with Docker](install-with-docker.md) or [Install with rootless Podman](install-with-rootless-podman.md) |
 
 Each package is built for 64-bit Intel and AMD processors, which most PCs and servers have. `uname -m` prints `x86_64` on one.
 

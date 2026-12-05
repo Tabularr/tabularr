@@ -1,6 +1,6 @@
 ---
 title: The optional claim code
-description: A new install can wait for a one-time code that only an administrator of the computer can read before anyone can use it. The claim code is off unless you turn it on, and this page says what it protects against, why it is off, and how to turn it on for each kind of install.
+description: A new install can wait for a one-time code that only an administrator of the computer can read before anyone can use it.
 order: 20
 covers:
   - src/Web/Views/pages/claim.php
@@ -57,7 +57,7 @@ Then install Tabularr as its guide says.
 
 ### Windows
 
-Run *Setup* from PowerShell with `/CLAIMCODE` after its name. In File Explorer, open your `Downloads` folder, right-click an empty part of the folder, and choose Open in Terminal. Type a dot, a backslash, and `Tabularr`, then press Tab, which completes the name of the setup file you saved. Type a space and `/CLAIMCODE` after the name, and press Enter.
+Run *Setup* from PowerShell with `/CLAIMCODE` after its name. In File Explorer, open your `Downloads` folder, right-click an empty part of the folder, and choose Open in Terminal. On Windows 10, hold Shift while you right-click, and choose Open PowerShell window here. Type a dot, a backslash, and `Tabularr`, then press Tab, which completes the name of the setup file you saved. Type a space and `/CLAIMCODE` after the name, and press Enter.
 
 It works for both of *Setup*'s choices, *In My Windows Account* and As a Windows Service.
 
@@ -88,10 +88,6 @@ An environment variable is a name and a value that a program is given when it st
 
 <!-- /fold -->
 
-## An install that still waits for its code
-
-An install from an earlier build that waits for a code nobody has entered opens like a new install the next time it starts with the claim code off. Tabularr removes the code, and {page:Settings.Events} shows a row that says so. An install that was claimed stays as it is.
-
 ## What the claim page says
 
 With the claim code on, the claim page says under its title that Tabularr opens once its claim code is entered, and then says where to find the code on your kind of install:
@@ -100,6 +96,7 @@ With the claim code on, the claim page says under its title that Tabularr opens 
 |---|---|
 | Debian, Ubuntu, Fedora, Rocky, RHEL, openSUSE, and Arch | To open a terminal on the computer Tabularr runs on and run `sudo cat /var/lib/tabularr/claim-code.txt`, which asks for your password and prints the code |
 | Windows | To open PowerShell as an administrator on the computer Tabularr runs on and run `Get-Content C:\ProgramData\Tabularr\claim-code.txt` |
+| The Mac app | Nothing in Tabularr's own window, because the window enters the code itself, and in a browser the same as for Homebrew |
 | Homebrew on a Mac | To open Terminal on the Mac and run the `cat` command that prints the code from your Tabularr folder |
 | Docker | To run `docker exec tabularr cat /data/claim-code.txt` on the computer that runs the container, with your container's name in place of `tabularr` if you gave it another |
 | Podman | The same, with a command that starts with `podman` |
