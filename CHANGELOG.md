@@ -174,13 +174,28 @@ All notable changes to this project are documented here. The format follows
 
 - **Performance — A Flat View that the table's indexes cannot page scrolls in milliseconds after its
   first 200 rows.** Tabularr keeps the order of such a view, such as one filtered to series or sorted
-  by Audio Bit Depth, from its first block, and brings it up to date from the change journal, so each
-  later block reads 200 files by their place in it instead of sorting the view again. On a library of
-  a million files a later block of the series took 0.3 to 0.7 seconds and now takes 10 to 35 ms, and
-  one sorted by Audio Bit Depth took 0.8 to 4.1 seconds and now takes 13 to 75 ms. The first block
-  builds the order, so it takes longer than before: 0.7 seconds for the series, against 0.55, and
-  1.3 to 1.4 seconds by Audio Bit Depth, against 0.8.
+  by Audio Bit Depth, and brings it up to date from the change journal, so each later block reads 200
+  files by their place in it instead of sorting the view again. On a library of a million files a
+  later block of the series took 0.2 to 0.5 seconds and now takes 9 to 21 ms, and one sorted by Audio
+  Bit Depth took 0.6 to 4.6 seconds and now takes 10 to 34 ms. The first block is read as before and
+  Tabularr builds the order once that block is sent, so the first block takes as long as it did
+  before: about 0.2 seconds for the series and 0.6 seconds by Audio Bit Depth.
 
+- **Performance — Tabs that open the same page at once get its rows and panels together.** Chrome
+  sends a request for an address only after an earlier tab's request for the same address has its
+  answer, unless the request asks it not to keep the answer, so six tabs of the Media page got their
+  rows and each of their panels one tab after another. Tabularr's pages now ask that way for their
+  rows, their panels, and their other reads, whose answers Tabularr never lets a browser keep, so
+  the tabs get them at the same time. The pages themselves still arrive one tab after another.
+- **Performance — A task run no longer reads the default Folder View before its first write unless
+  someone opened it that day.** The count Tabularr makes of the default Folder View when a run ends
+  counted as the view being opened, so every run read that view before its first write, as it does
+  for the views people opened in the last day. That count no longer does.
+- **Performance — Three indexes an earlier update removed are back, because Tabularr reads with
+  them on a large library.** They serve a scan's check of whether a file it finds is already known
+  with the same size and time, the audio tracks of one file, and the presets of one kind. The update
+  adds them, and a test of the database now fails when an index that no test shows in use is added
+  or one that a test shows in use is removed.
 - **Performance — A Folder View sorted by Path shows its folders in milliseconds.** Its first block
   read through the index of every path in the library, about 5 seconds on a library of a million
   files, and now reads each folder from its own place in an index, in under 20 ms. A sort by a column
