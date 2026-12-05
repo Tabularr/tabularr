@@ -17,7 +17,9 @@ use App\Core\Utils\ByteFormatter;
  * which is what the processor and the memory allow. Once a doubled number is not clearly faster
  * it measures one read more than the best, and goes on adding one while that is clearly faster,
  * so the climb to the ceiling of a fast disk takes a few steps where one read at a time took
- * about 37 s of a 95 s run on a quiet disk with 16 processors. When one more is not faster it
+ * about 37 s of a 95 s run on a quiet disk with 16 processors. The steps of that first climb
+ * last a second rather than four, because only a clear gain moves it, so a fast disk has its
+ * number about 4 s into a run rather than 12. When one more is not faster it
  * measures two more, because one slow step must not end the search and because storage that
  * gains a little with each read gains clearly with two. Then it measures one fewer once,
  * because a single spinning drive can deliver the most to one read. Once it has settled it
@@ -132,6 +134,9 @@ final class MediaInfoReadPace
     /** Why the search stopped where it did, as the end of the sentence {@see summary()} gives. */
     private string $because = '';
 
+    /** Whether the search stopped once in this run, after which every step is a long one. */
+    private bool $hasSettledOnce = false;
+
     private ?float $stepStartedAt = null;
 
     private int $stepFiles = 0;
@@ -219,7 +224,7 @@ final class MediaInfoReadPace
         $neededFiles = $this->measuresBytes
             ? SettingsRegistry::MEDIAINFO_READS_AUTO_STEP_FILES
             : SettingsRegistry::MEDIAINFO_READS_AUTO_STEP_FILES_UNMEASURED;
-        if ($seconds < SettingsRegistry::MEDIAINFO_READS_AUTO_STEP_SECONDS || $doneFiles < $neededFiles) {
+        if ($seconds < $this->stepSeconds() || $doneFiles < $neededFiles) {
             return null;
         }
 
@@ -239,6 +244,21 @@ final class MediaInfoReadPace
             $this->state,
             $this->limit,
         );
+    }
+
+    /**
+     * The least seconds a step lasts. The climb that doubles the reads at the start of a run
+     * takes short steps, because only a clear gain moves it, and every later step is long enough
+     * to tell a gain of 5 percent from the files that came up.
+     */
+    private function stepSeconds(): float
+    {
+        $climbing = !$this->hasSettledOnce && match ($this->state) {
+            self::MEASURING, self::MEASURING_AGAIN, self::DOUBLE => true,
+            default => false,
+        };
+
+        return $climbing ? SettingsRegistry::MEDIAINFO_READS_AUTO_CLIMB_STEP_SECONDS : SettingsRegistry::MEDIAINFO_READS_AUTO_STEP_SECONDS;
     }
 
     /**
@@ -590,6 +610,7 @@ final class MediaInfoReadPace
     private function settle(string $because, int $files): void
     {
         $this->state = self::SETTLED;
+        $this->hasSettledOnce = true;
         $this->settledSteps = 0;
         $this->doubles = false;
         if ($this->slowedFrom !== null && $this->best < $this->slowedFrom) {

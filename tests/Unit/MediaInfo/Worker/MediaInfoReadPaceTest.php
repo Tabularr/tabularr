@@ -263,6 +263,23 @@ final class MediaInfoReadPaceTest extends TestCase
     }
 
     /**
+     * The climb that doubles the reads takes short steps, so storage that reads faster with each
+     * read added has Automatic at its ceiling of 8 within the first seconds of a run. With a step
+     * of 4 seconds at each number, Automatic was below 8 for the first 16 seconds and more.
+     */
+    public function testTheDoublingClimbReachesTheCeilingWithinTheFirstSeconds(): void
+    {
+        $pace = new MediaInfoReadPace(8, true);
+
+        $limits = $this->simulate($pace, 60.0, self::fastSizes(5), static fn(int $reads): array => [400.0 * self::MB * $reads, 0.03]);
+
+        $first = array_search(8, $limits, true);
+        self::assertIsInt($first, 'Automatic never reached 8.');
+        self::assertLessThan(6.0, $first * self::TICK, 'Automatic reached 8 only after ' . $first * self::TICK . ' s.');
+        self::assertSame(8, $pace->limit());
+    }
+
+    /**
      * Once a doubled number is not clearly faster the climb goes back to one read at a time
      * from the best, so storage that gains with each read up to 5 and loses a tenth with each
      * read past that, as reads that compete for it do, settles at 5.
