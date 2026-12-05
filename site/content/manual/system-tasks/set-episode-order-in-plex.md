@@ -160,9 +160,9 @@ Plex adds them when it refreshes a series, and *Refresh in Plex* in the dialog a
 
 The dialog names each account whose marks can be neither saved nor restored, such as a friend who has not accepted the invitation yet. An order change moves their marks all the same.
 
-### After December 3, 2026
+### Since December 3, 2026
 
-Plex has said that existing TVDB data stays. What it does with a series pinned to TVDB after that day is not known yet.
+Plex stopped offering TVDB data on December 3, 2026, and has said that the TVDB data a series already has stays. What it does with a series pinned to TVDB since then is not known yet, and the dialog of *Pin to TVDB* says so.
 
 ### It takes a while
 
