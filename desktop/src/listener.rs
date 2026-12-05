@@ -129,7 +129,7 @@ pub fn server_ports() -> Vec<u16> {
 }
 
 /// The programs of this window's own account that listen on `port`, each named as `python3 (pid
-/// 2829)`, found the way `ss -p` finds them: the inode of each listening socket of this account
+/// 2829)` and marked when it is a Tabularr runtime's FrankenPHP, found the way `ss -p` finds them: the inode of each listening socket of this account
 /// comes from the socket tables, and the process that holds that socket is the one of this
 /// account's processes with a descriptor on it.
 ///
@@ -138,7 +138,7 @@ pub fn server_ports() -> Vec<u16> {
 /// Reading a descriptor's link names the socket from the kernel's memory and opens no file, so a
 /// share that stopped answering cannot hold the walk.
 #[cfg(target_os = "linux")]
-pub fn own_listeners(port: u16) -> Vec<String> {
+pub fn own_listeners(port: u16) -> Vec<PortHolder> {
     use std::os::unix::fs::MetadataExt;
 
     let uid = unsafe { libc::getuid() };
@@ -164,11 +164,39 @@ pub fn own_listeners(port: u16) -> Vec<String> {
         });
         if holds {
             let name = std::fs::read_to_string(process.path().join("comm")).unwrap_or_default();
-            named.push(program_name(name.trim(), pid));
+            let exe = std::fs::read_link(process.path().join("exe")).map(|link| link.to_string_lossy().into_owned()).unwrap_or_default();
+            named.push(PortHolder { named: program_name(name.trim(), pid), tabularr: is_tabularr_runtime(&exe) });
         }
     }
 
     named
+}
+
+/// A program of the window's own account that listens on the Server's port, as the Linux start
+/// screen names it.
+#[cfg(any(target_os = "linux", test))]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PortHolder {
+    /// The program's name and process id, such as `python3 (pid 2829)`.
+    pub named: String,
+    /// True when the program is a Tabularr runtime's FrankenPHP, so the start screen calls it
+    /// another copy of Tabularr rather than another program.
+    pub tabularr: bool,
+}
+
+/// The FrankenPHP of the Tabularr runtime that the Debian, RPM, and Arch packages all install.
+#[cfg(any(target_os = "linux", test))]
+const LINUX_RUNTIME_FRANKENPHP: &str = "/opt/tabularr/runtime/frankenphp/frankenphp";
+
+/// True when `exe`, the link `/proc/<pid>/exe` holds, is the FrankenPHP of a Tabularr runtime.
+///
+/// The program's name does not decide, because the account can run any FrankenPHP, or any program
+/// it names frankenphp, from a folder of its own. The package's file is root's, so a program at
+/// that path is the package's own, started by hand or by an older unit. An upgrade that replaced
+/// the file leaves the running one marked as deleted, and it is still that copy.
+#[cfg(any(target_os = "linux", test))]
+fn is_tabularr_runtime(exe: &str) -> bool {
+    exe.strip_suffix(" (deleted)").unwrap_or(exe) == LINUX_RUNTIME_FRANKENPHP
 }
 
 /// The inode of each socket of account `uid` that listens on `port` in one `/proc/net/tcp` or
@@ -1013,6 +1041,25 @@ mod tests {
         assert_eq!(program_name("", 2829), "a program the system does not name (pid 2829)");
     }
 
+    /// Only the package's FrankenPHP is a Tabularr runtime, also after an upgrade replaced its
+    /// file, and a FrankenPHP the account copied to a folder of its own, even one shaped like the
+    /// package's, is another program.
+    #[test]
+    fn only_the_packages_frankenphp_is_a_tabularr_runtime() {
+        assert!(is_tabularr_runtime("/opt/tabularr/runtime/frankenphp/frankenphp"));
+        assert!(is_tabularr_runtime("/opt/tabularr/runtime/frankenphp/frankenphp (deleted)"));
+        for other in [
+            "/home/lab/frankenphp",
+            "/home/lab/opt/tabularr/runtime/frankenphp/frankenphp",
+            "/usr/local/bin/frankenphp",
+            "/opt/tabularr/runtime/frankenphp/frankenphp-old",
+            "/usr/bin/python3.11",
+            "",
+        ] {
+            assert!(!is_tabularr_runtime(other), "{other}");
+        }
+    }
+
     /// The real tables and this test's own process: a listener of this account is named by the
     /// program that holds it, and a port nobody holds names nobody.
     #[cfg(target_os = "linux")]
@@ -1022,7 +1069,7 @@ mod tests {
         let port = listener.local_addr().expect("its address").port();
         let comm = std::fs::read_to_string("/proc/self/comm").expect("this test's name");
 
-        assert_eq!(own_listeners(port), vec![program_name(comm.trim(), std::process::id())]);
+        assert_eq!(own_listeners(port), vec![PortHolder { named: program_name(comm.trim(), std::process::id()), tabularr: false }]);
         drop(listener);
         assert!(own_listeners(port).is_empty());
     }

@@ -2480,16 +2480,17 @@ const STOP_THAT_COPY: &str = "- Stop that copy.";
 /// path and the command each on a line of its own, indented by four spaces. The package's data
 /// root belongs to its own account, so the setting is changed as root.
 ///
-/// A holder named `frankenphp` is most likely another copy of Tabularr that this account runs,
-/// such as the package's FrankenPHP started by hand, so when every holder is one the report says
-/// so, as the Mac's does. The name decides, because the account may run a copy from any folder.
+/// A holder that is a Tabularr runtime's FrankenPHP, such as the package's started by hand, is
+/// another copy of Tabularr, so when every holder is one the report says so, as the Mac's does.
+/// Any other holder is another program, also one named frankenphp, because the account can run
+/// any program under that name from a folder of its own.
 #[cfg(any(target_os = "linux", test))]
-fn held_port_report(port: u16, holders: &[String], config: &std::path::Path) -> String {
+fn held_port_report(port: u16, holders: &[listener::PortHolder], config: &std::path::Path) -> String {
     let free = if port < u16::MAX { port + 1 } else { port - 1 };
     let mut named: Vec<&str> = Vec::new();
     for holder in holders {
-        if !named.contains(&holder.as_str()) {
-            named.push(holder);
+        if !named.contains(&holder.named.as_str()) {
+            named.push(&holder.named);
         }
     }
     let who = match named.as_slice() {
@@ -2499,7 +2500,7 @@ fn held_port_report(port: u16, holders: &[String], config: &std::path::Path) -> 
         [rest @ .., last] => format!(" They are {}, and {last}.", rest.join(", ")),
     };
     let config = config.display();
-    let a_copy = !named.is_empty() && named.iter().all(|holder| holder.starts_with("frankenphp (pid "));
+    let a_copy = !holders.is_empty() && holders.iter().all(|holder| holder.tabularr);
     // Each way out is one item of one list, so a choice is said once.
     let (first, ways) = if a_copy {
         (
@@ -3624,37 +3625,52 @@ fn agreed_to_stop").nth(1).expect("the macOS question");
     #[test]
     fn the_linux_splash_names_the_program_that_holds_the_port() {
         let config = std::path::Path::new("/var/lib/tabularr/config.json");
-        let one = held_port_report(7676, &["python3 (pid 2829)".into(), "python3 (pid 2829)".into()], config);
+        let one = held_port_report(7676, &[program("python3 (pid 2829)"), program("python3 (pid 2829)")], config);
         assert_eq!(
             one,
             "Another program is using port 7676, so Tabularr cannot start. It is python3 (pid 2829).\n\nTo start Tabularr, do one of these:\n- Close that program.\n- Give Tabularr another port. Set \"server.port\" to a free one, such as 7677, in this file, which you open as root, and then start Tabularr again:\n    /var/lib/tabularr/config.json\n\nFor example, this command opens the file as root:\n    sudoedit /var/lib/tabularr/config.json"
         );
-        let two = held_port_report(7676, &["python3 (pid 1)".into(), "node (pid 2)".into()], config);
+        let two = held_port_report(7676, &[program("python3 (pid 1)"), program("node (pid 2)")], config);
         assert!(two.contains(" They are python3 (pid 1) and node (pid 2).\n") && two.contains("\n- Close those programs.\n"), "{two}");
-        let three = held_port_report(65535, &["a (pid 1)".into(), "b (pid 2)".into(), "c (pid 3)".into()], config);
+        let three = held_port_report(65535, &[program("a (pid 1)"), program("b (pid 2)"), program("c (pid 3)")], config);
         assert!(three.contains("They are a (pid 1), b (pid 2), and c (pid 3).") && three.contains("such as 65534"));
         for line in one.lines().chain(two.lines()) {
             assert!(line.is_empty() || line.starts_with("    ") || line.ends_with('.') || line.ends_with(':'), "a sentence broken by hand: {line}");
         }
     }
 
-    /// A FrankenPHP of the window's own account on the port is most likely another copy of
+    /// A holder of the Linux report that is not a Tabularr runtime.
+    fn program(named: &str) -> listener::PortHolder {
+        listener::PortHolder { named: named.into(), tabularr: false }
+    }
+
+    /// A Tabularr runtime's FrankenPHP of the window's own account on the port is another copy of
     /// Tabularr, so the splash says so in the words the Server's own port check writes for one on
     /// Windows and macOS, taken from the same text in `PortConflictReport.php`, and says each way
-    /// out once, in one list. A port that a FrankenPHP shares with another program keeps the first
-    /// line for any program.
+    /// out once, in one list. A port that the copy shares with another program, and a program
+    /// named frankenphp that is not a Tabularr runtime, keep the first line for any program.
     #[test]
-    fn the_linux_splash_calls_a_frankenphp_of_this_account_another_copy() {
+    fn the_linux_splash_calls_only_a_tabularr_runtime_another_copy() {
         let config = std::path::Path::new("/var/lib/tabularr/config.json");
-        let copy = held_port_report(7676, &["frankenphp (pid 3788)".into()], config);
+        let runtime = |named: &str| listener::PortHolder { named: named.into(), tabularr: true };
+        let copy = held_port_report(7676, &[runtime("frankenphp (pid 3788)")], config);
         assert!(
             copy.starts_with("Another copy of Tabularr is using port 7676, so this one cannot start. It is frankenphp (pid 3788).\n\nTo start this one, do one of these:\n- Open that copy instead of this one.\n- Stop that copy.\n- Give Tabularr another port."),
             "{copy}"
         );
         assert!(!copy.contains("Close"), "{copy}");
-        let shared = held_port_report(7676, &["frankenphp (pid 1)".into(), "python3 (pid 2)".into()], config);
+        let shared = held_port_report(7676, &[runtime("frankenphp (pid 1)"), program("python3 (pid 2)")], config);
         assert!(shared.starts_with("Another program is using port 7676, so Tabularr cannot start. "), "{shared}");
         assert!(!shared.contains("Open that copy"), "{shared}");
+        let named_alike = held_port_report(7676, &[program("frankenphp (pid 4120)")], config);
+        assert!(
+            named_alike.starts_with("Another program is using port 7676, so Tabularr cannot start. It is frankenphp (pid 4120).
+
+To start Tabularr, do one of these:
+- Close that program.
+"),
+            "{named_alike}"
+        );
 
         let php = include_str!("../../src/Core/Diagnostics/PortConflictReport.php");
         for words in [HELD_BY_A_COPY, OPEN_THAT_COPY, STOP_THAT_COPY] {
