@@ -226,11 +226,46 @@ final readonly class AppNames
         $name = UiNames::normalize($name);
 
         return match (true) {
-            isset($this->names[self::BUTTONS][$name])    => UiNameKind::Button,
-            $calledAButton && isset($this->names[self::EITHER_BUTTONS][$name]) => UiNameKind::Button,
-            isset($this->names[self::MENU_ITEMS][$name]) => UiNameKind::MenuItem,
-            default                                      => UiNameKind::Plain,
+            $this->holds(self::BUTTONS, $name)    => UiNameKind::Button,
+            $calledAButton && $this->holds(self::EITHER_BUTTONS, $name) => UiNameKind::Button,
+            $this->holds(self::MENU_ITEMS, $name) => UiNameKind::MenuItem,
+            default                               => UiNameKind::Plain,
         };
+    }
+
+    /**
+     * Each button and menu item whose name the app fills in with a value, such as Install Update's
+     * `Update to {}`, which a page writes with a value in the slot.
+     *
+     * @return list<string>
+     */
+    public function filledNames(): array
+    {
+        $filled = [];
+        foreach ([self::BUTTONS, self::EITHER_BUTTONS, self::MENU_ITEMS] as $list) {
+            foreach (array_keys($this->names[$list] ?? []) as $name) {
+                if (str_contains((string) $name, UiControls::SLOT)) {
+                    $filled[] = (string) $name;
+                }
+            }
+        }
+
+        return array_values(array_unique($filled));
+    }
+
+    /** Whether the list holds the name, or a name the app fills in that it fills. */
+    private function holds(string $list, string $name): bool
+    {
+        if (isset($this->names[$list][$name])) {
+            return true;
+        }
+        foreach (array_keys($this->names[$list] ?? []) as $filled) {
+            if (UiNames::fills((string) $filled, $name)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
