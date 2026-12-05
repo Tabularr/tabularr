@@ -174,7 +174,7 @@ final class TagViewQuery
         int $per = 25,
     ): Result {
         if (!in_array($state, ['imported', 'skipped', 'all'], true)) {
-            return Result::invalidArgumentFailure('Choose an app tag state.');
+            return Result::invalidArgumentFailure('Choose a connection tag state.');
         }
         $connection = $this->settingsService->connection($connectionId);
         if ($connection->isFailure()) {
@@ -294,7 +294,7 @@ final class TagViewQuery
                JOIN connections c ON c.id = k.connection_id
               WHERE c.deleted_at IS NULL AND c.enabled = 1 AND k.skip_kind = :kind',
             [':kind' => ['unlinked', SQLITE3_TEXT]],
-            'unlinked app tags',
+            'unlinked connection tags',
             LogCategory::forClass(self::CATEGORY),
         );
         if ($rows->isFailure()) {
@@ -436,7 +436,7 @@ final class TagViewQuery
         }
         $row = $rows->getValue()[0] ?? null;
         if ($row === null) {
-            return Result::invalidArgumentFailure('This app tag is not linked.');
+            return Result::invalidArgumentFailure('This connection tag is not linked.');
         }
         $count = $this->runner->fetchOne(
             "SELECT COUNT(*) AS total FROM media_title_tags WHERE source_kind = 'integration' AND source_key = :source_key",
@@ -450,7 +450,48 @@ final class TagViewQuery
 
         return Result::successWithArray(
             ['row' => $row, 'assignments' => RowCast::int($count->getValue()['total'] ?? null)],
-            'App tag link loaded.',
+            'Connection tag link loaded.',
+            LogLevel::Debug,
+        );
+    }
+
+    /**
+     * The links of one connection that `$mappingIds` names, in the order they were made, with
+     * how many titles their pulls tagged here, which the Unlink dialog of a selection states.
+     * An id that names no link of this connection is left out.
+     *
+     * @param list<int> $mappingIds
+     * @return Result<array{rows: non-empty-list<TagViewRemoteRow>, assignments: int}>
+     */
+    public function importedLinks(int $connectionId, array $mappingIds): Result
+    {
+        $rows = $this->imported($connectionId);
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $wanted = array_flip($mappingIds);
+        $chosen = array_values(array_filter($rows->getValue(), static fn(TagViewRemoteRow $row): bool => isset($wanted[(int) $row->mappingId])));
+        if ($chosen === []) {
+            return Result::invalidArgumentFailure('None of the selected links is linked to this connection any longer.');
+        }
+        $keys = SqlFragment::placeholders(
+            array_map(static fn(TagViewRemoteRow $row): string => 'mapping:' . $row->mappingId, $chosen),
+            new SqlPlaceholderAllocator(),
+            SQLITE3_TEXT,
+        );
+        $count = $this->runner->fetchOne(
+            "SELECT COUNT(*) AS total FROM media_title_tags WHERE source_kind = 'integration' AND source_key IN ({$keys->sql})",
+            $keys->bindings,
+            'selected links assignment count',
+            LogCategory::forClass(self::CATEGORY),
+        );
+        if ($count->isFailure()) {
+            return $count;
+        }
+
+        return Result::successWithArray(
+            ['rows' => $chosen, 'assignments' => RowCast::int($count->getValue()['total'] ?? null)],
+            'Selected links loaded.',
             LogLevel::Debug,
         );
     }
@@ -719,7 +760,7 @@ final class TagViewQuery
                                WHERE mt.connection_id = m.connection_id AND mt.remote_tag_id = m.remote_key),
                              (SELECT MAX(title_count) FROM mediaserver_labels ml
                                WHERE ml.connection_id = m.connection_id AND UNICODE_LOWER(ml.name) = UNICODE_LOWER(m.remote_key)), 0) AS title_count,
-                    m.tag_id, t.label AS tag_label, t.color AS tag_color, t.icon AS tag_icon,
+                    m.tag_id, t.tag_key, t.label AS tag_label, t.color AS tag_color, t.icon AS tag_icon,
                     t.group_id, g.name AS group_name, m.direction
                FROM tag_mappings m
                JOIN connections c ON c.id = m.connection_id
@@ -728,7 +769,7 @@ final class TagViewQuery
               WHERE m.connection_id = :connection_id{$keyPredicate}
               ORDER BY m.id",
             $bindings,
-            'app imported tags',
+            'connection imported tags',
             LogCategory::forClass(self::CATEGORY),
         );
         if ($rows->isFailure()) {
@@ -803,6 +844,7 @@ final class TagViewQuery
                 'group' => strcasecmp((string) $a->groupName, (string) $b->groupName),
                 'app' => strcasecmp($a->connectionName, $b->connectionName),
                 'remote' => strcasecmp($a->remoteName, $b->remoteName),
+                'direction' => strcmp((string) $a->direction, (string) $b->direction),
                 default => $a->titleCount <=> $b->titleCount,
             };
             return ($first ?: strcasecmp($a->remoteName, $b->remoteName) ?: ($a->connectionId <=> $b->connectionId)) * $factor;

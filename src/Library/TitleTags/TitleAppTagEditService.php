@@ -154,7 +154,7 @@ final class TitleAppTagEditService
         return Result::successWithObject(
             $outcome,
             sprintf(
-                'Saved the tags of title %d with %s app tag write(s), %s not as chosen.',
+                'Saved the tags of title %d with %s connection tag write(s), %s not as chosen.',
                 $mediaTitleId,
                 CountFormatter::format(count($outcome->writes)),
                 CountFormatter::format(count(array_filter(
@@ -183,7 +183,7 @@ final class TitleAppTagEditService
             $row = $this->runner->fetchOne(
                 'SELECT type, name FROM connections WHERE id = :id AND deleted_at IS NULL',
                 [':id' => [$change->connectionId, SQLITE3_INTEGER]],
-                'app tag edit connection',
+                'connection tag edit connection',
                 LogCategory::forClass(self::class),
             );
             if ($row->isFailure()) {

@@ -32,6 +32,7 @@ use App\Web\Controllers\TitleTagPageController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\TagAppsIsland;
+use App\Web\Presenters\TagRowMenu;
 use App\Web\Query\TagPageSummaryQuery;
 use App\Web\Query\TagViewQuery;
 use App\Web\Security\CsrfService;
@@ -327,8 +328,8 @@ final class TitleTagPageControllerTest extends TestCase
     /** @return iterable<string, array{array<string, mixed>, string}> */
     public static function invalidDirections(): iterable
     {
-        yield 'wrong view' => [['view' => 'all', 'mapping_ids' => ['10']], 'Choose links from one app’s Imported view.'];
-        yield 'wrong state' => [['state' => 'skipped', 'mapping_ids' => ['10']], 'Choose links from one app’s Imported view.'];
+        yield 'wrong view' => [['view' => 'all', 'mapping_ids' => ['10']], 'Choose links from the Imported list of one connection.'];
+        yield 'wrong state' => [['state' => 'skipped', 'mapping_ids' => ['10']], 'Choose links from the Imported list of one connection.'];
         yield 'no ids' => [[], 'Choose links and Pull or Both Ways.'];
         yield 'malformed id' => [['mapping_ids' => ['bad']], 'Choose links and Pull or Both Ways.'];
         yield 'direction' => [['mapping_ids' => ['10'], 'direction' => 'bad'], 'Choose links and Pull or Both Ways.'];
@@ -741,7 +742,7 @@ final class TitleTagPageControllerTest extends TestCase
             self::assertMatchesRegularExpression('/All <span class="ttag-state-count">2<\/span>/', $pane);
         }
         self::assertStringContainsString(
-            'data-action="ttag.unlink" data-connection-id="1" data-remote-key="7"',
+            'data-mapping-id="10" data-connection-id="1" data-remote-key="7"',
             $imported,
         );
         self::assertStringContainsString('Filter 1: name starts with <code class="code-token">-</code>', $skipped);
@@ -1056,6 +1057,184 @@ final class TitleTagPageControllerTest extends TestCase
             $this->write("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
                 VALUES ({$id}, 1, 'integration', 'mapping:10', '{$now}', '{$now}')");
         }
+    }
+
+    /** The Imported list shows each link's direction, and its rows check the tag and the link at once. */
+    public function testTheImportedListShowsEachLinksDirection(): void
+    {
+        $this->secondLink();
+
+        $pane = $this->pane(['view' => 'app:1']);
+
+        self::assertMatchesRegularExpression('/<th class="data-table__fit[^"]*"[^>]*>.*?Direction.*?<\/th>/s', $pane);
+        self::assertMatchesRegularExpression('/<tr data-tag-id="10"[^>]*>.*?<td class="data-table__fit ttag-link-dir" data-label="Direction">Pull<\/td>/s', $pane);
+        self::assertMatchesRegularExpression('/<tr data-tag-id="11"[^>]*>.*?<td class="data-table__fit ttag-link-dir" data-label="Direction">Both Ways<\/td>/s', $pane);
+        self::assertStringContainsString('data-ttag-select name="mapping_ids[]" value="10"', $pane);
+        self::assertStringContainsString('data-ttag-select name="tag_ids[]" value="1" hidden', $pane);
+        self::assertSame(['Both Ways', 'Pull'], $this->directionsInOrder($this->pane(['view' => 'app:1', 'sort' => 'direction', 'dir' => 'asc'])));
+    }
+
+    /**
+     * The Imported list's selection bar is the one All tags draws, with the Direction menu and
+     * Unlink added, and the two buttons that set a direction with no word of it are gone.
+     */
+    public function testTheImportedListSharesTheSelectionBarOfAllTags(): void
+    {
+        $all = $this->pane(['view' => 'all']);
+        $app = $this->pane(['view' => 'app:1']);
+
+        foreach (['data-ttag-set-group', 'data-ttag-appearance', 'data-ttag-archive', 'data-ttag-clear-selection', 'id="ttag-set-group"'] as $control) {
+            self::assertStringContainsString($control, $all, $control);
+            self::assertStringContainsString($control, $app, $control);
+        }
+        self::assertSame($this->setGroupPopup($all), $this->setGroupPopup($app), 'both views draw the same Set Group menu');
+        self::assertStringNotContainsString('data-ttag-link-direction', $app);
+        self::assertStringNotContainsString('data-ttag-set-direction', $all);
+        self::assertStringContainsString('data-ttag-set-direction', $app);
+        self::assertStringContainsString('data-ttag-unlink-selected', $app);
+        self::assertMatchesRegularExpression('/<span class="menu-item-label">Pull<span class="menu-item-description">Reads the tag from Sonarr A\.<\/span><\/span>/', $app);
+        self::assertMatchesRegularExpression(
+            '/<span class="menu-item-label">Both Ways<span class="menu-item-description">Also adds the tag in Sonarr A to each of its titles that has it here from you, a rule, or another connection\.<\/span><\/span>/',
+            $app,
+        );
+    }
+
+    /** A direction set from the bar or a row menu says which links changed and how, and refreshes the nav and the cards. */
+    public function testSettingTheDirectionNamesWhatChanged(): void
+    {
+        $this->secondLink();
+
+        $one = $this->controller->setLinkDirections($this->linkSelection('/ui/tags/links/direction-many', [10], ['direction' => 'bidirectional']));
+        self::assertStringContainsString('The kids link now syncs both ways with Sonarr A.', $one->getBody());
+        self::assertStringContainsString('data-view="app:1" data-selection="clear"', $one->getBody());
+        self::assertStringContainsString('<nav id="ttag-nav" class="ttag-nav" aria-label="Tag views" hx-swap-oob="true"', $one->getBody());
+        self::assertStringContainsString('<div id="ttag-apps" class="ttag-apps" hx-swap-oob="true"', $one->getBody());
+
+        $two = $this->controller->setLinkDirections($this->linkSelection('/ui/tags/links/direction-many', [10, 11], ['direction' => 'inbound']));
+        self::assertStringContainsString('2&nbsp;links now pull from Sonarr A.', $two->getBody());
+        self::assertSame('inbound,inbound', $this->scalar('SELECT group_concat(direction) FROM tag_mappings ORDER BY id'));
+
+        $none = $this->controller->setLinkDirections($this->linkSelection('/ui/tags/links/direction-many', [10, 11], ['direction' => 'inbound']));
+        self::assertStringContainsString('The selected links already pull from Sonarr A.', $none->getBody());
+    }
+
+    /** Unlink for the selected links asks through the unlink confirmation and unlinks each one. */
+    public function testUnlinkingTheSelectedLinksConfirmsThenUnlinksEach(): void
+    {
+        $this->secondLink();
+
+        $one = $this->controller->unlinkPreview(new Request('GET', '/ui/tags/unlink-preview', ['connection_id' => '1', 'mapping_ids' => ['10']]));
+        $single = Json::decodeArrayOrEmpty($one->getBody())['confirm'] ?? null;
+        self::assertIsArray($single);
+        self::assertSame($this->unlinkConfirm('1'), $single, 'one selected link asks the question of its own row');
+
+        $many = Json::decodeArrayOrEmpty($this->controller->unlinkPreview(new Request('GET', '/ui/tags/unlink-preview', [
+            'connection_id' => '1', 'mapping_ids' => ['10', '11'],
+        ]))->getBody())['confirm'] ?? null;
+        self::assertIsArray($many);
+        self::assertSame('Unlink 2 Tags from Sonarr A', $many['title'] ?? null);
+        self::assertSame('Kids and Mine stay, with their other links.', $many['message'] ?? null);
+        self::assertSame(['kids', '-rawr'], $many['list'] ?? null);
+        self::assertSame('Also remove them from the titles in Sonarr', is_array($many['checkbox'] ?? null) ? ($many['checkbox']['label'] ?? null) : null);
+
+        $response = $this->controller->unlink(new Request('POST', '/ui/tags/links/unlink', headers: ['HX-Request' => 'true'], body: [
+            'connection_id' => '1', 'mapping_ids' => ['10', '11'], 'view' => 'app:1',
+        ]));
+        self::assertStringContainsString('Unlinked kids and -rawr from Sonarr A.', $response->getBody());
+        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_mappings'));
+        self::assertSame(2, $this->scalarInt("SELECT COUNT(*) FROM tag_remote_skips WHERE skip_kind = 'unlinked'"));
+        self::assertStringContainsString('<nav id="ttag-nav" class="ttag-nav" aria-label="Tag views" hx-swap-oob="true"', $response->getBody());
+    }
+
+    /**
+     * Every view of the page that lists tags gives each row the one tag menu, and an Imported
+     * row gives its tag that menu with Direction and Unlink for the link itself.
+     */
+    public function testEveryViewThatListsTagsUsesTheOneRowMenu(): void
+    {
+        $this->write('UPDATE tags SET show_in_media_panel = 0 WHERE id = 2');
+        $expected = TagRowMenu::config(null);
+        foreach (['all', 'group:1', 'ungrouped', 'local', 'panel:shown', 'panel:hidden'] as $view) {
+            $menus = $this->rowMenus($this->pane(['view' => $view]));
+            self::assertNotSame([], $menus, $view);
+            foreach ($menus as [$kind, $config]) {
+                self::assertSame(['tag', $expected], [$kind, $config], $view);
+            }
+        }
+        $this->write("UPDATE tags SET is_archived = 1, archive_kind = 'user' WHERE id = 2");
+        self::assertSame([['tag', TagRowMenu::config(null, archived: true)]], $this->rowMenus($this->pane(['view' => 'archived'])));
+
+        $app = $this->pane(['view' => 'app:1']);
+        self::assertStringNotContainsString('data-action="ttag.unlink"', $app);
+        [[$kind, $config]] = $this->rowMenus($app);
+        self::assertSame('link', $kind);
+        $options = is_array($config['options'] ?? null) ? $config['options'] : [];
+        $values = array_column($options, 'value');
+        self::assertSame(array_column(is_array($expected['options'] ?? null) ? $expected['options'] : [], 'value'), array_values(array_filter($values, static fn(mixed $value): bool => !in_array($value, ['direction:inbound', 'direction:bidirectional', 'unlink'], true))));
+        self::assertContains('unlink', $values);
+        self::assertContains('direction:bidirectional', $values);
+        self::assertMatchesRegularExpression('/<tr data-tag-id="10" data-ttag-tag-id="1" data-ttag-key="kids" data-ttag-label="Kids"[^>]* data-connection-id="1" data-remote-key="7"/', $app);
+    }
+
+    /** An action taken from a connection pane answers with that pane, its counts, and the nav. */
+    public function testATagActionFromAConnectionPaneAnswersWithThatPane(): void
+    {
+        $response = $this->controller->assignGroup($this->selection('/ui/tags/groups/assign', [1], ['group_id' => ''], ['view' => 'app:1']));
+
+        $html = $response->getBody();
+        self::assertStringContainsString('1&nbsp;tag is now in no group.', $html);
+        self::assertStringContainsString('id="ttag-pane" class="ttag-pane" data-view="app:1" data-selection="clear"', $html);
+        self::assertMatchesRegularExpression('/Imported <span class="ttag-state-count">1<\/span>/', $html);
+        self::assertStringContainsString('<nav id="ttag-nav" class="ttag-nav" aria-label="Tag views" hx-swap-oob="true"', $html);
+        self::assertMatchesRegularExpression('/data-view="app:1"[^>]* aria-current="page"/', $html, 'the nav marks the connection');
+        self::assertStringContainsString('<div id="ttag-apps" class="ttag-apps" hx-swap-oob="true"', $html);
+    }
+
+    /** Links mapping 11, Sonarr A's "-rawr", to Mine both ways. */
+    private function secondLink(): void
+    {
+        $now = self::NOW;
+        $this->write("INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, enabled, created_at, updated_at)
+            VALUES (11, 'bidirectional', 1, '8', '-rawr', 2, 1, '{$now}', '{$now}')");
+    }
+
+    /**
+     * @param list<int> $mappingIds
+     * @param array<string, string> $values
+     */
+    private function linkSelection(string $path, array $mappingIds, array $values): Request
+    {
+        return new Request('POST', $path, headers: ['HX-Request' => 'true'], body: [
+            'mapping_ids' => array_map('strval', $mappingIds),
+            'connection_id' => '1',
+            'view' => 'app:1',
+        ] + $values);
+    }
+
+    /** @return list<string> the Direction cells of an Imported list, top to bottom */
+    private function directionsInOrder(string $pane): array
+    {
+        preg_match_all('/data-label="Direction">([^<]+)<\/td>/', $pane, $cells);
+
+        return $cells[1];
+    }
+
+    private function setGroupPopup(string $pane): string
+    {
+        self::assertSame(1, preg_match('/<div id="ttag-set-group".*?<\/button>\s*<\/div>/s', $pane, $popup));
+
+        return $popup[0] ?? '';
+    }
+
+    /** @return list<array{string, array<array-key, mixed>}> each row menu's kind and options */
+    private function rowMenus(string $pane): array
+    {
+        preg_match_all('/data-ttag-menu="([a-z]+)"\s+data-ttag-combo="([^"]*)"/', $pane, $menus, PREG_SET_ORDER);
+
+        return array_map(
+            static fn(array $menu): array => [$menu[1], Json::decodeArrayOrEmpty(html_entity_decode($menu[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'))],
+            $menus,
+        );
     }
 
     /** @param array<string, string> $query */

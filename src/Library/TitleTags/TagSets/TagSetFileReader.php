@@ -65,8 +65,8 @@ final readonly class TagSetFileReader
      */
     private const array FORBIDDEN = [
         'A tag set never carries a connection.' => ['connections', 'connection', 'connection_key', 'connection_id', 'connection_type', 'config_key', 'tag_sync_connections', 'sync', 'sync_settings'],
-        'A tag set never carries a link to an app.' => ['links', 'link', 'tag_mappings', 'mappings', 'mapping', 'remote_key', 'remote_name', 'direction', 'former_links', 'tag_former_links', 'tag_remote_skips', 'skips', 'remote_tags'],
-        'A tag set never sends to an app.' => ['sends', 'send', 'send_to', 'sends_to', 'push', 'pushes', 'owed_pushes', 'tag_owed_pushes'],
+        'A tag set never carries a link to a connection.' => ['links', 'link', 'tag_mappings', 'mappings', 'mapping', 'remote_key', 'remote_name', 'direction', 'former_links', 'tag_former_links', 'tag_remote_skips', 'skips', 'remote_tags'],
+        'A tag set never sends to a connection.' => ['sends', 'send', 'send_to', 'sends_to', 'push', 'pushes', 'owed_pushes', 'tag_owed_pushes'],
         'A tag set never carries a safety policy.' => ['policies', 'policy', 'safety_policies', 'safety_policy', 'kind', 'protect_destructive', 'block_mutation', 'require_dry_run', 'tag_definitions'],
         'Every rule of a tag set arrives turned off.' => ['enabled'],
         'A tag set never names a library.' => ['libraries', 'library', 'library_id', 'library_key', 'keys', 'by', 'paths', 'root_folder', 'exclusions', 'tag_definition_titles', 'titles', 'media_title_tags'],
@@ -411,7 +411,7 @@ final readonly class TagSetFileReader
             return new TagSetProblem($where . ' reads ' . $label . '. A tag set never names a library.');
         }
         if ($field === 'remote_id' || str_ends_with($field, '_remote_id')) {
-            return new TagSetProblem($where . ' reads ' . $label . ', which names one item of an app. A tag set never names a library.');
+            return new TagSetProblem($where . ' reads ' . $label . ', which names one item of a connection. A tag set never names a library.');
         }
         if (($meta['lookup_type'] ?? '') === 'title_tags') {
             return new TagSetProblem($where . ' reads the title tags. A rule of a tag set reads what a title and its files are, never the tags of the library it came from.');

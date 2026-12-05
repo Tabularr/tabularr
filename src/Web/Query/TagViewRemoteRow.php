@@ -43,6 +43,7 @@ final readonly class TagViewRemoteRow
         public bool $nameTaken = false,
         public ?string $skippedAt = null,
         public ?string $error = null,
+        public ?string $tagKey = null,
     ) {}
 
     /** @param array<string, mixed> $row */
@@ -67,6 +68,7 @@ final readonly class TagViewRemoteRow
             null,
             tagColor: RowCast::nullableString($row['tag_color'] ?? null),
             tagIcon: RowCast::nullableString($row['tag_icon'] ?? null),
+            tagKey: RowCast::nullableString($row['tag_key'] ?? null),
         );
     }
 

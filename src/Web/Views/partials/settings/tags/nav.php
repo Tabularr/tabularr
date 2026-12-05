@@ -49,7 +49,7 @@ if ($summary->connections !== []) {
     }
     usort($apps, static fn(array $a, array $b): int => strnatcasecmp($a[2], $b[2]));
     $apps[] = ['review', $icon('fa-solid fa-inbox'), 'To review', $reviewCount > 0
-        ? Badge::html(CountFormatter::format($reviewCount), BadgeTone::Info, small: true, attributes: ['data-tooltip' => CountFormatter::format($reviewCount) . ' app tags wait for review'])
+        ? Badge::html(CountFormatter::format($reviewCount), BadgeTone::Info, small: true, attributes: ['data-tooltip' => CountFormatter::format($reviewCount) . ' connection tags wait for review'])
         : $count(0), ''];
     $apps[] = ['unlinked', $icon(Icon::UnlinkAppTag->classes()), 'Unlinked', $count($summary->unlinkedCount), ''];
 }
@@ -69,7 +69,7 @@ $sections = [
         ['local', $icon(Icon::EditItem->classes()), 'Local only', $count($summary->localCount), ''],
         ['archived', $icon(Icon::Archive->classes()), 'Archived', $count($summary->archivedCount), ''],
     ],
-    'Apps' => $apps,
+    'Connections' => $apps,
     'Groups' => $groups,
     'Media Panel' => [
         ['panel:shown', $icon(Icon::PanelTagShown->classes()), 'Shown', $count($summary->panelShownCount), ''],

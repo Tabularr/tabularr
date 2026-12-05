@@ -148,7 +148,7 @@ $chipHtml = trim($label) === '' ? '' : TitleTagChip::render(['label' => $label, 
 
             <?php if ($editor !== null): ?>
                 <div class="modal-form-grid modal-form-grid--described ttag-editor-links-section">
-                    <div class="modal-form-section">Linked app tags</div>
+                    <div class="modal-form-section">Linked connection tags</div>
                     <div class="modal-form-wide"><?= $linksHtml ?></div>
                     <?php $outOfBand = false; ?>
                     <?php require __DIR__ . '/_tag-editor-titles.php'; ?>

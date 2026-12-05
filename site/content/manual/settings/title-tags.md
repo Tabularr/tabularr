@@ -25,8 +25,8 @@ help:
   - dialog:tag-editor#edit-a-tag
   - dialog:tag-appearance#appearance-of-several-tags
   - dialog:tag-group#groups
-  - dialog:tag-link#links-to-app-tags
-  - dialog:unlink-tag#links-to-app-tags
+  - dialog:tag-link#links-to-connection-tags
+  - dialog:unlink-tag#links-to-connection-tags
   - dialog:merge-tag#merge-or-delete-a-tag
   - dialog:delete-tag#merge-or-delete-a-tag
   - dialog:tag-rule#make-a-rule
@@ -51,12 +51,14 @@ A tag belongs to a whole title, a movie, a series, or an album, and applies to e
 Below the cards, the left column narrows the list. It holds:
 
 - *All tags*
-- *Local only*, for tags no app has
+- *Local only*, for tags that no connection links to
 - *Archived*
 - one entry for each connection
 - one entry for each group
 
-The list shows each tag with its linked app tags, its group, and how many titles have it. Checking tags enables *Set Group*, *Set Appearance…*, *Archive*, and *Clear* above the list, and a tag's own menu edits, links, merges, or deletes it. You can also drag a tag onto a group in the left column.
+The list shows each tag with the connection tags it is linked to, its group, and how many titles have it. Checking tags enables *Set Group*, *Set Appearance…*, *Archive*, and *Clear* above the list, and a tag's own menu edits, links, merges, or deletes it. You can also drag a tag onto a group in the left column.
+
+A connection's entry in the left column lists its tags under *Imported*, *Skipped*, and *All*, and the *Imported* list shows each link's *Direction*, *Pull* or *Both Ways*. Checking links there enables the same *Set Group*, *Set Appearance…*, *Archive*, and *Clear*, which change the tags here that the links lead to. It also enables *Direction*, which sets each checked link to *Pull* or *Both Ways*, and *Unlink…*, which asks once and then unlinks each checked link. A row's menu is the tag's own menu, with *Direction* and *Unlink…* added for its link.
 
 In a window narrower than 960 pixels, a button showing the open view replaces the left column and lists every view with its count. Use *Set Group* to move a tag to a group there. Where there is no room for a group's name, its first letters show beside its color, and hovering, focusing, or tapping them shows the name. A tag with five or more links shows three, and clicking the number of the rest opens them.
 
@@ -66,9 +68,9 @@ In a window narrower than 960 pixels, a button showing the open view replaces th
 
 *Edit Title Tags* opens from *Edit* > *Title Tags* in the title commands of the [media panel](/manual/media-table/the-detail-panel), and changes the tags of the whole title in any view. The dialog lists the tags set here first, then a section for each connection that has the title, named after that connection.
 
-*Save Tags* writes the changes to those apps in one go, whatever the connection's sync settings say. Until then, a removed tag is shown with a dashed edge, and *Cancel* throws away all the pending changes.
+*Save Tags* writes the changes to those connections in one go, whatever the connection's sync settings say. Until then, a removed tag is shown with a dashed edge, and *Cancel* throws away all the pending changes.
 
-An app can undo a change. Its own auto tagging rules may add a removed tag back or take an added one off, and the dialog then stays open and says what happened. *Open tag settings in Sonarr*, or in Radarr or Lidarr, under the section opens that app's own tag settings, except for Plex, which has none. The dialog never changes an app's rules.
+A connection can undo a change. Its own auto tagging rules may add a removed tag back or take an added one off, and the dialog then stays open and says what happened. *Open tag settings in Sonarr*, or in Radarr or Lidarr, under the section opens that connection's own tag settings, except for Plex, which has none. The dialog never changes a connection's rules.
 
 A copy of a series in a second root folder shows the series' tags, but Sonarr only knows one of the two folders. A tag sent from the copy would change the series there, along with every release profile or indexer tied to that tag, so the copy sends no tags. *Save Tags* names the folder Sonarr knows, and a link's change on the copy waits under its section with the same note. Change the tags from the title in that folder. Radarr works the same way.
 
@@ -87,7 +89,7 @@ A copy of a series in a second root folder shows the series' tags, but Sonarr on
 | *Color* | A color that adapts to the theme, white or black in every theme, or a *Custom Color…*. A switch can make it follow the group's. |
 | *Icon* | An icon from the list or *More Icons…*. *No Icon* removes it, and a switch can make it follow the group's. |
 
-*Linked app tags* lists the app tag on each connection this tag is linked to, with how many titles have it and the sync direction. *Link an App Tag* picks a connection and then one of its tags.
+*Linked connection tags* lists the tag on each connection that this tag is linked to, with how many titles have it and the sync direction. *Link a Connection Tag* picks a connection and then one of its tags.
 
 A link at the bottom opens the tag's titles in the {page:MediaTable}. *Archive* moves the tag to the *Archived* list, where *Restore* brings it back. An archived tag stays on its titles and keeps syncing.
 
@@ -105,21 +107,21 @@ A tag belongs to one group or none, and *Edit Group* sets the group's *Name*, *C
 
 *Delete Group* asks first. It deletes the group and the filters that add new tags to it. The tags stay, without a group, keeping the colors and icons they show.
 
-## Links to app tags
+## Links to connection tags
 
-A link connects a tag here to one tag on one connection, and several connections can link to the same tag. *Pull* copies the linked app's tag assignments here. *Both Ways* also adds the tag in the linked app to each of its titles that has it here, whether from you, a rule, or another app. An app tag that doesn't exist yet is created along with the first one.
+A link connects a tag here to one tag on one connection, and several connections can link to the same tag. *Pull* copies the linked connection's tag assignments here. *Both Ways* also adds the tag in the linked connection to each of its titles that has it here, whether from you, a rule, or another connection. A connection tag that doesn't exist yet is created along with the first one.
 
-*Link to a tag here* opens from a row waiting for review under a connection, and links that app tag to a tag you choose. It says so when the app tag is no longer waiting for review.
+*Link to a tag here* opens from a row waiting for review under a connection, and links that connection tag to a tag you choose. It says so when the connection tag is no longer waiting for review.
 
-*Unlink from* a connection removes the link and the assignments it pulled in. The tag here stays, with its other links. The next sync skips that app tag until you restore it from the connection's *Skipped* list.
+*Unlink from* a connection removes the link and the assignments it pulled in. The tag here stays, with its other links. The next sync skips that connection tag until you restore it from the connection's *Skipped* list.
 
-*Also remove it from the titles in*, with the linked app's name, appears when the link sends tags to the linked app, and it first takes the tag off every title there that is also in your library. The tag itself stays in the linked app.
+*Also remove it from the titles in*, with the connection's name, appears when the link sends tags to the linked connection, and it first takes the tag off every title there that is also in your library. The tag itself stays in the linked connection.
 
 ### A link that stops
 
-A Sonarr, Radarr, or Lidarr link remembers the number and the name the linked app's tag had when you linked it, because those programs know a tag by its number. A link to a tag that the linked app doesn't have yet learns the number when its first title is sent, so a tag here named only with digits, such as 7, is never taken for tag number 7.
+A Sonarr, Radarr, or Lidarr link remembers the number and the name the linked connection's tag had when you linked it, because those programs know a tag by its number. A link to a tag that the linked connection doesn't have yet learns the number when its first title is sent, so a tag here named only with digits, such as 7, is never taken for tag number 7.
 
-When the linked app later shows another name for that number, or no longer has a tag with that number, the link stops sending and pulling. That happens:
+When the linked connection later shows another name for that number, or no longer has a tag with that number, the link stops sending and pulling. That happens:
 
 - after a rename in Sonarr, Radarr, or Lidarr
 - after one of them is reinstalled or restored at the same address
@@ -128,30 +130,30 @@ When the linked app later shows another name for that number, or no longer has a
 
 Tabularr can't tell these apart, so it waits for you rather than tag the wrong titles.
 
-A Sonarr, Radarr, or Lidarr that answers two tag refreshes in a row with no tags at all stops sending to its links the same way, because that is what one set up again from scratch answers. The links stay, and *Edit Tag* says under each link that the linked app has no tags and how many titles wait for the tag to change there. Once Sonarr, Radarr, or Lidarr has its tags again, link another app tag, or unlink it. One empty answer changes nothing here, so a refresh that caught Sonarr, Radarr, or Lidarr half started costs no link and no tag. At the second empty answer in a row, a link that pulls reads the answer, so a title that had the tag only from the linked app loses it here, as it does when the tag is taken off there.
+A Sonarr, Radarr, or Lidarr that answers two tag refreshes in a row with no tags at all stops sending to its links the same way, because that is what one set up again from scratch answers. The links stay, and *Edit Tag* says under each link that the linked connection has no tags and how many titles wait for the tag to change there. Once Sonarr, Radarr, or Lidarr has its tags again, link another connection tag, or unlink it. One empty answer changes nothing here, so a refresh that caught Sonarr, Radarr, or Lidarr half started costs no link and no tag. At the second empty answer in a row, a link that pulls reads the answer, so a title that had the tag only from the linked connection loses it here, as it does when the tag is taken off there.
 
-While a link sends tags, *Edit Tag* also counts the titles whose change the linked app has not taken yet and quotes what the last try said, such as an app that did not answer.
+While a link sends tags, *Edit Tag* also counts the titles whose change the linked connection has not taken yet and quotes what the last try said, such as a connection that did not answer.
 
-A warning mark sits beside the app tag on the tag's row, and {page:Settings.Events} names the connection, the tag's number, and the names, once for each change. *Edit Tag* says the same under the link and offers a way out. When the number belongs to another tag now and the link sends tags, the warning also says how many titles here *Keep New Name* would add to that tag in the linked app.
+A warning mark sits beside the connection tag on the tag's row, and {page:Settings.Events} names the connection, the tag's number, and the names, once for each change. *Edit Tag* says the same under the link and offers a way out. When the number belongs to another tag now and the link sends tags, the warning also says how many titles here *Keep New Name* would add to that tag in the linked connection.
 
 | Button | What it does |
 |---|---|
-| *Keep New Name* | Keeps the link under the linked app's new name. Use it when you renamed the tag there. It isn't offered when the linked app has no tag with that number. |
-| *Link Another Tag* | Links another app tag in its place. The titles the old link pulled in lose the tag unless the new link pulls them too. |
+| *Keep New Name* | Keeps the link under the linked connection's new name. Use it when you renamed the tag there. It isn't offered when the linked connection has no tag with that number. |
+| *Link Another Tag* | Links another connection tag in its place. The titles the old link pulled in lose the tag unless the new link pulls them too. |
 
-*Unlink from* still works on a stopped link, and it never offers to remove the tag from the linked app's titles, because that number now belongs to another tag or to none. Renaming the tag here never stops a link, and Plex links follow the label's name. A link that comes in from *Import Configuration* keeps the name the file gives it, so it stops in the same way when the linked app names that number otherwise.
+*Unlink from* still works on a stopped link, and it never offers to remove the tag from the linked connection's titles, because that number now belongs to another tag or to none. Renaming the tag here never stops a link, and Plex links follow the label's name. A link that comes in from *Import Configuration* keeps the name the file gives it, so it stops in the same way when the linked connection names that number otherwise.
 
 ## Merge or delete a tag
 
-*Merge Into…* moves a tag's titles and app links to the tag you choose, and then deletes it. Rules, policies, saved filters, and styles that used it switch to that tag, and each *Both Ways* link then adds its app tag to the titles in its app that have the merged tag. *Merge and Delete* names the tag it removes.
+*Merge Into…* moves a tag's titles and connection links to the tag you choose, and then deletes it. Rules, policies, saved filters, and styles that used it switch to that tag, and each *Both Ways* link then adds its connection tag to the titles in its connection that have the merged tag. *Merge and Delete* names the tag it removes.
 
-*Delete Tag…* removes the tag from its titles and deletes it. Each of its links is unlinked the same way, so the next sync skips those app tags until you restore them. When a saved filter, style, rule, or policy uses the tag, the question names each one instead, since deleting the tag would change what they do, and offers *Merge Into…* instead of deleting.
+*Delete Tag…* removes the tag from its titles and deletes it. Each of its links is unlinked the same way, so the next sync skips those connection tags until you restore them. When a saved filter, style, rule, or policy uses the tag, the question names each one instead, since deleting the tag would change what they do, and offers *Merge Into…* instead of deleting.
 
 ## Auto Tagging
 
 An *Auto Tagging* rule gives its tags to every title that matches its conditions. A condition can read anything the *Media Table* [filters](/manual/media-table/filters) on: the file name and path, every track MediaInfo reads, and what Sonarr, Radarr, Lidarr, Plex, Jellyfin, Emby, TVDB, TMDB, and NFO files say about the title.
 
-A rule's tags are [title tags](#tags-on-one-title), so they show in the media panel, filter the table, and style its rows. Checking an app under *Send to Apps* sends them to Sonarr, Radarr, or Lidarr, where a release profile or a download client can use them.
+A rule's tags are [title tags](#tags-on-one-title), so they show in the media panel, filter the table, and style its rows. Checking a connection under *Send to Connections* sends them to Sonarr, Radarr, or Lidarr, where a release profile or a download client can use them.
 
 ### The Auto Tagging page
 
@@ -170,7 +172,7 @@ shows the titles it would tag under its row. Turn it on to tag them. A tag here 
 name is used rather than a new one. The same twelve are the *Starter Rules* [tag set](#tag-sets),
 which adds them all at once with their groups.
 
-*Send Stopped* beside a rule's name means one of its tags reaches an app whose own auto tagging rule adds the same tag, so this rule doesn't send it there. Hovering it names the linked app's rule, as [Sending to Sonarr, Radarr, and Lidarr](#sending-to-sonarr-radarr-and-lidarr) explains.
+*Send Stopped* beside a rule's name means one of its tags reaches a connection whose own auto tagging rule adds the same tag, so this rule doesn't send it there. Hovering it names the linked connection's rule, as [Sending to Sonarr, Radarr, and Lidarr](#sending-to-sonarr-radarr-and-lidarr) explains.
 
 ### Make a rule
 
@@ -178,7 +180,7 @@ which adds them all at once with their groups.
 top, and under them the rule reads as one sentence: "Tag a title when *any file* among its
 `@video` files meets the conditions, and *leave the tag on* when it stops." The sentence holds
 three of the rule's choices, the conditions follow it at the dialog's full width, and the tags the
-rule gives and the apps it sends them to share the last band. In a new rule, *Start From* fills the dialog from
+rule gives and the connections it sends them to share the last band. In a new rule, *Start From* fills the dialog from
 a starter rule, switched off, and shows its preview. A starter's tag that doesn't exist yet
 shows under *Output Tags* as a new tag, and *Save Rule* makes it. A starter's tag that you
 archived shows there as archived, and *Save Rule* brings it back. Nothing is made or brought back
@@ -198,7 +200,7 @@ archived. Restore the tag from the *Archived* list on {page:Settings.Tags}, and 
 | The conditions | The same rows as the table's filters, with their column, track, operator, value, and *And/Or*. |
 | *leave the tag on* or *take the tag off again* | The sentence's last choice. With *leave the tag on*, the rule tags matching titles and never removes the tag, and its *Mode* on the *Auto Tagging* page reads *Add only*. With *take the tag off again*, the rule also removes the tag when a title stops matching, and its *Mode* reads *Maintain*. |
 | *Output Tags* | The tags the rule gives. A tag taken off this list comes off the titles the rule gave it to as soon as you save. |
-| *Send to Apps* | One box for each output tag and each Sonarr, Radarr, and Lidarr connection. |
+| *Send to Connections* | One box for each output tag and each Sonarr, Radarr, and Lidarr connection. |
 
 ![An Auto Tagging rule that tags 4K titles by file name](shot:auto-tagging "Preview Matches shows the titles a rule would tag before you save it.")
 
@@ -216,22 +218,22 @@ A title a library scan finds gets its rule tags when that scan ends. The scan ru
 
 A saved rule, a rule turned on, and a change of its conditions apply to the whole library at the next {task:15411cb5} run, and *Run Now* applies a rule at once. The whole of that library took about a second for each rule.
 
-A tag reaches Sonarr, Radarr, and Lidarr at the next {task:15411cb5} run, which also runs after *Scan & Update* for an app that syncs its tags with Tabularr. A plain library scan sends nothing to an app. A tag is not sent to a series, movie, or artist ID that names another title there now, as it can after the database of Sonarr, Radarr, or Lidarr was restored from a backup. The tag waits, and its line asks you to run {task:df67aee3}, which reads every title there again.
+A tag reaches Sonarr, Radarr, and Lidarr at the next {task:15411cb5} run, which also runs after *Scan & Update* for a connection that syncs its tags with Tabularr. A plain library scan sends nothing to a connection. A tag is not sent to a series, movie, or artist ID that names another title there now, as it can after the database of Sonarr, Radarr, or Lidarr was restored from a backup. The tag waits, and its line asks you to run {task:df67aee3}, which reads every title there again.
 
 ### Sending to Sonarr, Radarr, and Lidarr
 
-*Send to Apps* lists each output tag with each Sonarr, Radarr, and Lidarr connection. A checked box links the tag to that app's tag *Both Ways*, the link the tag editor makes, so nothing has to be linked by hand first. Each line says what the box does:
+*Send to Connections* lists each output tag with each Sonarr, Radarr, and Lidarr connection. A checked box links the tag to that connection's tag *Both Ways*, the link the tag editor makes, so nothing has to be linked by hand first. Each line says what the box does:
 
 | The line | What happens |
 |---|---|
-| Sent as the linked app's tag | The tag already goes to the linked app. Clearing the box sets the link to *Pull*, so it stops sending. |
-| Links to the linked app's tag | The linked app has a tag of that name, and checking the box links to it. |
-| Creates the linked app's tag | The linked app has no tag of that name, and the first title sent creates it, in lowercase with dashes, such as `needs-subs`. |
-| Linked to the linked app's tag, which only pulls | Checking the box makes the link send too. |
+| Sent as the linked connection's tag | The tag already goes to the linked connection. Clearing the box sets the link to *Pull*, so it stops sending. |
+| Links to the linked connection's tag | The linked connection has a tag of that name, and checking the box links to it. |
+| Creates the linked connection's tag | The linked connection has no tag of that name, and the first title sent creates it, in lowercase with dashes, such as `needs-subs`. |
+| Linked to the linked connection's tag, which only pulls | Checking the box makes the link send too. |
 
-A rule never sends a tag that one of the linked app's own auto tagging rules adds, whether or not that rule also removes it. The two rules would undo each other's changes on every sync. That box is off and locked, and its line names the linked app's rule. A link that sent the tag before the linked app's rule appeared stops sending this rule's tag, and the page marks the rule *Send Stopped*. A tag you add to a title by hand is still sent.
+A rule never sends a tag that one of the linked connection's own auto tagging rules adds, whether or not that rule also removes it. The two rules would undo each other's changes on every sync. That box is off and locked, and its line names the linked connection's rule. A link that sent the tag before the linked connection's rule appeared stops sending this rule's tag, and the page marks the rule *Send Stopped*. A tag you add to a title by hand is still sent.
 
-The check uses the linked app's rules as {task:15411cb5} last read them. When you change or delete the linked app's rule, the next run reads the change, and the send starts again on its own.
+The check uses the linked connection's rules as {task:15411cb5} last read them. When you change or delete the linked connection's rule, the next run reads the change, and the send starts again on its own.
 
 ### Example rules
 
@@ -299,7 +301,7 @@ Gives a title here a tag whenever Sonarr's title has one of its tags, such as on
 |---|---|---|
 | Media Manager Title › *Tags* | `=` | `anime` |
 
-In the sentence: *any file*. Don't check Sonarr under *Send to Apps* for this rule, because the tag comes from Sonarr. A rule can also read a tag here with Title › *Tags*, so one rule's tag can start another. A rule can't read the tag it gives, and two rules can't each read the other's tag.
+In the sentence: *any file*. Don't check Sonarr under *Send to Connections* for this rule, because the tag comes from Sonarr. A rule can also read a tag here with Title › *Tags*, so one rule's tag can start another. A rule can't read the tag it gives, and two rules can't each read the other's tag.
 
 ### What a rule can't decide
 
@@ -331,7 +333,7 @@ Open a set to see all of it. *Tags* lists each tag with its group and the rules 
 2. A group of the same name as one of yours is used rather than a second one.
 3. Every rule arrives turned off. A rule whose name you already use gets a number, and its row says the name it is saved under.
 
-*Add Tag Set* adds them and opens [Auto Tagging](#the-auto-tagging-page) with each new rule's preview under its row. Nothing is tagged until you turn a rule on, and nothing is sent to Sonarr, Radarr, or Lidarr until you check an app under *Send to Apps* in the rule, or link the tag.
+*Add Tag Set* adds them and opens [Auto Tagging](#the-auto-tagging-page) with each new rule's preview under its row. Nothing is tagged until you turn a rule on, and nothing is sent to Sonarr, Radarr, or Lidarr until you check a connection under *Send to Connections* in the rule, or link the tag.
 
 *Import from File…* takes a set you downloaded or copied. Paste it or choose *Load from File…*, then *Review*. A tag set file is at most 2 MB, and a larger one is refused with its size before Tabularr reads it.
 
@@ -380,19 +382,19 @@ A workspace opens the {page:MediaTable} on one tag's titles, with its own *Colum
 
 ## Export and import
 
-*Export Configuration* writes your tags as JSON. *Everything* includes the tags, their groups, rules, policies, app links, sync settings, and skipped app tags. *Only the Tags I Pick* includes each picked tag with its group, its app links, and every rule or policy that assigns or protects it. Which titles have a tag isn't exported. *Copy to Clipboard* and *Download File* get the result.
+*Export Configuration* writes your tags as JSON. *Everything* includes the tags, their groups, rules, policies, connection links, sync settings, and skipped connection tags. *Only the Tags I Pick* includes each picked tag with its group, its connection links, and every rule or policy that assigns or protects it. Which titles have a tag isn't exported. *Copy to Clipboard* and *Download File* get the result.
 
-*Import Configuration* reads that JSON from a file or the text box. The JSON is at most 2 MB, as with every *Load from File…* in Tabularr, and a larger file is refused with its size before Tabularr reads it. New tags are added, and a tag, group, rule, policy, or link that already exists here stays as it is. A rule whose conditions can't be read is left out and named, and so is one that names a library this install doesn't have. A rule the file brings that is an unchanged copy of a starter rule as an earlier Tabularr shipped it arrives as that starter reads now, so a file from before an update doesn't bring back the older rule. A rule the file adds arrives turned off, whatever the file says, because the next {task:15411cb5} would apply it and could send its tags to your apps. The message names each one. Check its conditions under [Auto Tagging](#auto-tagging) and turn it on there, and the next run covers every title. A safety policy arrives on or off as it is in the file, because it protects files. A connection still on its default sync settings takes the file's, and its own schedule arrives turned off, for you to turn on under {page:Settings.SystemSchedules}. An app link goes to the connection with the same name and type, and one with no such connection is left out and named. A Sonarr, Radarr, or Lidarr link keeps the app tag name the file gives it, so when that app names the tag's number otherwise here, the link arrives stopped and waits for *Keep New Name* or *Link Another Tag*, as [A link that stops](#a-link-that-stops) says. {page:Settings.Backups} includes the same data in a settings file.
+*Import Configuration* reads that JSON from a file or the text box. The JSON is at most 2 MB, as with every *Load from File…* in Tabularr, and a larger file is refused with its size before Tabularr reads it. New tags are added, and a tag, group, rule, policy, or link that already exists here stays as it is. A rule whose conditions can't be read is left out and named, and so is one that names a library this install doesn't have. A rule the file brings that is an unchanged copy of a starter rule as an earlier Tabularr shipped it arrives as that starter reads now, so a file from before an update doesn't bring back the older rule. A rule the file adds arrives turned off, whatever the file says, because the next {task:15411cb5} would apply it and could send its tags to your connections. The message names each one. Check its conditions under [Auto Tagging](#auto-tagging) and turn it on there, and the next run covers every title. A safety policy arrives on or off as it is in the file, because it protects files. A connection still on its default sync settings takes the file's, and its own schedule arrives turned off, for you to turn on under {page:Settings.SystemSchedules}. A connection link goes to the connection with the same name and type, and one with no such connection is left out and named. A Sonarr, Radarr, or Lidarr link keeps the connection tag name the file gives it, so when that connection names the tag's number otherwise here, the link arrives stopped and waits for *Keep New Name* or *Link Another Tag*, as [A link that stops](#a-link-that-stops) says. {page:Settings.Backups} includes the same data in a settings file.
 
 ## Sync settings
 
-Each connection has its own *Sync Settings*, which apply to the app tags that aren't linked yet. A link you already have keeps syncing even on *Off*, and the connection's card says when that sync failed.
+Each connection has its own *Sync Settings*, which apply to the connection tags that aren't linked yet. A link you already have keeps syncing even on *Off*, and the connection's card says when that sync failed.
 
 | Setting | What it decides |
 |---|---|
 | *Mode* | *Off* makes no new links. *Review* waits for you to accept each new tag. *Automatic* imports each one. |
-| *Direction* | Pull only reads from the linked app. *Both Ways* also adds the tag in the linked app to its titles that have it here, for the links the sync creates from now on. |
-| *Schedule* | By default it runs after a scan that refreshes titles from that app. *Own Schedule* runs at its own interval. |
+| *Direction* | Pull only reads from the linked connection. *Both Ways* also adds the tag in the linked connection to its titles that have it here, for the links the sync creates from now on. |
+| *Schedule* | By default it runs after a scan that refreshes titles from that connection. *Own Schedule* runs at its own interval. |
 | *Tags* | *All*, *All Except*, or *Only Matching*, with the filters that decide which. |
 | *Separators* | Dashes and underscores become spaces in a new tag's name. |
 | *Smart Case* | Familiar spellings such as iPhone and AMZN, with initial capitals for other words. |
@@ -400,9 +402,9 @@ Each connection has its own *Sync Settings*, which apply to the app tags that ar
 | *New Tag Color* and *New Tag Icon* | *None*, *Random*, *Follow Group*, or the one you select. |
 | *Media Panel* | Whether new tags are *Shown* or *Hidden*. Existing tags keep their setting. |
 | *Link Same-Named Tags* | A new tag is linked to the tag another connection links to, or used to, under the same name, or else to an unlinked tag here with that name. Names must match exactly, apart from capitals. |
-| *Deleted in*, with the linked app's name | *Archive the Tag*, *Keep the Tag*, or *Delete the Tag*. The link is removed, and titles lose the tag unless you, a rule, or another app also gives it to them. A tag that another link still uses is kept, and *Delete the Tag* archives one that something else still uses. In Sonarr, Radarr, and Lidarr this applies when a tag was deleted and a tag of the same name was made again under a new number. A number that is simply gone stops its link instead, as [A link that stops](#a-link-that-stops) says. |
+| *Deleted in*, with the connection's name | *Archive the Tag*, *Keep the Tag*, or *Delete the Tag*. The link is removed, and titles lose the tag unless you, a rule, or another connection also gives it to them. A tag that another link still uses is kept, and *Delete the Tag* archives one that something else still uses. In Sonarr, Radarr, and Lidarr this applies when a tag was deleted and a tag of the same name was made again under a new number. A number that is simply gone stops its link instead, as [A link that stops](#a-link-that-stops) says. |
 
-*Name Preview* shows three of the linked app's tags with the options above applied. These naming options only apply once, when a tag is created, so your later edits stay until you reapply the options.
+*Name Preview* shows three of the linked connection's tags with the options above applied. These naming options only apply once, when a tag is created, so your later edits stay until you reapply the options.
 
 ## Sync preview
 

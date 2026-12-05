@@ -45,11 +45,11 @@ final readonly class TagSyncChoices
         $byKey = [];
         foreach ($input as $row) {
             if (!is_array($row)) {
-                return self::refuse('Each preview choice needs an app tag.');
+                return self::refuse('Each preview choice needs a connection tag.');
             }
             $key = is_scalar($row['key'] ?? null) ? trim((string) $row['key']) : '';
             if ($key === '') {
-                return self::refuse('Each preview choice needs an app tag.');
+                return self::refuse('Each preview choice needs a connection tag.');
             }
             $label = is_string($row['label'] ?? null) ? trim($row['label']) : '';
             $link = $row['link'] ?? null;

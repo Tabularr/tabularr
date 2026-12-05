@@ -132,7 +132,7 @@ $filterRows = $settings->filters->filters();
                     <div class="modal-form-row">
                         <div class="modal-form-key">
                             <span class="modal-form-label">Direction</span>
-                            <p class="modal-form-desc">Both Ways also adds the tag in <?= ViewEscape::escape($app) ?> to each of its titles that has it here from you, a rule, or another app. It applies to the links the sync creates from now on, and an existing link keeps its own direction.</p>
+                            <p class="modal-form-desc">Both Ways also adds the tag in <?= ViewEscape::escape($app) ?> to each of its titles that has it here from you, a rule, or another connection. It applies to the links the sync creates from now on, and an existing link keeps its own direction.</p>
                         </div>
                         <div class="modal-form-control">
                             <?php
@@ -359,9 +359,9 @@ $filterRows = $settings->filters->filters();
                         <div class="modal-form-key">
                             <span class="modal-form-label">Deleted in <?= ViewEscape::escape($app) ?></span>
                             <?php if ($keyedByNumber): ?>
-                                <p class="modal-form-desc">This applies when <?= ViewEscape::escape($app) ?> deleted a tag and made a tag of the same name again under a new number. The link is removed, and titles lose the tag unless you, a rule, or another app also gives it. A tag another link still holds is kept, and Delete the Tag archives a tag something else still uses. A tag number that <?= ViewEscape::escape($app) ?> no longer has at all stops its link instead, until you link another app tag or unlink it in the tag editor.</p>
+                                <p class="modal-form-desc">This applies when <?= ViewEscape::escape($app) ?> deleted a tag and made a tag of the same name again under a new number. The link is removed, and titles lose the tag unless you, a rule, or another connection also gives it. A tag another link still holds is kept, and Delete the Tag archives a tag something else still uses. A tag number that <?= ViewEscape::escape($app) ?> no longer has at all stops its link instead, until you link another connection tag or unlink it in the tag editor.</p>
                             <?php else: ?>
-                                <p class="modal-form-desc">The link is removed, and titles lose the tag unless you, a rule, or another app also gives it. A tag another link still holds is kept, and <span class="option-name">Delete the Tag</span> archives a tag something else still uses.</p>
+                                <p class="modal-form-desc">The link is removed, and titles lose the tag unless you, a rule, or another connection also gives it. A tag another link still holds is kept, and <span class="option-name">Delete the Tag</span> archives a tag something else still uses.</p>
                             <?php endif; ?>
                         </div>
                         <div class="modal-form-control">

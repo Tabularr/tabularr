@@ -461,7 +461,7 @@ final class TitleTagPushDrainer
     {
         $written = $this->mediaWriteTransaction->run(
             fn(): Result => $this->satellites->upsertMediaTags($connectionId, [['id' => (int) $tag->key, 'label' => $tag->label]]),
-        ) ?? Result::databaseFailure('The app tag name could not be recorded.');
+        ) ?? Result::databaseFailure('The connection tag name could not be recorded.');
         $written->log($this->resultHandler, __METHOD__);
     }
 

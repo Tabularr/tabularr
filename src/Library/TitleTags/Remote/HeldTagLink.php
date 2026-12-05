@@ -175,7 +175,7 @@ final class HeldTagLink
     {
         if ($appName === '' && $appEmpty) {
             return sprintf(
-                'The %s link to %s stopped sending, because %s answered two tag refreshes in a row with no tags at all, so it no longer has tag %s%s. Link another app tag in the tag editor once %s has its tags again, or unlink it there.',
+                'The %s link to %s stopped sending, because %s answered two tag refreshes in a row with no tags at all, so it no longer has tag %s%s. Link another connection tag in the tag editor once %s has its tags again, or unlink it there.',
                 $tagLabel,
                 $connectionName,
                 $connectionName,
@@ -186,7 +186,7 @@ final class HeldTagLink
         }
         if ($appName === '') {
             return sprintf(
-                'The %s link to %s stopped sending and pulling, because %s no longer has tag %s%s. Link another app tag in the tag editor, or unlink it there.',
+                'The %s link to %s stopped sending and pulling, because %s no longer has tag %s%s. Link another connection tag in the tag editor, or unlink it there.',
                 $tagLabel,
                 $connectionName,
                 $connectionName,
@@ -196,7 +196,7 @@ final class HeldTagLink
         }
 
         return sprintf(
-            'The %s link to %s stopped sending and pulling, because %s now names tag %s “%s” instead of “%s”. Keep the link under the new name or link another app tag in the tag editor.',
+            'The %s link to %s stopped sending and pulling, because %s now names tag %s “%s” instead of “%s”. Keep the link under the new name or link another connection tag in the tag editor.',
             $tagLabel,
             $connectionName,
             $connectionName,

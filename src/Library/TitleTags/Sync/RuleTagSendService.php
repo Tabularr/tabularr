@@ -231,7 +231,7 @@ final class RuleTagSendService
                     AND EXISTS (SELECT 1 FROM json_each(app_rule.tag_ids_json) added WHERE CAST(added.value AS TEXT) = :remote_key)
                   ORDER BY app_rule.name',
                 [':connection_id' => [$connectionId, SQLITE3_INTEGER], ':remote_key' => [$remoteKey, SQLITE3_TEXT]],
-                'app rules that add the tag',
+                'connection rules that add the tag',
                 LogCategory::forClass(self::class),
             );
             if ($rules->isFailure()) {

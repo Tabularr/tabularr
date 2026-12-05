@@ -263,6 +263,10 @@ final class ViewEchoScanner
         'TitleTagChip::render' => \App\Web\Presenters\TitleTagChip::class,
         // The brand mark escapes the one type it is given, and draws its logo through Logo.
         'ServiceMark::html' => \App\Web\Presenters\ServiceMark::class,
+        // A tag row's attributes escape each name and value, and its menu escapes its id and
+        // kind and carries its options in the JSON that ViewEscape::jsonAttribute() escapes.
+        'TagRowMenu::attributeHtml' => \App\Web\Presenters\TagRowMenu::class,
+        'TagRowMenu::html' => \App\Web\Presenters\TagRowMenu::class,
         // A sentence of Metadata Matches escapes the whole sentence, then links each escaped area
         // name after "under" through the area's own link, which escapes its address and name.
         'MatchesArea::sentenceHtml' => \App\Web\Presenters\MatchesArea::class,

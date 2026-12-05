@@ -69,7 +69,7 @@ $directions = ['inbound' => 'Pull', 'bidirectional' => 'Both Ways'];
         <?= InlineStatus::html($notice, attributes: ['role' => 'status'], extra: 'ttag-links-status') ?>
     <?php endif; ?>
     <?php if ($editor->links === [] && !$adding): ?>
-        <?= EmptyState::open(small: true, tag: 'p') ?>No app links to this tag. Rules and people assign it.<?= EmptyState::close('p') ?>
+        <?= EmptyState::open(small: true, tag: 'p') ?>No connection links to this tag. Rules and people assign it.<?= EmptyState::close('p') ?>
     <?php endif; ?>
     <?php foreach ($editor->links as $link): ?>
         <div class="ttag-link-row<?= $link->isHeld() ? ' ttag-link-row--held' : '' ?>">
@@ -103,7 +103,7 @@ $directions = ['inbound' => 'Pull', 'bidirectional' => 'Both Ways'];
                 $heldText = $link->appName === ''
                     ? ($link->appEmpty
                         ? sprintf(
-                            '%s answered two tag refreshes in a row with no tags at all, so it no longer has tag %s “%s”, as happens when it was set up again. This link sends nothing until you link another app tag once %s has its tags again, or unlink it.',
+                            '%s answered two tag refreshes in a row with no tags at all, so it no longer has tag %s “%s”, as happens when it was set up again. This link sends nothing until you link another connection tag once %s has its tags again, or unlink it.',
                             $link->connectionName,
                             $link->remoteKey,
                             $link->remoteName,
@@ -113,13 +113,13 @@ $directions = ['inbound' => 'Pull', 'bidirectional' => 'Both Ways'];
                             $link->connectionName,
                         ))
                         : sprintf(
-                            '%s no longer has tag %s “%s”. This link sends and pulls nothing until you link another app tag or unlink it.',
+                            '%s no longer has tag %s “%s”. This link sends and pulls nothing until you link another connection tag or unlink it.',
                             $link->connectionName,
                             $link->remoteKey,
                             $link->remoteName,
                         ))
                     : sprintf(
-                        '%s now names tag %s “%s” instead of “%s”. This link sends and pulls nothing until you keep it under the new name or link another app tag.',
+                        '%s now names tag %s “%s” instead of “%s”. This link sends and pulls nothing until you keep it under the new name or link another connection tag.',
                         $link->connectionName,
                         $link->remoteKey,
                         $link->appName,
@@ -165,10 +165,10 @@ $directions = ['inbound' => 'Pull', 'bidirectional' => 'Both Ways'];
     <?php endforeach; ?>
 
     <?php if ($tag->isArchived): ?>
-        <?= EmptyState::open(small: true, tag: 'p') ?>Restore the tag to link it to an app.<?= EmptyState::close('p') ?>
+        <?= EmptyState::open(small: true, tag: 'p') ?>Restore the tag to link it to a connection.<?= EmptyState::close('p') ?>
     <?php elseif (!$adding): ?>
         <button type="button" class="btn btn--sm btn--ghost ttag-link-add" hx-get="<?= ViewEscape::escape($base) ?>?add=1" hx-target="#ttag-editor-links" hx-swap="outerHTML">
-            <?= Icon::AddItem->html() ?> Link an App Tag
+            <?= Icon::AddItem->html() ?> Link a Connection Tag
         </button>
     <?php elseif ($addConnection === null): ?>
         <div class="card card--sm ttag-link-form">
@@ -228,7 +228,7 @@ $directions = ['inbound' => 'Pull', 'bidirectional' => 'Both Ways'];
             <?php endif; ?>
             <p class="ttag-link-hint"><?= OptionLines::html('', [
                 'Pull' => 'reads the tag from ' . $addConnection->name . '.',
-                'Both Ways' => 'also adds it there to the titles that have it here, and creates an app tag this list lacks with the first one.',
+                'Both Ways' => 'also adds it there to the titles that have it here, and creates a connection tag this list lacks with the first one.',
             ]) ?></p>
             <div class="ttag-link-actions">
                 <button type="button" class="btn btn--ghost btn--sm" hx-get="<?= ViewEscape::escape($base) ?>" hx-target="#ttag-editor-links" hx-swap="outerHTML">Cancel</button>

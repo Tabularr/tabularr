@@ -291,7 +291,7 @@ function dropStarterTag() {
 }
 
 /**
- * Lists the rule dialog's Send to Apps boxes for the output tags it holds. A box the open dialog
+ * Lists the rule dialog's Send to Connections boxes for the output tags it holds. A box the open dialog
  * shows keeps its check mark when the tags change, and a new box shows what its link does.
  */
 export function loadRuleSends() {
@@ -353,7 +353,7 @@ export async function runRuleAction(row, action) {
         const confirmed = await confirmDialog({
             title: off ? "Turn On and Run Rule" : "Run Rule Now",
             message: (off ? "“" + name + "” is off. This turns it on and runs it" : "This runs “" + name + "”")
-                + " against the whole library, and linked apps that get its tags from here follow at their next sync. Preview shows what it would change first.",
+                + " against the whole library, and linked connections that get its tags from here follow at their next sync. Preview shows what it would change first.",
             variant: "warning",
             okLabel: off ? "Turn On and Run" : "Run Now",
         });
@@ -363,7 +363,7 @@ export async function runRuleAction(row, action) {
     } else if (action === "delete") {
         const confirmed = await confirmDialog({
             title: "Delete Rule",
-            message: "This deletes “" + name + "” and takes its tags off the titles it added them to. Tags added by hand or by an app stay. A linked app that gets the tags from here loses them at its next sync.",
+            message: "This deletes “" + name + "” and takes its tags off the titles it added them to. Tags added by hand or by a connection stay. A linked connection that gets the tags from here loses them at its next sync.",
             variant: "danger",
             okLabel: "Delete",
         });
@@ -399,7 +399,7 @@ export async function runPolicyAction(row, action) {
 
 /**
  * Enable All or Disable All: every rule the pane's search matches, on every page. Turning
- * rules on asks first, with how many turn on and how many send their tags to an app, because
+ * rules on asks first, with how many turn on and how many send their tags to a connection, because
  * the next Sync Title Tags run applies each one. With none to turn on it asks nothing.
  * @param {boolean} enabled
  * @returns {Promise<void>}

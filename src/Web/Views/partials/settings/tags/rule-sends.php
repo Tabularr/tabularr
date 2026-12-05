@@ -27,7 +27,7 @@ $chosen = isset($chosen) && is_array($chosen) ? $chosen : null;
 $shown = isset($shown) && is_array($shown) ? $shown : [];
 ?>
 <?php if (!$hasTags): ?>
-    <?= EmptyState::line('Choose output tags to send them to an app.') ?>
+    <?= EmptyState::line('Choose output tags to send them to a connection.') ?>
 <?php elseif ($sends === []): ?>
     <?= EmptyState::line('No Sonarr, Radarr, or Lidarr connection is on.') ?>
 <?php else: ?>
