@@ -1,8 +1,9 @@
 /**
  * Metadata Matches' comparison picker and the season tables it marks.
  *
- * The picker's first dropdown is what every season table on the page compares against, and the
- * second is what gets marked where it differs. Each table row names the picker's keys it answers
+ * The picker's first dropdown is the baseline every season table on the page compares against,
+ * tagged Baseline, and the second is the order compared with it, tagged Compared, whose seasons
+ * that differ are marked in blue. Each table row names the picker's keys it answers
  * to, `disk`, `tvdb`, `tmdb`, and `best`, and each cell carries its count, so the marks and the
  * counts above each table are drawn here without a request. The pair is remembered in this browser
  * and held in this module for the visit, so a view, a search, or a row swapped in later draws
@@ -245,6 +246,7 @@ export function markSeasons(block, pair) {
     }
     for (const tag of block.querySelectorAll("[data-season-tag]")) {
         tag.textContent = "";
+        tag.classList.remove("pm-seasons__tag--compared");
     }
     const marks = block.querySelector("[data-season-marks]");
     const baseRow = rowOf(block, pair.base);
@@ -269,14 +271,15 @@ export function markSeasons(block, pair) {
         const baseTag = baseRow.querySelector("[data-season-tag]");
         const targetTag = targetRow.querySelector("[data-season-tag]");
         if (baseTag) {
-            baseTag.textContent = "Compared Against";
+            baseTag.textContent = "Baseline";
         }
         if (targetTag) {
-            targetTag.textContent = "Marked";
+            targetTag.textContent = "Compared";
+            targetTag.classList.add("pm-seasons__tag--compared");
         }
     }
     if (marks) {
-        marks.innerHTML = badges.map(({text, marked}) => badgeHtml(text, {small: true, tone: marked ? "accent" : ""})).join("");
+        marks.innerHTML = badges.map(({text, marked}) => badgeHtml(text, {small: true, tone: marked ? "info" : ""})).join("");
     }
 }
 

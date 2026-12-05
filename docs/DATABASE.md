@@ -332,6 +332,11 @@ Filenames, and removes the task's two options that counted words from every pres
 and recorded default, so each takes the default of the options that count characters. R100 gives
 the task's events the handle of the new label.
 
+V303 names after the new label Rename Files to Episode Order the presets and triggers Tabularr named
+after Rename to Episode Order, and keeps every name a person gave. R101 gives the task's events the
+handle of the new label, so the Events page's source filter finds the events from before the rename
+beside the new ones.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write

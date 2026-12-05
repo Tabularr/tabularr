@@ -24,7 +24,7 @@ class SeriesWriters
     public const string SET_EPISODE_ORDER = 'Set Episode Order in Plex';
     public const string WRITE_PLEXMATCH = 'Write .plexmatch Files';
     public const string REMOVE_PLEXMATCH = 'Remove .plexmatch Files';
-    public const string RENAME = 'Rename to Episode Order';
+    public const string RENAME = 'Rename Files to Episode Order';
     public const string UNDO_RENAME = 'Undo Rename';
     public const string LOCK_METADATA = 'Lock Titles and Summaries in Plex';
 

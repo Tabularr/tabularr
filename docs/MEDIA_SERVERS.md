@@ -173,8 +173,16 @@ the rule that no session outlives the dialog.
   set none, which a Plex library's own settings hold as `tmdbAiring` or `aired`. A reading of a
   Plex server's libraries reads it again for each library of shows the scan holds whole, one request
   a library, so a scan of every library reads them all and a scan over selected paths reads none,
-  because it reads nothing outside its paths. A library the scan does not hold whole, or that cannot
-  say, keeps the stored one. The Episode Matching area of Metadata Matches names it as the Set
+  because it reads nothing outside its paths. A first scan of a new install is such a scan, so it
+  reads none. `KeptOrderRepository::keep()` stores it too, from each show's `libraryOrderId` in a read
+  of the Set Episode Order in Plex dialog, which asked the library's settings for it, and turns a
+  show's `tvdbAiring` back into the library's `aired` through `ShowOrder::LIBRARY_ORDERS`. A library
+  the scan does not hold whole, or that cannot say, keeps the stored one. A show on its library's
+  default follows exactly the order the library names, measured on Plex 1.43.6 on 2026-12-05: in a
+  library set to Alternate, `aired`, it follows TVDB's aired order, which the show's own list then
+  names "Deprecated - TheTVDB (Aired)", and in one set to The Movie Database, `tmdbAiring`, it follows
+  TMDB's aired order. Plex does not choose an order by the files: files numbered by the other order
+  stayed unmatched. The Episode Matching area of Metadata Matches names it as the Set
   Episode Order in Plex dialog does, with `ShowOrder::libraryOrderName()`, which takes the name from
   the show's own list, else Tabularr's name, so `tmdbAiring` reads as "The Movie Database (Aired)". It is NULL until a reading fills it,
   and the card then says only that the show follows its library's default.
@@ -1098,7 +1106,7 @@ rename, and Restore Watch History After Renames makes each file's marks those of
 
 ### One writer for a series
 
-Set Episode Order in Plex, the two .plexmatch tasks, Rename to Episode Order, and its undo all save marks, change
+Set Episode Order in Plex, the two .plexmatch tasks, Rename Files to Episode Order, and its undo all save marks, change
 the numbers a server shows, and put the marks back by file. `App\MediaServer\SeriesWriters` keeps two of them
 from one series at a time. The second one leaves the series and says which task has it.
 
@@ -1155,6 +1163,15 @@ sets it, and takes it back. The manual's
 | `OrderChangeRepository` | Keeps the last change of each show in `mediaserver_order_changes`, which Undo writes back. |
 | `KeptOrderRepository` | Keeps what the dialog read of each series, and each metadata service listing, in `runtime.db`. |
 | `KeptShowOrders` | Answers the port from a series' kept read, and asks the server only for what the read lacks. |
+
+The dialog for several series goes in two steps, which `app/set-episode-order` switches with
+`data-set-order-on` on each part of the dialog. Step one, `choose`, lists the series a page at a time,
+each a `<tbody>` part of its own. A row's arrow opens the step `detail`, which draws the series as the
+one-series dialog does, with `row=0`, in a part outside `parts()`, and an order tried there reads the
+row of the list again in that order, so the list sends it. Review opens step `confirm`, which lists
+the checked series from the `<template data-set-order-confirm>` each row carries, after it draws a
+checked series kept from an earlier read from that kept read. The list stays in the dialog, hidden,
+while another step shows, so Back keeps its scroll and every check and choice.
 
 - The order is read from the show's `Preferences`. The item's own `showOrdering` is stale after a change
   made through another library.

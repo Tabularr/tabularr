@@ -19,12 +19,12 @@ TVDB and TMDB often count the same show differently. One has three seasons of 12
 
 To see which order a show has, look in two places.
 
-1. Open the library's menu in Plex, choose *Manage Library*, then *Edit Library*, and look at Episode ordering under *Advanced*. It says "The Movie Database", which is TMDB, or "TheTVDB". A new library starts on "The Movie Database".
-2. Edit a show and look at Episode ordering under *Advanced* there. Library default means it follows the library. Anything else is the show's own order, which wins.
+1. Open the library's menu in Plex, choose *Manage Library*, then *Edit Library*, and look at Episode ordering under *Advanced*. It says "The Movie Database", which is TMDB, or "Alternate", which is TVDB's aired order. Plex 1.43.6 calls TVDB's order "Alternate" since it dropped TVDB, and an older Plex calls it "TheTVDB". A new library starts on "The Movie Database".
+2. Edit a show and look at Episode ordering under *Advanced* there. Library default means it follows the library's order exactly: Plex does not pick an order that fits your files, so a file numbered the other way stays unmatched. Anything else is the show's own order, which wins.
 
 | You see | What it means |
 |---|---|
-| The library is on "TheTVDB" and the show on Library default | The show is affected |
+| The library is on "Alternate" or "TheTVDB" and the show on Library default | The show is affected |
 | The show has an order that starts with "TheTVDB" | The show is affected, whatever the library says |
 | Both are on "The Movie Database", and your files come from Sonarr | Nothing changes on December 3. Some episodes may already be wrong, so look at the next two rows |
 | An episode is called Episode 5, with no summary | Plex has no episode with that number in the order it uses |

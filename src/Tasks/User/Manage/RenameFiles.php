@@ -639,7 +639,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
             $newPath = dirname($realPath) . '/' . $newName;
             $sidecars = self::retargeted($sidecars, $videoName, $newName);
         }
-        // The video's own folders follow the name it gets in the end, as Rename to Episode Order
+        // The video's own folders follow the name it gets in the end, as Rename Files to Episode Order
         // takes them along. An undo names the folders it brings back in its own list.
         if ($plan->renameSidecars && $plan->undoOf === 0) {
             $sidecars = [...$sidecars, ...$this->sidecarFiles->folderMoves($realPath, $newPath)];
