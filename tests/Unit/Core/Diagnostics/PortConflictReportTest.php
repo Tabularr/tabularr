@@ -31,12 +31,12 @@ final class PortConflictReportTest extends TestCase
 
         $elsewhere = $report->lines(7676, PortRole::WebServer, [new PortListener('0.0.0.0', 7676, 7, 'frankenphp.exe', 'C:\Tools\frankenphp.exe')], self::CONFIG_PATH, $app);
         self::assertStringNotContainsString('copy of Tabularr', implode("\n", $elsewhere));
-        self::assertSame('Another program is using port 7676, so Tabularr cannot start. It is C:\Tools\frankenphp.exe (pid 7).', $elsewhere[0]);
+        self::assertSame(['Another program is using port 7676, so Tabularr cannot start:', '    C:\Tools\frankenphp.exe (pid 7)', ''], array_slice($elsewhere, 0, 3));
         self::assertContains('- Close that program.', $elsewhere);
 
         $unknown = $report->lines(7676, PortRole::WebServer, [new PortListener('0.0.0.0', 7676, 7, 'frankenphp.exe')], self::CONFIG_PATH, $app);
         self::assertStringNotContainsString('copy of Tabularr', implode("\n", $unknown));
-        self::assertStringEndsWith(' It is frankenphp.exe (pid 7).', $unknown[0]);
+        self::assertSame('    frankenphp.exe (pid 7)', $unknown[1]);
 
         $prefix = $report->lines(7676, PortRole::WebServer, [new PortListener('0.0.0.0', 7676, 7, 'frankenphp.exe', 'C:\Program Files\Tabularr Old\frankenphp.exe')], self::CONFIG_PATH, $app);
         self::assertStringNotContainsString('copy of Tabularr', implode("\n", $prefix));
@@ -45,14 +45,37 @@ final class PortConflictReportTest extends TestCase
             new PortListener('0.0.0.0', 7676, 7, 'frankenphp.exe', 'c:\program files\tabularr\runtime\frankenphp\frankenphp.exe'),
             new PortListener('::', 7676, 7, 'frankenphp.exe', 'c:\program files\tabularr\runtime\frankenphp\frankenphp.exe'),
         ], self::CONFIG_PATH, $app . '\\');
-        self::assertSame('Another copy of Tabularr is using port 7676, so this one cannot start. It is c:\program files\tabularr\runtime\frankenphp\frankenphp.exe (pid 7).', $own[0], 'One program on two addresses is named once.');
-        self::assertSame(['', 'To start this one, do one of these:', '- Open that copy instead of this one.', '- Stop that copy.'], array_slice($own, 1, 4), 'Each choice is said once, in one list.');
-        self::assertStringStartsWith('- Give Tabularr another port.', $own[5]);
+        self::assertSame(['Another copy of Tabularr is using port 7676, so this one cannot start:', '    c:\program files\tabularr\runtime\frankenphp\frankenphp.exe (pid 7)'], array_slice($own, 0, 2), 'One program on two addresses is named once.');
+        self::assertSame(['', 'To start this one, do one of these:', '- Open that copy instead of this one.', '- Stop that copy.'], array_slice($own, 2, 4), 'Each choice is said once, in one list.');
+        self::assertStringStartsWith('- Give Tabularr another port.', $own[6]);
 
         $linux = $report->lines(7676, PortRole::WebServer, [new PortListener('0.0.0.0', 7676, 9, 'frankenphp', '/opt/tabularr/runtime/frankenphp/frankenphp')], '/var/lib/tabularr/config.json', '/opt/tabularr');
-        self::assertStringStartsWith('Another copy of Tabularr is using port 7676, so this one cannot start.', $linux[0]);
+        self::assertSame('Another copy of Tabularr is using port 7676, so this one cannot start:', $linux[0]);
         $otherCase = $report->lines(7676, PortRole::WebServer, [new PortListener('0.0.0.0', 7676, 9, 'frankenphp', '/opt/Tabularr/runtime/frankenphp')], '/var/lib/tabularr/config.json', '/opt/tabularr');
         self::assertStringNotContainsString('copy of Tabularr', implode("\n", $otherCase), 'A Linux path is matched with its letter case.');
+    }
+
+    /**
+     * Each program that holds the port stands on a line of its own, indented by four spaces as the
+     * config.json path and the command are, so a long path is never broken inside a sentence, and
+     * several programs are each named once.
+     */
+    public function testEachProgramThatHoldsThePortStandsOnALineOfItsOwn(): void
+    {
+        $lines = (new PortConflictReport())->lines(7676, PortRole::WebServer, [
+            new PortListener('0.0.0.0', 7676, 10436, 'powershell.exe', 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'),
+            new PortListener('::', 7676, 10436, 'powershell.exe', 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'),
+            new PortListener('127.0.0.1', 7676, 4242, 'python.exe', 'C:\Tools\python.exe'),
+        ], self::CONFIG_PATH);
+
+        self::assertSame([
+            'Other programs are using port 7676, so Tabularr cannot start:',
+            '    C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe (pid 10436)',
+            '    C:\Tools\python.exe (pid 4242)',
+            '',
+            'To start Tabularr, do one of these:',
+            '- Close those programs.',
+        ], array_slice($lines, 0, 6));
     }
 
     public function testTheWebServerReportIncludesEveryOrderedRemedy(): void
@@ -161,7 +184,7 @@ final class PortConflictReportTest extends TestCase
 
         $text = implode("\n", $lines);
 
-        self::assertStringContainsString(' They are one.exe (pid 11) and two.exe (pid 22).', $text);
+        self::assertStringContainsString("\n    one.exe (pid 11)\n    two.exe (pid 22)\n", $text);
         self::assertContains('- Close those programs.', $lines);
     }
 
@@ -175,7 +198,7 @@ final class PortConflictReportTest extends TestCase
             self::CONFIG_PATH,
         );
 
-        self::assertStringContainsString('It is a program the system does not name (pid 4242).', implode("\n", $lines));
+        self::assertContains('    a program the system does not name (pid 4242)', $lines);
     }
 
     /**

@@ -68,6 +68,8 @@ mod service;
 mod session_end;
 mod settings;
 mod shape;
+#[cfg(any(target_os = "macos", test))]
+mod signature;
 #[cfg(target_os = "macos")]
 mod single_instance;
 mod text;
@@ -540,7 +542,9 @@ fn main() {
                 let handle = app.clone();
                 std::thread::spawn(move || {
                     let inner = handle.clone();
-                    let _ = handle.run_on_main_thread(move || answer_a_second_launch(&inner, true));
+                    let _ = handle.run_on_main_thread(move || {
+                        answer_a_second_launch(&inner, true);
+                    });
                 });
             }
 
@@ -653,7 +657,9 @@ fn on_tray_menu(app: &tauri::AppHandle, id: &str) {
             let focus = id == OPEN;
             std::thread::spawn(move || {
                 let inner = handle.clone();
-                let _ = handle.run_on_main_thread(move || answer_a_second_launch(&inner, focus));
+                let _ = handle.run_on_main_thread(move || {
+                    answer_a_second_launch(&inner, focus);
+                });
             });
         }
         START => {
@@ -952,11 +958,35 @@ fn what_a_later_launch_asks(argv: &[String], opens_another_window: bool) -> Late
     LaterLaunch::ShowTheApp
 }
 
+/// How a person has the port a later launch asked for: every window of the open process closes,
+/// and the next launch is a first one, which honors `--port=N`.
+#[cfg(windows)]
+const TO_HAVE_THE_PORT: &str = "close every Tabularr window, and then open Tabularr again";
+
+/// The same on Linux and macOS, where the process stays in the tray or the menu bar once its
+/// windows close.
+#[cfg(not(windows))]
+const TO_HAVE_THE_PORT: &str = "quit Tabularr from its icon in the tray or the menu bar, and then open it again";
+
+/// What the window says to a later launch that asked for a port other than the one this process
+/// keeps, or None when it asked for none or for the same one.
+///
+/// A later launch is handed to the open process, which serves every launch on the one port it
+/// opened on, so a developer's `--port=N` there would otherwise seem to be ignored.
+fn kept_port_note(argv: &[String], own: u16) -> Option<String> {
+    let asked = args::parse(argv.iter().skip(1).cloned()).ok()?.port.filter(|asked| *asked != own)?;
+
+    Some(format!(
+        "Tabularr is already open on port {own}, so this window shows that one rather than the server on port {asked} that this launch asked for. To open the server on port {asked}, {TO_HAVE_THE_PORT} with --port={asked}."
+    ))
+}
+
 /// Answer a later launch of the app, which handed its arguments to this process.
 ///
 /// The single-instance plugin calls it on Windows and Linux, and single_instance.rs on macOS.
 /// `argv` is the later launch's whole argument list, its own path first.
 fn answer_another_launch(app: &tauri::AppHandle, argv: &[String]) {
+    let kept = app.try_state::<Arc<Shell>>().and_then(|shell| kept_port_note(argv, shell.endpoint.port()));
     let front_first = match what_a_later_launch_asks(argv, A_LAUNCH_OPENS_ANOTHER_WINDOW) {
         LaterLaunch::Nothing => return,
         LaterLaunch::TellEveryWindow(event) => {
@@ -994,7 +1024,10 @@ fn answer_another_launch(app: &tauri::AppHandle, argv: &[String]) {
     let handle = app.clone();
     std::thread::spawn(move || {
         let _ = handle.clone().run_on_main_thread(move || {
-            answer_a_second_launch(&handle, front_first);
+            let shown = answer_a_second_launch(&handle, front_first);
+            if let (Some(window), Some(kept)) = (shown, kept) {
+                say_which_port_was_kept(&window, kept);
+            }
         });
     });
 
@@ -1009,20 +1042,41 @@ fn answer_another_launch(app: &tauri::AppHandle, argv: &[String]) {
 /// `front_first` is true for everything that shows the app, which opens a window only when none
 /// is open, and false for a request for another window, which always opens one: a plain launch on
 /// Windows, and the New Window item of the Linux and macOS tray.
-fn answer_a_second_launch(app: &tauri::AppHandle, front_first: bool) {
-    if front_first && focus_a_window(app) {
-        return;
+///
+/// It returns the window it opened or brought forward.
+fn answer_a_second_launch(app: &tauri::AppHandle, front_first: bool) -> Option<WebviewWindow> {
+    if front_first {
+        if let Some(window) = focus_a_window(app) {
+            return Some(window);
+        }
     }
 
     // A failure here is reported. The user pressed something and expects a window, and a
     // swallowed error looks like the launch doing nothing, which is the symptom the
     // single-instance plugin produces when it works.
-    if let Err(error) = open_window(app) {
-        eprintln!("[shell] a second window could not be opened: {error}");
+    match open_window(app) {
+        Ok(window) => Some(window),
+        Err(error) => {
+            eprintln!("[shell] a second window could not be opened: {error}");
 
-        // Fall back to fronting a window, so the launch does something.
-        focus_a_window(app);
+            // Fall back to fronting a window, so the launch does something.
+            focus_a_window(app)
+        }
     }
+}
+
+/// Say on `window`, the one a later launch opened or brought forward, which port it shows.
+fn say_which_port_was_kept(window: &WebviewWindow, kept: String) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+
+    window
+        .dialog()
+        .message(kept)
+        .title("Tabularr Kept Its Port")
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::Ok)
+        .parent(window)
+        .show(|_| {});
 }
 
 /// The first window's label.
@@ -1098,7 +1152,7 @@ fn open_window_at(
 /// All three calls run, in this order: `unminimize` for a window minimized to the taskbar,
 /// `show` for one hidden outright, and `set_focus` to raise it. Each is a no-op when it does
 /// not apply, and skipping any of them leaves a case where Open appears to do nothing.
-fn focus_a_window(app: &tauri::AppHandle) -> bool {
+fn focus_a_window(app: &tauri::AppHandle) -> Option<WebviewWindow> {
     let windows = app.webview_windows();
 
     let preferred = app
@@ -1109,15 +1163,12 @@ fn focus_a_window(app: &tauri::AppHandle) -> bool {
         .and_then(|label| windows.get(&label).cloned())
         .or_else(|| windows.values().next().cloned());
 
-    let Some(window) = window else {
-        return false;
-    };
-
+    let window = window?;
     let _ = window.unminimize();
     let _ = window.show();
     let _ = window.set_focus();
 
-    true
+    Some(window)
 }
 
 // When the Server goes away under an open window.
@@ -2214,6 +2265,17 @@ pub(crate) fn note_drag_in(window: &WebviewWindow, message: &str) {
 /// the same from either. It returns the install shape it asked with once the port answers, and
 /// `Err` once it has told the window why it gave up.
 fn start_the_server(window: &WebviewWindow, endpoint: &Endpoint) -> Result<InstallShape, StartFailure> {
+    // A program of this account that holds the port without Tabularr's signature is never shown,
+    // so the splash says so, rather than starting a Server that cannot take the port or saying
+    // that nothing is set up.
+    #[cfg(target_os = "macos")]
+    if let Some(reason) = endpoint.unsigned_holder_report() {
+        let failure = StartFailure { reason, startable: true, asked_at: std::time::SystemTime::now() };
+        failure.tell(window);
+
+        return Err(failure);
+    }
+
     // A stop asked for moments ago is still being carried out, and this launch has
     // to wait it out rather than read as a start that failed. Said before the first
     // attempt, because that is the whole of what the user is owed here. An ordinary
@@ -2458,11 +2520,11 @@ fn service_down() -> (&'static str, bool) {
     }
 }
 
-/// The first line of [`held_port_report`] when every holder is a FrankenPHP, with `%s` standing
-/// for Tabularr and `%d` for the port. It is the text `PortConflictReport.php` writes for another
+/// The first sentence of [`held_port_report`] when every holder is a Tabularr runtime's FrankenPHP,
+/// with `%s` standing for Tabularr and `%d` for the port, which ends with a colon and the holders. It is the text `PortConflictReport.php` writes for another
 /// copy of Tabularr on Windows and macOS, and a test holds the two the same.
 #[cfg(any(target_os = "linux", test))]
-const HELD_BY_A_COPY: &str = "Another copy of %s is using port %d, so this one cannot start.";
+const HELD_BY_A_COPY: &str = "Another copy of %s is using port %d, so this one cannot start";
 
 /// The first way out [`held_port_report`] lists when every holder is a FrankenPHP, the same text
 /// as `PortConflictReport.php`'s.
@@ -2480,39 +2542,73 @@ const STOP_THAT_COPY: &str = "- Stop that copy.";
 /// path and the command each on a line of its own, indented by four spaces. The package's data
 /// root belongs to its own account, so the setting is changed as root.
 ///
-/// A holder named `frankenphp` is most likely another copy of Tabularr that this account runs,
-/// such as the package's FrankenPHP started by hand, so when every holder is one the report says
-/// so, as the Mac's does. The name decides, because the account may run a copy from any folder.
+/// A holder that is a Tabularr runtime's FrankenPHP, such as the package's started by hand, is
+/// another copy of Tabularr, so when every holder is one the report says so, as the Mac's does.
+/// Any other holder is another program, also one named frankenphp, because the account can run
+/// any program under that name from a folder of its own.
 #[cfg(any(target_os = "linux", test))]
-fn held_port_report(port: u16, holders: &[String], config: &std::path::Path) -> String {
+fn held_port_report(port: u16, holders: &[listener::PortHolder], config: &std::path::Path) -> String {
     let free = if port < u16::MAX { port + 1 } else { port - 1 };
     let mut named: Vec<&str> = Vec::new();
     for holder in holders {
-        if !named.contains(&holder.as_str()) {
-            named.push(holder);
+        if !named.contains(&holder.named.as_str()) {
+            named.push(&holder.named);
         }
     }
-    let who = match named.as_slice() {
-        [] => String::new(),
-        [one] => format!(" It is {one}."),
-        [first, second] => format!(" They are {first} and {second}."),
-        [rest @ .., last] => format!(" They are {}, and {last}.", rest.join(", ")),
-    };
     let config = config.display();
-    let a_copy = !named.is_empty() && named.iter().all(|holder| holder.starts_with("frankenphp (pid "));
+    let a_copy = !holders.is_empty() && holders.iter().all(|holder| holder.tabularr);
     // Each way out is one item of one list, so a choice is said once.
     let (first, ways) = if a_copy {
         (
             HELD_BY_A_COPY.replace("%s", "Tabularr").replace("%d", &port.to_string()),
             format!("To start this one, do one of these:\n{OPEN_THAT_COPY}\n{STOP_THAT_COPY}"),
         )
+    } else if named.len() > 1 {
+        (format!("Other programs are using port {port}, so Tabularr cannot start"), "To start Tabularr, do one of these:\n- Close those programs.".to_string())
     } else {
-        let close = if named.len() > 1 { "- Close those programs." } else { "- Close that program." };
-        (format!("Another program is using port {port}, so Tabularr cannot start."), format!("To start Tabularr, do one of these:\n{close}"))
+        (format!("Another program is using port {port}, so Tabularr cannot start"), "To start Tabularr, do one of these:\n- Close that program.".to_string())
+    };
+    // Each program stands on a line of its own, as in the Server's own report, so a name is never
+    // broken inside a sentence.
+    let who = if named.is_empty() {
+        ".".to_string()
+    } else {
+        named.iter().fold(":".to_string(), |lines, one| format!("{lines}\n    {one}"))
     };
 
     format!(
         "{first}{who}\n\n{ways}\n- Give Tabularr another port. Set \"server.port\" to a free one, such as {free}, in this file, which you open as root, and then start Tabularr again:\n    {config}\n\nFor example, this command opens the file as root:\n    sudoedit {config}"
+    )
+}
+
+/// What the Mac splash says when a program of this account holds the Server's port but its running
+/// code does not carry the Developer ID signature of Tabularr's team, so the window does not open
+/// its page. `holder` names it, `program` is the file it runs, and `signed` is whether this window
+/// knows the team at all, which a development build may not.
+#[cfg(any(target_os = "macos", test))]
+fn unsigned_holder_report(port: u16, holder: &str, program: &std::path::Path, config: &std::path::Path, signed: bool) -> String {
+    let free = if port < u16::MAX { port + 1 } else { port - 1 };
+    let program = program.display();
+    if !signed {
+        return format!(
+            "This copy of Tabularr carries no Developer ID signature, so it trusts no Server and opens none. The program using port {port} is {holder}, and it runs this file:
+    {program}
+
+To open a server of your own account, open this window with --port={port}."
+        );
+    }
+    let config = config.display();
+
+    format!(
+        "A program that Tabularr did not sign is using port {port}, so this window does not open it. It is {holder}, and it runs this file:
+    {program}
+
+This window opens only a Server that carries Tabularr's own signature, because any program of your account can answer on the port.
+
+To start Tabularr, do one of these:
+- Close that program.
+- Give Tabularr another port. Set \"server.port\" to a free one, such as {free}, in this file, and then start Tabularr again:
+    {config}"
     )
 }
 
@@ -3624,42 +3720,115 @@ fn agreed_to_stop").nth(1).expect("the macOS question");
     #[test]
     fn the_linux_splash_names_the_program_that_holds_the_port() {
         let config = std::path::Path::new("/var/lib/tabularr/config.json");
-        let one = held_port_report(7676, &["python3 (pid 2829)".into(), "python3 (pid 2829)".into()], config);
+        let one = held_port_report(7676, &[program("python3 (pid 2829)"), program("python3 (pid 2829)")], config);
         assert_eq!(
             one,
-            "Another program is using port 7676, so Tabularr cannot start. It is python3 (pid 2829).\n\nTo start Tabularr, do one of these:\n- Close that program.\n- Give Tabularr another port. Set \"server.port\" to a free one, such as 7677, in this file, which you open as root, and then start Tabularr again:\n    /var/lib/tabularr/config.json\n\nFor example, this command opens the file as root:\n    sudoedit /var/lib/tabularr/config.json"
+            "Another program is using port 7676, so Tabularr cannot start:\n    python3 (pid 2829)\n\nTo start Tabularr, do one of these:\n- Close that program.\n- Give Tabularr another port. Set \"server.port\" to a free one, such as 7677, in this file, which you open as root, and then start Tabularr again:\n    /var/lib/tabularr/config.json\n\nFor example, this command opens the file as root:\n    sudoedit /var/lib/tabularr/config.json"
         );
-        let two = held_port_report(7676, &["python3 (pid 1)".into(), "node (pid 2)".into()], config);
-        assert!(two.contains(" They are python3 (pid 1) and node (pid 2).\n") && two.contains("\n- Close those programs.\n"), "{two}");
-        let three = held_port_report(65535, &["a (pid 1)".into(), "b (pid 2)".into(), "c (pid 3)".into()], config);
-        assert!(three.contains("They are a (pid 1), b (pid 2), and c (pid 3).") && three.contains("such as 65534"));
+        let two = held_port_report(7676, &[program("python3 (pid 1)"), program("node (pid 2)")], config);
+        assert!(
+            two.starts_with("Other programs are using port 7676, so Tabularr cannot start:\n    python3 (pid 1)\n    node (pid 2)\n\n") && two.contains("\n- Close those programs.\n"),
+            "{two}"
+        );
+        let three = held_port_report(65535, &[program("a (pid 1)"), program("b (pid 2)"), program("c (pid 3)")], config);
+        assert!(three.contains(":\n    a (pid 1)\n    b (pid 2)\n    c (pid 3)\n\n") && three.contains("such as 65534"), "{three}");
+        let none = held_port_report(7676, &[], config);
+        assert!(none.starts_with("Another program is using port 7676, so Tabularr cannot start.\n\n"), "{none}");
         for line in one.lines().chain(two.lines()) {
             assert!(line.is_empty() || line.starts_with("    ") || line.ends_with('.') || line.ends_with(':'), "a sentence broken by hand: {line}");
         }
     }
 
-    /// A FrankenPHP of the window's own account on the port is most likely another copy of
+    /// A holder of the Linux report that is not a Tabularr runtime.
+    fn program(named: &str) -> listener::PortHolder {
+        listener::PortHolder { named: named.into(), tabularr: false }
+    }
+
+    /// A Tabularr runtime's FrankenPHP of the window's own account on the port is another copy of
     /// Tabularr, so the splash says so in the words the Server's own port check writes for one on
     /// Windows and macOS, taken from the same text in `PortConflictReport.php`, and says each way
-    /// out once, in one list. A port that a FrankenPHP shares with another program keeps the first
-    /// line for any program.
+    /// out once, in one list. A port that the copy shares with another program, and a program
+    /// named frankenphp that is not a Tabularr runtime, keep the first line for any program.
     #[test]
-    fn the_linux_splash_calls_a_frankenphp_of_this_account_another_copy() {
+    fn the_linux_splash_calls_only_a_tabularr_runtime_another_copy() {
         let config = std::path::Path::new("/var/lib/tabularr/config.json");
-        let copy = held_port_report(7676, &["frankenphp (pid 3788)".into()], config);
+        let runtime = |named: &str| listener::PortHolder { named: named.into(), tabularr: true };
+        let copy = held_port_report(7676, &[runtime("frankenphp (pid 3788)")], config);
         assert!(
-            copy.starts_with("Another copy of Tabularr is using port 7676, so this one cannot start. It is frankenphp (pid 3788).\n\nTo start this one, do one of these:\n- Open that copy instead of this one.\n- Stop that copy.\n- Give Tabularr another port."),
+            copy.starts_with("Another copy of Tabularr is using port 7676, so this one cannot start:\n    frankenphp (pid 3788)\n\nTo start this one, do one of these:\n- Open that copy instead of this one.\n- Stop that copy.\n- Give Tabularr another port."),
             "{copy}"
         );
         assert!(!copy.contains("Close"), "{copy}");
-        let shared = held_port_report(7676, &["frankenphp (pid 1)".into(), "python3 (pid 2)".into()], config);
-        assert!(shared.starts_with("Another program is using port 7676, so Tabularr cannot start. "), "{shared}");
+        let shared = held_port_report(7676, &[runtime("frankenphp (pid 1)"), program("python3 (pid 2)")], config);
+        assert!(shared.starts_with("Other programs are using port 7676, so Tabularr cannot start:\n"), "{shared}");
         assert!(!shared.contains("Open that copy"), "{shared}");
+        let named_alike = held_port_report(7676, &[program("frankenphp (pid 4120)")], config);
+        assert!(
+            named_alike.starts_with("Another program is using port 7676, so Tabularr cannot start:
+    frankenphp (pid 4120)
+
+To start Tabularr, do one of these:
+- Close that program.
+"),
+            "{named_alike}"
+        );
 
         let php = include_str!("../../src/Core/Diagnostics/PortConflictReport.php");
         for words in [HELD_BY_A_COPY, OPEN_THAT_COPY, STOP_THAT_COPY] {
             assert!(php.contains(&format!("'{words}'")), "PortConflictReport.php no longer says {words}");
         }
+    }
+
+    /// The Mac splash names a program that holds the port without Tabularr's signature and the
+    /// file it runs, says why the window does not open it, and lists the ways out, in the layout of
+    /// the other start screen reports. A development build that knows no team says so instead.
+    #[test]
+    fn the_mac_splash_says_why_a_program_without_tabularrs_signature_is_not_opened() {
+        let program = std::path::Path::new("/opt/homebrew/Cellar/tabularr/0.1.0.20490-beta/libexec/runtime/frankenphp/frankenphp");
+        let config = std::path::Path::new("/Users/a/Library/Application Support/Tabularr/config.json");
+        let refused = unsigned_holder_report(7676, "frankenphp (pid 89327)", program, config, true);
+        assert_eq!(
+            refused,
+            "A program that Tabularr did not sign is using port 7676, so this window does not open it. It is frankenphp (pid 89327), and it runs this file:
+    /opt/homebrew/Cellar/tabularr/0.1.0.20490-beta/libexec/runtime/frankenphp/frankenphp
+
+This window opens only a Server that carries Tabularr's own signature, because any program of your account can answer on the port.
+
+To start Tabularr, do one of these:
+- Close that program.
+- Give Tabularr another port. Set \"server.port\" to a free one, such as 7677, in this file, and then start Tabularr again:
+    /Users/a/Library/Application Support/Tabularr/config.json"
+        );
+        let unsigned = unsigned_holder_report(7676, "frankenphp (pid 89327)", program, config, false);
+        assert!(
+            unsigned.starts_with("This copy of Tabularr carries no Developer ID signature, so it trusts no Server and opens none. The program using port 7676 is frankenphp (pid 89327), and it runs this file:
+    /opt/"),
+            "{unsigned}"
+        );
+        assert!(unsigned.ends_with("open this window with --port=7676."), "{unsigned}");
+        for line in refused.lines().chain(unsigned.lines()) {
+            assert!(line.is_empty() || line.starts_with("    ") || line.ends_with('.') || line.ends_with(':'), "a sentence broken by hand: {line}");
+        }
+    }
+
+    /// A later launch is handed to the open process, which keeps its own port, so a launch that
+    /// asked for another one is told which it got and how to have the one it asked for. On
+    /// Windows that launch still opens a window, as every launch there does.
+    #[test]
+    fn a_later_launch_that_asked_for_another_port_is_told_which_one_the_window_keeps() {
+        let argv = |list: &[&str]| -> Vec<String> { list.iter().map(|arg| arg.to_string()).collect() };
+        let note = kept_port_note(&argv(&["TabularrShell.exe", "--port=9"]), 7676).expect("a note");
+        assert!(
+            note.starts_with("Tabularr is already open on port 7676, so this window shows that one rather than the server on port 9 that this launch asked for. To open the server on port 9, "),
+            "{note}"
+        );
+        assert!(note.ends_with(" with --port=9."), "{note}");
+        #[cfg(windows)]
+        assert!(note.contains("close every Tabularr window, and then open Tabularr again with --port=9."), "{note}");
+        for same in [&["TabularrShell.exe"][..], &["TabularrShell.exe", "--port=7676"], &["TabularrShell.exe", "--focus"], &["TabularrShell.exe", "--port"]] {
+            assert_eq!(kept_port_note(&argv(same), 7676), None, "{same:?}");
+        }
+        assert_eq!(what_a_later_launch_asks(&argv(&["TabularrShell.exe", "--port=9"]), true), LaterLaunch::AnotherWindow);
     }
 
     /// The tray's Stop Server asks once at a time: a second choice while the question is open asks

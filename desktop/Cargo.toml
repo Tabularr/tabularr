@@ -218,3 +218,11 @@ strip = true
 # Returning to `panic = "abort"` for the binary size is a real trade, and it costs only the
 # off-thread case above.
 panic = "unwind"
+
+# tauri-plugin-single-instance 2.4.3 with two Windows fixes: a later launch's working folder and
+# arguments travel with their lengths rather than joined by "|", which an argument such as a URL can
+# hold, and a later launch that finds the plugin's mutex waits for the running process's hidden
+# window rather than going on as a second full instance. See
+# crates/tauri-plugin-single-instance/README.md and docs/DESKTOP.md "Windows".
+[patch.crates-io]
+tauri-plugin-single-instance = { path = "crates/tauri-plugin-single-instance" }
