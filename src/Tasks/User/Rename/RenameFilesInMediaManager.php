@@ -15,11 +15,17 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\RenamedNameFitter;
+use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Rename\SidecarFiles;
 use App\MediaManager\MediaManagerFileRenamers;
 use App\MediaManager\MediaManagerTitles;
 use App\MediaManager\Models\MediaManagerRenameAdjustments;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
@@ -42,6 +48,7 @@ use App\Tasks\Execution\TaskRunOptions;
         'rescan_first'             => self::DEFAULT_RESCAN_FIRST,
         'strip_special_characters' => self::DEFAULT_STRIP_SPECIAL_CHARACTERS,
         'remove_repeated_year'     => self::DEFAULT_REMOVE_REPEATED_YEAR,
+        self::OPTION_RENAME_SHORTENED => self::DEFAULT_RENAME_SHORTENED,
         LongNamesTaskOption::KEY   => LongNamesTaskOption::APP_SETTING,
         // This run is the rename, so a changed title never queues another one.
         'rename_in_media_manager'  => false,
@@ -52,6 +59,12 @@ use App\Tasks\Execution\TaskRunOptions;
             'type'        => 'checkbox',
             'label'       => 'Rescan Titles First',
             'description' => 'Sonarr or Radarr rescans each title before its names are read, a dry run included, so a file changed since its last scan gets a current name. A file whose languages changed without its size changing is skipped, because a rescan does not re-read it.',
+        ],
+        [
+            'key'         => self::OPTION_RENAME_SHORTENED,
+            'type'        => 'checkbox',
+            'label'       => 'Rename Shortened Files',
+            'description' => 'Files that Shorten Long Paths for Windows gave a shorter name are renamed to the names Sonarr or Radarr suggests too, which are usually their long names again. When the option is off, such a file is skipped, and Sonarr or Radarr is not asked to rename it. A file renamed since by anything else is no longer a shortened file.',
         ],
         [
             'key'         => 'strip_special_characters',
@@ -79,6 +92,16 @@ use App\Tasks\Execution\TaskRunOptions;
 )]
 class RenameFilesInMediaManager extends AbstractMediaManagerRename
 {
+    public const string OPTION_RENAME_SHORTENED = 'rename_shortened';
+
+    public const bool DEFAULT_RENAME_SHORTENED = false;
+
+    #[SkipReason(when: 'The file has the shorter name *Shorten Long Paths for Windows* gave it, and *Rename Shortened Files* is off, so Sonarr or Radarr is not asked to rename it.')]
+    private const string SHORTENED = 'Shorten Long Paths for Windows gave the file its name, which is kept';
+
+    /** @var array<string, string> The files of this title that keep the name Shorten Long Paths for Windows gave them, by path. */
+    private array $shortened = [];
+
     public const bool DEFAULT_RESCAN_FIRST = true;
     public const bool DEFAULT_STRIP_SPECIAL_CHARACTERS = false;
     public const bool DEFAULT_REMOVE_REPEATED_YEAR = false;
@@ -96,6 +119,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
         RenamedNameFitter               $renamedNameFitter,
         private readonly TaskRunOptions $taskRunOptions,
         StoppedMoveLibraryRows          $libraryRows,
+        private readonly ShortenedFileNameRepository $shortenedNames,
     ) {
         parent::__construct(
             $config,
@@ -110,6 +134,32 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
             $renamedNameFitter,
             $libraryRows,
         );
+    }
+
+    /**
+     * Reads which files of the title keep a name Shorten Long Paths for Windows gave them, unless
+     * the run renames shortened files too. A record that cannot be read keeps nothing, so the run
+     * renames as it did before such records were kept.
+     */
+    #[\Override]
+    protected function beforeBatch(BatchContext $batch): void
+    {
+        $this->shortened = [];
+        parent::beforeBatch($batch);
+        if ($this->flag(self::OPTION_RENAME_SHORTENED, self::DEFAULT_RENAME_SHORTENED)) {
+            return;
+        }
+        $paths = array_values(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $batch->getTaskRunFiles()));
+        $found = $this->shortenedNames->shortenedAmong($paths)->log($this->resultHandler, __METHOD__);
+        $this->shortened = $found->isSuccess() ? $found->getValue() : [];
+    }
+
+    #[\Override]
+    protected function keepsItsName(TaskRunFile $taskRunFile): ?TaskSkip
+    {
+        $from = $this->shortened[$taskRunFile->getRealPath()] ?? null;
+
+        return $from === null ? null : TaskSkip::of(self::SHORTENED)->withDetail(FileReportDetail::text('Its name was ' . $from . ' before Shorten Long Paths for Windows shortened it.'));
     }
 
     #[\Override]

@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
-use App\Core\Database\Migration\RuntimeSteps\R100RenameFilesTaskHandle;
-use App\Core\Database\Migration\Steps\V302RenameFilesTaskName;
+use App\Core\Database\Migration\RuntimeSteps\R101RenameFilesTaskHandle;
+use App\Core\Database\Migration\Steps\V303RenameFilesTaskName;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskRegistry;
 use Tests\Support\LibraryMutationDatabaseTest;
 
-/** V302 renames what Tabularr named after Rename to Episode Order, and nothing a person named. */
-final class V302RenameFilesTaskNameTest extends LibraryMutationDatabaseTest
+/** V303 renames what Tabularr named after Rename to Episode Order, and nothing a person named. */
+final class V303RenameFilesTaskNameTest extends LibraryMutationDatabaseTest
 {
     public function testThePresetsAndTriggersTheAppNamedTakeTheNewLabel(): void
     {
@@ -54,17 +54,17 @@ final class V302RenameFilesTaskNameTest extends LibraryMutationDatabaseTest
     public function testTheNewLabelIsTheTasksLabel(): void
     {
         $registry = new TaskRegistry();
-        foreach (V302RenameFilesTaskName::LABELS as $key => [$old, $new]) {
+        foreach (V303RenameFilesTaskName::LABELS as $key => [$old, $new]) {
             self::assertSame($new, $registry->get($key)?->getLabel(), $key);
-            self::assertSame(TaskDefinition::handleOf($new), R100RenameFilesTaskHandle::HANDLES[TaskDefinition::handleOf($old)] ?? null, $old);
+            self::assertSame(TaskDefinition::handleOf($new), R101RenameFilesTaskHandle::HANDLES[TaskDefinition::handleOf($old)] ?? null, $old);
         }
-        self::assertCount(count(V302RenameFilesTaskName::LABELS), R100RenameFilesTaskHandle::HANDLES);
+        self::assertCount(count(V303RenameFilesTaskName::LABELS), R101RenameFilesTaskHandle::HANDLES);
     }
 
     private function applyTwice(): void
     {
-        $step = new V302RenameFilesTaskName();
-        self::assertSame(302, $step->targetVersion());
+        $step = new V303RenameFilesTaskName();
+        self::assertSame(303, $step->targetVersion());
         foreach ([1, 2] as $_) {
             self::assertSucceeded($step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger));
         }

@@ -32,7 +32,7 @@ The task reads the folder name Sonarr or Radarr would give the title today, and 
 <!-- task:summary 79c42c09 -->
 
 1. It works one title at a time and asks Sonarr or Radarr once for each title, however many of its files the run selected. The task monitor shows the title on one row, named after the title folder, with the new folder name when the folder is renamed. The title's other files read "The title is listed on the row of its first file". The run's summary counts title folders, as in "2 title folders would be renamed", rather than the files it read.
-2. A folder that still has a name you kept on purpose in [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders) is skipped before Sonarr or Radarr is asked, unless *Rename Kept Folder Names* is on.
+2. A folder that still has a name you kept on purpose in [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders), or a name that {task:180674e4} shortened, is skipped before Sonarr or Radarr is asked, unless *Rename Kept Folder Names* is on. A shortened folder's skip says that the task shortened it.
 3. It finds the Sonarr or Radarr connection whose root folder holds the title folder, and the title there.
 4. It asks Sonarr or Radarr which folder name they would give the title.
 5. It uses that name as Sonarr or Radarr spell it, accents and symbols included, but writes a year that appears twice, such as `(2019) (2019)`, only once. A name that is not a single folder name, such as one with a slash or `..`, is refused, and the folder keeps its name.
@@ -61,7 +61,7 @@ The folder name follows the folder format in Sonarr or Radarr, under their Media
 
 ### Rename Kept Folder Names
 
-[Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders) lets you keep a folder's name on purpose, such as a name you spelled your own way. While this option is off, which it starts as, a folder that still has its kept name is skipped, and Sonarr or Radarr is not asked about it. Turn it on to rename kept folders like any other. A kept name the folder no longer has holds nothing back.
+[Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders) lets you keep a folder's name on purpose, such as a name you spelled your own way. While this option is off, which it starts as, a folder that still has its kept name is skipped, and Sonarr or Radarr is not asked about it. Turn it on to rename kept folders like any other. A kept name the folder no longer has holds nothing back. A folder that {task:180674e4} shortened with *Shorten the Title Folder* is kept on purpose the same way, so turning this option on gives it its long name back, and its files may then be too long for Windows again.
 
 ## What it skips
 

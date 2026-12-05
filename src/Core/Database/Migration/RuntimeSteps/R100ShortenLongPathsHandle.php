@@ -13,15 +13,15 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * Gives an event the handle Rename Files to Episode Order took when its name gained "Files", so
- * the Events page's source filter finds the events from before the rename beside the new ones. An
- * event's message stays as it was written.
+ * Gives an event the handle Shorten Long Paths for Windows took when it was renamed from Shorten
+ * Long Filenames, so the Events page's source filter finds the events from before the rename beside
+ * the new ones. An event's message stays as it was written.
  */
-final class R100RenameFilesTaskHandle implements RuntimeMigrationStep
+final class R100ShortenLongPathsHandle implements RuntimeMigrationStep
 {
     /** @var array<string, string> */
     public const array HANDLES = [
-        'rename-to-episode-order' => 'rename-files-to-episode-order',
+        'shorten-long-filenames' => 'shorten-long-paths-for-windows',
     ];
 
     public function targetVersion(): int
@@ -31,7 +31,7 @@ final class R100RenameFilesTaskHandle implements RuntimeMigrationStep
 
     public function describe(): string
     {
-        return 'Renaming the source of the events Rename Files to Episode Order wrote under its former handle';
+        return 'Renaming the source of the events Shorten Long Paths for Windows wrote under its former handle';
     }
 
     public function apply(SqliteConnection $main, RuntimeDdlOperations $ddl, LoggerInterface $logger): Result
@@ -57,6 +57,6 @@ final class R100RenameFilesTaskHandle implements RuntimeMigrationStep
         }
         $statement->close();
 
-        return Result::success('Renamed the event source of Rename Files to Episode Order.', LogLevel::Debug)->withCategory($category);
+        return Result::success('Renamed the event source of Shorten Long Paths for Windows.', LogLevel::Debug)->withCategory($category);
     }
 }

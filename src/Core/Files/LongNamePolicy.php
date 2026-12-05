@@ -89,7 +89,7 @@ final class LongNamePolicy
 
     /**
      * What `$path`'s file name becomes when its titles are cut at whole words until its client
-     * path fits `$pathLimit` units, whatever the setting says, for Shorten Long Filenames.
+     * path fits `$pathLimit` units, whatever the setting says, for Shorten Long Paths for Windows.
      * The folder is measured as the client sees it, through the library's path mappings, and the
      * name is counted in the unit of the folder as this host writes to it.
      *

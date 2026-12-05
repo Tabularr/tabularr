@@ -9,7 +9,8 @@ namespace App\MediaManager\Models;
  *
  * `suggestion` is what the media manager answered for the title, when it answered.
  * `newTitlePath` and `itemId` name the move a requested rename started, for
- * {@see \App\MediaManager\MediaManagerFolderRenamer::awaitTitleFolderMove()}.
+ * {@see \App\MediaManager\MediaManagerFolderRenamer::awaitTitleFolderMove()}. `managerId` is the
+ * ID the media manager holds the title under, as `tvdb-81189`, when the request named it.
  */
 final readonly class MediaManagerFolderRename
 {
@@ -19,5 +20,6 @@ final readonly class MediaManagerFolderRename
         public ?MediaManagerFolderSuggestion $suggestion = null,
         public string $newTitlePath = '',
         public int $itemId = 0,
+        public string $managerId = '',
     ) {}
 }

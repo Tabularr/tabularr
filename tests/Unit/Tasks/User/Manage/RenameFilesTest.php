@@ -187,7 +187,7 @@ final class RenameFilesTest extends TestCase
     /**
      * Rename Files keeps fitting a long name by characters under Long Name Handling, cutting
      * the episode title to its few characters and then the show's title, because the whole
-     * word rules of Shorten Long Filenames belong to that task alone. The name is an episode of a
+     * word rules of Shorten Long Paths for Windows belong to that task alone. The name is an episode of a
      * show with a long title, whose folder leaves 130 characters for the name.
      */
     public function testTheWholeWordRulesOfShortenLongFilenamesLeaveRenameFilesAlone(): void

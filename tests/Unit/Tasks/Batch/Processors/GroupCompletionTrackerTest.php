@@ -273,6 +273,26 @@ final class GroupCompletionTrackerTest extends TestCase
         $tracker->markGroupFileDone($item, true, []);
     }
 
+    /**
+     * A title whose folder the run moved, as Shorten the Title Folder has Sonarr or Radarr move
+     * one, is rescanned at the folder it has now, because the media manager holds it there and
+     * sends nothing for the folder it left.
+     */
+    public function testATitleTheRunMovedIsRescannedAtItsNewFolder(): void
+    {
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::once())->method('afterInPlaceChange')
+            ->with(['/lib/Show...'], true, true, ['/lib/Show.../S01/e01....mkv']);
+
+        $tracker = $this->tracker($broadcaster);
+        $tracker->followMovedFolders(static fn(string $path): ?string => str_starts_with($path, '/lib/ShowA') ? '/lib/Show...' . substr($path, strlen('/lib/ShowA')) : null);
+        $tracker->buildGroupIndex(['/lib/ShowA/S01/e01.mkv']);
+        $item = $this->item('/lib/ShowA/S01/e01.mkv');
+        $tracker->stampGroupIds($item, '/lib/ShowA/S01/e01.mkv');
+
+        $tracker->markGroupFileDone($item, true, [new \App\Tasks\Batch\Results\OutputFile('/lib/Show.../S01/e01....mkv', \App\Tasks\Batch\Results\OutputKind::Move)]);
+    }
+
     /** Explicit run choices reach both broadcaster arguments. */
     public function testBothSwitchesReachTheBroadcasterWhenTheRunTurnsThemOn(): void
     {

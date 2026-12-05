@@ -324,6 +324,14 @@ source gave, keyed by the source's connection type, such as `{"radarr":14,"themo
 METADATA_SOURCES.md says. The step owes every title a merge, so the next merge fills the column for
 the whole library from what the sources already sent.
 
+V302 adds `reason` to `media_title_folder_choices`, which is `shortened` for a folder name Shorten
+Long Paths for Windows gave a title folder, and the table `media_file_shortened_names`, the path of
+each file that task gave a shorter name with the name it had before. It names after the task's new
+label the system schedule, the presets, and the triggers Tabularr named after Shorten Long
+Filenames, and removes the task's two options that counted words from every preset, schedule, run,
+and recorded default, so each takes the default of the options that count characters. R100 gives
+the task's events the handle of the new label.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write

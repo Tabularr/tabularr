@@ -59,6 +59,9 @@ final class RenameFilesInMediaManagerTest extends TestCase
 
     private ?\App\Tasks\Batch\Processors\StoppedMoveLibraryRows $libraryRows = null;
 
+    /** @var array<string, string> The files Shorten Long Paths for Windows shortened, by path, with the names they had. */
+    private array $shortened = [];
+
     private string $titlePath = '';
     private ServarrContext $context;
     private ServarrProcessor&Stub $servarrProcessor;
@@ -128,6 +131,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
         self::assertFalse($attribute->defaults['strip_special_characters']);
         self::assertFalse($attribute->defaults['remove_repeated_year']);
         self::assertSame(LongNamesTaskOption::APP_SETTING, $attribute->defaults[LongNamesTaskOption::KEY]);
+        self::assertFalse($attribute->defaults['rename_shortened'], 'a shortened file keeps its name unless the run says otherwise');
         self::assertArrayNotHasKey('shorten_long_paths', $attribute->defaults);
         self::assertNotContains('shorten_long_paths', array_column($attribute->optionsSchema, 'key'));
     }
@@ -206,6 +210,42 @@ final class RenameFilesInMediaManagerTest extends TestCase
         self::assertSame($newPath, $outcome->outputs[0]->path);
         self::assertSame(OutputKind::Move, $outcome->outputs[0]->kind);
         self::assertSame('Renamed to the name Sonarr suggests', $outcome->report?->summary);
+    }
+
+    /**
+     * A file whose name Shorten Long Paths for Windows gave it is skipped with that reason while
+     * Rename Shortened Files is off, and Sonarr is not asked to rename it, so its long name does
+     * not come back.
+     */
+    public function testAFileShortenLongPathsForWindowsShortenedKeepsItsName(): void
+    {
+        $file = $this->episode('Show - S01E01 - A Very Long Ti... [x265].mkv');
+        $this->shortened = [$file->getRealPath() => 'Show - S01E01 - A Very Long Title That Goes On [x265].mkv'];
+        $this->plan([$file->getRealPath() => MediaManagerFileRename::rename(1329, $file->getRealPath(), $this->titlePath . '/Season 01/Show - S01E01 - A Very Long Title That Goes On [x265].mkv')]);
+        $this->commands->expects(self::never())->method('renameFilesAndWait');
+
+        $outcome = self::outcome($this->runBatch([$file]), $file);
+
+        self::assertFalse($outcome->changed);
+        self::assertSame('Shorten Long Paths for Windows gave the file its name, which is kept', self::summary($outcome));
+        self::assertStringContainsString('Its name was Show - S01E01 - A Very Long Title That Goes On [x265].mkv before', $outcome->report?->toLogLine() ?? '');
+        self::assertFileExists($file->getRealPath());
+    }
+
+    /** With Rename Shortened Files on, a shortened file is renamed to the name Sonarr suggests like any other. */
+    public function testRenameShortenedFilesRenamesAShortenedFile(): void
+    {
+        $file = $this->episode('Show - S01E01 - A Very Long Ti... [x265].mkv');
+        $this->shortened = [$file->getRealPath() => 'Show - S01E01 - A Very Long Title That Goes On [x265].mkv'];
+        $newPath = $this->titlePath . '/Season 01/Show - S01E01 - A Very Long Title That Goes On [x265].mkv';
+        $this->plan([$file->getRealPath() => MediaManagerFileRename::rename(1329, $file->getRealPath(), $newPath)]);
+        $this->commands->expects(self::once())->method('renameFilesAndWait')
+            ->willReturnCallback(static function () use ($file, $newPath): Result {
+                rename($file->getRealPath(), $newPath);
+                return Result::successWithObject(ServarrCommandStatus::Completed);
+            });
+
+        self::assertTrue(self::outcome($this->runBatch([$file], ['rename_shortened' => true]), $file)->changed);
     }
 
     public function testASidecarSonarrLeftBehindFollowsTheVideo(): void
@@ -682,7 +722,18 @@ final class RenameFilesInMediaManagerTest extends TestCase
             FileTransferFactory::renamedNameFitter(windowsPathLimit: $windowsPathLimit),
             $taskRunOptions,
             $this->libraryRows ?? self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class),
+            $this->shortenedNames(),
         );
+    }
+
+    private function shortenedNames(): \App\Library\Rename\ShortenedFileNameRepository
+    {
+        $names = self::createStub(\App\Library\Rename\ShortenedFileNameRepository::class);
+        $names->method('shortenedAmong')->willReturnCallback(
+            fn(array $paths): Result => Result::successWithArray(array_filter($this->shortened, static fn(string $path): bool => in_array($path, $paths, true), ARRAY_FILTER_USE_KEY)),
+        );
+
+        return $names;
     }
 
     public function testASecondBatchDoesNotRescanAnUnchangedTitle(): void

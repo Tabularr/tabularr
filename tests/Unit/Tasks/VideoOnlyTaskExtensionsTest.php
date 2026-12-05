@@ -117,7 +117,7 @@ final class VideoOnlyTaskExtensionsTest extends TestCase
         'edf12298' => 'Rename from Template renames any file of the library, music among them.',
         'd40f1014' => 'Replace Special Characters in Filenames renames any file.',
         'e4fe9391' => 'Retime Subtitle Files works on subtitle files.',
-        '180674e4' => 'Shorten Long Filenames shortens the name of any file.',
+        '180674e4' => 'Shorten Long Paths for Windows shortens the name of any file.',
         'b985d9d8' => 'Upload Files uploads any file.',
         '8dd9d4f9' => 'Upload Subtitles uploads subtitle files.',
         'bb911f39' => 'Write Artwork Files writes a title\'s artwork, which any of its files names, music among them.',

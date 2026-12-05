@@ -499,6 +499,53 @@ final class ServarrFolderRenameProcessorTest extends TestCase
         self::assertStringEndsWith('?moveFiles=true', $put['url']);
     }
 
+    /**
+     * A move to a name Tabularr chose, for Shorten Long Paths for Windows, asks no lookup, sends
+     * the item's mapped path with moveFiles, and names the ID the media manager holds the title
+     * under, so the name can be kept on purpose against it.
+     */
+    public function testAMoveToAChosenNamePutsItsMappedPathWithMoveFiles(): void
+    {
+        $base = $this->context();
+        $context = new ServarrContext($base->getMeta(), $base->getTitlePath(), 'http://host', 'api-key', pathMappings: [
+            ['remote' => '/remote/Series', 'local' => '/media/Series'],
+        ]);
+        $sut = $this->makeProcessor(MediaKind::Series, null, 'Old Folder', item: ['path' => '/remote/Series/Old Folder']);
+
+        $moved = $sut->moveTitleDirectory($context, ['id' => 5, 'tvdbId' => 442839, ...$this->resolvedItem], 'Old... (2024) {tvdb-442839}');
+
+        self::assertTrue($moved->isSuccess(), $moved->getMessage());
+        $rename = $moved->getValue();
+        self::assertSame(MediaManagerFolderRenameState::Requested, $rename->state);
+        self::assertSame(['/media/Series/Old... (2024) {tvdb-442839}', 5, 'tvdb-442839'], [$rename->newTitlePath, $rename->itemId, $rename->managerId]);
+        $put = $this->put;
+        if (!isset($put['body'], $put['url'])) {
+            self::fail('The move sends no path update.');
+        }
+        self::assertSame('/remote/Series/Old... (2024) {tvdb-442839}', $put['body']['path']);
+        self::assertSame('http://host/api/v3/series/5?moveFiles=true', $put['url']);
+        self::assertSame([], $this->foldersAsked, 'a chosen name needs no lookup');
+    }
+
+    public function testADryRunMoveSendsNothingAndNamesTheNewPath(): void
+    {
+        $sut = $this->makeProcessor(MediaKind::Movie, null, 'Old Folder', dryRun: true);
+
+        $moved = $sut->moveTitleDirectory($this->context('radarr'), ['id' => 9, 'tmdbId' => 603], 'Old... (1999) {tmdb-603}');
+
+        self::assertTrue($moved->isSuccess());
+        self::assertSame(['/media/Series/Old... (1999) {tmdb-603}', 'tmdb-603'], [$moved->getValue()->newTitlePath, $moved->getValue()->managerId]);
+        self::assertSame([], $this->put);
+    }
+
+    public function testAMoveToANameWithAFolderInItIsRefused(): void
+    {
+        $sut = $this->makeProcessor(MediaKind::Series, null, 'Old Folder');
+
+        self::assertTrue($sut->moveTitleDirectory($this->context(), ['id' => 5, 'tvdbId' => 1], '../Elsewhere')->isFailure());
+        self::assertSame([], $this->put);
+    }
+
     public function testRenameRefusesAmbiguousRemoteDestination(): void
     {
         $base = $this->context();

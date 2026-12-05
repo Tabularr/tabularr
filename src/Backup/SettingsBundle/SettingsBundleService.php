@@ -24,7 +24,8 @@ use App\Core\Database\Migration\Steps\V252PostersView;
 use App\Core\Database\Migration\Steps\V254TaskCatalogNames;
 use App\Core\Database\Migration\Steps\V271LockTaskNames;
 use App\Core\Database\Migration\Steps\V274TvdbTaskName;
-use App\Core\Database\Migration\Steps\V302RenameFilesTaskName;
+use App\Core\Database\Migration\Steps\V302ShortenLongPaths;
+use App\Core\Database\Migration\Steps\V303RenameFilesTaskName;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -946,6 +947,9 @@ class SettingsBundleService
         if (is_array($taskPresetRows) && $version < self::OPTION_KEYS_VERSION) {
             $taskPresetRows = self::withOptionKeys($taskPresetRows);
         }
+        if (is_array($taskPresetRows)) {
+            $taskPresetRows = self::withoutWordCounts($taskPresetRows);
+        }
         if (is_array($taskPresetRows) && ($payload[self::WRITTEN_DESCRIPTIONS] ?? false) !== true) {
             $taskPresetRows = self::withoutCopiedDescriptions($taskPresetRows);
         }
@@ -996,6 +1000,7 @@ class SettingsBundleService
             if ($version < self::OPTION_KEYS_VERSION) {
                 $scheduleRows = self::withOptionKeys($scheduleRows);
             }
+            $scheduleRows = self::withoutWordCounts($scheduleRows);
             $scheduleSplit = V254TaskCatalogNames::splitFileRows(array_values($scheduleRows), 'schedule_name', $version >= self::PRESET_UIDS_VERSION, $tagSplit['index'], false);
             $scheduleRows = $scheduleSplit['rows'];
             array_push($summary['skipped'], ...$scheduleSplit['notes']);
@@ -1712,9 +1717,9 @@ class SettingsBundleService
 
     /**
      * The trigger rows of a file written before the tasks were renamed, with each name Tabularr
-     * gave under the old name of the row's task now under the task's name, as schema steps 254 and
-     * 270 renamed the stored triggers. Each rename follows the one before it, so a name from before
-     * both takes the name the task has now.
+     * gave under the old name of the row's task now under the task's name, as schema steps 254,
+     * 271, 274, and 302 renamed the stored triggers. Each rename follows the one before it, so a name
+     * from before them all takes the name the task has now.
      *
      * The trigger wizard names a trigger after its source and its task, such as "Sonarr: Sync
      * Subtitle Files", and numbers the name from 2 when another trigger holds it, so only a name
@@ -1730,7 +1735,7 @@ class SettingsBundleService
                 return $row;
             }
             $prefix = Trigger::sourceLabel(Cast::toString($row['source'] ?? '')) . ': ';
-            foreach ([V254TaskCatalogNames::LABELS, V271LockTaskNames::LABELS, V274TvdbTaskName::LABELS, V302RenameFilesTaskName::LABELS] as $renames) {
+            foreach ([V254TaskCatalogNames::LABELS, V271LockTaskNames::LABELS, V274TvdbTaskName::LABELS, V302ShortenLongPaths::LABELS, V303RenameFilesTaskName::LABELS] as $renames) {
                 $labels = $renames[Cast::toString($row['task_key'] ?? '')] ?? null;
                 if ($labels !== null && preg_match('/^' . preg_quote($prefix . $labels[0], '/') . '((?: [2-9]| [1-9][0-9]+)?)$/', Cast::toString($row['name'] ?? ''), $number) === 1) {
                     $row['name'] = $prefix . $labels[1] . $number[1];
@@ -1758,6 +1763,32 @@ class SettingsBundleService
             foreach (['options', 'config'] as $field) {
                 if (is_array($row[$field] ?? null)) {
                     $row[$field] = V238TaskOptionKeys::options($task, $row[$field]);
+                }
+            }
+
+            return $row;
+        }, array_values($rows));
+    }
+
+    /**
+     * The task preset or schedule rows of a file, without the options of Shorten Long Paths for
+     * Windows that counted words, as schema step 302 removed the stored ones, so each takes the
+     * default of the options that count characters. The file's format did not change with them,
+     * so every file is read this way.
+     *
+     * @param array<mixed> $rows
+     * @return list<mixed>
+     */
+    private static function withoutWordCounts(array $rows): array
+    {
+        return array_map(static function (mixed $row): mixed {
+            if (!is_array($row)) {
+                return $row;
+            }
+            $task = Cast::toString($row['task_key'] ?? '');
+            foreach (['options', 'config'] as $field) {
+                if (is_array($row[$field] ?? null)) {
+                    $row[$field] = V302ShortenLongPaths::options($task, $row[$field]);
                 }
             }
 

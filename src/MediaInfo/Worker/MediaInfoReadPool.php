@@ -283,11 +283,14 @@ final class MediaInfoReadPool
             $pace === null ? '' : ' ' . $pace->summary(),
         ), LogCategory::forClass(self::class));
 
+        /**
+         * The payloads of the reads that ended, handed over once the next reads have started.
+         *
+         * @var list<array<string, mixed>> $payloads
+         */
+        $payloads = [];
         try {
             while (true) {
-                /** @var list<array<string, mixed>> $payloads */
-                $payloads = [];
-
                 if ($pace !== null) {
                     $limit = min($concurrency, $pace->limit());
                     // A read keeps the longest limit its run has given, so one started beside
@@ -337,6 +340,13 @@ final class MediaInfoReadPool
                     $this->deliver($payloads, $onPayloads, 0, $handedOver);
                     break;
                 }
+
+                // The answers of the reads that ended are written only now, while the reads that
+                // took their slots run, because a write can wait for a lane's write to end, and
+                // the slots stood empty for that wait when the answers were written first.
+                $this->runningReads = $reads;
+                $this->deliver($payloads, $onPayloads, count($reads), $handedOver);
+                $payloads = [];
 
                 // While the reads run, the next files are checked a few at a time until a batch
                 // waits, so a read that ends finds the next file checked. Each question holds
@@ -413,7 +423,6 @@ final class MediaInfoReadPool
                 $pause = $anyEnded ? self::WINDOWS_POLL_FIRST_MICROSECONDS : min($pause * 2, self::WINDOWS_POLL_MAX_MICROSECONDS);
 
                 $this->runningReads = $reads;
-                $this->deliver($payloads, $onPayloads, count($reads), $handedOver);
                 AbandonedChildren::reap();
 
                 if ($now - $lastHeartbeatAt >= SettingsRegistry::MEDIAINFO_POOL_HEARTBEAT_INTERVAL_SECONDS) {

@@ -88,11 +88,11 @@ The order Tabularr numbers the series by is tagged *Used in Tabularr*. Beside th
 
 | In Plex says | Which means |
 |---|---|
-| *Offered (Current)* | The series is set to this order in Plex. |
-| *Offered (Library Default)* | The series follows its library's default, which is this order. |
+| "Offered (Current)" | The series is set to this order in Plex. |
+| "Offered (Library Default)" | The series follows its library's default, which is this order. |
 | *Offered* | Plex offers the order, and the series is not set to it. |
 | *Not offered* | Plex doesn't list the order for the series. |
-| *Current until December 3* | The series is set to TVDB's order, which Plex offers until that day. *Library Default until December 3* says the same of a series that follows its library's default. |
+| "Current until December 3" | The series is set to TVDB's order, which Plex offers until that day. "Library Default until December 3" says the same of a series that follows its library's default. |
 
 *TVDB Aired* says until when Plex offers TVDB's orders.
 

@@ -155,7 +155,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Scan & Update'                                 => Triggerable::Yes,
         'Set Audio Languages in Media Manager'          => Triggerable::Yes,
         'Set Episode Order in Plex'                     => null,
-        'Shorten Long Filenames'                        => Triggerable::Yes,
+        'Shorten Long Paths for Windows'                        => Triggerable::Yes,
         'Show Custom Format Score'                      => Triggerable::Yes,
         'Split Multi-Episode Files'                     => Triggerable::NeedsAJudgment,
         'Sync Title Tags'                               => Triggerable::WorksOnAFixedTarget,

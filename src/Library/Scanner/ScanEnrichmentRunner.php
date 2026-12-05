@@ -1129,6 +1129,8 @@ class ScanEnrichmentRunner
                 if ($type === 'advance') {
                     $providerCounts[$lane->value] = [$done, $total, $note];
                     $progress->advanceProviderLane($phase, $done, $total);
+                } elseif ($type === 'changed') {
+                    $progress->countProviderChanges($phase, $done, $total);
                 } elseif ($type === 'ended') {
                     $progress->endProviderLane($phase);
                 }
@@ -1990,6 +1992,11 @@ class ScanEnrichmentRunner
             }
             $started->join(
                 function (EnrichmentLane $from, ScanPhase $phase, string $type, int $done, int $total, string $note) use ($lane, &$providerCounts): void {
+                    if ($type === 'changed') {
+                        $this->progress->countProviderChanges($phase, $done, $total);
+
+                        return;
+                    }
                     if ($from !== $lane) {
                         // Another provider's lane runs on, and its stage starts from its last count.
                         if ($type === 'advance') {
@@ -2039,6 +2046,16 @@ class ScanEnrichmentRunner
         }
 
         $this->scanOwedMergeRepository->record($jobId)->log($this->resultHandler, __METHOD__);
+        $this->expectOwedMerges();
+    }
+
+    /** Tells the bar how many titles the merge step repays besides its own, see {@see mergeAfterProviderRemoval()}. */
+    private function expectOwedMerges(): void
+    {
+        $owed = $this->mediaTitleOwedMerges?->owedTitles()->log($this->resultHandler, __METHOD__);
+        if ($owed !== null && $owed->isSuccess()) {
+            $this->progress->expectOwedMerges($owed->getValue());
+        }
     }
 
     /**
@@ -2071,6 +2088,10 @@ class ScanEnrichmentRunner
     ): void {
         $bracketed = $this->progress->plan()->includes(ScanPhase::merge());
         if ($bracketed) {
+            // A title a source changed costs the merge its files too, so the bar prices it apart.
+            $this->progress->expectMerge(count($this->changedRows->titleIds()));
+            // A provider's fetch that deleted a title's data owed its merge while the scan ran.
+            $this->expectOwedMerges();
             $this->progress->beginPhase(ScanPhase::merge(), 0, 'finding the titles to merge');
         }
         $merged = $this->mergeOwedTitles($gates, $rawDirs, $state, $deferredTitlePaths, $laneIncomplete);
@@ -2222,6 +2243,7 @@ class ScanEnrichmentRunner
     private function mergeAfterProviderRemoval(): bool
     {
         $repaid = $this->mediaTitleOwedMerges?->repay(function (int $titles): bool {
+            $this->progress->advanceOwedMerges($titles);
             $this->progress->note('merging ' . CountFormatter::withNoun($titles, 'title', 'titles') . ' whose sources changed');
 
             return true;

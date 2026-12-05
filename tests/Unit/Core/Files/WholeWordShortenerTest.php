@@ -18,9 +18,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * {@see WholeWordShortener} cuts a title only after a whole word, keeps at least the fewest
- * words the rules ask for, never cuts a title of no more words than that, keeps every
- * protected token, and cuts the show's title only when the rules allow it and only once the
- * episode title is at its fewest words. A slow, simple answer checks the cut for every limit.
+ * characters the rules ask for, never cuts a title no longer than that, keeps every protected
+ * token, and cuts the show's title only when the rules allow it and only once the episode title
+ * is at its fewest characters. A slow, simple answer checks the cut for every limit.
  */
 final class WholeWordShortenerTest extends TestCase
 {
@@ -54,7 +54,7 @@ final class WholeWordShortenerTest extends TestCase
         $fit = self::fit($name, MountMapResolver::utf16Length(self::FOLDER . '/' . $cut) + strlen('.en.forced'));
 
         self::assertSame($cut, $fit->fittedName);
-        self::assertSame([6, 4], [$fit->titleWords, $fit->titleWordsKept]);
+        self::assertSame([self::characters($title), self::characters(substr($expected, 0, -3))], [$fit->titleCharacters, $fit->titleCharactersKept]);
         self::assertFalse($fit->titleInCharacters);
     }
 
@@ -89,12 +89,12 @@ final class WholeWordShortenerTest extends TestCase
 
         self::assertSame($expected, $fit->fittedName);
         self::assertTrue($fit->titleInCharacters);
-        self::assertSame([count($characters), $kept], [$fit->titleWords, $fit->titleWordsKept]);
+        self::assertSame([count($characters), $kept], [$fit->titleCharacters, $fit->titleCharactersKept]);
         self::assertTrue(mb_check_encoding((string) $fit->fittedName, 'UTF-8'));
         self::assertLessThanOrEqual(255 - strlen('.en.forced'), strlen((string) $fit->fittedName));
     }
 
-    /** A title of no more characters than the fewest is never cut, as a title of no more words than that. */
+    /** A title without spaces of no more characters than its floor is never cut. */
     public function testATitleWithoutSpacesOfNoMoreCharactersThanTheFewestIsNeverCut(): void
     {
         $name = 'Show - S01E01 - 長い旅 [WEBDL-1080p]-GRP.mkv';
@@ -185,7 +185,7 @@ final class WholeWordShortenerTest extends TestCase
 
         self::assertNull($fit->fittedName);
         self::assertTrue($fit->titleInCharacters, 'the title is the one word "Up"');
-        self::assertSame(2, $fit->titleWords);
+        self::assertSame(2, $fit->titleCharacters);
     }
 
     /** A title in letters that are not Latin, with no digit, cannot be holding a quality, so it is cut after a character with nothing protected after it. */
@@ -199,29 +199,29 @@ final class WholeWordShortenerTest extends TestCase
     }
 
     /**
-     * A cut never gives a name longer than the one it had. Keeping 3 words of "Alpha Beta Gamma I"
-     * drops " I" and adds "...", so that cut is never made, and the counts the folder advice
-     * reads are those of the whole name.
+     * A cut never gives a name longer than the one it had. Keeping the 16 characters of "Alpha
+     * Beta Gamma" from "Alpha Beta Gamma I" drops " I" and adds "...", so that cut is never made,
+     * and the counts the folder advice reads are those of the whole name.
      */
     public function testACutIsNeverLongerThanTheNameItHad(): void
     {
         $name = 'Show - S01E01 - Alpha Beta Gamma I [WEBDL-1080p]-GRP.mkv';
 
-        $fit = self::fit($name, self::limitFor($name) - 1);
+        $fit = self::fit($name, self::limitFor($name) - 1, new TitleCutRules(16, false, 3));
 
         self::assertNull($fit->fittedName);
         self::assertTrue($fit->fewestWouldNotBeShorter);
         self::assertFalse($fit->titleCanBeCut());
-        self::assertSame($fit->pathUnits, $fit->fewestPathUnits, 'the name at its fewest words is the name itself');
-        self::assertSame($fit->lossForWholeName(), $fit->lossForFewestWords());
+        self::assertSame($fit->pathUnits, $fit->fewestPathUnits, 'the name at its fewest characters is the name itself');
+        self::assertSame($fit->lossForWholeName(), $fit->lossAtFloors());
     }
 
-    /** With 2 words the fewest, the same title is cut to 2 words, which is shorter, and never to 3. */
+    /** With a floor of 10 characters, the same title is cut to "Alpha Beta", which is shorter, and never to 3 words. */
     public function testACutThatIsNotShorterIsPassedOverForOneThatIs(): void
     {
         $name = 'Show - S01E01 - Alpha Beta Gamma I [WEBDL-1080p]-GRP.mkv';
 
-        $fit = self::fit($name, self::limitFor($name) - 1, new TitleCutRules(2, false, 3));
+        $fit = self::fit($name, self::limitFor($name) - 1, new TitleCutRules(10, false, 3));
 
         self::assertSame('Show - S01E01 - Alpha Beta... [WEBDL-1080p]-GRP.mkv', $fit->fittedName);
         self::assertLessThan(strlen($name), strlen((string) $fit->fittedName));
@@ -320,6 +320,12 @@ final class WholeWordShortenerTest extends TestCase
         self::assertLessThanOrEqual(255 - strlen('.en.forced'), strlen((string) $fit->fittedName));
     }
 
+    /** How many characters `$text` holds, a character being what a reader sees as one. */
+    private static function characters(string $text): int
+    {
+        return (int) preg_match_all('/\X/u', $text);
+    }
+
     /** The limit at which `$name` fits exactly, with the 10 characters a `.en.forced.srt` needs beyond `.mkv`. */
     private static function limitFor(string $name): int
     {
@@ -406,23 +412,51 @@ final class WholeWordShortenerTest extends TestCase
         self::assertSame($expected, $fit->fittedName);
     }
 
-    public function testATitleNeverKeepsFewerWordsThanTheFewest(): void
+    /**
+     * A floor of 10 characters keeps "One Two Three", the first whole words that reach 10
+     * characters, because "One Two" has only 7, so a limit that only "One Two..." fits fails.
+     */
+    public function testATitleNeverKeepsFewerCharactersThanItsFloor(): void
     {
         $name = 'Show - S01E01 - One Two Three Four Five [WEBDL-1080p]-GRP.mkv';
+        $rules = new TitleCutRules(10, false, 3);
 
-        $fit = self::fit($name, self::limitFor('Show - S01E01 - One Two... [WEBDL-1080p]-GRP.mkv'));
+        $fit = self::fit($name, self::limitFor('Show - S01E01 - One Two... [WEBDL-1080p]-GRP.mkv'), $rules);
 
         self::assertNull($fit->fittedName);
-        self::assertSame([5, 3], [$fit->titleWords, $fit->titleWordsKept]);
+        self::assertSame([23, 13], [$fit->titleCharacters, $fit->titleCharactersKept]);
         self::assertSame(self::limitFor('Show - S01E01 - One Two Three... [WEBDL-1080p]-GRP.mkv') - strlen('.en.forced'), $fit->fewestPathUnits);
-        self::assertSame(self::fit($name, 0)->fewestPathUnits - ($fit->pathLimit - $fit->reserveUnits), $fit->lossForFewestWords());
+        self::assertSame(self::fit($name, 0, $rules)->fewestPathUnits - ($fit->pathLimit - $fit->reserveUnits), $fit->lossAtFloors());
+        self::assertSame('Show - S01E01 - One Two Three... [WEBDL-1080p]-GRP.mkv', self::fit($name, self::limitFor('Show - S01E01 - One Two Three... [WEBDL-1080p]-GRP.mkv'), $rules)->fittedName);
     }
 
-    public function testATitleOfNoMoreWordsThanTheFewestIsNeverCut(): void
+    /**
+     * The floor counts characters, not words: with the default of 20, "A Journey Through" has 17
+     * characters, so the title keeps "A Journey Through Another", the first whole words with 20 or
+     * more, and a title of many short words keeps more of them than one of a few long words.
+     */
+    public function testTheFloorCountsCharactersAndTheCutEndsAfterAWholeWord(): void
+    {
+        $name = 'Show - S01E01 - A Journey Through Another World Raising Kids [WEBDL-1080p]-GRP.mkv';
+        $rules = new TitleCutRules(20, false, 20);
+
+        $fit = self::fit($name, 40, $rules);
+
+        self::assertNull($fit->fittedName);
+        self::assertSame([44, 25], [$fit->titleCharacters, $fit->titleCharactersKept]);
+        self::assertSame(
+            'Show - S01E01 - A Journey Through Another... [WEBDL-1080p]-GRP.mkv',
+            self::fit($name, self::limitFor('Show - S01E01 - A Journey Through Another... [WEBDL-1080p]-GRP.mkv'), $rules)->fittedName,
+        );
+        self::assertSame(28, self::fit('Show - S01E01 - Extraordinarily Unbelievable Circumstances [WEBDL-1080p]-GRP.mkv', 40, $rules)->titleCharactersKept, 'two long words reach the floor');
+    }
+
+    /** A title no longer than its floor is never cut, however many words it has. */
+    public function testATitleNoLongerThanItsFloorIsNeverCut(): void
     {
         $name = 'Show - S01E01 - One Two Three [WEBDL-1080p]-GRP.mkv';
 
-        $fit = self::fit($name, self::limitFor($name) - 1);
+        $fit = self::fit($name, self::limitFor($name) - 1, new TitleCutRules(13, false, 3));
 
         self::assertNull($fit->fittedName);
         self::assertFalse($fit->titleCanBeCut());
@@ -437,7 +471,7 @@ final class WholeWordShortenerTest extends TestCase
         $fit = self::fit($name, self::limitFor('Show - S01E01 - Coda - Two - The... [WEBDL-1080p]-GRP.mkv'));
 
         self::assertSame('Show - S01E01 - Coda - Two - The... [WEBDL-1080p]-GRP.mkv', $fit->fittedName);
-        self::assertSame([7, 3], [$fit->titleWords, $fit->titleWordsKept]);
+        self::assertSame([35, 16], [$fit->titleCharacters, $fit->titleCharactersKept]);
     }
 
     /** The part index of a split video is no word of the title, so a cut keeps it and counts the words around it. */
@@ -448,7 +482,7 @@ final class WholeWordShortenerTest extends TestCase
         $fit = self::fit($name, self::limitFor('Show - S01E01 - The Return of... Part 1 [WEBDL-1080p]-GRP.mkv'));
 
         self::assertSame('Show - S01E01 - The Return of... Part 1 [WEBDL-1080p]-GRP.mkv', $fit->fittedName);
-        self::assertSame([5, 3], [$fit->titleWords, $fit->titleWordsKept]);
+        self::assertSame([22, 13], [$fit->titleCharacters, $fit->titleCharactersKept]);
     }
 
     /** The separators after the last word kept go, so a cut never ends in "-..." or ",...". */
@@ -477,20 +511,20 @@ final class WholeWordShortenerTest extends TestCase
         $fit = self::fit($name, self::limitFor('A Very Long... (2020) - S01E01 - One Two Three... [x264].mkv'));
 
         self::assertNull($fit->fittedName);
-        self::assertSame([8, 8], [$fit->showWords, $fit->showWordsKept]);
+        self::assertSame([36, 36], [$fit->showCharacters, $fit->showCharactersKept]);
     }
 
-    /** The show's title loses words only once the episode title is at its fewest. */
+    /** The show's title loses words only once the episode title is at its fewest characters, and keeps its own floor. */
     public function testTheShowTitleIsCutAfterTheEpisodeTitleWhenItsRuleIsOn(): void
     {
         $name = 'A Very Long Show Title of Many Words (2020) - S01E01 - One Two Three Four Five [x264].mkv';
-        $rules = new TitleCutRules(3, true, 3);
+        $rules = new TitleCutRules(13, true, 11);
 
         $fit = self::fit($name, self::limitFor('A Very Long Show... (2020) - S01E01 - One Two Three... [x264].mkv'), $rules);
 
         self::assertSame('A Very Long Show... (2020) - S01E01 - One Two Three... [x264].mkv', $fit->fittedName);
-        self::assertSame([5, 3, 8, 4], [$fit->titleWords, $fit->titleWordsKept, $fit->showWords, $fit->showWordsKept]);
-        self::assertNull(self::fit($name, self::limitFor('A Very... (2020) - S01E01 - One Two Three... [x264].mkv'), $rules)->fittedName, 'the show keeps 3 words');
+        self::assertSame([23, 13, 36, 16], [$fit->titleCharacters, $fit->titleCharactersKept, $fit->showCharacters, $fit->showCharactersKept]);
+        self::assertNull(self::fit($name, self::limitFor('A Very... (2020) - S01E01 - One Two Three... [x264].mkv'), $rules)->fittedName, 'the show keeps its 11 characters');
     }
 
     public function testAMovieTitleIsCutAtWholeWords(): void
@@ -501,7 +535,7 @@ final class WholeWordShortenerTest extends TestCase
 
         self::assertSame('The Very Long Title... (1999) [Bluray-1080p]-GRP.mkv', $fit->fittedName);
         self::assertSame(FileNameTitleKind::Movie, $fit->titleKind);
-        self::assertSame(0, $fit->showWords);
+        self::assertSame(0, $fit->showCharacters);
     }
 
     public function testASidecarIsNeverCut(): void

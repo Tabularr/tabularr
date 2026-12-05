@@ -180,6 +180,8 @@ A scan asks the media managers about the titles whose videos or audio changed. A
 > [!NOTE]
 > **A file Sonarr or Radarr has not read again keeps its name.** They re-read a file only when its size changes, so a rename after an edit that kept the size is skipped, and the task says which languages they still list.
 
+A file that {task:180674e4} gave a shorter name keeps it too, unless the task's *Rename Shortened Files* is on, because Sonarr and Radarr would suggest the long name again.
+
 Lidarr offers no file names, so the rename tasks skip music.
 
 ---

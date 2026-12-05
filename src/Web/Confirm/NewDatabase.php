@@ -22,7 +22,7 @@ enum NewDatabase implements Consequence
         return match ($this) {
             self::Index => 'The index of your files, their titles, and what your apps and NFO files say about them. A library scan fills it again',
             self::Tags => 'Tags, their groups, and the titles they are on',
-            self::Choices => 'Choices made by hand, such as matches, kept folder names, dismissed notices, and the subtitles you checked for sync',
+            self::Choices => 'Choices made by hand, such as matches, kept folder names, dismissed notices, the subtitles you checked for sync, and the file names Shorten Long Paths for Windows keeps',
             self::Settings => 'Settings that are not in config.json, such as task options and the look of the Media Table',
             self::Presets => 'Presets for columns, filters, styles, renames, and tasks',
             self::Automation => 'Schedules, triggers, notification targets, and which script tasks are on',
@@ -52,7 +52,7 @@ enum NewDatabase implements Consequence
                 'media_title_tags', 'tags', 'tag_definition_tags', 'tag_definition_titles', 'tag_definitions', 'tag_former_links', 'tag_groups',
                 'tag_mapping_exclusions', 'tag_mappings', 'tag_owed_pushes', 'tag_remote_skips', 'tag_sync_connections',
             ],
-            self::Choices => ['media_file_unmonitored_items', 'media_title_metadata_choices', 'metadataprovider_entry_matches', 'metadataprovider_title_choices', 'media_title_move_pairs', 'notices', 'media_title_folder_choices', 'media_subtitle_checks', 'media_new_subtitles'],
+            self::Choices => ['media_file_unmonitored_items', 'media_title_metadata_choices', 'metadataprovider_entry_matches', 'metadataprovider_title_choices', 'media_title_move_pairs', 'notices', 'media_title_folder_choices', 'media_subtitle_checks', 'media_new_subtitles', 'media_file_shortened_names'],
             self::Settings => ['app_settings'],
             self::Presets => ['task_presets', 'ui_presets'],
             self::Automation => [

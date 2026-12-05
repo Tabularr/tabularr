@@ -206,8 +206,8 @@ final class ScanProgressReporterFirstScanReplayTest extends TestCase
 
         // Media info is 55% of the scan, and half of it is 27 points of the bar.
         self::assertGreaterThanOrEqual($groupStart + 26, $this->listener->last()[1]);
-        // The steps after media info take the unlisted check's opening reads.
-        [$lead, $lag] = $this->worst(1_000 * (0.0356 + 0.0474) + 3.7);
+        // The unlisted check of a plan with no media server opens nothing, so the scan is the walk and media info.
+        [$lead, $lag] = $this->worst(1_000 * (0.0356 + 0.0474));
         self::assertLessThanOrEqual(1.5, $lead);
         self::assertLessThanOrEqual(1.5, $lag);
     }

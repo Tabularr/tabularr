@@ -7,6 +7,7 @@ namespace App\Library\Scanner\Parallel;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Progress\ChangeCountListener;
 use App\Core\Progress\ProgressCount;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\MonotonicClock;
@@ -46,7 +47,7 @@ use Override;
  * Closing it wants a cancellation token threaded through the sync services rather than a
  * change here.
  */
-final class LaneAbortWatch implements WorkProgressListener
+final class LaneAbortWatch implements WorkProgressListener, ChangeCountListener
 {
     private ?float $lastPolledAt = null;
     private bool $aborted = false;
@@ -73,6 +74,14 @@ final class LaneAbortWatch implements WorkProgressListener
     {
         $this->inner->note($detail, $unitFraction, $count);
         $this->poll();
+    }
+
+    #[Override]
+    public function countChanged(int $changed, int $checked): void
+    {
+        if ($this->inner instanceof ChangeCountListener) {
+            $this->inner->countChanged($changed, $checked);
+        }
     }
 
     /**

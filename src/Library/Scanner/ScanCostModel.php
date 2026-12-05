@@ -246,14 +246,31 @@ final readonly class ScanCostModel
     /**
      * Seconds a step takes before its first unit: the unlisted-file check's opening reads and a
      * metadata provider's opening reads and searches. Any other step has none.
+     *
+     * The unlisted-file check opens what each media server of `$plan` read, its folders, its
+     * library marks and the files it has not listed, at
+     * {@see SettingsRegistry::SCAN_UNLISTED_SERVER_COST_MICROSECONDS} a server, and a check with
+     * no media server, or no plan given, opens almost nothing. Guest 949's check of a Music
+     * library with Lidarr alone took 5 ms, where one fixed price for every check put the bar 45
+     * points behind the time.
      */
-    public function fixedSeconds(ScanPhase $phase): float
+    public function fixedSeconds(ScanPhase $phase, ?ScanPlan $plan = null): float
     {
         return match (true) {
-            $phase === ScanPhase::unlisted() => self::seconds(SettingsRegistry::SCAN_UNLISTED_FIXED_COST_MICROSECONDS),
+            $phase === ScanPhase::unlisted() => self::seconds(SettingsRegistry::SCAN_UNLISTED_SERVER_COST_MICROSECONDS * self::mediaServersIn($plan)),
             $phase->metadataProviderType() !== null => self::seconds(SettingsRegistry::SCAN_PROVIDER_FIXED_COST_MICROSECONDS),
             default => 0.0,
         };
+    }
+
+    /** The media server steps of `$plan`, or 0 with no plan. */
+    private static function mediaServersIn(?ScanPlan $plan): int
+    {
+        if ($plan === null) {
+            return 0;
+        }
+
+        return count(array_filter(ScanPhase::mediaServers(), $plan->includes(...)));
     }
 
     /**
@@ -389,11 +406,37 @@ final readonly class ScanCostModel
                 ),
                 $phase->isLaneable() => self::seconds($workload->newMusicTitles * $phase->scanWeights()->heldAlbumMicroseconds),
                 $phase === ScanPhase::unlisted() => $workload->newFiles() * ($this->unitSeconds($phase) ?? 0.0),
+                // A forced pass merges every title in scope, and until a source says what it changed
+                // none counts as changed.
+                $phase === ScanPhase::merge() => $this->mergeSeconds(
+                    $workload->newTitles() + ($plan->forcesAny() ? array_sum($knownTitles) : 0),
+                    0.0,
+                    1.0,
+                ),
                 default => $workload->newTitles() * ($this->unitSeconds($phase) ?? 0.0),
-            } + $this->fixedSeconds($phase);
+            } + $this->fixedSeconds($phase, $plan);
         }
 
         return $estimates;
+    }
+
+    /**
+     * Seconds the merge takes over `$titles` titles, `$changed` of them titles a source changed
+     * this run, which hold `$filesPerTitle` files each on average. The merge reads a title no
+     * source changed and leaves it, at {@see SettingsRegistry::SCAN_MERGE_TITLE_COST_MICROSECONDS},
+     * and writes a changed title again with each of its files, at
+     * {@see SettingsRegistry::SCAN_MERGE_CHANGED_TITLE_COST_MICROSECONDS} and
+     * {@see SettingsRegistry::SCAN_MERGE_CHANGED_FILE_COST_MICROSECONDS} a file.
+     */
+    public function mergeSeconds(int $titles, float $changed, float $filesPerTitle): float
+    {
+        $titles = max(0, $titles);
+        $changed = min((float) $titles, max(0.0, $changed));
+
+        return self::seconds(
+            ($titles - $changed) * SettingsRegistry::SCAN_MERGE_TITLE_COST_MICROSECONDS
+            + $changed * (SettingsRegistry::SCAN_MERGE_CHANGED_TITLE_COST_MICROSECONDS + max(1.0, $filesPerTitle) * SettingsRegistry::SCAN_MERGE_CHANGED_FILE_COST_MICROSECONDS),
+        );
     }
 
     /**

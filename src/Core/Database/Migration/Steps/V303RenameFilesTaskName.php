@@ -15,7 +15,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\RowCast;
 
 /**
- * v301 to v302: Rename to Episode Order is Rename Files to Episode Order, because the name says
+ * v302 to v303: Rename to Episode Order is Rename Files to Episode Order, because the name says
  * what the task renames, so what Tabularr named after the task's former label takes the new one.
  *
  * A preset the app named `Default - <label>` or `Schedule - <label> - <stamp>`, and a trigger named
@@ -23,7 +23,7 @@ use App\Core\Utils\RowCast;
  * its own. A name someone gave is kept. Past runs keep what they ran. See docs/TASK_ENGINE.md
  * "Task identity".
  */
-final class V302RenameFilesTaskName implements MigrationStep
+final class V303RenameFilesTaskName implements MigrationStep
 {
     /** @var array<string, array{0: string, 1: string}> Each renamed task's key to its label before and after this version. */
     public const array LABELS = [
@@ -32,7 +32,7 @@ final class V302RenameFilesTaskName implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 302;
+        return 303;
     }
 
     public function describe(): string

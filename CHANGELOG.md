@@ -8,11 +8,39 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
+- **Library — Shorten Long Paths for Windows forgets how many words it kept.** *Fewest Words Kept in
+  the Title* and *Fewest Words Kept in the Show's Title* are now *Fewest Characters Kept in the
+  Title* and *Fewest Characters Kept in the Show's Title*, with 20 characters by default. A saved
+  run, preset, schedule, or trigger that set a number of words takes the default of 20 characters,
+  because a count of words is no count of characters, so set the new options again where you
+  changed the old ones. With the default, more files may fail than before, because a title keeps
+  more of itself, and *Shorten the Title Folder* can make room for them.
 - **Deploy — On a Mac that runs Tabularr's server with Homebrew, update it with Homebrew too.** The
   Mac app opens only a server that carries Tabularr's signature, and a Homebrew server from
   0.1.0-beta carries none, so run `brew upgrade tabularr` in Terminal when you update the Mac app.
 
 ### Added
+
+- **Library — Shorten Long Paths for Windows can shorten the title folder too.** With the new
+  *Shorten the Title Folder* option, off by default, a file that still cannot fit once its own name
+  is cut gets a shorter title folder: the title part of the folder's name is cut after a whole word
+  with three dots, and the year and the tags in brackets or braces stay, so `The Very Long Show
+  Title (2024) {tvdb-1}` can become `The Very Long... (2024) {tvdb-1}`. Sonarr or Radarr moves the
+  folder, so it holds the new path and keeps every file's history, and the media servers are told.
+  The folder is cut once for the title, by the most any of its files needs, down to *Fewest
+  Characters Kept in the Folder's Title*, 20 by default, and no season folder or library folder
+  changes. A title no Sonarr or Radarr holds keeps its folder, and so does a folder Sonarr or
+  Radarr cannot or does not move, and the result says why. The title and its files keep their
+  history in Tabularr at the new folder. A dry run lists each folder it would rename once, with the
+  files the shorter folder lets fit.
+
+- **Library — A folder or a file that Shorten Long Paths for Windows shortened stays shortened.**
+  *Rename Title Folders to Match Media Manager* skips a folder it shortened while *Rename Kept
+  Folder Names* is off, and *Find Renamed Title Folders* lists the folder as kept, with
+  *Kept, Shortened for Windows* in its Kept column. *Rename Files in Media Manager* has a new
+  option, *Rename Shortened Files*, off by default, so a file that still has the shorter name the
+  task gave it is skipped, with a reason that says so, and Sonarr or Radarr is not asked to give it
+  its long name back. A file renamed since by anything else is renamed as usual.
 
 - **UI — The detail band names every source a title's details came from.** The bottom right of the
   band on the Media page says, for example, *Metadata from Radarr, TMDB, and Plex*, the source that
@@ -129,6 +157,18 @@ All notable changes to this project are documented here. The format follows
   order and see what it does, and *Back* returns to the list at the same place with every check
   and choice kept.
 
+- **Library — Shorten Long Filenames is now Shorten Long Paths for Windows.** Its key stays
+  `180674e4`, so saved runs, schedules, triggers, and the API keep working, and the system schedule,
+  presets, and triggers Tabularr named after the old name take the new one, while a name you gave
+  stays. The manual page moved to `/manual/rename-tasks/shorten-long-paths-for-windows`, and the
+  Events page lists the task's older events under the new name too.
+
+- **Library — Shorten Long Paths for Windows keeps a number of characters of a title rather than of
+  words.** *Fewest Characters Kept in the Title* and *Fewest Characters Kept in the Show's Title*,
+  20 characters by default, replace the word counts. A cut still ends after a whole word, or after a
+  whole character in a title without spaces, with three dots, and a title no longer than its floor
+  is never cut. The result of a file that cannot fit counts its figures in characters, such as
+  *To keep the first 24 characters of the episode title, it would have to lose 17 characters.*
 - **Performance — The counts of Media Server Episodes no longer read every media server file on a
   database that has no statistics of its tables yet.** The counts of the files a media server shows
   as the wrong episode, which Metadata Matches shows and the task worker and your own hides and
@@ -276,7 +316,12 @@ All notable changes to this project are documented here. The format follows
   fills a page of them at once. The index takes about 240 bytes for each file, 254 MB for that
   library, and the update builds it in about 20 seconds there. A scan that adds a file writes
   about 14 more pages to the database's journal for it, and a scan of files Tabularr already
-  knows writes nothing more.
+  knows writes nothing more. A scan that adds more than 20,000 files writes them without the
+  index and builds it once when its walk ends, and a search meanwhile still finds every file. On
+  a lab guest running the package, a first scan of 1,072,115 files in three parts took 1,268
+  seconds, against 1,401 when each new file went into the index as it was written, and building
+  the index of all of them takes about 9 seconds. A scan that stops, fails, or whose process dies
+  leaves the index to the next scan or to the next start of Tabularr, which builds it.
 - **Settings — The paths card on *Settings*, *Libraries* has no *Paths* title in its head.**
   *Select Multiple* stands at the left of the head and *Add Path* at the right, both for one
   library and for *All Libraries*.
@@ -342,6 +387,17 @@ All notable changes to this project are documented here. The format follows
   read through the index of every path in the library, about 5 seconds on a library of a million
   files, and now reads each folder from its own place in an index, in under 20 ms. A sort by a column
   Tabularr no longer knows, which falls back to Path, reads the same index.
+- **Performance — MediaInfo starts the next files before it saves what it read.** A library scan
+  saved the answers of the reads that ended before it started new reads in their place, so a
+  save that waited for another step of the scan left those places empty for the wait. It now
+  starts the next reads first. On a lab guest running the package, a scan that read 10,000
+  changed files of a library of a million read 25.3 files a second, against 24.4 before, and
+  27.2 against 26.4 when the copy was laid in again.
+- **Performance — A new worker of the web server reads its list of pages while it starts.** It
+  built that list on its first request, which held a new worker's first page on Windows. The list
+  is now built before the worker takes requests. On a lab guest running the
+  package, which starts its workers before they answer, a new worker's first request took a median
+  of 2 ms, as before. The log also says how long the start spent on `config.json`.
 
 - **UI — Every list with bullets or numbers stands at the same indent.** The gate pages, dialogs, help
   pages, confirmations, and notes in Settings each set their own room before a list's markers, from
@@ -808,6 +864,18 @@ All notable changes to this project are documented here. The format follows
   with nothing new is none. Over a large library of movies the bar read about half when the file
   scan ended and then crept to 98% for the rest of the run, most of its time. The bar now prices
   each of those steps by every title in scope and the requests each title takes.
+- **Library — The progress bar of Deep Scan & Update no longer waits at 99% while the merge catches
+  up.** A connection turned on or off leaves every title it touches owing a merge, and the next
+  scan pays those merges after its own, but the bar priced none of them. On a lab guest running the
+  package, a Deep Scan & Update of two series folders whose copy owed about 69,500 merges held the
+  bar at 99% for about 110 seconds. The bar now counts the owed merges into the merge step and
+  prices a merge by what the providers changed and by the files of each changed title, so on the
+  same run it climbed from 70% to 99% through those seconds.
+- **Library — The progress bar of a scan with no media server no longer waits on the check for
+  unlisted files.** That check was priced at 3.7 seconds whatever it opened, which is what it takes
+  when it asks three media servers, so a Music scan with Lidarr and no media server read 42% when
+  the check began and then jumped, though the check took 5 ms on that lab guest. It is now priced
+  at 1.23 seconds for each media server the scan reads.
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
   When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Database\Migration;
 
-use App\Core\Database\Migration\RuntimeSteps\R100RenameFilesTaskHandle;
+use App\Core\Database\Migration\RuntimeSteps\R101RenameFilesTaskHandle;
+use App\Core\Database\Migration\RuntimeSteps\R100ShortenLongPathsHandle;
 use App\Core\Database\Migration\RuntimeSteps\R10JobFileMatch;
 use App\Core\Database\Migration\RuntimeSteps\R11JobFileEffect;
 use App\Core\Database\Migration\RuntimeSteps\R12JobFileReport;
@@ -121,7 +122,7 @@ use App\Core\Models\Result;
 final class RuntimeSchemaMigrator
 {
     /** The runtime schema version, stamped in `PRAGMA runtime.user_version`. */
-    public const int SCHEMA_VERSION = 100;
+    public const int SCHEMA_VERSION = 101;
 
     /**
      * The oldest runtime schema version that can be brought current. It is the runtime version
@@ -227,7 +228,8 @@ final class RuntimeSchemaMigrator
             new R97KeptFolderViewReads(),
             new R98KeptFlatOrders(),
             new R99MediaManagerReadPaces(),
-            new R100RenameFilesTaskHandle(),
+            new R100ShortenLongPathsHandle(),
+            new R101RenameFilesTaskHandle(),
         ];
     }
 

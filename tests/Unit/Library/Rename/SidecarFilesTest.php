@@ -683,7 +683,7 @@ final class SidecarFilesTest extends TestCase
     /**
      * A rename that writes its sidecars down and renames them after the video takes the video's
      * `.trickplay` folder and its folder in `Subs` along, as Rename Files to Episode Order does, so
-     * Shorten Long Filenames, Rename from MediaInfo, Replace Special Characters, Rename Files in
+     * Shorten Long Paths for Windows, Rename from MediaInfo, Replace Special Characters, Rename Files in
      * Media Manager, and the installs of a new version leave no folder at the old name.
      */
     public function testAVideosOwnFoldersFollowEveryRenameThatWritesItsSidecarsDown(): void
