@@ -11,7 +11,7 @@ help:
 
 ## When to use it
 
-You never pick this task yourself. Choosing *Titles* in [the Delete dialog](/manual/manage-tasks/move-to-trash#the-delete-dialog) starts it for every title the selection touches, and *Delete Title* in the media panel's menu opens that dialog for that one title. It removes a whole title, in one step, from your library and from the media manager that downloads it.
+You never pick this task yourself. Choosing *Titles* in [the Delete dialog](move-to-trash.md#the-delete-dialog) starts it for every title the selection touches, and *Delete Title* in the media panel's menu opens that dialog for that one title. It removes a whole title, in one step, from your library and from the media manager that downloads it.
 
 ## What it does
 
@@ -35,7 +35,7 @@ A dry run reports which titles it would remove from which connection, and change
 
 ### Undo
 
-Every file is in [the trash](/manual/tasks/trash). *Restore* there, or on the file's version in its [File History](/manual/tasks/file-history), puts the file back and recreates its folders. The title's record in Tabularr was never deleted, so the restored files rejoin it. A title removed from Sonarr, Radarr, or Lidarr has to be added there again by hand, and any import-list exclusion removed there by hand too.
+Every file is in [the trash](../tasks/trash.md). *Restore* there, or on the file's version in its [File History](../tasks/file-history.md), puts the file back and recreates its folders. The title's record in Tabularr was never deleted, so the restored files rejoin it. A title removed from Sonarr, Radarr, or Lidarr has to be added there again by hand, and any import-list exclusion removed there by hand too.
 
 ## What it needs
 
@@ -67,7 +67,7 @@ The task skips no file of its own accord. When it cannot delete a whole title, e
 
 <!-- task:overrides b03d51b3 -->
 
-*Skip Processed Files* starts off. {setting:tasks.trash.retention_days} decides how long the files stay in the trash, and {setting:library_read_only} refuses the delete while the library is read only. A [safety policy](/manual/settings/title-tags#safety-policies) keeps the files of the titles it protects, whatever its effect.
+*Skip Processed Files* starts off. {setting:tasks.trash.retention_days} decides how long the files stay in the trash, and {setting:library_read_only} refuses the delete while the library is read only. A [safety policy](../settings/title-tags.md#safety-policies) keeps the files of the titles it protects, whatever its effect.
 
 ## Pitfalls and quirks
 

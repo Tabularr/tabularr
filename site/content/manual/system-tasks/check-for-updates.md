@@ -1,7 +1,7 @@
 ---
 title: Check for Updates
 description: Check for Updates reads the release feed and records whether a newer version exists. It downloads and installs nothing.
-order: 34
+order: 54
 covers:
   - task:67c2f357
   - src/Tasks/System/UpdateCheckSystemTask.php
@@ -11,7 +11,7 @@ help:
 
 ## When to use it
 
-It runs by itself every day at 06:00. Press *Check Now* on {page:Settings.Status} when you know a release just came out.
+It runs by itself every day at 06:00. Press *Check Now* on {page:Settings.Status} when you know a new release is out.
 
 ## What it does
 

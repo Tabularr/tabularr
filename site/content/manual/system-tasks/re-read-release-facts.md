@@ -1,7 +1,7 @@
 ---
 title: Re-read Release Facts
-description: Re-read Release Facts parses the source, resolution, and release group of live files from their names, where a value is missing or came from an older parser.
-order: 11
+description: Re-read Release Facts reads the source, the resolution, and the release group from the names of your files again, for each file where one of them is missing or was read by an older version of Tabularr.
+order: 29
 covers:
   - task:05b7ea32
   - src/Tasks/System/RereadReleaseFactsSystemTask.php

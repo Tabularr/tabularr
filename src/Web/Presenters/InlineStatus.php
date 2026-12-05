@@ -27,6 +27,8 @@ final readonly class InlineStatus
      * @param array<string, string|true> $attributes The line's own attributes, such as a role.
      * @param string                     $extra      Further classes on the line, such as a hook.
      * @param 'div'|'span'|'p'           $tag        The element, `span` or `p` inside a line of text.
+     * @param bool                       $twoLines   At most two lines of the message, for a row among
+     *                                               many whose tooltip holds the whole text.
      */
     public static function html(
         string $message,
@@ -37,6 +39,7 @@ final readonly class InlineStatus
         array $attributes = [],
         string $extra = '',
         string $tag = 'div',
+        bool $twoLines = false,
     ): string {
         $modifier = $message === '' ? '' : $tone->modifier();
         $fade = $fade && $message !== '';
@@ -44,6 +47,7 @@ final readonly class InlineStatus
             . ($small ? ' inline-status--sm' : '')
             . ($modifier === '' ? '' : ' ' . $modifier)
             . ($fade ? ' inline-status--fade' : '')
+            . ($twoLines ? ' inline-status--two-lines' : '')
             . ($extra === '' ? '' : ' ' . $extra);
         $icon ??= $tone->icon();
 

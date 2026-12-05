@@ -81,8 +81,6 @@ Changing the password or the username signs out every other browser at once. Eac
 
 The page refuses *Any Device on the Network* while a visitor from the network could skip the sign-in, and refuses turning the sign-in off while other devices can connect. Set {setting:server.listen} back to *This Computer Only* first.
 
-An install from before this change keeps answering your network when every visitor from it already signs in. Otherwise it moves to this computer alone, and says so once in the window, on {page:Settings.Status} and in *Events*. The other ways to install, a Windows Service, Linux, Docker, and Homebrew, answer your network as before.
-
 ## Who Can Connect in Setup
 
 The *Security* step of {page:Setup} asks the same questions as {page:Settings.Security}: a username and password, and *Who Can Connect*. Each choice there sets the settings in this table, so the step and the page always show the same answer.
@@ -95,7 +93,7 @@ The *Security* step of {page:Setup} asks the same questions as {page:Settings.Se
 
 *This Computer Only* is a choice only in My Windows Account on Windows and in the Mac app. A Windows Service, Linux, Docker, and Homebrew answer on every network address, so there the step shows the other two choices and one line that says why.
 
-The step saves through the *Security* page, so it refuses what that page refuses. *Anywhere* needs a password. *In My Windows Account* and the Mac app, *Local Network Only* needs one too. Saving *Anywhere* from a page served over plain HTTP asks you to confirm first, as [Reach it from outside your network](#reach-it-from-outside-your-network) explains. A move to or from *This Computer Only* takes effect when Tabularr restarts.
+The step saves through the *Security* page, so it refuses what that page refuses. *Anywhere* needs a password. On *In My Windows Account* and in the Mac app, *Local Network Only* needs one too. Saving *Anywhere* from a page served over plain HTTP asks you to confirm first, as [Reach it from outside your network](#reach-it-from-outside-your-network) explains. A move to or from *This Computer Only* takes effect when Tabularr restarts.
 
 Typing a password while sign-in is off turns sign-in on, and from then on every visitor signs in on the sign-in page. Once sign-in is on, the step keeps it on. The password field then says a password is saved, without showing it. Leave the password fields blank to keep the current password, and type the current one to set a new password or username.
 
@@ -103,7 +101,7 @@ Typing a password while sign-in is off turns sign-in on, and from then on every 
 
 Set {setting:security_authentication_required} to *Disabled for Local Addresses*, and type your password under *Current Password* to save it. Devices on your local network then reach Tabularr without signing in, and a device anywhere else still signs in. It works only while {setting:security_network_access} is *Local Network Only*: under *Anywhere* every visitor signs in, the local network too. *In My Windows Account* and the Mac app then answer this computer alone.
 
-Docker Desktop and Podman's slirp4netns network are the exceptions. Tabularr cannot tell its visitors apart there, so every visitor still signs in.
+Docker Desktop is an exception, and so is Podman when its container runs on the slirp4netns network rather than the pasta network that [Install with rootless Podman](install-with-rootless-podman.md) sets. Tabularr cannot tell their visitors apart, so every visitor still signs in.
 
 > [!CAUTION]
 > **A reverse proxy makes every visitor look like the proxy.** If one sits in front of Tabularr, list its address in {setting:security_trusted_proxies}, or keep {setting:security_authentication_required} at *Enabled*.
@@ -233,11 +231,11 @@ A forgotten password takes one edit. Open Tabularr's `config.json`, set `securit
 <!-- tab Linux -->
 
 ```console title="Linux"
-$ sudoedit /var/lib/tabularr/config.json
+$ EDITOR=nano sudoedit /var/lib/tabularr/config.json
 $ sudo systemctl restart tabularr
 ```
 
-Save with Ctrl+O and Enter, and leave with Ctrl+X. On Rocky 9, `sudoedit` opens `vi`, and on Arch Linux it looks for `vi`, which a new install lacks. There, install an editor with `sudo dnf install nano` or `sudo pacman -S nano`, and write `EDITOR=nano sudoedit` in place of `sudoedit`.
+Save with Ctrl+O and Enter, and leave with Ctrl+X. Debian, Ubuntu, and Fedora have `nano` already. Rocky Linux, AlmaLinux, RHEL, openSUSE, and Arch Linux may not, so install it first with `sudo dnf install nano`, `sudo zypper install nano`, or `sudo pacman -S nano`.
 
 <!-- tab Windows -->
 
@@ -249,11 +247,14 @@ Restart-Service tabularr
 
 <!-- tab Docker -->
 
-The file is in the folder you mount at `/data`, which is `data` beside your compose file in [Install with Docker](../getting-started/install-with-docker.md). Run this from the folder that holds the compose file. Use `sudo nano` when `PUID` names another account than yours.
+The file is inside the `tabularr-data` volume that [Install with Docker](install-with-docker.md) makes, so copy it out, edit it, and copy it back. Run this from the folder that holds the compose file, with `sudo` in front of each command if Docker answers permission denied. The restart gives the file back to Tabularr's account and makes it private again. The copy holds Tabularr's keys, so the last line deletes it. A folder you mounted at `/data` in place of the volume holds `config.json` itself, so edit it there with `sudo nano` and restart.
 
 ```console title="Docker"
-$ nano data/config.json
+$ docker cp tabularr:/data/config.json config.json
+$ nano config.json
+$ docker cp config.json tabularr:/data/config.json
 $ docker restart tabularr
+$ rm config.json
 ```
 
 <!-- tab Docker Desktop -->

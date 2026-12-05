@@ -42,19 +42,13 @@ A signed program carries a certificate that says who published it, which Windows
 
 <!-- fold What if I use another browser? -->
 
-Another browser asks in its own words when you save the file. Steps 3 and 4 are Windows' own, and come whichever browser saved it.
+Another browser asks in its own words when you save the file. Steps 2 and 3 are Windows' own, and come whichever browser saved it.
 
 <!-- /fold -->
 
 ## Choose the folder
 
 Setup then asks which folder to install Tabularr in, and offers `C:\Program Files\Tabularr`, which suits most computers. A folder you choose instead may have any letters in its name, accented, Cyrillic, or Japanese letters and emoji included. Setup refuses a name with two or more percent signs, such as `Tabularr %TEMP%`, because Windows reads the text between two percent signs as the name of one of its settings and puts that setting's value in its place when it starts Tabularr, so Tabularr could not start from that folder.
-
-An older version of *Setup* did not refuse such a name, so Tabularr may already be installed in a folder like that, where it cannot start. When you run *Setup* over it, *Setup* skips this page, because an upgrade keeps the folder Tabularr is in, and stops on the "Preparing to Install" page with a message that says so. To move Tabularr to another folder:
-
-1. Run *Setup* again and choose "Remove Tabularr from this computer" on its first page.
-2. Leave "Also delete my library database, settings, and logs" unchecked, so your library and settings are kept.
-3. Run *Setup* once more, and choose a folder whose name has no more than one percent sign.
 
 ## Choose how it runs
 
@@ -63,17 +57,17 @@ Setup asks how Tabularr should run. The choice decides which drives Tabularr can
 | Choice | Runs | Sees |
 |---|---|---|
 | In My Windows Account | While you are signed in, from when you sign in | Every drive you see, mapped drives included |
-| As a Windows Service | From about two minutes after the computer starts, signed in or not | Local disks, and shares by their `\` path |
+| As a Windows Service | From about two minutes after the computer starts, signed in or not | Local disks, and shares by their `\\` path |
 
 *In My Windows Account* is selected for you, and it suits most computers. Nothing needs setting up, and it is how Plex Media Server runs on Windows too. Its one limit is that Tabularr is not running before you sign in or after you sign out.
 
-As a Windows Service suits a computer that stays on with nobody signed in. It cannot see a mapped drive such as `Z:`, or a drive from RaiDrive, rclone, or Google Drive for desktop. Each library has to be on a local disk or on a share given by its `\` path, and most network storage needs an account set up for the service before it lets the service in.
+As a Windows Service suits a computer that stays on with nobody signed in. It cannot see a mapped drive such as `Z:`, or a drive from RaiDrive, rclone, or Google Drive for desktop. Each library has to be on a local disk or on a share given by its `\\` path, and most network storage needs an account set up for the service before it lets the service in.
 
-When you choose As a Windows Service and Tabularr already has libraries, *Setup* lists each library the service cannot see, by its name and path, and asks whether to go on. Choose *No* to stay on the page and pick *In My Windows Account*. Choose *Yes* to keep the service, then change each of those paths to the share's `\` path, as [Libraries on network storage](../your-library/libraries-on-network-storage.md#use-the-shares-own-path) shows.
+When you choose As a Windows Service and Tabularr already has libraries, *Setup* lists each library the service cannot see, by its name and path, and asks whether to go on. Choose *No* to stay on the page and pick *In My Windows Account*. Choose *Yes* to keep the service, then change each of those paths to the share's `\\` path, as [Libraries on network storage](../your-library/libraries-on-network-storage.md#use-the-shares-own-path) shows.
 
 <!-- fold Why can a service not see my Z: drive? -->
 
-Windows keeps the drives you map, and the drives RaiDrive, rclone, or Google Drive add, inside your own sign-in. A service starts before anyone signs in and runs on its own, so those drives do not exist for it. Typing the same `Z:` into Tabularr then finds nothing. A share's `\server\share` path works from a service, because it names the computer and the share directly.
+Windows keeps the drives you map, and the drives RaiDrive, rclone, or Google Drive add, inside your own sign-in. A service starts before anyone signs in and runs on its own, so those drives do not exist for it. Typing the same `Z:` into Tabularr then finds nothing. A share's `\\server\share` path works from a service, because it names the computer and the share directly.
 
 <!-- /fold -->
 
@@ -83,10 +77,10 @@ The desktop app is installed either way. Run *Setup* again to switch from one to
 
 | Option | Default | What it does |
 |---|---|---|
-| A Tabularr icon in the notification area | On | Shows whether Tabularr is running, and starts, stops, and opens it |
-| A desktop shortcut | On | Opens the desktop app |
-| File paths longer than 260 characters | On | Turns on the Windows setting, offered only while it is off |
-| The media tools | On | Downloads the three tools listed below the table |
+| Show a Tabularr icon in the notification area | On | Shows whether Tabularr is running, and starts, stops, and opens it |
+| Create a desktop shortcut | On | Opens the desktop app |
+| Allow file paths longer than 260 characters (Windows system setting) | On | Turns on the Windows setting, offered only while it is off |
+| Download and install the media tools | On | Downloads the three tools listed below the table |
 
 The media tools are these three:
 
@@ -105,11 +99,17 @@ When *Setup* finds a tool already there, the tool's row says so on the right:
 
 Setup's last page offers to open Tabularr, checked for you, and opening it starts the server. As a Windows Service, the server is already running by then. After that, open Tabularr from the Start menu, or go to `http://localhost:7676` in any browser. Like a web browser, Tabularr opens a new window each time you open it from the Start menu or the desktop icon, or when you hold Shift and click its button on the taskbar. A right-click on that button opens a menu with *New Window* as well, and a plain click on the button brings back the window you already have.
 
-As a Windows Service, another computer on your network reaches it at this computer's address on port 7676, because *Setup* adds a Windows Firewall rule for that port. *In My Windows Account* answers this computer alone until you set a password and choose *Any Device on the Network*, as [Use it from another device](sign-in-and-secure-it.md#use-it-from-another-device) shows. *Setup* also adds a Windows Firewall rule named Tabularr Server for the program that serves Tabularr, so Windows does not ask whether to allow it when Tabularr first listens for other devices, and does not block it on a network that Windows calls Public. A third rule, named Tabularr PHP, blocks connections from other devices to the program that runs Tabularr's scans and tasks, which never takes any, so Windows does not ask about that program during the first scan either. If Windows asked about either program on an earlier install, it added rules of its own for that program, and *Setup* now removes every such rule for the copies of the two programs in the folder it installs to, so you do not need to delete them yourself. Uninstalling Tabularr removes *Setup*'s rules and every rule for those two programs, and leaves the rules of every other program.
+As a Windows Service, another computer on your network reaches it at this computer's address on port 7676, because *Setup* adds a Windows Firewall rule for that port. *In My Windows Account* answers this computer alone until you set a password and choose *Any Device on the Network*, as [Use it from another device](sign-in-and-secure-it.md#use-it-from-another-device) shows.
+
+<!-- fold What else does Setup change in Windows Firewall? -->
+
+*Setup* also adds a rule named Tabularr Server for the program that serves Tabularr, so Windows does not ask whether to allow it when Tabularr first listens for other devices, and does not block it on a network that Windows calls Public. A third rule, named Tabularr PHP, blocks connections from other devices to the program that runs Tabularr's scans and tasks, which never takes any, so Windows does not ask about that program during the first scan either. *Setup* removes any rule Windows added on its own for those two programs, and uninstalling Tabularr removes *Setup*'s rules and every rule for those two programs, and leaves the rules of every other program.
+
+<!-- /fold -->
 
 A new install opens {page:Setup}, which connects your apps and adds your libraries. [Your first hour](your-first-hour.md#connect-your-apps) walks through it.
 
-Another program in a container reaches Tabularr at a different address, which [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists.
+When Sonarr, Radarr, or Bazarr runs in a container, it reaches Tabularr at a different address, which [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists.
 
 > [!NOTE]
 > **A new install asks no one to sign in.** As a Windows Service it serves your local network, and *In My Windows Account* this computer alone. [Sign in and secure it](sign-in-and-secure-it.md) sets a password and opens it further.
@@ -179,8 +179,6 @@ For a folder inside your user folder, *Setup* also lets the service list each fo
 Nobody else. Setup gives each permission to the Tabularr service itself, which Windows calls `NT SERVICE\tabularr`, not to the Network Service account. Other Windows services also run as Network Service, and they get nothing. Setup notes each permission in `C:\ProgramData\Tabularr\logs\install.log`, and uninstalling Tabularr removes every one of them.
 
 <!-- /fold -->
-
-A service installed by an earlier version runs as Local System, which can change anything on the computer. When you run *Setup* over it, *Setup* asks once whether to move it to Network Service. Choose *Yes* unless something on this computer needs the service to have full control. If you choose *No*, you can move it later by running *Setup* with `/SERVICEACCOUNT=NetworkService`.
 
 When Tabularr runs as a Windows service, it uses the computer's own account on the network, which most network storage turns away. [Libraries on network storage](../your-library/libraries-on-network-storage.md) covers how to give the service an account that can reach the share.
 

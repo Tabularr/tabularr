@@ -12,7 +12,7 @@ help:
 
 ## When to use it
 
-Use it when a column from Sonarr, Radarr, or Plex looks out of date. It takes longer the larger the library is, so it runs on a schedule of its own. [How the scan tasks work](/manual/system-tasks/scan-tasks) covers what it shares with the other scans.
+Use it when a column from Sonarr, Radarr, or Plex looks out of date. It takes longer the larger the library is, so it runs on a schedule of its own. [How the scan tasks work](scan-tasks.md) covers what it shares with the other scans.
 
 ## What it does
 
@@ -28,7 +28,7 @@ A plain scan fills in new titles by itself. This task picks up what changed in t
 2. It fills in any missing absolute episode numbers from the file names.
 3. It compares every title it covers with each media manager and updates what changed.
 4. It reads each media server it covers. Jellyfin and Emby are asked what changed since the last read, and Plex is read in full. Before that, it reads what each server says it changed since {task:8f33f57a} or the last scan read it, as {task:bb3ab062} does, and reads those titles too. On Jellyfin it also asks again about the intro and credits markers of each episode that had neither, because Jellyfin makes them when its Media Segment Scan reaches the episode, which can be after Tabularr first asked.
-5. It fetches from TMDB and TVDB each title it covers that has no data from them, whose last fetch failed, or that got a new ID. [Get Recent Changes from Metadata Providers](/manual/system-tasks/get-recent-changes-from-metadata-providers) keeps the rest up to date.
+5. It fetches from TMDB and TVDB each title it covers that has no data from them, whose last fetch failed, or that got a new ID. {task:dd26fdf5} keeps the rest up to date.
 6. It applies the metadata priority order again, and queues {task:15411cb5} for each connection whose tag sync runs along with it.
 
 ### Undo
@@ -45,13 +45,9 @@ The same as {task:bb3ab062}. A connection that is turned off is passed over, and
 
 <!-- task:options df67aee3 -->
 
-### Include All Libraries and Libraries to Cover
+*Include All Libraries*, *Libraries to Cover*, and *Worker Memory Limit* work as they do in every scan, which [Options every scan shares](scan-tasks.md#options-every-scan-shares) describes.
 
-A run that names folders scans those folders, and asks every media server, media manager, and metadata provider only about the titles in them, as [Library Scan](library-scan.md#a-scan-of-some-folders-reads-only-those-folders) describes. When the folders hold every folder of a library, it reads that library from the media servers and the media managers as a scan of every library does, as [Library Scan](library-scan.md#a-scan-of-a-whole-library-reads-it-as-a-scan-of-every-library-does) describes. With none named, *Include All Libraries* covers every library, and *Libraries to Cover* covers the libraries it lists by ID. *Run Task* asks for folders, so these two matter only to a schedule, a script, and the scan buttons, which set them for you. A run with no folders and neither option set does not start.
-
-### Worker Memory Limit
-
-The scan's process stops when it reaches this much memory, and it can never use more than the machine has free. Raise it only when a scan of a large library ends with a memory error.
+A run that names folders scans those folders, and asks every media server, media manager, and metadata provider only about the titles in them, as [Library Scan](library-scan.md#a-scan-of-some-folders-reads-only-those-folders) describes. When the folders hold every folder of a library, it reads that library from the media servers and the media managers as a scan of every library does, as [Library Scan](library-scan.md#a-scan-of-a-whole-library-reads-it-as-a-scan-of-every-library-does) describes.
 
 ## What it skips
 
@@ -77,7 +73,7 @@ It reads what the media manager already knows. A file the media manager has not 
 
 ## Examples
 
-On a small test library of four files with no connection, so the run only walks the folders.
+On a library of four files with no connection, so the run only walks the folders.
 
 ```text title="Closing line"
 Completed: 4 checked of 4.

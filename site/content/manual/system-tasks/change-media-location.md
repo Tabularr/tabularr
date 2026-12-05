@@ -1,7 +1,7 @@
 ---
 title: Change Media Location
 description: Change Media Location moves every stored path under one folder to another, for files reached by a new path, so nothing is rescanned and no history is lost.
-order: 21
+order: 50
 covers:
   - task:f728f9a2
   - src/Tasks/System/ChangeMediaLocationSystemTask.php
@@ -67,7 +67,7 @@ The library whose paths change, or 0 for every library. The dialog fills it in f
 
 <!-- task:skips f728f9a2 -->
 
-Records of what already happened stay as they are: finished jobs, their logs, and a file's history keep the path it had at the time. A move is refused, and changes nothing, in these cases:
+Records of what already happened stay as they are: finished runs, their logs, and a file's history keep the path it had at the time. A move is refused, and changes nothing, in these cases:
 
 | Refused when | Why |
 |---|---|
@@ -95,7 +95,7 @@ Between moving the files and running the task, each start of Tabularr warns "Lib
 
 ### The .plexmatch files of a whole library moved by hand
 
-Run it right after you move a library's folder by hand, and before a scan or a .plexmatch task. Tabularr knows its [.plexmatch files](/manual/metadata-tasks/write-plexmatch-files) by their folders. Where the old folder is gone, a file in the new one looks the same as a copy made while the old disk was away, so Tabularr takes it for someone else's. Until this runs, *Write .plexmatch Files* leaves those series, *Remove .plexmatch Files* leaves their files, and Plex keeps showing the numbers the files give. This task moves Tabularr's record of each file with the paths, and the files are Tabularr's again.
+Run it right after you move a library's folder by hand, and before a scan or a .plexmatch task. Tabularr knows its [.plexmatch files](../metadata-tasks/write-plexmatch-files.md) by their folders. Where the old folder is gone, a file in the new one looks the same as a copy made while the old disk was away, so Tabularr takes it for someone else's. Until this runs, *Write .plexmatch Files* leaves those series, *Remove .plexmatch Files* leaves their files, and Plex keeps showing the numbers the files give. This task moves Tabularr's record of each file with the paths, and the files are Tabularr's again.
 
 ### A new path can change the rules for names
 

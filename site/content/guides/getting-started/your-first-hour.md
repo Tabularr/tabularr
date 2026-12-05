@@ -1,6 +1,6 @@
 ---
 title: Your first hour
-description: Eight steps from the download to a library Tabularr knows, with nothing changed on disk until you say so.
+description: Nine steps from the download to a library Tabularr knows, with nothing changed on disk until you say so.
 order: 1
 start: 1
 steps: true
@@ -48,11 +48,12 @@ You need Chrome or Edge 123, Firefox 128, or Safari 17, or a later version. On a
 <!-- tabs -->
 <!-- tab Linux -->
 
-Install the package for your system: [Debian and Ubuntu](debian-and-ubuntu.md), [Fedora, Rocky, and RHEL](fedora-rocky-and-rhel.md), [openSUSE](opensuse.md), or [Arch Linux](arch-linux.md). [Install on Linux](install-on-linux.md) shows how to tell which one you have. The package starts a service, and `systemctl status tabularr` shows it running.
+Install the package for your system: [Debian and Ubuntu](debian-and-ubuntu.md), [Fedora, Rocky, and RHEL](fedora-rocky-and-rhel.md), [openSUSE](opensuse.md), or [Arch Linux](arch-linux.md). [Install on Linux](install-on-linux.md) shows how to tell which one you have. The package starts a service, and `systemctl status tabularr` shows it running, in these two of its lines.
 
 ```console title="Terminal"
 $ systemctl status tabularr
-  active (running)   http://localhost:7676
+     Active: active (running) since Sat 2026-12-05 20:43:35 UTC; 20s ago
+     Status: "Running on port 7676"
 ```
 
 A long answer stops and waits, so press `q` to get back to the prompt.
@@ -73,6 +74,10 @@ A service is a program that runs in the background with no window, as on Windows
 
 Run the [Windows installer](windows-installer.md) and keep *In My Windows Account*, the choice it recommends. Its last page opens Tabularr, and Tabularr in the Start menu opens it after that. A computer that already runs Docker Desktop can use [Docker Desktop on Windows](docker-desktop-on-windows.md) instead.
 
+<!-- tab Mac -->
+
+On a Mac with Apple silicon, drag [The Mac app](mac-app.md) to Applications and open it. [Homebrew on a Mac](homebrew-on-a-mac.md) installs the same server without its window, and [Docker Desktop on a Mac](docker-desktop-on-a-mac.md) runs the image on a Mac with either kind of processor.
+
 <!-- tab Docker -->
 
 Start the image with Compose, as [Install with Docker](install-with-docker.md) describes for a Linux host or a NAS. [Install with rootless Podman](install-with-rootless-podman.md) runs the same image under your own account.
@@ -91,9 +96,13 @@ An image is a sealed copy of a program with everything it needs, which is downlo
 
 ## Connect your apps
 
-A new install opens {page:Setup}. Pick a theme on the first page and choose *Start Setup*. Seven steps follow, listed down the left side. Each one saves when you press *Save and Continue*, and the *Skip* button moves on without saving. Opening another step from the list on the left, pressing *Back*, or using the browser's Back button keeps only what you changed on the step, so a value Tabularr suggests, such as a library it found or an app it checked under *Triggers*, waits until you press *Save and Continue*. Tabularr asks before it leaves only when what you changed cannot be saved, and the question names the step and what went wrong. A step gets its check mark once nothing on it is missing and you have either saved it in *Setup* or made all of it yourself on a settings page, such as a library you added on {page:Settings.Libraries}. A value that Tabularr starts with, such as the daily *Library Scan*, never checks off a step by itself, so a skipped step stays open for later. A step that has no check mark but holds something you made says that it was not saved in *Setup*, and names what its settings page holds, such as two connections listed on *Settings → Connections*. The list on the left and the last page show the first scan's progress, and they change by themselves when a scan starts or ends.
+A new install opens {page:Setup}. Pick a theme on the first page and choose *Start Setup*. Seven steps follow, listed down the left side. Each one saves when you press *Save and Continue*, and the *Skip* button moves on without saving.
 
-When you open {page:Setup} again from the settings, each step has *Next* and *Save* in place of *Skip* and *Save and Continue*. *Save* is on while the step has a change to save, and also while the step has no box checked, so you can save a step whose settings you made elsewhere. After it saves, it opens the next step that has no box checked. *Exit Setup* takes you back to the settings page you opened *Setup* from.
+<!-- fold What if I leave a step or come back later? -->
+
+Opening another step from the list on the left, pressing *Back*, or using the browser's Back button keeps only what you changed on the step, so a value Tabularr suggests, such as a library it found, waits until you press *Save and Continue*. Tabularr asks before it leaves only when what you changed cannot be saved. A step gets its check mark once nothing on it is missing and you have saved it in *Setup* or made all of it on a settings page, and a value Tabularr starts with, such as the daily *Library Scan*, never checks off a step by itself, so a skipped step stays open for later. When you open *Setup* again from the settings, each step has *Next* and *Save* in place of *Skip* and *Save and Continue*, and *Exit Setup* takes you back to the settings page you opened it from.
+
+<!-- /fold -->
 
 The *Connections* step looks for Plex, Sonarr, Radarr, Lidarr, Bazarr, Jellyfin, and Emby on this computer, at the ports they use out of the box. Each one that answers gets a row with its address already filled in.
 
@@ -151,7 +160,7 @@ A path mapping is two names for one folder: the name an app uses and the name th
 
 <!-- /fold -->
 
-For a folder no app knows, choose the *Add Library* button under the list. Its dialog asks for the library's name, the kind of media in it, such as *Series*, *Movies*, *Music*, or *Other*, and its folder. It then says how many files the folder holds, and lists the library, checked, under *Added by You*. *Default View*, under the kind of media, is the view the Media page shows the library in, and choosing the kind chooses its view: *Flat* for movies, which keep one file in each folder, *Folder* for TV shows, whose episodes stand under their seasons, and *Last Used*, your own view, for any other kind. You can choose another view before you add the library. Each library in the list has its *Default View* too, chosen the same way from what it holds, which you can change before you save the step. *Default View* in the library's *Edit* dialog on {page:Settings.Libraries} changes it later. Until you save the step, you can uncheck it or remove it with its *Remove* button, and saving the step creates each library that is still checked. A library added this way is linked to no app, so link it to Sonarr, Radarr, Lidarr, or a media server later with its path's *Edit* button on {page:Settings.Libraries}, where *Add Path* also gives a library more folders. [Add a library](../your-library/add-a-library.md) walks through that page.
+For a folder no app knows, choose the *Add Library* button under the list. Its dialog asks for the library's name, the kind of media in it, such as *Series*, *Movies*, *Music*, or *Other*, and its folder, and then lists the library, checked, under *Added by You* with the number of files the folder holds. *Default View* is the view the Media page opens the library in, and choosing the kind of media chooses it for you. Saving the step creates each library that is still checked. A library added this way is linked to no app, so link it to Sonarr, Radarr, Lidarr, or a media server later with its path's *Edit* button on {page:Settings.Libraries}, where *Add Path* also gives a library more folders. [Add a library](../your-library/add-a-library.md) walks through that page.
 
 ![The Add Library Path dialog](shot:add-path "Add Library Path. Click any screenshot to enlarge it."){.narrow}
 
@@ -179,8 +188,10 @@ The same step decides whether a task may run on a folder outside your libraries,
 The Automation step sets the schedules:
 
 - *Library Scan* looks for new and changed files every day at 2:00.
-- *Watch Library Folders* scans a folder as soon as something in it changes.
+- *Watch Library Folders* scans a folder as soon as something in it changes. A network share does not report a change that another computer makes, so keep *Library Scan* and the next schedule on for a library there.
 - *Get Recent Changes from Managers and Servers* asks your apps what is new between scans.
+- *Back Up Database* copies the database to the backups folder and keeps the newest four copies.
+- *Check for Updates* asks the release feed once a day whether a new release is out.
 
 Under *Triggers*, check the apps that should tell Tabularr the moment something arrives:
 
@@ -193,7 +204,7 @@ Saving the step adds a webhook in that app, so there is nothing to set up on its
 
 The Features step lists the parts of Tabularr that some people want and others do not, each with a switch, so that a feature you do not want does no work and shows no page in the top bar. A feature you turn off can be turned on later, here or on its settings page, and the step and the settings page always show the same value.
 
-- *New Subtitles* lists each subtitle that arrives, so that you can play it with its video and check that it is in sync before you watch. Its other settings choose which subtitles are listed: the languages, the subtitles that name no language, and the subtitle tracks inside a video. They are the settings of the *New Subtitles* section of {page:Settings.Scanning}.
+- *List New Subtitles* lists each subtitle that arrives, so that you can play it with its video and check that it is in sync before you watch. Its other settings choose which subtitles are listed: the languages, the subtitles that name no language, and the subtitle tracks inside a video. They are the settings of the *New Subtitles* section of {page:Settings.Scanning}.
 - *Title Matching* searches TVDB and TMDB by the folder name and year of each movie and series that no app names an ID for, and asks you on {page:ReviewMatches} about each one it is not sure of. Turn *Match Titles by Name* off when you do not want to answer those questions. A title still gets its details from TVDB and TMDB whenever something names its ID, such as Sonarr, Radarr, a media server, its folder name, or its NFO file, and only a title that nothing names goes without them. The switch is also in the *Title Matching* section of {page:Settings.Metadata}.
 - *Media Server Episodes* has two switches, *Shows Another Episode* and *Not Matched*. They list each file that a media server shows as the wrong episode, or matched to no episode, on {page:ReviewMatches} and on the series' *Order* tab, and notifications name such a file too. Turn one off when you do not want to hear about that kind of file. Both switches are also in the *Title Matching* section of {page:Settings.Metadata}.
 - *Online Presets* lets the *Templates…* button of the preset builders offer the presets that people share on presets.tabularr.com. It is on until you turn it off, and it is the one setting that lets Tabularr ask that website for anything by itself. Its description says exactly what Tabularr asks the site, and the switch is also on {page:Settings.MediaTable}.
@@ -220,7 +231,7 @@ Counting the files on disk means opening every folder, and over a network share 
 
 The first scan reads every file. Later scans read only the files that are new or changed.
 
-Under the count, *Detailed MediaInfo* chooses how much of each file the scan reads. *Automatic* is recommended and already chosen. A first scan usually finds more than 100 new files, so it reads only the start of each file and your files show several times sooner, and Tabularr reads each file in detail afterwards, in the background, several files at once, newest files first. A later scan that finds up to 100 new files reads each one in detail right away. For some video files the fast read leaves a few audio and video details empty or wrong until then, and *What a Fast Read Can Get Wrong* lists them. *During the Scan* reads every file in detail at once, which can make the scan five to fifteen times slower on a single spinning drive. You can change the choice later with {setting:scan.detailed_mediainfo} on {page:Settings.Scanning}.
+Under the count, *Detailed MediaInfo* chooses how much of each file the scan reads. *Automatic* is recommended and already chosen. A first scan usually finds more than 100 new files, so it reads only the start of each file and your files show several times sooner, and Tabularr reads each file in detail afterwards, in the background, several files at once, newest files first. A later scan that finds up to 100 new files reads each one in detail right away. For some video files the fast read leaves a few audio and video details empty or wrong until then, and *What a Fast Read Can Get Wrong* lists them. *During the Scan* reads every file in detail at once, which can make the scan five to fifteen times slower on a single spinning drive. *Fast Scan Only* reads every file fast and never reads it again, so a few details can stay empty or wrong, and a task that needs one of them leaves that file out. You can change the choice later with {setting:scan.detailed_mediainfo} on {page:Settings.Scanning}.
 
 ## Start using Tabularr
 

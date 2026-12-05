@@ -1,7 +1,7 @@
 ---
 title: Rebuild Music Credits
 description: Rebuild Music Credits rebuilds album and track credits from the tags already stored, for albums whose artist IDs conflict.
-order: 13
+order: 22
 covers:
   - task:e6bac94b
   - src/Tasks/System/RebuildMusicCreditsSystemTask.php

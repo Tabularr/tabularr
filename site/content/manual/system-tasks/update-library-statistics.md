@@ -1,7 +1,7 @@
 ---
 title: Update Library Statistics
 description: Update Library Statistics computes the counts shown in a library header in the background, so a page never waits for them.
-order: 33
+order: 49
 covers:
   - task:02abd637
   - src/Tasks/System/UpdateLibraryStatisticsSystemTask.php
@@ -33,7 +33,7 @@ It changes no file, so there is nothing to undo.
 
 <!-- task:needs 02abd637 -->
 
-*Run Task* does not offer it. Add it as a schedule on {page:Settings.Schedules} and use *Run Now*, or run `bin/run.php --run update-library-statistics` on the command line.
+*Run Task* does not offer it. Add it as a schedule on {page:Settings.Schedules} and use *Run Now* on its row there.
 
 ## Options
 
@@ -41,13 +41,13 @@ It changes no file, so there is nothing to undo.
 
 ### Library to Measure
 
-The library to count, chosen by name. Empty counts every library. On the command line, give a library's ID, or 0 for every library.
+The library to count, chosen by name. Empty counts every library.
 
 ## What it skips
 
 <!-- task:skips 02abd637 -->
 
-A start from a page is held back while one is running or one has just finished.
+A start from a page is held back while a run is going, and for 30 seconds after one finishes.
 
 ## What overrides it
 
@@ -57,7 +57,7 @@ It has no schedule.
 
 ## Pitfalls and quirks
 
-None.
+This task has no pitfalls of its own.
 
 ## Examples
 

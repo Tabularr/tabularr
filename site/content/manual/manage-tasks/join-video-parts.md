@@ -38,17 +38,17 @@ The task joins the parts end to end into one Matroska file, such as `Movie (1999
 5. From here until the join is done, no other task can change a part or a part's subtitle file. If another task is changing one, the join waits until it is done. It reads the titles, languages, and flags of part 1's tracks with mkvmerge, FFprobe, and, for an MP4, M4V, or MOV file, MediaInfo, because mkvmerge reads few of them from containers other than Matroska. It joins the parts with mkvmerge into the `.tmp` folder beside part 1, sets what it read, and then reads the result back. If the joined file's tracks do not match part 1's, or its length is off from the parts' total by more than a second per part, it is deleted and the file fails. The same happens when the parts could not be read completely, such as from a failing disk.
 6. It writes the chapters. Each part's own chapters are kept and shifted to where that part starts in the joined file. A part with no chapter within a second of its start gets one named "Part 1", "Part 2", and so on.
 7. It writes the joined subtitles, with each later part's times shifted to where that part starts. They are saved as UTF-8, whatever encoding the parts used. When a part is saved in an older code page that neither its words nor a language tag in its name identify, the parts are left as they are.
-8. With *Auto-accept Output* off, this task's default, the joined file waits in [Staged Files](/manual/tasks/staged-files) until you press *Accept*. With *Auto-accept Output* on, it is installed straight away. When a run with *Auto-accept Output* on stops while it puts the joined file in place, the join waits in *Staged Files*, as [A join that stopped partway](#a-join-that-stopped-partway) describes.
+8. With *Auto-accept Output* off, this task's default, the joined file waits in [Staged Files](../tasks/staged-files.md) until you press *Accept*. With *Auto-accept Output* on, it is installed straight away. When a run with *Auto-accept Output* on stops while it puts the joined file in place, the join waits in *Staged Files*, as [A join that stopped partway](#a-join-that-stopped-partway) describes.
 
-The joined file becomes the next version of part 1, so it keeps part 1's place in the library, its tags, and its [File History](/manual/tasks/file-history). Part 1's other files with the same name, such as a poster or an `.nfo`, are renamed to match. Those files of a later part keep their old names, and you can delete them yourself.
+The joined file becomes the next version of part 1, so it keeps part 1's place in the library, its tags, and its [File History](../tasks/file-history.md). Part 1's other files with the same name, such as a poster or an `.nfo`, are renamed to match. Those files of a later part keep their old names, and you can delete them yourself.
 
-mkvmerge can join two parts and still warn that the result may not play well, which happens when they were encoded with different settings. A join it warned about waits in *Staged Files* even with *Auto-accept Output* on, and the row shows the warning. Play it across the point where the parts meet before you accept it.
+A join waits in *Staged Files* even with *Auto-accept Output* on, and its row says why, in three cases:
 
-mkvmerge joins the parts' tracks by position. When an audio or subtitle track has a different language in a later part, such as when the languages are in another order or one part has a language the other lacks, the joined track would switch language partway. Such a join always waits in *Staged Files*, and its row names each track, such as "Audio track 1 is English in part 1 and Japanese in part 2." Reject it, put the parts' tracks in the same order with {task:c89a360c}, and join again. A track whose language is tagged in only one part counts as a different language.
+- mkvmerge warned that the result may not play well, which happens when the parts were encoded with different settings. Play it across the point where the parts meet before you accept it.
+- An audio or subtitle track has a different language in a later part, such as when the languages are in another order or one part has a language the other lacks. mkvmerge joins the parts' tracks by position, so the joined track would switch language partway. The row names each track, such as "Audio track 1 is English in part 1 and Japanese in part 2." Reject it, put the parts' tracks in the same order with {task:c89a360c}, and join again. A track whose language is tagged in only one part counts as a different language.
+- mkvmerge could not read a track, such as the QuickTime text of a MOV file, so the joined file lacks it. The row says what is missing, such as "mkvmerge left out 1 subtitle track".
 
-A track mkvmerge cannot read, such as the QuickTime text of a MOV file, is missing from the joined file. Such a join waits in *Staged Files* too, and its row says what is missing, such as "mkvmerge left out 1 subtitle track".
-
-The joined file keeps the tracks' titles, languages, and flags, the file's title, the chapters, and the parts' cover and fonts, as far as their container holds them. [Convert to MKV](/manual/convert-tasks/convert-to-mkv) lists what each container holds. A cover that every part has appears in the joined file once.
+The joined file keeps the tracks' titles, languages, and flags, the file's title, the chapters, and the parts' cover and fonts, as far as their container holds them. {task:4c0462e8} lists what each container holds. A cover that every part has appears in the joined file once.
 
 Two parts can differ in a track's name or flags and still be joined. The joined file keeps part 1's, and the task monitor lists each difference under "Kept as in part 1".
 
@@ -76,9 +76,9 @@ Tabularr reads the same six part names that Plex reads, in any mix of capital an
 
 ### Undo
 
-Until you accept the join, nothing in the library has changed. The joined file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to [the trash](/manual/tasks/trash), or deletes it when the library has no trash, and leaves the parts where they are.
+Until you accept the join, nothing in the library has changed. The joined file waits in [Staged Files](../tasks/staged-files.md), and *Reject* moves it to [the trash](../tasks/trash.md), or deletes it when the library has no trash, and leaves the parts where they are.
 
-After the join, every part and every part's subtitles are in the trash. *Restore* on part 1 in [File History](/manual/tasks/file-history) puts part 1 back under its old name, with its poster and its `.nfo`, and moves the joined file to the trash. Restore each later part and each subtitle the same way, from its own *File History* or from {page:Settings.Trash}, in any order. Restoring part 1's subtitle moves the joined subtitle to the trash.
+After the join, every part and every part's subtitles are in the trash. *Restore* on part 1 in [File History](../tasks/file-history.md) puts part 1 back under its old name, with its poster and its `.nfo`, and moves the joined file to the trash. Restore each later part and each subtitle the same way, from its own *File History* or from {page:Settings.Trash}, in any order. Restoring part 1's subtitle moves the joined subtitle to the trash.
 
 ### A join that stopped partway
 

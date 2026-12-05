@@ -41,7 +41,7 @@ A system task, such as a scan, changes no file of yours, so it has no switch.
 
 ## Read what it would do
 
-The task monitor marks the run *Dry run* and says that files stay unchanged. When the run ends, the *Would Change* tab lists every file the task would change, and *Unchanged*, *Skipped*, and *Failed* list the rest. Each file's line says what the task would do to it, or why it leaves the file alone. A flask before a file marks one the task would change.
+The task monitor marks the run *Dry run* and says that files stay unchanged. When the run ends, the *Would Change* tab lists every file the task would change, and *Unchanged*, *Skipped*, and *Failed* list the rest. *Deferred* lists the files the run could not have yet, such as one still being copied or played, which a later run takes. *All* lists every file at once. Each file's line says what the task would do to it, or why it leaves the file alone. A flask before a file marks one the task would change.
 
 ![A dry run of Remove Subtitles in Other Languages in the task monitor](shot:monitor-dry "A dry run: 18 of 65 files would lose subtitle tracks, each named, and nothing has changed.")
 

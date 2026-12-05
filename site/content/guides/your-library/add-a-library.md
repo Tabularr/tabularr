@@ -31,9 +31,9 @@ help:
 
 On a new install, the *Libraries* step of {page:Setup} builds your libraries from the apps you connected, as [Your first hour](../getting-started/your-first-hour.md#choose-your-libraries) shows. This page adds one by hand, for a folder no app knows or a library you want laid out your own way.
 
-Open {page:Settings.Libraries} and choose *Add Library*. Give it a *Library Name*, such as Movies or Anime Shows, and *Save*. Tabularr makes the library's ID in config.json from its name, and adds a number when another library already has that ID.
+Open {page:Settings.Libraries} and choose *Add Library*. Give it a *Library Name*, such as Movies or Anime Shows, and *Save*. The *Description* is optional, and it shows under the library's name on {page:Settings.Libraries}.
 
-*Default View* in the same dialog is the view the Media page switches to when you pick the library. *Flat* suits movies, because a movie library keeps one file in each folder, and *Folder* suits TV shows, whose episodes stand under their season folders. A new library starts on *Last Used*, which leaves the Media page in your own view, because it has no folder yet to say what it holds. [A library's own view](/manual/media-table/views#a-librarys-own-view) says how the Media page uses it.
+*Default View* in the same dialog is the view the {page:MediaTable} switches to when you pick the library. *Flat* suits movies, because a movie library keeps one file in each folder, and *Folder* suits TV shows, whose episodes stand under their season folders. A new library starts on *Last Used*, which leaves the {page:MediaTable} in your own view, because it has no folder yet to say what it holds. [A library's own view](/manual/media-table/views#a-librarys-own-view) says how the {page:MediaTable} uses it.
 
 ![Settings → Libraries with three libraries](shot:libraries "Add Library at the end of the row of libraries, and Add Path beside the name of each library.")
 
@@ -63,6 +63,8 @@ Linux has no drive letters. A path starts at `/`, and a disk or a share appears 
 | *Monitor for Changes* | A change on disk starts a scan of the title folder that changed. It starts checked for a new path. A note under it opens when the path is on a network share, which reports fewer changes, or when this computer cannot watch folders. Editing a path shows how many folders it held at the last count. |
 
 The footer saves the path with *Save*, or saves it and scans it at once with *Save and Scan*. For a new path *Save and Scan* is the main button, because nothing has read the folder yet. If the scan is refused, the path is saved all the same, and the dialog opens on it and says why.
+
+A folder you put in the wrong library moves with *Move to Library…* in the menu at the end of its row on {page:Settings.Libraries}, which keeps its files where they are and keeps everything Tabularr knows about them. [Moving a path to another library](../../manual/settings/libraries.md#moving-a-path-to-another-library) has the details.
 
 The connections in the dialog come from {page:Settings.Connections}. Once the path names a folder, each media server's card says whether that server holds the folder, and the servers that hold it start checked.
 
@@ -117,7 +119,7 @@ The line under *Path* says what is wrong, which is one of these:
 
 - The folder does not exist.
 - The folder is on a share that is not mounted on this computer.
-- Tabularr is not allowed to read the folder. When Tabularr runs as a Windows service, a folder only you can open, such as one inside your user folder, is not allowed, and the line says to run *Setup* again and choose Reinstall (repair), which lets the service in.
+- Tabularr is not allowed to read the folder. When Tabularr runs as a Windows service, a folder only you can open, such as one inside your user folder, is not allowed, and the line says to run the Windows installer again and choose Reinstall (repair), which lets the service in. The line calls the installer *Setup*, the name Windows gives it.
 - On Windows, the path uses a mapped drive letter, which is the usual cause there. The line offers the share's own path when it can find one.
 - The folder gives no answer within 3 seconds, such as a share that is mounted but asleep. *Check Again* asks once more.
 
@@ -129,7 +131,7 @@ A path Tabularr cannot open right now is not always a wrong path. A NAS that is 
 
 ## Scan it
 
-Choose *Save and Scan* when you add the path, or press *Scan* on the library. The first scan of a folder indexes every file and reads its tracks, which takes a while on a large library. Each scan after it reads only the files that are new or changed. A path you saved with *Save* waits until you start that first scan: no scheduled scan reads it and no change in it starts a scan, and a notice on {page:Settings.Libraries} and on the Media page names the library and has a *Start First Scan* button.
+Choose *Save and Scan* when you add the path, or press *Scan* on the library. The first scan of a folder indexes every file and reads its tracks, which takes a while on a large library. Each scan after it reads only the files that are new or changed. A path you saved with *Save* waits until you start that first scan: no scheduled scan reads it and no change in it starts a scan, and a notice on {page:Settings.Libraries} and in the {page:MediaTable} names the library and has a *Start First Scan* button.
 
 The library's panel on {page:Settings.Libraries} fills in as the scan runs. It counts the library's titles, files, and folders, and its size, and it lists the library's paths with the media manager, the media servers, and the monitoring of each.
 

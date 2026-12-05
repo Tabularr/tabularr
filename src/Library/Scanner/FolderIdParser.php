@@ -36,20 +36,55 @@ final class FolderIdParser
                 continue;
             }
             $seen[$type] = true;
-            $value = strtolower($match[2]);
-            $digits = ltrim($type === 'imdb' ? substr($value, 2) : $value, '0');
-            if ($digits === '' || strlen($digits) > self::MAX_EXTERNAL_ID_DIGITS) {
-                continue;
-            }
+            $id = self::idOf($type, $match[2]);
             if ($type === 'imdb') {
-                $ids['imdb'] = $value;
+                $ids['imdb'] = is_string($id) ? $id : null;
             } elseif ($type === 'tvdb') {
-                $ids['tvdb'] = TvdbId::of($digits);
+                $ids['tvdb'] = is_int($id) ? $id : null;
             } else {
-                $ids['tmdb'] = (int) $digits;
+                $ids['tmdb'] = is_int($id) ? $id : null;
             }
         }
         return $ids;
+    }
+
+    /**
+     * The text before the number of each ID tag in the final path component, in lowercase, such
+     * as `{tmdb-` for `{tmdb-603}` and `[tmdbid=` for `[tmdbid=603]`, in the order the name holds
+     * them. A media server reads some spellings and not others, and its connection type lists
+     * the ones it reads the same way. A tag whose number is no ID, such as a TheTVDB number
+     * TheTVDB never issued, gives none, because no media server finds a work by it.
+     *
+     * @return list<string>
+     */
+    public static function tagPrefixes(string $titlePath): array
+    {
+        $folder = basename(PathNormalizer::normalize($titlePath));
+        preg_match_all(self::TOKEN_PATTERN, $folder, $matches, PREG_SET_ORDER);
+        $prefixes = [];
+        foreach ($matches as $match) {
+            if (isset($match[1], $match[2]) && self::idOf(strtolower($match[1]), $match[2]) !== null) {
+                $prefixes[] = strtolower(substr($match[0], 0, strlen($match[0]) - strlen($match[2]) - 1));
+            }
+        }
+
+        return $prefixes;
+    }
+
+    /** The ID a tag of `$type` holds as `$value`, or null when the number is none an ID can be. */
+    private static function idOf(string $type, string $value): int|string|null
+    {
+        $value = strtolower($value);
+        $digits = ltrim($type === 'imdb' ? substr($value, 2) : $value, '0');
+        if ($digits === '' || strlen($digits) > self::MAX_EXTERNAL_ID_DIGITS) {
+            return null;
+        }
+
+        return match ($type) {
+            'imdb'  => $value,
+            'tvdb'  => TvdbId::of($digits),
+            default => (int) $digits,
+        };
     }
 
     /** Whether the final path component carries a TVDB, TMDB or IMDb id that {@see parse()} reads. */

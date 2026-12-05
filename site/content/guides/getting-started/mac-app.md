@@ -60,7 +60,7 @@ Tabularr copies its server out of itself into a folder of its own, sets it up as
 
 ![Tabularr's window on the first page of Setup, Let's set up Tabularr](shot:mac-first-page "A new install opens on the first page of Setup.")
 
-macOS says in a notification that Tabularr can run in the background. System Settings then lists the service under General, Login Items, as Tabularr.
+macOS says in a notification that Tabularr can run in the background. System Settings → General → Login Items & Extensions then lists the service as Tabularr.
 
 ![App Background Activity: "Tabularr" can run in the background](shot:mac-background-notice "The notification macOS shows when Tabularr sets up its background service."){.narrow}
 
@@ -79,7 +79,7 @@ A service is a program that runs with no window. macOS starts a per-user service
 
 <!-- /fold -->
 
-A Mac that sits in a cupboard with no one signed in runs nothing. Turn on automatic sign-in in System Settings, under Users & Groups, and Tabularr starts again after the Mac restarts.
+A Mac that sits in a cupboard with no one signed in runs nothing. Turn on automatic sign-in in System Settings → Users & Groups, and Tabularr starts again after the Mac restarts.
 
 The server keeps working while no one looks, with the window closed or hidden, the display asleep, and the screen locked:
 
@@ -109,7 +109,7 @@ Terminal is the Mac's window for typing commands, like PowerShell on Windows. Pa
 
 ## Let it read your library folders
 
-The server runs as you, so it reads every folder you can read. The first time it opens your Desktop, Documents, or Downloads folder, an external disk, or a network share, macOS asks whether to allow it, and the request names Tabularr, with its icon. Choose Allow, or a library there reads as empty. System Settings lists each answer under Privacy & Security, Files & Folders, as Tabularr.
+The server runs as you, so it reads every folder you can read. The first time it opens your Desktop, Documents, or Downloads folder, an external disk, or a network share, macOS asks whether to allow it, and the request names Tabularr, with its icon. Choose Allow, or a library there reads as empty. System Settings → Privacy & Security → Files & Folders lists each answer as Tabularr.
 
 !["Tabularr" would like to access files in your Documents folder, with Don't Allow and Allow](shot:mac-folder-prompt "The request for the Documents folder. Choose Allow."){.narrow}
 
@@ -123,7 +123,7 @@ The menu bar icon, at the top right of the screen, opens a window, shows whether
 
 ![Stop Server: Stop Tabularr Server? with Keep Running and Stop Server](shot:mac-stop-server "The question Stop Server asks. Only the Stop Server button stops it."){.narrow}
 
-On {page:Settings.Desktop}, Open in the Menu Bar When I Sign In puts the icon back in the menu bar each time you sign in, with no window. The menu bar icon's menu has the same switch as a checkmark, and checking either one checks the other.
+On {page:Settings.Desktop}, *Open in the Menu Bar When I Sign In* puts the icon back in the menu bar each time you sign in, with no window. The menu bar icon's menu has the same switch as a checkmark, and checking either one checks the other.
 
 ![The Tabularr window on Settings → Desktop](shot:mac-window "Tabularr's window, open on Settings → Desktop.")
 
@@ -158,7 +158,7 @@ Tabularr copies the new server, and the background service restarts on it. Your 
 
 ## Remove it
 
-Choose *Shut Down* in Tabularr, or *Stop Server* from the menu bar icon, then quit Tabularr and drag it from Applications to the Trash. The server's background service stays registered until it next starts, at the latest the next time you sign in. It then finds Tabularr in the Trash, stays stopped, and removes itself, Tabularr's sign-in item, and the copy of the server Tabularr made, so you never touch `~/Library/LaunchAgents`. System Settings drops Tabularr from Login Items a few minutes later. Moving or renaming Tabularr does not stop it, and an app you put back from the Trash sets itself up again when you open it.
+Choose *Shut Down* in the menu under the power button at the top right of Tabularr, or *Stop Server* from the menu bar icon, then quit Tabularr and drag it from Applications to the Trash. The server's background service stays registered until it next starts, at the latest the next time you sign in. It then finds Tabularr in the Trash, stays stopped, and removes itself, Tabularr's sign-in item, and the copy of the server Tabularr made, so you never touch `~/Library/LaunchAgents`. System Settings drops Tabularr from Login Items a few minutes later. Moving or renaming Tabularr does not stop it, and an app you put back from the Trash sets itself up again when you open it.
 
 Your settings and databases stay in `~/Library/Application Support/Tabularr`, so a later install picks them up, and macOS does not ask about your folders again.
 

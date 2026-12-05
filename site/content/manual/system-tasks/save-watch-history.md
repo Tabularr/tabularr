@@ -1,7 +1,7 @@
 ---
 title: Save Watch History
 description: Save Watch History reads what each person has watched on Plex, Jellyfin, and Emby into a file only Tabularr can read, and changes nothing on the server.
-order: 51
+order: 32
 covers:
   - task:eaed39c0
   - src/Tasks/System/WatchHistorySaveSystemTask.php

@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationWords;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
@@ -239,10 +240,29 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
     #[\Override]
     public function closingSentence(): ?string
     {
-        $sentences = $this->notAsked;
-        $names = array_values(array_unique($this->asked));
+        return self::closingSentenceOf($this->runOptions->isDryRun(), $this->asked, $this->notAsked);
+    }
+
+    /**
+     * The run's closing sentence from the connections and titles it asked, or in a dry run would
+     * ask, and the sentences that say why a connection was not asked, or null when there is none.
+     * It names at most three of each and counts the rest, because the Task Dashboard row shows it
+     * and each title's row in Run Info names what was asked about it.
+     *
+     * @param list<string> $asked
+     * @param list<string> $notAsked
+     */
+    public static function closingSentenceOf(bool $dryRun, array $asked, array $notAsked): ?string
+    {
+        $notAsked = array_values(array_unique($notAsked));
+        $sentences = array_slice($notAsked, 0, ListWords::LISTED);
+        $more = count($notAsked) - count($sentences);
+        if ($more > 0) {
+            $sentences[] = CountFormatter::withNoun($more, 'more connection was', 'more connections were') . ' not asked.';
+        }
+        $names = array_values(array_unique($asked));
         if ($names !== []) {
-            array_unshift($sentences, ($this->runOptions->isDryRun() ? 'Would ask connections to rescan: ' : 'Asked connections to rescan: ') . ListWords::joined($names) . '.');
+            array_unshift($sentences, ($dryRun ? 'Would ask connections to rescan: ' : 'Asked connections to rescan: ') . ListWords::bounded($names) . '.');
         }
 
         return $sentences === [] ? null : implode(' ', $sentences);

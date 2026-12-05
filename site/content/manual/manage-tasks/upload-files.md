@@ -35,7 +35,7 @@ The task monitor shows the bytes that have arrived for each file while the uploa
 
 ### Undo
 
-An upload adds files, so send a file you no longer want to the trash with *Move to Trash*. A file the upload replaced is in [the trash](/manual/tasks/trash) if *Move Replaced Files to Trash* was on, and *Restore* there puts it back and moves the uploaded file aside. Each uploaded file starts its own [File History](/manual/tasks/file-history).
+An upload adds files, so send a file you no longer want to the trash with *Move to Trash*. A file the upload replaced is in [the trash](../tasks/trash.md) if *Move Replaced Files to Trash* was on, and *Restore* there puts it back and moves the uploaded file aside. Each uploaded file starts its own [File History](../tasks/file-history.md).
 
 ## What it needs
 
@@ -66,7 +66,7 @@ If another file takes the name between *Upload* and the file's arrival, and neit
 
 <!-- task:overrides b985d9d8 -->
 
-A replace waits for any task that is changing the file it replaces, such as a conversion, so that task cannot write its output over the upload afterwards. {setting:library_read_only} refuses an upload while the library is read only. A [safety policy](/manual/settings/title-tags#safety-policies) refuses an upload that would replace a file it protects, and if such a policy is added while the files are on their way, the existing file stays and that upload is discarded. While [script tasks](/manual/settings/script-tasks) are off, *Upload* refuses a program file, such as a `.exe`, `.cmd`, `.ps1`, or `.sh` file, before anything is sent. *Upload* also refuses a folder whose contents your computer runs or trusts when someone signs in, such as `~/Library/LaunchAgents` on a Mac or an `.ssh` folder, and says why before anything is sent, even when a linked folder in the library leads there. It refuses a file with the name of such a file in the same way, such as a shell profile named `.zshrc` or `.bash_profile`.
+A replace waits for any task that is changing the file it replaces, such as a conversion, so that task cannot write its output over the upload afterwards. {setting:library_read_only} refuses an upload while the library is read only. A [safety policy](../settings/title-tags.md#safety-policies) refuses an upload that would replace a file it protects, and if such a policy is added while the files are on their way, the existing file stays and that upload is discarded. While [script tasks](../settings/script-tasks.md) are off, *Upload* refuses a program file, such as a `.exe`, `.cmd`, `.ps1`, or `.sh` file, before anything is sent. *Upload* also refuses a folder whose contents your computer runs or trusts when someone signs in, such as `~/Library/LaunchAgents` on a Mac or an `.ssh` folder, and says why before anything is sent, even when a linked folder in the library leads there. It refuses a file with the name of such a file in the same way, such as a shell profile named `.zshrc` or `.bash_profile`.
 
 ## Pitfalls and quirks
 

@@ -169,7 +169,7 @@ $ mediainfo --version
 $ mkvmerge --version
 ```
 
-A system set to skip recommended packages installs none of them. The install report then ends with the command that adds every missing one, which is this one when all four are missing:
+A system set to skip recommended packages installs none of them. The install report then gives the command that adds every missing one, above the lines that say where to open Tabularr, and it is this one when all four are missing:
 
 ```console title="Terminal"
 $ sudo apt install ffmpeg mediainfo mkvtoolnix inotify-tools
@@ -188,7 +188,7 @@ $ sudo usermod -aG [[media]] tabularr
 $ sudo systemctl restart tabularr
 ```
 
-The fourth word, `media` here, is the group. Use your own folder and its group in place of `/srv/media` and `media`. A file Tabularr writes into a library then takes the group of the folder it lands in, so Sonarr, Radarr, Plex, and you can still change it.
+The fourth word, `media` here, is the group. Use your own folder and its group in place of `/srv/media` and `media`. When `ls -ld` shows two numbers, such as `1500 1500`, where the two names should be, the folder is on an NFS share whose accounts live on another computer, such as a NAS. Give that number a group name here first with `sudo groupadd -g 1500 media`, then add `tabularr` to it as above. A file Tabularr writes into a library then takes the group of the folder it lands in, so Sonarr, Radarr, Plex, and you can still change it.
 
 <!-- fold What are owners and groups? -->
 
@@ -218,7 +218,7 @@ The new rule goes after every rule you already have, so an address you or fail2b
 
 The install leaves the port closed, because letting other computers in is your call. A report that says nothing about a firewall found none in the way, or found only rules it cannot read, which might let other computers in. If another computer still cannot open the address, check the firewall yourself. `sudo ufw status` prints `Status: active` when ufw is on, and a report printed before you turned it on did not check it.
 
-Another program in a container reaches Tabularr at a different address, which [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists.
+When Sonarr, Radarr, or Bazarr runs in a container, it reaches Tabularr at a different address, which [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists.
 
 The Tabularr entry in the applications menu opens Tabularr in its own window. The window needs WebKitGTK, which `apt` installs with the package, and without it the entry opens your browser. Its tray icon shows whether the server is running and starts or stops it, asking for your password to do so. KDE Plasma shows the icon, and GNOME shows it with the AppIndicator extension.
 
@@ -264,7 +264,7 @@ To upgrade, download the newer package and install it the same way. It restarts 
 
 ## If it does not start
 
-Another program may be using port 7676. The install then names that program, and the service waits and starts by itself once the port is free, so close that program. To give Tabularr another port instead, open the settings file with the first command, set `server.port` in `global_config` to another port, and save. Save with Ctrl+O and Enter, and leave with Ctrl+X. The service that waits for the port starts on the new port within a second of the save. When {page:Setup}'s *Automation* step added webhooks to Sonarr, Radarr, or Bazarr, {page:Settings.Status} then offers *Update Webhooks*, which moves those webhooks to the new port.
+Another program may be using port 7676. The install then names that program, and the service waits and starts by itself once the port is free, so close that program. To give Tabularr another port instead, open the settings file with the first command, set `server.port` in `global_config` to another port, and save. Save with Ctrl+O and Enter, and leave with Ctrl+X. The service that waits for the port starts on the new port within a few seconds of the save, and the second command is needed only when the service was not waiting, such as after you stopped it. When {page:Setup}'s *Automation* step added webhooks to Sonarr, Radarr, or Bazarr, {page:Settings.Status} then offers *Update Webhooks*, which moves those webhooks to the new port.
 
 ```console title="Terminal"
 $ sudoedit /var/lib/tabularr/config.json

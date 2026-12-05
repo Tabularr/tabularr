@@ -1,7 +1,7 @@
 ---
 title: Export Support Logs
 description: Export Support Logs compresses Tabularr's recent log and last-resort boot errors for sharing, and leaves out databases and task logs.
-order: 31
+order: 53
 covers:
   - task:d1f1d7e4
   - src/Tasks/System/SupportLogsExportSystemTask.php
@@ -41,7 +41,7 @@ It changes no file, so there is nothing to undo.
 
 <!-- task:needs d1f1d7e4 -->
 
-It needs free space in the `support` folder. There is no download button, so the closing line says where the file is.
+It needs free space in the data folder's `support` folder. There is no download button, so the closing line says where the file is, and [Export Support Database](export-support-database.md#what-it-needs) says where that folder is on each kind of install and how to copy a file out of it.
 
 ## Options
 

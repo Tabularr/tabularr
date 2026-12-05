@@ -40,6 +40,7 @@ use App\MediaServer\SeriesWriters\SeriesWriters;
 use App\MediaServer\Sync\MediaServerAdapters;
 use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncAdapter;
+use App\MediaServer\Sync\MediaServerSyncStatistics;
 use App\MediaServer\WatchHistory\MediaServerWatchHistories;
 use App\MediaServer\WatchHistory\MediaServerWatchHistory;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackLedgers;
@@ -50,6 +51,7 @@ use function DI\autowire;
 use DI\Container;
 
 use function DI\factory;
+use function DI\get;
 
 /** The DI definitions for the App\MediaServer domain. */
 final class MediaServerDefinitions
@@ -66,7 +68,8 @@ final class MediaServerDefinitions
             MediaServerNotifyOptionsResolver::class => autowire(),
             AskConnectionsOptionsResolver::class => autowire(),
             RescanConnections::class => autowire(),
-            MediaServerSync::class => autowire(),
+            // The statistics step is optional, so autowiring would leave it out.
+            MediaServerSync::class => autowire()->constructorParameter('statistics', get(MediaServerSyncStatistics::class)),
             MediaServerDeepLinks::class => factory(static fn(Container $container): MediaServerDeepLinks => new MediaServerDeepLinks(
                 ConnectionsDefinitions::keyedByType(
                     ConnectionsDefinitions::servicesImplementing($container, MediaServerDeepLink::class),
