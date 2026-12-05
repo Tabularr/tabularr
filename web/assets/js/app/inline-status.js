@@ -14,6 +14,7 @@ const TONE_CLASSES = {
     error: "inline-status--error",
     success: "inline-status--success",
     warning: "inline-status--warning",
+    info: "inline-status--info",
 };
 
 /** The icon key each tone leads with. A neutral line has none. */
@@ -21,10 +22,11 @@ const TONE_ICONS = {
     error: "status-error",
     success: "status-success",
     warning: "status-warning",
+    info: "status-info",
 };
 
 /**
- * @typedef {"" | "error" | "success" | "warning"} StatusToneName
+ * @typedef {"" | "error" | "success" | "warning" | "info"} StatusToneName
  * @typedef {{tone?: StatusToneName, icon?: string, busy?: boolean, markup?: boolean}} StatusContentOptions
  */
 

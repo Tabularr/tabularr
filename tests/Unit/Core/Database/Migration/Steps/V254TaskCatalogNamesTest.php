@@ -7,7 +7,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 use App\Core\Database\Migration\RuntimeSteps\R65TaskCatalogHandles;
 use App\Core\Database\Migration\Steps\V254TaskCatalogNames;
 use App\Core\Database\Migration\Steps\V271LockTaskNames;
-use App\Core\Database\Migration\Steps\V301ShortenLongPaths;
+use App\Core\Database\Migration\Steps\V302ShortenLongPaths;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Utils\Cast;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -239,7 +239,7 @@ final class V254TaskCatalogNamesTest extends LibraryMutationDatabaseTest
     {
         $registry = new TaskRegistry();
         foreach (V254TaskCatalogNames::LABELS as $key => [$old, $new]) {
-            self::assertSame(self::RENAMED_AGAIN[$key] ?? V271LockTaskNames::LABELS[$key][1] ?? V301ShortenLongPaths::LABELS[$key][1] ?? $new, $registry->get($key)?->getLabel(), $key);
+            self::assertSame(self::RENAMED_AGAIN[$key] ?? V271LockTaskNames::LABELS[$key][1] ?? V302ShortenLongPaths::LABELS[$key][1] ?? $new, $registry->get($key)?->getLabel(), $key);
             self::assertSame(TaskDefinition::handleOf($new), R65TaskCatalogHandles::HANDLES[TaskDefinition::handleOf($old)] ?? null, $old);
         }
         self::assertCount(count(V254TaskCatalogNames::LABELS), R65TaskCatalogHandles::HANDLES);

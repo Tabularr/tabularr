@@ -143,31 +143,90 @@ final class LayoutTopbarFirstPaintTest extends TestCase
         self::assertStringContainsString('<span class="menu-item-label">Metadata Matches</span>', $this->menu($html));
     }
 
-    /** The closed Pages button carries the sum, and its tooltip and its name say each count. */
-    public function testThePagesButtonSumsTheCountsAndNamesEachOne(): void
+    /**
+     * The three-dot button carries the sum of the counts and names each one for the step at which
+     * every alert has folded into it. Until the bar folds an alert it is named More Pages alone,
+     * and the script after the bar puts the folded names in place, because only it knows the step.
+     */
+    public function testTheMorePagesButtonSumsTheCountsAndNamesEachOne(): void
     {
         $html = $this->renderLayout($this->counts(12, 0, 1284));
-        $button = $this->element($html, 'topbar-pages-toggle');
+        $button = $this->element($html, 'topbar-more-toggle');
 
-        self::assertStringContainsString('<span class="btn-count-badge topbar-pages-num">1,296</span>', $html);
-        self::assertStringContainsString('aria-label="Pages: Staged Files, 12 waiting; Metadata Matches, 1,284 titles wait under Title Matching"', $button);
-        self::assertStringContainsString("data-tooltip=\"Pages\nStaged Files, 12 waiting\nMetadata Matches, 1,284 titles wait under Title Matching\"", $button);
+        self::assertStringContainsString('<span class="btn-count-badge topbar-more-num">1,296</span>', $html);
+        self::assertStringContainsString('data-name-all="More Pages: Staged Files, 12 waiting; Metadata Matches, 1,284 titles wait under Title Matching"', $button);
+        self::assertStringContainsString("data-tooltip-all=\"More Pages\nStaged Files, 12 waiting\nMetadata Matches, 1,284 titles wait under Title Matching\"", $button);
+        self::assertStringContainsString('aria-label="More Pages"', $button);
+        self::assertStringContainsString('data-tooltip="More Pages"', $button);
+        self::assertStringContainsString('class="topbar-more-btn"', $button);
         self::assertStringContainsString('aria-haspopup="menu"', $button);
         self::assertStringContainsString('aria-controls="topbar-pages-menu"', $button);
-        self::assertSame(1, preg_match('#id="topbar-pages-toggle"[^>]*>\s*<i class="fa-solid fa-flag" aria-hidden="true"></i>#', $html), 'The Pages button shows the flag.');
+        self::assertSame(1, preg_match('#id="topbar-more-toggle"[^>]*>\s*<i class="fa-solid fa-ellipsis" aria-hidden="true"></i>#', $html), 'The button shows the three dots.');
     }
 
-    /** With nothing waiting, the alerts are hidden nodes to patch, and Pages still shows. */
-    public function testZeroCountsKeepHiddenNodesAndThePagesButton(): void
+    /** The Pages button and its flag are gone, and nothing in the bar is named Pages. */
+    public function testThereIsNoPagesButton(): void
+    {
+        $html = $this->renderLayout($this->counts(12, 0, 1284));
+
+        self::assertStringNotContainsString('id="topbar-pages-toggle"', $html);
+        self::assertStringNotContainsString('fa-flag', $html);
+        self::assertStringNotContainsString('<span class="topbar-btn-label">Pages</span>', $html);
+    }
+
+    /**
+     * A page with nothing waiting shows its icon alone, named and titled by its page and "none
+     * waiting", and the class `is-idle` lets the bar fold it into the three-dot button first.
+     */
+    public function testAPageWithNothingWaitingShowsItsIconAlone(): void
     {
         $html = $this->renderLayout($this->counts(0, 0));
 
-        self::assertStringContainsString('hidden', $this->element($html, 'topbar-alert-staged'));
-        self::assertStringContainsString('hidden', $this->element($html, 'topbar-alert-review-matches'));
+        foreach (['staged' => 'Staged Files, none waiting', 'new-subtitles' => 'New Subtitles, none waiting'] as $id => $name) {
+            $alert = $this->element($html, 'topbar-alert-' . $id);
+            self::assertStringNotContainsString(' hidden', $alert, $id);
+            self::assertStringContainsString('class="topbar-alert is-idle"', $alert, $id);
+            self::assertStringContainsString('aria-label="' . $name . '"', $alert, $id);
+            self::assertStringContainsString('data-tooltip="' . $name . '"', $alert, $id);
+        }
+        self::assertStringContainsString('<span class="btn-count-badge topbar-alert-num" hidden></span>', $html);
         self::assertStringContainsString('hidden', $this->element($html, 'topbar-task-count'));
-        self::assertStringNotContainsString('hidden', $this->element($html, 'topbar-pages-toggle'));
-        self::assertStringContainsString('aria-label="Pages"', $this->element($html, 'topbar-pages-toggle'));
-        self::assertStringContainsString('<span class="btn-count-badge topbar-pages-num"></span>', $html);
+        self::assertStringContainsString('<span class="btn-count-badge topbar-more-num"></span>', $html);
+        self::assertStringContainsString("data-tooltip-all=\"More Pages\"", $this->element($html, 'topbar-more-toggle'));
+    }
+
+    /**
+     * Tasks is named Tasks and described by its count, and the count comes before the name in the
+     * markup, so layout.css shows the icon alone while the count is hidden and the name while a
+     * task runs. Tasks never folds into the three-dot button.
+     */
+    public function testTasksIsNamedTasksAndDescribedByItsCount(): void
+    {
+        $html = $this->renderLayout($this->counts(0, 3));
+
+        self::assertSame(1, preg_match('~<a href="/tasks" class="topbar-tasks-btn"[^>]*>(.*?)</a>~s', $html, $tasks));
+        self::assertStringContainsString('aria-label="Tasks"', $tasks[0] ?? '');
+        self::assertStringContainsString('aria-describedby="topbar-task-count"', $tasks[0] ?? '');
+        self::assertLessThan(strpos($tasks[1] ?? '', 'topbar-btn-label'), (int) strpos($tasks[1] ?? '', 'id="topbar-task-count"'), 'The count comes before the name.');
+        self::assertStringNotContainsString('topbar-tasks-btn', $this->menu($html));
+    }
+
+    /** The region is marked while any alert is idle, so the first step shows the button only when it folds something. */
+    public function testTheRegionIsMarkedWhileAnyAlertIsIdle(): void
+    {
+        self::assertStringContainsString('class="topbar-alerts has-idle"', $this->element($this->renderLayout($this->counts(2, 0)), 'topbar-alerts'));
+        self::assertStringContainsString('class="topbar-alerts"', $this->element($this->renderLayout($this->counts(2, 0, 5, 4)), 'topbar-alerts'));
+    }
+
+    /** A page where something waits is no idle alert, so it folds last. */
+    public function testAPageWhereSomethingWaitsIsNotIdle(): void
+    {
+        $html = $this->renderLayout($this->counts(3, 0));
+
+        self::assertStringContainsString('class="topbar-alert"', $this->element($html, 'topbar-alert-staged'));
+        self::assertStringContainsString('class="topbar-alert is-idle"', $this->element($html, 'topbar-alert-new-subtitles'));
+        self::assertStringContainsString('class="menu-item topbar-pages-item is-idle"', $this->menu($html));
+        self::assertSame(1, substr_count($this->menu($html), 'class="menu-item topbar-pages-item"'), 'Only the Staged Files row waits.');
     }
 
     /** Every page of Tabularr's own is a row of the menu at any count, so it is two clicks away. */
@@ -200,7 +259,7 @@ final class LayoutTopbarFirstPaintTest extends TestCase
 
             self::assertStringNotContainsString('id="topbar-alert-' . $page->pageId() . '"', $html, $feature->label());
             self::assertStringNotContainsString('href="' . $page->value . '"', $menu, $feature->label());
-            self::assertStringNotContainsString($page->label(), $this->element($html, 'topbar-pages-toggle'), $feature->label());
+            self::assertStringNotContainsString($page->label(), $this->element($html, 'topbar-more-toggle'), $feature->label());
             self::assertSame(2, substr_count($menu, 'role="menuitem"'), $feature->label());
             self::assertStringContainsString('href="/staged"', $menu);
         }
@@ -224,7 +283,7 @@ final class LayoutTopbarFirstPaintTest extends TestCase
         self::assertStringContainsString('aria-label="Metadata Matches, 5 series wait under Episode Matching"', $alert);
         self::assertStringContainsString('href="/metadata-matches"', $menu);
         self::assertStringContainsString('aria-label="Metadata Matches, 5 series wait under Episode Matching"', $menu);
-        self::assertStringContainsString('aria-label="Pages: Metadata Matches, 5 series wait under Episode Matching"', $this->element($html, 'topbar-pages-toggle'));
+        self::assertStringContainsString('data-name-all="More Pages: Metadata Matches, 5 series wait under Episode Matching"', $this->element($html, 'topbar-more-toggle'));
         self::assertStringNotContainsString('37', $menu);
     }
 
@@ -262,7 +321,7 @@ final class LayoutTopbarFirstPaintTest extends TestCase
 
         self::assertStringContainsString('hx-select-oob="#topbar-pages-rows"', $this->element($html, 'topbar-alerts'));
         self::assertStringContainsString('data-live-morph', $this->element($html, 'topbar-alerts'));
-        $regionEnd = strpos($html, '</div>', (int) strpos($html, 'id="topbar-pages-toggle"'));
+        $regionEnd = strpos($html, '</div>', (int) strpos($html, 'id="topbar-more-toggle"'));
         self::assertLessThan(strpos($html, 'id="topbar-pages-menu"'), $regionEnd);
     }
 
@@ -279,17 +338,17 @@ final class LayoutTopbarFirstPaintTest extends TestCase
         self::assertStringContainsString('aria-label="New Subtitles, 4 waiting"', $alert);
         self::assertLessThan(strpos($html, 'id="topbar-alert-new-subtitles"'), (int) strpos($html, 'id="topbar-alert-review-matches"'), 'Subtitles sits after Matches.');
         self::assertStringContainsString('new-subtitles-changed from:body delay:150ms', $this->element($html, 'topbar-alerts'));
-        self::assertStringContainsString('hidden', $this->element($this->renderLayout($this->counts(0, 0)), 'topbar-alert-new-subtitles'), 'The alert hides while nothing waits.');
+        self::assertStringContainsString('is-idle', $this->element($this->renderLayout($this->counts(0, 0)), 'topbar-alert-new-subtitles'), 'The alert shows its icon alone while nothing waits.');
     }
 
-    /** The 404 path renders the layout before any per-request global is set. */
-    public function testAMissingGlobalRendersHiddenNodes(): void
+    /** The 404 path renders the layout before any per-request global is set, with every page idle. */
+    public function testAMissingGlobalRendersEveryPageIdle(): void
     {
         $html = $this->renderLayout(null);
 
-        self::assertStringContainsString('hidden', $this->element($html, 'topbar-alert-staged'));
+        self::assertStringContainsString('is-idle', $this->element($html, 'topbar-alert-staged'));
         self::assertStringContainsString('hidden', $this->element($html, 'topbar-task-count'));
-        self::assertStringContainsString('aria-label="Pages"', $this->element($html, 'topbar-pages-toggle'));
+        self::assertStringContainsString('aria-label="More Pages"', $this->element($html, 'topbar-more-toggle'));
     }
 
     /** The refetch asks to keep the mark only on the alert's own page. */

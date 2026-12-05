@@ -16,9 +16,14 @@ use App\Core\Net\IpRange;
  * consumes directly, so getenv() is called nowhere else.
  *
  * The hub is served by the same Caddy site as the pages, on every install shape, so the
- * address Tabularr publishes to is that site's loopback address on the port the running server
- * serves, which {@see ServedPort} reads, and changing `server.port` moves the hub with the restart. `MERCURE_HUB_URL` overrides it for a development server whose
- * Caddy listens on another port than the data root's config.json names.
+ * address Tabularr publishes to is that site's loopback address on the port the Caddyfile rendered
+ * into the data root names, which {@see ServedPort::rendered()} reads, and changing `server.port`
+ * moves the hub with the restart. `MERCURE_HUB_URL` overrides it for a development server whose
+ * Caddy renders its Caddyfile elsewhere. A data root with neither, such as a development data root
+ * or a copy of a database that a command such as `bin/migrate.php` runs on, has no hub of its own,
+ * so publishing is off there. It never falls back to `server.port`, whose default, 7676, is the
+ * port of a Tabularr installed on the same computer, which would refuse the publish or, worse,
+ * show another install's events.
  *
  * config.json is the sole store for the other `mercure_*` keys, because they are deployment
  * infrastructure and restoring a database backup must not resurrect another deployment's
@@ -35,7 +40,8 @@ final readonly class MercureSettingsFactory
         $defaults = $this->config->getMercureConfigDefaults();
 
         // Every value resolves once, from the environment and then the config.json default.
-        $hubResolved = $this->resolve('MERCURE_HUB_URL', self::hubUrlForPort(ServedPort::of($this->config)));
+        $ownPort = ServedPort::rendered();
+        $hubResolved = $this->resolve('MERCURE_HUB_URL', $ownPort === null ? '' : self::hubUrlForPort($ownPort));
 
         $subscribeBase = $this->resolve('MERCURE_SUBSCRIBE_URL', $defaults->subscribeUrl);
         if ($subscribeBase === '') {
@@ -54,9 +60,9 @@ final readonly class MercureSettingsFactory
         $jwt = $this->resolve('MERCURE_JWT', $defaults->jwt);
         $jwt = $jwt !== '' ? $jwt : null;
 
-        // With no JWT and no publisher key, publishing is disabled and the transport returns
-        // a no-op.
-        $enabled = $this->resolveEnabled();
+        // With no hub of this install, or no JWT and no publisher key, publishing is disabled and
+        // the transport returns a quiet no-op.
+        $enabled = $hubResolved !== '' && $this->resolveEnabled();
 
         // The loopback rewrite resolves at build time, so the transport never parses the URL
         // twice.

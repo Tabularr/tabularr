@@ -35,8 +35,12 @@ final class HotRequestQueriesHavePlanTestsTest extends TestCase
 
     private const string WITHOUT_PLAN_TEST_FILE = __DIR__ . '/fixtures/hot-queries-without-plan-tests.txt';
 
-    /** A source that reads rows through the statement runner. */
-    private const string READS_ROWS = '/\b(?:fetchOne|fetchAll|fetchScalarInt|fetchColumn|fetchRows)\b/';
+    /**
+     * A source that calls a read of the statement runner, any of them, so a class that reads only
+     * through `exists`, `fetchUntil`, or `fetchColumnList` is held as well. The call is matched,
+     * because a sentence that says a file exists names no read.
+     */
+    private const string READS_ROWS = '/->(?:fetchOne|fetchAll|fetchScalarInt|fetchColumn|fetchColumnList|fetchRows|fetchUntil|exists)\(/';
 
     public function testEveryClassThatRunsSqlForAHotRequestHasAPlanTest(): void
     {

@@ -289,7 +289,7 @@ The rules for a name:
 | `--warning` | The solid warning color |
 | `--warning-hover` | The solid warning color under the pointer |
 | `--warning-bg` | The warning wash behind a row, a badge, or an icon |
-| `--warning-text-muted` | Supporting warning text, such as a detail line |
+| `--warning-text` | Warning text on a surface, such as the line that says why a check failed |
 | `--danger-icon` | An error icon on a surface or on the danger wash |
 | `--text-emphasis` | Neutral text that should be read first |
 | `--border-muted` | A faint neutral separator |
@@ -800,7 +800,8 @@ A meaning takes one tone on every page. The element decides the tone from this t
 | A hovered, pressed, or selected item | The item states, tinted from the accent | `--bg-hover`, `--bg-active`, `--bg-selected`, `--bg-selected-hover` |
 | A delete button, an error, a failed row or task | `danger` | `--ctl-danger-*` or `--ctl-primary-danger-*` on a control, `--danger-text`, `--danger-icon`, `--danger-bg` |
 | A completed task, a healthy check | `success` | `--success-text`, `--success-icon`, `--success-bg` |
-| A caution, a non-fatal problem, a run completed with errors | `warning` | `--warning-text`, `--warning-icon`, `--warning-bg` |
+| Something wrong, or something that needs care before acting: a non-fatal problem, a failed or refused check, a run completed with errors, an action that cannot be taken back, a mark such as Experimental, Deprecated, Lossy, or Removes Tracks | `warning` | `--warning-text`, `--warning-icon`, `--warning-bg` |
+| News, a person's own choice, a limit, or an ordinary event: a newer release, an update of a tool, a section shown because developer options are on, an override the person made, a feature the person turned off, a list cut at its limit, a file that moved or was renamed | `info` | `--info-text`, `--info-icon`, `--info-bg` |
 | Help: a help tip | `info`, as [Help widgets](#help-widgets) sets | `--info-icon`, `--info-bg` |
 | The help button and every other help question mark | Neither, the text color, as the top bar's help button has | `--ctl-ghost-text`, and `--ctl-ghost-text-hover` under the pointer and on focus |
 | A help icon beside a control | Neither, the muted text gray | `--text-muted`, and `--text-emphasis` under the pointer and on focus |
@@ -821,6 +822,11 @@ lists every underline the stylesheets draw.
 
 - A status tone marks its status and nothing else. A control is never amber for emphasis,
   and an error is never teal.
+- The warning tone means that something is wrong or needs care before acting, so a person who
+  sees amber looks for a fault or stops to think. News, a person's own choices, limits, and
+  ordinary events take the info tone with the info icon or none, because drawing them in amber
+  teaches a person to pass amber by. A newer release is the plainest case: it is news, so the
+  top bar's reminder, the Status health list, and the Updates section all draw it in blue.
 - A control takes its tone through its `--ctl-*` intent, as
   [Control roles](#control-roles-intent-layer) says, rather than naming a tone role.
 - A disabled control drops its tone, as [Disabled controls](#disabled-controls) says. A field
@@ -1118,7 +1124,7 @@ never builds a copy under its own prefix (CO9).
 | [Drop zone](#drop-zone) | `drop-zone.css` | `drop-zone--sm`, default |
 | [Drop line](#drop-line) | `drop-line.css` | default, `drop-line--x` |
 | [Choice card](#choice-card) | `choice-card.css` | default, `choice-card--roomy` |
-| [Icon tile](#icon-tile) | `icon-tile.css` | `icon-tile--xs`, `icon-tile--sm`, default, `icon-tile--lg`; `icon-tile--warning`, `--neutral`, `--tone`, `--empty` |
+| [Icon tile](#icon-tile) | `icon-tile.css` | `icon-tile--xs`, `icon-tile--sm`, default, `icon-tile--lg`; `icon-tile--info`, `--neutral`, `--tone`, `--empty` |
 | [Logo](#logo) | `logo.css` | default; `logo--mono` |
 | [List head](#list-head) | `list-head.css` | `list-head--sm`, default |
 | [Stat tile](#stat-tile) | `stat-tile.css` | default; `stat-tile--warning`, `stat-tile--mark`, `stat-tile--loading` |
@@ -2258,7 +2264,8 @@ a widget. A text too long for its widget moves to the next one down.
 What a control does is a hover on the control, and what a reader must know to use it stands in
 visible text. The info blue marks the help tip and an informational notice. A help question mark,
 the help button's or one in a sentence, takes the text color, as the top bar's help button does. A
-callout in the info tone is help, so a status note never takes it.
+callout in the info tone is help or a limit the reader needs to know, such as Edit Subtitles' note
+that it lists only its first videos, so a status note that says how an action went never takes it.
 
 | Widget | Carries | Usual length | Markup source |
 |---|---|---|---|
@@ -2466,12 +2473,17 @@ names nothing. It takes the first of these that applies.
 | Place | When | Draws |
 |---|---|---|
 | Dialog strip | The origin is inside `.modal-content` or a `[data-toast-host]` that is visible | `toast--scoped`, full width above the host's footer, replacing an earlier strip there |
-| Trigger anchor | The origin is still in the page | `toast--anchored`, above the trigger, flipped below when there is no room, and held inside the window on every side |
+| Trigger anchor | The origin is still on screen | `toast--anchored`, above the trigger, flipped below when there is no room, and held inside the window on every side |
 | Stack | No origin, or `{placement: "stack"}` | The shared stack in the corner |
 
 - `{anchor: element}` pins a toast to an element, for a message whose subject is a field
-  rather than the button that submitted it.
-- `{placement: "stack"}` is for an event that answers no click, such as a Mercure event.
+  rather than the button that submitted it. An anchor that is hidden or gone sends the toast to
+  the stack, and an anchored toast whose anchor is hidden or replaced while it shows moves to
+  the stack, because an element off screen has an all-zero rect that would put the toast at the
+  window's top left.
+- `{placement: "stack"}` is for an event that answers no click, such as a Mercure event, and
+  for a message a surface opening at the same moment repeats, such as Run Task's "Task queued",
+  which the task monitor names too.
 - `{action: {label, onClick}}` adds one button, such as Undo.
 - `data-toast-host` marks a surface that has an action bar but is not a modal, such as the
   task dashboard's bulk bar and the Tracks Preset Builder. A settings row takes none, because
@@ -2513,8 +2525,10 @@ line with an empty message, in the element its row needs, as
 - The line is the tone's icon, then the message in `.inline-status__text`, at `--text-sm` in
   the secondary color. It draws no box. The icon box is one line tall, so the glyph centers on
   the first line however many lines the message wraps to.
-- `inline-status--error`, `--success`, and `--warning` color the line in the tone's strong
-  color and lead it with `Icon::StatusError`, `StatusSuccess`, or `StatusWarning`. A neutral
+- `inline-status--error`, `--success`, `--warning`, and `--info` color the line in the tone's
+  strong color and lead it with `Icon::StatusError`, `StatusSuccess`, `StatusWarning`, or
+  `StatusInfo`. An info line reports news, a person's own choice, or a limit, such as New
+  Subtitles' line that says List New Subtitles is off. A neutral
   line draws no icon unless the caller passes one, such as the spinner while an action runs.
 - `inline-status--sm` is the caption size, for the tag sync footer, the memory panel, and a
   field's own error. `inline-status--fade` fades a confirmation after 3.5 s, as the settings
@@ -4139,8 +4153,8 @@ groups, a library's media type, and the audio player.
 
 - The default is the 40px tile of a pane header. `--xs` is 22px inside a line of text, `--sm`
   28px for a section head or a list row, and `--lg` 52px for a player.
-- A tile takes the accent wash and the accent glyph. `--warning` takes the warning tone, as the
-  Developer section does, and `--neutral` is the muted bordered tile of the Other media type
+- A tile takes the accent wash and the accent glyph. `--info` takes the info tone, as a developer-only
+  Settings section does, and `--neutral` is the muted bordered tile of the Other media type
   and of a library that has no path yet.
 - `--tone` tints the tile from `--icon-tile-tone`, a color that is data, as a tag group's tile
   does, and stays muted while none is set. `--empty` is the dashed outline of a group with no
@@ -4428,8 +4442,8 @@ The Light theme wears the brand's own colors: slate, teal, and a small mark of g
 The highlights and gold follow the second-accent rules in every placement:
 
 - They are never a button's fill and never a large fill. A filled chip in one holds only a
-  count in a topbar link, such as the mint count of an alert like Staged Files, the Pages
-  button's sum and the counts in its menu, and the neon count of Health.
+  count in a topbar link, such as the mint count of an alert like Staged Files, the More
+  Pages button's sum and the counts in its menu, and the neon count of Health.
   The top bar's current page draws the mint at 13% behind its mint label.
 - The mint and gold never mark a status. The status colors own that, and the warning and
   danger highlights are the neon of two of them.
@@ -4624,40 +4638,46 @@ the connections, and the tools, which is correct.
 
 ### The top bar
 
-The top bar holds the brand, the search box, alerts, and six controls that always show, which are
-the Pages button, Tasks, Settings, the memory widget, Help, and the power widget. An alert is a
-link to a page with its count beside it, and it shows only while its count is above zero, so a
-page of Tabularr's own takes room in the bar only while something waits there. The health badge
-and the Read only and Not encrypted marks are alerts too, and they show only while their state
-holds. Every page an alert links to is also listed, with its count, in the Pages menu, so a person
-reaches it at any count, and a new page is added to that list rather than to the bar. The page of a
-feature that is turned off, such as New Subtitles while List New Subtitles is off, is in neither,
-because `TopbarCounts::alerts()` drops it from the list both read. Metadata Matches stays while Match
-Titles by Name is off whenever any of its areas has something waiting, because its areas of
-Episode Matching and Media Server Episodes need a person whether matching is on or off. Its count is what
-waits in the area its overview suggests, and its link opens the overview. A save
-that turns a feature on or off, on its Settings page or on Setup's Features step, refreshes the bar
-and its Pages menu at once in every open tab, through the `topbar.pages.changed` Mercure event and,
-in the tab that saved, through the `topbar-pages-changed` body event its answer names, which the
-alerts always follow. When the bar
-is short of room, it gives way in this order: the page links drop their names, the marks drop their
-words, the page links fold into the Pages button, Tasks, Settings, and Pages drop their names, the
-brand shows only its mark, and the memory widget shows only its icon, and each control keeps its
-name as its tooltip and its accessible name.
+The top bar holds the brand, the search box, the alerts, and five controls that always show, which
+are Tasks, Settings, the memory widget, Help, and the power widget. An alert is a link to a page of
+Tabularr's own, and it shows at every count: its icon alone while nothing waits there, and its icon,
+its short name, and its count while something does, so a page takes room for its words only while
+it needs a person. Tasks follows the same rule, its icon alone while nothing runs and its name and
+its count while something does. The health badge and the Read only and Not encrypted marks are
+alerts too, and they show only while their state holds. The page of a feature that is turned off,
+such as New Subtitles while List New Subtitles is off, has no alert, because
+`TopbarCounts::alerts()` drops it from the list the bar reads. Metadata Matches stays while Match
+Titles by Name is off whenever any of its areas has something waiting, because its areas of Episode
+Matching and Media Server Episodes need a person whether matching is on or off. Its count is what
+waits in the area its overview suggests, and its link opens the overview. A save that turns a
+feature on or off, on its Settings page or on Setup's Features step, refreshes the bar at once in
+every open tab, through the `topbar.pages.changed` Mercure event and, in the tab that saved,
+through the `topbar-pages-changed` body event its answer names, which the alerts always follow.
+
+When the bar is short of room, it gives way in this order: the alerts where nothing waits fold
+into the three-dot More Pages button, the alerts where something waits drop their names, the
+marks drop their words, every alert folds into More Pages, Tasks and Settings drop their names,
+the brand shows only its mark, and the memory widget shows only its icon. What waits stays in the
+bar longest, Tasks and Settings never fold, and each control keeps its name as its tooltip and its
+accessible name. The More Pages button shows only while an alert has folded into it, and its menu
+lists the folded pages, each row with the page's icon, its full name, and its count or None
+waiting.
 
 The bar takes the first of those steps that leaves the search box 340 pixels, or 280 in the desktop
 app, whose window buttons and Back, Forward, and Reload take room a browser does not spend. An
 inline script right after the bar in `layout.php` measures it before the first paint, so the bar is
 drawn once at its step and never jumps, and it measures again when the window's width changes and
 when anything in the bar changes, such as a count that arrives. The steps are the bar's
-`data-fit-steps`, which `layout.css` reads, and no media query decides them. The closed Pages button
-shows the sum of the counts only once the alerts have folded into it, so a count never shows twice,
-and its tooltip lists each count on a line of its own. An alert, a row of the Pages menu, and each
-line of the Pages button's tooltip are named by the page's name and its count alone, such as "New
-Subtitles, 16 waiting" or "Staged Files, none waiting", and the tooltip of an alert is that same
-name, so a screen reader hears the page once and never again as a description. Every count in the
-bar carries its thousands separator through `CountFormatter`, in the text, the tooltip, and the
-accessible name.
+`data-fit-steps`, which `layout.css` reads, and no media query decides them. The More Pages button
+shows the sum of the counts only once every alert has folded into it, so a count never shows twice,
+and its tooltip then lists each count on a line of its own. While only the alerts where nothing
+waits have folded, it is named More Pages alone, because nothing it holds waits. The partial
+renders both names, and the script after the bar gives the button the one its step needs. An
+alert, a row of the More Pages menu, and each line of the button's tooltip are named by the page's
+name and its count alone, such as "New Subtitles, 16 waiting" or "Staged Files, none waiting", and
+the tooltip of an alert is that same name, so a screen reader hears the page once and never again
+as a description. Every count in the bar carries its thousands separator through `CountFormatter`,
+in the text, the tooltip, and the accessible name.
 
 A page of Tabularr's own is added in one place. It is a case of `App\Web\Config\AppDestination` with
 the name of its count in `waitingName()` and the body events that change the count in
@@ -4665,7 +4685,7 @@ the name of its count in `waitingName()` and the body events that change the cou
 `App\Web\Services\TopbarCounts` that reads the count. The alerts list each page's events
 once in their `hx-trigger`, so an event two pages share, such as the `scan-state-changed` that
 Metadata Matches and New Subtitles both follow, fetches the counts once. The bar's alert and the
-Pages menu's row both read that case, the bar with its `shortLabel()` and the menu and the
+More Pages menu's row both read that case, the bar with its `shortLabel()` and the menu and the
 tooltips with its full `label()`. Nothing in the bar or the menu is written by hand for one page.
 The search box finds media in the media table and offers no page, because each page has a search
 of its own.

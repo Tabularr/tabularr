@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Query;
 
+use App\Core\Cache\VersionedCache;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\Changes\RunningWriters;
@@ -14,6 +15,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Libraries\FolderGroupCountCacheRepository;
+use App\Library\Libraries\LibraryRepository;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\FilterConditionBuilder;
 use App\Web\Query\FolderCountLock;
@@ -23,6 +25,7 @@ use App\Web\Query\FolderStructureKeeper;
 use App\Web\Query\KeptFolderViews;
 use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Query\TransientCountMemo;
+use App\Web\Repositories\DefaultFolderViewCount;
 use App\Web\Repositories\FolderInterleavedPaginator;
 use App\Web\Services\WorkFolderScope;
 use Tests\Support\LibraryMutationDatabaseTest;
@@ -403,6 +406,34 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
 
         self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_folder_views'));
         self::assertSame($this->fullCount([])['files'], RowCast::int($this->db->querySingle('SELECT total_files FROM runtime.cache_folder_views')));
+    }
+
+    /**
+     * REVIEW-FILES-SCAN-AND-SCHEMA 3: the count a task run makes as it ends is no page's read, so it
+     * leaves the time a page last read the view as it was. Were it written, every run would renew it,
+     * and each later run would build the view before its writes though nobody opened it again.
+     */
+    public function testTheRunEndCountLeavesThePagesReadTimeAsItWas(): void
+    {
+        $this->running = false;
+        $this->pageCount($this->paginator(), []);
+        $this->exec('UPDATE runtime.cache_folder_view_reads SET read_at = read_at - 7200');
+        $readAt = $this->rows('SELECT view_key, read_at FROM runtime.cache_folder_view_reads');
+        self::assertCount(1, $readAt);
+        $this->exec("INSERT OR IGNORE INTO cache_folder_counts (cache_key, total_files, total_dirs, stamp, computed_at) VALUES ('" . $this->state([])->cacheKey() . "', 1, 1, 0, CURRENT_TIMESTAMP)");
+        $this->seedFile(300, 1, '/media/Alpha/Season 03/a3.mkv');
+
+        $results = new ResultHandler($this->logger);
+        (new DefaultFolderViewCount(
+            $this->paginator(),
+            new FolderGroupCountCacheRepository($this->main, $this->logger, $this->factory),
+            new LibraryRepository(new SystemMonotonicClock(), $this->main, $this->factory, $this->logger, self::createStub(VersionedCache::class), $results),
+            $this->logger,
+            $results,
+        ))->countAfterRun();
+
+        self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_folder_views'), 'The run end counted the view.');
+        self::assertSame($readAt, $this->rows('SELECT view_key, read_at FROM runtime.cache_folder_view_reads'), 'The run end wrote a read of the view.');
     }
 
     /**

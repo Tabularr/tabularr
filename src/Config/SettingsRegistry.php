@@ -3068,6 +3068,15 @@ final class SettingsRegistry
     public const int MEDIAINFO_READS_AUTO_STEP_FILES_UNMEASURED = 120;
 
     /**
+     * The least seconds of a step while Automatic doubles its reads at the start of a run, which
+     * needs as many finished files as any step. A doubled number is taken only for a gain of a
+     * quarter, or of 8 percent in files and bytes alike, which a step of 40 files shows as well
+     * as one of 4 seconds, so a fast disk reaches its number within the first seconds. Slow
+     * storage finishes 40 files in more than a second, so its steps are as long as before.
+     */
+    public const float MEDIAINFO_READS_AUTO_CLIMB_STEP_SECONDS = 1.0;
+
+    /**
      * The first guess at what each finished file adds to a step's work beside the bytes its
      * read asked for, in bytes. A read costs a drive the bytes it delivers and the seeks that
      * open the file, and about 15 ms of seeking is what a spinning drive delivers 2 MB in. The

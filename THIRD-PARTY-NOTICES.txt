@@ -16293,7 +16293,7 @@ listed with its authors and the canonical text from the appendix.
 Tauri is the largest of them: https://tauri.app, MIT or Apache-2.0.
 
 --------------------------------------------------------------------------------
-92 crates under this text:
+91 crates under this text:
   adler2 2.0.1
   anyhow 1.0.104
   async-channel 2.5.0
@@ -16313,12 +16313,9 @@ Tauri is the largest of them: https://tauri.app, MIT or Apache-2.0.
   cargo-platform 0.1.9
   cargo_metadata 0.19.2
   concurrent-queue 2.5.0
-  ctor 0.8.0
-  ctor-proc-macro 0.0.7
+  ctor 1.0.14
   displaydoc 0.2.7
   dtoa 1.0.11
-  dtor 0.3.0
-  dtor-proc-macro 0.0.6
   dyn-clone 1.0.20
   endi 1.1.1
   erased-serde 0.4.10
@@ -16336,6 +16333,7 @@ Tauri is the largest of them: https://tauri.app, MIT or Apache-2.0.
   gtk-sys 0.18.2
   hermit-abi 0.5.2
   itoa 1.0.18
+  link-section 0.19.4
   linux-raw-sys 0.12.1
   num_enum 0.7.6
   num_enum_derive 0.7.6
@@ -16367,6 +16365,7 @@ Tauri is the largest of them: https://tauri.app, MIT or Apache-2.0.
   serde_json 1.0.151
   serde_repr 0.1.21
   servo_arc 0.4.3
+  servo_arc 0.5.0
   syn 1.0.109
   syn 2.0.119
   syn 3.0.3
@@ -16414,53 +16413,38 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-46 crates under this text:
+31 crates under this text:
   windows 0.61.3
+  windows 0.62.2
   windows-collections 0.2.0
+  windows-collections 0.3.2
   windows-core 0.61.2
   windows-core 0.62.2
   windows-future 0.2.1
+  windows-future 0.3.2
   windows-implement 0.60.2
   windows-interface 0.59.3
   windows-link 0.1.3
   windows-link 0.2.1
   windows-numerics 0.2.0
+  windows-numerics 0.3.1
   windows-result 0.3.4
   windows-result 0.4.1
   windows-strings 0.4.2
   windows-strings 0.5.1
   windows-sys 0.45.0
-  windows-sys 0.59.0
-  windows-sys 0.60.2
   windows-sys 0.61.2
   windows-targets 0.42.2
-  windows-targets 0.52.6
-  windows-targets 0.53.5
   windows-threading 0.1.0
+  windows-threading 0.2.1
   windows-version 0.1.7
   windows_aarch64_gnullvm 0.42.2
-  windows_aarch64_gnullvm 0.52.6
-  windows_aarch64_gnullvm 0.53.1
   windows_aarch64_msvc 0.42.2
-  windows_aarch64_msvc 0.52.6
-  windows_aarch64_msvc 0.53.1
   windows_i686_gnu 0.42.2
-  windows_i686_gnu 0.52.6
-  windows_i686_gnu 0.53.1
-  windows_i686_gnullvm 0.52.6
-  windows_i686_gnullvm 0.53.1
   windows_i686_msvc 0.42.2
-  windows_i686_msvc 0.52.6
-  windows_i686_msvc 0.53.1
   windows_x86_64_gnu 0.42.2
-  windows_x86_64_gnu 0.52.6
-  windows_x86_64_gnu 0.53.1
   windows_x86_64_gnullvm 0.42.2
-  windows_x86_64_gnullvm 0.52.6
-  windows_x86_64_gnullvm 0.53.1
   windows_x86_64_msvc 0.42.2
-  windows_x86_64_msvc 0.52.6
-  windows_x86_64_msvc 0.53.1
 License: MIT
 --------------------------------------------------------------------------------
 
@@ -16578,16 +16562,16 @@ License text: MIT, in the appendix at the end of this file.
 
 --------------------------------------------------------------------------------
 11 crates under this text:
-  tauri 2.11.6
-  tauri-codegen 2.6.3
-  tauri-macros 2.6.3
-  tauri-plugin-dialog 2.7.3
-  tauri-plugin-fs 2.5.2
-  tauri-plugin-notification 2.3.3
-  tauri-plugin-window-state 2.4.1
-  tauri-runtime 2.11.3
-  tauri-runtime-wry 2.11.4
-  tauri-utils 2.9.3
+  tauri 2.12.7
+  tauri-codegen 2.7.6
+  tauri-macros 2.7.6
+  tauri-plugin-dialog 2.8.4
+  tauri-plugin-fs 2.7.1
+  tauri-plugin-notification 2.8.1
+  tauri-plugin-window-state 2.5.0
+  tauri-runtime 2.12.4
+  tauri-runtime-wry 2.12.5
+  tauri-utils 2.10.4
   tauri-winrt-notification 0.7.3
 License: MIT
 --------------------------------------------------------------------------------
@@ -16806,11 +16790,46 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-5 crates under this text:
+8 crates under this text:
+  phf 0.13.1
+  phf 0.14.0
+  phf_generator 0.13.1
+  phf_generator 0.14.0
+  phf_macros 0.13.1
+  phf_macros 0.14.0
+  phf_shared 0.13.1
+  phf_shared 0.14.0
+License: MIT
+--------------------------------------------------------------------------------
+
+The MIT License (MIT)
+
+Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+6 crates under this text:
   core-foundation 0.10.1
   core-foundation-sys 0.8.7
   core-graphics 0.25.0
   core-graphics-types 0.2.0
+  string_cache 0.11.0
   string_cache 0.9.0
 License: MIT
 --------------------------------------------------------------------------------
@@ -16842,18 +16861,41 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-5 crates under this text:
-  unic-char-property 0.9.0
-  unic-char-range 0.9.0
-  unic-common 0.9.0
-  unic-ucd-ident 0.9.0
-  unic-ucd-version 0.9.0
+6 crates under this text:
+  html5ever 0.39.0
+  html5ever 0.40.1
+  markup5ever 0.39.0
+  markup5ever 0.40.0
+  web_atoms 0.2.6
+  web_atoms 0.3.0
 License: MIT
 --------------------------------------------------------------------------------
 
-Copyright (c) The UNIC Project Developers
+Copyright (c) 2014 The html5ever Project Developers
 
-License text: MIT, in the appendix at the end of this file.
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 5 crates under this text:
@@ -16866,6 +16908,41 @@ License: MIT
 --------------------------------------------------------------------------------
 
 Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+4 crates under this text:
+  bit-set 0.11.1
+  bit-set 0.8.0
+  bit-vec 0.10.2
+  bit-vec 0.8.0
+License: MIT
+--------------------------------------------------------------------------------
+
+Copyright (c) 2023 The Rust Project Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -16906,69 +16983,9 @@ License text: MIT, in the appendix at the end of this file.
 
 --------------------------------------------------------------------------------
 4 crates under this text:
-  phf 0.13.1
-  phf_generator 0.13.1
-  phf_macros 0.13.1
-  phf_shared 0.13.1
-License: MIT
---------------------------------------------------------------------------------
-
-The MIT License (MIT)
-
-Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software is furnished to do so,
-subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
-FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
-COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
-IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
-CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
---------------------------------------------------------------------------------
-4 crates under this text:
-  schemars 0.8.22
-  schemars 0.9.0
-  schemars 1.2.2
-  schemars_derive 0.8.22
-License: MIT
---------------------------------------------------------------------------------
-
-MIT License
-
-Copyright (c) 2019 Graham Esau
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
---------------------------------------------------------------------------------
-3 crates under this text:
-  cssparser 0.36.0
-  cssparser-macros 0.6.1
+  cssparser 0.37.0
+  cssparser 0.38.0
+  cssparser-macros 0.7.1
   dtoa-short 0.3.5
 License: MPL-2.0
 --------------------------------------------------------------------------------
@@ -17348,6 +17365,37 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 
 --------------------------------------------------------------------------------
+4 crates under this text:
+  schemars 0.8.22
+  schemars 0.9.0
+  schemars 1.2.2
+  schemars_derive 0.8.22
+License: MIT
+--------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2019 Graham Esau
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
 3 crates under this text:
   darling 0.23.0
   darling_core 0.23.0
@@ -17475,40 +17523,6 @@ DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 3 crates under this text:
-  html5ever 0.38.0
-  markup5ever 0.38.0
-  web_atoms 0.2.6
-License: MIT
---------------------------------------------------------------------------------
-
-Copyright (c) 2014 The html5ever Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
---------------------------------------------------------------------------------
-3 crates under this text:
   idna 1.1.0
   percent-encoding 2.3.2
   url 2.5.9
@@ -17580,41 +17594,6 @@ License: MIT
 --------------------------------------------------------------------------------
 
 Copyright (c) 2016 The Rust Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
---------------------------------------------------------------------------------
-3 crates under this text:
-  rand 0.9.5
-  rand_chacha 0.9.0
-  rand_core 0.9.5
-License: MIT
---------------------------------------------------------------------------------
-
-Copyright 2018 Developers of the Rand project
-Copyright (c) 2014 The Rust Project Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -17738,8 +17717,8 @@ DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 2 crates under this text:
-  alloc-no-stdlib 2.0.4
-  brotli-decompressor 5.0.3
+  alloc-no-stdlib 3.0.0
+  brotli-decompressor 6.4.2
 License: BSD-3-Clause AND MIT
 --------------------------------------------------------------------------------
 
@@ -17787,12 +17766,12 @@ THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 2 crates under this text:
-  bit-set 0.8.0
-  bit-vec 0.8.0
+  const-oid 0.10.3
+  cpufeatures 0.3.1
 License: MIT
 --------------------------------------------------------------------------------
 
-Copyright (c) 2023 The Rust Project Developers
+Copyright (c) 2020-2026 The RustCrypto Project Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -17944,7 +17923,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 2 crates under this text:
-  dirs 6.0.0
+  dirs 7.0.0
   dirs-sys 0.5.0
 License: MIT
 --------------------------------------------------------------------------------
@@ -17968,6 +17947,41 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+--------------------------------------------------------------------------------
+2 crates under this text:
+  dom_query 0.28.0
+  dom_query 0.30.0
+License: MIT
+--------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2023 Mykola Humanov
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+This project contains portions of code and architectural concepts originally
+derived from the "nipper" project (https://github.com/importcjj/nipper),
+developed by Chen Jiaju, licensed under the MIT License and the Apache License 2.0 (dual licensed).
 
 --------------------------------------------------------------------------------
 2 crates under this text:
@@ -18339,8 +18353,8 @@ License: Apache-2.0
 
 --------------------------------------------------------------------------------
 2 crates under this text:
-  muda 0.19.3
-  tray-icon 0.24.2
+  muda 0.20.0
+  tray-icon 0.25.1
 License: MIT
 --------------------------------------------------------------------------------
 
@@ -18368,36 +18382,14 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 2 crates under this text:
-  png 0.17.16
-  png 0.18.1
+  ndk-context 0.1.1
+  ndk-sys 0.6.0+11769913
 License: MIT
 --------------------------------------------------------------------------------
 
-Copyright (c) 2015 nwin
+Copyright (c) The Rust Windowing contributors
 
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
+License text: MIT, in the appendix at the end of this file.
 
 --------------------------------------------------------------------------------
 2 crates under this text:
@@ -18467,6 +18459,17 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+2 crates under this text:
+  selectors 0.38.0
+  selectors 0.41.0
+License: MPL-2.0
+--------------------------------------------------------------------------------
+
+Copyright (c) The Servo Project Developers
+
+License text: MPL-2.0, in the appendix at the end of this file.
 
 --------------------------------------------------------------------------------
 2 crates under this text:
@@ -18571,41 +18574,8 @@ Copyright (c) Peter Atashian
 License text: MIT, in the appendix at the end of this file.
 
 --------------------------------------------------------------------------------
-2 crates under this text:
-  zerocopy 0.8.56
-  zerocopy-derive 0.8.56
-License: MIT
---------------------------------------------------------------------------------
-
-Copyright 2023 The Fuchsia Authors
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
---------------------------------------------------------------------------------
 1 crate under this text:
-  alloc-stdlib 0.2.4
+  alloc-stdlib 0.3.0
 License: BSD-3-Clause
 --------------------------------------------------------------------------------
 
@@ -18670,6 +18640,34 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
+  base64 0.23.1
+License: MIT
+--------------------------------------------------------------------------------
+
+The MIT License (MIT)
+
+Copyright (c) 2025 Alice Maz, Marshall Pierce
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+1 crate under this text:
   block-buffer 0.10.4
 License: MIT
 --------------------------------------------------------------------------------
@@ -18702,7 +18700,39 @@ DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  brotli 8.0.4
+  block-buffer 0.12.1
+License: MIT
+--------------------------------------------------------------------------------
+
+Copyright (c) 2018-2025 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+1 crate under this text:
+  brotli 9.1.5
 License: BSD-3-Clause AND MIT
 --------------------------------------------------------------------------------
 
@@ -19277,7 +19307,7 @@ their own copyright notices and license terms:
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  cfb 0.7.3
+  cfb 0.14.0
 License: MIT
 --------------------------------------------------------------------------------
 
@@ -19302,6 +19332,38 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+--------------------------------------------------------------------------------
+1 crate under this text:
+  chacha20 0.10.2
+License: MIT
+--------------------------------------------------------------------------------
+
+Copyright (c) 2019-2026 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
@@ -19704,6 +19766,38 @@ DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
+  crypto-common 0.2.2
+License: MIT
+--------------------------------------------------------------------------------
+
+Copyright (c) 2021-2026 RustCrypto Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+1 crate under this text:
   defmt-parser 1.0.0
 License: MIT
 --------------------------------------------------------------------------------
@@ -19772,6 +19866,39 @@ DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
+  digest 0.11.3
+License: MIT
+--------------------------------------------------------------------------------
+
+Copyright (c) 2017-2025 RustCrypto Developers
+Copyright (c) 2017 Artyom Pavlov
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+1 crate under this text:
   dispatch2 0.3.1
 License: MIT
 --------------------------------------------------------------------------------
@@ -19799,40 +19926,6 @@ License: MIT
 Copyright (c) Szymon Wieloch, OpenByte
 
 License text: MIT, in the appendix at the end of this file.
-
---------------------------------------------------------------------------------
-1 crate under this text:
-  dom_query 0.27.0
-License: MIT
---------------------------------------------------------------------------------
-
-MIT License
-
-Copyright (c) 2023 Mykola Humanov
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
----
-
-This project contains portions of code and architectural concepts originally
-derived from the "nipper" project (https://github.com/importcjj/nipper),
-developed by Chen Jiaju, licensed under the MIT License and the Apache License 2.0 (dual licensed).
 
 --------------------------------------------------------------------------------
 1 crate under this text:
@@ -20544,6 +20637,38 @@ THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
+  hybrid-array 0.4.15
+License: MIT
+--------------------------------------------------------------------------------
+
+Copyright (c) 2022-2026 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+1 crate under this text:
   hyper 1.11.0
 License: MIT
 --------------------------------------------------------------------------------
@@ -20596,7 +20721,7 @@ THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  ico 0.5.0
+  ico 0.6.0
 License: MIT
 --------------------------------------------------------------------------------
 
@@ -20656,7 +20781,7 @@ DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  infer 0.19.0
+  infer 0.22.0
 License: MIT
 --------------------------------------------------------------------------------
 
@@ -20765,7 +20890,7 @@ License text: MIT, in the appendix at the end of this file.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  json-patch 3.0.1
+  json-patch 4.2.0
 License: MIT
 --------------------------------------------------------------------------------
 
@@ -20793,7 +20918,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  jsonptr 0.6.3
+  jsonptr 0.7.1
 License: MIT
 --------------------------------------------------------------------------------
 
@@ -20821,7 +20946,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  keyboard-types 0.7.0
+  keyboard-types 0.8.3
 License: MIT
 --------------------------------------------------------------------------------
 
@@ -21089,16 +21214,6 @@ License: MIT
 --------------------------------------------------------------------------------
 
 Copyright (c) The Rust Mobile contributors
-
-License text: MIT, in the appendix at the end of this file.
-
---------------------------------------------------------------------------------
-1 crate under this text:
-  ndk-sys 0.6.0+11769913
-License: MIT
---------------------------------------------------------------------------------
-
-Copyright (c) The Rust Windowing contributors
 
 License text: MIT, in the appendix at the end of this file.
 
@@ -21746,37 +21861,11 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  powerfmt 0.2.0
+  png 0.18.1
 License: MIT
 --------------------------------------------------------------------------------
 
-Copyright (c) 2023 Jacob Pratt et al.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
---------------------------------------------------------------------------------
-1 crate under this text:
-  ppv-lite86 0.2.21
-License: MIT
---------------------------------------------------------------------------------
-
-Copyright (c) 2019 The CryptoCorrosion Contributors
+Copyright (c) 2015 nwin
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -21801,6 +21890,32 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+1 crate under this text:
+  powerfmt 0.2.0
+License: MIT
+--------------------------------------------------------------------------------
+
+Copyright (c) 2023 Jacob Pratt et al.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
@@ -21859,6 +21974,71 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+1 crate under this text:
+  rand 0.10.4
+License: MIT
+--------------------------------------------------------------------------------
+
+Copyright 2018 Developers of the Rand project
+Copyright (c) 2014 The Rust Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+1 crate under this text:
+  rand_core 0.10.1
+License: MIT
+--------------------------------------------------------------------------------
+
+Copyright (c) 2018-2026 The Rand Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
@@ -21973,7 +22153,7 @@ THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  rfd 0.16.0
+  rfd 0.17.2
 License: MIT
 --------------------------------------------------------------------------------
 
@@ -22033,16 +22213,6 @@ DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  selectors 0.36.1
-License: MPL-2.0
---------------------------------------------------------------------------------
-
-Copyright (c) The Servo Project Developers
-
-License text: MPL-2.0, in the appendix at the end of this file.
-
---------------------------------------------------------------------------------
-1 crate under this text:
   sha2 0.10.9
 License: MIT
 --------------------------------------------------------------------------------
@@ -22050,6 +22220,41 @@ License: MIT
 Copyright (c) 2006-2009 Graydon Hoare
 Copyright (c) 2009-2013 Mozilla Foundation
 Copyright (c) 2016 Artyom Pavlov
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+1 crate under this text:
+  sha2 0.11.3
+License: MIT
+--------------------------------------------------------------------------------
+
+Copyright (c) 2016-2026 The RustCrypto Project Developers
+Copyright (c) 2016 Artyom Pavlov
+Copyright (c) 2009-2013 Mozilla Foundation
+Copyright (c) 2006-2009 Graydon Hoare
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -22303,7 +22508,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  swift-rs 1.0.8
+  swift-rs 1.0.9
 License: MIT
 --------------------------------------------------------------------------------
 
@@ -22527,7 +22732,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  tao 0.35.3
+  tao 0.37.3
 License: Apache-2.0
 --------------------------------------------------------------------------------
 
@@ -22565,7 +22770,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  tauri-plugin-single-instance 2.4.3
+  tauri-plugin-single-instance 2.5.5
 License: MIT
 --------------------------------------------------------------------------------
 
@@ -22870,7 +23075,7 @@ authorization of the copyright holder.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  urlpattern 0.3.0
+  urlpattern 0.6.0
 License: MIT
 --------------------------------------------------------------------------------
 
@@ -22989,6 +23194,34 @@ THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
+  web-time 1.1.0
+License: MIT
+--------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2023 dAxpeDDa
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+1 crate under this text:
   webkit2gtk 2.0.2
 License: MIT
 --------------------------------------------------------------------------------
@@ -23041,7 +23274,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  webview2-com 0.38.2
+  webview2-com 0.39.1
 License: MIT
 --------------------------------------------------------------------------------
 
@@ -23061,7 +23294,7 @@ License text: MIT, in the appendix at the end of this file.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  webview2-com-sys 0.38.2
+  webview2-com-sys 0.39.1
 License: MIT
 --------------------------------------------------------------------------------
 
@@ -23097,7 +23330,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  window-vibrancy 0.6.0
+  window-vibrancy 0.8.1
 License: MIT
 --------------------------------------------------------------------------------
 
@@ -23125,7 +23358,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 1 crate under this text:
-  wry 0.55.1
+  wry 0.57.4
 License: MIT
 --------------------------------------------------------------------------------
 

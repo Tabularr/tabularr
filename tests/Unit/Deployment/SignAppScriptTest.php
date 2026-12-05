@@ -122,6 +122,57 @@ final class SignAppScriptTest extends TestCase
         self::assertFileEquals($this->native('app/Tabularr.app/' . self::SERVER . '/runtime/frankenphp/frankenphp'), $bundle . '/Contents/MacOS/frankenphp');
     }
 
+    /**
+     * The Homebrew tarball is signed where it lies: its frankenphp and a server bundle added with
+     * the tarball's version, each with the hardened runtime and the server's entitlements, because
+     * the Mac window opens only a Server that carries the release's Developer ID signature.
+     */
+    public function testTheServerTarballIsSignedInPlaceWithAServerBundle(): void
+    {
+        $tarball = $this->makeServerTarball();
+        $before = (string) hash_file('sha256', $this->native(basename($tarball)));
+
+        $process = $this->runScript(['--server', $tarball], []);
+        $output = $process->getOutput() . $process->getErrorOutput();
+        $calls = $this->recordedCalls();
+        $entitlements = $this->bashPath(self::repoPath()) . '/deploy/macos/entitlements/server.plist';
+        $signer = 'sign --pem-file ' . $this->root . '/identity/key.pem --pem-file ' . $this->root . '/identity/cert.pem --for-notarization ';
+        $flags = "--code-signature-flags runtime --entitlements-xml-file {$entitlements} ";
+
+        self::assertSame(0, $process->getExitCode(), $output);
+        self::assertCount(2, $calls, $output);
+        self::assertMatchesRegularExpression('~^' . preg_quote($signer . $flags, '~') . '\S+/tabularr/runtime/frankenphp/frankenphp$~', $calls[0] ?? '');
+        self::assertMatchesRegularExpression('~^' . preg_quote($signer . $flags, '~') . '\S+/tabularr/deploy/macos/server-bundle/Tabularr\.app$~', $calls[1] ?? '');
+        $after = (string) hash_file('sha256', $this->native(basename($tarball)));
+        self::assertNotSame($before, $after, 'The tarball is replaced by the signed one.');
+        self::assertSame(['SHA256=' . $after, 'TARBALL=' . $tarball], array_slice(explode("\n", trim($process->getOutput())), -2));
+
+        $unpacked = $this->root . '/unpacked-server';
+        $this->shell('mkdir -p "$1" && tar -xzf "$2" -C "$1"', $unpacked, $tarball)->mustRun();
+        $bundle = $this->native('unpacked-server/tabularr/deploy/macos/server-bundle/Tabularr.app');
+        $plist = (string) file_get_contents($bundle . '/Contents/Info.plist');
+        self::assertMatchesRegularExpression('~<key>CFBundleShortVersionString</key>\s*<string>0\.1\.0</string>~', $plist);
+        self::assertMatchesRegularExpression('~<key>CFBundleVersion</key>\s*<string>10500</string>~', $plist);
+        self::assertFileEquals($this->native('server/tabularr/runtime/frankenphp/frankenphp'), $bundle . '/Contents/MacOS/frankenphp');
+        self::assertFileEquals($this->native('server/tabularr/deploy/macos/server-bundle/Tabularr.icns'), $bundle . '/Contents/Resources/Tabularr.icns');
+        self::assertFileExists($this->native('unpacked-server/tabularr/src/a.php'), 'The rest of the tarball stays.');
+    }
+
+    /** A Mach-O file in the tarball other than frankenphp stops the signing, and the tarball stays. */
+    public function testAnUnknownMachOFileInTheServerTarballSignsNothing(): void
+    {
+        $this->writeMachO('server/tabularr/runtime/other');
+        $tarball = $this->makeServerTarball();
+        $before = (string) hash_file('sha256', $this->native(basename($tarball)));
+
+        $process = $this->runScript(['--server', $tarball], []);
+
+        self::assertSame(1, $process->getExitCode());
+        self::assertStringContainsString('tabularr/runtime/other is a Mach-O file this script has no entitlements for', $process->getErrorOutput());
+        self::assertSame([], $this->recordedCalls());
+        self::assertSame($before, (string) hash_file('sha256', $this->native(basename($tarball))));
+    }
+
     /** Nothing the identity file names reaches the output, and a failure names no value. */
     public function testTheIdentityIsNeverPrinted(): void
     {
@@ -341,6 +392,30 @@ final class SignAppScriptTest extends TestCase
         $this->writeMachO($server . '/runtime/frankenphp/frankenphp');
         $this->writeMachO($server . '/deploy/macos/Tabularr');
         $this->shell('tar -C "$2" -czf "$1" Tabularr.app', $this->root . '/Tabularr-0.1.0.10500-beta.app.tar.gz', $this->root . '/app')->mustRun();
+    }
+
+    /**
+     * The stand-in Homebrew tarball as deploy/macos/stage-payload.sh packs it, with its one Mach-O
+     * file, and the path the script is given.
+     */
+    private function makeServerTarball(): string
+    {
+        $server = 'server/tabularr';
+        if (!is_dir($this->native($server . '/deploy/macos/server-bundle'))) {
+            mkdir($this->native($server . '/deploy/macos/server-bundle'), 0o777, true);
+        }
+        if (!is_dir($this->native($server . '/src'))) {
+            mkdir($this->native($server . '/src'), 0o777, true);
+        }
+        copy(self::repoPath() . '/deploy/macos/server-bundle/Info.plist', $this->native($server . '/deploy/macos/server-bundle/Info.plist'));
+        file_put_contents($this->native($server . '/deploy/macos/server-bundle/Tabularr.icns'), 'icns');
+        file_put_contents($this->native($server . '/deploy/macos/Tabularr'), "#!/bin/sh\n");
+        file_put_contents($this->native($server . '/src/a.php'), "<?php\n");
+        $this->writeMachO($server . '/runtime/frankenphp/frankenphp');
+        $tarball = $this->root . '/tabularr-0.1.0.10500-beta-macos-arm64.tar.gz';
+        $this->shell('tar -C "$2" -czf "$1" tabularr', $tarball, $this->root . '/server')->mustRun();
+
+        return $tarball;
     }
 
     /** A 64-bit Mach-O file's magic number, which is all the script reads. */

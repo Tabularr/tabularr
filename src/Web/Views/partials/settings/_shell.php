@@ -54,7 +54,7 @@ $sectionHead = static function (string $id, string $actionsHtml = '') use ($shel
         : 'fa-solid ' . $section['icon']);
     $tag = '';
     if (($section['tag'] ?? '') !== '') {
-        $tone = ($section['dev'] ?? false) ? BadgeTone::Warning : BadgeTone::Neutral;
+        $tone = ($section['dev'] ?? false) ? BadgeTone::Info : BadgeTone::Neutral;
         $tag = ' ' . Badge::html($section['tag'], $tone, small: true);
         if (isset($section['shellTag'])) {
             $tag = ' <span class="settings-in-browser">' . Badge::html($section['tag'], $tone, small: true) . '</span>'
@@ -71,7 +71,7 @@ $sectionHead = static function (string $id, string $actionsHtml = '') use ($shel
     $actions = $actionsHtml !== '' ? '<div class="settings-section-actions">' . $actionsHtml . '</div>' : '';
 
     return '<header class="settings-section-head">'
-        . '<span class="icon-tile icon-tile--sm' . (($section['dev'] ?? false) ? ' icon-tile--warning' : '') . '"><i class="' . $iconClasses . '" aria-hidden="true"></i></span>'
+        . '<span class="icon-tile icon-tile--sm' . (($section['dev'] ?? false) ? ' icon-tile--info' : '') . '"><i class="' . $iconClasses . '" aria-hidden="true"></i></span>'
         . '<div class="settings-section-text"><h2>' . ViewEscape::escape($section['title']) . $tag . '</h2>' . $description . '</div>'
         . $actions
         . '</header>';
@@ -95,7 +95,7 @@ $shellRail = static function () use ($shellSections): string {
                 : '<div class="section-nav-sep" role="presentation"></div>';
             $group = $sectionGroup;
         }
-        $dev = ($section['dev'] ?? false) ? ' ' . Badge::html('Dev', BadgeTone::Warning, small: true) : '';
+        $dev = ($section['dev'] ?? false) ? ' ' . Badge::html('Dev', BadgeTone::Info, small: true) : '';
         $advanced = ($section['advanced'] ?? false) ? ' data-advanced' : '';
         $links .= '<a class="section-nav-item section-nav-item--sm section-nav-item--strip-narrow settings-rail-link" href="#' . ViewEscape::escape($id) . '"' . $advanced . '>' . ViewEscape::escape($section['title']) . $dev . '</a>';
     }

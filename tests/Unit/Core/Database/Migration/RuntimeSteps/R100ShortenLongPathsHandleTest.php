@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Database\Migration\RuntimeSteps;
 
 use App\Core\Database\Migration\RuntimeSteps\R100ShortenLongPathsHandle;
-use App\Core\Database\Migration\Steps\V301ShortenLongPaths;
+use App\Core\Database\Migration\Steps\V302ShortenLongPaths;
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LoggerInterface;
@@ -39,9 +39,9 @@ final class R100ShortenLongPathsHandleTest extends TestCase
     /** The handles are the ones the task's labels before and after schema step 301 give. */
     public function testTheHandlesFollowTheLabels(): void
     {
-        foreach (V301ShortenLongPaths::LABELS as [$old, $new]) {
+        foreach (V302ShortenLongPaths::LABELS as [$old, $new]) {
             self::assertSame(TaskDefinition::handleOf($new), R100ShortenLongPathsHandle::HANDLES[TaskDefinition::handleOf($old)] ?? null, $old);
         }
-        self::assertCount(count(V301ShortenLongPaths::LABELS), R100ShortenLongPathsHandle::HANDLES);
+        self::assertCount(count(V302ShortenLongPaths::LABELS), R100ShortenLongPathsHandle::HANDLES);
     }
 }

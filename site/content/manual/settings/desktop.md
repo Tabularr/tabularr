@@ -171,10 +171,11 @@ The menu bar is the strip along the top of a Mac's screen. Its left end has the 
 
 *App* puts the window's own buttons and *Back*, *Forward*, and *Reload* in the top bar, so the bar has less room than it has in a browser. When the search field would get too narrow, the bar's buttons give way one step at a time:
 
-1. The links to pages such as {page:Staged} show only their icons and counts.
-2. They fold into the *Pages* button.
-3. *Tasks*, *Settings*, and *Pages* show only their icons.
-4. The logo shows only its mark, and the memory widget only its icon.
+1. The links to pages where nothing waits, such as {page:Staged} with no files, fold into the button with three dots.
+2. The links to pages where something waits show only their icons and counts.
+3. Every link to a page folds into the button with three dots, which shows the sum of their counts.
+4. *Tasks* and *Settings* show only their icons.
+5. The logo shows only its mark, and the memory widget only its icon.
 
 Hover over a button to see its name.
 

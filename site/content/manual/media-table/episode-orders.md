@@ -66,7 +66,7 @@ Each series with files is in one group, and each group shows how many series it 
 | *Hidden* | The series you hid. *Unhide* puts a series back in its group |
 | *Changed in Plex* | Tabularr set the series' order in Plex. *Undo…* puts back the order it had before |
 
-![The Ready to Switch group of Episodes, with an anime that one TMDB order fits](shot:episode-orders "Ready to Switch. The series shows how many of its episodes each order holds in each season, and the ways out in the order to try them.")
+![The Ready to Switch group of Episodes, with Slam Dunk, an anime that one TMDB order fits](shot:episode-orders "Ready to Switch. For each order the series shows how many of its files are at their own numbers, whether Plex offers it, how many episodes it holds in each season, and the ways out in the order to try them.")
 
 *Waiting for Title Matching*, *Not Fetched Yet*, *Hidden*, and *Changed in Plex* only show when they have a series in them.
 
@@ -167,7 +167,7 @@ The list shows each file's episode on the left and the order's episode on the ri
 
 When the series is in a Plex that can set its episode order, *Set in Plex…* above the list opens [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex) for the series, with the order you compare chosen if Plex offers it.
 
-![Compare Episodes for Batman: The Brave and the Bold](shot:compare-episodes "Each file beside its episode in TMDB Aired, with how sure the match is and what it is based on.")
+![Compare Episodes for The Prince of Tennis II, an anime whose later seasons TMDB Aired numbers otherwise](shot:compare-episodes "Each file beside its episode in TMDB Aired. The first season fits, and the State column marks each later file that has a different number, needs a review, or is not in the order.")
 
 A file whose match isn't sure has a list. Choose the episode that is in the file, or *No Episode* when the provider doesn't have it. A match marked *Sure* can be wrong too, and *Change* beside it opens the same list.
 

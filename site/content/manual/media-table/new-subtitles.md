@@ -54,7 +54,7 @@ A subtitle can be out of sync with its video, so that each line shows up a littl
 A subtitle file holds the lines of a video's dialogue with the time each line shows up, such as `Show - S01E01.en.srt` beside `Show - S01E01.mkv`. A video can also carry subtitles inside it as tracks. Sonarr, Radarr, and Bazarr name a subtitle file after its video, with its language before the extension.
 <!-- /fold -->
 
-*Subtitles* in the top bar, beside *Matches*, opens the page and counts the subtitles that wait for a check. The count changes as soon as a subtitle arrives or you check one, in every open window, and the link hides while no subtitle waits. The *Pages* button in the top bar lists {page:NewSubtitles} at any time, with its count or *None waiting*, unless {setting:new_subtitles.enabled} is off, when neither the bar nor the menu shows the page.
+*Subtitles* in the top bar, beside *Matches*, opens the page and counts the subtitles that wait for a check. The count changes as soon as a subtitle arrives or you check one, in every open window, and while no subtitle waits the link shows only its icon. When the window is too narrow for the top bar, the link folds into the button with three dots, whose menu lists {page:NewSubtitles} with its count or *None waiting*. While {setting:new_subtitles.enabled} is off, neither the bar nor the menu shows the page.
 
 ## Finding a subtitle
 
@@ -276,7 +276,7 @@ A video from another release can have another intro or another frame rate at the
 
 | Setting | Does |
 |---|---|
-| {setting:new_subtitles.enabled} | Lists each subtitle that arrives. It is on unless you turn it off, on {page:Settings.Scanning} or on the Features step of {page:Setup}. While it is off, nothing new is listed and the top bar and its *Pages* menu show no link to the page, but the page keeps every row and every check |
+| {setting:new_subtitles.enabled} | Lists each subtitle that arrives. It is on unless you turn it off, on {page:Settings.Scanning} or on the Features step of {page:Setup}. While it is off, nothing new is listed and the top bar shows no link to the page, but the page keeps every row and every check |
 | {setting:new_subtitles.languages} | Lists only the subtitles in these languages, English unless you choose others, so a subtitle in a language you never watch never reaches the page |
 | {setting:new_subtitles.list_no_language} | Lists a subtitle when neither its file name nor its track says a language, because Tabularr cannot tell its language until someone looks |
 | {setting:new_subtitles.list_embedded} | Lists the subtitle tracks inside the videos as well as the subtitle files. It is off unless you turn it on, because a track inside a downloaded video was nearly always checked by its uploader or comes from the streaming service the video came from |

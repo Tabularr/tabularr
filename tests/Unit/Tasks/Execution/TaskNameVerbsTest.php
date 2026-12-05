@@ -7,7 +7,7 @@ namespace Tests\Unit\Tasks\Execution;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Database\Migration\Steps\V254TaskCatalogNames;
 use App\Core\Database\Migration\Steps\V271LockTaskNames;
-use App\Core\Database\Migration\Steps\V301ShortenLongPaths;
+use App\Core\Database\Migration\Steps\V302ShortenLongPaths;
 use App\Kernel\Definitions\ConnectionsDefinitions;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskRegistry;
@@ -99,8 +99,8 @@ final class TaskNameVerbsTest extends TestCase
     {
         $registry = new TaskRegistry();
         $labels = self::labels();
-        foreach ([...array_map(null, array_keys(V254TaskCatalogNames::LABELS), V254TaskCatalogNames::LABELS), ...array_map(null, array_keys(V271LockTaskNames::LABELS), V271LockTaskNames::LABELS), ...array_map(null, array_keys(V301ShortenLongPaths::LABELS), V301ShortenLongPaths::LABELS)] as [$key, [$former, $name]]) {
-            self::assertSame(self::RENAMED_AGAIN[$key] ?? V271LockTaskNames::LABELS[$key][1] ?? V301ShortenLongPaths::LABELS[$key][1] ?? $name, $registry->get($key)?->getLabel(), $key);
+        foreach ([...array_map(null, array_keys(V254TaskCatalogNames::LABELS), V254TaskCatalogNames::LABELS), ...array_map(null, array_keys(V271LockTaskNames::LABELS), V271LockTaskNames::LABELS), ...array_map(null, array_keys(V302ShortenLongPaths::LABELS), V302ShortenLongPaths::LABELS)] as [$key, [$former, $name]]) {
+            self::assertSame(self::RENAMED_AGAIN[$key] ?? V271LockTaskNames::LABELS[$key][1] ?? V302ShortenLongPaths::LABELS[$key][1] ?? $name, $registry->get($key)?->getLabel(), $key);
             self::assertNotContains($former, $labels, 'A former name names a task again.');
         }
 

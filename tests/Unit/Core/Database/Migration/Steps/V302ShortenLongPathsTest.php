@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
-use App\Core\Database\Migration\Steps\V301ShortenLongPaths;
+use App\Core\Database\Migration\Steps\V302ShortenLongPaths;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Tasks\Execution\TaskRegistry;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
- * V301 renames what Tabularr named after Shorten Long Filenames and nothing a person named, drops
+ * V302 renames what Tabularr named after Shorten Long Filenames and nothing a person named, drops
  * the options that counted words so each run takes the default that counts characters, and adds
  * the records of what the task shortened.
  */
-final class V301ShortenLongPathsTest extends LibraryMutationDatabaseTest
+final class V302ShortenLongPathsTest extends LibraryMutationDatabaseTest
 {
-    private const string TASK = V301ShortenLongPaths::TASK_KEY;
+    private const string TASK = V302ShortenLongPaths::TASK_KEY;
 
     private const string OTHER_TASK = 'eb7dd9e5';
 
@@ -118,16 +118,16 @@ final class V301ShortenLongPathsTest extends LibraryMutationDatabaseTest
     /** The new label is the task's label now, and an imported file's word counts are dropped for that task alone. */
     public function testTheNewLabelIsTheTasksLabel(): void
     {
-        foreach (V301ShortenLongPaths::LABELS as $key => [, $new]) {
+        foreach (V302ShortenLongPaths::LABELS as $key => [, $new]) {
             self::assertSame($new, (new TaskRegistry())->get($key)?->getLabel(), $key);
         }
-        self::assertSame(['dry_run' => true], V301ShortenLongPaths::options(self::TASK, ['fewest_title_words' => 2, 'dry_run' => true]));
-        self::assertSame(['fewest_title_words' => 2], V301ShortenLongPaths::options(self::OTHER_TASK, ['fewest_title_words' => 2]));
+        self::assertSame(['dry_run' => true], V302ShortenLongPaths::options(self::TASK, ['fewest_title_words' => 2, 'dry_run' => true]));
+        self::assertSame(['fewest_title_words' => 2], V302ShortenLongPaths::options(self::OTHER_TASK, ['fewest_title_words' => 2]));
     }
 
     private function applyTwice(): void
     {
-        $step = new V301ShortenLongPaths();
+        $step = new V302ShortenLongPaths();
         self::assertSame([301, true], [$step->targetVersion(), $step->describe() !== '']);
         foreach ([1, 2] as $_) {
             self::assertSucceeded($step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger));

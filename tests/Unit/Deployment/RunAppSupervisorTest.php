@@ -173,10 +173,12 @@ final class RunAppSupervisorTest extends TestCase
 
     /**
      * Records its arguments and signs nothing, or fails with a reason when a case asks it to.
-     * FAKE_CODESIGN_VERIFY_EXIT fails a check alone, and FAKE_CODESIGN_EXIT fails every call.
+     * FAKE_CODESIGN_VERIFY_EXIT fails a check alone, FAKE_CODESIGN_REJECTS fails the check of a
+     * path that holds its text, and FAKE_CODESIGN_EXIT fails every call.
      */
     private const string FAKE_CODESIGN = 'codesign() { echo "$*" >> "$TABULARR_DATA_DIR/codesign"; '
         . 'if [ "$1" = --verify ] && [ -n "${FAKE_CODESIGN_VERIFY_EXIT:-}" ]; then echo "the fake codesign rejects it" >&2; return "$FAKE_CODESIGN_VERIFY_EXIT"; fi; '
+        . 'if [ "$1" = --verify ] && [ -n "${FAKE_CODESIGN_REJECTS:-}" ] && [[ "$*" == *"$FAKE_CODESIGN_REJECTS"* ]]; then echo "the fake codesign rejects it" >&2; return 1; fi; '
         . '[ -z "${FAKE_CODESIGN_EXIT:-}" ] || echo "the fake codesign refused" >&2; return "${FAKE_CODESIGN_EXIT:-0}"; }; ';
 
     /**
@@ -1813,7 +1815,32 @@ Content-Type: application/json
         self::assertSame(3, $this->recorded('runs'));
     }
 
-    /** A signed bundle whose copy codesign rejects is left, and the server signs one of its own. */
+    /**
+     * A signed bundle whose copy codesign rejects runs where it is, once codesign accepts it there,
+     * because an ad-hoc copy carries no Team ID, and the Mac window opens no Server without one.
+     */
+    public function testASignedBundleWhoseCopyDoesNotVerifyRunsWhereItIs(): void
+    {
+        $this->programLinkTo('v2');
+        $this->addSignedBundle($this->programRoot . '/v2', '10500');
+
+        $process = $this->linkedProcess(['FAKE_LAUNCHCTL' => $this->launchctl, 'FAKE_CODESIGN_REJECTS' => '/.partial.'], mac: true);
+        $process->run();
+        $output = $process->getOutput() . $process->getErrorOutput();
+        $runs = $this->recordedLines('runs');
+
+        self::assertSame(0, $process->getExitCode(), $output);
+        self::assertCount(1, $runs, $output);
+        self::assertStringEndsWith('/deploy/macos/server-bundle/Tabularr.app/Contents/MacOS/frankenphp', $runs[0]);
+        self::assertStringNotContainsString($this->dataDir, $runs[0], 'The shipped bundle runs, not a copy in the data root.');
+        self::assertStringContainsString('codesign does not accept the copy of ', $output);
+        self::assertStringContainsString('so the server runs the signed bundle where it is: ', $output);
+        self::assertMatchesRegularExpression('~^--verify --strict \S+/deploy/macos/server-bundle/Tabularr\.app$~m', $this->codesignCalls(), 'The shipped bundle is checked before it runs.');
+        self::assertStringNotContainsString('--sign', $this->codesignCalls(), 'A signed bundle is never signed again, and no ad-hoc one is made.');
+        self::assertSame([], $this->bundleExecutables(), 'Nothing of the rejected copy is left.');
+    }
+
+    /** A signed bundle that codesign rejects even where it is gives way to an ad-hoc one. */
     public function testASignedBundleThatDoesNotVerifyGivesWayToAnAdHocOne(): void
     {
         $this->programLinkTo('v2');

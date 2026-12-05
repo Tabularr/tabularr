@@ -41,6 +41,19 @@ pub fn ask(window: &tauri::WebviewWindow) {
     let _ = window.eval(script());
 }
 
+/// Where a Mac window's bottom edge goes, in AppKit's coordinates that count up from the bottom of
+/// the screen, so that its top edge stays where it was when its height changes.
+///
+/// `keep_content_below_title_bar` takes the full-size content flag off a window that is already
+/// placed, and AppKit then grows the frame by the title bar from a bottom edge it keeps. The
+/// window-state plugin has put the top edge where the window was last time by then, because tao
+/// 0.37 places a Mac window at once, so a window that kept its bottom edge opened a title bar
+/// higher at every start.
+#[cfg(any(target_os = "macos", test))]
+pub fn bottom_keeping_the_top(bottom: f64, height: f64, new_height: f64) -> f64 {
+    bottom + height - new_height
+}
+
 fn script() -> String {
     format!(
         r#"(function () {{
@@ -78,6 +91,15 @@ mod tests {
         assert!(decorated(TitleBar::App, true));
         assert!(decorated(TitleBar::System, true));
         assert_eq!(effective(TitleBar::App), TitleBar::System);
+    }
+
+    /// A window that grows by a title bar of 32 points keeps its top edge, so its bottom edge
+    /// moves 32 points down, which is a lower number in AppKit's coordinates.
+    #[test]
+    fn a_window_that_grows_keeps_its_top_edge() {
+        assert_eq!(bottom_keeping_the_top(328.0, 620.0, 652.0), 296.0);
+        assert_eq!(bottom_keeping_the_top(296.0, 652.0, 652.0), 296.0);
+        assert_eq!(bottom_keeping_the_top(0.0, 652.0, 620.0), 32.0);
     }
 
     /// The script names the command the shell registers, the marker the layout renders and the

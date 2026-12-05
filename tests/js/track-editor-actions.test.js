@@ -45,6 +45,11 @@ describe('the bar', () => {
     });
 
     it('dismisses editor toasts when cleared, keeps page notifications and preserves the edit for Undo', () => {
+        // The bar and a field on screen have a height, which jsdom does not give them, and a
+        // toast is anchored only to an element on screen.
+        const onScreen = () => ({top: 300, bottom: 330, left: 400, right: 500, width: 100, height: 30, x: 400, y: 300});
+        bar().getBoundingClientRect = onScreen;
+        field('a1', 'title').getBoundingClientRect = onScreen;
         select('a2');
         press(action('remove'));
         const undoToast = toastEl();

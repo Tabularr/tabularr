@@ -605,7 +605,7 @@ describe("media detail title tags", () => {
             destinationPath: destination,
             jobId: 42,
         }}));
-        await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith("/ui/tasks/42", {credentials: "same-origin", method: "GET", headers: {}}));
+        await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith("/ui/tasks/42", {credentials: "same-origin", cache: "no-store", method: "GET", headers: {}}));
 
         window.dispatchEvent(new CustomEvent("task-progress-event", {detail: JSON.stringify({
             task_job_id: 42,

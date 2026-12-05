@@ -73,6 +73,15 @@
     color: var(--warning-icon);
 }
 
+/* News, a person's own choice, or a limit, none of which is a fault. */
+.inline-status--info {
+    color: var(--info-text);
+}
+
+.inline-status--info > .inline-status__icon {
+    color: var(--info-icon);
+}
+
 @keyframes inline-status-fade {
     0%, 55% {
         opacity: 1;

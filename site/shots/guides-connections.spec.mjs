@@ -79,9 +79,9 @@ shot("plex-provider-answer", {after: (page) => showAdvancedSettings(page, false)
 });
 
 // The same section with the Tabularr Metadata Provider on: Host and Port, the Address, Add to Plex, and Last Asked,
-// which says that Plex has not asked yet. The section is taller than a window 900 pixels high, and a picture
-// taken in one cut off half of its last row, so the window is taller.
-shot("plex-provider-host", {redact: PROVIDER_ADDRESS, after: plexProviderOff, viewport: {width: 1600, height: 1200}}, async (page) => {
+// which says that Plex has not asked yet. The window is narrow, so each setting's text and its control sit close
+// together and the text reads at the picture's own size, and tall enough for the whole section.
+shot("plex-provider-host", {redact: PROVIDER_ADDRESS, after: plexProviderOff, viewport: {width: 1200, height: 1500}}, async (page) => {
     await showAdvancedSettings(page, true);
     await providerSwitch(page, true);
     const section = page.locator("#plex-provider");

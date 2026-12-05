@@ -160,10 +160,11 @@ final class MacosPayloadTest extends TestCase
     }
 
     /**
-     * The server bundle's ad-hoc signature covers the macOS FrankenPHP, the bundle's Info.plist
-     * byte for byte, comment included, and its icon. A Mac keeps a folder or network answer only
-     * while that signature stays the same, so a change to any of them asks every Mac user again,
-     * once per protected place.
+     * The ad-hoc server bundle run-app.sh builds for a program folder that ships no signed one
+     * covers the macOS FrankenPHP, the bundle's Info.plist byte for byte, comment included, and its
+     * icon. A Mac keeps a folder or network answer to it only while that signature stays the same,
+     * so a change to any of them asks again, once per protected place. A release's bundle carries
+     * the Developer ID, which keys every answer to the Team ID instead.
      */
     public function testEveryInputOfTheServerBundlesSignatureIsPinned(): void
     {
@@ -183,9 +184,9 @@ final class MacosPayloadTest extends TestCase
                 'desktop/icons/icon.icns'                        => '4a271ed6bfb88cac7d905d62321ff5099c4a2d71a449a22300a05dbe0f7335af',
             ],
             $inputs,
-            'This change gives the Mac server bundle a new signature, so after the upgrade macOS asks every Mac user '
-            . 'again before Tabularr reads the Desktop, Documents, Downloads, a removable or network volume, or the local '
-            . 'network. Ship it when that is worth one more round of prompts, put it in the changelog, and update the hash here.',
+            'This change gives an ad-hoc Mac server bundle a new signature, so after the upgrade macOS asks again before '
+            . 'a Tabularr without the Developer ID reads the Desktop, Documents, Downloads, a removable or network volume, or '
+            . 'the local network. Ship it when that is worth one more round of prompts, and update the hash here.',
         );
     }
 
@@ -264,6 +265,35 @@ final class MacosPayloadTest extends TestCase
         self::assertStringContainsString('rcodesign_quietly staple "$IMAGE"', $sign);
         self::assertStringNotContainsString('"$RCODESIGN" sign', $sign, "rcodesign's output names the certificate, so it never reaches the console.");
         self::assertDoesNotMatchRegularExpression('/\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{10}\b/', $sign, 'No Team ID is written into the script.');
+    }
+
+    /**
+     * The Mac window opens only a Server signed with Tabularr's Developer ID, so the release signs
+     * the Homebrew tarball on the build rig right after it is packed: its frankenphp, and the server
+     * bundle run-app.sh runs as it is. The formula's test checks both on the user's Mac, and the
+     * Mac app's ad-hoc build leaves the tarball's bundle out, because signing it again would break
+     * its seal.
+     */
+    public function testTheHomebrewTarballIsSignedWithTheReleasesDeveloperId(): void
+    {
+        $build = (string) file_get_contents(self::root() . '/deploy/build.ps1');
+        $macos = substr($build, (int) strpos($build, 'function Invoke-MacosBuild'), 4000);
+        self::assertStringContainsString('deploy/macos/sign-app.sh --server', $macos);
+        self::assertLessThan(
+            (int) strpos($macos, "Write-BuildRecord 'macos-server'"),
+            (int) strpos($macos, 'deploy/macos/sign-app.sh --server'),
+            'The build record describes the signed tarball.',
+        );
+        self::assertStringContainsString('TABULARR_SIGNING_IDENTITY', $macos);
+
+        self::assertStringContainsString('system "codesign", "--verify", "--strict", libexec/"runtime/frankenphp/frankenphp"', $this->formula());
+        self::assertStringContainsString('system "codesign", "--verify", "--strict", libexec/"deploy/macos/server-bundle/Tabularr.app"', $this->formula());
+        self::assertStringNotContainsString('ad-hoc one', $this->formula());
+
+        $app = (string) file_get_contents(self::root() . '/deploy/macos/build-app.sh');
+        $dropped = strpos($app, 'rm -rf "$APP/Contents/Resources/server/deploy/macos/server-bundle/Tabularr.app"');
+        self::assertNotFalse($dropped, "The ad-hoc build drops the tarball's signed bundle.");
+        self::assertLessThan((int) strpos($app, 'log "signing ad hoc"'), $dropped);
     }
 
     /**

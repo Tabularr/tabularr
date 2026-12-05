@@ -1,5 +1,5 @@
 /**
- * A button in the top bar that opens a menu of rows, as the System Menu and the Pages button do.
+ * A button in the top bar that opens a menu of rows, as the System Menu and the More Pages button do.
  *
  * The button carries `aria-haspopup="menu"` and the panel `role="menu"`, and that pair promises
  * the arrow keys, so this gives both of them the same keys. ArrowDown and ArrowUp on the closed
@@ -9,8 +9,9 @@
  * the menu and puts the focus back on the button through `app/menu-controller`. Choosing a row
  * closes the menu.
  *
- * The button is found under `root` on every event rather than held, because the Pages button
- * lives in a live region whose refresh may hand the page a new element for it. The open state is
+ * The button is found under `root` on every event rather than held, because the More Pages button
+ * lives in a live region whose refresh may hand the page a new element for it. A row the page does
+ * not draw, such as a More Pages row whose page still shows in the bar, is not one the keys reach. The open state is
  * the button's `aria-expanded`, which `app/dom-morph` keeps through such a refresh.
  */
 
@@ -61,9 +62,13 @@ export function bindMenuButton(spec) {
         button?.setAttribute("aria-expanded", String(open));
     };
 
-    /** @returns {HTMLElement[]} the focusable rows, in visual order */
+    /** @returns {HTMLElement[]} the focusable rows the menu draws, in visual order */
     const menuItems = function () {
-        return Array.prototype.slice.call(panel.querySelectorAll(spec.items));
+        /** @type {HTMLElement[]} */
+        const rows = Array.prototype.slice.call(panel.querySelectorAll(spec.items));
+        const view = panel.ownerDocument.defaultView;
+
+        return view ? rows.filter((row) => view.getComputedStyle(row).display !== "none") : rows;
     };
 
     /**

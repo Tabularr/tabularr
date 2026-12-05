@@ -151,12 +151,15 @@ final class PlaywrightConfigTest extends TestCase
      * failed pictures that had nothing to do with the page. A run in a worktree failed every
      * test that way. `.claude/launch.json` gives the preview 1 GB.
      */
+    /** The fixture server's PHP arguments are tests/Visual/fixture-php.mjs's, which tests/js/visual-fixture-php.test.js runs. */
     public function testTheFixtureServerHasTheMemoryAndTheOpcodeCacheOfTheAppsServer(): void
     {
-        $server = $this->read('tests/Visual/fixture-server.mjs');
+        $arguments = $this->read('tests/Visual/fixture-php.mjs');
 
-        self::assertMatchesRegularExpression('~"-d",\s*"memory_limit=(?:[5-9]\d\dM|[1-9]G)"~', $server, 'The fixture server runs PHP with the php.ini memory limit.');
-        self::assertMatchesRegularExpression('~"-d",\s*"opcache\.enable_cli=1"~', $server, 'The fixture server compiles every class again on every request.');
+        self::assertStringContainsString('fixturePhpArguments(port, documentRoot)', $this->read('tests/Visual/fixture-server.mjs'), 'The fixture server starts PHP with the arguments fixture-php.mjs gives.');
+        self::assertMatchesRegularExpression('~"-d",\s*"memory_limit=(?:[5-9]\d\dM|[1-9]G)"~', $arguments, 'The fixture server runs PHP with the php.ini memory limit.');
+        self::assertMatchesRegularExpression('~"-d",\s*"opcache\.enable_cli=1"~', $arguments, 'The fixture server compiles every class again on every request.');
+        self::assertMatchesRegularExpression('~"-d",\s*"ffi\.enable=1"~', $arguments, 'Without FFI, a Windows fixture asks PowerShell for the memory on every request.');
     }
 
     public function testTheRunTidiesUpAfterItselfAtBothEnds(): void

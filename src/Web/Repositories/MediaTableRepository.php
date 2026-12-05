@@ -623,6 +623,14 @@ class MediaTableRepository
      * with the request's filter, so a file that stopped matching since the order was read is left
      * out, and the total is the order's, or the one the grid already holds.
      *
+     * The first block of a view builds no order: when none is kept, or a change reached it, the
+     * block is read as before and the order is built once its answer is sent, through
+     * {@see MediaQueryState::$afterAnswer}. Building the order costs more than reading the first
+     * block, 0.71 s against 0.55 s for the series of a library of a million files, and every later
+     * block then reads the order in about 15 ms. A later block that finds no order builds it before
+     * it answers, because reading a block deep in the view sorts every file before it and costs
+     * more than the build.
+     *
      * @param string[] $visibleColumnKeys
      * @return Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int}>|null
      */
@@ -637,13 +645,17 @@ class MediaTableRepository
             return null;
         }
         $key = sha1(implode(' ', [$state->cacheKey(), $state->sort, $state->dir, $state->naturalSort ? 'natural' : 'binary']));
-        $block = $this->keptFlatOrders->block(
-            $key,
-            fn(bool $changedOnly): BuiltQuery => $this->mediaTableQueryBuilder->buildKeptOrderQuery($plain, $changedOnly) ?? new BuiltQuery('SELECT NULL AS id WHERE 0', []),
-            $state->offset(),
-            $state->perPage ?? 0,
-        );
+        $order = fn(bool $changedOnly): BuiltQuery => $this->mediaTableQueryBuilder->buildKeptOrderQuery($plain, $changedOnly) ?? new BuiltQuery('SELECT NULL AS id WHERE 0', []);
+        $firstBlock = $state->offset() === 0;
+        $block = $this->keptFlatOrders->block($key, $order, $state->offset(), $state->perPage ?? 0, !$firstBlock);
         if ($block === null) {
+            if ($firstBlock) {
+                $orders = $this->keptFlatOrders;
+                $state->afterAnswer = static function () use ($orders, $key, $order): void {
+                    $orders->keep($key, $order);
+                };
+            }
+
             return null;
         }
         // Every file of the order passes the filter, so its rows are read by id without testing the

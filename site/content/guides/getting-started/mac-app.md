@@ -66,7 +66,7 @@ macOS says in a notification that Tabularr can run in the background. System Set
 
 ![Login Items in System Settings, with Tabularr running in the background](shot:mac-login-items "Login Items lists the service as Tabularr. The other entries belong to the Mac the shot was taken on."){.narrow}
 
-If you installed the server with [Homebrew](homebrew-on-a-mac.md) before, Tabularr opens that server and leaves it as it is, so Homebrew keeps updating it. To have Tabularr run its own server instead, run `brew services stop tabularr` in Terminal, then open Tabularr again. Both use the same settings and libraries, but macOS asks once more about each protected folder, because the two servers are signed differently.
+If you installed the server with [Homebrew](homebrew-on-a-mac.md) before, Tabularr opens that server and leaves it as it is, so Homebrew keeps updating it. A Homebrew server from 0.1.0-beta carries no signature of Tabularr's, so the window does not open it and asks you to run `brew upgrade tabularr` in Terminal first. To have Tabularr run its own server instead, run `brew services stop tabularr` in Terminal, then open Tabularr again. Both use the same settings and libraries, and macOS keeps your answers about protected folders, because both servers carry the same signature.
 
 The server keeps running when you close the window. On the Mac itself, `http://localhost:7676` opens it in any browser.
 

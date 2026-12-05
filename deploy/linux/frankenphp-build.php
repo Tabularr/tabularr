@@ -944,24 +944,7 @@ function verify(string $binary, array $extensions, array $recipe): void
     }
     say('curl speaks ' . implode(', ', $curl['protocols']) . ', without IDN, GSS-API, Kerberos, and SPNEGO');
 
-    // static-php-cli's own SQLite is older, so a build that lost the recipe's source shows
-    // here, as does one whose configure left out a feature the app's schema uses.
-    $probe = tempnam(sys_get_temp_dir(), 'probe') . '.php';
-    file_put_contents($probe, '<?php $db = new SQLite3(":memory:"); $rows = $db->query("PRAGMA compile_options"); $options = []; while (($row = $rows->fetchArray(SQLITE3_NUM)) !== false) { $options[] = $row[0]; } echo json_encode(["sqlite3" => SQLite3::version()["versionString"], "pdo" => (new PDO("sqlite::memory:"))->query("SELECT sqlite_version()")->fetchColumn(), "options" => $options]);');
-    $sqlite = json_decode(capture(sprintf('%s php-cli %s', escapeshellarg($binary), escapeshellarg($probe))), true);
-    unlink($probe);
-    if (!is_array($sqlite) || !is_array($sqlite['options'] ?? null)) {
-        fail('the binary did not report its SQLite');
-    }
-    $expected = (string) $recipe['sources']['sqlite']['version'];
-    if ($sqlite['sqlite3'] !== $expected || $sqlite['pdo'] !== $expected) {
-        fail("the binary's SQLite3 reports SQLite {$sqlite['sqlite3']} and its PDO {$sqlite['pdo']}, and the recipe pins {$expected}");
-    }
-    $lacking = array_values(array_diff(SQLITE_OPTIONS, $sqlite['options']));
-    if ($lacking !== []) {
-        fail('the binary\'s SQLite is built without ' . implode(', ', $lacking));
-    }
-    say("SQLite {$expected} with " . implode(', ', $sqlite['options']));
+    verifySqlite($binary, (string) $recipe['sources']['sqlite']['version'], SQLITE_OPTIONS);
 
     // posix_spawn() reports a program that is not there to proc_open() itself, and fork() starts
     // a child that exits 127, so the answer tells which one the binary uses.
@@ -995,6 +978,58 @@ function verify(string $binary, array $extensions, array $recipe): void
         fail('a spawn asking for a working directory did not run in it: ' . json_encode($cwdResult));
     }
     say("a spawn asking for a working directory runs in it ({$cwdTarget})");
+}
+
+/**
+ * Refuses a binary whose SQLite3 and PDO SQLite are not SQLite `$version` with every compile option
+ * in `$options`, or cannot make the trigram FTS5 table the Media table's search reads.
+ *
+ * static-php-cli's own SQLite is older, so a build that lost the recipe's source shows here, as
+ * does one whose configure left out a feature the app's schema uses. SQLite added the trigram
+ * tokenizer to FTS5 in 3.34, and no compile option names it, so the probe makes such a table with
+ * each driver, as the schema step V299FileNameSearchIndex does, and a runtime without it never
+ * ships to fail at that step of its first start.
+ *
+ * @param list<string> $options
+ */
+function verifySqlite(string $binary, string $version, array $options): void
+{
+    $probe = tempnam(sys_get_temp_dir(), 'probe') . '.php';
+    file_put_contents($probe, <<<'PHP'
+        <?php
+        function made(callable $make) { try { $make(); return null; } catch (Throwable $e) { return $e->getMessage(); } }
+        $trigram = "CREATE VIRTUAL TABLE probe_names USING fts5(name, tokenize='trigram', detail=full)";
+        $db = new SQLite3(":memory:");
+        $db->enableExceptions(true);
+        $rows = $db->query("PRAGMA compile_options");
+        $options = [];
+        while (($row = $rows->fetchArray(SQLITE3_NUM)) !== false) { $options[] = $row[0]; }
+        $pdo = new PDO("sqlite::memory:", null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        echo json_encode([
+            "sqlite3" => SQLite3::version()["versionString"],
+            "pdo" => $pdo->query("SELECT sqlite_version()")->fetchColumn(),
+            "options" => $options,
+            "trigram" => ["SQLite3" => made(function () use ($db, $trigram) { $db->exec($trigram); }), "PDO" => made(function () use ($pdo, $trigram) { $pdo->exec($trigram); })],
+        ]);
+        PHP);
+    $sqlite = json_decode(capture(sprintf('%s php-cli %s', escapeshellarg($binary), escapeshellarg($probe))), true);
+    unlink($probe);
+    if (!is_array($sqlite) || !is_array($sqlite['options'] ?? null) || !is_array($sqlite['trigram'] ?? null)) {
+        fail('the binary did not report its SQLite');
+    }
+    if ($sqlite['sqlite3'] !== $version || $sqlite['pdo'] !== $version) {
+        fail("the binary's SQLite3 reports SQLite {$sqlite['sqlite3']} and its PDO {$sqlite['pdo']}, and the recipe pins {$version}");
+    }
+    $lacking = array_values(array_diff($options, $sqlite['options']));
+    if ($lacking !== []) {
+        fail('the binary\'s SQLite is built without ' . implode(', ', $lacking));
+    }
+    $refused = array_filter($sqlite['trigram'], static fn($error): bool => $error !== null);
+    if ($refused !== []) {
+        fail('the binary\'s SQLite cannot make a trigram FTS5 table, which the search of file names needs: '
+            . implode('; ', array_map(static fn(string $driver, $error): string => "{$driver} says {$error}", array_keys($refused), $refused)));
+    }
+    say("SQLite {$version} with " . implode(', ', $sqlite['options']) . ', and a trigram FTS5 table made through SQLite3 and PDO');
 }
 
 /**

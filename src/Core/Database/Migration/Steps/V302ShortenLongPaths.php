@@ -16,7 +16,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
 /**
- * v300 to v301: Shorten Long Filenames is Shorten Long Paths for Windows, keeps the fewest
+ * v301 to v302: Shorten Long Filenames is Shorten Long Paths for Windows, keeps the fewest
  * characters of a title rather than the fewest words, can shorten the title folder, and keeps
  * what it shortened.
  *
@@ -38,7 +38,7 @@ use App\Core\Utils\RowCast;
  * One transaction covers it all, so a failure changes nothing, and a second run finds the column,
  * the table, and the names in place and changes nothing.
  */
-final class V301ShortenLongPaths implements MigrationStep
+final class V302ShortenLongPaths implements MigrationStep
 {
     /** The task's key, which it keeps. */
     public const string TASK_KEY = '180674e4';
@@ -66,7 +66,7 @@ final class V301ShortenLongPaths implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 301;
+        return 302;
     }
 
     public function describe(): string

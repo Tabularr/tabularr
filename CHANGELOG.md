@@ -15,6 +15,9 @@ All notable changes to this project are documented here. The format follows
   because a count of words is no count of characters, so set the new options again where you
   changed the old ones. With the default, more files may fail than before, because a title keeps
   more of itself, and *Shorten the Title Folder* can make room for them.
+- **Deploy — On a Mac that runs Tabularr's server with Homebrew, update it with Homebrew too.** The
+  Mac app opens only a server that carries Tabularr's signature, and a Homebrew server from
+  0.1.0-beta carries none, so run `brew upgrade tabularr` in Terminal when you update the Mac app.
 
 ### Added
 
@@ -136,6 +139,62 @@ All notable changes to this project are documented here. The format follows
   whole character in a title without spaces, with three dots, and a title no longer than its floor
   is never cut. The result of a file that cannot fit counts its figures in characters, such as
   *To keep the first 24 characters of the episode title, it would have to lose 17 characters.*
+- **Performance — The counts of Media Server Episodes no longer read every media server file on a
+  database that has no statistics of its tables yet.** The counts of the files a media server shows
+  as the wrong episode, which Metadata Matches shows and the task worker and your own hides and
+  unhides count again, read only those files whatever SQLite knows of the tables. Before, a
+  database whose media server files had not been analyzed yet, as on a new install whose media
+  server is read outside a library scan until the night's maintenance, read every file of each
+  media server for each count.
+
+- **Performance — Automatic MediaInfo Workers reaches its number of reads within the first seconds
+  of a read.** When MediaInfo Workers is Automatic, the measuring that doubles the reads at the
+  start of a scan's MediaInfo step or of Read Detailed MediaInfo takes steps of a second rather
+  than four, so a fast disk reads at its full number a few seconds in. A slow disk or a network
+  share, which finishes the files of a step more slowly, measures as before.
+
+- **Deploy — The Linux runtime build refuses a SQLite that cannot make the index the search of file
+  names reads.** The build's check of the runtime makes a trigram FTS5 table through SQLite3 and
+  through PDO, as the Windows build's check does, so a runtime whose SQLite lacks the trigram
+  tokenizer stops the build rather than failing an install's update to the search index.
+- **Desktop — The desktop window runs on Tauri 2.12.** The window on Windows, Linux, and the Mac
+  moved from Tauri 2.11 to Tauri 2.12.7, with the plugins, WebView2, and windowing crates of that
+  release. The five unic crates, which nobody maintains any longer and which Tauri 2.11 used to
+  read the addresses a window's permissions name, left the window with it, so the crate audit of
+  `composer security` warns of six crates rather than eleven. Building the window needs Rust 1.90
+  or newer, which the pinned Rust 1.99.1 is.
+
+- **Desktop — On Windows the plugin that keeps the window to one process follows Tauri 2.12.**
+  Tabularr's copy of it moved to 2.5.5, the release made for Tauri 2.12, and keeps the two fixes
+  that "On Windows a later launch reaches the open Tabularr whole" under Fixed describes: an
+  argument that holds a `|` arrives as one argument, and a launch made while Tabularr is still
+  opening waits for it. With 2.5.5, the open window may come to the front when a later launch asks
+  it to, and lets go of its lock when Tabularr exits.
+
+- **Security — The desktop window's pages still cannot open the Open and Save dialogs.** The dialog
+  plugin's release that goes with Tauri 2.12, 2.8.4, still adds every file or folder picked in
+  those dialogs to what the window may read, which CVE-2026-95627 describes, and no release fixes
+  it yet. The window's pages keep only the message dialog, and the folder and program pickers of
+  Settings stay Tabularr's own.
+
+- **UI — News, a person's own choices, and limits are drawn in blue rather than amber.** Amber now
+  means only that something is wrong or needs care before acting. A newer release on Settings,
+  Status, in the Updates section, a newer build of a media tool, the developer-only Settings
+  sections and their Dev badge, a file that moved or was renamed in a title's folder history, an
+  extension group you overrode, the New Subtitles line that says List New Subtitles is off, and
+  Edit Subtitles' note that it lists only its first videos now show in the blue information color
+  with the information icon. Failed update checks, Experimental, Deprecated, Lossy, Removes
+  Tracks, and the questions before an action that cannot be taken back stay amber. Edit
+  Subtitles' note also reads as one sentence again, where its words stood in three columns.
+- **UI — Each page of Tabularr's own shows in the top bar at every count, and a button with three
+  dots holds what the bar has no room for.** *Staged*, *Matches*, and *Subtitles* show only their
+  icons while nothing waits there, and their names and counts while something does, so the
+  *Pages* button is gone. When the window is too narrow, the icons where nothing waits fold into
+  the button with three dots first and the pages where something waits last, and its menu lists
+  each folded page with its count or *None waiting*. Once every page has folded, the button shows
+  the sum of their counts, and its tooltip lists what waits on a line each. *Tasks* shows only its
+  icon while nothing runs, and its name and count while something does. *Tasks* and *Settings*
+  never fold, and every icon shown alone keeps its name as its tooltip.
 
 - **Security — The Mac app opens a Server only when it carries Tabularr's own signature.** The
   window checks the program on Tabularr's port against the Developer ID signature of Tabularr's
@@ -143,6 +202,13 @@ All notable changes to this project are documented here. The format follows
   A program that Tabularr did not sign, even one put in the folder of a stopped Server, gets no
   request, and the start screen names it and the file it runs and says why the window does not open
   it.
+
+- **Deploy — The Tabularr server that Homebrew installs carries Tabularr's signature.** Its
+  FrankenPHP and the server bundle it runs from carry Tabularr's Developer ID signature, as the Mac
+  app's server does, so the Mac app opens a Homebrew server. A Homebrew server from 0.1.0-beta
+  carries no signature, so the Mac app's start screen says to run `brew upgrade tabularr` in
+  Terminal. macOS asks once more about each protected folder after that update, and keeps your
+  answers at later updates.
 
 - **Desktop — The startup problem on Windows names each program that holds the port on a line of its
   own.** The report under *Show Startup Problem* in the tray icon's menu, on the start screen, and in
@@ -260,13 +326,28 @@ All notable changes to this project are documented here. The format follows
 
 - **Performance — A Flat View that the table's indexes cannot page scrolls in milliseconds after its
   first 200 rows.** Tabularr keeps the order of such a view, such as one filtered to series or sorted
-  by Audio Bit Depth, from its first block, and brings it up to date from the change journal, so each
-  later block reads 200 files by their place in it instead of sorting the view again. On a library of
-  a million files a later block of the series took 0.3 to 0.7 seconds and now takes 10 to 35 ms, and
-  one sorted by Audio Bit Depth took 0.8 to 4.1 seconds and now takes 13 to 75 ms. The first block
-  builds the order, so it takes longer than before: 0.7 seconds for the series, against 0.55, and
-  1.3 to 1.4 seconds by Audio Bit Depth, against 0.8.
+  by Audio Bit Depth, and brings it up to date from the change journal, so each later block reads 200
+  files by their place in it instead of sorting the view again. On a library of a million files a
+  later block of the series took 0.2 to 0.5 seconds and now takes 8 to 21 ms, and one sorted by Audio
+  Bit Depth took 0.6 to 4.6 seconds and now takes 10 to 38 ms. The first block is read as before and
+  Tabularr builds the order once that block is sent, so the first block takes as long as it did
+  before: about 0.2 seconds for the series and 0.6 seconds by Audio Bit Depth.
 
+- **Performance — Tabs that open the same page at once get its rows and panels together.** Chrome
+  sends a request for an address only after an earlier tab's request for the same address has its
+  answer, unless the request asks it not to keep the answer, so six tabs of the Media page got their
+  rows and each of their panels one tab after another. Tabularr's pages now ask that way for their
+  rows, their panels, and their other reads, whose answers Tabularr never lets a browser keep, so
+  the tabs get them at the same time. The pages themselves still arrive one tab after another.
+- **Performance — A task run no longer reads the default Folder View before its first write unless
+  someone opened it that day.** The count Tabularr makes of the default Folder View when a run ends
+  counted as the view being opened, so every run read that view before its first write, as it does
+  for the views people opened in the last day. That count no longer does.
+- **Performance — Three indexes an earlier update removed are back, because Tabularr reads with
+  them on a large library.** They serve a scan's check of whether a file it finds is already known
+  with the same size and time, the audio tracks of one file, and the presets of one kind. The update
+  adds them, and a test of the database now fails when an index that no test shows in use is added
+  or one that a test shows in use is removed.
 - **Performance — A Folder View sorted by Path shows its folders in milliseconds.** Its first block
   read through the index of every path in the library, about 5 seconds on a library of a million
   files, and now reads each folder from its own place in an index, in under 20 ms. A sort by a column
@@ -407,6 +488,27 @@ All notable changes to this project are documented here. The format follows
   picture shows Tom and Jerry waiting under *To Decide* with three close candidates and the details
   of the first one open, so you see what its score is made of, and the Episode Orders picture shows
   Slam Dunk, an anime whose sources number its episodes differently.
+
+- **Docs — The website's picture of Compare Episodes shows an anime whose files no TMDB order fits.**
+  It shows The Prince of Tennis II in TMDB Aired, whose first season fits, so the *State* column
+  marks each later file that has a different number, needs a review, or is not in the order.
+
+- **Docs — The website's Episode Orders picture shows Slam Dunk's card as Episode Matching draws it
+  now,** with how many files each order holds at their own numbers and whether Plex offers it. The
+  Metadata Matches picture keeps Tom and Jerry, which its scenario now finds by the title's own
+  heading, so a later run shows it too.
+
+- **Docs — The website's Style Preset Builder picture shows the side where the styles are,** each
+  style's *When*, its *Style*, and the preview of a cell, and the Filter Preset Builder picture shows
+  the column picker of its last row open under the two rows above it.
+
+- **Docs — The website's pictures of the Custom Metadata Provider for Plex section, the preset
+  menu, and Edit Subtitles read more easily.** The section is taken in a narrower and taller window,
+  so its text reads without opening the picture, the preset menu shows *Share…* as a pointer over
+  it shows it, and the player of Edit Subtitles shows the episode's video.
+
+- **Docs — The home page's "Tabularr Metadata Provider" links to its guide,** as the other links of
+  the home page do.
 
 - **UI — The Episode Matching card shows what each order can do, and Set Episode Order in Plex keeps its settings over its list.**
   The name of each order in a series' season table opens a menu with *Use in Tabularr*, *Set in
@@ -586,6 +688,33 @@ All notable changes to this project are documented here. The format follows
   TheTVDB* or *Metadata from TheTVDB* line, on Metadata Matches, Compare Providers, and the detail
   panel, took the accent color under the pointer and disappeared into the band over artwork. It now
   keeps the text color and is underlined.
+- **UI — The Share dialog of a preset gives a too-large preset's message a line of its own.** "The
+  preset is too large to carry in an address" stood in a narrow column beside the buttons, where it
+  took many lines, and now takes the dialog's width under its other text, in two lines at most. The
+  note under the checks, "Continue opens the website's form in a new tab", keeps the gap the
+  dialog's fields keep, where it touched the checks before.
+- **Tasks — "Task queued" after Run on the Run Task dialog shows in the corner of the window.**
+  The message no longer appears at the top left of the window, over the task monitor's header,
+  or moves while the task monitor loads. A message pinned beside a button that is then hidden or
+  replaced moves to the corner too, rather than staying where the button was.
+- **Deploy — A command run on a data root that no Tabularr of its own serves sends nothing to
+  another Tabularr on the same computer.** A command such as `bin/migrate.php` on a development
+  data root or on a copy of a database published its live updates to port 7676, the port of the
+  Tabularr installed on that computer, which refused them, and its background runner asked that
+  Tabularr's workers to release memory. Both now use only the port of the server the data root's
+  own rendered Caddyfile names, and a data root without one publishes nothing unless
+  `MERCURE_HUB_URL` names a hub.
+- **Docs — The settings and style guides name the color tokens the stylesheets define.**
+  `docs/SETTINGS_UI.md` named `--accent-10`, `--border-color`, and `--border-color-subtle`, and
+  the style guide's token table named `--warning-text-muted`, none of which exists. A test now
+  fails when a topic doc names a CSS custom property that no stylesheet, script, or view defines
+  or reads.
+- **Internal — The visual suite's Setup tests finish on Windows.** The suite's fixture server
+  starts PHP with FFI on, as the preview server does, so a page no longer asks PowerShell for the
+  machine's memory twice, which made each page take over a second and every test of
+  `setup-titles.spec.js` pass its time limit. Those tests, which open nine pages each, also get the
+  time of three tests.
+
 - **Desktop — The Linux start screen calls a program another copy of Tabularr only when it is.**
   When a program of your own account holds Tabularr's port, the start screen says another copy of
   Tabularr holds it only when that program is the package's own FrankenPHP, and calls any other
