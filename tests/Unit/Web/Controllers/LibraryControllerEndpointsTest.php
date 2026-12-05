@@ -131,13 +131,6 @@ final class LibraryControllerEndpointsTest extends TestCase
     /** @var list<string> The folders holding media the index holds under every path. */
     private array $mediaDirectories = [];
 
-    protected function tearDown(): void
-    {
-        @unlink($this->lockDir . '/' . \App\Library\Libraries\LibraryEditLock::FILE_NAME);
-        @rmdir($this->lockDir);
-        parent::tearDown();
-    }
-
     protected function setUp(): void
     {
         $this->libraryRepo = $this->createMock(LibraryRepository::class);
@@ -214,7 +207,7 @@ final class LibraryControllerEndpointsTest extends TestCase
                 self::createStub(ResultHandler::class),
             ),
             $this->moveFollowUp = $this->createMock(\App\Web\Services\LibraryPathMoveFollowUp::class),
-            \App\Library\Libraries\LibraryEditLock::in($this->lockDir = sys_get_temp_dir() . '/library-edit-lock-' . bin2hex(random_bytes(4))),
+            \App\Library\Libraries\LibraryEditLock::in($this->lockDir = $this->createTemporaryDirectory('library-edit-lock')),
         );
         $this->pathMetadata->method('posted')->willReturnCallback(fn(array $body): Result => $this->postedMetadata ?? Result::successWithArray(
             array_intersect_key($body, ['metadata_source' => 1, 'episode_order' => 1, 'provider_language' => 1, 'certification_country' => 1]),

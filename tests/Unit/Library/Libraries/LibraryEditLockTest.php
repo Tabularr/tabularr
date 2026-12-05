@@ -6,20 +6,18 @@ namespace Tests\Unit\Library\Libraries;
 
 use App\Library\Libraries\LibraryEditLock;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 final class LibraryEditLockTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private string $dir;
 
     protected function setUp(): void
     {
-        $this->dir = sys_get_temp_dir() . '/library-edit-lock-test-' . bin2hex(random_bytes(4));
-    }
-
-    protected function tearDown(): void
-    {
-        @unlink($this->dir . '/' . LibraryEditLock::FILE_NAME);
-        @rmdir($this->dir);
+        // The lock makes its folder, so the case names one inside a folder that lasts for the test.
+        $this->dir = $this->createTemporaryDirectory('library-edit-lock') . '/runtime';
     }
 
     /** The work runs while the lock is held, its value is handed back, and the lock is let go after it. */
