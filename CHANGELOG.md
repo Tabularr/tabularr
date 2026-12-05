@@ -249,6 +249,12 @@ All notable changes to this project are documented here. The format follows
   December 3, 2026* after that day had passed, *Plex stopped offering it on December 3, 2026*, as
   the warning of Set Episode Order in Plex now says too.
 
+- **UI — Set Episode Order in Plex calls TMDB by the name the rest of Tabularr uses.** The
+  tooltip of *Look for New Orders*, the line it shows when it is done, and the note over a series
+  whose TMDB orders Plex has not listed yet say TMDB where they said The Movie Database. The note
+  now reads *Plex lists only TMDB's aired order for this series*. The orders in the menus keep the
+  names Plex gives them, such as *The Movie Database (Aired)*.
+
 - **UI — The comparison of Episode Matching names its Baseline and Compared choices, and stays in
   sight.** A line under each menu of *Compare* says how its choice shows in the season tables, in
   the color of its tag: the first menu's row is tagged *Baseline*, where it said *Compared Against*,
