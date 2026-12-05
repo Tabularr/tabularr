@@ -50,6 +50,21 @@ final class FolderPickerController
     private const string SCOPE_OUTSIDE_LIBRARIES = 'outside-libraries';
     private const string SCOPE_LIBRARY_PATH = 'library-path';
 
+    /** The level that lists the libraries, above Library Paths, which only Run Task asks for. */
+    private const string LEVEL_LIBRARIES = 'libraries';
+
+    /** The level that lists one library's paths, opened from that library's arrow. */
+    private const string LEVEL_LIBRARY = 'library';
+
+    /** The crumb of the list of every library path, which holds paths rather than libraries. */
+    private const string LABEL_LIBRARY_PATHS = 'Library Paths';
+
+    /** The crumb of the list of the libraries. */
+    private const string LABEL_LIBRARIES = 'Libraries';
+
+    /** The crumb of the list of the server folders of every other scope. */
+    private const string LABEL_COMPUTER = 'Computer';
+
     /** The containment and listing authority, asking every disk question through the guard. */
     private readonly LibraryPathGuard $guard;
 
@@ -85,6 +100,7 @@ final class FolderPickerController
         $selectCurrent = $request->getBoolQuery('select_current', false);
         $fill = $request->getBoolQuery('fill', false);
         $flush = $request->getBoolQuery('flush', false);
+        $libraryLevel = $this->libraryLevel($request, $scope, $multi);
 
         $this->logger->debug(sprintf(
             'shellPartial: multi=%s pickerId=%s',
@@ -107,6 +123,8 @@ final class FolderPickerController
             'crumbs'        => [],
             'parentPath'    => '',
             'errorMessage'  => '',
+            'libraryLevel'  => $libraryLevel,
+            'libraries'     => $libraryLevel ? $this->librariesForTheScript($roots) : [],
         ];
 
         if ($roots === []) {
@@ -126,7 +144,7 @@ final class FolderPickerController
             && $this->allowedDestination($initial, $scope)
             ? (string) $this->rootGuard->realpath($initial)
             : '';
-        $viewData = array_merge($viewData, $this->buildLevel($start, $roots, $scope, $multi));
+        $viewData = array_merge($viewData, $this->buildLevel($start, $roots, $scope, $multi, $libraryLevel));
 
         return Response::html($this->viewRenderer->render('partials/folder-picker.php', $viewData));
     }
@@ -137,6 +155,11 @@ final class FolderPickerController
      * Renders one directory level for the given path.
      * An empty path lists roots for multiple selection or multiple roots.
      *
+     * A picker that asks with `library_level` also has the levels above its roots: `level`
+     * set to `libraries` lists the libraries, and `library` with a library's id lists that
+     * library's paths. A folder opened from those paths passes the same `library`, so its
+     * crumbs lead back through that library rather than through Library Paths.
+     *
      * The `realpath()` and {@see LibraryPathGuard::isWithin()} pair below is the sandbox.
      * It is what makes `?path=` unable to leave the selected server-owned scope, and it
      * resolves symlinks and `..` before deciding.
@@ -146,6 +169,9 @@ final class FolderPickerController
         $path = trim($request->getStringQuery('path'));
         $scope = $this->scope($request);
         $multi = $request->getBoolQuery('multi', false);
+        $libraryLevel = $this->libraryLevel($request, $scope, $multi);
+        $level = trim($request->getStringQuery('level'));
+        $libraryId = $request->getIntQuery('library', 0);
 
         $this->logger->debug('childrenPartial: path=' . $path, LogCategory::forClass(self::class));
 
@@ -158,7 +184,7 @@ final class FolderPickerController
         if ($path === '') {
             return Response::html($this->viewRenderer->render(
                 'partials/folder-picker-rows.php',
-                $this->buildLevel('', $roots, $scope, $multi),
+                $this->buildLevel('', $roots, $scope, $multi, $libraryLevel, $level, $libraryId),
             ));
         }
 
@@ -173,38 +199,199 @@ final class FolderPickerController
 
         return Response::html($this->viewRenderer->render(
             'partials/folder-picker-rows.php',
-            $this->buildLevel($realPath, $roots, $scope, $multi),
+            $this->buildLevel($realPath, $roots, $scope, $multi, $libraryLevel, '', $libraryId),
         ));
     }
 
+    /**
+     * Whether the picker has the Libraries level above Library Paths. Only a picker of the
+     * library paths that takes several folders, as Run Task's folder step does, asks for it,
+     * because a check on a library checks every path it holds.
+     */
+    private function libraryLevel(Request $request, string $scope, bool $multi): bool
+    {
+        return $scope === self::SCOPE_LIBRARIES && $multi && $request->getBoolQuery('library_level', false);
+    }
 
     /**
      * Builds the rows and breadcrumbs for a validated directory or the root entry point.
      *
+     * With the Libraries level on, `$level` names the libraries list or one library's paths
+     * when `$path` is empty, and `$libraryId` is the library a folder level was opened from.
+     *
      * @param list<string> $roots
-     * @return array{children: list<array{name: string, path: string}>, crumbs: list<array{label: string, path: string, isCurrent: bool}>, parentPath: string}
+     * @return array{children: list<array{name: string, path: string, libraryName?: string}>|list<array{name: string, path: string, libraryId: int, paths: list<string>}>, crumbs: list<array{label: string, path: string, isCurrent: bool, level: string, library: int}>, parentPath: string, level: string, libraryId: int}
      */
-    private function buildLevel(string $path, array $roots, string $scope, bool $multi): array
+    private function buildLevel(string $path, array $roots, string $scope, bool $multi, bool $libraryLevel = false, string $level = '', int $libraryId = 0): array
     {
-        if ($path === '' && ($multi || count($roots) > 1)) {
+        if ($libraryLevel && $path === '' && $level === self::LEVEL_LIBRARIES) {
             return [
-                'children'   => $this->destinationRows($this->rootsAsRows($roots), $scope),
-                'crumbs'     => [[
-                    'label' => $scope !== self::SCOPE_LIBRARIES ? 'Computer' : 'Libraries',
-                    'path' => '',
-                    'isCurrent' => true,
-                ]],
+                'children'   => $this->libraryRows($roots),
+                'crumbs'     => [self::librariesCrumb(true)],
                 'parentPath' => '',
+                'level'      => self::LEVEL_LIBRARIES,
+                'libraryId'  => 0,
+            ];
+        }
+
+        $library = $libraryLevel && $libraryId > 0 ? $this->library($libraryId, $roots) : null;
+        if ($library !== null && $path === '' && $level === self::LEVEL_LIBRARY) {
+            return [
+                'children'   => $this->rootsAsRows($library['roots']),
+                'crumbs'     => [self::librariesCrumb(false), self::libraryCrumb($library, true)],
+                'parentPath' => '',
+                'level'      => self::LEVEL_LIBRARY,
+                'libraryId'  => $library['id'],
+            ];
+        }
+
+        if ($path === '' && ($multi || count($roots) > 1)) {
+            $crumbs = $libraryLevel ? [self::librariesCrumb(false)] : [];
+            $crumbs[] = ['label' => self::rootsLabel($scope), 'path' => '', 'isCurrent' => true, 'level' => '', 'library' => 0];
+
+            return [
+                'children'   => $this->destinationRows($this->rootRows($roots, $scope), $scope),
+                'crumbs'     => $crumbs,
+                'parentPath' => '',
+                'level'      => '',
+                'libraryId'  => 0,
             ];
         }
 
         $target = $path === '' ? $roots[0] : $path;
+        // A folder keeps the library it was opened from only while it lies in one of its paths.
+        $containingRoot = self::containingRoot($target, $roots);
+        if ($library !== null && ($containingRoot === null || !in_array($containingRoot, $library['roots'], true))) {
+            $library = null;
+        }
 
         return [
             'children'   => $this->destinationRows($this->guard->listChildDirectories($target), $scope),
-            'crumbs'     => $this->buildCrumbs($target, $roots, $scope, $multi),
+            'crumbs'     => $this->buildCrumbs($target, $roots, $scope, $multi, $libraryLevel, $library),
             'parentPath' => $target,
+            'level'      => '',
+            'libraryId'  => $library['id'] ?? 0,
         ];
+    }
+
+    /** The crumb of the roots list: Library Paths for the libraries scope, Computer for the rest. */
+    private static function rootsLabel(string $scope): string
+    {
+        return $scope === self::SCOPE_LIBRARIES ? self::LABEL_LIBRARY_PATHS : self::LABEL_COMPUTER;
+    }
+
+    /** @return array{label: string, path: string, isCurrent: bool, level: string, library: int} */
+    private static function librariesCrumb(bool $isCurrent): array
+    {
+        return ['label' => self::LABEL_LIBRARIES, 'path' => '', 'isCurrent' => $isCurrent, 'level' => self::LEVEL_LIBRARIES, 'library' => 0];
+    }
+
+    /**
+     * @param array{id: int, name: string, roots: list<string>} $library
+     * @return array{label: string, path: string, isCurrent: bool, level: string, library: int}
+     */
+    private static function libraryCrumb(array $library, bool $isCurrent): array
+    {
+        return ['label' => $library['name'], 'path' => '', 'isCurrent' => $isCurrent, 'level' => self::LEVEL_LIBRARY, 'library' => $library['id']];
+    }
+
+    /**
+     * Every library with those of its paths that are among the roots, in the order of the
+     * Libraries settings page.
+     *
+     * @param list<string> $roots
+     * @return list<array{id: int, name: string, roots: list<string>}>
+     */
+    private function libraries(array $roots): array
+    {
+        $libraries = [];
+        foreach ($this->guard->librariesWithRoots() as $library) {
+            $library['roots'] = array_values(array_filter($library['roots'], static fn(string $root): bool => in_array($root, $roots, true)));
+            $libraries[] = $library;
+        }
+
+        return $libraries;
+    }
+
+    /**
+     * @param list<string> $roots
+     * @return array{id: int, name: string, roots: list<string>}|null
+     */
+    private function library(int $libraryId, array $roots): ?array
+    {
+        foreach ($this->libraries($roots) as $library) {
+            if ($library['id'] === $libraryId) {
+                return $library;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The rows of the Libraries level, each a library with the paths its check box checks.
+     *
+     * @param list<string> $roots
+     * @return list<array{name: string, path: string, libraryId: int, paths: list<string>}>
+     */
+    private function libraryRows(array $roots): array
+    {
+        $rows = [];
+        foreach ($this->libraries($roots) as $library) {
+            $rows[] = ['name' => $library['name'], 'path' => '', 'libraryId' => $library['id'], 'paths' => $library['roots']];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The libraries and their paths that folder-picker.js reads to say what is checked.
+     *
+     * @param list<string> $roots
+     * @return list<array{id: int, name: string, paths: list<string>}>
+     */
+    private function librariesForTheScript(array $roots): array
+    {
+        $libraries = [];
+        foreach ($this->libraries($roots) as $library) {
+            $libraries[] = ['id' => $library['id'], 'name' => $library['name'], 'paths' => $library['roots']];
+        }
+
+        return $libraries;
+    }
+
+    /**
+     * The roots as rows. On Library Paths a path whose folder name another path shares also
+     * names its library, so two folders called Movies can be told apart.
+     *
+     * @param list<string> $roots
+     * @return list<array{name: string, path: string, libraryName?: string}>
+     */
+    private function rootRows(array $roots, string $scope): array
+    {
+        $rows = $this->rootsAsRows($roots);
+        if ($scope !== self::SCOPE_LIBRARIES) {
+            return $rows;
+        }
+
+        $counts = array_count_values(array_map(static fn(array $row): string => mb_strtolower($row['name']), $rows));
+        if ($counts === [] || max($counts) < 2) {
+            return $rows;
+        }
+
+        $owners = [];
+        foreach ($this->guard->librariesWithRoots() as $library) {
+            foreach ($library['roots'] as $root) {
+                $owners[$root] = $library['name'];
+            }
+        }
+        foreach ($rows as $index => $row) {
+            if ($counts[mb_strtolower($row['name'])] > 1 && isset($owners[$row['path']])) {
+                $rows[$index]['libraryName'] = $owners[$row['path']];
+            }
+        }
+
+        return $rows;
     }
 
     /**
@@ -223,13 +410,11 @@ final class FolderPickerController
     }
 
     /**
-     * Builds breadcrumbs from the roots list to the current directory.
-     * Multiple selection includes the roots list when only one root exists.
+     * The root `$realPath` lies in, the longest when roots nest, or null for none.
      *
      * @param list<string> $roots
-     * @return list<array{label: string, path: string, isCurrent: bool}>
      */
-    private function buildCrumbs(string $realPath, array $roots, string $scope, bool $multi): array
+    private static function containingRoot(string $realPath, array $roots): ?string
     {
         $containingRoot = null;
         foreach ($roots as $root) {
@@ -247,21 +432,40 @@ final class FolderPickerController
             }
         }
 
+        return $containingRoot;
+    }
+
+    /**
+     * Builds breadcrumbs from the roots list to the current directory.
+     * Multiple selection includes the roots list when only one root exists.
+     *
+     * With the Libraries level on, the trail starts at Libraries, and a folder opened from a
+     * library's paths goes through that library rather than through Library Paths.
+     *
+     * @param list<string> $roots
+     * @param array{id: int, name: string, roots: list<string>}|null $library
+     * @return list<array{label: string, path: string, isCurrent: bool, level: string, library: int}>
+     */
+    private function buildCrumbs(string $realPath, array $roots, string $scope, bool $multi, bool $libraryLevel, ?array $library): array
+    {
+        $containingRoot = self::containingRoot($realPath, $roots);
         if ($containingRoot === null) {
             return [];
         }
 
         $crumbs = [];
-        if ($multi || count($roots) > 1) {
-            $crumbs[] = [
-                'label' => $scope !== self::SCOPE_LIBRARIES ? 'Computer' : 'Libraries',
-                'path' => '',
-                'isCurrent' => false,
-            ];
+        if ($libraryLevel) {
+            $crumbs[] = self::librariesCrumb(false);
+        }
+        if ($library !== null) {
+            $crumbs[] = self::libraryCrumb($library, false);
+        } elseif ($multi || count($roots) > 1) {
+            $crumbs[] = ['label' => self::rootsLabel($scope), 'path' => '', 'isCurrent' => false, 'level' => '', 'library' => 0];
         }
 
+        $libraryId = $library['id'] ?? 0;
         $rootLabel = $this->rootLabel($containingRoot);
-        $crumbs[] = ['label' => $rootLabel, 'path' => $containingRoot, 'isCurrent' => $containingRoot === $realPath];
+        $crumbs[] = ['label' => $rootLabel, 'path' => $containingRoot, 'isCurrent' => $containingRoot === $realPath, 'level' => '', 'library' => $libraryId];
 
         if ($containingRoot !== $realPath) {
             $relative = trim(substr($realPath, strlen($containingRoot)), DIRECTORY_SEPARATOR);
@@ -270,7 +474,7 @@ final class FolderPickerController
             $lastIndex = count($segments) - 1;
             foreach ($segments as $i => $segment) {
                 $cumulative = rtrim($cumulative, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $segment;
-                $crumbs[] = ['label' => $segment, 'path' => $cumulative, 'isCurrent' => $i === $lastIndex];
+                $crumbs[] = ['label' => $segment, 'path' => $cumulative, 'isCurrent' => $i === $lastIndex, 'level' => '', 'library' => $libraryId];
             }
         }
 

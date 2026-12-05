@@ -373,21 +373,37 @@ final class MediaDetailPanelConnectionsTest extends TestCase
         self::assertStringNotContainsString('provider-credit', $band);
     }
 
-    /** TheTVDB's data is credited at the end of the band's facts, linked to its site as its terms ask. */
-    public function testTheBandCreditsTheTvdbForItsData(): void
+    /**
+     * The band's bottom right names the sources the title's details came from, in the stored order,
+     * each linked to its page where the panel knows one. A series from Sonarr names TheTVDB after it,
+     * linked to its site as its terms ask, and the line sits outside the facts.
+     */
+    public function testTheBandNamesTheSourcesOfTheTitlesDetails(): void
     {
         $band = $this->band($this->renderDetail([
             'id' => 12, 'title' => 'Example', 'kind' => 'series',
             'poster' => '/media/12/artwork?type=poster&source=provider',
-            'metadata_credits' => ['thetvdb'],
+            'metadata_sources_json' => '{"sonarr":12,"nfo":2}',
+            'media_manager_link' => ['available' => true, 'url' => 'http://sonarr.test/series/example', 'type' => 'sonarr', 'label' => 'Sonarr'],
         ], showPoster: true));
 
-        self::assertSame(1, substr_count($band, 'provider-credit-link'));
-        self::assertStringContainsString(
-            '<span class="provider-credit media-detail__metadata-credit">Metadata from <a class="provider-credit-link" href="https://thetvdb.com"',
-            $this->between($band, 'media-detail__line--facts', 'media-detail__line--location'),
-        );
+        $line = $this->between($band, 'class="media-detail__metadata-line"', '</p>');
+        self::assertSame('Metadata from Sonarr, TheTVDB, and NFO files', trim((string) preg_replace('/\s+/', ' ', strip_tags('<p ' . $line))));
+        self::assertStringContainsString('href="http://sonarr.test/series/example"', $line);
+        self::assertStringContainsString('href="https://thetvdb.com"', $line);
+        self::assertStringNotContainsString('Metadata from', $this->between($band, 'media-detail__line--facts', 'media-detail__line--location'));
+        self::assertSame(3, substr_count($line, 'class="media-detail__metadata-part"'), 'Each name is a part that never wraps inside.');
+        self::assertStringContainsString('<span class="media-detail__metadata-word" data-tooltip="The sources this title&#039;s details came from, in the order of how many details each one gave.">Metadata</span> from <a class="provider-credit-link" href="http://sonarr.test/series/example" target="_blank" rel="noopener noreferrer" data-tooltip="Sonarr gave 12 of this title&#039;s details.">Sonarr</a>,</span>', $line);
+        self::assertStringContainsString('and <span class="media-detail__metadata-name" data-tooltip="NFO files gave 2 of this title&#039;s details.">NFO files</span></span>', $line);
         self::assertStringNotContainsString('artwork from', strtolower($band));
+    }
+
+    /** A title that stores no source draws no line. */
+    public function testATitleThatStoresNoSourceDrawsNoLine(): void
+    {
+        $band = $this->band($this->renderDetail(['id' => 12, 'title' => 'Example', 'kind' => 'movie'], showPoster: true));
+
+        self::assertStringNotContainsString('media-detail__metadata-line', $band);
     }
 
     /** A season's poster and an episode's still from a provider carry no credit, and TMDB has no data credit. */

@@ -417,7 +417,11 @@ value suggestions, and the table cell read that declaration through
 `MediaColumnReferenceCatalog::holdsJsonNameList()`, so a new name list needs no edit in any of
 them. A rule's `eq` matches one element without the spaces around it, no-break spaces
 included, because the cell and the suggestions leave them out. `contains` matches text inside
-any element. `MediaFieldColumnsTest` fails when a field reads a `*_json` column that no declaration names.
+any element. A field whose column holds a JSON object keyed by names, such as a title's Metadata
+Sources, which counts the details each source gave, is declared in the same place and read through
+`MediaColumnReferenceCatalog::holdsJsonNameKeys()`, so its `eq` matches one key through
+`json_each` and its suggestions are every key any title holds.
+`MediaFieldColumnsTest` fails when a field reads a `*_json` column that no declaration names.
 
 ### The Library field
 

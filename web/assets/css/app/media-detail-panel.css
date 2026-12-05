@@ -197,6 +197,47 @@
     text-shadow: var(--header-title-glow);
 }
 
+/* The pointer shows the title's copy button over the room after the title as well as on its
+   text. With nothing after the title, the slot keeps the button's room as padding that the
+   button takes over when it shows, so a long title is cut at the same place either way. With
+   the alternate titles icon or the artist after it, the slot reaches over the gap up to it, and
+   the button slides it over as it grows. The keyboard still shows the button through the slot's
+   focus. */
+.media-detail__title-slot {
+    position: relative;
+    padding-inline-end: calc(20px + var(--space-2));
+    transition: padding-inline-end 0.15s ease;
+}
+
+.media-detail__title-slot:is(:hover, :focus-within),
+[data-copy-buttons="1"] .media-detail__title-slot,
+.media-detail__title-slot:is(.media-detail__title-slot--aka, .media-detail__title-slot--artist) {
+    padding-inline-end: 0;
+}
+
+.media-detail__title-slot:is(:hover, :focus-within) {
+    transition: padding-inline-end 0.15s ease-out 0.08s;
+}
+
+.media-detail__title-slot:is(.media-detail__title-slot--aka, .media-detail__title-slot--artist)::after {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 100%;
+    width: calc(var(--space-5) + var(--space-3));
+    content: "";
+}
+
+.media-detail__title-slot.media-detail__title-slot--artist::after {
+    width: var(--space-5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .media-detail__title-slot,
+    .media-detail__title-slot:is(:hover, :focus-within) {
+        transition: none;
+    }
+}
+
 /* The icon after the title that lists its alternate titles, a chip tooltip's host: a hover
    opens the list, and a click or Enter pins it. The list is in the sheet's ink on the
    tooltip's elevated ground, one name to a line, and scrolls once it is long. */
@@ -274,15 +315,6 @@
 .media-detail__tags {
     display: flex;
     min-width: 0;
-}
-
-/* The metadata providers' data credits end the facts line in the band's own text color, which
-   stays readable on the artwork, and every band layout keeps them, as the providers' terms
-   require. */
-.media-detail__metadata-credit {
-    flex: none;
-    color: inherit;
-    font-size: var(--text-micro);
 }
 
 .media-detail__line--location {
@@ -493,13 +525,61 @@
     height: 20px;
 }
 
-.media-detail__tabs {
+/* The band's bottom row: the tabs, and at the right the sources the title's details came from,
+   which take the width the tabs leave. */
+.media-detail__tabs,
+.media-detail__foot {
     grid-column: 1 / -1;
     align-self: end;
 }
 
-.media-detail__poster ~ .media-detail__tabs {
+.media-detail__poster ~ :is(.media-detail__tabs, .media-detail__foot) {
     grid-column: 2 / -1;
+}
+
+.media-detail__foot {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-8);
+    min-width: 0;
+}
+
+.media-detail__foot > .media-detail__tabs {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+/* The line is drawn over its own box, which takes no height, so a line that wraps grows upward
+   into the room under the IDs rather than pushing the band's lines up. Its text is in the band's
+   own text color, because a person reads it, at the caption size of the location line. Each name
+   is a part that never wraps inside, so a narrow band breaks the line only between names, into
+   lines of about the same length that each end at the right edge. Its links keep the band's
+   color under the pointer. */
+.media-detail__metadata {
+    position: relative;
+    flex: 1 1 0;
+    align-self: stretch;
+    min-width: 0;
+}
+
+.media-detail__metadata-line {
+    --provider-credit-link-hover: var(--header-text);
+    position: absolute;
+    right: 0;
+    bottom: var(--space-2);
+    width: max-content;
+    max-width: 100%;
+    margin: 0;
+    color: var(--header-text);
+    font-size: var(--text-caption);
+    line-height: 1.35;
+    text-align: right;
+    text-wrap: balance;
+    text-shadow: 0 var(--space-1) var(--radius-lg) var(--shadow-text);
+}
+
+.media-detail__metadata-part {
+    white-space: nowrap;
 }
 
 /* The band options. Each part of the band an option can hide carries `data-band-part`, and
@@ -545,7 +625,7 @@
     }
 
     .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__band {
-        grid-template-rows: auto auto auto minmax(0, 1fr);
+        grid-template-rows: auto auto auto minmax(0, 1fr) auto;
         align-items: center;
         row-gap: var(--space-1);
     }
@@ -618,8 +698,25 @@
         grid-row: 3;
     }
 
-    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__tabs {
+    /* The sources take a line of their own over the tabs, which the band's extra height at this
+       width holds, because the tabs leave too little room beside them. */
+    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__foot {
+        display: contents;
+    }
+
+    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__metadata {
         grid-row: 4;
+        grid-column: 1 / -1;
+        align-self: end;
+    }
+
+    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__metadata-line {
+        position: static;
+        width: auto;
+    }
+
+    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__tabs {
+        grid-row: 5;
         grid-column: 1 / -1;
     }
 }
@@ -654,7 +751,7 @@
     font-size: var(--text-md);
 }
 
-.media-panel-shell[data-band="slim"] :is(.media-detail__ratings, .media-detail__badges, .media-detail__library, .media-detail__location, .media-detail__ids, .media-detail__tabs, .media-detail__sheet) {
+.media-panel-shell[data-band="slim"] :is(.media-detail__ratings, .media-detail__badges, .media-detail__library, .media-detail__location, .media-detail__ids, .media-detail__tabs, .media-detail__foot, .media-detail__sheet) {
     display: none;
 }
 

@@ -107,6 +107,8 @@ final class FilterSetEquivalenceExecutionTest extends TestCase
             'multi-track audio'         => [[self::rule('audio', 'bit_rate_nominal')], [1]],
             'title grain'               => [[self::rule('title', 'imdb_id')], [1]],
             'title JSON name array'     => [[self::rule('title', 'genres', 'eq', ['Drama'])], [1]],
+            'title metadata source'     => [[self::rule('title', 'metadata_sources', 'eq', ['themoviedb'])], [1]],
+            'neq on a metadata source'  => [[self::rule('title', 'metadata_sources', 'neq', ['themoviedb'])], [2, 3, 4, 5]],
             'media-server JSON array'   => [[self::rule('emby_title', 'collections', 'is_not_null')], [1]],
             'media-server list value'   => [[self::rule('emby_title', 'collections', 'eq', ['Noir'])], [1]],
             'media-server list substring' => [[self::rule('emby_title', 'collections', 'contains', ['oi'])], [1]],
@@ -552,7 +554,7 @@ final class FilterSetEquivalenceExecutionTest extends TestCase
                   VALUES (1, 'series', 'Blade Runner', '/m/1', 'tt1', '{$now}', '{$now}'),
                          (2, 'series', 'Alien', '/m/2', NULL, '{$now}', '{$now}'),
                          (3, 'series', 'Solaris', '/m/3', NULL, '{$now}', '{$now}')";
-        $sql[] = "INSERT INTO media_title_details (media_title_id, genres_json) VALUES (1, '[\"Drama\"]'), (3, '[]')";
+        $sql[] = "INSERT INTO media_title_details (media_title_id, genres_json, metadata_sources_json) VALUES (1, '[\"Drama\"]', '{\"sonarr\":9,\"themoviedb\":1}'), (3, '[]', '{\"plex\":2}')";
         $sql[] = "INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at)
                   VALUES (101, 1, 1, '{$now}', '{$now}'), (301, 3, 1, '{$now}', '{$now}')";
         $sql[] = "INSERT INTO media_entries (id, media_volume_id, media_title_id, number, name, created_at, updated_at)

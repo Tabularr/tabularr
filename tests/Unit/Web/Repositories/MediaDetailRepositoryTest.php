@@ -150,6 +150,16 @@ final class MediaDetailRepositoryTest extends TestCase
         self::assertSame('The server episode.', $entries[0]['summary'], 'Until a merge has filled it.');
     }
 
+    /** The band's Metadata line reads the sources the merge stored, which both the title's and a file's details carry. */
+    public function testBothDetailsCarryTheSourcesOfTheTitlesDetails(): void
+    {
+        $this->seedTitle(1, 'The Movie', '/media/movies/The Movie', ['metadata_sources_json' => '{"radarr":14,"themoviedb":6}']);
+        $this->seedFile(100, 1, '/media/movies/The Movie/The Movie.mkv');
+
+        self::assertSame('{"radarr":14,"themoviedb":6}', $this->successArray($this->repository->fetchTitleById(1))['metadata_sources_json']);
+        self::assertSame('{"radarr":14,"themoviedb":6}', $this->successArray($this->repository->fetchDetailByMediaFileId(100))['metadata_sources_json']);
+    }
+
     /** Each episode of the file carries the ids each server sends for it, from the row the media table shows. */
     public function testEachEpisodeCarriesTheIdsItsMediaServersSend(): void
     {

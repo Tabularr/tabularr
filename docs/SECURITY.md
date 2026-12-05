@@ -1487,7 +1487,7 @@ not one.
 
 | Scope | What it browses |
 | --- | --- |
-| `libraries` | The configured library paths. |
+| `libraries` | The configured library paths. Run Task's picker also lists the libraries above them, and each library names only those of its paths that are among these roots, so the level reaches no other folder. |
 | `server` | The allowlist `App\Web\Services\ServerFilesystemRoots` builds from the data root, the configured library paths, the parent of each of those, and the directory each of the four settings directory fields already names. |
 | `outside-libraries` | The `server` allowlist without the library paths, for a task's destination folder. |
 | `library-path` | The whole filesystem: `/`, or every drive letter the server can open on Windows, with the `server` allowlist beside them so a library on a share stays in reach. |
@@ -2553,6 +2553,30 @@ that port while the server is down or starting, so a request to it is sent only 
   answer, and stops the server when neither lists them. PROCESS_LIFECYCLE.md has the start
   sequence. The desktop window asks the
   same question before it opens the Server's origin, as DESKTOP.md says.
+
+### The Mac window trusts the Server by its signature
+
+The Mac window opens the page on Tabularr's port, and gives it the window's commands, only when the
+program that holds the port carries Tabularr's own Developer ID signature. Any program of the
+person's account can listen on the port while the Server is stopped, and every folder a Mac Server
+runs from, the app's copy in the data root and a Homebrew cellar, belongs to that account, so a
+program put there would pass a check by folder.
+
+- The team is read from the window's own signature with the Security framework, and the window's
+  signature is checked against the same requirement before the team is trusted. The holder's running
+  code is checked with `SecCodeCheckValidity` against an Apple anchor, the Developer ID intermediate
+  and leaf fields, and that team as the leaf's organizational unit, so an ad hoc signature, another
+  team's signature, Apple's own programs, and a certificate that does not chain to Apple are all
+  refused. macOS itself refuses to run a program signed by a certificate it does not trust.
+- A refused program gets the start screen, which names it and the file it runs, and says why the
+  window does not open it. No request is sent to it.
+- A window without a Developer ID signature, as a development build is, trusts no program on the
+  port and says so. A developer gives such a build a team only when compiling it, through
+  `TABULARR_DEV_TEAM_ID`, and a release build takes the team from its own signature, so no setting
+  of a release widens what it trusts. A window opened with `--port=N` trusts the programs of its own
+  account, as on every system, because it is a developer's window for a server of their own.
+- A Homebrew Server passes only when the tarball's `frankenphp` carries the same signature, because
+  the cellar holds what the tarball holds, and Homebrew keeps a signature as it was.
 
 ## SQL statements bind every value
 

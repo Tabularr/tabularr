@@ -150,10 +150,14 @@ final class NfoLoopTest extends NfoWriterDatabaseTest
         self::assertSame($before, $this->table());
 
         // Plex's connection is cleared, and a merge of what only Plex gave takes nothing either.
+        // The details stay as the app's own files hold them, which are no source, so the title
+        // names no source of its details.
         foreach (['mediaserver_titles', 'mediaserver_volumes', 'mediaserver_entries'] as $table) {
             $this->exec('DELETE FROM ' . $table);
         }
         self::value($this->merge()->mergeTitlesAfterSourceRemoval([1]));
+        self::assertSame('{"plex":13}', $before['title']['metadata_sources_json']);
+        $before['title']['metadata_sources_json'] = null;
         self::assertSame([...$before, 'ids' => [null, null]], $this->table(), 'No id comes from a file.');
     }
 
@@ -467,7 +471,7 @@ final class NfoLoopTest extends NfoWriterDatabaseTest
         $this->exec("UPDATE mediaserver_entries SET guid = '" . self::NFO_EPISODE . "'");
     }
 
-    /** @return array<string, mixed> what the table shows of the series, its season, and its episode */
+    /** @return array{title: array<string, mixed>, volume: array<string, mixed>, entry: array<string, mixed>, ids: list<mixed>} what the table shows of the series, its season, and its episode */
     private function table(): array
     {
         $ids = $this->rows('SELECT tvdb_id, tmdb_id FROM media_titles WHERE id = 1')[0];

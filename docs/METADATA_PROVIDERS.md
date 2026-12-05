@@ -9,6 +9,7 @@ covers:
   - src/Library/Artwork
   - src/Web/Services/TitleArtworkUrls.php
   - src/Web/Presenters/ProviderCredit.php
+  - src/Web/Presenters/MetadataSourcesLine.php
   - setting:metadata.provider_language
   - setting:metadata.certification_country
   - setting:metadata.required_movie_providers
@@ -2002,16 +2003,33 @@ A provider's image carries no credit of its own, on any page, because no other a
 TheTVDB's or TMDB's images credits each one. Settings → About credits
 both providers and carries TMDB's notice, and the detail band credits the data a provider's
 terms ask a credit for. `ProviderCredit` draws each credit, with the mark a connection type
-declares as its `attributionLogo`.
+declares as its `attributionLogo`. A credit's link takes the text color and an underline under
+the pointer or the keyboard, rather than the accent, which disappears into a band over artwork.
 
 TheTVDB's terms ask for a direct link to TheTVDB.com wherever its data shows, which its
 descriptor declares as its `attributionUrl`. Every credit of TheTVDB links there and gives its
 full name, which the descriptor declares as its `attributionName`, while every other text a person
 reads calls it TVDB, its `label`.
-`TitleProviderCredits` reads which provider connections that are on answered for a title, because
-the merge reads only those connections' rows, until they expire, as [Which connection's row
-counts](#which-connections-row-counts) says. The detail band says "Metadata from TheTVDB" for every
-title a TheTVDB connection that is on answered for.
+
+The detail band's bottom right names every source a title's details came from, such as "Metadata
+from Radarr, TMDB, and Plex", in the order `media_title_details.metadata_sources_json` stores them,
+the source that gave the most first, as [METADATA_SOURCES.md "The sources a title's details came
+from"](METADATA_SOURCES.md#the-sources-a-titles-details-came-from) describes. `MetadataSourcesLine`
+draws it, and a title that stores no source shows no line.
+
+- A name links to the title's page in its source where the app knows one: the media manager's
+  page, each media server's, each provider's record or the provider's page of the title's ID, and
+  MusicBrainz's release group. NFO files and File tags have no page and are plain text.
+- A name's tooltip gives its count, such as "Radarr gave 14 of this title's details.", and the word
+  Metadata's tooltip says what the order means.
+- A media manager's details are its upstream's: Sonarr's TheTVDB's, Radarr's TMDB's, and Lidarr's
+  MusicBrainz's. A line that names the manager names its upstream too, in the upstream's own place
+  when it gave details of its own and right after the manager when it did not, and the upstream's
+  tooltip says "Sonarr's details come from TheTVDB." after its count. The line works this out as it
+  draws, so nothing about it is stored. A media server names no upstream, because which source
+  Plex, Jellyfin, or Emby used cannot be known.
+- TheTVDB's name links to its page on thetvdb.com, or to the site itself where the app knows no page
+  of the title, wherever the line names it, as its terms ask.
 
 Metadata Matches and the detail panel's Match block each carry one "Candidates from TheTVDB" line
 while they list TheTVDB's candidates, whether a page of the review drew them or Search Match found

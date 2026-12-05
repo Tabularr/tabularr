@@ -21,6 +21,13 @@ describe("inlineStatusHtml()", () => {
                 + '<span class="inline-status__text">Saved.</span></div>');
     });
 
+    it("draws news, a choice, or a limit in the info tone with the info icon, as the PHP twin does", () => {
+        expect(inlineStatusHtml("Listing is off.", {tone: "info"}))
+            .toBe('<div class="inline-status inline-status--info">'
+                + iconHtml("status-info", "inline-status__icon")
+                + '<span class="inline-status__text">Listing is off.</span></div>');
+    });
+
     it("escapes text and passes markup the caller built", () => {
         expect(inlineStatusContent("<b>")).toBe('<span class="inline-status__text">&lt;b&gt;</span>');
         expect(inlineStatusContent("<b>x</b>", {markup: true})).toBe('<span class="inline-status__text"><b>x</b></span>');

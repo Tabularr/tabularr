@@ -91,6 +91,14 @@ final class CatalogTemplateFieldValueSourceTest extends TestCase
         self::assertSame('not a list', $values['themoviedb_title.origin_countries'] ?? null, 'A value that is no list prints as stored.');
     }
 
+    /** The sources a title's details came from print their names in the stored order, and never their counts. */
+    public function testMetadataSourcesPrintTheirNames(): void
+    {
+        $values = self::loadRow("SELECT 3 AS media_file_id, '{\"radarr\":14,\"themoviedb\":6,\"mediainfo\":1}' AS col_title_metadata_sources");
+
+        self::assertSame('Radarr, TMDB, File tags', $values['title.metadata_sources'] ?? null);
+    }
+
     /** A fact a provider answers as a word from a fixed set prints its name, and its list of networks the names. */
     public function testAProvidersFactsPrintTheirNames(): void
     {

@@ -133,7 +133,7 @@ TMDB's terms allow its data to be kept for six months, so the refresh fetches a 
 
 TVDB's terms ask for a credit by its name, with a direct link to thetvdb.com wherever its data shows, so each of these credits links there:
 
-- "Metadata from TheTVDB" in a title's media panel, when TVDB answered for the title.
+- The name "TheTVDB" in the line at the bottom right of a title's media panel that names the sources of its details, when TVDB gave the title details or the title comes from Sonarr, whose details come from TVDB.
 - "Candidates from TheTVDB" on *Metadata Matches*, and in *Metadata Matches* in the media panel, while they list TVDB's candidates.
 - "Metadata from TheTVDB" in each view of *Compare Providers* that lists something.
 - "Metadata provided by TheTVDB" under Credits on {page:Settings.Status}.

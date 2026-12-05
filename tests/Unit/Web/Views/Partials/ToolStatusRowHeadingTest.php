@@ -30,6 +30,19 @@ final class ToolStatusRowHeadingTest extends TestCase
         self::assertSame('', $update->getAttribute('title'));
     }
 
+    /** A newer build of a tool is news rather than a fault, so its chip takes the info tone and the info icon. */
+    public function testTheUpdateChipIsInTheInfoTone(): void
+    {
+        $heading = $this->heading($this->render([$this->row('FFmpeg', ['runsManagedCopy' => true, 'runningVersion' => '7.1', 'state' => 'update-available', 'availableVersion' => '7.2', 'actionable' => true])]));
+
+        $update = $this->children($heading)[2];
+        self::assertStringContainsString('badge--info', $update->getAttribute('class'));
+        self::assertStringNotContainsString('badge--warning', $update->getAttribute('class'));
+        $icon = $update->getElementsByTagName('i')->item(0);
+        self::assertNotNull($icon);
+        self::assertStringContainsString('fa-circle-info', $icon->getAttribute('class'));
+    }
+
     public function testATooLongReasonWrapsInsideItsChip(): void
     {
         $heading = $this->heading($this->render([$this->row('MKVToolNix', ['runnable' => false, 'missing' => 'mkvmerge and mkvextract are not on this computer', 'resolvedPath' => '', 'actionable' => true])]));

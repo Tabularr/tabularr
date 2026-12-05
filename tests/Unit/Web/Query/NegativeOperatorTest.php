@@ -858,6 +858,7 @@ final class NegativeOperatorTest extends TestCase
             } else {
                 $columns[$name] = match (true) {
                     $name === 'tags_json' => $word === 'Other' ? '[3,2]' : '[2]',
+                    $name === 'metadata_sources_json' => $word === 'Other' ? '{"Other":2,"Alpha":1}' : '{"Alpha":1}',
                     str_ends_with($name, '_json') => $word === 'Other' ? '["Other","Alpha"]' : '["Alpha"]',
                     $text && preg_match('/(_at|date|_aired)$/', $name) === 1 => $word === 'Other' ? '2023-01-01 00:00:00' : self::NOW,
                     $text => $word,
