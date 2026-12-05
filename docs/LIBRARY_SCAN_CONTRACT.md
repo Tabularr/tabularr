@@ -365,6 +365,11 @@ every metadata provider's `Every` pass, and the `recheck` gate.
   due, [SCHEDULING.md "Scan skips"](SCHEDULING.md#scan-skips) says how, and the Automatic interval
   of 7 to 30 days holds for the longer run, because the run costs one provider request per title
   rather than one per changed title, which spreads well under each provider's limit.
+- The provider lanes are most of the run. On a lab guest with a library of 1,072,115 files,
+  35,792 movies, and 10,761 series, whose provider answers had not changed, a Deep Scan & Update
+  run in three parts took about 71 minutes: 2.6 minutes walking the files, under a minute reading
+  the NFO files, about 66 minutes in the TMDB and TheTVDB lanes, which ran side by side at 20
+  requests a second each and sent about 72,500 and 73,400 requests, and under 2 minutes merging.
 
 ## Read MediaInfo in Library Scans
 
