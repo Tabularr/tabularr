@@ -468,10 +468,10 @@ $__pageLayout = match (true) {
         require __DIR__ . '/partials/topbar-health.php';
         ?>
         <?php
-        // The alerts and the Pages button, with every alert page's count read here so the bar is
-        // settled in the first paint and never shifts. The null-guard keeps the layout renderable
-        // in isolation, as the health badge's does. The Pages menu sits beside the region rather
-        // than in it, because the region's refresh would close an open menu.
+        // The alerts and the three-dot More Pages button, with every alert page's count read here
+        // so the bar is settled in the first paint and never shifts. The null-guard keeps the
+        // layout renderable in isolation, as the health badge's does. The More Pages menu sits
+        // beside the region rather than in it, because the region's refresh would close an open menu.
         $__topbarCounts = ($topbarCounts ?? null) instanceof TopbarCounts ? $topbarCounts : null;
         $__alerts = $__topbarCounts?->alerts(($matchesFigures ?? null) instanceof MatchesFigures ? $matchesFigures : null);
         $alertCounts = $__alerts->counts ?? [];
@@ -493,16 +493,26 @@ $__pageLayout = match (true) {
                 ?>
             </div>
         </div>
+        <?php
+        // Tasks is its icon alone while nothing runs, and its name and count while something
+        // does, which layout.css draws from the count's being hidden. The count comes before the
+        // name for that, and `order` draws it last. The link is named Tasks, and the count, whose
+        // own name says how many run, is its description, so a screen reader hears the link
+        // first and the count after it. The name is the word the bar shows, and the tooltip the
+        // page's full name.
+        ?>
         <a href="<?= ViewEscape::escape(AppLink::url(AppDestination::Tasks)) ?>" class="topbar-tasks-btn<?= ($activeNav ?? '') === 'dashboard' ? ' is-active' : ''; ?>"
-           data-tooltip="<?= ViewEscape::escape(AppDestination::Tasks->label()) ?>">
+           data-tooltip="<?= ViewEscape::escape(AppDestination::Tasks->label()) ?>"
+           aria-label="<?= ViewEscape::escape(AppDestination::Tasks->shortLabel()) ?>"
+           aria-describedby="topbar-task-count">
             <i class="<?= ViewEscape::escape(AppDestination::Tasks->icon()->classes()) ?>" aria-hidden="true"></i>
-            <span class="topbar-btn-label"><?= ViewEscape::escape(AppDestination::Tasks->shortLabel()) ?></span>
             <?php
             // The indexed count, read here so the badge is in the first paint. Task lifecycle
             // events refresh the same partial, and progress ticks do not.
             $activeTaskCount = $__topbarCounts?->activeTasks() ?? 0;
             require __DIR__ . '/partials/topbar-task-count.php';
             ?>
+            <span class="topbar-btn-label"><?= ViewEscape::escape(AppDestination::Tasks->shortLabel()) ?></span>
         </a>
         <a href="<?= ViewEscape::escape(AppLink::url(SettingsDestination::Index)) ?>"
            class="topbar-settings-btn<?= $__settingsActive ? ' is-active' : ''; ?>"
@@ -726,18 +736,24 @@ $__pageLayout = match (true) {
  * Reload take room a browser does not spend. The bar's `data-fit-steps` lists the steps it took,
  * which layout.css reads, and each step keeps the steps before it:
  *
- * 1. `alert-icons`: the alerts drop their names.
- * 2. `mark-icons`: the Read only and Not encrypted marks drop their words.
- * 3. `alerts-folded`: the alerts fold into the Pages button, which shows their sum.
- * 4. `control-icons`: Tasks, Settings, and Pages drop their names.
- * 5. `brand-mark`: the brand shows only its mark.
- * 6. `memory-icon`: the memory widget shows only its icon.
+ * 1. `idle-folded`: the alerts where nothing waits fold into the three-dot More Pages button.
+ * 2. `alert-icons`: the alerts where something waits drop their names and keep their counts.
+ * 3. `mark-icons`: the Read only and Not encrypted marks drop their words.
+ * 4. `alerts-folded`: every alert folds into the More Pages button, which shows their sum.
+ * 5. `control-icons`: Tasks and Settings drop their names.
+ * 6. `brand-mark`: the brand shows only its mark.
+ * 7. `memory-icon`: the memory widget shows only its icon.
+ *
+ * Tasks and Settings never fold. Once it has its step, the script gives the More Pages button the
+ * name and the tooltip the alerts render for that step, More Pages alone while only the idle
+ * alerts fold, and with what waits once every alert folds, because only this script knows the step.
  *
  * It measures again when the bar's width changes, when anything in the bar is added, removed,
- * shown, hidden, or rewritten, which is how a count's change arrives, when the icon font has
- * loaded, and when the desktop app changes the classes on the page. Each of those is an event the
- * browser raises, so it polls nothing. A mutation observer runs before the next paint, so a count
- * that arrives is drawn at the step it needs.
+ * shown, hidden, retitled, or rewritten, which is how a count's change arrives, when the icon font
+ * has loaded, and when the desktop app changes the classes on the page. Each of those is an event
+ * the browser raises, so it polls nothing. A mutation observer runs before the next paint, so a
+ * count that arrives is drawn at the step it needs, and a refresh that gives the More Pages button
+ * its first name again is answered before it is seen.
  *
  * tests/js/topbar-fit.test.js runs this script.
  */
@@ -749,12 +765,18 @@ $__pageLayout = match (true) {
         if (!bar || !shell) {
             return;
         }
-        var steps = ["alert-icons", "mark-icons", "alerts-folded", "control-icons", "brand-mark", "memory-icon"];
+        var steps = ["idle-folded", "alert-icons", "mark-icons", "alerts-folded", "control-icons", "brand-mark", "memory-icon"];
         var root = document.documentElement;
 
         function room() {
             var style = window.getComputedStyle(shell);
             return shell.clientWidth - parseFloat(style.paddingLeft || "0") - parseFloat(style.paddingRight || "0");
+        }
+
+        function rename(button, attribute, value) {
+            if (value !== null && button.getAttribute(attribute) !== value) {
+                button.setAttribute(attribute, value);
+            }
         }
 
         function fit() {
@@ -765,6 +787,12 @@ $__pageLayout = match (true) {
                 taken += 1;
                 bar.setAttribute("data-fit-steps", steps.slice(0, taken).join(" "));
             }
+            var more = bar.querySelector(".topbar-more-btn");
+            if (more) {
+                var held = taken >= steps.indexOf("alerts-folded") + 1 ? "all" : "idle";
+                rename(more, "data-tooltip", more.getAttribute("data-tooltip-" + held));
+                rename(more, "aria-label", more.getAttribute("data-name-" + held));
+            }
         }
 
         fit();
@@ -774,7 +802,7 @@ $__pageLayout = match (true) {
                 fit();
                 changes.takeRecords();
             });
-            changes.observe(bar, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden"]});
+            changes.observe(bar, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "data-tooltip", "aria-label"]});
             changes.observe(root, {attributes: true, attributeFilter: ["class"]});
         }
         if (typeof ResizeObserver === "function") {

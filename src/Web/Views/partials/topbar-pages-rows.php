@@ -9,8 +9,10 @@ use App\Web\Presenters\AppLink;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * The rows of the top bar's Pages menu: every alert page with its count, or "None waiting" at
- * zero, so a person reaches each page at any count. A page whose feature is off has no row.
+ * The rows of the top bar's More Pages menu: every alert page with its count, or "None waiting" at
+ * zero. A page whose feature is off has no row. layout.css draws only the rows of the alerts that
+ * have folded into the button, which are the rows marked `is-idle` once the idle alerts fold and
+ * every row once all of them do, so the menu holds what the bar no longer shows.
  *
  * The layout renders the rows inside the menu, and partials/topbar-alerts.php renders them again
  * after the region whenever a count may have changed, which the region patches in place. Each row
@@ -37,7 +39,7 @@ $rowPages = is_array($alertPages ?? null) ? array_values(array_filter($alertPage
         $rowCount = max(0, Cast::toInt(is_array($alertCounts ?? null) ? ($alertCounts[$rowPage->pageId()] ?? 0) : 0));
         $rowName = Cast::toString(is_array($alertNames ?? null) ? ($alertNames[$rowPage->pageId()] ?? $rowPage->waitingName($rowCount)) : $rowPage->waitingName($rowCount));
         ?>
-        <a class="menu-item topbar-pages-item" role="menuitem"
+        <a class="menu-item topbar-pages-item<?= $rowCount === 0 ? ' is-idle' : '' ?>" role="menuitem"
            href="<?= ViewEscape::escape(Cast::toString(is_array($alertLinks ?? null) ? ($alertLinks[$rowPage->pageId()] ?? AppLink::url($rowPage)) : AppLink::url($rowPage))) ?>"
            aria-label="<?= ViewEscape::escape($rowName) ?>"
            <?= $rowsActiveNav === $rowPage->pageId() ? 'aria-current="page"' : '' ?>>

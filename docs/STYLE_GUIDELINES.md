@@ -4410,8 +4410,8 @@ The Light theme wears the brand's own colors: slate, teal, and a small mark of g
 The highlights and gold follow the second-accent rules in every placement:
 
 - They are never a button's fill and never a large fill. A filled chip in one holds only a
-  count in a topbar link, such as the mint count of an alert like Staged Files, the Pages
-  button's sum and the counts in its menu, and the neon count of Health.
+  count in a topbar link, such as the mint count of an alert like Staged Files, the More
+  Pages button's sum and the counts in its menu, and the neon count of Health.
   The top bar's current page draws the mint at 13% behind its mint label.
 - The mint and gold never mark a status. The status colors own that, and the warning and
   danger highlights are the neon of two of them.
@@ -4606,40 +4606,46 @@ the connections, and the tools, which is correct.
 
 ### The top bar
 
-The top bar holds the brand, the search box, alerts, and six controls that always show, which are
-the Pages button, Tasks, Settings, the memory widget, Help, and the power widget. An alert is a
-link to a page with its count beside it, and it shows only while its count is above zero, so a
-page of Tabularr's own takes room in the bar only while something waits there. The health badge
-and the Read only and Not encrypted marks are alerts too, and they show only while their state
-holds. Every page an alert links to is also listed, with its count, in the Pages menu, so a person
-reaches it at any count, and a new page is added to that list rather than to the bar. The page of a
-feature that is turned off, such as New Subtitles while List New Subtitles is off, is in neither,
-because `TopbarCounts::alerts()` drops it from the list both read. Metadata Matches stays while Match
-Titles by Name is off whenever any of its areas has something waiting, because its areas of
-Episode Matching and Media Server Episodes need a person whether matching is on or off. Its count is what
-waits in the area its overview suggests, and its link opens the overview. A save
-that turns a feature on or off, on its Settings page or on Setup's Features step, refreshes the bar
-and its Pages menu at once in every open tab, through the `topbar.pages.changed` Mercure event and,
-in the tab that saved, through the `topbar-pages-changed` body event its answer names, which the
-alerts always follow. When the bar
-is short of room, it gives way in this order: the page links drop their names, the marks drop their
-words, the page links fold into the Pages button, Tasks, Settings, and Pages drop their names, the
-brand shows only its mark, and the memory widget shows only its icon, and each control keeps its
-name as its tooltip and its accessible name.
+The top bar holds the brand, the search box, the alerts, and five controls that always show, which
+are Tasks, Settings, the memory widget, Help, and the power widget. An alert is a link to a page of
+Tabularr's own, and it shows at every count: its icon alone while nothing waits there, and its icon,
+its short name, and its count while something does, so a page takes room for its words only while
+it needs a person. Tasks follows the same rule, its icon alone while nothing runs and its name and
+its count while something does. The health badge and the Read only and Not encrypted marks are
+alerts too, and they show only while their state holds. The page of a feature that is turned off,
+such as New Subtitles while List New Subtitles is off, has no alert, because
+`TopbarCounts::alerts()` drops it from the list the bar reads. Metadata Matches stays while Match
+Titles by Name is off whenever any of its areas has something waiting, because its areas of Episode
+Matching and Media Server Episodes need a person whether matching is on or off. Its count is what
+waits in the area its overview suggests, and its link opens the overview. A save that turns a
+feature on or off, on its Settings page or on Setup's Features step, refreshes the bar at once in
+every open tab, through the `topbar.pages.changed` Mercure event and, in the tab that saved,
+through the `topbar-pages-changed` body event its answer names, which the alerts always follow.
+
+When the bar is short of room, it gives way in this order: the alerts where nothing waits fold
+into the three-dot More Pages button, the alerts where something waits drop their names, the
+marks drop their words, every alert folds into More Pages, Tasks and Settings drop their names,
+the brand shows only its mark, and the memory widget shows only its icon. What waits stays in the
+bar longest, Tasks and Settings never fold, and each control keeps its name as its tooltip and its
+accessible name. The More Pages button shows only while an alert has folded into it, and its menu
+lists the folded pages, each row with the page's icon, its full name, and its count or None
+waiting.
 
 The bar takes the first of those steps that leaves the search box 340 pixels, or 280 in the desktop
 app, whose window buttons and Back, Forward, and Reload take room a browser does not spend. An
 inline script right after the bar in `layout.php` measures it before the first paint, so the bar is
 drawn once at its step and never jumps, and it measures again when the window's width changes and
 when anything in the bar changes, such as a count that arrives. The steps are the bar's
-`data-fit-steps`, which `layout.css` reads, and no media query decides them. The closed Pages button
-shows the sum of the counts only once the alerts have folded into it, so a count never shows twice,
-and its tooltip lists each count on a line of its own. An alert, a row of the Pages menu, and each
-line of the Pages button's tooltip are named by the page's name and its count alone, such as "New
-Subtitles, 16 waiting" or "Staged Files, none waiting", and the tooltip of an alert is that same
-name, so a screen reader hears the page once and never again as a description. Every count in the
-bar carries its thousands separator through `CountFormatter`, in the text, the tooltip, and the
-accessible name.
+`data-fit-steps`, which `layout.css` reads, and no media query decides them. The More Pages button
+shows the sum of the counts only once every alert has folded into it, so a count never shows twice,
+and its tooltip then lists each count on a line of its own. While only the alerts where nothing
+waits have folded, it is named More Pages alone, because nothing it holds waits. The partial
+renders both names, and the script after the bar gives the button the one its step needs. An
+alert, a row of the More Pages menu, and each line of the button's tooltip are named by the page's
+name and its count alone, such as "New Subtitles, 16 waiting" or "Staged Files, none waiting", and
+the tooltip of an alert is that same name, so a screen reader hears the page once and never again
+as a description. Every count in the bar carries its thousands separator through `CountFormatter`,
+in the text, the tooltip, and the accessible name.
 
 A page of Tabularr's own is added in one place. It is a case of `App\Web\Config\AppDestination` with
 the name of its count in `waitingName()` and the body events that change the count in
@@ -4647,7 +4653,7 @@ the name of its count in `waitingName()` and the body events that change the cou
 `App\Web\Services\TopbarCounts` that reads the count. The alerts list each page's events
 once in their `hx-trigger`, so an event two pages share, such as the `scan-state-changed` that
 Metadata Matches and New Subtitles both follow, fetches the counts once. The bar's alert and the
-Pages menu's row both read that case, the bar with its `shortLabel()` and the menu and the
+More Pages menu's row both read that case, the bar with its `shortLabel()` and the menu and the
 tooltips with its full `label()`. Nothing in the bar or the menu is written by hand for one page.
 The search box finds media in the media table and offers no page, because each page has a search
 of its own.

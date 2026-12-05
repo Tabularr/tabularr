@@ -1279,8 +1279,8 @@ enum Icon: string
 
     // The top bar
 
-    /** The top bar's Pages button, whose menu lists every page of Tabularr's own. */
-    case Pages = 'pages';
+    /** The top bar's More Pages button, which holds the alerts that fold into it when the bar is short of room. */
+    case MorePages = 'more-pages';
 
     /** A staged row's Outputs panel, which previews what Accept would install. */
     case StagedOutputs = 'staged-outputs';
@@ -1809,7 +1809,7 @@ enum Icon: string
             self::HearingImpairedTrack => 'fa-ear-listen',
 
             self::StagedFiles       => 'fa-box-open',
-            self::Pages             => 'fa-flag',
+            self::MorePages         => 'fa-ellipsis',
             self::StagedOutputs     => 'fa-film',
             self::StagedChanges     => 'fa-list-check',
             self::StagedAccept      => 'fa-check',
