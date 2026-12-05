@@ -222,6 +222,12 @@ The run then follows the files to the new folder and tells the media servers. Ea
 gives a file is recorded in `media_file_shortened_names`, by the file's path, so Rename Files in
 Media Manager leaves it alone until something else renames the file.
 
+It cuts only a folder whose name holds an ID tag that every media server the library path lists
+reads, which `MediaServerFolderIds` decides, because a media server matches a folder without one
+by its name and could match the shorter name to another work. CONNECTIONS.md "Folder IDs" lists
+the spellings each server reads. A file that fits only because the folder is shorter keeps its
+own name and counts as changed, because its path changes.
+
 ### Sidecar allowance
 
 A video's budget is the limit less the longest sidecar suffix beyond its own extension. The

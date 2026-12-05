@@ -10,11 +10,13 @@ All notable changes to this project are documented here. The format follows
 
 - **Library — Shorten Long Paths for Windows forgets how many words it kept.** *Fewest Words Kept in
   the Title* and *Fewest Words Kept in the Show's Title* are now *Fewest Characters Kept in the
-  Title* and *Fewest Characters Kept in the Show's Title*, with 20 characters by default. A saved
-  run, preset, schedule, or trigger that set a number of words takes the default of 20 characters,
-  because a count of words is no count of characters, so set the new options again where you
-  changed the old ones. With the default, more files may fail than before, because a title keeps
-  more of itself, and *Shorten the Title Folder* can make room for them.
+  Title* and *Fewest Characters Kept in the Show's Title*, with 12 characters of the episode's or
+  the movie's title and 20 of the show's title by default. A saved run, preset, schedule, or
+  trigger that set a number of words takes these defaults, because a count of words is no count of
+  characters, so set the new options again where you changed the old ones. One that keeps 20
+  characters of the title takes 12, and one that keeps another number keeps it. With the
+  defaults, more files may fail than before, because a title keeps more of itself, and *Shorten the
+  Title Folder* can make room for them.
 - **Deploy — On a Mac that runs Tabularr's server with Homebrew, update it with Homebrew too.** The
   Mac app opens only a server that carries Tabularr's signature, and a Homebrew server from
   0.1.0-beta carries none, so run `brew upgrade tabularr` in Terminal when you update the Mac app.
@@ -30,9 +32,14 @@ All notable changes to this project are documented here. The format follows
   The folder is cut once for the title, by the most any of its files needs, down to *Fewest
   Characters Kept in the Folder's Title*, 20 by default, and no season folder or library folder
   changes. A title no Sonarr or Radarr holds keeps its folder, and so does a folder Sonarr or
-  Radarr cannot or does not move, and the result says why. The title and its files keep their
-  history in Tabularr at the new folder. A dry run lists each folder it would rename once, with the
-  files the shorter folder lets fit.
+  Radarr cannot or does not move, and the result says why. A folder whose name holds no ID tag that
+  each media server showing its library reads, such as `{tmdb-603}` for Plex or `[tmdbid-603]` for
+  Jellyfin, keeps its name too, because a media server matches a folder without one by its name and
+  could match the shorter name to another work, and the result says how to add the ID through the
+  folder format in Sonarr or Radarr. The title and its files keep their history in Tabularr at the
+  new folder. A dry run lists each folder it would rename once, with the files the shorter folder
+  lets fit, and a file that fits only because its folder is shorter counts as one that would
+  change, or in a real run as one that was renamed, because its path changes.
 
 - **Library — A folder or a file that Shorten Long Paths for Windows shortened stays shortened.**
   *Rename Title Folders to Match Media Manager* skips a folder it shortened while *Rename Kept
@@ -677,6 +684,17 @@ All notable changes to this project are documented here. The format follows
   or another one, allows no address but Tabularr's own, as before.
 
 ### Fixed
+
+- **Tasks — Run Task's folder step lists the folder it opens on again each time it opens.** After a
+  run moved a title folder, such as one *Shorten Long Paths for Windows* shortened, the folder step
+  went on listing the folder by its old name until the dialog was closed. It now reads the folder
+  again each time the step opens, and a folder that is gone opens on the nearest folder that is
+  still there.
+- **Library — A media server connected after the first library scan no longer leaves its tables
+  without database statistics until the night's maintenance.** A media server sync that writes
+  many rows outside a library scan, such as the first sync of a newly connected Plex, Jellyfin, or
+  Emby, now refreshes the statistics of the tables it grew, as a library scan does, so the pages
+  that read them stay fast on a new install.
 
 - **UI — The button that copies a title shows wherever the pointer is beside the title.** On the
   detail band of the Media page, the copy button showed only while the pointer was on the title's
