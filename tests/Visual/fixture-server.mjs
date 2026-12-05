@@ -23,6 +23,7 @@ import {spawn} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import {rootDir, systemTempDir, visualPortForSlot, visualServerLogFor} from "./fixture-paths.mjs";
+import {fixturePhpArguments} from "./fixture-php.mjs";
 
 // The worker slot this server answers, told by `playwright.config.mjs` through the environment.
 const slot = Number(process.env.VISUAL_SLOT || 0);
@@ -56,19 +57,10 @@ const log = fs.createWriteStream(logPath, {flags: "w"});
 // this tree's before it kills it.
 const documentRoot = path.join(rootDir, "web");
 
-// The memory and the opcode cache of the app's own server. Under a development php.ini the
-// built-in server has the 128 MB default and no opcode cache for the command line, so every
-// request compiled its classes again and peaked near 120 MB, and a page that needed a little
-// more ended in "Allowed memory size exhausted", which failed pictures that had nothing to do
-// with the page and, in a worktree, failed every test. `.claude/launch.json` gives the preview
-// 1 GB, and production's php.ini turns the cache on.
+// The arguments, FFI and the app's memory and opcode cache among them, are fixture-php.mjs's.
 const php = spawn(
     process.env.VISUAL_PHP || "php",
-    [
-        "-d", "memory_limit=1G",
-        "-d", "opcache.enable_cli=1",
-        "-S", `127.0.0.1:${port}`, "-t", documentRoot, path.join(documentRoot, "router.php"),
-    ],
+    fixturePhpArguments(port, documentRoot),
     {
         cwd: rootDir,
         stdio: ["ignore", "inherit", "pipe"],

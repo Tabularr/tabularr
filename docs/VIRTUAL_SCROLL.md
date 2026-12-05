@@ -109,9 +109,9 @@ parameters and a `page`. A block is one page of the server's result.
   bookmarked URL cannot pin a total. A block request is abandoned after `BLOCK_TIMEOUT_MS`,
   45 s.
 - A Flat view that no index of `media_files` pages, such as one filtered to series or sorted by
-  a track's column, keeps its order in `runtime.db` from its first block, so every later block
-  reads 200 file IDs by position rather than sorting the view again, as CACHING.md
-  "Kept Flat view orders" describes.
+  a track's column, keeps its order in `runtime.db`, built once its first block is sent, so every
+  later block reads 200 file IDs by position rather than sorting the view again, and the first block
+  is read as it was before orders were kept, as CACHING.md "Kept Flat view orders" describes.
 - A Folder view table that renders with no count of its view kept shows its first page before
   the view is counted, because the count of a broad filter on a large library takes seconds and
   the first page's folders take a fraction of that. The controller sets

@@ -4,19 +4,27 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Web;
 
+use App\Config\Model\MetadataSource;
 use App\Core\Database\SqliteConnection;
 use App\Core\Utils\RowCast;
 use App\Library\Artwork\ArtworkSourceRepository;
 use App\Library\MetadataChoices\TitleMetadataChoiceRepository;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
+use App\Library\TitleTags\TitleTagMappingExclusionRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
+use App\MediaProcessing\Metadata\Cache\MkvMergeMetadataCache;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\Repositories\MediaServerNfoEchoRepository;
 use App\MetadataProvider\Repositories\MetadataProviderEpisodeRepository;
 use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
 use App\Web\Models\MediaQueryState;
 use App\Web\Repositories\MediaComparisonRepository;
 use App\Web\Repositories\MediaTableRepository;
 use App\Web\Repositories\MediaTitleCommandsRepository;
+use App\Web\Repositories\MetadataChoiceTitleRepository;
+use App\Web\Repositories\NfoDetailRepository;
 use App\Web\Repositories\SearchFileEstimate;
+use App\Web\Repositories\TitleCardRepository;
 use App\Web\Repositories\TitleCastRepository;
 use App\Web\Repositories\TitleDetailsRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -76,6 +84,20 @@ final class TitlePageAndMediaTableQueryPlansTest extends TestCase
             'the media managers that hold the title' => [static fn(self $test): bool => $test->service(MediaManagerTitleRepository::class)->findEditConnections(1)->isSuccess()],
             'the artwork sources of the title' => [static fn(self $test): bool => is_array($test->service(ArtworkSourceRepository::class)->resolveProviderSources(1))],
             'the tags of the title' => [static fn(self $test): bool => $test->service(TitleTagAssignmentRepository::class)->listEffectiveForTitle(1)->isSuccess()],
+            'whether a folder is inside a title' => [static fn(self $test): bool => $test->service(TitleCardRepository::class)->isInsideTitle($test->folder() . '/Season 01')->isSuccess()],
+            'the providers that hold a poster of the title' => [static fn(self $test): bool => $test->service(TitleCardRepository::class)->providerPosterConnections([1])->isSuccess()],
+            'the title folders of files' => [static fn(self $test): bool => $test->service(TitleCardRepository::class)->titleFoldersOfFiles([$test->fileId()])->isSuccess()],
+            'the NFO file of the title' => [static fn(self $test): bool => $test->service(NfoDetailRepository::class)->titleFile(1)->isSuccess()],
+            'the NFO file of an episode' => [static fn(self $test): bool => $test->service(NfoDetailRepository::class)->episodeFile($test->fileId())->isSuccess()],
+            'the NFO file of an artist' => [static fn(self $test): bool => $test->service(NfoDetailRepository::class)->artistFile(1)->isSuccess()],
+            'the episodes the NFO files of the title count' => [static fn(self $test): bool => $test->service(NfoDetailRepository::class)->episodeCounts(1)->isSuccess()],
+            'the titles of the metadata choice' => [static fn(self $test): bool => $test->service(MetadataChoiceTitleRepository::class)->titles([1])->isSuccess()],
+            'the provider rows of the metadata choice' => [static fn(self $test): bool => $test->service(MetadataChoiceTitleRepository::class)->providerRows([1])->isSuccess()],
+            'the titles with no original title' => [static fn(self $test): bool => $test->service(MetadataChoiceTitleRepository::class)->countWithoutOriginalTitle([1])->isSuccess()],
+            'the titles Sonarr or Radarr holds' => [static fn(self $test): bool => $test->service(MetadataChoiceTitleRepository::class)->countHeldBy(MetadataSource::from(MetadataSource::SERVARR), [1])->isSuccess()],
+            'the titles the NFO files hold' => [static fn(self $test): bool => $test->service(MetadataChoiceTitleRepository::class)->countHeldBy(MetadataSource::from(MetadataSource::NFO), [1])->isSuccess()],
+            'the titles TMDB holds' => [static fn(self $test): bool => $test->service(MetadataChoiceTitleRepository::class)->countHeldBy(MetadataSource::from('themoviedb'), [1])->isSuccess()],
+            'the titles Plex holds' => [static fn(self $test): bool => $test->service(MetadataChoiceTitleRepository::class)->countHeldBy(MetadataSource::from('plex'), [1])->isSuccess()],
         ];
     }
 
@@ -86,6 +108,34 @@ final class TitlePageAndMediaTableQueryPlansTest extends TestCase
         $plans = $this->plansOfWhatRuns(fn(): bool => $read($this));
 
         self::assertNotSame([], $plans, 'The reader ran no SELECT, so this case holds nothing.');
+        self::assertSame([], $this->readingWholeLargeTables($plans, true));
+    }
+
+    /**
+     * The readers a request of the Media page or the title page runs through `exists()`,
+     * `fetchUntil()`, or `fetchColumnList()`, which SEARCH-AND-PANEL-SPEED 2 found the list of
+     * readers without a plan missed, each with what it reads and the index that answers it.
+     *
+     * @return array<string, array{0: \Closure(self): bool, 1: string}>
+     */
+    public static function readersThroughOtherReads(): array
+    {
+        return [
+            'whether a tag link and a title exist' => [static fn(self $test): bool => $test->service(TitleTagMappingExclusionRepository::class)->pairExists(1, 1)->isSuccess(), 'USING INTEGER PRIMARY KEY'],
+            'the tag links hidden on a title' => [static fn(self $test): bool => $test->service(TitleTagMappingExclusionRepository::class)->mappingIdsForTitle(1)->isSuccess(), 'idx_tag_mapping_exclusions_title'],
+            'whether Tabularr wrote any NFO file' => [static fn(self $test): bool => $test->service(MediaServerNfoEchoRepository::class)->judgeTitles([1])->isSuccess(), 'idx_nfo_files_written ('],
+            'the mkvmerge answer kept for a file' => [static fn(self $test): bool => $test->service(MkvMergeMetadataCache::class)->getCache(new TaskRunFile($test->fileOnDisk()))->isSuccess(), 'sqlite_autoindex_cache_mkvmerge_entries_1'],
+        ];
+    }
+
+    /** @param \Closure(self): bool $read */
+    #[DataProvider('readersThroughOtherReads')]
+    public function testEachReaderThroughAnotherReadSeeksItsIndex(\Closure $read, string $index): void
+    {
+        $plans = $this->plansOfWhatRuns(fn(): bool => $read($this));
+
+        self::assertNotSame([], $plans, 'The reader ran no SELECT, so this case holds nothing.');
+        self::assertStringContainsString($index, implode("\n", $plans));
         self::assertSame([], $this->readingWholeLargeTables($plans, true));
     }
 
@@ -156,6 +206,20 @@ final class TitlePageAndMediaTableQueryPlansTest extends TestCase
         $state->filterRules = [];
 
         return $state;
+    }
+
+    /** A file on disk under the app's root, which the mkvmerge cache asks the time and size of. */
+    private function fileOnDisk(): string
+    {
+        $path = $this->appRoot . '/cached.mkv';
+        self::assertNotFalse(file_put_contents($path, 'mkv'));
+
+        return $path;
+    }
+
+    private function fileId(): int
+    {
+        return (int) $this->appDb()->querySingle('SELECT MIN(id) FROM media_files');
     }
 
     private function tmdbConnectionId(): int

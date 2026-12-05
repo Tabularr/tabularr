@@ -1142,8 +1142,9 @@ state is staged. A task may also stage an output it is unsure of with auto-accep
 | `StagingSkipSet` | Skips a file whose output already waits, "Output is waiting in Staged Files", and a rejected file, "Rejected on <date>, so this task skips it". Neither skip depends on Skip Processed Files or Allow Unconfirmed Cuts, because the user decided each file by name. |
 | `StagedSizeHealthCheck` | Raises a health issue past `tasks.staged.size_warning_gb`, reading the `bytes` column and never the disk. |
 
-`/staged` is the Staged Files page, reached from its alert in the top bar while files wait,
-from the top bar's Pages menu at any count, and from a run that staged files. A row that an unfinished
+`/staged` is the Staged Files page, reached from its alert in the top bar at any count, which is
+its icon alone while nothing waits, from the More Pages menu once the alert folds into it, and from
+a run that staged files. A row that an unfinished
 Accept run's plan names reads as being accepted, through
 `StagedOutputRepository::idsBeingAccepted()`, and Reject and a second Accept leave it alone. A
 split's parts install only when every part's final name is free. A row with the reason

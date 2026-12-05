@@ -394,9 +394,13 @@ The server publishes to the loopback hub, which must not go through a proxy. The
 the same Caddy site as the pages on every install, so `MercureSettingsFactory` builds the address
 it publishes to from the port the running server serves, as
 `http://127.0.0.1:<port>/.well-known/mercure`, and changing the port moves the hub with it at the
-restart that serves it. `ServedPort` reads that port from the rendered Caddyfile and falls back to
-`server.port` before the first render, so an edit of `server.port` that waits for its restart does
-not send the publishes to a port nothing serves yet. config.json holds no hub address, and an upgrade removes
+restart that serves it. `ServedPort::rendered()` reads that port from the Caddyfile rendered into
+the data root, which every install renders before its server starts, so an edit of `server.port`
+that waits for its restart does not send the publishes to a port nothing serves yet. A data root
+with no rendered Caddyfile and no `MERCURE_HUB_URL`, such as a development data root or a copy of
+a database that a command such as `bin/migrate.php` runs on, has no hub of its own, so publishing
+is off there. It never falls back to `server.port`, whose default, 7676, is the port of a
+Tabularr installed on the same computer. config.json holds no hub address, and an upgrade removes
 the `mercure_hub_url` an earlier installer wrote through `RetiredConfigKeysMigration`.
 `TABULARR_DATA_DIR` resolves config.json. Drop-ins go in `/etc/default/tabularr` on Debian, Ubuntu, and Arch, or
 `/etc/sysconfig/tabularr` on RHEL and Fedora, which the unit reads with `EnvironmentFile=-`.

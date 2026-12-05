@@ -2575,8 +2575,12 @@ program put there would pass a check by folder.
   `TABULARR_DEV_TEAM_ID`, and a release build takes the team from its own signature, so no setting
   of a release widens what it trusts. A window opened with `--port=N` trusts the programs of its own
   account, as on every system, because it is a developer's window for a server of their own.
-- A Homebrew Server passes only when the tarball's `frankenphp` carries the same signature, because
-  the cellar holds what the tarball holds, and Homebrew keeps a signature as it was.
+- A Homebrew Server passes because the release signs the Homebrew tarball's `frankenphp` and its
+  server bundle with the same Developer ID on the build rig, `run-app.sh` runs that bundle as it is,
+  and Homebrew keeps a signature as it was. `tools/prepare-release.php` refuses a tarball whose
+  `frankenphp` or bundle lacks it. A Homebrew Server from before that release is refused too, and
+  its start screen says to update it with `brew upgrade tabularr`, which a program put in a cellar
+  cannot make into a signed one.
 
 ## SQL statements bind every value
 

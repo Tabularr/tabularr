@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Signs Tabularr.app with a Developer ID and the hardened runtime, and signs, notarizes and
-# staples its disk image.
+# Signs Tabularr.app with a Developer ID and the hardened runtime, signs, notarizes and staples
+# its disk image, and signs the Homebrew server tarball.
 #
 # It runs on the Linux build rig with rcodesign, so the private key never reaches a Mac. The Mac
 # builds the app and the image around it with deploy/macos/build-app.sh:
@@ -11,11 +11,23 @@
 #   on the Mac   deploy/macos/build-app.sh --signed-app Tabularr-<version>.signed.tar.gz
 #   on the rig   deploy/macos/sign-app.sh --image Tabularr-<version>.dmg
 #
+# The Homebrew tarball is signed on the rig alone, right after deploy/macos/stage-payload.sh packs
+# it, and the app above is built from the signed tarball:
+#
+#   on the rig   deploy/macos/sign-app.sh --server tabularr-<version>-macos-arm64.tar.gz
+#
 # --app adds the server bundle deploy/run-app.sh would otherwise build on the user's Mac,
 # because a Developer ID signature can only be made here. It signs every Mach-O file with the
 # hardened runtime, the server's with deploy/macos/entitlements/server.plist, and packs the result
 # as Tabularr-<version>.signed.tar.gz beside the input unless --out names another folder. The
 # last line on stdout is `APP=<path>`.
+#
+# --server signs the tarball's frankenphp with the hardened runtime and the server's entitlements,
+# adds the server bundle as deploy/macos/server-bundle/Tabularr.app with the tarball's version,
+# signed the same way, and puts the signed tarball in place of the one given, or in the folder
+# --out names. The Mac window opens only a Server that carries this signature, and
+# deploy/run-app.sh runs the bundle as it is. The last two lines on stdout are `SHA256=<hash>` and
+# `TARBALL=<path>`.
 #
 # --image signs the image in place, sends it to Apple's notary service, waits for the verdict and
 # staples the ticket to it. A wait that fails, as when a poll of Apple's service drops, is asked
@@ -43,6 +55,7 @@ set -euo pipefail
 
 APP_INPUT=""
 IMAGE=""
+SERVER_INPUT=""
 OUT=""
 NOTARIZE=1
 IDENTITY_FILE="${TABULARR_SIGNING_IDENTITY:-}"
@@ -55,6 +68,10 @@ while [ $# -gt 0 ]; do
         ;;
     --image)
         IMAGE="$2"
+        shift 2
+        ;;
+    --server)
+        SERVER_INPUT="$2"
         shift 2
         ;;
     --out)
@@ -91,10 +108,10 @@ die() {
 # rcodesign on Windows matches a scoped setting against a path spelled with backslashes, so the
 # nested code it signs there loses its hardened runtime and entitlements without an error.
 [ "$(uname -s)" = Linux ] || die "this script runs on the Linux build rig, because rcodesign elsewhere drops the settings of nested code"
-if [ -n "$APP_INPUT" ] && [ -n "$IMAGE" ]; then
-    die "--app and --image are two steps with a Mac step between them, so give one"
-fi
-[ -n "$APP_INPUT" ] || [ -n "$IMAGE" ] || die "--app names the app tarball from build-app.sh --app-only, or --image names the disk image"
+[ "$(( ${APP_INPUT:+1} + ${IMAGE:+1} + ${SERVER_INPUT:+1} ))" -le 1 ] \
+    || die "--app, --image and --server are separate steps, so give one"
+[ -n "$APP_INPUT" ] || [ -n "$IMAGE" ] || [ -n "$SERVER_INPUT" ] \
+    || die "--app names the app tarball from build-app.sh --app-only, --image names the disk image, or --server names the server tarball"
 command -v "$RCODESIGN" >/dev/null || die "no rcodesign at $RCODESIGN; set RCODESIGN"
 command -v openssl >/dev/null || die "openssl is not installed"
 
@@ -212,8 +229,24 @@ stamp_server_plist() {
         || die "could not write the version into the server bundle's Info.plist"
 }
 
+# Adds the server bundle deploy/run-app.sh would build to the server folder $1, as
+# deploy/macos/server-bundle/Tabularr.app, from the folder's own template, icon, and frankenphp,
+# with the version $2 and the build number $3. A bundle already there is replaced.
+add_server_bundle() {
+    local template="$1/deploy/macos/server-bundle" bundle
+    bundle="$template/Tabularr.app"
+    [ -f "$template/Info.plist" ] && [ -f "$template/Tabularr.icns" ] && [ -f "$1/runtime/frankenphp/frankenphp" ] \
+        || die "the server carries no server bundle template or no frankenphp"
+    rm -rf "$bundle"
+    mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
+    stamp_server_plist "$template/Info.plist" "$bundle/Contents/Info.plist" "$2" "$3"
+    cp "$template/Tabularr.icns" "$bundle/Contents/Resources/Tabularr.icns"
+    install -m 0755 "$1/runtime/frankenphp/frankenphp" "$bundle/Contents/MacOS/frankenphp"
+    log "added the server bundle, version $2 ($3)"
+}
+
 sign_app() {
-    local name version app server template bundle short build rel file
+    local name version app server short build rel file
     [ -f "$APP_INPUT" ] || die "no app tarball at $APP_INPUT"
     name="$(basename "$APP_INPUT")"
     version="${name#Tabularr-}"
@@ -231,18 +264,9 @@ sign_app() {
 
     # The server bundle, as deploy/run-app.sh builds it, here with the app's version.
     server="$app/Contents/Resources/server"
-    template="$server/deploy/macos/server-bundle"
-    bundle="$template/Tabularr.app"
-    [ -f "$template/Info.plist" ] && [ -f "$template/Tabularr.icns" ] && [ -f "$server/runtime/frankenphp/frankenphp" ] \
-        || die "the app's server carries no server bundle template or no frankenphp"
     short="$(plist_string "$app/Contents/Info.plist" CFBundleShortVersionString)"
     build="$(plist_string "$app/Contents/Info.plist" CFBundleVersion)"
-    rm -rf "$bundle"
-    mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
-    stamp_server_plist "$template/Info.plist" "$bundle/Contents/Info.plist" "$short" "$build"
-    cp "$template/Tabularr.icns" "$bundle/Contents/Resources/Tabularr.icns"
-    install -m 0755 "$server/runtime/frankenphp/frankenphp" "$bundle/Contents/MacOS/frankenphp"
-    log "added the server bundle, version $short ($build)"
+    add_server_bundle "$server" "$short" "$build"
 
     # Every Mach-O file gets the hardened runtime. The window and the agent's launcher take no
     # entitlement, the server takes its own, and a Mach-O file anywhere else stops the build
@@ -280,6 +304,56 @@ sign_app() {
     chmod 0644 "$signed"
     log "signed $signed"
     printf 'APP=%s\n' "$signed"
+}
+
+# Signs the Homebrew tarball: its frankenphp and the server bundle it gains, each with the
+# hardened runtime and the server's entitlements. A Mach-O file anywhere else stops it before
+# anything is signed, and the tarball given stays as it was until the signed one is whole.
+sign_server() {
+    local name version short build root rel file signed
+    [ -f "$SERVER_INPUT" ] || die "no server tarball at $SERVER_INPUT"
+    [ -f "$SERVER_ENTITLEMENTS" ] || die "no server entitlements at $SERVER_ENTITLEMENTS"
+    name="$(basename "$SERVER_INPUT")"
+    version="${name#tabularr-}"
+    version="${version%-macos-arm64.tar.gz}"
+    [ "$version" != "$name" ] && [ "$name" = "tabularr-$version-macos-arm64.tar.gz" ] \
+        || die "the tarball's name is not tabularr-<version>-macos-arm64.tar.gz: $name"
+    # The version's first three numbers and its build number, as build-app.sh writes them for the app.
+    short="$(printf '%s' "$version" | sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+).*/\1/')"
+    build="$(printf '%s' "$version" | sed -E -n 's/^[0-9]+\.[0-9]+\.[0-9]+\.([0-9]+).*/\1/p')"
+    OUT="${OUT:-$(cd "$(dirname "$SERVER_INPUT")" && pwd)}"
+
+    mkdir -p "$WORK/server"
+    tar -xzf "$SERVER_INPUT" -C "$WORK/server"
+    root="$WORK/server/tabularr"
+    [ -d "$root" ] || die "the tarball holds no tabularr folder"
+    add_server_bundle "$root" "$short" "${build:-0}"
+
+    while IFS= read -r -d '' file; do
+        is_macho "$file" || continue
+        rel="${file#"$WORK/server/"}"
+        case "$rel" in
+        tabularr/runtime/frankenphp/frankenphp | tabularr/deploy/macos/server-bundle/Tabularr.app/Contents/MacOS/frankenphp) ;;
+        *) die "$rel is a Mach-O file this script has no entitlements for" ;;
+        esac
+    done < <(find "$root" -type f -print0)
+
+    log "signing the server's frankenphp and its bundle"
+    rcodesign_quietly sign "${SIGNER[@]}" --for-notarization --code-signature-flags runtime \
+        --entitlements-xml-file "$SERVER_ENTITLEMENTS" "$root/runtime/frankenphp/frankenphp" \
+        || die "rcodesign could not sign the server's frankenphp - see above"
+    rcodesign_quietly sign "${SIGNER[@]}" --for-notarization --code-signature-flags runtime \
+        --entitlements-xml-file "$SERVER_ENTITLEMENTS" "$root/deploy/macos/server-bundle/Tabularr.app" \
+        || die "rcodesign could not sign the server bundle - see above"
+
+    mkdir -p "$OUT"
+    signed="$OUT/$name"
+    tar -C "$WORK/server" --owner=0 --group=0 --numeric-owner -czf "$WORK/$name" tabularr
+    chmod 0644 "$WORK/$name"
+    mv -f "$WORK/$name" "$signed"
+    log "signed $signed"
+    printf 'SHA256=%s\n' "$(sha256sum "$signed" | cut -d' ' -f1)"
+    printf 'TARBALL=%s\n' "$signed"
 }
 
 # Sends the image to Apple's notary service, waits for an Accepted verdict and staples the
@@ -325,6 +399,8 @@ check_identity
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/tabularr-sign.XXXXXX")"
 if [ -n "$APP_INPUT" ]; then
     sign_app
+elif [ -n "$SERVER_INPUT" ]; then
+    sign_server
 else
     sign_image
 fi

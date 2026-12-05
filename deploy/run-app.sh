@@ -467,26 +467,39 @@ hand_over() {
 SERVER_BUNDLES="$RUNTIME_DIR/frankenphp"
 BUNDLE_TEMPLATE="$APP_ROOT/deploy/macos/server-bundle"
 
-#
-# A Developer ID build of the Mac app ships the bundle ready made as
-# deploy/macos/server-bundle/Tabularr.app, signed on the build rig with the hardened runtime,
-# because that signature cannot be made on the user's Mac. macOS then keys every answer to the
-# Team ID and the identifier instead of the code, so the bundle carries the app's version. It is
-# copied file by file as it is, and checked with codesign. Without it, as for Homebrew, or when
-# the copy does not verify, the bundle is built and signed ad hoc here.
+
+# A release ships the bundle ready made as deploy/macos/server-bundle/Tabularr.app, in the Mac app
+# and in the Homebrew tarball alike, signed on the build rig with Tabularr's Developer ID and the
+# hardened runtime, because that signature cannot be made on the user's Mac. The Mac window opens
+# only a Server that carries it, and macOS keys every answer to the Team ID and the identifier
+# instead of the code, so the bundle carries the release's version. It is copied file by file as it
+# is and checked with codesign, and when the copy does not verify, the bundle runs where it is once
+# codesign accepts it there. A bundle is built and signed ad hoc here only for a program folder
+# that ships none, as a checkout or an older release does, or one that codesign refuses, and the
+# window opens neither.
 SIGNED_BUNDLE="$BUNDLE_TEMPLATE/Tabularr.app"
 
 # The executable inside the bundle for this bundled frankenphp, made when no bundle with its
 # key exists, or a failure, after which the server runs the bundled binary.
 server_bundle() {
-    local bundled="$1" app
+    local bundled="$1" app said
     [ "$(uname -s)" = Darwin ] || return 1
     case "$bundled" in */frankenphp) ;; *) return 1 ;; esac
     [ -x "$bundled" ] && [ -f "$BUNDLE_TEMPLATE/Info.plist" ] || return 1
 
     if [ -x "$SIGNED_BUNDLE/Contents/MacOS/frankenphp" ]; then
-        app="$(install_bundle signed "$SIGNED_BUNDLE")" ||
+        if ! app="$(install_bundle signed "$SIGNED_BUNDLE")"; then
+            app=""
+            if said="$(codesign --verify --strict "$SIGNED_BUNDLE" 2>&1)"; then
+                log "so the server runs the signed bundle where it is: $SIGNED_BUNDLE" >&2
+                remove_other_bundles ""
+                printf '%s
+' "$SIGNED_BUNDLE/Contents/MacOS/frankenphp"
+                return 0
+            fi
+            log "codesign does not accept $SIGNED_BUNDLE either: ${said:-no reason given}" >&2
             log "could not use the signed bundle $SIGNED_BUNDLE, so the server signs one of its own" >&2
+        fi
     fi
     if [ -z "${app:-}" ]; then
         app="$(install_bundle ad-hoc "$bundled")" || {

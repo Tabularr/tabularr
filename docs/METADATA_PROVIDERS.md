@@ -381,7 +381,7 @@ step, turns the search off, which `MetadataProviderMatching` reads. While it is 
 `MetadataProviderTitleSync` sets no pass to search, so a title that nothing anchors stays on
 the owed list and the next pass after it is turned on searches it. `ProviderMatchReview` then
 gives To Decide and Not Found an empty scope, so nothing waits there, and the titles that lack a
-match their kind needs wait under Title Matching in their place. The top bar and its Pages menu show Metadata
+match their kind needs wait under Title Matching in their place. The top bar shows Metadata
 Matches while any of its three areas, Title Matching, Episode Matching, and Media Server Episodes, holds something,
 which `TopbarCounts::alerts()` reads. Its count is what waits in the area the overview suggests,
 the first of the three that has something waiting, and its tooltip names that area, as

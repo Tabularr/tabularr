@@ -29,9 +29,12 @@ use App\Core\Utils\RowCast;
  * files, and up to 22 s a block sorted by a track's column, where a block read by position takes
  * under a millisecond.
  *
- * The first block of a view builds its order in one read of the database, with the marks of the
- * change journal, see {@see \App\Core\Database\Schema\MediaChangeJournal}, and copies it to
- * runtime.db. A later block reads the files that changed since from the journal and from the file
+ * An order is built in one read of the database, with the marks of the change journal, see
+ * {@see \App\Core\Database\Schema\MediaChangeJournal}, and copied to runtime.db. The first block
+ * of a view that finds no order, or one a change reached, is read as before, because building the
+ * order costs more than reading one block, and the order is built once that block's answer is
+ * sent, see {@see keep()}, so the person waits for neither. A later block that still finds none
+ * builds it before it answers. A later block reads the files that changed since from the journal and from the file
  * ids above the highest the order saw, as {@see KeptFolderViews} does. When none of them is in the
  * order and none of them is a file the view shows now, the order stays as it is and only its marks
  * move. When one of them is, its place in the order is not known without its sort value compared
@@ -73,9 +76,10 @@ class KeptFlatOrders
 
     /**
      * The ids of the files of the view `$key` from position `$offset`, at most `$limit` of them in
-     * the view's order, and how many files the view shows, read from the order kept of it, which is
-     * built now when there is none or it is out of date, or null when the view cannot be kept or a
-     * read failed, and then the caller reads the block as before.
+     * the view's order, and how many files the view shows, read from the order kept of it, or null
+     * when the view cannot be kept or a read failed, and then the caller reads the block as before.
+     * An order that is missing or out of date is built now when `$build` is true, and otherwise the
+     * answer is null and {@see keep()} builds it later.
      *
      * `$order` builds {@see MediaTableQueryBuilder::buildKeptOrderQuery()}, of every file with false
      * and of the changed files with true. The text and bindings of the first say which view the
@@ -84,14 +88,14 @@ class KeptFlatOrders
      * @param \Closure(bool): BuiltQuery $order
      * @return array{ids: list<int>, total_files: int}|null
      */
-    public function block(string $key, \Closure $order, int $offset, int $limit): ?array
+    public function block(string $key, \Closure $order, int $offset, int $limit, bool $build = true): ?array
     {
         $full = $order(false);
-        $hash = sha1($full->sql . "\n" . (Json::encodeValue($full->bindings) ?? ''));
+        $hash = self::hashOf($full);
         if (isset($this->refused[$hash])) {
             return null;
         }
-        $kept = $this->lock->run('flat ' . $key, fn(): ?array => $this->current($key, $hash, $full, $order));
+        $kept = $this->lock->run('flat ' . $key, fn(): ?array => $this->current($key, $hash, $full, $order, $build));
         if (!is_array($kept)) {
             return null;
         }
@@ -107,13 +111,39 @@ class KeptFlatOrders
     }
 
     /**
+     * Builds the order of the view `$key` when none is kept or a change reached it, and brings a
+     * kept one up to date, while holding the view's {@see FolderCountLock} as a block does. It runs
+     * once the answer of the view's first block is sent, so a later block reads the order rather
+     * than build it, and a block another worker asks for meanwhile waits for the build and reads
+     * what it stored.
+     *
+     * @param \Closure(bool): BuiltQuery $order the same as {@see block()} takes
+     */
+    public function keep(string $key, \Closure $order): void
+    {
+        $startedAt = $this->clock->now();
+        $full = $order(false);
+        $hash = self::hashOf($full);
+        if (isset($this->refused[$hash])) {
+            return;
+        }
+        $kept = $this->lock->run('flat ' . $key, fn(): ?array => $this->current($key, $hash, $full, $order, true));
+        $this->logger->debug(sprintf(
+            'Kept Flat view order made ready after the first block in %.2fms (files=%s).',
+            ($this->clock->now() - $startedAt) * 1000,
+            is_array($kept) ? CountFormatter::format($kept['total_files']) : 'none',
+        ), LogCategory::forClass(self::class));
+    }
+
+    /**
      * The kept order of `$key`, brought up to date, or built now when it is missing or a change
-     * reached it, or null when the view cannot be kept or a read or a write failed.
+     * reached it and `$build` is true, or null when it is not built now, the view cannot be kept,
+     * or a read or a write failed.
      *
      * @param \Closure(bool): BuiltQuery $order
      * @return array{id: int, total_files: int}|null
      */
-    private function current(string $key, string $hash, BuiltQuery $full, \Closure $order): ?array
+    private function current(string $key, string $hash, BuiltQuery $full, \Closure $order, bool $build): ?array
     {
         $kept = $this->find($key);
         if ($kept !== null && $kept['query_hash'] === $hash) {
@@ -124,6 +154,9 @@ class KeptFlatOrders
             if ($applied) {
                 return ['id' => $kept['id'], 'total_files' => $kept['total_files']];
             }
+        }
+        if (!$build) {
+            return null;
         }
         $fixed = $this->folderViews->fixedTables($full);
         if ($fixed === null) {
@@ -342,6 +375,12 @@ class KeptFlatOrders
         ), $category);
 
         return $kept;
+    }
+
+    /** What says which view an order holds: the text and bindings of its query of every file. */
+    private static function hashOf(BuiltQuery $full): string
+    {
+        return sha1($full->sql . "\n" . (Json::encodeValue($full->bindings) ?? ''));
     }
 
     /**

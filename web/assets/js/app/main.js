@@ -90,6 +90,7 @@ import "app/core";
 import {installFetchGuard} from "app/core";
 import {installHtmxCsrfRecovery, recoverStaleCsrfRefusal} from "app/csrf-recovery";
 import {installHtmxJsonBody} from "app/htmx-json-body";
+import {installHtmxFreshGets} from "app/fresh-requests";
 import "app/state";
 import "app/dom";
 import {confirmAsk, confirmDialog} from "app/confirm";
@@ -630,6 +631,9 @@ document.addEventListener("htmx:afterSettle", function () {
 // global-events.js cover an HTMX request.
 installFetchGuard(recoverStaleCsrfRefusal);
 installHtmxCsrfRecovery();
+// Every GET HTMX sends goes past the browser's cache, so tabs that load one page at once are
+// answered together. See app/fresh-requests.
+installHtmxFreshGets(document);
 // A request that carries a selection of many files sends it as a JSON body. See app/htmx-json-body.
 if (window.htmx) {
     installHtmxJsonBody(window.htmx);

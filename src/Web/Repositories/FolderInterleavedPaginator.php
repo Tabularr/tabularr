@@ -240,7 +240,9 @@ class FolderInterleavedPaginator
      * The files and folders of a view with no folder sort, read from the count kept of it when
      * that is current, and otherwise counted and kept for every worker, as a page that counts the
      * view keeps it. {@see DefaultFolderViewCount} runs it as a task run ends, with `$keep` true,
-     * so the view is also kept across the next run's writes, see {@see KeptFolderViews}.
+     * so the view is also kept across the next run's writes, see {@see KeptFolderViews}. Nobody
+     * opened the view then, so it is not written down as a page's read, see
+     * {@see KeptFolderViews::totals()}.
      *
      * @return Result<array{files: int, folders: int, ms: float, counted: bool}>
      */
@@ -248,7 +250,7 @@ class FolderInterleavedPaginator
     {
         $this->resolvePathScopeShape($state);
 
-        return $this->groupTotals($state, [], true, $keep);
+        return $this->groupTotals($state, [], true, $keep, false);
     }
 
     /**
@@ -295,12 +297,13 @@ class FolderInterleavedPaginator
      *
      * Before any of those, a view of every file a filter keeps, with no search, folder, or path,
      * reads the files and folders {@see KeptFolderViews} keeps of it across a scan's writes, which
-     * count only the files that changed since. `$keep` builds the kept view when there is none.
+     * count only the files that changed since. `$keep` builds the kept view when there is none,
+     * and `$pageRead` false says the count is not a page's read, so the view's read is not written.
      *
      * @param string[] $visibleColumnKeys
      * @return Result<array{files: int, folders: int, ms: float, counted: bool}>
      */
-    private function groupTotals(MediaQueryState $state, array $visibleColumnKeys, bool $countIfMissing = true, bool $keep = false): Result
+    private function groupTotals(MediaQueryState $state, array $visibleColumnKeys, bool $countIfMissing = true, bool $keep = false, bool $pageRead = true): Result
     {
         $countT0 = $this->monotonicClock->now();
         // A filter's dates that name a time from now are part of the key, see MediaQueryState::keptKey().
@@ -309,7 +312,7 @@ class FolderInterleavedPaginator
         $cacheKey = $state->keptKey(time());
         $rowKey = $state->cacheKey();
         if ($cacheKey === $rowKey && self::keepsAcrossWrites($state)) {
-            $kept = $this->keptTotals($state, $rowKey, $keep);
+            $kept = $this->keptTotals($state, $rowKey, $keep, $pageRead);
             if ($kept !== null) {
                 return $this->totalsRead($kept, $countT0, 'Group count read from the kept view in %.2fms (files=%s dirs=%s).');
             }
@@ -410,13 +413,14 @@ class FolderInterleavedPaginator
      *
      * @return array{total_files: int, total_dirs: int}|null
      */
-    private function keptTotals(MediaQueryState $state, string $rowKey, bool $keep): ?array
+    private function keptTotals(MediaQueryState $state, string $rowKey, bool $keep, bool $pageRead): ?array
     {
         $rules = $state->withoutTempTables();
         $kept = $this->folderCountLock->run($rowKey, fn(): ?array => $this->keptFolderViews->totals(
             $rowKey,
             fn(bool $changedOnly): BuiltQuery => $this->folderGroupQueryBuilder->buildMembershipQuery($rules, [], null, $changedOnly),
             $keep,
+            $pageRead,
         ));
 
         return is_array($kept) ? ['total_files' => RowCast::int($kept['total_files'] ?? null), 'total_dirs' => RowCast::int($kept['total_dirs'] ?? null)] : null;
