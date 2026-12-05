@@ -23,6 +23,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Docs — Install with Docker says how to run Tabularr day to day and how to remove it.** Run It Day
+  to Day gives the commands that stop it, start it, and show its log, and Remove It says that
+  `docker compose down` keeps the data volume and which command deletes it as well.
+
+- **Docs — Install on Linux names the systems no package fits.** Gentoo, NixOS, and the rest run
+  Tabularr with Docker or rootless Podman, and the four package guides say what to do when an NFS
+  share's folders belong to a group number this computer has no name for.
+
 - **Library — Shorten Long Paths for Windows can shorten the title folder too.** With the new
   *Shorten the Title Folder* option, off by default, a file that still cannot fit once its own name
   is cut gets a shorter title folder: the title part of the folder's name is cut after a whole word
@@ -172,6 +180,32 @@ All notable changes to this project are documented here. The format follows
   were checked, and 3,171 would change." The Task Dashboard row shows a run's sentence in at most
   two lines, with the whole sentence in its tooltip and in the task monitor, and a chat
   notification and the desktop app's notification cut a sentence longer than 600 characters.
+- **Docs — The getting-started guides state facts rather than test reports.** The Docker Desktop
+  pages name the versions their steps are for, the rootless Podman table gives the version each
+  system installs, and More Web Workers gives its figures as facts. Both Docker Desktop pages word
+  Docker's terms the same way, and the Mac page's commands show their `$` prompt as every other
+  page's do.
+
+- **Docs — Your First Hour is easier to follow.** Its install step has a tab for the Mac, what
+  Setup does when you leave a step or come back later is in a fold, the Add Library paragraph is
+  shorter, and the Automation step names *Back Up Database* and *Check for Updates*, says that a
+  network share does not report changes made by another computer, and the scan step says what
+  *Fast Scan Only* does.
+
+- **Docs — The Windows installer guide moves Windows Firewall's details into a fold,** and its
+  extras table uses the labels Setup shows. The optional claim code page says how to open
+  PowerShell in a folder on Windows 10 too, has a one-sentence description, and its table says that
+  the Mac app's own window enters the code itself.
+
+- **Docs — The Mac guides say where Shut Down is,** in the menu under the power button at the top
+  right of Tabularr, and mark *Open in the Menu Bar When I Sign In* as the name the app shows.
+
+- **Docs — The rootless Podman guide explains its `Network` line in a fold below the table,** and
+  Sign In and Secure It says that only Podman's slirp4netns network, not the pasta network the
+  guide sets, hides who a visitor is.
+
+- **Docs — Install with Docker says why a rollback needs `.local` and `.config` deleted,** because
+  the container can otherwise restart over and over on the web server's certificate store.
 - **Docs — The manual's task pages are shorter and say what a newcomer needs.** The rename pages
   give the long pitfalls about a stopped run and the folders beside a video in two sentences and
   link to the whole text on Rename from Template, and Edit Tracks, Shorten Long Paths for Windows,
@@ -179,6 +213,25 @@ All notable changes to this project are documented here. The format follows
   Rename from MediaInfo say the same in fewer, plainer words. The pages write FFmpeg and FFprobe
   as Settings does, put another program's labels in quotes, and say what Tabularr does rather
   than what a test once showed.
+- **Performance — A filter you used before is quick again on every request of the Media table.**
+  Tabularr answers the browser with two workers, and the browser asks for the first two blocks of
+  the table at once, so each worker worked out a filter on its own. Tabularr now keeps what the
+  Media table works out for a filter, its matching files, the values of a calculated field, the
+  folders of a Folder View, and the order of a Folder View sorted by a column, where both workers
+  read it, and when both need the same one at once, one works it out while the other waits for it.
+  On a library of a million files, going back to a Folder View filtered to series took 176 to 193
+  ms and now takes 43 to 57 ms, and to one filtered to files with no subtitles 176 to 187 ms and
+  now 44 to 49 ms. The first visit of a filter on a calculated field, such as Duplicate Group Size,
+  takes about 0.1 seconds longer, 0.5 seconds rather than 0.4, because Tabularr stores its values
+  for both workers. A Flat View filtered on a calculated field now keeps its order for its later
+  blocks as well.
+- **UI — The Media Table's Metadata Sources column names a media manager's source right after it,
+  as the media panel's Metadata line does.** Sonarr's details come from TheTVDB, Radarr's from TMDB,
+  and Lidarr's from MusicBrainz, so a series from Sonarr reads "Sonarr, TheTVDB, Plex" in the
+  column as in the panel, drawn as the other names are. A filter on TheTVDB, TMDB, or MusicBrainz
+  also finds the titles whose details came from Sonarr, Radarr, or Lidarr, and the filter's values
+  now offer MusicBrainz. A title whose sources already name TheTVDB, TMDB, or MusicBrainz keeps them
+  where they were.
 - **Internal — Every index of the media, MediaInfo, media server, and metadata provider tables
   that a statement reads is held by a test of that statement's plan.** 67 of them now have a test
   that plans the statement the app runs on a large library's statistics and fails when the index
@@ -849,6 +902,41 @@ All notable changes to this project are documented here. The format follows
   many rows outside a library scan, such as the first sync of a newly connected Plex, Jellyfin, or
   Emby, now refreshes the statistics of the tables it grew, as a library scan does, so the pages
   that read them stay fast on a new install.
+- **Docs — The getting-started guides no longer describe installs from before the first release.**
+  The Windows installer guide, Sign In and Secure It, the rootless Podman guide, and the optional
+  claim code page dropped the steps for older installs, which no released version needs.
+
+- **Docs — The Linux guides match what the packages do.** The install report puts the command that
+  adds the missing media tools above the lines that say where to open Tabularr, a service waiting
+  for its port moves to a new one within seconds of the save without a restart, and the commands
+  that edit the settings file name `EDITOR=nano`, because Rocky and RHEL otherwise open it in `vi`.
+  Fedora's guide says that `dnf` prints a signature error before it imports the key, and Arch's
+  window command installs `polkit`, which the tray icon needs to start and stop the server.
+
+- **Docs — Your First Hour counts nine steps,** shows the lines `systemctl status tabularr` prints
+  today, and names the switch *List New Subtitles* as Setup shows it.
+
+- **Docs — Every page that sends a container's Sonarr, Radarr, or Bazarr to another address links
+  to Choose the Address,** which lists the address for each kind of install.
+
+- **Docs — macOS settings are named by the path System Settings shows,** such as System Settings →
+  General → Login Items & Extensions, and Windows share paths show their two backslashes.
+
+- **Docs — The Docker Desktop guides say what `127.0.0.1:7676:7676` allows.** This computer and
+  other containers reach Tabularr, nothing reaches it at the computer's network address, and the
+  caution under Reach It from Another Computer says why a password comes first.
+
+- **Docs — Install with Docker matches the image.** The last start line names the volume, the
+  paragraph about publishing on IPv6 is gone, the `stop_grace_period` row says that the 45 seconds
+  cover Tabularr's 30-second wait for tasks and its shutdown, and the sample `stat` output matches
+  the compose file's account.
+
+- **Docs — Sign In and Secure It edits a Docker install's settings inside its volume,** which the
+  Docker guide makes, by copying `config.json` out and back with `docker cp`, and says that *Local
+  Network Only* needs a password on *In My Windows Account* and in the Mac app as well.
+
+- **Docs — Behind a Reverse Proxy tells Arch Linux's nginx to read its `conf.d` folder,** with the
+  `include` line its `nginx.conf` lacks.
 - **Docs — The manual's Media Table and Settings pages say what the app does.** Schedules said the
   scheduler rules were on System Schedules, which are on Settings, Tasks. Filters and Title Tags
   named a General source the column picker calls Container. The media panel page said Settings,
@@ -864,6 +952,19 @@ All notable changes to this project are documented here. The format follows
   second example uses a layout the task fixes at its defaults, Rename from MediaInfo's first
   example names the *Language-Tag Folders* it needs, Fix Subtitle Files' French example is in
   French, and Convert Embedded VTT to SRT shows its own VTT track.
+- **Backup — Backup History shows a backup while it runs.** While Back Up Database ran, the list on
+  the Backups page of Settings left the backup out until its file was written, so a person who
+  reloaded the page saw the previous backup on top and could take it for the new one. The running
+  backup now shows on top as Creating, also when another tab or a schedule started it, and the
+  list changes it to Created by itself when it finishes.
+
+- **Backup — A download manager can save a backup.** Internet Download Manager and other download
+  managers fetch a file again a moment after the browser, often in several parts at once, and each
+  of those requests was refused, because the address of a backup download opened the file only
+  once. The address now opens the file for every request of the signed-in browser that asked for
+  it during its minute, so a download manager and a resumed download save the whole file, while it
+  still opens only that backup, only for that browser, and only after the password check.
+
 - **Desktop — On KDE Plasma, opening Tabularr again brings its open window to the front.** A second
   launch from the application menu or from a terminal left the window behind the one in front and
   only marked its button in the taskbar, because the window was raised without the launch's

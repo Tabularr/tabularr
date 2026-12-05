@@ -150,7 +150,7 @@ These fields of the *Title* source need more than their name says:
 | *TVDB ID* and *TMDB ID* | The ID the provider's data is based on, once Sonarr's or Radarr's other IDs confirm it. A filter or a sort uses the ID the media manager has |
 | *First Source* | The source that comes first for the title |
 | *Metadata Choices* | What was chosen for this title alone, such as its episode order |
-| *Metadata Sources* | The sources the title's details came from, the source that gave the most first, as the bottom right of the media panel names them. Its filter finds the titles a source gave anything to |
+| *Metadata Sources* | The sources the title's details came from, the source that gave the most first, as the bottom right of the media panel names them. Its filter finds the titles a source gave anything to. Sonarr's details come from TVDB, Radarr's from TMDB, and Lidarr's from MusicBrainz, so the column names that source right after Sonarr, Radarr, or Lidarr, as the media panel does, and a filter on one of those sources also finds the titles whose details came from its media manager |
 | *Next Episode* | The number and day of a series' next episode, written in the form {setting:general.date_format} sets |
 | *Next Episode Fit* | Whether TMDB's order has the next episode at that number |
 | *Episode Order* | The order of a series' episodes that Tabularr uses with each metadata provider, such as DVD. It shows once when every provider uses the same order, and for each provider when they differ. Pointing at a cell says where the order comes from: the series' own choice, Sonarr, the media server, or the provider's default |

@@ -136,8 +136,7 @@ class BackupService
 
         // Ordered by age rather than by id, because an adopted row gets its id when it is
         // discovered, which says nothing about when the backup was written. created_at is
-        // the one ordering that means newest first for both kinds of row, and
-        // restoreLatest() takes the first entry.
+        // the one ordering that means newest first for both kinds of row.
         $stmt = $db->prepare('SELECT * FROM system_backups ORDER BY created_at DESC, id DESC LIMIT :limit');
         if ($stmt === false) {
             return Result::databaseFailure('Failed to prepare backup list query.')->withCategory(LogCategory::forClass(self::class));
@@ -158,8 +157,11 @@ class BackupService
             $backup = $decoded->getValue();
             // Hide a backup whose underlying file is gone, because it cannot be restored
             // and only adds a stale row to the history table. The filter applies only when
-            // a path is recorded, so it never masks a real record on an empty path.
-            if ($backup->backupPath !== '' && !is_file($backup->backupPath)) {
+            // a path is recorded, so it never masks a real record on an empty path. A row
+            // still at `creating` is a backup that runs, because the sync above settled every
+            // row whose run is gone, and its file reaches its path only when the copy is done,
+            // so it is listed, as Creating, rather than leave the previous backup on top.
+            if ($backup->backupPath !== '' && $backup->status !== BackupStatus::Creating->value && !is_file($backup->backupPath)) {
                 $this->logger->debug('listBackups: skipping missing file id=' . $backup->id . ' path=' . $backup->backupPath, LogCategory::forClass(self::class));
                 continue;
             }

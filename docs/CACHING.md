@@ -139,11 +139,15 @@ for a view's next block of rows beside its folder values, so the next block ofte
 other worker, which no longer counts the view again. When neither worker has a count yet, as
 after a library change, both would count it at once, so `FolderCountLock` lets one count while
 the other waits on a file lock in the runtime directory and then reads the stored count. The
+Folder view's group count and the Flat view's count both take the lock. The
 lock is taken only after a lookup missed, so a kept count is never held up, and a request waits
 for it at most `FolderCountLock::WAIT_SECONDS`, 5 seconds, after which it counts by itself, so a
 count that hangs never holds the page. The operating system releases the lock of a worker that
 died. A count that reads
-something no change count covers stays in the one worker's memo. A filter on a time from now, such as 90 minutes ago
+something no change count covers stays in the one worker's memo, because its connection's marks
+say only that nothing was written since that connection read them, which tells another
+connection nothing. Such a count reads a TEMP table a request filled for itself, such as a filter
+set whose reads no count covers, or a table without the triggers of `app_table_changes`. A filter on a time from now, such as 90 minutes ago
 or today, names a different time each second, so the memo and the stored row key its count by
 `MediaQueryState::keptKey()`, which adds the times its rules name now, and the count is read again
 once that time has moved. `cache_folder_counts` keeps its newest 5,000 rows,
@@ -187,8 +191,9 @@ clause that leaves out hidden work folders is the one second read of `media_file
 because it tests only the file's own row. Any other table the filter reads, such as a file's music
 tags, is followed by its change count, and a write to it marks the view stale, so pages
 count it the usual way until the next build. The view's files are read with each rule in its own
-form, never through a set `FilterSetMaterializer` filled for the request, because such a set is a
-TEMP table of the worker's connection that the journal does not see. A Folder view with a search, a path, a sort by folder,
+form, never through a set `FilterSetMaterializer` stored for the request, because such a set is
+kept on change counts, which every write of a scan moves, and the journal keeps the view across
+those writes. A Folder view with a search, a path, a sort by folder,
 a task result, or files that were removed is not kept.
 
 `KeptFolderViews` runs at the end of each task run after the default view's count, and then
@@ -235,7 +240,7 @@ later block that finds no current order builds it before it answers, because rea
 view's own query at a deep offset costs more than the build. The build is one read into a TEMP table
 that is then copied in a short write, so it costs about what sorting the view once costs plus the
 write. A first block asked again while the order is being built reads the view's own query once
-more. A block reads the files that
+more, because waiting for the order would cost it the first block's answer and the build together. A block reads the files that
 changed since the order was built from the change journal, which DATABASE.md "Change journal"
 describes, and the `media_files` IDs above the highest the order saw. When none of those files is
 in the order or shown by the view now, the order stays and only its mark moves. When one is, the
@@ -245,12 +250,65 @@ form, as a kept Folder view is, and the rows of a block are read by ID without t
 every file of the order passes them. `FolderCountLock` lets one worker build or update an order at
 a time.
 
-A Flat view with a search, a path, a task result, Also Show mode, removed files, or a calculated
-rule is not kept, and neither is one that an index of `media_files` already pages, such as every
-file by name. At most `SettingsRegistry::KEPT_FLAT_ORDERS_MAX`, 6, orders are kept, and a build
+A Flat view whose filter or sort reads a calculated field reads its rollup, which
+`SharedQuerySets` stores, so its order reads the rollup and is kept on the counts the rollup was
+built at, and a write to a table the rollup read builds the order again. The same holds for a view
+whose own query reads what the journal does not cover: its order reads the request's stored filter
+sets. A Flat view with a search, a path, a task result, Also Show mode, or removed files is not
+kept, and neither is one that an index of `media_files` already pages, such as every file by name. At most `SettingsRegistry::KEPT_FLAT_ORDERS_MAX`, 6, orders are kept, and a build
 past that removes the order read longest ago. `KeptFolderViews` removes, at the end of each task
 run, the orders nobody read for 7 days and those more than 100,000 journal rows behind, and keeps
 every journal row an order has not applied yet.
+
+### Shared Media table sets
+
+FrankenPHP runs two web workers, and each has its own SQLite connection, so a set kept in a TEMP
+table of one connection is cold on the other. The browser asks for a view's first two blocks at
+once, one on each worker, so both would build the same set at the same moment, which on the large
+library's copy costs each worker 576 ms for the rollup of Duplicate Files and 402 ms for the No
+Subtitles rule. `SharedQuerySets` keeps what the Media table builds for a filter in `runtime.db`,
+so a set either worker built is warm on both:
+
+- the filter sets of `FilterSetMaterializer`, and a rule that came back over its key cap, which
+  holds no keys but is remembered as over it, so the other worker does not read it again to find out,
+- the rollups of calculated fields that `CalculatedRollupMaterializer` reads,
+- the folders of a filtered Folder view by name that `FolderStructureKeeper` keeps,
+- the order of a Folder view by a column that `FolderSetMaterializer` keeps,
+- and the matches of a filter whose other files Additional Files shows, which
+  `AdditionalFilesMaterializer` keeps.
+
+A set is a row of `cache_query_sets` with its kind, its key, the change counts of
+`app_table_changes` it was built at, and the change journal's token, and its rows are in
+`cache_query_set_keys`, `cache_query_set_groups`, or `cache_query_set_folders` under the set's ID.
+A rollup is a table of its own in `runtime.db`, because each rollup has its own columns. A request
+reads a set through a TEMP view on its own connection, named with the set's ID, so the statements
+that read a set are the ones that read a TEMP table, and `ConnectionChangeProbe` counts a
+read through the view as a read of the counts the set was built at. A rollup's view keeps the
+rollup's own name, because the columns of the calculated fields name it.
+
+A set is read while none of the counts it was built at moved, so a scan's or a
+task's write to a table the set did not read keeps it, and a write to one it read builds it again.
+A set stored before a restore is never read, because the restore gives the change journal a new
+token. A set is built under its key's `FolderCountLock`, in the `shared-sets` folder of the runtime
+directory, so when both workers need it at once one builds it while the other waits, and finds it
+stored when the lock is free. A request that waits past `FolderCountLock::WAIT_SECONDS` reads its
+rule without the set and stores nothing, so the two never both build it. A build fills a TEMP table
+in the one long read, as before, and copies its rows to `runtime.db` in a short write, so a scan's
+writes to `runtime.db` wait at most for that copy. A set whose reads no count covers stays a TEMP
+table of the request, which drops it when it ends.
+
+The caps are 8 filter sets and 32 rules over their cap, 4 rollups, 2
+folder structures, 4 Folder view orders, and 4 Additional Files match sets. A newer build of a key,
+and a set past its kind's cap that was read longest ago, are removed once nobody read them for
+`SharedQuerySets::GRACE_SECONDS`, 120 seconds, because a request of the other worker may still be
+reading their rows. A worker writes that it read a set at most every 30 seconds. Every row of these
+tables can be lost, because a request that finds no set builds it.
+
+The values a Folder view by a column is ordered by stay a TEMP table of each worker, because only
+an order in the other direction reads them again, and the order both workers read is stored. A set
+that a worker keeps only by its connection's marks, as a Folder view keeps its order for its open
+blocks across a write it did not read, stays that worker's. The Posters view keeps its titles in
+`SharedTitleSets`, which DATABASE.md describes.
 
 ## Materialized results
 

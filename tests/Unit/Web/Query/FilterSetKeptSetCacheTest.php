@@ -25,6 +25,7 @@ use App\Web\Query\FilterSetMaterializer;
 use App\Web\Query\FolderGroupQueryBuilder;
 use App\Web\Query\FolderSetMaterializer;
 use App\Web\Query\MediaTableQueryBuilder;
+use App\Web\Query\SharedQuerySets;
 use App\Web\Repositories\FolderInterleavedPaginator;
 use App\Web\Repositories\MediaTableRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -53,6 +54,9 @@ final class FilterSetKeptSetCacheTest extends TestCase
     private SpyLogger $logger;
     private MediaTableRepository $repository;
     private FilterSetMaterializer $materializer;
+    /** The Unix time and the monotonic time of the worker's shared sets. */
+    private float $now = 1000.0;
+    private string $lockFolder;
 
     protected function setUp(): void
     {
@@ -65,6 +69,8 @@ final class FilterSetKeptSetCacheTest extends TestCase
         $this->database = $database;
         $this->logger = new SpyLogger();
         (new CurrentSchema($database, new SchemaDdlOperations($database, $this->logger)))->create();
+        $this->lockFolder = $this->createTemporaryDirectory('fskeptset-locks');
+        \Tests\Support\Web\SharedQuerySetsFixture::attach($this->db);
         $this->build(SettingsRegistry::FILTER_SET_MAX_KEYS);
 
         $this->seedTitle(1, 'Show', '/lib/Show');
@@ -96,7 +102,8 @@ final class FilterSetKeptSetCacheTest extends TestCase
         self::assertSame([101, 102], $this->rowIds($second['rows']));
         self::assertSame(2, $second['total_rows']);
         self::assertSame(['filled', 'reused'], $this->setEvents());
-        self::assertSame(['tbr_filter_set_id_0'], $this->tempTables());
+        self::assertSame(['tbr_filter_set_id_s1'], $this->keptSets());
+        self::assertSame(1, $this->storedCount(), 'The set is stored once, in runtime.db, for every worker.');
     }
 
     public function testAFileChangedOnThisConnectionLeavesAndJoinsTheMatchesOnTheNextRequest(): void
@@ -136,14 +143,15 @@ final class FilterSetKeptSetCacheTest extends TestCase
         self::assertSame(['filled', 'reused'], $this->setEvents());
     }
 
-    public function testAMissingTableFillsTheSetAgain(): void
+    public function testAConnectionOpenedAgainReadsTheStoredSetThroughANewView(): void
     {
         $this->fetch($this->state());
-        // A reopened connection has lost every TEMP table, and a DROP moves no change count.
-        $this->db->exec('DROP TABLE temp.tbr_filter_set_id_0');
+        // A reopened connection has lost every TEMP view, and the set stays in runtime.db.
+        self::assertTrue($this->db->exec('DROP VIEW temp.tbr_filter_set_id_s1'));
 
         self::assertSame([101, 102], $this->rowIds($this->fetch($this->state())['rows']));
-        self::assertSame(['filled', 'dropped', 'filled'], $this->setEvents());
+        self::assertSame(['filled', 'reused'], $this->setEvents());
+        self::assertSame(['tbr_filter_set_id_s1'], $this->keptSets());
     }
 
     public function testARuleOverItsCapIsNotReadAgainUntilTheDatabaseChanges(): void
@@ -153,7 +161,7 @@ final class FilterSetKeptSetCacheTest extends TestCase
         self::assertSame([101, 102], $this->rowIds($this->fetch($this->state())['rows']));
         self::assertSame([101, 102], $this->rowIds($this->fetch($this->state())['rows']));
         self::assertSame(['over', 'known'], $this->setEvents());
-        self::assertSame([], $this->tempTables());
+        self::assertSame([], $this->keptSets());
 
         // One match left is within the cap, so the next request reads the rule again and keeps it.
         $this->setDuration($this->otherProcess, 102, 60.0);
@@ -205,7 +213,7 @@ final class FilterSetKeptSetCacheTest extends TestCase
         self::assertSame([101, 102], $this->rowIds($page['rows']));
         self::assertSame(2, $page['total_rows']);
         self::assertSame(['filled'], $this->setEvents());
-        self::assertSame(['tbr_filter_set_id_0'], $this->tempTables());
+        self::assertSame(['tbr_filter_set_id_s1'], $this->keptSets());
     }
 
     /**
@@ -260,31 +268,28 @@ final class FilterSetKeptSetCacheTest extends TestCase
         self::assertSame($correlated, $second);
     }
 
-    public function testTheLeastRecentlyUsedSetGivesUpItsSlotAndARequestNeverEvictsItsOwn(): void
+    /**
+     * Past the cap, the set read longest ago makes room, but only once nobody read it for the
+     * grace, so a request of another worker that read it reads its rows to the end.
+     */
+    public function testTheSetReadLongestAgoMakesRoomOnceNobodyReadItForTheGrace(): void
     {
         $cap = SettingsRegistry::FILTER_SET_KEPT_SETS;
         for ($i = 0; $i < $cap; $i++) {
             $this->fetch($this->state(seconds: 30 + $i));
         }
-        $this->fetch($this->state(seconds: 30));
-        self::assertCount($cap, $this->tempTables());
-
-        // Seconds 31 is now the least recently used, so 100 takes its slot and 30 stays.
-        $this->logger->entries = [];
         $this->fetch($this->state(seconds: 100));
+        self::assertSame($cap + 1, $this->storedCount(), 'A set read within the grace stays past the cap.');
+
+        $this->now += SharedQuerySets::GRACE_SECONDS + 1;
+        $this->logger->entries = [];
+        $this->fetch($this->state(seconds: 30));
+        $this->fetch($this->state(seconds: 200));
+        self::assertSame($cap, $this->storedCount());
+        // Seconds 31 was read longest ago, so it made room, and 30, read just now, stayed.
         $this->fetch($this->state(seconds: 30));
         $this->fetch($this->state(seconds: 31));
-        self::assertSame(['filled', 'reused', 'filled'], $this->setEvents());
-        self::assertCount($cap, $this->tempTables());
-
-        // One request with a rule more than there are slots leaves the last one correlated.
-        $rules = [];
-        for ($i = 0; $i <= $cap; $i++) {
-            $rules[] = self::rule((string) (200 + $i));
-        }
-        $wide = MediaQueryState::forFilterRules($rules);
-        self::assertSame([101, 102], $this->rowIds($this->fetch($wide)['rows']));
-        self::assertMatchesRegularExpression('/^Filter sets: 0 reused, ' . $cap . ' filled, 0 over their key cap, 0 known to be over it, 1 without a free slot /', $this->lastDecision());
+        self::assertSame(['reused', 'filled', 'reused', 'filled'], $this->setEvents());
     }
 
     /** A negated rule's keys are the files it leaves out, which only a count reads. */
@@ -293,12 +298,12 @@ final class FilterSetKeptSetCacheTest extends TestCase
         $not = static fn(?int $known): MediaQueryState => self::negatedState($known);
 
         self::assertSame([201, 102, 103], $this->rowIds($this->fetch($not(3))['rows']));
-        self::assertSame([], $this->tempTables());
+        self::assertSame([], $this->keptSets());
         $counted = $this->fetch($not(null));
         self::assertSame([201, 102, 103], $this->rowIds($counted['rows']));
         self::assertSame(3, $counted['total_rows']);
-        self::assertSame(['tbr_filter_set_id_0'], $this->tempTables());
-        self::assertSame('101', $this->db->querySingle('SELECT GROUP_CONCAT(id) FROM tbr_filter_set_id_0'));
+        self::assertSame(['tbr_filter_set_id_s1'], $this->keptSets());
+        self::assertSame('101', $this->db->querySingle('SELECT GROUP_CONCAT(id) FROM tbr_filter_set_id_s1'));
         // A page that knows its total reads the kept set.
         self::assertSame([201, 102, 103], $this->rowIds($this->fetch($not(3))['rows']));
         self::assertMatchesRegularExpression('/^Filter sets: 1 reused, 0 filled/', $this->lastDecision());
@@ -306,7 +311,7 @@ final class FilterSetKeptSetCacheTest extends TestCase
         $positive = self::negatedState(null);
         $positive->filterRules = [['operator' => 'eq'] + $positive->filterRules[0]];
         self::assertSame([101], $this->rowIds($this->fetch($positive)['rows']));
-        self::assertSame(['tbr_filter_set_id_0', 'tbr_filter_set_id_1'], $this->tempTables());
+        self::assertSame(['tbr_filter_set_id_s1', 'tbr_filter_set_id_s2'], $this->keptSets());
     }
 
     public function testANegatedRuleHasItsOwnCap(): void
@@ -314,12 +319,14 @@ final class FilterSetKeptSetCacheTest extends TestCase
         $this->build(1, 2);
         $state = self::negatedState(null, ['10', '20']);
         self::assertSame([201, 103], $this->rowIds($this->fetch($state)['rows']));
-        self::assertSame(['tbr_filter_set_id_0'], $this->tempTables());
+        self::assertSame(['tbr_filter_set_id_s1'], $this->keptSets());
 
         $this->build(1, 1);
-        $this->materializer->dropKeptSets();
+        // The caps are constants in production, so a set stored under the other cap goes first.
+        self::assertTrue($this->db->exec('DELETE FROM runtime.cache_query_sets'));
+        self::assertTrue($this->db->exec('DROP VIEW temp.tbr_filter_set_id_s1'));
         self::assertSame([201, 103], $this->rowIds($this->fetch(self::negatedState(null, ['10', '20']))['rows']));
-        self::assertSame([], $this->tempTables());
+        self::assertSame([], $this->keptSets());
     }
 
     /** @param list<string> $seconds */
@@ -344,7 +351,10 @@ final class FilterSetKeptSetCacheTest extends TestCase
         $hydrator = RowHydratorFactory::withoutDiskCheck();
         // One probe, as the container gives every class one, so the count memo knows the counts a kept set was filled at.
         $probe = new ConnectionChangeProbe($this->database, $factory, $this->logger, $handler);
-        $this->materializer = new FilterSetMaterializer($clock, $this->database, $factory, $this->logger, $handler, new FilterConditionBuilder(), $probe, $maxKeys, maxNegatedKeys: $maxNegatedKeys);
+        $now = $this->createStub(\App\Core\Utils\MonotonicClock::class);
+        $now->method('now')->willReturnCallback(fn(): float => $this->now);
+        $shared = \Tests\Support\Web\SharedQuerySetsFixture::store($this->database, $this->logger, $this->lockFolder, $now, fn(): int => (int) $this->now);
+        $this->materializer = new FilterSetMaterializer($clock, $this->database, $factory, $this->logger, $handler, new FilterConditionBuilder(), $probe, $shared, $maxKeys, maxNegatedKeys: $maxNegatedKeys);
         $this->repository = new MediaTableRepository(
             $clock,
             $this->database,
@@ -353,9 +363,9 @@ final class FilterSetKeptSetCacheTest extends TestCase
             $factory,
             $hydrator,
             new FolderInterleavedPaginator($clock, $this->database, $this->logger, $builder, new FolderGroupQueryBuilder(), $factory, $cache, $handler, $hydrator, new \App\Web\Query\TransientCountMemo($probe), self::createStub(FolderSetMaterializer::class), self::createStub(\App\Web\Query\FolderStructureKeeper::class), new \App\Web\Query\FolderCountLock(sys_get_temp_dir()), self::createStub(\App\Web\Query\KeptFolderViews::class)),
-            new CalculatedRollupMaterializer($clock, $this->database, $factory, $this->logger, $handler, $builder, $probe),
+            new CalculatedRollupMaterializer($clock, $this->database, $factory, $this->logger, $handler, $builder, $probe, $shared),
             $this->materializer,
-            new AdditionalFilesMaterializer($clock, $this->database, $factory, $this->logger, $handler, $builder, $probe),
+            new AdditionalFilesMaterializer($clock, $this->database, $factory, $this->logger, $handler, $builder, $probe, $shared),
             $cache,
             $handler,
             new \App\Web\Query\TransientCountMemo($probe),
@@ -404,7 +414,7 @@ final class FilterSetKeptSetCacheTest extends TestCase
     {
         $kept = [];
         foreach ($this->logger->messagesAt(LogLevel::Debug) as $message) {
-            if (preg_match('/^Materialized \d+ rollup\(s\) \([^)]*\), (\d+) of them kept from earlier/', $message, $match) === 1) {
+            if (preg_match('/^Materialized \d+ rollup\(s\) \([^)]*\), (\d+) of them found stored/', $message, $match) === 1) {
                 $kept[] = (int) $match[1];
             }
         }
@@ -493,7 +503,7 @@ final class FilterSetKeptSetCacheTest extends TestCase
         $handler = self::createStub(ResultHandler::class);
         $hydrator = RowHydratorFactory::withoutDiskCheck();
         $logger = new SpyLogger();
-        $context = new AdditionalFilesMaterializer($clock, $this->database, $factory, $logger, $handler, $builder, new ConnectionChangeProbe($this->database, $factory, $logger, $handler));
+        $context = new AdditionalFilesMaterializer($clock, $this->database, $factory, $logger, $handler, $builder, new ConnectionChangeProbe($this->database, $factory, $logger, $handler), \Tests\Support\Web\SharedQuerySetsFixture::store($this->database, $logger));
         $repository = new MediaTableRepository(
             $clock,
             $this->database,
@@ -578,17 +588,28 @@ final class FilterSetKeptSetCacheTest extends TestCase
         return (string) end($decisions);
     }
 
-    /** @return list<string> */
-    private function tempTables(): array
+    /**
+     * The filter sets this connection holds, the views of stored sets and the TEMP tables of a
+     * request's own.
+     *
+     * @return list<string>
+     */
+    private function keptSets(): array
     {
         $tables = [];
-        $result = $this->db->query("SELECT name FROM sqlite_temp_master WHERE type = 'table' AND name LIKE 'tbr_filter_set_%' ORDER BY name");
+        $result = $this->db->query("SELECT name FROM sqlite_temp_master WHERE type IN ('table', 'view') AND name LIKE 'tbr_filter_set_%' ORDER BY name");
         self::assertNotFalse($result);
         while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
             $tables[] = RowCast::string($row['name'] ?? '');
         }
 
         return $tables;
+    }
+
+    /** How many filter sets runtime.db holds for every worker. */
+    private function storedCount(): int
+    {
+        return RowCast::int($this->db->querySingle("SELECT COUNT(*) FROM runtime.cache_query_sets WHERE kind = 'filter'"));
     }
 
     /**

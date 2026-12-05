@@ -24,7 +24,7 @@ An image is a sealed copy of a program with everything it needs, which is downlo
 
 <!-- /fold -->
 
-This was tested on macOS 27.2 with Docker Desktop 4.99, Docker Engine 29.9, and Compose 5.7, on a Mac mini with an Apple M2 and 16 GB. The image for Intel processors ran on the same Mac under Rosetta, Apple's translator, and has not run on an Intel Mac.
+The steps are for macOS 27.2 with Docker Desktop 4.99, Docker Engine 29.9, and Compose 5.7. A Mac with an Intel processor takes the same steps with Docker Desktop for Intel chips.
 
 ## Before you start
 
@@ -45,9 +45,9 @@ Docker Desktop does not start by itself after it installs, so open it from Appli
 
 Every step from here happens in Terminal, the Mac's window for typing commands, like PowerShell on Windows. Open it from Applications, then Utilities, or press Command+Space, type Terminal, and press Return. To paste a command into Terminal, press Command+V. Docker Desktop adds its commands to Terminal on its first start, so open a new Terminal window after that, because a window that was already open does not see them yet, and check that Docker answers:
 
-```bash title="Terminal"
-docker version
-docker compose version
+```console title="Terminal"
+$ docker version
+$ docker compose version
 ```
 
 Each prints its version. `docker version` prints a Server part only while Docker Desktop is running.
@@ -56,8 +56,8 @@ Each prints its version. `docker version` prints a Server part only while Docker
 
 Tabularr in Docker answers on port 7676 of this Mac, the same port that [the Mac app](mac-app.md) and [the Homebrew install](homebrew-on-a-mac.md) use, and only one program should hold a port. See whether a program holds it already, in Terminal:
 
-```bash title="Terminal"
-lsof -nP -iTCP:7676 -sTCP:LISTEN
+```console title="Terminal"
+$ lsof -nP -iTCP:7676 -sTCP:LISTEN
 ```
 
 This prints nothing when no program of yours holds the port. Otherwise it prints the program that holds it under COMMAND, and `Tabularr` or `frankenphp` there is Tabularr's Mac app or its Homebrew install. A program that another account runs shows only with `sudo` in front of the command, which asks for your Mac's password. Either stop that program, or give Tabularr in Docker another port of this Mac, such as 7677:
@@ -76,11 +76,11 @@ In both cases two copies of Tabularr share one port, and which one you reach dep
 
 Make a folder for the compose file and open a new file there in TextEdit:
 
-```bash title="Terminal"
-mkdir ~/tabularr
-cd ~/tabularr
-touch compose.yaml
-open -e compose.yaml
+```console title="Terminal"
+$ mkdir ~/tabularr
+$ cd ~/tabularr
+$ touch compose.yaml
+$ open -e compose.yaml
 ```
 
 <!-- fold What do `~`, `cd`, and `touch` mean? -->
@@ -118,7 +118,7 @@ volumes:
 
 Save it with Command+S and close TextEdit. TextEdit can turn straight quotes into curly ones as you type, so paste the text rather than typing it.
 
-`127.0.0.1:7676:7676` lets only this Mac reach Tabularr. Docker Desktop makes every visitor look like one from your own network, so until a password is set Tabularr serves anyone who reaches the port, on a café's Wi-Fi as much as at home. [Reach it from another computer](#reach-it-from-another-computer) opens the port once a password is set.
+`127.0.0.1:7676:7676` lets only this Mac reach Tabularr. [Reach it from another computer](#reach-it-from-another-computer) opens the port once a password is set, for the reason its caution gives.
 
 <!-- fold What are `127.0.0.1` and `0.0.0.0`? -->
 
@@ -147,16 +147,16 @@ The `PUID` and `PGID` lines stay off with their `#`, as the `user:` line does. T
 
 ## Start it
 
-```bash title="Terminal"
-docker compose up -d
-docker compose logs -f
+```console title="Terminal"
+$ docker compose up -d
+$ docker compose logs -f
 ```
 
 The first command starts Tabularr in the background, and the second shows what it says. Press Control+C, not Command+C, to stop reading the log, which leaves Tabularr running. The log ends with the address and where the data is. If it ends with a warning that `/data` is on a volume without a name, or that no folder or volume is mounted there, correct the `volumes` lines before you set anything up, because the data then goes with the container. Open `http://localhost:7676` in your browser. If Docker says that the port is not available, a program holds port 7676, as [Check that port 7676 is free](#check-that-port-7676-is-free) says.
 
 A new install opens {page:Setup}, which connects your apps and adds your libraries, as [Your first hour](your-first-hour.md#connect-your-apps) shows. A library's path is the one inside the container, such as `/media/Films`.
 
-Another program in a container reaches Tabularr at a different address, which [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists.
+When Sonarr, Radarr, or Bazarr runs in a container, it reaches Tabularr at a different address, which [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists.
 
 Tabularr can rename files and write new ones beside them in your folders, and every file it writes belongs to you on the Mac. Leave *Monitor for Changes* off on these paths, because a change made on the Mac reaches no watch inside the container. Give the library a scan on a schedule instead, as [Schedules](../tasks/schedules.md) describes.
 
@@ -168,8 +168,8 @@ Docker Desktop can also start Tabularr without a compose file, from the Run butt
 
 Download the image first, in Terminal, with the image the download page names:
 
-```bash title="Terminal"
-docker pull [[<the image from the download page>]]
+```console title="Terminal"
+$ docker pull [[<the image from the download page>]]
 ```
 
 In Docker Desktop, open Images, choose the Run button beside the image, and open Optional settings. Fill in these fields, then choose Run:
@@ -193,9 +193,9 @@ A container that the Run button started with Optional settings left empty keeps 
 
 1. Open a terminal with the `>_` button at the bottom right of Docker Desktop's window, and choose Enable if Docker Desktop asks. Run the two commands the log gives. They look like these, with the Container ID that the Containers page shows for your container:
 
-   ```sh title="Docker Desktop's terminal"
-   docker stop [[6349f15d0ae8]]
-   docker run --rm --volumes-from [[6349f15d0ae8]] -v tabularr-data:/copy --entrypoint cp $(docker inspect --format "{{.Config.Image}}" [[6349f15d0ae8]]) -a /data/. /copy
+   ```console title="Docker Desktop's terminal"
+   $ docker stop [[6349f15d0ae8]]
+   $ docker run --rm --volumes-from [[6349f15d0ae8]] -v tabularr-data:/copy --entrypoint cp $(docker inspect --format "{{.Config.Image}}" [[6349f15d0ae8]]) -a /data/. /copy
    ```
 
    The first command stops the container, so that its databases are whole. The second copies everything the container keeps into the new volume, through a container of the same image, which keeps each file's owner.
@@ -214,9 +214,9 @@ Set a password first in [Sign in and secure it](sign-in-and-secure-it.md), as th
 
 Save the file, then run this in Terminal. `docker compose up -d` replaces the container with one on the new port and keeps the `tabularr-data` volume, so your settings and password stay.
 
-```bash title="Terminal"
-cd ~/tabularr
-docker compose up -d
+```console title="Terminal"
+$ cd ~/tabularr
+$ docker compose up -d
 ```
 
 Other computers then reach Tabularr at this Mac's address, which System Settings → Network shows under the connection in use. If you turned on the macOS firewall in System Settings → Network → Firewall, check there that it lets Docker accept incoming connections.
@@ -230,18 +230,18 @@ Docker Desktop runs only while you are signed in to the Mac, and Tabularr runs o
 
 To stop Tabularr and start it again:
 
-```bash title="Terminal"
-cd ~/tabularr
-docker compose stop
-docker compose start
+```console title="Terminal"
+$ cd ~/tabularr
+$ docker compose stop
+$ docker compose start
 ```
 
 ## Upgrade it
 
-```bash title="Terminal"
-cd ~/tabularr
-docker compose pull
-docker compose up -d
+```console title="Terminal"
+$ cd ~/tabularr
+$ docker compose pull
+$ docker compose up -d
 ```
 
 The new image replaces the program and keeps the `tabularr-data` volume.
@@ -250,6 +250,6 @@ The new image replaces the program and keeps the `tabularr-data` volume.
 
 `docker compose down` in the folder removes the container and keeps the volume, so a later `docker compose up -d` picks your data up again. Your library files are never touched. To delete the data as well, remove the volume, which Docker names after the folder:
 
-```bash title="Delete the data as well"
-docker volume rm tabularr_tabularr-data
+```console title="Delete the data as well"
+$ docker volume rm tabularr_tabularr-data
 ```

@@ -468,6 +468,9 @@ services:
                 # And for the split's subtitle cutter: a split test builds the real cutter over a
                 # temp folder, so a part's subtitle is cut, written and named as a run does it.
                 - Tests\Support\SplitSubtitleCutters
+                # And for the shared query sets: a test of two web workers builds the real store
+                # over each worker's own connection, so both read one runtime.db as the workers do.
+                - Tests\Support\Web\SharedQuerySetsFixture
                 - '*Factory'
                 - '*Test'
         tags:

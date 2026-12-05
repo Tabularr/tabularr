@@ -87,6 +87,8 @@ final class TunableConstOwnershipTest extends TestCase
             => 'STAY: how long a webhook job may run before its record reads it as ended without a result, which follows from SetupTriggers::APP_STEP_SECONDS, the longest one app takes to answer, and is not a value anyone tunes.',
         'Web/Query/FolderCountLock.php::RETRY_MICROSECONDS'
             => 'STAY: how often a request that waits for the folder count of another worker tries the lock again, a detail of the wait that FolderCountLock::WAIT_SECONDS bounds, not a value anyone tunes.',
+        'Web/Query/SharedQuerySets.php::GRACE_SECONDS'
+            => 'STAY: how long a replaced or evicted shared set stays after its last read, which outlasts any request that reads it on the other worker, a detail of the shared store that changes no answer and that no one tunes.',
         'Web/Query/MediaTableWhereBuilder.php::SEEK_COUNT_LIMIT'
             => 'STAY: the name of the bound parameter that stops a count, whose value comes from SettingsRegistry::FILTER_INDEX_SEEK_MAX_ROWS, not a value anyone tunes.',
         'Library/Files/MediaFileRepository.php::DELETED_BETWEEN_LIMIT'

@@ -15,6 +15,7 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
+use App\Library\Merge\MetadataSourceCounts;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\Web\Models\MediaTableRow;
@@ -455,8 +456,9 @@ class MediaRowColumnResolver
         }
 
         $labels = [];
-        // An object's names are its keys, such as the sources of `{"radarr":14,"plex":2}`.
-        foreach (array_is_list($values) ? $values : array_keys($values) as $value) {
+        // An object's names are its keys, such as the sources of `{"radarr":14,"plex":2}`, the one
+        // such column, whose names follow each media manager with its upstream as the band does.
+        foreach (array_is_list($values) ? $values : MetadataSourceCounts::withUpstreams(array_map(strval(...), array_keys($values))) as $value) {
             $name = mb_trim(Cast::toString($value));
             if ($name !== '') {
                 $labels[] = $name;

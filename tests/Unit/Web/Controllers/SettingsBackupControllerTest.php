@@ -166,7 +166,7 @@ final class SettingsBackupControllerTest extends TestCase
             $users,
             new AuthPolicyFactory($config),
             $this->heldLibraries = self::createStub(HeldLibrariesAnswers::class),
-            new \App\Web\Security\DownloadTicket(\Tests\Support\UnusedTempPath::with('download-ticket-', '.key'), $this->createTemporaryDirectory('download-tickets-used')),
+            new \App\Web\Security\DownloadTicket(\Tests\Support\UnusedTempPath::with('download-ticket-', '.key')),
         );
     }
 
@@ -511,37 +511,17 @@ final class SettingsBackupControllerTest extends TestCase
     }
 
     /**
-     * A ticket downloads its backup once and only in the session it was given to, so the address
-     * it rode on, from a browser's history or another signed-in browser, downloads nothing.
+     * Reported on 2026-12-05: Internet Download Manager could not save a backup, because the
+     * browser's request used the ticket and the manager's own requests for the same file, a
+     * moment later and several at once by byte ranges, were refused. A ticket serves every request
+     * for its one backup from its own session while it lasts, ranges included, so a download
+     * manager and a resumed download work, and the address it rode on downloads nothing in
+     * another session or for another backup.
      */
-    public function testABackupTicketDownloadsOnceAndOnlyInItsOwnSession(): void
+    public function testABackupTicketServesEveryRangedRequestOfItsOwnSession(): void
     {
-        $this->downloadableBackup(5, 'backup_v0.1.0_20261201_101500.db');
-        $previous = session_id() ?: '';
-        try {
-            session_id('backup-download-a');
-            parse_str((string) parse_url(self::downloadUrl($this->controller->backupDownloadTicket($this->routed('POST', 5))->getBody()), PHP_URL_QUERY), $first);
-            parse_str((string) parse_url(self::downloadUrl($this->controller->backupDownloadTicket($this->routed('POST', 5))->getBody()), PHP_URL_QUERY), $second);
-
-            self::assertSame(200, $this->controller->backupDownload($this->routed('GET', 5, [], Cast::toStringKeyedArray($first)))->getStatusCode());
-            self::assertSame(403, $this->controller->backupDownload($this->routed('GET', 5, [], Cast::toStringKeyedArray($first)))->getStatusCode());
-
-            session_id('backup-download-b');
-            self::assertSame(403, $this->controller->backupDownload($this->routed('GET', 5, [], Cast::toStringKeyedArray($second)))->getStatusCode());
-            session_id('backup-download-a');
-            self::assertSame(200, $this->controller->backupDownload($this->routed('GET', 5, [], Cast::toStringKeyedArray($second)))->getStatusCode());
-        } finally {
-            session_id($previous);
-        }
-    }
-
-    /**
-     * A HEAD request, which a download manager or a link checker sends before the download and
-     * which carries no file, answers as the download would and leaves the ticket for the download.
-     */
-    public function testAHeadRequestLeavesTheTicketForTheDownload(): void
-    {
-        $this->downloadableBackup(5, 'backup_v0.1.0_20261201_101500.db');
+        $path = $this->downloadableBackup(5, 'backup_v0.1.0_20261201_101500.db');
+        file_put_contents($path, str_pad('SQLite format 3', 100, 'x'));
         $previous = session_id() ?: '';
         try {
             session_id('backup-download-a');
@@ -551,10 +531,15 @@ final class SettingsBackupControllerTest extends TestCase
             $head = $this->controller->backupDownload($this->routed('HEAD', 5, [], $ticket));
             self::assertSame(200, $head->getStatusCode());
             self::assertSame('attachment; filename="backup_v0.1.0_20261201_101500.db"', $head->getHeaders()['Content-Disposition'] ?? '');
-            self::assertSame(200, $this->controller->backupDownload($this->routed('HEAD', 5, [], $ticket))->getStatusCode(), 'a second HEAD');
-            self::assertSame(200, $this->controller->backupDownload($this->routed('GET', 5, [], $ticket))->getStatusCode(), 'the download after the HEAD');
-            self::assertSame(403, $this->controller->backupDownload($this->routed('HEAD', 5, [], $ticket))->getStatusCode(), 'a HEAD after the download');
+            self::assertSame(200, $this->controller->backupDownload($this->routed('GET', 5, [], $ticket))->getStatusCode(), 'the download in the browser');
+            foreach (['bytes=0-49', 'bytes=50-99', 'bytes=50-'] as $range) {
+                $part = $this->controller->backupDownload($this->routed('GET', 5, [], $ticket, ['range' => $range]));
+                self::assertSame(206, $part->getStatusCode(), 'a part a download manager asks for, ' . $range);
+            }
+            self::assertSame(403, $this->controller->backupDownload($this->routed('GET', 6, [], $ticket))->getStatusCode(), 'another backup');
+
             session_id('backup-download-b');
+            self::assertSame(403, $this->controller->backupDownload($this->routed('GET', 5, [], $ticket))->getStatusCode(), 'another session');
             self::assertSame(403, $this->controller->backupDownload($this->routed('HEAD', 5, [], $ticket))->getStatusCode(), 'a HEAD from another session');
         } finally {
             session_id($previous);
@@ -588,10 +573,11 @@ final class SettingsBackupControllerTest extends TestCase
     /**
      * @param array<string, mixed> $body
      * @param array<string, mixed> $query
+     * @param array<string, string> $headers
      */
-    private function routed(string $method, int $id, array $body = [], array $query = []): Request
+    private function routed(string $method, int $id, array $body = [], array $query = [], array $headers = []): Request
     {
-        return (new Request($method, '/ui/system/backups/' . $id . '/download', $query, [], $body))->withRouteParams(['id' => (string) $id]);
+        return (new Request($method, '/ui/system/backups/' . $id . '/download', $query, $headers, $body))->withRouteParams(['id' => (string) $id]);
     }
 
     private static function downloadUrl(string $body): string
