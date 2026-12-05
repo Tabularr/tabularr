@@ -198,7 +198,10 @@ export function updateTaskActivityProgress(payload, reason = "mercure-task-event
         }
     }
 
-    if (historyRow) {
+    // A row the server drew for a finished run holds that run's results, which only the server
+    // can write. A run sends more than one event as it ends, so a later one must leave them be.
+    const rowWasActive = historyRow !== null && ACTIVE_STATUSES.has(normalizeStatus(historyRow.dataset.taskStatus));
+    if (historyRow && (rowWasActive || ACTIVE_STATUSES.has(status))) {
         updateStatusClasses(historyRow, status);
         const statusText = historyRow.querySelector(".td-row-status-text");
         const progressFill = /** @type {HTMLElement | null} */ (historyRow.querySelector("[data-task-progress-fill]"));
@@ -224,10 +227,12 @@ export function updateTaskActivityProgress(payload, reason = "mercure-task-event
         return;
     }
 
-    if (!ACTIVE_STATUSES.has(status) && (activeCard || !historyRow)) {
+    if (!ACTIVE_STATUSES.has(status) && (activeCard || !historyRow || rowWasActive)) {
         // Both regions are refreshed, which is what a bulk action does. Leaving history alone
         // on a terminal event keeps a finished job out of the list until a page reload,
-        // including one that finished under a status filter that excluded it while it ran.
+        // including one that finished under a status filter that excluded it while it ran,
+        // and leaves a row drawn while the run worked without its results when Active Now
+        // draws no card.
         refreshTaskDashboardRegions(`${reason}-terminal`);
     }
 }

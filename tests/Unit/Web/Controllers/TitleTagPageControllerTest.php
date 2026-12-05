@@ -767,7 +767,7 @@ final class TitleTagPageControllerTest extends TestCase
         $pane = $this->pane(['view' => 'app:1']);
 
         self::assertMatchesRegularExpression(
-            '/<span class="ttag-group-ref"><span class="ttag-group-dot" style="--ttag-group-color:var\(--style-slate\)" aria-hidden="true"><\/span>Release Groups<\/span>/',
+            '/<span class="ttag-group-ref"><span class="ttag-group-dot" style="--ttag-group-color:var\(--style-slate\)" aria-hidden="true"><\/span><span class="ttag-group-name" title="Release Groups" data-title-value>Release Groups<\/span><\/span>/',
             $pane,
         );
     }

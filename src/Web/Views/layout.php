@@ -485,7 +485,7 @@ $__pageLayout = match (true) {
             $withMenuRows = false;
             require __DIR__ . '/partials/topbar-alerts.php';
             ?>
-            <div class="menu menu--end topbar-pages-menu" id="topbar-pages-menu" role="menu" aria-label="Pages" hidden>
+            <div class="menu menu--end topbar-pages-menu" id="topbar-pages-menu" role="menu" aria-label="More Pages" hidden>
                 <?php
                 // Only the pages that wait for a person. Setup, which a person uses once, leads the
                 // Settings sidebar, and Help is the bar's help button and the system menu's item.

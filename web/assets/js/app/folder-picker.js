@@ -24,6 +24,7 @@
 
 import {countNoun, countText} from "app/count-formatter";
 import {emptyLineHtml} from "app/empty-state";
+import {setValueTitle} from "app/value-title";
 
 /**
  * @typedef {"libraries" | "server" | "outside-libraries" | "library-path"} FolderPickerScope
@@ -212,7 +213,9 @@ export function librarySelectionText(paths, libraries) {
     if (whole.length === reachable.length && whole.length > 1) {
         libraryText = `All ${whole.length} libraries`;
     } else if (whole.length <= 3) {
-        const names = new Intl.ListFormat("en", {style: "long", type: "conjunction"}).format(whole.map((library) => library.name));
+        // Each name keeps its text direction to itself, so a right-to-left name does not turn
+        // the words after it around.
+        const names = new Intl.ListFormat("en", {style: "long", type: "conjunction"}).format(whole.map((library) => `\u2068${library.name}\u2069`));
         libraryText = `The ${names} ${countNoun(whole.length, "library", "libraries")}`;
     } else {
         libraryText = countText(whole.length, "library", "libraries");
@@ -468,7 +471,10 @@ export function createFolderPicker(config) {
             if (!isMulti || selected.size === 0) {
                 countEl.textContent = "";
             } else if (libraryLevel) {
-                countEl.textContent = librarySelectionText(selected, libraries);
+                const line = librarySelectionText(selected, libraries);
+                countEl.textContent = line;
+                // The line stops at two lines, so one that a long name cut short shows whole on hover.
+                setValueTitle(countEl, countEl.scrollHeight > countEl.clientHeight ? line : "");
             } else {
                 countEl.textContent = countText(selected.size, "folder selected", "folders selected");
             }

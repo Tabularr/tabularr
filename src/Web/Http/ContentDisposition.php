@@ -29,11 +29,14 @@ final class ContentDisposition
      * A file name made of words, such as a series and its order, with its extension. Each character
      * Windows or macOS refuses in a file name becomes a space, runs of spaces become one, the name
      * keeps at most 120 characters, and a name left with nothing takes the fallback, so a browser
-     * saves the file under the name it is offered.
+     * saves the file under the name it is offered. A format character, such as a right-to-left
+     * override, is dropped, because it would show the saved name turned around, with an end
+     * that reads as another extension.
      */
     public static function fileName(string $words, string $extension, string $fallback): string
     {
-        $name = (string) preg_replace('/[<>:"\/\\|?*\x00-\x1F\x7F]/u', ' ', VisibleText::validUtf8($words));
+        $name = (string) preg_replace('/\p{Cf}/u', '', VisibleText::validUtf8($words));
+        $name = (string) preg_replace('/[<>:"\/\\\\|?*\x00-\x1F\x7F]/u', ' ', $name);
         $name = trim((string) preg_replace('/\s+/u', ' ', $name), ' .');
         $name = rtrim(mb_substr($name, 0, 120), ' .');
 

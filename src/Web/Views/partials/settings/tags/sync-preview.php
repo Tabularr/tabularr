@@ -19,6 +19,7 @@ use App\Web\Presenters\OptionName;
 use App\Web\Presenters\SearchField;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\TagFilterText;
+use App\Web\Presenters\TagRemoteName;
 use App\Web\Presenters\TagSyncDialogPresenter;
 use App\Web\Presenters\TitleTagChip;
 use App\Web\Presenters\ViewEscape;
@@ -210,7 +211,7 @@ $pillClass = static fn(string $tone): string => match ($tone) {
                                     $choiceName = 'choices[' . $row['formKey'] . ']';
                                     ?>
                                     <tr data-ttag-preview-row>
-                                        <td class="data-table__fit data-table__main"><code class="code-token"><?= ViewEscape::escape($row['name']) ?></code></td>
+                                        <td class="data-table__fit data-table__main"><?= TagRemoteName::html($row['name']) ?></td>
                                         <td class="data-table__num data-table__muted" data-label="Titles"><?= ViewEscape::escape(CountFormatter::format($row['titles'])) ?></td>
                                         <td class="data-table__fit data-table__icon data-table__blank ttag-preview-arrow" aria-hidden="true"><span class="ttag-sync-arrow"><?= Icon::ChangedTo->html() ?></span></td>
                                         <td class="data-table__whole" data-label="Result Here">

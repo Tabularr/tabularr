@@ -373,13 +373,14 @@
                 if (source !== es) {
                     return;
                 }
+                // Every tab hears of the drop, also while the browser retries on its own, so the
+                // reopening announces itself and each tab reads again what it missed meanwhile.
+                setLive(false);
                 // CLOSED means the browser will not retry on its own, so this takes over.
                 // CONNECTING means its own retry is already in flight.
-                if (es.readyState !== CLOSED) {
-                    return;
+                if (es.readyState === CLOSED) {
+                    scheduleReconnect();
                 }
-                setLive(false);
-                scheduleReconnect();
             };
         } catch (error) {
             const errMsg = error instanceof Error ? error.message : String(error);

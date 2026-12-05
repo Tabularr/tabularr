@@ -74,7 +74,7 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
 
         $row = '//*[@id="library-form"]/div[contains(@class, "modal-form-row")][.//*[@id="library-default-view-label"][normalize-space()="Default View"]]';
         self::assertSame(
-            ['The Media page switches to this view when you pick this library. Flat suits movies and Folder suits TV shows.'],
+            ['The Media Table switches to this view when you pick this library. Flat suits movies and Folder suits TV shows.'],
             $this->texts($xpath, $row . '//p[contains(@class, "modal-form-desc")]'),
         );
         $group = $row . '//div[contains(@class, "segmented-control")][@role="radiogroup"][@aria-labelledby="library-default-view-label"]';

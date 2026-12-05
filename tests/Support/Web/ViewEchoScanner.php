@@ -269,6 +269,9 @@ final class ViewEchoScanner
         // kind and carries its options in the JSON that ViewEscape::jsonAttribute() escapes.
         'TagRowMenu::attributeHtml' => \App\Web\Presenters\TagRowMenu::class,
         'TagRowMenu::html' => \App\Web\Presenters\TagRowMenu::class,
+        // A connection's tag name escapes the one name it is given, in its value title and its
+        // fixed token.
+        'TagRemoteName::html' => \App\Web\Presenters\TagRemoteName::class,
         // A library's Default View escapes each id, name, value, and label, and draws each
         // view's icon through MediaViewIcon.
         'LibraryDefaultViewControl::html' => \App\Web\Presenters\LibraryDefaultViewControl::class,
