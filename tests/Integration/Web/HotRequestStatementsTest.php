@@ -63,6 +63,7 @@ final class HotRequestStatementsTest extends TestCase
         'metadata matches' => ['/metadata-matches', []],
         'metadata matches menu' => ['/partials/metadata-matches/menu', []],
         'title page' => ['/media/title/1', []],
+        'media panel' => ['/media/1/detail', []],
         'search' => ['/ui/media/search', ['q' => 'Show']],
     ];
 
@@ -70,20 +71,23 @@ final class HotRequestStatementsTest extends TestCase
      * The statement runs each request makes today: steady on the worker that served it before,
      * and first on the other worker. A budget rises only for a statement the request needs, as the
      * Media page in Folder view's second worker did by one, because each worker writes once that a
-     * page read its kept Folder view, so a task run builds that view as it starts.
+     * page read its kept Folder view, so a task run builds that view as it starts. The fixture's TMDB
+     * connection makes the pages that show Title Matching read its matches and its connection, about
+     * ten statements each, which the stored counts answer on every worker.
      *
      * @var array<string, array{steady: int, secondWorker: int}>
      */
     private const array BUDGETS = [
-        'media page' => ['steady' => 73, 'secondWorker' => 105],
-        'media page in folder view' => ['steady' => 101, 'secondWorker' => 103],
+        'media page' => ['steady' => 84, 'secondWorker' => 119],
+        'media page in folder view' => ['steady' => 112, 'secondWorker' => 114],
         'folder view block' => ['steady' => 32, 'secondWorker' => 32],
         'flat view block' => ['steady' => 27, 'secondWorker' => 28],
-        'top bar alerts' => ['steady' => 27, 'secondWorker' => 27],
-        'top bar health' => ['steady' => 32, 'secondWorker' => 32],
-        'metadata matches' => ['steady' => 60, 'secondWorker' => 60],
-        'metadata matches menu' => ['steady' => 29, 'secondWorker' => 29],
-        'title page' => ['steady' => 100, 'secondWorker' => 104],
+        'top bar alerts' => ['steady' => 37, 'secondWorker' => 37],
+        'top bar health' => ['steady' => 33, 'secondWorker' => 33],
+        'metadata matches' => ['steady' => 71, 'secondWorker' => 71],
+        'metadata matches menu' => ['steady' => 39, 'secondWorker' => 39],
+        'title page' => ['steady' => 111, 'secondWorker' => 115],
+        'media panel' => ['steady' => 22, 'secondWorker' => 29],
         'search' => ['steady' => 14, 'secondWorker' => 17],
     ];
 
@@ -185,12 +189,18 @@ final class HotRequestStatementsTest extends TestCase
         return ['runs' => $runs, 'recounts' => $shared->recounts()];
     }
 
-    /** Two series, of three files and two, in the one library the configuration names. */
+    /**
+     * Two series, of three files and two, in the one library the configuration names, whose path
+     * holds series, so the Series Files at Title Depth check reads the library's titles. Show One is
+     * matched on TMDB, so the Title Matching figures read the provider's matches.
+     */
     private function seed(): void
     {
         $db = new SqliteConnection($this->root . '/db/tabularr.db');
         $libraryId = (int) $db->querySingle('SELECT id FROM libraries ORDER BY id LIMIT 1');
         self::assertGreaterThan(0, $libraryId, 'The start made no library row.');
+        $connectionId = (int) $db->querySingle("SELECT id FROM connections WHERE type = 'themoviedb' LIMIT 1");
+        self::assertGreaterThan(0, $connectionId, 'The start made no row for the TMDB connection.');
         $fileId = 0;
         foreach (['Show One' => [1, 3], 'Show Two' => [2, 2]] as $title => [$titleId, $files]) {
             $folder = $this->root . '/media/Shows/' . $title;
@@ -204,6 +214,10 @@ final class HotRequestStatementsTest extends TestCase
                 ]);
             }
         }
+        // Show One is matched on TMDB by a search, and Show Two is not matched yet.
+        $this->insert($db, "INSERT INTO metadataprovider_titles (connection_id, media_title_id, service, provider_id, match_kind, fetched_at, created_at, updated_at) VALUES (:connection, 1, 'tmdb', '7', 'search', :at, :at, :at)", [
+            ':connection' => $connectionId, ':at' => '2026-08-31 00:00:00',
+        ]);
         $db->close();
     }
 
@@ -246,8 +260,10 @@ final class HotRequestStatementsTest extends TestCase
         $global['log_dir'] = $this->root . '/log';
         $global['db_dir'] = $this->root . '/db';
         $config['global_config'] = $global;
-        $config['libraries'] = [['id' => 'shows', 'name' => 'Shows', 'media_type' => 'series', 'paths' => [['path' => $this->root . '/media/Shows']]]];
-        $config['connections'] = [];
+        $config['libraries'] = [['id' => 'shows', 'name' => 'Shows', 'paths' => [['path' => $this->root . '/media/Shows', 'media_type' => 'series']]]];
+        // A metadata provider, so the Title Matching figures count its matches, which every worker
+        // reads from one stored count. Its address answers nothing, and no request of these sends to it.
+        $config['connections'] = ['tmdb' => ['name' => 'TMDB', 'type' => 'themoviedb', 'enabled' => true, 'address' => 'http://127.0.0.1:1', 'api_key' => 'a key of a test']];
 
         file_put_contents($this->root . '/config.json', (string) json_encode($config, JSON_PRETTY_PRINT));
     }
