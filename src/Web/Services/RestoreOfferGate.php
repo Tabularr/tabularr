@@ -145,7 +145,9 @@ final readonly class RestoreOfferGate
             'backupMadeAt'    => $offer !== null ? $dates->logLine($offer->name->madeAt) : '',
             'backupUpdatedBy' => $offer?->name->updatedBy ?? '',
             'backupSize'      => $offer !== null ? (new ByteFormatter())->format($offer->bytes) : '',
-            'backupDirectory' => $onThisComputer ? $this->restore->backupDirectory() : '',
+            // The folder the offered backup is in, which is the folder beside the database for a
+            // copy an update left waiting there, and the backup folder when there is none to offer.
+            'backupDirectory' => $onThisComputer ? ($offer !== null ? dirname($offer->path) : $this->restore->backupDirectory()) : '',
             'formToken'       => $offer !== null ? $this->codes->formToken() : '',
             'codeRequired'    => $offer !== null && !$onThisComputer,
             'codeFile'        => $offer !== null && !$onThisComputer ? $this->codeFileAfterIssuing() : '',

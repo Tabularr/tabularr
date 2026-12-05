@@ -5,6 +5,7 @@ use App\Web\Config\Icon;
 use App\Web\Help\HelpDialog;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\HelpIcon;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalChrome;
 
@@ -108,7 +109,8 @@ use App\Web\Presenters\ModalChrome;
                         <span class="shared-builder-head-cell">Name</span>
                         <span class="shared-builder-head-cell shared-builder-head-cell-icon"></span>
                         <span class="shared-builder-head-cell shared-builder-head-cell-icon"></span>
-                        <span class="shared-builder-head-cell shared-builder-head-cell-icon"></span>
+                        <?php // Over each row's sort button, the help says what a sort does in Folder View.?>
+                        <span class="shared-builder-head-cell shared-builder-head-cell-icon"><?= HelpIcon::popover('Sorting', 'The sort button of a row, under this icon, sorts the files by its column, first in ascending order, then in descending order, then not at all, and a preset sorts by one column. In Folder View it sorts the files within each folder, and a click on a table header sorts the folders.') ?></span>
                         <span class="shared-builder-head-cell shared-builder-head-cell-icon"></span>
                     </div>
                     <div id="column-builder-rows" class="column-builder-rows shared-builder-rows">

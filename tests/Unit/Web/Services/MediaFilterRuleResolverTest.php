@@ -93,7 +93,7 @@ final class MediaFilterRuleResolverTest extends TestCase
             'condition matches no file, because it is not a list of fields.',
             'condition “file” matches no file, because it names no field.',
         ], $result['unreadable']);
-        self::assertSame(['rules' => [], 'errors' => ['first', 'second'], 'missing' => [], 'missing_details' => [], 'unreadable' => []], $this->resolver->resolveFilterRulesWithErrorsFromContext([
+        self::assertSame(['rules' => [], 'errors' => ['first', 'second'], 'missing' => [], 'missing_details' => [], 'unreadable' => [], 'unusable_managers' => []], $this->resolver->resolveFilterRulesWithErrorsFromContext([
             'temp_filter_errors' => ['first', 'first', '', 23, 'second'],
         ]));
     }

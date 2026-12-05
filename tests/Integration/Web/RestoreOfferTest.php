@@ -12,6 +12,7 @@ use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteFileSwap;
 use App\Core\Logging\BootError;
+use App\Core\Utils\PathNormalizer;
 use App\Kernel\Bootstrap;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
@@ -87,6 +88,24 @@ final class RestoreOfferTest extends TestCase
         self::assertStringContainsString('recorded since then is lost', $text);
         self::assertStringContainsString('Your media files are not touched', $text);
         self::assertStringNotContainsString('from_v' . (SchemaMigrator::SCHEMA_VERSION + 1), $text);
+    }
+
+    /**
+     * A backup an update left waiting beside the database, because the backup folder is on another
+     * disk, is offered from there, so the page names the folder it is in and not the backup folder.
+     */
+    public function testThePageNamesTheFolderOfABackupWaitingBesideTheDatabase(): void
+    {
+        $this->writeConfig();
+        mkdir($this->root . '/db/.backup-working');
+        $db = new SqliteConnection($this->root . '/db/.backup-working/' . self::BACKUP);
+        MigrationV81Fixture::load($db);
+        $db->close();
+
+        $text = $this->text($this->kernel()->handle(new Request('GET', '/')));
+
+        self::assertStringContainsString(self::BACKUP, $text);
+        self::assertStringContainsString('Backup Folder ' . PathNormalizer::forDisplay($this->root . '/db/.backup-working'), $text);
     }
 
     public function testWithoutABackupThePageSaysToInstallTheNewerVersion(): void

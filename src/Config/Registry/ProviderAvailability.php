@@ -258,6 +258,23 @@ final class ProviderAvailability
     }
 
     /**
+     * The enabled connections of `$types` that cannot be used, such as a Sonarr whose key is
+     * blank, in config.json order. Its rows stay, and a reader that reads them per file, as a
+     * media manager column does, reads none of them while it cannot be used.
+     *
+     * @param list<string> $types `connections.type` values
+     * @return list<Connection>
+     */
+    public function unusableConnections(array $types): array
+    {
+        return array_values(array_filter(
+            $this->connectionRegistry->getEnabledConnections(),
+            static fn(Connection $connection): bool => !$connection->isUsable()
+                && in_array(strtolower(trim($connection->type)), $types, true),
+        ));
+    }
+
+    /**
      * The usable connections themselves, optionally narrowed to one `connections.type`,
      * in config.json order.
      *

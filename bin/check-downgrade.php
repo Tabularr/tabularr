@@ -82,7 +82,7 @@ $offerSentence = static function (string $effectiveDataRoot, string $databaseDir
         }
         $madeAt = $parts[3] . $parts[4];
         if ($newest === null || $madeAt > $newest['madeAt']) {
-            $newest = ['name' => basename($path), 'updatedBy' => $parts[1], 'madeAt' => $madeAt];
+            $newest = ['name' => basename($path), 'folder' => dirname($path), 'updatedBy' => $parts[1], 'madeAt' => $madeAt];
         }
     }
     if ($newest === null) {
@@ -95,7 +95,7 @@ $offerSentence = static function (string $effectiveDataRoot, string $databaseDir
     // is about 63 characters with no space, wider than the text of Setup's message box, which then
     // breaks it in the middle wherever it stands. The offer page after the install gives it whole.
     return "After {$targetVersion} is installed, Tabularr offers to restore the backup made on {$when} before the update to {$newest['updatedBy']} changed the database. It restores it only when you confirm. Everything Tabularr recorded since then is lost, and your media files are not touched.\n\n"
-        . "That backup is in the folder {$shown($backupDirectory)}, and the page Tabularr shows once it is installed gives its file name.";
+        . "That backup is in the folder {$shown($newest['folder'])}, and the page Tabularr shows once it is installed gives its file name.";
 };
 
 $configuredDataRoot = $global['data_dir'] ?? '';

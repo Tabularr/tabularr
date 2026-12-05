@@ -24,6 +24,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The Episode Matching area of Metadata Matches names the order a series follows through its
+  Plex library.** A series that sets no order of its own in Plex follows its library's default, and
+  its card now says which one, such as *Plex: the library's default, The Movie Database (Aired)*, as *Set
+  Episode Order in Plex* does. Tabularr reads each Plex library's default order when it reads the
+  server's libraries, so the name appears after the next scan of the library that reads Plex.
+
+- **UI — *Set Episode Order in Plex* for several series sums each series up on one line.** The
+  Episodes column says how many files are not right afterward and of how many, such as *12 not right
+  of 89*, and Order Now gives the order's name first. The toolbar's *Read Again from Plex* is the one
+  button that reads the series again, a read more than a week old shows *Out of Date* beside the
+  series' name, the note on what happens when the task runs stands at the top of the dialog, the
+  progress keeps to the toolbar's line, and an opened series stands inset under its row.
+
+- **UI — Four long tooltips say what the control does, and a help popover beside it gives the
+  reason.** The sort buttons in the Column Preset Builder, the *Kept* badge on the Backups page of
+  Settings, and *Keep Held Libraries* and *Remove Held Libraries* on the Status page of Settings
+  now say in one short sentence what they do. The help icon over the sort buttons says how a sort
+  works in Folder View, the one beside *Kept* says why that backup stays, and the one beside the two
+  held-library buttons says which to press when.
+
 - **UI — Help on buttons, badges, and headers shows in Tabularr's own tooltip.** About 440 hints
   that the browser showed late, in its own font, on one long line, such as the Column Builder's
   sort button, now open in Tabularr's tooltip after a short pause, at once on a keyboard focus,
@@ -292,6 +312,30 @@ All notable changes to this project are documented here. The format follows
   sidecar's own record follows it to the new name with its MediaInfo, so the next scan finds
   nothing missing. When the file at the new name is the one the library lists there, both records
   stay for the next library scan, as before.
+- **Performance — TMDB and TheTVDB are read at the whole 20 requests a second.** A provider pass
+  sends its requests in batches, and two batches of 12 never fit one second under the limit of 20,
+  so every pass, those of Scan & Update and Deep Scan & Update included, sent 12 requests a second.
+  A pass now sends batches of 10, so a Deep Scan & Update checks a library of 35,000 movies against
+  each provider in about 30 minutes rather than 47.
+
+- **UI — A media manager column in the Media Table is read for each file by the file's own
+  manager.** While one media manager can be used and another one is turned on but cannot be,
+  because its API key or address is blank, the other manager's files take no style marks and match
+  no filter condition from what it stored earlier, and a notice above the table names it, as in
+  "Not connected: Sonarr. The styles on the media manager columns mark none of its files." The
+  files of the manager that can be used keep their marks, and a style and a filter read the same
+  values.
+- **UI — *Set Episode Order in Plex* counts the episodes of the library it shows.** For a series
+  in two libraries, the filters over the list counted both libraries' episodes, such as *All 46*
+  over a list of 23. Each filter now counts the library chosen beside it, and its count changes with
+  that choice.
+
+- **UI — The library header on the Media page keeps Explore Library at its top right when it shows
+  no posters.** A library with no file yet, or with nothing on its shelf, drew *Recently added* and
+  *Explore Library* halfway down the header, and started the recent line in the middle of it. They
+  now sit at the top right, with the recent line right after the library's name, as they do over a
+  shelf of posters.
+
 - **Internal — The container image passes its install check again.** The check's artifact row
   expects the status line sender the image keeps on purpose, and its PUID and PGID rows turn on
   Merge and Split Cues, which Merge Duplicate Cues needs, so the three rows no longer fail an image
@@ -344,6 +388,20 @@ All notable changes to this project are documented here. The format follows
   The restore now moves the restored database's counts past every count the replaced one reached.
 - **UI — The feedback website's notice of one message says "Read it in the Inbox:".** It said
   "Read them" for one message too.
+- **Backup — A restore refuses a backup that holds a path with a NUL byte anywhere.** A restore
+  read only the columns a library move rewrites, so a backup whose settings snapshot, waiting
+  tasks, token path mappings, scripts, or list of backups held such a path was restored, and its
+  libraries were written into the settings file. Every column of the database that holds a path or
+  a file name is now read, and such a backup is refused with nothing changed.
+- **Backup — A backup keeps the copy that a restore still running is using.** A backup, such as the
+  scheduled one, deleted the copy of a backup that a restore had put beside the database once the
+  copy was an hour old, even while that restore still ran. It now deletes only a copy that no
+  running restore holds, which is one a stopped restore left.
+- **Backup — The restore offer and Setup's downgrade check name the folder a waiting backup is
+  in.** When an update left its backup waiting in the `.backup-working` folder beside the database,
+  because the backup folder is on another disk, the page of an older version that offers to restore
+  it and Setup's message on Windows both said it was in the backup folder. Both now name the folder
+  it is in.
 - **Library — A video's `.trickplay` folder and its folder in `Subs` follow it in every task that
   renames or moves it.** Rename Files, Rename from Template, Rename Files in Media Manager, Rename
   Temporary Episode Names, Shorten Long Filenames, Rename from MediaInfo, Replace Special Characters

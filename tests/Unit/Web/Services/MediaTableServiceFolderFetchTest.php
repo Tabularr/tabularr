@@ -779,7 +779,7 @@ final class MediaTableServiceFolderFetchTest extends TestCase
         $visibility = new MediaServerGroupVisibility(StubConnectionRegistry::allScanProviders()->providers());
         $filterResolver = self::createStub(MediaFilterRuleResolver::class);
         $filterResolver->method('resolveFilterRulesWithErrorsFromContext')
-            ->willReturn(['rules' => [], 'errors' => [], 'missing' => [], 'missing_details' => [], 'unreadable' => []]);
+            ->willReturn(['rules' => [], 'errors' => [], 'missing' => [], 'missing_details' => [], 'unreadable' => [], 'unusable_managers' => []]);
 
         return new MediaTableService(
             $logger,

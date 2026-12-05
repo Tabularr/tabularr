@@ -6,6 +6,7 @@ namespace App\Web\Services;
 
 use App\Config\Model\MetadataSource;
 use App\Config\Registry\ProviderAvailability;
+use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\DetailsKept;
 use App\Core\Utils\ListWords;
@@ -20,7 +21,9 @@ use App\Nfo\Source\NfoColumnGroups;
  * Presentation code annotates group lists with the result. MediaFilterRuleResolver and
  * StyleEvaluator suspend rules on unavailable sources without changing stored presets.
  * Media manager groups require any usable media manager, and the Season / Disc and Episode / Track
- * groups one whose library holds seasons or discs, as Sonarr's and Lidarr's do. Media server and metadata provider
+ * groups one whose library holds seasons or discs, as Sonarr's and Lidarr's do. While one manager is
+ * usable and another enabled one is not, {@see unusableConnections()} names the other, whose files
+ * read none of the group's values. Media server and metadata provider
  * groups require a connection of their own type, and NFO groups a library path that reads its NFO
  * files. A metadata provider's Details group requires a connection of its type that keeps
  * Detailed details, which {@see DetailsKept::SETTING} sets.
@@ -72,6 +75,28 @@ final class MediaServerGroupVisibility implements SourceGroupVisibility
         }
 
         return in_array($parsed['service'], $this->connectedServices(), true);
+    }
+
+    /**
+     * The enabled media managers that cannot be used while another one keeps the group visible,
+     * each named as Settings, Connections names it. A Season / Disc or Episode / Track group names
+     * only the managers whose library holds seasons or discs, because no other one has its rows.
+     */
+    public function unusableConnections(string $groupKey): array
+    {
+        if (!str_starts_with($groupKey, 'mediamanager_') || !$this->isGroupVisible($groupKey)) {
+            return [];
+        }
+        $types = in_array($groupKey, self::VOLUME_GROUPS, true)
+            ? ProviderAvailability::mediaManagerTypesWithVolumes()
+            : ConnectionRole::MediaManager->types();
+        $names = [];
+        foreach ($this->providerAvailability->unusableConnections($types) as $connection) {
+            $name = trim($connection->name);
+            $names[$connection->id] = $name !== '' ? $name : (ConnectionTypes::find($connection->type)->label ?? $connection->type);
+        }
+
+        return $names;
     }
 
     /**

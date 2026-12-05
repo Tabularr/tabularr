@@ -186,6 +186,8 @@ A style marks values in its own columns, so a column has to be in the [column pr
 
 A style on a column of a media manager, a media server, or a metadata provider marks nothing while Tabularr has no connection to that service it can use, just as a [filter's rule on it](filters.md#a-service-with-no-connection) matches nothing, but the column still shows the values Tabularr stored. A notice above the table then names the service, such as "Not connected: Media Manager. The styles on its columns mark nothing." It names only the services of the columns the table shows.
 
+A style on a media manager column reads each file's values from the file's own manager, as a filter does. While Radarr can be used and Sonarr is turned on but can't be, because its API key or its address is blank, Sonarr's files take no marks from the values Sonarr stored earlier, and Radarr's files keep theirs. The notice then names Sonarr, as in "Not connected: Sonarr. The styles on the media manager columns mark none of its files."
+
 ![Media Table rows with their language values styled as flags](shot:styled-cells "Styles at work. Each value that matches a style takes its icon and colors.")
 
 An audio or subtitle column shows a value for each track, and a style checks each one separately. A style on *Any* track marks every value it matches. A style on track 2 marks only the second value in the cell.

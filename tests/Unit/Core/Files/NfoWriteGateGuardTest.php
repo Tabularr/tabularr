@@ -35,6 +35,7 @@ final class NfoWriteGateGuardTest extends TestCase
         'src/Tasks/Staging/StagedOutputInstaller.php' => 'It moves the NFO file of a split original to the trash through FileTransfer, and deletes only the copies of a join\'s parts that it made in the trash a moment before, which are videos and subtitle files.',
         'src/MediaServer/NfoReads/NfoReadLedger.php' => 'It writes and deletes its own ledger file under the data folder, whose name ends in .ledger.',
         'src/MediaServer/NfoReads/NfoReadLedgers.php' => 'It creates and deletes the ledger files under the data folder, whose names end in .ledger.',
+        'src/Backup/BackupStaging.php' => 'It knows the nfo_ tables only by name, to read their path columns in a backup, and copies a backup and its WAL into the staging copy beside the database and deletes only that copy.',
     ];
 
     public function testNoCodeThatKnowsNfoFilesChangesAFileOutsideTheGate(): void

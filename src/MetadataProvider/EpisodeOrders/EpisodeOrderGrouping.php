@@ -29,7 +29,8 @@ final class EpisodeOrderGrouping
      * Every series with files and its group, first rule wins, narrowed by `$where`, a condition
      * on `mt` that starts with ` AND `. `p` and `v` are the rows the episode map reads, the lowest
      * connection that holds episodes. `ms` is the item of a media server that offers episode
-     * orders, which Plex alone does. A series is left on TheTVDB only where TheTVDB's episodes fit
+     * orders, which Plex alone does, and `library_episode_order` the order of its library, which its
+     * series follow when they set none. A series is left on TheTVDB only where TheTVDB's episodes fit
      * its files and the server's ids could show one wrong and show none. Whether a server shows
      * one of its files wrong is asked of the series alone, through its entries, so grouping a few
      * series reads only theirs.
@@ -47,6 +48,7 @@ final class EpisodeOrderGrouping
                        v.episodes_at_number AS tvdb_at_number, v.episodes_at_another AS tvdb_at_another, v.episodes_without_match AS tvdb_without_match, v.episodes_to_review AS tvdb_to_review, v.order_randomized AS tvdb_randomized,
                        COALESCE(p.failure, p.episodes_failure) AS fetch_failure, c.not_on_provider_at,
                        ms.remote_episode_order, ms.remote_episode_order_name, ms.remote_episode_orders_json, ms.service AS server_service,
+                       (SELECT l.episode_order FROM mediaserver_libraries l WHERE l.connection_id = ms.connection_id AND l.remote_library_id = ms.remote_library_id) AS library_episode_order,
                        CASE
                            WHEN c.episode_orders_hidden_at IS NOT NULL THEN 'hidden'
                            WHEN p.episodes_fetched_at IS NULL AND c.not_on_provider_at IS NOT NULL THEN 'not'

@@ -270,10 +270,13 @@ final class SqliteFileSwap
      * Deletes every staging copy beside `$dbPath`, with its sidecars, when no restore holds the
      * lock of {@see STAGING_LOCK_SUFFIX}, which is when a restore that was killed left them.
      *
-     * A start with no staging copy reads the folder once and takes no lock. One that finds a copy
-     * while a restore runs deletes nothing, and a later start deletes what is left.
+     * A start, a backup, and a restore before it stages its own copy all sweep through here, so a
+     * copy is judged by the lock its restore holds and never by its age, because a restore can
+     * outlast any age, as one that waits on its safety backup of a large database does. A sweep
+     * with no staging copy reads the folder once and takes no lock. One that finds a copy while a
+     * restore runs deletes nothing, and a later sweep deletes what is left.
      */
-    private static function deleteAbandonedStaging(string $dbPath): void
+    public static function deleteAbandonedStaging(string $dbPath): void
     {
         $copies = glob(self::stagingGlob($dbPath)) ?: [];
         if ($copies === []) {

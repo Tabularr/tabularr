@@ -10,6 +10,10 @@ use PHPUnit\Framework\TestCase;
  * The library header on the Media page shows its titles, files, and size on disk only once the
  * library has a file, so a first setup with nothing scanned yet shows no row of zeros. The header
  * is drawn again when the statistics change, and the figures appear with the first files.
+ *
+ * A header with no strip of posters marks its row, so the stylesheet keeps the shelf's head line
+ * with Explore Library at the top right and starts it right after the name, which
+ * tests/js/css-library-band-shelf-head.test.js holds.
  */
 final class LibraryStatsPanelFiguresTest extends TestCase
 {
@@ -34,9 +38,34 @@ final class LibraryStatsPanelFiguresTest extends TestCase
         self::assertStringContainsString('</b> on disk', $figures[1]);
     }
 
-    /** @param array<string, int> $stats */
-    private static function render(array $stats): string
+    public function testAHeaderWithoutAStripOfPostersMarksItsRow(): void
     {
+        $nothingAdded = self::render(['title_count' => 0, 'file_count' => 0, 'total_size_bytes' => 0], ['tmdb']);
+        $hint = self::render(['title_count' => 1, 'file_count' => 1, 'total_size_bytes' => 1, 'recently_added_titles' => [self::TITLE]]);
+
+        self::assertStringContainsString('<div class="library-stats-rest library-stats-rest--without-strip">', $nothingAdded);
+        self::assertStringContainsString('library-stats-shelf__hint', $hint);
+        self::assertStringContainsString('<div class="library-stats-rest library-stats-rest--without-strip">', $hint);
+    }
+
+    public function testAHeaderWithAStripKeepsItsColumns(): void
+    {
+        $html = self::render(['title_count' => 1, 'file_count' => 1, 'total_size_bytes' => 1, 'recently_added_titles' => [self::TITLE]], ['tmdb']);
+
+        self::assertStringContainsString('library-stats-shelf__strip', $html);
+        self::assertStringContainsString('<div class="library-stats-rest">', $html);
+    }
+
+    /** One title on the shelf, with no poster yet. */
+    private const array TITLE = ['id' => 5, 'title' => 'Arrival', 'title_path' => '/movies/Arrival', 'kind' => 'movie', 'added_at' => 1_764_000_000];
+
+    /**
+     * @param array<string, mixed> $stats
+     * @param list<string>         $providers The connected services that bring artwork, none by default.
+     */
+    private static function render(array $stats, array $providers = []): string
+    {
+        $enabled_provider_services = $providers;
         $libraryId = 7;
         $libraryName = 'Movies';
         $libraryMediaType = 'unknown';

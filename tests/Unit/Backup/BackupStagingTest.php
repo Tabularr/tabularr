@@ -88,6 +88,43 @@ final class BackupStagingTest extends TestCase
         );
     }
 
+    /** @return iterable<string, array{string, string, string, string}> */
+    public static function pathsOutsideTheMoveColumns(): iterable
+    {
+        // The libraries a restore writes into config.json come from the backup's settings snapshot.
+        yield 'a library in the settings snapshot' => ['system_backups', 'config_json', '{"libraries":[{"path":"/media/tv\u0000x"}]}', 'system_backups.config_json'];
+        yield 'the paths of a queued job' => ['jobs', 'target_paths_json', '["/media/a\u0000.mkv"]', 'jobs.target_paths_json'];
+        yield 'the path mappings of a token' => ['api_tokens', 'path_mappings_json', '[{"from":"/data\u0000","to":"/media"}]', 'api_tokens.path_mappings_json'];
+        yield 'a script task\'s file' => ['script_tasks', 'file_name', "clean\0.sh", 'script_tasks.file_name'];
+        yield 'a backup\'s own file' => ['system_backups', 'backup_path', "/backups/b\0.db", 'system_backups.backup_path'];
+        yield 'a held path lock' => ['job_path_locks', 'path', "/media/a\0", 'job_path_locks.path'];
+    }
+
+    /**
+     * The check reads every column of tabularr.db that holds a path or a file name, and the
+     * settings snapshot a restore applies, not only the columns a library move rewrites, because a
+     * restore takes the whole database in and the path then reaches the disk, a script, or
+     * config.json from any of them.
+     */
+    #[DataProvider('pathsOutsideTheMoveColumns')]
+    public function testABackupWithANulByteInAnyPathColumnIsRefused(string $table, string $column, string $value, string $named): void
+    {
+        $staging = $this->stagedDatabase(['/media/c.mkv'], '{"folder":"/m"}');
+        $db = new SqliteConnection($staging);
+        $db->exec(sprintf('CREATE TABLE "%s" (id INTEGER PRIMARY KEY, "%s" TEXT)', $table, $column));
+        $statement = $db->prepare(sprintf('INSERT INTO "%s" ("%s") VALUES (:value)', $table, $column));
+        self::assertNotFalse($statement);
+        $statement->bindValue(':value', $value, SQLITE3_TEXT);
+        self::assertNotFalse($statement->execute());
+        $db->close();
+        $staged = new BackupStaging(self::createStub(LoggerInterface::class), new PrivateDataFile());
+
+        $refusal = $staged->contentRefusal($this->dir . '/backup_v0.1.0_20261204_120000.db', $staging);
+
+        self::assertNotNull($refusal, 'A backup with a NUL byte in ' . $named . ' was let in.');
+        self::assertStringContainsString('1 in ' . $named . '.', $refusal->getMessage());
+    }
+
     /** The control: the same backup without the byte may be restored. */
     public function testABackupWithNoNulByteIsNotRefused(): void
     {

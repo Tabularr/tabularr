@@ -8,13 +8,15 @@ use App\Web\Confirm\ConfirmLines;
 use App\Web\Confirm\KeptHeldLibraries;
 use App\Web\Confirm\RemovedHeldLibraries;
 use App\Web\Presenters\HeldLibrariesPanel;
+use App\Web\Presenters\HelpIcon;
 use App\Web\Presenters\ViewEscape;
 
 /**
  * The two answers to a held removal of libraries, on Settings → Status and in Restore Complete.
  *
  * Each names the state it was drawn with, and the server refuses it when the state has changed.
- * Each says on hover the case it is for, so a person picks by what happened to config.json.
+ * Each says on hover what it does, and the help beside the two says the case each is for, so a
+ * person picks by what happened to config.json.
  *
  * @param HeldRemoval $heldRemoval
  * @param string $heldUrl    Where the answers post.
@@ -30,7 +32,7 @@ $post = ' hx-post="' . ViewEscape::escape(Cast::toString($heldUrl ?? '')) . '"'
     . ' data-confirm-focus="cancel"';
 ?>
 <button type="button" class="btn btn--sm"<?= $post ?>
-        data-tooltip="<?= ViewEscape::escape('Press ' . HeldAnswer::Keep->when() . '.') ?>"
+        data-tooltip="<?= ViewEscape::escape(HeldAnswer::Keep->does()) ?>"
         hx-vals="<?= ViewEscape::jsonAttribute(['answer' => 'keep', 'hold' => $heldRemoval->fingerprint]) ?>"
         hx-confirm="<?= ViewEscape::escape(HeldLibrariesPanel::keepQuestion($heldRemoval)) ?>"
         data-confirm-title="Keep Held Libraries"
@@ -42,7 +44,7 @@ $post = ' hx-post="' . ViewEscape::escape(Cast::toString($heldUrl ?? '')) . '"'
         data-confirm-list="<?= ViewEscape::jsonAttribute(ConfirmLines::of(KeptHeldLibraries::cases())) ?>"
         <?php endif; ?>>Keep Held Libraries</button>
 <button type="button" class="btn btn--sm btn--danger"<?= $post ?>
-        data-tooltip="<?= ViewEscape::escape('Press ' . HeldAnswer::Remove->when() . '.') ?>"
+        data-tooltip="<?= ViewEscape::escape(HeldAnswer::Remove->does()) ?>"
         hx-vals="<?= ViewEscape::jsonAttribute(['answer' => 'remove', 'hold' => $heldRemoval->fingerprint]) ?>"
         hx-confirm="<?= ViewEscape::escape(HeldLibrariesPanel::removeQuestion($heldRemoval)) ?>"
         data-confirm-title="Remove Held Libraries"
@@ -52,3 +54,4 @@ $post = ' hx-post="' . ViewEscape::escape(Cast::toString($heldUrl ?? '')) . '"'
         data-confirm-detail="<?= ViewEscape::escape(HeldLibrariesPanel::removeDetail($heldRemoval)) ?>"
         data-confirm-list-label="What goes away:"
         data-confirm-list="<?= ViewEscape::jsonAttribute(ConfirmLines::of(RemovedHeldLibraries::cases())) ?>">Remove Held Libraries</button>
+<?= HelpIcon::popover('Which Button to Press', ['Press ' . HeldAnswer::Remove->when() . '.', 'Press ' . HeldAnswer::Keep->when() . '.']) ?>

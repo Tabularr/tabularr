@@ -219,8 +219,9 @@ exists to ask for, so no save there is measured.
 
 Settings, Libraries lists the libraries of the database, and config.json names others, as after a
 restore of a backup with no settings. Neither store is right by itself, so one answer ends the hold.
-`LibraryConfigSyncService::settleHeldRemoval()` makes both. `HeldAnswer::when()` says when to press each
-one, which the buttons carry as their title and `HeldAnswer::choice()` joins into the sentence that the
+`LibraryConfigSyncService::settleHeldRemoval()` makes both. `HeldAnswer::does()` says what each button does,
+which the buttons carry as their tooltip, and `HeldAnswer::when()` says when to press each one, which the
+help beside the two lists and `HeldAnswer::choice()` joins into the sentence that the
 Status row shows, and `HeldLibrariesPanel::choiceHtml()` into the one Restore Complete shows with the two
 names marked: Remove when the libraries were taken out of config.json on purpose, and Keep when config.json
 is wrong, as it can be after a restore, which writes every library of the database in place of config.json's

@@ -144,6 +144,8 @@ In the builder a date rule's value has a calendar button beside it. Clicking or 
 
 A rule on a service you have no connection to matches nothing, whatever its operator, so a group of *AND* rules that includes one finds no files. The other *OR* groups still apply, as in the template Media Server Matched Another Work, which asks Plex, Jellyfin, or Emby. A notice above the table names the missing services, and the builder warns about such a rule. A [style on such a service's column](styles.md#where-a-style-shows) marks nothing in the same way, and a notice of its own names the service. A rule that compares with a field of such a service [can't be applied](#a-filter-that-cannot-be-applied).
 
+A rule on a media manager column reads each file's values from the file's own manager. So when one media manager, such as Radarr, can be used and another one that is turned on can't, because its API key or its address is blank, the files of the one that can't be used match none of the group's rules, while Radarr's files match as before. A notice above the table names the manager, such as "Not connected: Sonarr. The filter's conditions on the media manager columns match none of its files."
+
 ### A rule that cannot be read
 
 A rule Tabularr can't read matches nothing, just like a rule on a service with no connection. The notice above the table names each such rule and says why. It might be a rule saved by an earlier version, or one from an edited link, with:

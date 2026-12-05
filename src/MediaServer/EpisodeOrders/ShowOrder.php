@@ -10,6 +10,18 @@ use App\Core\Utils\Json;
 final readonly class ShowOrder
 {
     /**
+     * The id a show lists for an order its library names in another way: a Plex library calls
+     * TheTVDB's aired order `aired`, and a show that Plex refreshed calls it `tvdbAiring`.
+     */
+    public const array LIBRARY_ORDERS = ['aired' => 'tvdbAiring'];
+
+    /**
+     * The names of the two orders a library can follow, for a show whose list leaves one out, in
+     * Tabularr's words, which say TVDB where Plex says TheTVDB.
+     */
+    private const array LIBRARY_ORDER_NAMES = ['tmdbAiring' => 'The Movie Database (Aired)', 'tvdbAiring' => 'TVDB (Aired)'];
+
+    /**
      * @param string $tmdb TMDB's order the id names: `aired`, an episode group's id, or '' for
      *                     another provider's.
      */
@@ -28,5 +40,24 @@ final readonly class ShowOrder
             static fn(self $order): array => ['id' => $order->id, 'name' => $order->name, 'tmdb' => $order->tmdb],
             $orders,
         ));
+    }
+
+    /**
+     * The name of the order a library's series follow when they set none, as a show of the
+     * library names it in the list {@see listJson()} keeps, such as "TheTVDB (Aired)", or '' for an
+     * order no list or known name gives.
+     *
+     * @param string $libraryOrder The library's id of the order, such as `tmdbAiring` or `aired`.
+     */
+    public static function libraryOrderName(string $libraryOrder, ?string $listJson): string
+    {
+        $id = self::LIBRARY_ORDERS[$libraryOrder] ?? $libraryOrder;
+        foreach (Json::decodeArrayOrEmpty($listJson ?? '') as $one) {
+            if (is_array($one) && ($one['id'] ?? null) === $id && is_string($one['name'] ?? null) && trim($one['name']) !== '') {
+                return trim($one['name']);
+            }
+        }
+
+        return self::LIBRARY_ORDER_NAMES[$id] ?? '';
     }
 }

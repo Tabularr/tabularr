@@ -134,7 +134,7 @@ final class MediaTreeServiceDatabaseTest extends TestCase
         // The resolver reads the temporary filter from the table context, as the real one does.
         $filters = self::createStub(MediaFilterRuleResolver::class);
         $filters->method('resolveFilterRulesWithErrorsFromContext')->willReturnCallback(
-            static fn(array $context): array => ['rules' => $context['temp_filter_rules'] ?? [], 'errors' => [], 'missing' => [], 'missing_details' => [], 'unreadable' => []],
+            static fn(array $context): array => ['rules' => $context['temp_filter_rules'] ?? [], 'errors' => [], 'missing' => [], 'missing_details' => [], 'unreadable' => [], 'unusable_managers' => []],
         );
         $context = self::createStub(MediaTableContextResolver::class);
         $context->method('resolveTableContext')->willReturnCallback(fn(): Result => Result::successWithArray([

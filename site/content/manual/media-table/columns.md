@@ -188,7 +188,7 @@ A width you drag or fit in the table lasts until the page reloads, you choose an
 
 The sort button on a row makes the table open sorted by that column. You can still click any header in the table to sort by it for now. Every column but *Title* and *Duration* sorts a cell with no value after every value in both directions, so a title with no season number never sits among the seasons as 0 would. A preset with no sort of its own opens in the order {setting:ui.default_sort_field} and {setting:ui.default_sort_direction} set.
 
-In *Folder View* the preset's sort orders the files within each folder, as the sort button's tooltip says, and the folders stay in name order. Clicking a header in the table [sorts the folders too](views.md#what-the-folders-sort-by). In *Posters View* it orders the titles, when the column can have one value per title.
+In *Folder View* the preset's sort orders the files within each folder, as the help icon over the sort buttons says, and the folders stay in name order. Clicking a header in the table [sorts the folders too](views.md#what-the-folders-sort-by). In *Posters View* it orders the titles, when the column can have one value per title.
 
 ## Share and reuse presets
 

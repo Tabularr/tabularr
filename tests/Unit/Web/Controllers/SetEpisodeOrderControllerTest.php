@@ -82,16 +82,17 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (2, 2, 'plex', '777', 'plex://show/ffff', '" . self::NOW . "', '" . self::NOW . "')");
         $html = $this->dialog(['titles' => '1,2']);
 
-        self::assertStringContainsString('<colgroup><col class="so-series__check"><col class="so-series__name"><col class="so-series__now"><col class="so-series__new"><col class="so-series__libraries"><col class="so-series__episodes"><col class="so-series__watch"><col class="so-series__again"></colgroup>', $html);
+        self::assertStringContainsString('<colgroup><col class="so-series__check"><col class="so-series__name"><col class="so-series__now"><col class="so-series__new"><col class="so-series__libraries"><col class="so-series__episodes"><col class="so-series__watch"></colgroup>', $html);
         self::assertMatchesRegularExpression('#<th class="data-table__fit so-check"><input type="checkbox" id="set-episode-order-select-all" aria-label="Check every series the filter shows"[^>]* data-set-order-check-all data-action-change="set-episode-order.check-all"></th>#', $html);
-        self::assertStringContainsString('<th>Watch History</th><th class="data-table__fit so-again">Read Again</th></tr></thead>', $html);
+        self::assertStringContainsString('<th>Watch History</th></tr></thead>', $html);
         self::assertStringNotContainsString('<input type="checkbox" checked', $html, 'Every series starts unchecked.');
         self::assertStringContainsString('<td class="so-name"><span class="so-name__text" title="Zebra" data-title-value>Zebra</span></td>', $html);
         self::assertStringContainsString('<select class="control control--sm so-wish" aria-label="Order for every series"', $html);
 
         $read = $this->drawRows('1=order:tvdbDvd', kept: false);
         self::assertMatchesRegularExpression('#<span class="so-name__text" title="([^"]+)" data-title-value>\1</span>#', $read);
-        self::assertMatchesRegularExpression('#<td class="data-table__muted so-now" title="([^"]+)" data-title-value data-so-label="Order Now">\1</td>#', $read);
+        self::assertStringContainsString('<td class="so-now" title="The Movie Database (Aired), the library&#039;s default" data-title-value data-so-label="Order Now">The Movie Database (Aired), the library&#039;s default</td>', $read, 'Order Now gives the name of the order first.');
+        self::assertMatchesRegularExpression('#<td class="so-episodes" data-so-label="Episodes">\s*<span class="badge badge--sm">4 not known</span> <span class="data-table__muted">of 4</span>\s*</td>#', $read);
     }
 
     /**
@@ -376,9 +377,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $read = $this->drawRows('1=order:tvdbDvd', kept: false);
         self::assertStringStartsWith('<tbody data-set-order-series="1" data-set-order-wish="order:tvdbDvd">', $read);
         self::assertStringNotContainsString('data-set-order-kept', $read);
-        self::assertStringNotContainsString('Read just now', $read, 'The time of the read is only in the tooltip of the button that reads the series again.');
-        self::assertMatchesRegularExpression('#<td class="data-table__fit so-again">\s*<span class="so-read" data-set-order-read-at="\d+">\s*<button type="button" class="btn btn--ghost btn--sm btn--icon" data-action="set-episode-order.read-one" aria-label="Read [^"]+ Again from Plex" data-tooltip="Read [^"]+ Again from Plex\. Tabularr read this series from Plex less than a minute ago\."#', $read);
-        self::assertDoesNotMatchRegularExpression('#<td class="so-name">(?:(?!</td>).)*set-episode-order\.read-one#s', $read, 'The name cell holds only the name and the button that opens the episodes.');
+        self::assertStringNotContainsString('Read just now', $read, 'A row does not say when the series was read.');
+        self::assertStringNotContainsString('set-episode-order.read-one', $read, 'The toolbar holds the one button that reads the series again.');
+        self::assertStringNotContainsString('Out of Date', $read, 'A fresh read is not marked.');
         self::assertStringNotContainsString('<input type="checkbox" checked', $read, 'A series drawn from Plex starts unchecked.');
         self::assertSame(['shows', 'inOrder 900 tvdbDvd', 'episodes 900'], $this->orders->reads);
 
@@ -388,16 +389,16 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertSame([], $this->orders->reads);
     }
 
-    /** A read more than a week old shows Out of Date beside the button that reads the series again, in the row's last column. */
-    public function testAnOldReadShowsOutOfDateBesideTheReadAgainButton(): void
+    /** A read more than a week old shows Out of Date beside the name of the series. */
+    public function testAnOldReadShowsOutOfDateBesideTheName(): void
     {
         $this->drawRows('1=order:tvdbDvd', kept: false);
         $this->exec('UPDATE runtime.mediaserver_order_reads SET read_at = read_at - ' . (10 * 86400));
 
         $kept = $this->drawRows('1=order:tvdbDvd', kept: true);
 
-        self::assertMatchesRegularExpression('#<td class="data-table__fit so-again">\s*<span class="so-read" data-set-order-read-at="\d+">\s*<span class="badge[^"]*"[^>]*>Out of Date</span>\s*<button type="button" class="btn btn--ghost btn--sm btn--icon" data-action="set-episode-order.read-one"[^>]* data-tooltip="Read [^"]+ Again from Plex\. Tabularr read this series from Plex more than a week ago, so Plex may show something else now\."#', $kept);
-        self::assertStringNotContainsString('data-table__muted">Read ', $kept, 'Only the tooltip says when the series was read.');
+        self::assertMatchesRegularExpression('#<td class="so-name">(?:(?!</td>).)*<span class="badge[^"]*"[^>]*data-tooltip="Tabularr read this series from Plex more than a week ago\."[^>]*>Out of Date</span>\s*</div></td>#s', $kept);
+        self::assertStringNotContainsString('data-table__muted">Read ', $kept, 'A row does not say when the series was read.');
     }
 
     public function testTheCheckNamesTheSeriesThatChangedAndSaysWhenPlexCannotAnswer(): void

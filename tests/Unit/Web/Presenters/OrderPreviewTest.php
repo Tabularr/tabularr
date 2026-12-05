@@ -35,6 +35,21 @@ final class OrderPreviewTest extends TestCase
         self::assertSame('order:tvdbDvd', $preview->wish());
     }
 
+    /** The list of several series sums a series up on one line, the files not right of every file first. */
+    public function testTheEpisodesLineCountsTheFilesNotRightThenNotKnownThenSaysAllAreRight(): void
+    {
+        $notRight = $this->preview([self::planned('1', 'A', 'A', 'A'), self::planned('2', 'B', 'X', 'B'), self::planned('3', 'C', 'C', null)]);
+        self::assertSame(['text' => '1 not right', 'tone' => BadgeTone::Danger, 'of' => 'of 3'], $notRight->episodesLine());
+
+        $right = $this->preview([self::planned('1', 'A', 'A', 'A'), self::planned('2', 'B', 'X', 'B')]);
+        self::assertSame(['text' => 'All 2 right', 'tone' => BadgeTone::Success, 'of' => ''], $right->episodesLine());
+        self::assertSame('The file is right', $this->preview([self::planned('1', 'A', 'A', 'A')])->episodesLine()['text'] ?? null);
+
+        $same = new EpisodeOrderPlan(1, [self::show('900', '1', 'tvdbDvd')], 'tvdbDvd', []);
+        self::assertSame('No Change', new OrderPreview(1, 'Some Show', $same->shows, 'tvdbDvd', '', $same, null)->episodesLine()['text'] ?? null);
+        self::assertNull(new OrderPreview(1, 'Some Show', [], 'tvdbDvd', 'Plex did not answer.', null, null)->episodesLine());
+    }
+
     public function testAFileNamesTheAccountsAndWhereItsMarksGo(): void
     {
         $preview = $this->preview(
