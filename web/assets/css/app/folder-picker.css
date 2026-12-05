@@ -233,7 +233,7 @@
 
 /* A muted note after the name, such as the library of a path whose folder name another path
    shares. */
-.folder-picker__row-note {
+.folder-picker__row-meta {
     flex-shrink: 0;
     color: var(--text-muted);
     font-size: var(--text-caption);

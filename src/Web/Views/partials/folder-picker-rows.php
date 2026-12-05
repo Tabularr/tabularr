@@ -103,7 +103,7 @@ require __DIR__ . '/_path-display.php';
                         <i class="<?= Icon::FolderPickerLibrary->classes() ?> folder-picker__row-icon" aria-hidden="true"></i>
                         <span class="folder-picker__row-name"<?= ValueTitle::attribute($childName) ?>><?= ViewEscape::escape($childName) ?></span>
                         <?php if ($childPaths === []): ?>
-                            <span class="folder-picker__row-note">Tabularr cannot reach its folders</span>
+                            <span class="folder-picker__row-meta">Tabularr cannot reach its folders</span>
                         <?php endif; ?>
                         <span class="folder-picker__row-enter" aria-hidden="true">
                             <i class="<?= Icon::ExpandFolder->classes() ?>"></i>
@@ -129,7 +129,7 @@ require __DIR__ . '/_path-display.php';
                     <i class="fa-solid fa-folder folder-picker__row-icon" aria-hidden="true"></i>
                     <span class="folder-picker__row-name"<?= ValueTitle::attribute($childName) ?>><?= ViewEscape::escape($childName) ?></span>
                     <?php if ($childLibraryName !== ''): ?>
-                        <span class="folder-picker__row-note">in the <?= ViewEscape::escape($childLibraryName) ?> library</span>
+                        <span class="folder-picker__row-meta">in the <?= ViewEscape::escape($childLibraryName) ?> library</span>
                     <?php endif; ?>
                     <span class="folder-picker__row-enter" aria-hidden="true">
                         <i class="<?= Icon::ExpandFolder->classes() ?>"></i>

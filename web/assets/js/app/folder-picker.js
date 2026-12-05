@@ -22,7 +22,7 @@
  * the libraries whose paths are all checked.
  */
 
-import {countText} from "app/count-formatter";
+import {countNoun, countText} from "app/count-formatter";
 import {emptyLineHtml} from "app/empty-state";
 
 /**
@@ -213,7 +213,7 @@ export function librarySelectionText(paths, libraries) {
         libraryText = `All ${whole.length} libraries`;
     } else if (whole.length <= 3) {
         const names = new Intl.ListFormat("en", {style: "long", type: "conjunction"}).format(whole.map((library) => library.name));
-        libraryText = `The ${names} ${whole.length === 1 ? "library" : "libraries"}`;
+        libraryText = `The ${names} ${countNoun(whole.length, "library", "libraries")}`;
     } else {
         libraryText = countText(whole.length, "library", "libraries");
     }

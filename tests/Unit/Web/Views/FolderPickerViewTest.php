@@ -77,8 +77,8 @@ final class FolderPickerViewTest extends TestCase
             'parentPath' => '',
         ]);
 
-        self::assertSame(1, substr_count($html, 'folder-picker__row-note'));
-        self::assertStringContainsString('<span class="folder-picker__row-note">in the Films library</span>', $html);
+        self::assertSame(1, substr_count($html, 'folder-picker__row-meta'));
+        self::assertStringContainsString('<span class="folder-picker__row-meta">in the Films library</span>', $html);
         self::assertMatchesRegularExpression('/data-fp-up\s+data-path="" data-level="libraries"\s+data-library="0">/', $html);
         self::assertStringContainsString('data-fp-crumb', $html);
     }

@@ -3942,7 +3942,7 @@ the Move dialog draws it.
   only Run Task asks for. A library row is a `folder-picker__row` with `data-fp-library` and
   the paths its check box checks. It takes `is-selected` when every path is checked and
   `is-partial`, which draws a bar in the box, when only some are.
-- `folder-picker__row-note` is the muted note after a row's name, such as the library of a
+- `folder-picker__row-meta` is the muted note after a row's name, such as the library of a
   path whose folder name another library path shares.
 
 ```html
