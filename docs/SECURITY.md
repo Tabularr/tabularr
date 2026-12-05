@@ -1487,7 +1487,7 @@ not one.
 
 | Scope | What it browses |
 | --- | --- |
-| `libraries` | The configured library paths. |
+| `libraries` | The configured library paths. Run Task's picker also lists the libraries above them, and each library names only those of its paths that are among these roots, so the level reaches no other folder. |
 | `server` | The allowlist `App\Web\Services\ServerFilesystemRoots` builds from the data root, the configured library paths, the parent of each of those, and the directory each of the four settings directory fields already names. |
 | `outside-libraries` | The `server` allowlist without the library paths, for a task's destination folder. |
 | `library-path` | The whole filesystem: `/`, or every drive letter the server can open on Windows, with the `server` allowlist beside them so a library on a share stays in reach. |

@@ -8,6 +8,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Run Task's folder step has a Libraries list, where checking a library checks all its
+  folders.** The up arrow button above *Library Paths* goes to *Libraries*, which lists your
+  libraries in the order *Settings*, *Libraries* shows them. Checking a library checks every
+  folder it holds, a library with only some of its folders checked shows a bar in its box, and
+  the arrow at the end of its row opens a list of that library's folders alone, with *Libraries*
+  above it to go back. A check made on one list shows on the others, and the run still gets the
+  folders, so saved runs and the API work as before.
+
+- **Tasks — Two library folders with the same name say which library each belongs to.** On
+  *Library Paths*, in Run Task and in the *Browse folders* list of the *Move* and *Copy*
+  dialogs, a folder whose name another library's folder shares, such as two folders called
+  `Movies`, shows its library after its name, such as “in the Kids Movies library”.
+
 - **Settings — A connection's Imported list on the Title Tags page shows each link's direction and
   sets it for several links at once.** The *Imported* list of a connection on *Settings*, *Title
   Tags* has a *Direction* column that says *Pull* or *Both Ways*. Checking links there shows the
@@ -51,6 +64,14 @@ All notable changes to this project are documented here. The format follows
   leaves your own view as it was.
 
 ### Changed
+
+- **Tasks — The list of every library folder says *Library Paths*.** The path above the list in
+  Run Task's folder step and in the *Browse folders* list of the *Move* and *Copy* dialogs said
+  *Libraries*, although the list holds folders rather than libraries.
+
+- **Tasks — The line under Run Task's folder list names the checked libraries.** It says what is
+  checked in a sentence, such as “The Movies library and 1 other folder are selected.”, and
+  *Select All* there checks everything on the list that is open, the libraries included.
 
 - **Library — Setup shows each new library's *Default View*, which you can change before it is
   added.** Setup's *Add Library* dialog has the *Default View* of *Settings*, *Libraries* under
