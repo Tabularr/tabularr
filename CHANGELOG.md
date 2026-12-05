@@ -146,6 +146,11 @@ All notable changes to this project are documented here. The format follows
 
 - **Tasks — Run Task's list of libraries has an All Library Paths row.** The first row of
   *Libraries* in the folder step goes back to the list of every folder your libraries hold.
+- **Docs — README.md thanks the open source projects Tabularr is built on.** Its Thank you section
+  lists, as the website's About page does, each project Tabularr is built on and each one that
+  inspired it, with its link, its license, and what it does for Tabularr, and gives TMDB's and
+  TheTVDB's attribution. `tools/export-site-credits.php` writes the two lists from the app's
+  credits, so the README keeps up with the About page.
 
 ### Changed
 
@@ -737,6 +742,15 @@ All notable changes to this project are documented here. The format follows
 
 - **Settings — The Development section is drawn as every other section.** It no longer carries a
   blue Dev mark in the list of sections or a blue icon.
+- **Docs — README.md is rewritten for a person deciding whether to try Tabularr and for a person
+  installing it.** It now links the website at the top, says where Tabularr fits beside Sonarr,
+  Radarr, Plex, and the rest, lists what it needs, shows a quick way to try it with the promise
+  that a new install changes no file, and has a Help section and two more pictures. The install
+  table gains openSUSE and Homebrew on a Mac, the media tools table gains the Mac, openSUSE, and
+  Arch Linux, and the README now says which installs answer only their own computer and that the
+  Windows uninstaller can delete the data when you check its box. Building the packages, a
+  package updated from a checkout, and the reasons behind running it on a NAS moved to
+  `docs/PACKAGING.md`, and the README points a NAS owner to the Install with Docker guide.
 
 ### Fixed
 

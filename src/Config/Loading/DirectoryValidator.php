@@ -165,7 +165,7 @@ final class DirectoryValidator
         // The database directory's filesystem is checked before anything opens SQLite, and
         // it is deliberately first. A CIFS or SMB database directory does not fail, it
         // hangs: the app creates a 0-byte database and never serves, with an empty log
-        // directory and no error anywhere. See README.md "Keep the databases on local
+        // directory and no error anywhere. See docs/PACKAGING.md "Keep the databases on local
         // storage". Every check below this one assumes a filesystem that answers.
         //
         // `bin/provision.php` runs the same check earlier for the container shape, where it
