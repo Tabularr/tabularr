@@ -26,8 +26,10 @@ All notable changes to this project are documented here. The format follows
   folder, so it holds the new path and keeps every file's history, and the media servers are told.
   The folder is cut once for the title, by the most any of its files needs, down to *Fewest
   Characters Kept in the Folder's Title*, 20 by default, and no season folder or library folder
-  changes. A title no Sonarr or Radarr holds keeps its folder, and the result says why. A dry run
-  lists each folder it would rename once, with the files the shorter folder lets fit.
+  changes. A title no Sonarr or Radarr holds keeps its folder, and so does a folder Sonarr or
+  Radarr cannot or does not move, and the result says why. The title and its files keep their
+  history in Tabularr at the new folder. A dry run lists each folder it would rename once, with the
+  files the shorter folder lets fit.
 
 - **Library — A folder or a file that Shorten Long Paths for Windows shortened stays shortened.**
   *Rename Title Folders to Match Media Manager* skips a folder it shortened while *Rename Kept
