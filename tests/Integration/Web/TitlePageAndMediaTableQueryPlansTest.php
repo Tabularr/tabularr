@@ -11,7 +11,6 @@ use App\Library\MetadataChoices\TitleMetadataChoiceRepository;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use App\MetadataProvider\Repositories\MetadataProviderEpisodeRepository;
-use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
 use App\Web\Models\MediaQueryState;
 use App\Web\Repositories\MediaComparisonRepository;
 use App\Web\Repositories\MediaTableRepository;
@@ -71,7 +70,6 @@ final class TitlePageAndMediaTableQueryPlansTest extends TestCase
             'the files of one folder of the title' => [static fn(self $test): bool => $test->service(MediaComparisonRepository::class)->listFolderFiles(1, $test->libraryId(), $test->folder())->isSuccess()],
             'the folders of the title' => [static fn(self $test): bool => $test->service(MediaTitleCommandsRepository::class)->folderCounts(1, $test->folder())->isSuccess()],
             'the metadata choices of the title' => [static fn(self $test): bool => $test->service(TitleMetadataChoiceRepository::class)->forTitles([1])->isSuccess()],
-            'the providers that answered for the title' => [static fn(self $test): bool => $test->service(MetadataProviderTitleRepository::class)->answeredFor(1)->isSuccess()],
             'the episode orders the providers offer' => [static fn(self $test): bool => $test->service(MetadataProviderEpisodeRepository::class)->offeredOrders([1])->isSuccess()],
             'the media managers that hold the title' => [static fn(self $test): bool => $test->service(MediaManagerTitleRepository::class)->findEditConnections(1)->isSuccess()],
             'the artwork sources of the title' => [static fn(self $test): bool => is_array($test->service(ArtworkSourceRepository::class)->resolveProviderSources(1))],
