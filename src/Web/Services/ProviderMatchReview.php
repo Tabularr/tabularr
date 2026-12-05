@@ -29,7 +29,7 @@ use App\Library\Models\ArtworkKind;
 use App\Library\TitleNames\TitleNameRepository;
 use App\Library\ValueObjects\ScanGates;
 use App\MediaServer\EpisodeOrders\OrderChange;
-use App\MediaServer\ProviderSetup\ProviderTextRefresh;
+use App\MediaServer\ProviderSetup\ProviderTextServers;
 use App\MetadataProvider\Matching\MatchCandidate;
 use App\MetadataProvider\Matching\MatchEvidence;
 use App\MetadataProvider\MetadataProviderArtworkRegistry;
@@ -92,7 +92,7 @@ class ProviderMatchReview
         private readonly MetadataProviderMatching $matching,
         private readonly MetadataProviderGoneMatches $goneMatches,
         private readonly SharedCounts $kept,
-        private readonly ProviderTextRefresh $providerText,
+        private readonly ProviderTextServers $providerText,
     ) {}
 
     /**

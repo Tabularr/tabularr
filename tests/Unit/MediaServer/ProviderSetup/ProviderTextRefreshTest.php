@@ -25,6 +25,7 @@ use App\MediaServer\Notify\ServerKeyReader;
 use App\MediaServer\Notify\ServerKeys;
 use App\MediaServer\ProviderSetup\ProviderAgentLibraries;
 use App\MediaServer\ProviderSetup\ProviderTextRefresh;
+use App\MediaServer\ProviderSetup\ProviderTextServers;
 use App\MediaServer\Repositories\MediaServerItemCopyRepository;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
 use PHPUnit\Framework\TestCase;
@@ -77,23 +78,8 @@ final class ProviderTextRefreshTest extends TestCase
     {
         $refresh = $this->refresh(['plex' => ['8']], [['connection' => 'plex', 'libraryId' => '7', 'tmdbId' => '949', 'tvdbId' => '']]);
 
-        self::assertSame([], $refresh->servers(4));
         self::assertSame([], $refresh->refresh(4, $this->root . '/media/Heat (1995)'));
         self::assertSame([], $this->plex->asked);
-    }
-
-    /** The IDs the server's items hold in those libraries come with each server, which say what it matched. */
-    public function testEachServerComesWithTheIdsItsItemsHold(): void
-    {
-        $servers = $this->refresh(['plex' => ['7', '9']], [
-            ['connection' => 'plex', 'libraryId' => '7', 'tmdbId' => '949', 'tvdbId' => ''],
-            ['connection' => 'plex', 'libraryId' => '9', 'tmdbId' => '5000', 'tvdbId' => '81189'],
-            ['connection' => 'jellyfin', 'libraryId' => '7', 'tmdbId' => '1', 'tvdbId' => '2'],
-        ])->servers(4);
-
-        self::assertCount(1, $servers);
-        self::assertSame(['949', '5000'], $servers[0]['tmdbIds']);
-        self::assertSame(['81189'], $servers[0]['tvdbIds']);
     }
 
     /**
@@ -148,6 +134,6 @@ final class ProviderTextRefreshTest extends TestCase
         $titles = self::createStub(MediaServerTitleRepository::class);
         $titles->method('itemsOfTitle')->willReturn(Result::successWithArray($items));
 
-        return new ProviderTextRefresh($agentLibraries, $registry, $titles, $notifier, self::createStub(ResultHandler::class));
+        return new ProviderTextRefresh(new ProviderTextServers($agentLibraries, $registry, $titles, self::createStub(ResultHandler::class)), $notifier);
     }
 }

@@ -26,7 +26,7 @@ use App\Library\Libraries\LibraryRepository;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\TitleNames\TitleNameRepository;
 use App\Library\ValueObjects\ScanGates;
-use App\MediaServer\ProviderSetup\ProviderTextRefresh;
+use App\MediaServer\ProviderSetup\ProviderTextServers;
 use App\MetadataProvider\Matching\MetadataProviderMatcher;
 use App\MetadataProvider\MetadataProviderArtworkRegistry;
 use App\MetadataProvider\MetadataProviderGoneMatches;
@@ -93,7 +93,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     private array $usable = [self::TMDB, self::TVDB];
 
     /** The media servers that take the provider's text, which a test sets to say a server does. */
-    private ?ProviderTextRefresh $providerText = null;
+    private ?ProviderTextServers $providerText = null;
 
     /** @var list<int> The series with a file shown wrong that wait under Episode Matching. */
     private array $waitingSeries = [];
@@ -482,7 +482,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE media_titles SET title = 'Heat', release_year = 1995 WHERE id = 3");
         $plex = new Connection(id: 'plex', name: 'Plex', type: 'plex', enabled: true, address: 'plex', port: 32400, ssl: false, baseUrl: '', apiKey: 'token', webUrl: '');
         $servers = [['connection' => $plex, 'tmdbIds' => ['949'], 'tvdbIds' => []]];
-        $providerText = self::createStub(ProviderTextRefresh::class);
+        $providerText = self::createStub(ProviderTextServers::class);
         $providerText->method('servers')->willReturnCallback(static function () use (&$servers): array {
             return $servers;
         });
@@ -656,7 +656,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
                 new ResultHandler($this->logger),
             ),
             $counts ?? $this->sharedCounts($this->main, $this->logger),
-            $this->providerText ?? self::createStub(ProviderTextRefresh::class),
+            $this->providerText ?? self::createStub(ProviderTextServers::class),
         );
     }
 
