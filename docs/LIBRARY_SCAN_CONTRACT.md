@@ -2212,7 +2212,7 @@ calls it around its walk, so a scan that stops partway or fails still rebuilds w
 A process that dies with the triggers dropped leaves the index short of the files written since, so
 each walk and the background runner's start while no library scan runs look for the triggers first,
 and either one that finds them missing rebuilds the index. A search reads the files the index does
-not hold yet straight from `media_files`, those whose id is higher than the last id the index holds,
+not hold yet straight from `media_files`, those whose ID is higher than the last ID the index holds,
 so a search during or after such a scan finds every file. This reads no file and asks no source, so
 it is neither a fill nor a sweep.
 

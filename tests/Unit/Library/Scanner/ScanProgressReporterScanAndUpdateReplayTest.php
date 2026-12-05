@@ -303,7 +303,7 @@ final class ScanProgressReporterScanAndUpdateReplayTest extends TestCase
     }
 
     /**
-     * Guest 941's Deep Scan & Update over DOCUMENTARY and DOCUMENTARY-LQ on 2026-12-05, 938 series
+     * Guest 941's Deep Scan & Update over two series folders on 2026-12-05, 938 series
      * and 34,923 files, from its log and its bar sampled every 10 s
      * (verify/scan-and-update-speed-2026-12-05, runs/deep/deep-after.*): a walk of 22.4 s, the NFO
      * files 2.5 s, the managers and servers about a second, the unlisted check 2.3 s, both provider

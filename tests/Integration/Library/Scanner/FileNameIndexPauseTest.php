@@ -7,7 +7,9 @@ namespace Tests\Integration\Library\Scanner;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
+use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Utils\Cast;
 use App\Library\Scanner\FileNameIndexPause;
 use App\Library\Scanner\NullRowUpdatePublisher;
 use App\Library\Scanner\ScannedFilePipeline;
@@ -69,9 +71,10 @@ final class FileNameIndexPauseTest extends ControllerDatabaseTest
 
         $this->walk();
 
-        self::assertNotNull(self::$atWalkEnd, 'The walk ended through the pause.');
-        self::assertGreaterThanOrEqual($filesBefore + 12, self::$atWalkEnd['files'], 'The walk wrote its twelve new files.');
-        self::assertGreaterThanOrEqual(12 - 5, self::$atWalkEnd['files'] - self::$atWalkEnd['indexed'], 'The files the walk wrote past the limit of five were not in the index when it ended.');
+        $end = self::$atWalkEnd;
+        self::assertNotNull($end, 'The walk ended through the pause.');
+        self::assertGreaterThanOrEqual($filesBefore + 12, $end['files'], 'The walk wrote its twelve new files.');
+        self::assertGreaterThanOrEqual(12 - 5, $end['files'] - $end['indexed'], 'The files the walk wrote past the limit of five were not in the index when it ended.');
         self::assertSame($this->files(), $this->indexedFiles(), 'The walk built the index of every file when it ended.');
         self::assertFalse($this->service(FileNameIndexPause::class)->isSetAside(), 'The triggers are back.');
         self::assertSame(12, $this->namesHolding('S01E'));
@@ -83,8 +86,9 @@ final class FileNameIndexPauseTest extends ControllerDatabaseTest
 
         $this->walk();
 
-        self::assertNotNull(self::$atWalkEnd);
-        self::assertSame(self::$atWalkEnd['files'], self::$atWalkEnd['indexed'], 'Each new file went into the index as it was written.');
+        $end = self::$atWalkEnd;
+        self::assertNotNull($end);
+        self::assertSame($end['files'], $end['indexed'], 'Each new file went into the index as it was written.');
         self::assertFalse($this->service(FileNameIndexPause::class)->isSetAside());
     }
 
@@ -129,7 +133,7 @@ final class FileNameIndexPauseTest extends ControllerDatabaseTest
         self::assertNotFalse($result);
         $ids = [];
         while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
-            $ids[] = (int) $row[0];
+            $ids[] = Cast::toInt($row[0]);
         }
 
         self::assertContains(50, $ids, 'The search reads the file the index does not hold yet.');
@@ -181,7 +185,7 @@ final class FileNameIndexPauseTest extends ControllerDatabaseTest
         self::assertNotFalse($result);
         $row = $result->fetchArray(SQLITE3_NUM);
 
-        return $row === false ? 0 : (int) $row[0];
+        return $row === false ? 0 : Cast::toInt($row[0]);
     }
 }
 
@@ -191,7 +195,9 @@ final class WalkEndRecordingPause extends FileNameIndexPause
     #[Override]
     public function endWalk(): \App\Core\Models\Result
     {
-        $db = (new \ReflectionProperty(FileNameIndexPause::class, 'mainDatabase'))->getValue($this)->getDb();
+        /** @var MainDatabase $mainDatabase */
+        $mainDatabase = (new \ReflectionProperty(FileNameIndexPause::class, 'mainDatabase'))->getValue($this);
+        $db = $mainDatabase->getDb();
         FileNameIndexPauseTest::$atWalkEnd = [
             'indexed' => (int) $db->querySingle('SELECT COUNT(*) FROM fts5_search_file_names_docsize'),
             'files' => (int) $db->querySingle('SELECT COUNT(*) FROM media_files'),
