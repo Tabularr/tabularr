@@ -819,7 +819,9 @@ All notable changes to this project are documented here. The format follows
   from TMDB and from TVDB, and Prune History and Logs keep what a person needs, and long
   paragraphs on Accept Staged Output, Split Multi-Episode Files, Join Video Parts, Library Scan,
   and Back Up Database are lists. Pitfalls that several Manage pages repeated are written once on
-  Move Files, and the right-click menu once on the Task Dashboard, and the other pages link there.
+  Move Files, Rename Files and Move Files link to the stopped run and the folders beside a video on
+  Rename from Template as the rename pages do, and the right-click menu is written once on the Task
+  Dashboard, and the other pages link there.
 - **Docs — The manual's task pages say what to press instead of a command to run.** The pages of
   the system tasks that Run Task does not offer point to *Run Now* on the Schedules or System
   Schedules page, and the descriptions of thirteen system tasks lead with what the task does for
