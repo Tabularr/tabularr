@@ -373,8 +373,10 @@
     font-size: inherit;
 }
 
+/* The shelf keeps its content's width, so a long library name gives way, ending in its ellipsis,
+   and never pushes Explore Library past the band's right edge. */
 .media-panel-shell[data-band="slim"] .library-stats-shelf {
-    flex: 1 1 auto;
+    flex: 1 0 auto;
 }
 
 .media-panel-shell[data-band="slim"] :is(.library-stats-shelf__strip, .library-stats-shelf__hint) {

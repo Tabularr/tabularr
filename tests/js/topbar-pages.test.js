@@ -135,6 +135,66 @@ describe('the More Pages menu', () => {
         toggle().click();
         expect(menu.hidden, 'the patched button still closes its menu').toBe(true);
     });
+
+    /**
+     * A wider window, or a count that leaves no idle alert to fold, hides the button, and an open
+     * menu that stayed would hang under the bar from nothing, empty because no alert has folded.
+     */
+    describe('when the button stops being drawn', () => {
+        /** @type {Array<() => void>} */
+        let resizeCallbacks = [];
+        const realResizeObserver = globalThis.ResizeObserver;
+
+        beforeEach(() => {
+            resizeCallbacks = [];
+            globalThis.ResizeObserver = class {
+                constructor(callback) {
+                    this.callback = () => callback([], this);
+                }
+                observe() {
+                    resizeCallbacks.push(this.callback);
+                }
+                unobserve() {}
+                disconnect() {
+                    resizeCallbacks = resizeCallbacks.filter((callback) => callback !== this.callback);
+                }
+            };
+        });
+        afterEach(() => {
+            globalThis.ResizeObserver = realResizeObserver;
+        });
+
+        const resize = () => [...resizeCallbacks].forEach((callback) => callback());
+
+        it('closes the open menu once the bar hides the button', () => {
+            const {toggle, menu} = build();
+            toggle().click();
+            expect(menu.hidden).toBe(false);
+
+            toggle().style.display = 'none';
+            resize();
+
+            expect(menu.hidden, 'no menu hangs from a button that is not drawn').toBe(true);
+            expect(toggle().getAttribute('aria-expanded')).toBe('false');
+        });
+
+        it('keeps the menu open while the button still shows', () => {
+            const {toggle, menu} = build();
+            toggle().click();
+
+            resize();
+
+            expect(menu.hidden).toBe(false);
+        });
+
+        it('stops watching once the menu closes', () => {
+            const {toggle} = build();
+            toggle().click();
+            toggle().click();
+
+            expect(resizeCallbacks, 'a closed menu leaves no observer behind').toEqual([]);
+        });
+    });
 });
 
 describe('topbar-pages registration', () => {

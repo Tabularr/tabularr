@@ -305,6 +305,28 @@ a.ttag-sync-app-when--review:hover {
     --title-tag-chip-ground: var(--title-tag-quiet-fill);
 }
 
+/* A connection's own name for a tag, held to a share of the list's width and ends a longer one
+   in an ellipsis, so a name of any length leaves room for the tag here, the group, the direction,
+   the title count, and the row's menu in a window 1280 pixels wide. Its title holds the whole
+   name. The wrapper holds the width, and the clipped code token inside it ends in the ellipsis. */
+.ttag-remote-name {
+    display: inline-flex;
+    max-width: min(20rem, 22cqi);
+    vertical-align: middle;
+}
+
+/* A group's name in a connection's Imported list, held to a share of the list's width for the
+   same reason, and ended in an ellipsis with its whole name in its title. */
+.ttag-list--select .ttag-group-ref {
+    max-width: min(12rem, 16cqi);
+}
+
+.ttag-list--select .ttag-group-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 /* The linked tags column keeps room for its heading and a chip. Without a floor the fill
    column gives up all its width in a narrow pane. */
 .settings-page .ttag-list .data-table__fill {
