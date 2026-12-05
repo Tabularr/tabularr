@@ -276,6 +276,21 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * The view's params hold the address that draws its page again without moving the address bar,
+     * and the page's own address, which `app/review-matches-refill` fetches and puts in the address
+     * bar after a Hide, a Hide All, or an Unhide took rows off the page.
+     */
+    public function testTheParamsHoldTheAddressesThatDrawThePageAgainInPlace(): void
+    {
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'seriesFiles' => [], 'groups' => ['another' => 0, 'unmatched' => 41], 'series' => '', 'total' => 41, 'page' => 3, 'pages' => 3, 'label' => 'Wrong Episodes', 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, page: 3, group: 'unmatched', providers: self::PROVIDERS),
+        ]);
+
+        self::assertMatchesRegularExpression('~<div id="review-matches-params" hidden data-refill-url="/partials/metadata-matches/refresh\?view=wrong[^"]*&amp;page=3[^"]*" data-page-url="/metadata-matches/[a-z-]+\?view=wrong[^"]*&amp;page=3~', $html);
+    }
+
+    /**
      * A view of Title Matching counts the whole view in its heading and each kind on its toggle, so a
      * Missing view that starts on the kind that needs its provider still says how many it holds,
      * and its empty state says where they are.

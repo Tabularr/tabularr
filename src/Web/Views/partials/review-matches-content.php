@@ -249,7 +249,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                 ?>
             <?php endif; ?>
         </div>
-        <div id="review-matches-params" hidden>
+        <div id="review-matches-params" hidden data-refill-url="<?= ViewEscape::escape($query->refreshUrl()) ?>" data-page-url="<?= ViewEscape::escape($query->url()) ?>">
             <input type="hidden" name="view" value="<?= ViewEscape::escape($query->view) ?>">
             <input type="hidden" name="type" value="<?= ViewEscape::escape($query->type()) ?>">
             <input type="hidden" name="group" value="<?= ViewEscape::escape($query->group) ?>">

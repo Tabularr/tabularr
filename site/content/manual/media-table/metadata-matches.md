@@ -40,6 +40,7 @@ covers:
   - src/Tasks/System/KeepAsOneTitleLauncher.php
   - task:7c4ee5d0
   - web/assets/js/app/review-matches-details.js
+  - web/assets/js/app/review-matches-refill.js
   - web/assets/js/app/review-matches-search.js
   - src/Core/Database/TitleSearch.php
   - src/MetadataProvider/RequiredProviders.php

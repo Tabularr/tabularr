@@ -477,7 +477,13 @@ final class ProviderMatchControllerTest extends TestCase
         self::assertStringContainsString('No titles are hidden.', $response->getBody());
     }
 
-    public function testHideAndUnhideAnswerWithTheirLineAndRefreshTheCount(): void
+    /**
+     * Hide and Unhide on a view of Metadata Matches take the title off the page, so their answer
+     * swaps nothing and asks the tab to draw the same page again in place, where the later rows
+     * move up, and tells every open page so the counts follow. A Hide that failed answers with its
+     * line in the row and leaves the page as it is.
+     */
+    public function testHideAndUnhideDrawThePageAgainInPlaceAndAFailureAnswersWithItsLine(): void
     {
         $review = self::createStub(ProviderMatchReview::class);
         $review->method('setHidden')->willReturnCallback(static fn(int $titleId, string $service, bool $hidden): Result => Result::successWithString(
@@ -485,14 +491,20 @@ final class ProviderMatchControllerTest extends TestCase
             '',
             LogLevel::Debug,
         ));
+        $failing = self::createStub(ProviderMatchReview::class);
+        $failing->method('setHidden')->willReturn(Result::databaseFailure('The title could not be hidden.'));
 
         $hid = $this->controller($review)->hide($this->post(['service' => 'thetvdb', 'from' => 'review']));
         $shown = $this->controller($review)->unhide($this->post(['service' => 'thetvdb', 'from' => 'review']));
+        $failed = $this->controller($failing)->hide($this->post(['service' => 'thetvdb', 'from' => 'review']));
 
-        self::assertStringContainsString('Hidden 1 thetvdb', $hid->getBody());
-        self::assertStringContainsString('Unhidden 1 thetvdb', $shown->getBody());
-        self::assertSame(ProviderMatchController::CHANGED_EVENT, $hid->getHeaders()['HX-Trigger'] ?? null);
-        self::assertSame(ProviderMatchController::CHANGED_EVENT, $shown->getHeaders()['HX-Trigger'] ?? null);
+        foreach ([$hid, $shown] as $answer) {
+            self::assertSame('', $answer->getBody());
+            self::assertSame(ProviderMatchController::CHANGED_EVENT . ', ' . ProviderMatchesNotifier::REFILL_EVENT, $answer->getHeaders()['HX-Trigger'] ?? null);
+            self::assertSame('none', $answer->getHeaders()['HX-Reswap'] ?? null);
+        }
+        self::assertStringContainsString('inline-status--error', $failed->getBody());
+        self::assertArrayNotHasKey('HX-Reswap', $failed->getHeaders());
     }
 
     public function testOnlyAMissingViewOffersSearchMissingForItsProvider(): void
