@@ -42,8 +42,8 @@ A version tag is a short token in a file's name, such as `TBv1`, that marks the 
 
 | Setting | What it does |
 |---|---|
-| {setting:tasks.version_tag.enabled} | New runs add the tag by default. Each run can still turn it on or off. |
-| {setting:tasks.version_tag.prefix} | The letters before `v` and the number, so `TB` gives `TBv1`. Tabularr no longer recognizes a tag written with an earlier prefix, so it stays as it is and the next change adds a tag with the new prefix beside it, as in `[TBv1][CMv1]`. Choose the prefix before the first run. |
+| {setting:tasks.version_tag.enabled} | When this setting is on, new runs add the tag unless a run turns it off. It is off on a new install, and each run can still turn it on. |
+| {setting:tasks.version_tag.prefix} | The letters before `v` and the number, so `TB` gives `TBv1`. After you change the prefix, Tabularr no longer recognizes a tag written with the earlier one, so that tag stays as it is and the next change adds a tag with the new prefix beside it, as in `[TBv1][CMv1]`. Choose the prefix before the first run. |
 | {setting:tasks.version_tag.wrap} | How the tag is written: *Brackets* as `[TBv1]`, *Parentheses* as `(TBv1)`, *Dotted* between two dots, *Space* on its own, or *Automatic*, which follows the *Custom Formats* token of the Sonarr or Radarr layout below. |
 | {setting:tasks.version_tag.placement} | Where a new tag goes: the *Custom Formats Slot*, before or after the quality, before the release group, or at the *End of Filename*. *Automatic* follows the layout. A tag already in the name stays where it is, and only its number goes up. |
 
@@ -53,7 +53,7 @@ The *Sample* under *Placement* shows a Sonarr episode name with the tag, written
 
 | Setting | What it does |
 |---|---|
-| {setting:library.sonarr_layout_source} | The episode naming format the tag follows. When checked, it uses the standard episode format from your Sonarr connection, and the button beside it fetches it again. When unchecked, it uses the format typed in the box. |
+| {setting:library.sonarr_layout_source} | The episode naming format the tag follows. When checked, it uses the standard episode format from your Sonarr connection, and the button beside it fetches it again. When unchecked, it uses the format you type in the text box beside it. It is checked on a new install. |
 | {setting:library.radarr_layout_source} | The same for Radarr's standard movie format. |
 
 The layout also tells the name shortening where the title is in a name.

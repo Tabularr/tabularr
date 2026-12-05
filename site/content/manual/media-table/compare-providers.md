@@ -1,7 +1,8 @@
 ---
 title: Compare providers
 description: Compare Providers lists where TMDB and TVDB disagree about the titles in your library, such as a title one site has and the other lacks, a record that does not name its match on the other site, or a series the two sites split into seasons differently. It is for users who add data to TMDB or TVDB, and nothing in it holds up your library.
-order: 9
+order: 10
+parent: metadata-matches
 where:
   - Metadata Matches
   - Media Table
@@ -53,7 +54,9 @@ The search field on the right of each view's toolbar keeps the titles whose name
 
 *Details* on a title opens the same comparison as on the *Matched* views of *Title Matching*: what Tabularr knows of the title beside what the record of the site that has it says, with a line under it that names the site Tabularr holds no record from.
 
-When Sonarr or Radarr names an ID on the site that lacks the title, and that site answered Tabularr that it has no record with that ID, the site deleted the record or merged it into the record of another title. The box then says so in one paragraph, with *deleted* and *merged* in bold: the sentence that says what happened is orange, and the rest of the paragraph, which says what to do about it, is in the ordinary text color. It has no *Add to* button, because adding the title again would make a second record of it. Search the site for the title it was merged into instead, and choose that record with *Search Match*. *Search Match* changes only Tabularr's match, and Sonarr or Radarr keeps naming the old ID. Sonarr lists a series under its ID on TVDB and Radarr lists a movie under its ID on TMDB, and neither can change that ID for a title it holds, so when the old ID is the one Sonarr or Radarr lists the title under, the box says to remove the title there without deleting its files, and to add it again under the new ID. Any other ID, such as the ID on TMDB of a series in Sonarr, is one Sonarr or Radarr reads from its own metadata source, so it names the new ID once that source does, and the box says that nothing is left to do there.
+When Sonarr or Radarr names an ID on the site that lacks the title, and that site answered Tabularr that it has no record with that ID, the site deleted the record or merged it into the record of another title. The box then says so, and says what to do about it. It has no *Add to* button, because adding the title again would make a second record of it. Search the site for the title it was merged into instead, and choose that record with *Search Match*.
+
+*Search Match* changes only Tabularr's match, and Sonarr or Radarr keeps naming the old ID. Sonarr lists a series under its ID on TVDB and Radarr lists a movie under its ID on TMDB, and neither can change that ID for a title it holds, so when the old ID is the one Sonarr or Radarr lists the title under, the box says to remove the title there without deleting its files, and to add it again under the new ID. Any other ID, such as the ID on TMDB of a series in Sonarr, is one Sonarr or Radarr reads from its own metadata source, so it names the new ID once that source does, and the box says that nothing is left to do there.
 
 | Button | Opens |
 |---|---|
@@ -80,7 +83,7 @@ The side of What TVDB Has and TMDB Lacks lists only series, because TMDB's recor
 
 ## Different Seasons
 
-*Different Seasons* lists the series that the two sites split into seasons differently: the same episodes, with a different number in each season. Each series has a card with a table of how many episodes each season holds, one season to a column, the same table the views of *Episodes* show. Its rows are:
+*Different Seasons* lists the series that the two sites split into seasons differently: the same episodes, with a different number in each season. Each series has a card with a table of how many episodes each season holds, one season to a column, the same table the views of *Episode Matching* show. Its rows are:
 
 - *On Disk*, for your own files
 - each TMDB order Tabularr keeps
@@ -88,15 +91,15 @@ The side of What TVDB Has and TMDB Lacks lists only series, because TMDB's recor
 
 The TMDB order that fits your files best says *Fits Best*.
 
+<!-- fold What is an episode order? -->
+An episode order is one way of numbering a series' episodes into seasons. TMDB keeps its own order and can hold others, which it calls episode groups, such as the order of the DVDs. Tabularr uses the order that fits your files best, as [Episode orders](episode-orders.md) describes.
+<!-- /fold -->
+
 The *Compare* picker in the toolbar chooses the two rows that every table on the page compares, as it does in *Episode Matching*, and [Episode orders](episode-orders.md) describes it. It starts on *TVDB Aired* against *TMDB Order That Fits Best*, which marks each season where that order holds a different number of episodes than TVDB's, and a badge above each table says how many differ, such as “3 of 3 seasons differ.” This browser remembers the pair you choose, so the picker opens on that pair the next time. A series is listed when its seasons on the two sites differ, not counting specials or seasons with no episodes.
 
 The series in which the most seasons differ come first, counted between *TVDB Aired* and *TMDB Order That Fits Best* whatever pair the picker shows, so with that pair the counts in the badges go down from the top of the first page. A season that only one of the two lists counts as a season that differs, and the specials do not count. Series in which as many seasons differ are listed by name. When you choose another pair in the picker, the marks and the badges follow it, but the order of the list stays the same. The line under the list says what comes first.
 
 On TMDB's side, which the switch at the top of the view names What TMDB Has and TVDB Lacks, a series is listed when TVDB's seasons differ from those of the TMDB order Tabularr uses for the series, which is not always *TMDB Order That Fits Best*. When the order that fits best splits the series as TVDB does, no season differs between *TVDB Aired* and *TMDB Order That Fits Best*, so the series comes last, and in place of “No season differs” its badge names the order Tabularr uses, such as “The seasons differ from TVDB Aired only in TMDB DVD, the TMDB order Tabularr uses for this series.” The line under the list says so too while such a series is on the page.
-
-<!-- fold What is an episode order? -->
-An episode order is one way of numbering a series' episodes into seasons. TMDB keeps its own order and can hold others, which it calls episode groups, such as the order of the DVDs. Tabularr uses the order that fits your files best, as [Episode orders](episode-orders.md) describes.
-<!-- /fold -->
 
 | Side | Lists |
 |---|---|
