@@ -108,7 +108,7 @@ covering, which `LibraryRepository::capturePathsForRemovedLibraries()` lists. A 
 library already in the database still configures, itself or through a folder above it, is left
 out, because the sync keeps its files live, and that is a path moved to another library. A path
 only a library the config adds configures still counts, so a config.json that gives every
-library a new id is held and asked about, and the held removal then says that its files stay.
+library a new ID is held and asked about, and the held removal then says that its files stay.
 
 `App\Library\Cleanup\BulkDeletionAssessment` is the arithmetic, over counts and no database.
 `BulkDeletionGuard` reads the threshold, and is the only thing that does.

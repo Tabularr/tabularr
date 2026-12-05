@@ -926,7 +926,7 @@ Existing reasons: `missing`, `moved`, `renamed`, `changed`, `rolled_back`, `dupl
 
 A path moved to another library in one save is not removed, because the library it joins still
 configures it. The save gives that library the path's own `library_paths` row, so the path keeps its
-first scan, its media servers, and its row id, and the affinity recompute sets `library_id` on
+first scan, its media servers, and its row ID, and the affinity recompute sets `library_id` on
 every file under it, reading only the files under the paths the save changed. Settings, Libraries
 offers Move to Library on each path's menu, which answers before that recompute and runs it once
 the answer is sent, because it writes every file under the path. A config.json edited by hand that
