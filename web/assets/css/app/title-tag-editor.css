@@ -57,10 +57,6 @@
     gap: var(--space-5);
 }
 
-.ttag-appearance-dialog .ttag-custom-color {
-    justify-self: start;
-}
-
 .ttag-swatch {
     aspect-ratio: 1;
     min-height: var(--ctl-height-sm);
@@ -89,6 +85,15 @@
     outline-offset: 2px;
 }
 
+
+/* Custom Color and No Color sit side by side under the swatches, as More Icons and No Icon do. */
+.ttag-editor-color-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    justify-self: start;
+}
 
 .ttag-custom-color-dot {
     width: 12px;

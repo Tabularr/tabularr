@@ -6,6 +6,7 @@ namespace App\Web\Setup;
 
 use App\Config\Config;
 use App\Config\Model\Library;
+use App\Config\Model\LibraryDefaultView;
 use App\Config\Model\LibraryIds;
 use App\Config\Model\MediaKind;
 use App\Config\Registry\LibraryRegistry;
@@ -31,7 +32,8 @@ use App\Library\Services\LibraryWriteOrigin;
  * path mapping dialog edits, and the library path is the chosen folder. Every library is then
  * added in one save, under the rules every library save follows. A save refused after that puts
  * the path mappings back, so it leaves nothing behind. Title Folders, Access, and Monitoring
- * take the path dialog's defaults, and NFO reading takes Read NFO Files from the Connections step. Nothing is scanned: the First Scan
+ * take the path dialog's defaults, and NFO reading takes Read NFO Files from the Connections step.
+ * A library the step's Add Library dialog adds takes the Default View of its folder's media type. Nothing is scanned: the First Scan
  * step or the Start First Scan button scans the new libraries, and no schedule does before that.
  *
  * Every folder is asked about through {@see UnreachableRootGuard} first, so a share that is
@@ -39,6 +41,9 @@ use App\Library\Services\LibraryWriteOrigin;
  */
 class SetupLibraryCreation
 {
+    /** The key of the folder of a library the step's Add Library dialog adds, which `app/setup-libraries` writes. */
+    public const string DIALOG_PATH_KEY = 'new';
+
     public function __construct(
         private readonly LibraryConfigSyncService   $libraryConfigSyncService,
         private readonly ConnectionPathMappingStore $mappingStore,
@@ -122,13 +127,14 @@ class SetupLibraryCreation
      *
      * A posted library is `{name, paths: [{key, folder, local, media_type, manager, servers,
      * mapping}]}`, where `mapping` names the connection of a missing folder and `$chosen`
-     * holds the folder chosen for it under `key`.
+     * holds the folder chosen for it under `key`. The one folder of a library the dialog adds
+     * has the key {@see self::DIALOG_PATH_KEY}.
      *
      * @param array<array-key, mixed> $plan
      * @param array<array-key, mixed> $chosen
      * @param list<string> $takenIds grows by the id this entry takes
      * @param array<string, list<array{remote: string, local: string}>> $mappings
-     * @return Result<array{id: string, name: string, description: string, paths: list<array{path: string, media_type: string, title_depth: int, inotify_enabled: bool, read_only: bool, media_servers: list<string>, read_nfo: bool, connection_id?: string}>}>
+     * @return Result<array{id: string, name: string, description: string, default_view: string, paths: list<array{path: string, media_type: string, title_depth: int, inotify_enabled: bool, read_only: bool, media_servers: list<string>, read_nfo: bool, connection_id?: string}>}>
      */
     private function entryFor(array $plan, array $chosen, array &$takenIds, array &$mappings): Result
     {
@@ -188,7 +194,13 @@ class SetupLibraryCreation
         $id = LibraryIds::fromName($name, $takenIds);
         $takenIds[] = $id;
 
-        return Result::successWithArray(['id' => $id, 'name' => $name, 'description' => '', 'paths' => $paths], '', LogLevel::Debug);
+        // The Add Library dialog adds a library with its first folder, so that folder's media type
+        // names the view the Media page switches to for it. A library the apps reported keeps
+        // Last Used, and so does every library Settings adds, which has no folder yet.
+        $fromDialog = count($rawPaths) === 1 && Cast::toString(is_array($rawPaths[0]) ? $rawPaths[0]['key'] ?? '' : '') === self::DIALOG_PATH_KEY;
+        $defaultView = $fromDialog ? LibraryDefaultView::forMediaKind(MediaKind::tryFrom($paths[0]['media_type'])) : LibraryDefaultView::LastUsed;
+
+        return Result::successWithArray(['id' => $id, 'name' => $name, 'description' => '', 'default_view' => $defaultView->value, 'paths' => $paths], '', LogLevel::Debug);
     }
 
     /**

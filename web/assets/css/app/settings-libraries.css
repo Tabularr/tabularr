@@ -40,12 +40,6 @@
     margin-inline-end: auto;
 }
 
-.library-paths-head-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-3);
-}
-
 /* The selected paths in the dialog for several paths, one to a line, scrolling past a few. */
 .path-several-list {
     max-height: 9.5rem;

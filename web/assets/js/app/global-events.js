@@ -30,6 +30,7 @@ import {refreshSelectionBand, updatePanelLayout} from "app/panel-layout";
 import {updateTaskActivityProgress} from "app/task-activity-refresh";
 import {initTopSearchDismissal, openTopSearchTitle, runTopSearch, showTopSearchSuggestionsIfReady} from "app/top-search";
 import {initMercureHook} from "app/mercure";
+import {initLibraryView} from "app/library-view";
 import {initPathNavBar, pathNavOnNavigated, pathNavRenderCrumbs} from "app/path-nav";
 import {clearTitlePlace, getTitlePlace, setTitlePlace, titlePlaceHistoryEntry} from "app/title-place";
 import {collectShareableUrlParams, followShownColumnPreset} from "app/control-registry";
@@ -887,6 +888,8 @@ function formatRenderTime(elapsedMs) {
 
 function initApp() {
     initDiagnosticsBridge();
+    // Before parseBootstrap(), whose snapshot of the remembered state then holds the person's own view.
+    initLibraryView();
     parseBootstrap();
     renderColumnPresetSelect();
     initMediaTableHeaderInteractions();

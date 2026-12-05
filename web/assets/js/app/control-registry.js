@@ -159,11 +159,31 @@ export function writeControlValue(descriptor, value) {
     }
 }
 
+/** @type {Map<string, string>} the value the remembered state keeps for a control in place of the one on screen */
+const _heldPersistedValues = new Map();
+
+/**
+ * Keeps `value` in the remembered state of the control `key` in place of the value on screen, or
+ * ends that with null. `app/library-view` holds the person's own view while a library's view shows,
+ * because a library's view is never remembered as theirs.
+ *
+ * @param {string} key
+ * @param {string | null} value
+ */
+export function holdPersistedValue(key, value) {
+    if (value === null || value === "") {
+        _heldPersistedValues.delete(key);
+    } else {
+        _heldPersistedValues.set(key, value);
+    }
+}
+
 /**
  * Builds the URLSearchParams for the remembered-state post.
  *
  * Only a persistent control whose gate is on, or that has none, is included. A multi-value control always sends
- * its value, empty included, so a clear is persisted.
+ * its value, empty included, so a clear is persisted. A value {@link holdPersistedValue} holds
+ * takes the place of the one on screen.
  *
  * @returns {URLSearchParams}
  */
@@ -177,7 +197,7 @@ export function collectPersistedPayload() {
         if (d.gate && !isGateOn(d)) {
             continue;
         }
-        const value = readControlValue(d);
+        const value = _heldPersistedValues.get(d.key) ?? readControlValue(d);
         if (!d.multiValue && value === "") {
             continue;
         }

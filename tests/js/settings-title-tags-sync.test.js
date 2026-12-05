@@ -93,6 +93,36 @@ describe("sync settings dialog", () => {
         expect(heard).toHaveBeenCalledTimes(3);
     });
 
+    it("clears the chosen color or icon when None, Random, or Follow Group is pressed, and keeps that choice", () => {
+        const settingsForm = renderDialog();
+        settingsForm.insertAdjacentHTML("beforeend", `
+            <input type="hidden" name="color" data-ttag-editor-color value="style-teal">
+            <button type="button" class="ttag-swatch is-selected" aria-pressed="true" data-color="style-teal"></button>
+            <input type="hidden" name="icon" data-ttag-editor-icon value="fa-star">`);
+        for (const [kind, custom] of [["color", "Color"], ["icon", "Icon"]]) {
+            settingsForm.insertAdjacentHTML("beforeend", `
+                <input type="hidden" name="${kind}_source" value="custom">
+                <div class="segmented-control">
+                    ${["none", "random", "group", "custom"].map((value) => `<button type="button" class="segmented-control__item" data-action="ttag-sync.segment" data-name="${kind}_source" data-value="${value}" aria-pressed="${value === "custom"}">${value === "custom" ? custom : value}</button>`).join("")}
+                </div>`);
+        }
+        const color = /** @type {HTMLInputElement} */ (settingsForm.querySelector('input[name="color"]'));
+        const icon = /** @type {HTMLInputElement} */ (settingsForm.querySelector('input[name="icon"]'));
+        const source = (kind) => /** @type {HTMLInputElement} */ (settingsForm.querySelector(`input[name="${kind}_source"]`)).value;
+
+        /** @type {HTMLElement} */ (settingsForm.querySelector('[data-name="color_source"][data-value="random"]')).click();
+        /** @type {HTMLElement} */ (settingsForm.querySelector('[data-name="icon_source"][data-value="group"]')).click();
+
+        expect([color.value, source("color")]).toEqual(["", "random"]);
+        expect([icon.value, source("icon")]).toEqual(["", "group"]);
+        expect(settingsForm.querySelector(".ttag-swatch.is-selected")).toBeNull();
+
+        setEditorColor(settingsForm, "style-red");
+        expect(source("color")).toBe("custom");
+        /** @type {HTMLElement} */ (settingsForm.querySelector('[data-name="color_source"][data-value="none"]')).click();
+        expect([color.value, source("color")]).toEqual(["", "none"]);
+    });
+
     it("shows each row only while its choice holds, and Preview Changes Only while the mode is on", () => {
         const settingsForm = renderDialog({mode: "off", schedule: "own", scope: "all", smartCase: false});
 

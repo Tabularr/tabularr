@@ -103,6 +103,7 @@ final class MediaTableControllerTest extends TestCase
             new \App\Core\Utils\DateFormatterFactory(self::createStub(\App\Config\Config::class), new \App\Config\Automatic\AutomaticSettings()),
             self::createStub(\App\Web\Services\MediaDiskCheck::class),
             self::createStub(\App\Web\Services\TitleCards::class),
+            self::createStub(\App\Web\Services\LibraryViews::class),
         );
     }
 
@@ -1174,6 +1175,106 @@ final class MediaTableControllerTest extends TestCase
         return $captured;
     }
 
+    private const array LIBRARY_VIEWS = [
+        3 => ['view' => 'flat', 'name' => 'Movies'],
+        4 => ['view' => 'folder', 'name' => 'TV Shows'],
+        5 => ['view' => 'folder', 'name' => 'Anime'],
+    ];
+
+    /**
+     * A page load with one library picked shows the view the library names, and the page learns
+     * the person's own view beside it, which the library's view never replaces.
+     */
+    public function testAPageLoadShowsTheViewOfThePickedLibrary(): void
+    {
+        $this->seedGateValue('media_table.last_library_ids', '3');
+        $this->seedGateValue('media_table.last_view', 'tree');
+
+        [$view, $libraryView] = $this->captureIndexLibraryView(new Request('GET', '/media'));
+
+        self::assertSame('flat', $view);
+        self::assertSame(['by_id' => self::LIBRARY_VIEWS, 'own' => 'tree', 'shown' => true], $libraryView);
+        self::assertSame('tree', $this->readPersisted('media_table.last_view'), 'A library\'s view is never written as the person\'s own.');
+    }
+
+    /** Several libraries show their view when every one names the same view. */
+    public function testAPageLoadWithSeveralLibrariesShowsTheViewTheyAgreeOn(): void
+    {
+        $this->seedGateValue('ui.multiple_library_selection', '1');
+        $this->seedGateValue('media_table.last_view', 'tree');
+
+        self::assertSame('folder', $this->captureIndexLibraryView(new Request('GET', '/media', ['library_ids' => '4,5']))[0]);
+        self::assertSame('tree', $this->captureIndexLibraryView(new Request('GET', '/media', ['library_ids' => '3,4']))[0]);
+    }
+
+    /**
+     * All Libraries and a library on Last Used show the person's own view, which Settings, Media
+     * Table, Default View names when it names one.
+     */
+    public function testAPageLoadWithNoLibraryViewShowsThePersonsOwnView(): void
+    {
+        $this->seedGateValue('media_table.last_view', 'tree');
+        self::assertSame(['tree', ['by_id' => self::LIBRARY_VIEWS, 'own' => 'tree', 'shown' => false]], $this->captureIndexLibraryView(new Request('GET', '/media')));
+        self::assertSame('tree', $this->captureIndexLibraryView(new Request('GET', '/media', ['library_ids' => '9']))[0]);
+
+        $this->seedGateValue('ui.default_view_mode', 'posters');
+        self::assertSame(['posters', ['by_id' => self::LIBRARY_VIEWS, 'own' => 'posters', 'shown' => false]], $this->captureIndexLibraryView(new Request('GET', '/media', ['library_ids' => '9'])));
+        self::assertSame('flat', $this->captureIndexLibraryView(new Request('GET', '/media', ['library_ids' => '3']))[0]);
+    }
+
+    /** A view the address names wins over the library's, as it wins over every remembered view. */
+    public function testAViewTheAddressNamesWinsOverTheLibrarysView(): void
+    {
+        $this->seedGateValue('media_table.last_view', 'tree');
+
+        self::assertSame(['posters', ['by_id' => self::LIBRARY_VIEWS, 'own' => 'tree', 'shown' => false]], $this->captureIndexLibraryView(new Request('GET', '/media', ['library_ids' => '3', 'view' => 'posters'])));
+    }
+
+    /**
+     * The view a full-page index() hands to the query, as `viewName()` says it, and the library
+     * views the page's bootstrap carries.
+     *
+     * @return array{string, mixed}
+     */
+    private function captureIndexLibraryView(Request $request): array
+    {
+        $captured = null;
+        $mediaTableService = self::createStub(\App\Web\Services\MediaTableService::class);
+        $capture = function (MediaQueryState $state) use (&$captured): Result {
+            $captured = $state->viewName();
+            return Result::successWithArray($this->indexPayload($state, true));
+        };
+        $mediaTableService->method('fetchPageShell')->willReturnCallback($capture);
+        $mediaTableService->method('fetchRows')->willReturnCallback($capture);
+        $libraryRepository = self::libraryRepositoryStub();
+        $libraryRepository->method('listPathStrings')->willReturn(Result::successWithArray([]));
+        $libraryRepository->method('listPathSources')->willReturn(Result::successWithArray([]));
+        $libraryViews = self::createStub(\App\Web\Services\LibraryViews::class);
+        $libraryViews->method('byId')->willReturn(self::LIBRARY_VIEWS);
+        $page = null;
+        $renderer = self::createStub(\App\Web\Templating\ViewRenderer::class);
+        $renderer->method('render')->willReturnCallback(
+            static function (string $template, array $vars = []) use (&$page): string {
+                if ($template === 'pages/media-table.php') {
+                    $page = $vars['libraryView'] ?? null;
+                }
+
+                return '';
+            },
+        );
+
+        @$this->buildController([
+            \App\Web\Services\MediaTableService::class      => $mediaTableService,
+            \App\Library\Libraries\LibraryRepository::class => $libraryRepository,
+            \App\Web\Services\LibraryViews::class           => $libraryViews,
+            \App\Web\Templating\ViewRenderer::class         => $renderer,
+        ])->index($request);
+
+        self::assertIsString($captured, 'index() never queried.');
+
+        return [$captured, $page];
+    }
+
     public function testSingleLibraryModeRestoresOnlyTheFirstRememberedLibrary(): void
     {
         $this->seedGateValue('ui.multiple_library_selection', '0');
@@ -1363,6 +1464,10 @@ final class MediaTableControllerTest extends TestCase
         $rootGuard = $overrides[\App\Core\Files\UnreachableRootGuard::class] ?? ProbeGuardFactory::probesEverything();
         \assert($rootGuard instanceof \App\Core\Files\UnreachableRootGuard);
 
+        $libraryViews = $overrides[\App\Web\Services\LibraryViews::class]
+            ?? self::createStub(\App\Web\Services\LibraryViews::class);
+        \assert($libraryViews instanceof \App\Web\Services\LibraryViews);
+
         return new MediaTableController(
             new \App\Core\Utils\SystemMonotonicClock(),
             $mediaTableService,
@@ -1386,6 +1491,7 @@ final class MediaTableControllerTest extends TestCase
             new \App\Core\Utils\DateFormatterFactory(self::createStub(\App\Config\Config::class), new \App\Config\Automatic\AutomaticSettings()),
             $diskCheck,
             $titleCards,
+            $libraryViews,
         );
     }
 

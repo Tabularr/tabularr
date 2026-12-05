@@ -24,7 +24,8 @@ use App\Web\Setup\SetupStep;
  * Add Library opens the step's own dialog, which checks one library's name, media type, and
  * folder, then adds it to Added by You as a checked card like a suggestion, so a person never
  * leaves Setup to add a library and can uncheck or remove it until the step's commit or Save
- * creates it. The dialog sits outside the step's form, so its fields never count as the step's
+ * creates it. The media type also names the library's Default View, which
+ * `SetupLibraryCreation` sets. The dialog sits outside the step's form, so its fields never count as the step's
  * unsaved changes, and a library it adds links to no app, which the path dialog on the
  * Libraries page of Settings links later. `app/setup-libraries` builds each card from the
  * template below.
@@ -105,7 +106,7 @@ $kindCombo = [
                 <div class="field modal-form-row">
                     <div class="modal-form-key">
                         <label class="modal-form-label" for="setup-library-kind-input">Media Type</label>
-                        <p class="modal-form-desc">What the folder holds, which decides how Tabularr reads its folders into titles.</p>
+                        <p class="modal-form-desc">What the folder holds, which decides how Tabularr reads its folders into titles. The Media page shows a movie library in <?= OptionName::html('Flat View') ?> and a TV library in <?= OptionName::html('Folder View') ?>.</p>
                     </div>
                     <div class="modal-form-control"><div id="setup-library-kind" data-combo="<?= ViewEscape::jsonAttribute($kindCombo) ?>"></div></div>
                 </div>
