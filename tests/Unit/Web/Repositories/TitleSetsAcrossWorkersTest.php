@@ -88,6 +88,52 @@ final class TitleSetsAcrossWorkersTest extends LibraryMutationDatabaseTest
         self::assertSame([], self::buildStatements($other), 'The block matched or ordered the library again.');
     }
 
+    /**
+     * The page and the grid's first block land on two workers at once, and both find no set. The
+     * worker that finds the other building it waits, then reads the set the other one stored, and
+     * matches and orders nothing.
+     */
+    public function testAWorkerThatWaitedForTheOtherWorkersBuildReadsItsSet(): void
+    {
+        $first = $this->worker();
+        $other = $this->otherConnection();
+        $second = $this->postersWorker($other, $this->databasePath(), $this->root . '/title-sorts', $this->logger, function () use ($first): void {
+            $this->page($first, self::postersState());
+        });
+
+        self::assertSame(['alpha', 'Beta', 'Gamma'], self::names($this->page($second, self::postersState())));
+        self::assertSame([], self::buildStatements($other), 'The worker that waited matched or ordered the library too.');
+    }
+
+    /** Another sort on the other worker orders the matches the first worker stored, and matches nothing. */
+    public function testAnotherSortOnTheOtherWorkerOrdersTheStoredMatches(): void
+    {
+        $this->page($this->worker(), self::postersState());
+
+        $other = $this->otherConnection();
+        $bySize = self::postersState();
+        $bySize->postersSort = 'file.file_size';
+
+        self::assertSame([1, 3, 2], self::ids($this->page($this->worker($other), $bySize)));
+        self::assertSame([], self::statementsReading($other, 'GROUP BY mi_ts.media_title_id'), 'The other worker matched the library again.');
+    }
+
+    /** The other direction on the other worker orders the values the first worker stored, and reads none. */
+    public function testTheOtherDirectionOnTheOtherWorkerReadsTheStoredValues(): void
+    {
+        $bySize = self::postersState();
+        $bySize->postersSort = 'file.file_size';
+        $this->page($this->worker(), $bySize);
+
+        $other = $this->otherConnection();
+        $turned = clone $bySize;
+        $turned->postersDirection = 'desc';
+
+        self::assertSame([2, 3, 1], self::ids($this->page($this->worker($other), $turned)));
+        self::assertSame([], self::statementsReading($other, 'SUM(f.file_size) AS v'), 'The other worker read the sizes again.');
+        self::assertSame([], self::statementsReading($other, 'GROUP BY mi_ts.media_title_id'), 'The other worker matched the library again.');
+    }
+
     /** A file that changed after the set was stored makes the next worker build it again, with the change. */
     public function testAChangedFileBuildsTheSetAgainOnAnotherWorker(): void
     {

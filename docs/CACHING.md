@@ -274,13 +274,23 @@ so a set either worker built is warm on both:
 - the rollups of calculated fields that `CalculatedRollupMaterializer` reads,
 - the folders of a filtered Folder view by name that `FolderStructureKeeper` keeps,
 - the order of a Folder view by a column that `FolderSetMaterializer` keeps,
-- and the matches of a filter whose other files Additional Files shows, which
-  `AdditionalFilesMaterializer` keeps.
+- the matches of a filter whose other files Additional Files shows, which
+  `AdditionalFilesMaterializer` keeps,
+- and the titles a Posters view's filter matches with how many files of each match, and the value
+  of each title in a column the Posters view sorts by, which `TitleSetMaterializer` reads before
+  it orders them.
 
 A set is a row of `cache_query_sets` with its kind, its key, the change counts of
 `app_table_changes` it was built at, and the change journal's token, and its rows are in
 `cache_query_set_keys`, `cache_query_set_groups`, or `cache_query_set_folders` under the set's ID.
-A rollup is a table of its own in `runtime.db`, because each rollup has its own columns. A request
+A rollup is a table of its own in `runtime.db`, because each rollup has its own columns, and so is
+a column's Posters view sort values. A rollup's table is keyed on its join columns without a rowid,
+because a rollup groups by exactly those columns, so its rows are written once, in the B-tree the
+joins seek, rather than as a table and an index of it, and no index is built for its TEMP table,
+which the request reads only when the rollup cannot be stored. A group whose key is empty is left
+out, because a join on it matches no file. On a large library the build and the store of Duplicate
+Group Size take about 40 percent less time than a TEMP table with its index, a copy, and an index
+of the copy took. A request
 reads a set through a TEMP view on its own connection, named with the set's ID, so the statements
 that read a set are the ones that read a TEMP table, and `ConnectionChangeProbe` counts a
 read through the view as a read of the counts the set was built at. A rollup's view keeps the
@@ -298,17 +308,22 @@ writes to `runtime.db` wait at most for that copy. A set whose reads no count co
 table of the request, which drops it when it ends.
 
 The caps are 8 filter sets and 32 rules over their cap, 4 rollups, 2
-folder structures, 4 Folder view orders, and 4 Additional Files match sets. A newer build of a key,
+folder structures, 4 Folder view orders, 4 Additional Files match sets, 8 Posters view matches, and
+4 columns of Posters view sort values. A newer build of a key,
 and a set past its kind's cap that was read longest ago, are removed once nobody read them for
 `SharedQuerySets::GRACE_SECONDS`, 120 seconds, because a request of the other worker may still be
-reading their rows. A worker writes that it read a set at most every 30 seconds. Every row of these
+reading their rows. A request that needs several rollups looks each one up just before it reads it,
+because storing one of them removes the builds past the cap, which can be the next one. A worker
+writes that it read a set at most every 30 seconds. Every row of these
 tables can be lost, because a request that finds no set builds it.
 
 The values a Folder view by a column is ordered by stay a TEMP table of each worker, because only
 an order in the other direction reads them again, and the order both workers read is stored. A set
 that a worker keeps only by its connection's marks, as a Folder view keeps its order for its open
-blocks across a write it did not read, stays that worker's. The Posters view keeps its titles in
-`SharedTitleSets`, which DATABASE.md describes.
+blocks across a write it did not read, stays that worker's. The Posters view keeps its ordered
+titles in `SharedTitleSets`, which DATABASE.md describes, and builds them under its filter's lock in
+`SharedQuerySets::alone()`, so the worker that finds the other building a set waits and reads the
+set the other stored.
 
 ## Materialized results
 
