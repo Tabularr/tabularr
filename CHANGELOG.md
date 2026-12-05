@@ -24,6 +24,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The file count on the Scanning page, the Preview of a style or filter, and the
+  list of extensions in the filter builder no longer count the library each time.** Each kept a
+  count of the whole library that Tabularr counted again on every load. They now read stored counts,
+  which every change to the library brings up to date, as the top bar's counts do, so the list of
+  extensions took 8 ms the first time instead of 0.87 s on a library of 1,072,115 files.
 - **Performance — The Search box of the Media page finds files without reading every file.** A
   search tested each file's name and title in turn, so `batman` took 0.65 to 0.77 s to show its
   rows on a library of 1,072,115 files, *the office* 1.1 s, and *dark knight* 1.5 s, and the first

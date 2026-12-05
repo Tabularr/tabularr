@@ -13,7 +13,8 @@ use Override;
 /**
  * How many live files the libraries hold, leaving out work folders, which the Schedules section
  * of the Tasks page, the Setup page, and the scheduler read to size Scan & Update's automatic
- * interval.
+ * interval, and how many live files the database holds, work folders included, which the Scanning
+ * settings page reads to size the scan's lanes of Automatic.
  *
  * Counting reads every live file, which takes a second or more on a large library once the
  * database pages have left memory, so the count is stored once for every process and counted
@@ -35,10 +36,23 @@ class LibraryFileCount implements SharedCountSource
         return $this->kept->remember('library-files', fn(): Result => $this->files->countLibraryFiles());
     }
 
-    /** Counts again, when a write left it stale, the count {@see count()} reads. */
+    /**
+     * Every live file, work folders included, which the Scanning settings page shows on every load.
+     * Counting read the whole index of the live files, 11 ms warm and about a second once its pages
+     * had left memory on a library of a million files.
+     *
+     * @return Result<int>
+     */
+    public function live(): Result
+    {
+        return $this->kept->remember('live-files', fn(): Result => $this->files->countLiveFiles());
+    }
+
+    /** Counts again, when a write left them stale, the counts {@see count()} and {@see live()} read. */
     #[Override]
     public function refreshSharedCounts(): void
     {
         $this->count()->log($this->resultHandler, __METHOD__);
+        $this->live()->log($this->resultHandler, __METHOD__);
     }
 }

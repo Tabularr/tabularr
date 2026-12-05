@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Repositories;
 
-use App\Core\Cache\CacheNamespace;
-use App\Core\Cache\VersionedCache;
+use App\Core\Database\Changes\SharedCounts;
+use App\Core\Database\Changes\SharedCountSource;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -14,17 +14,22 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use Override;
 
 /**
  * Reads the extensions the library's live files carry, lowercase and most used first, for
- * the library half of the extension and subtitle format catalogs.
+ * the library half of the extension and subtitle format catalogs, which the filter builder and
+ * the Scanning settings page show.
  *
  * The query scans the partial index `idx_media_files_sort_file_extension`, which holds only
  * live rows. The planner otherwise picks the `deleted_at` index and sorts every row: 32 ms
- * against 320 ms on the 710,000 files of the live copy on 2026-10-03. The list is cached
- * under {@see CacheNamespace::FIELD_POPULATION}, which a full library scan that changed something bumps.
+ * against 320 ms on the 710,000 files of the live copy on 2026-10-03. It still reads one entry
+ * for each live file, 1.04 s once the database's pages had left memory on a library of a million
+ * files, so the list is stored once for every process in {@see SharedCounts}, and the process
+ * that changed the files counts it again, as the counts of the top bar are.
  */
-class FileExtensionCountRepository
+class FileExtensionCountRepository implements SharedCountSource
 {
     private readonly SqliteStatementRunner $runner;
 
@@ -32,7 +37,8 @@ class FileExtensionCountRepository
         MainDatabase                     $mainDatabase,
         private readonly LoggerInterface $logger,
         SqliteRunnerFactory              $runnerFactory,
-        private readonly VersionedCache  $cache,
+        private readonly SharedCounts    $kept,
+        private readonly ResultHandler   $resultHandler,
     ) {
         $this->runner = $runnerFactory->createStatementRunner($mainDatabase->getDb(), $this->logger, SqliteRetryPolicy::defaultWrite());
     }
@@ -45,12 +51,14 @@ class FileExtensionCountRepository
     public function extensions(): Result
     {
         /** @var Result<list<array{extension: string, files: int}>> */
-        return $this->cache->get(
-            CacheNamespace::FIELD_POPULATION,
-            'file_extensions',
-            $this->read(...),
-            static fn(Result $read): bool => $read->isSuccess(),
-        );
+        return $this->kept->remember('file-extensions', $this->read(...));
+    }
+
+    /** Counts the list again when a write left it stale. */
+    #[Override]
+    public function refreshSharedCounts(): void
+    {
+        $this->extensions()->log($this->resultHandler, __METHOD__);
     }
 
     /** @return Result<list<array{extension: string, files: int}>> */
