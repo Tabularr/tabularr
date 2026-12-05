@@ -84,7 +84,11 @@ final class BackupListStatusTest extends TestCase
         self::assertSame(1, $marked->length, 'Only the running backup\'s row is marked.');
         $sizes = $xpath->query('//tbody/tr/td[2]');
         self::assertNotFalse($sizes);
-        self::assertSame('', trim((string) $sizes->item(0)?->textContent), 'A backup with no file yet shows no size.');
-        self::assertSame('4.00 KB', trim((string) $sizes->item(1)?->textContent));
+        $running = $sizes->item(0);
+        $finished = $sizes->item(1);
+        self::assertInstanceOf(DOMElement::class, $running);
+        self::assertInstanceOf(DOMElement::class, $finished);
+        self::assertSame('', trim($running->textContent), 'A backup with no file yet shows no size.');
+        self::assertSame('4.00 KB', trim($finished->textContent));
     }
 }
