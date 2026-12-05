@@ -15,6 +15,7 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Libraries\FolderGroupCountCacheRepository;
 use App\Web\Models\MediaQueryState;
+use App\Web\Query\FilterConditionBuilder;
 use App\Web\Query\FolderCountLock;
 use App\Web\Query\FolderGroupQueryBuilder;
 use App\Web\Query\FolderSetMaterializer;
@@ -252,6 +253,44 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         foreach ($writes as $write => $apply) {
             $apply();
             self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules), 'After ' . $write);
+            self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_folder_views WHERE stale = 0'), 'Still kept after ' . $write);
+        }
+    }
+
+    /**
+     * A filter whose rule this request read into a set is a TEMP table of the worker's own
+     * connection, which the journal does not see, so the kept view reads the rule in its own form
+     * and stays kept and exact across the writes, where it was counted in full for each one.
+     */
+    public function testAViewWhoseRuleThisRequestReadIntoASetStaysKeptAcrossItsWrites(): void
+    {
+        $this->exec("INSERT INTO mediainfo_text_tracks (media_file_id, stream_order, language) VALUES (100, 2, 'en')");
+        $this->exec('DELETE FROM media_changes');
+        $rules = [['source' => 'text', 'field' => 'language', 'operator' => 'eq', 'values' => ['en'], 'enabled' => true]];
+        $fingerprint = (new FilterConditionBuilder())->collectFilterSetSources($rules)[0]->fingerprint;
+        $this->exec('CREATE TEMP TABLE tbr_filter_set_id_0 (id INTEGER PRIMARY KEY)');
+        $fill = static fn(): string => "DELETE FROM temp.tbr_filter_set_id_0; INSERT INTO temp.tbr_filter_set_id_0 (id) SELECT DISTINCT media_file_id FROM mediainfo_text_tracks WHERE language = 'en'";
+        $this->exec($fill());
+        $withSet = function () use ($rules, $fingerprint): MediaQueryState {
+            $state = $this->state($rules);
+            $state->materializedFilterSets = [$fingerprint => 'tbr_filter_set_id_0'];
+
+            return $state;
+        };
+        $paginator = $this->paginator();
+        $page = static function () use ($paginator, $withSet): array {
+            $result = $paginator->fetch($withSet(), []);
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+
+            return ['files' => $result->getValue()['total_files'], 'folders' => $result->getValue()['total_rows'] - $result->getValue()['total_files']];
+        };
+        self::assertSame($this->fullCount($rules), $page());
+        self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_folder_views WHERE stale = 0'), 'The view is kept.');
+
+        foreach (["INSERT INTO mediainfo_text_tracks (media_file_id, stream_order, language) VALUES (200, 2, 'en')", "UPDATE mediainfo_text_tracks SET language = 'fr' WHERE media_file_id = 100"] as $write) {
+            $this->exec($write);
+            $this->exec($fill());
+            self::assertSame($this->fullCount($rules), $page(), 'After ' . $write);
             self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_folder_views WHERE stale = 0'), 'Still kept after ' . $write);
         }
     }

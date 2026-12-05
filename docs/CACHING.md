@@ -186,7 +186,9 @@ entry link, and reads only the columns the journal watches. The
 clause that leaves out hidden work folders is the one second read of `media_files` that is allowed,
 because it tests only the file's own row. Any other table the filter reads, such as a file's music
 tags, is followed by its change count, and a write to it marks the view stale, so pages
-count it the usual way until the next build. A Folder view with a search, a path, a sort by folder,
+count it the usual way until the next build. The view's files are read with each rule in its own
+form, never through a set `FilterSetMaterializer` filled for the request, because such a set is a
+TEMP table of the worker's connection that the journal does not see. A Folder view with a search, a path, a sort by folder,
 a task result, or files that were removed is not kept.
 
 `KeptFolderViews` runs at the end of each task run after the default view's count, and then
