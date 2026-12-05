@@ -4127,15 +4127,15 @@ final class ScanEnrichmentRunnerTest extends TestCase
 
     /**
      * An owed read pass with titles counts its own, never adding them to an earlier pass's, and
-     * the finished row names each pass with its count.
+     * the finished row counts its first pass and names each pass with its count in its note.
      */
     public function testAnOwedReadPassCountsItsOwnTitles(): void
     {
         $progress = $this->runWaveTwoLidarrPasses(sweepTitles: 2);
 
-        self::assertSame([null, null], $this->stageCounts($progress, ScanPhases::of('lidarr')));
-        self::assertStringStartsWith('10 ', $this->stageOf($progress, ScanPhases::of('lidarr'))->figure);
-        self::assertStringEndsWith(', then 2 titles not yet answered', $this->stageOf($progress, ScanPhases::of('lidarr'))->figure);
+        self::assertSame([10, 10], $this->stageCounts($progress, ScanPhases::of('lidarr')));
+        self::assertStringStartsWith('Lidarr read 10 ', $this->stageOf($progress, ScanPhases::of('lidarr'))->note);
+        self::assertStringEndsWith(', then 2 titles not yet answered.', $this->stageOf($progress, ScanPhases::of('lidarr'))->note);
     }
 
     /**

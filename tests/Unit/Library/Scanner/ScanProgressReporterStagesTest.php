@@ -115,7 +115,7 @@ final class ScanProgressReporterStagesTest extends TestCase
         $reporter->advanceProviderLane($tvdb, 300, 800);
         $reporter->advanceProviderLane($tvdb, 200, 800);
         self::assertSame(StageState::Active, $row()->state);
-        self::assertSame([300, 800, 'fetching beside the other lanes'], [$row()->done, $row()->total, $row()->note], 'The count never goes back.');
+        self::assertSame([300, 800, 'Tabularr asks TVDB about its titles while the other steps run.'], [$row()->done, $row()->total, $row()->note], 'The count never goes back.');
         $clock->advance(40.0);
         self::assertSame(40_000, $row()->elapsedMs, 'The row times the lane from the group\'s start.');
 
@@ -128,11 +128,11 @@ final class ScanProgressReporterStagesTest extends TestCase
     }
 
     /**
-     * A provider's lane that ended its process to wait keeps its count on its row, and the row
-     * says in a whole sentence that the lane waits for the media managers and media servers,
-     * until the lane counts again.
+     * A provider's lane that ended its process to wait is drawn as waiting rather than as the row
+     * doing work, counts nothing, and says in a whole sentence which media managers and media
+     * servers it waits for, by name, until the lane counts again.
      */
-    public function testAnEndedProviderLaneKeepsItsCountAndSaysThatItWaits(): void
+    public function testAnEndedProviderLaneWaitsAndNamesWhatItWaitsFor(): void
     {
         $gates = new ScanGates(
             reconcileFiles: true,
@@ -153,11 +153,13 @@ final class ScanProgressReporterStagesTest extends TestCase
 
         $reporter->advanceProviderLane($tvdb, 800, 800);
         $reporter->endProviderLane($tvdb);
-        self::assertSame([StageState::Active, 800, 800, ScanProgressReporter::PROVIDER_LANE_ENDED_NOTE], [$row()->state, $row()->done, $row()->total, $row()->note]);
-        self::assertSame('This lane waits for the media managers and the media servers to answer.', ScanProgressReporter::PROVIDER_LANE_ENDED_NOTE, 'A waiting lane says what it waits for, in these words.');
+        self::assertSame([StageState::Pending, null, null, 'TVDB waits for Sonarr to answer first.'], [$row()->state, $row()->done, $row()->total, $row()->note]);
+
+        $reporter->endLane(ScanPhases::of('sonarr'));
+        self::assertSame('TVDB waits for the steps before it to finish.', $row()->note, 'A source that has answered is not waited for.');
 
         $reporter->advanceProviderLane($tvdb, 800, 900);
-        self::assertSame([800, 900, 'fetching beside the other lanes'], [$row()->done, $row()->total, $row()->note], 'A lane that counts works again.');
+        self::assertSame([StageState::Active, 800, 900, 'Tabularr asks TVDB about its titles while the other steps run.'], [$row()->state, $row()->done, $row()->total, $row()->note], 'A lane that counts works again.');
     }
 
     /**
@@ -314,21 +316,24 @@ final class ScanProgressReporterStagesTest extends TestCase
     }
 
     /**
-     *  A lane HELD for a later pass is still active.
+     * A lane held for a later pass is not finished, and while it waits for that pass it is not
+     * the row doing work either, so it is drawn as waiting and says what for.
      *
      * holdLaneAt() exists because a satellite phase is not finished when its wave-1 lane
      * exits. Wave 2 walks whatever that lane's scope did not cover. Reading such a lane
      * as Done is the checklist version of the bug that once showed five finished lanes
      * for 89 of a 90-minute scan.
      */
-    public function testALaneHeldBackForWaveTwoStaysActive(): void
+    public function testALaneHeldBackForWaveTwoWaitsAndIsNotDone(): void
     {
         $reporter = $this->reporter($this->fullGates());
         $reporter->beginConcurrentGroup([ScanPhase::mediaInfo(), ScanPhases::of('plex')], ScanPhase::mediaInfo(), 'starting');
         $reporter->holdLaneAt(ScanPhases::of('plex'), 0.5);
         $reporter->endLane(ScanPhases::of('plex'));
 
-        self::assertSame(StageState::Active, $this->byKey($reporter->snapshot())['plex']->state);
+        $plex = $this->byKey($reporter->snapshot())['plex'];
+        self::assertSame(StageState::Pending, $plex->state);
+        self::assertSame('Plex reads the rest of its titles once MediaInfo has read the new files.', $plex->note);
     }
 
     /**

@@ -24,8 +24,11 @@ function renderModal(stages) {
             ${stages.map((s) => `
                 <li class="tms-stage is-${s.state}" data-stage-key="${s.key}">
                     <i class="tms-stage-icon fa-regular fa-circle" data-stage-icon></i>
-                    <span class="tms-stage-label">${s.key}</span>
-                    <span class="tms-stage-detail" data-stage-detail>waiting</span>
+                    <span class="tms-stage-name">
+                        <span class="tms-stage-label">${s.key}</span>
+                        <span class="tms-stage-note" data-stage-note hidden></span>
+                    </span>
+                    <span class="tms-stage-state" data-stage-state>waiting</span>
                     <span class="tms-stage-count" data-stage-count></span>
                     <span class="tms-stage-elapsed" data-stage-elapsed></span>
                 </li>`).join('')}
@@ -77,21 +80,25 @@ describe('applyStageSnapshot()', () => {
 
         expect(row('reconcile')?.classList.contains('is-active')).toBe(true);
         expect(row('reconcile')?.querySelector('[data-stage-count]')?.textContent).toBe('120 / 4,000');
-        expect(row('reconcile')?.querySelector('[data-stage-detail]')?.textContent).toBe('', 'the counter says it is working');
+        expect(row('reconcile')?.querySelector('[data-stage-state]')?.textContent).toBe('running');
+        expect(row('reconcile')?.querySelector('[data-stage-note]')?.hidden).toBe(true, 'a row with no note shows no second line');
     });
 
     /**
-     * The counter has a column of its own after the message, so a note that changes
-     * length never moves it. Written into one cell as "3 / 9 · note", every new title
-     * name shifted the figures a reader was trying to follow.
+     * The note sits on a line of its own under the step's name, and the state and the counter
+     * have columns of their own, so a note that changes length never moves them. Written into
+     * one cell as "3 / 9 · note", every new title name shifted the figures a reader was trying
+     * to follow.
      */
-    it('keeps the note and the counter in separate cells', () => {
+    it('keeps the note, the state, and the counter in separate cells', () => {
         applyStageSnapshot({
             stages: [{key: 'reconcile', label: 'Files', state: 'active', done: 3, total: 9, note: 'comparing against the database'}],
             tail: '',
         });
 
-        expect(row('reconcile')?.querySelector('[data-stage-detail]')?.textContent).toBe('comparing against the database');
+        expect(row('reconcile')?.querySelector('.tms-stage-name [data-stage-note]')?.textContent).toBe('comparing against the database');
+        expect(row('reconcile')?.querySelector('[data-stage-note]')?.hidden).toBe(false);
+        expect(row('reconcile')?.querySelector('[data-stage-state]')?.textContent).toBe('running');
         expect(row('reconcile')?.querySelector('[data-stage-count]')?.textContent).toBe('3 / 9');
     });
 
@@ -103,7 +110,7 @@ describe('applyStageSnapshot()', () => {
             tail: '',
         });
 
-        expect(row('mediainfo')?.querySelector('[data-stage-detail]')?.textContent)
+        expect(row('mediainfo')?.querySelector('[data-stage-note]')?.textContent)
             .toBe('linking music tracks — 12,400 examined');
         expect(row('mediainfo')?.querySelector('[data-stage-count]')?.textContent).toBe('');
     });
@@ -120,9 +127,9 @@ describe('applyStageSnapshot()', () => {
         });
 
         expect(row('reconcile')?.classList.contains('is-done')).toBe(true);
-        expect(row('reconcile')?.querySelector('[data-stage-detail]')?.textContent).toBe('done');
+        expect(row('reconcile')?.querySelector('[data-stage-state]')?.textContent).toBe('done');
         expect(row('plex')?.classList.contains('is-skipped')).toBe(true);
-        expect(row('plex')?.querySelector('[data-stage-detail]')?.textContent).toBe('nothing to do');
+        expect(row('plex')?.querySelector('[data-stage-state]')?.textContent).toBe('nothing to do');
         expect(row('plex')?.querySelector('[data-stage-icon]')?.className).toContain('fa-circle-minus');
     });
 
@@ -132,13 +139,13 @@ describe('applyStageSnapshot()', () => {
             tail: '',
         });
 
-        expect(row('reconcile')?.querySelector('[data-stage-detail]')?.textContent).toBe('done');
+        expect(row('reconcile')?.querySelector('[data-stage-state]')?.textContent).toBe('done');
         expect(row('reconcile')?.querySelector('[data-stage-count]')?.textContent).toBe('120 / 120');
     });
 
     /**
      * A media server counts no units, so its finished row carries a figure. It reads like
-     * the counted rows: "done" in the message cell and the figure in the counter cell.
+     * the counted rows: "done" in the state cell and the figure in the counter cell.
      */
     it('shows a finished stage figure in the counter cell', () => {
         applyStageSnapshot({
@@ -146,17 +153,18 @@ describe('applyStageSnapshot()', () => {
             tail: '',
         });
 
-        expect(row('plex')?.querySelector('[data-stage-detail]')?.textContent).toBe('done');
+        expect(row('plex')?.querySelector('[data-stage-state]')?.textContent).toBe('done');
         expect(row('plex')?.querySelector('[data-stage-count]')?.textContent).toBe('71 titles, 3,707 files');
     });
 
-    it('keeps a closed lane pass in the message beside the figure', () => {
+    it('keeps a closed lane pass in its note and says done alone in the state cell', () => {
         applyStageSnapshot({
             stages: [{key: 'plex', label: 'Plex', state: 'done', done: null, total: null, note: 'pass 2 of 2: music', figure: '1,341 titles, 4,950 files'}],
             tail: '',
         });
 
-        expect(row('plex')?.querySelector('[data-stage-detail]')?.textContent).toBe('pass 2 of 2: music · done');
+        expect(row('plex')?.querySelector('[data-stage-note]')?.textContent).toBe('pass 2 of 2: music');
+        expect(row('plex')?.querySelector('[data-stage-state]')?.textContent).toBe('done');
         expect(row('plex')?.querySelector('[data-stage-count]')?.textContent).toBe('1,341 titles, 4,950 files');
     });
 
@@ -174,7 +182,24 @@ describe('applyStageSnapshot()', () => {
         expect(row('plex')?.querySelector('[data-stage-count]')?.textContent).toBe('');
     });
 
-    it('adds a row the payload names in its place, and never removes or reorders rows', () => {
+    /**
+     * A step that has not started counts nothing, so its counter cell is empty whatever the
+     * producer sent, and its note says what it waits for. The owner's Monitor showed TheTVDB
+     * at `938 / 938` and drawn as the active row while it waited for Radarr.
+     */
+    it('shows no count for a waiting step and draws it as waiting', () => {
+        applyStageSnapshot({
+            stages: [{key: 'plex', label: 'TVDB', state: 'pending', done: 938, total: 938, note: 'TVDB waits for Radarr to answer first.'}],
+            tail: '',
+        });
+
+        expect(row('plex')?.classList.contains('is-active')).toBe(false);
+        expect(row('plex')?.querySelector('[data-stage-count]')?.textContent).toBe('');
+        expect(row('plex')?.querySelector('[data-stage-state]')?.textContent).toBe('waiting');
+        expect(row('plex')?.querySelector('[data-stage-note]')?.textContent).toBe('TVDB waits for Radarr to answer first.');
+    });
+
+    it('adds a row the payload names in its place, and never reorders rows', () => {
         // A scan's Changed Folders row is no step of the plan and appears only once the scan
         // walks the folders that changed during it, after NFO files and before MediaInfo.
         applyStageSnapshot({
@@ -182,6 +207,7 @@ describe('applyStageSnapshot()', () => {
                 {key: 'reconcile', label: 'Files', state: 'done', done: null, total: null, note: ''},
                 {key: 'changed_folders', label: 'Changed Folders', state: 'active', done: 40, total: 120, note: 'walking 3 folders that changed during the scan', elapsed_ms: 4000},
                 {key: 'mediainfo', label: 'MediaInfo', state: 'active', done: 10, total: 10, note: 'waiting for the folders that changed during the scan'},
+                {key: 'plex', label: 'Plex', state: 'pending', done: null, total: null, note: ''},
             ],
             tail: '',
         });
@@ -192,7 +218,8 @@ describe('applyStageSnapshot()', () => {
         expect(added.classList.contains('is-active')).toBe(true);
         expect(added.querySelector('.tms-stage-label').textContent).toBe('Changed Folders');
         expect(added.querySelector('[data-stage-count]').textContent).toBe('40 / 120');
-        expect(added.querySelector('[data-stage-detail]').textContent).toBe('walking 3 folders that changed during the scan');
+        expect(added.querySelector('[data-stage-note]').textContent).toBe('walking 3 folders that changed during the scan');
+        expect(added.querySelector('[data-stage-state]').textContent).toBe('running');
         expect(added.querySelector('[data-stage-elapsed]').textContent).toBe('4s');
     });
 
@@ -201,6 +228,8 @@ describe('applyStageSnapshot()', () => {
             stages: [
                 {key: 'first', label: 'First', state: 'active', done: null, total: null, note: ''},
                 {key: 'reconcile', label: 'Files', state: 'done', done: null, total: null, note: ''},
+                {key: 'mediainfo', label: 'MediaInfo', state: 'pending', done: null, total: null, note: ''},
+                {key: 'plex', label: 'Plex', state: 'pending', done: null, total: null, note: ''},
             ],
             tail: '',
         });
@@ -289,6 +318,44 @@ describe('applyStageSnapshot() on a panel that rendered no rows', () => {
         expect(row('reconcile')).toBe(first);
         expect(row('reconcile')?.className).toContain('is-done');
         expect(row('mediainfo')?.querySelector('[data-stage-count]')?.textContent).toBe('2 / 40');
+    });
+
+    /**
+     * A scan plans Radarr from its scope before it walks the files, and drops the step once the
+     * walk finds no movie folder in it. A panel opened at the scan's start kept the row as
+     * waiting to the end, while the scan's own stored checklist no longer had it.
+     */
+    it('removes a row the checklist no longer names', () => {
+        applyStageSnapshot({
+            stages: [
+                {key: 'reconcile', label: 'Files', state: 'active', done: 1, total: 9, note: ''},
+                {key: 'radarr', label: 'Radarr', state: 'pending', done: null, total: null, note: ''},
+                {key: 'sonarr', label: 'Sonarr', state: 'pending', done: null, total: null, note: ''},
+            ],
+            tail: '',
+        });
+
+        applyStageSnapshot({
+            stages: [
+                {key: 'reconcile', label: 'Files', state: 'done', done: 9, total: 9, note: ''},
+                {key: 'sonarr', label: 'Sonarr', state: 'active', done: 2, total: 40, note: ''},
+            ],
+            tail: '',
+        });
+
+        const keys = [...document.querySelectorAll('.tms-stage')].map((el) => el.dataset.stageKey);
+        expect(keys).toEqual(['reconcile', 'sonarr']);
+    });
+
+    it('keeps every row for a payload with no stages', () => {
+        applyStageSnapshot({
+            stages: [{key: 'reconcile', label: 'Files', state: 'active', done: 1, total: 9, note: ''}],
+            tail: '',
+        });
+
+        applyStageSnapshot({stages: [], tail: 'merging metadata'});
+
+        expect(document.querySelectorAll('.tms-stage').length).toBe(1);
     });
 
     it('leaves the waiting line alone for a payload with no stages', () => {
@@ -481,8 +548,8 @@ describe('a checklist for a run that has ended', () => {
 
         expect(row('reconcile')?.querySelector('[data-stage-icon]')?.className).not.toContain('fa-spin');
         expect(row('reconcile')?.querySelector('[data-stage-icon]')?.className).toContain('fa-circle-stop');
-        expect(row('reconcile')?.querySelector('[data-stage-detail]')?.textContent).toBe('stopped');
-        expect(row('mediainfo')?.querySelector('[data-stage-detail]')?.textContent).toBe('not reached');
+        expect(row('reconcile')?.querySelector('[data-stage-state]')?.textContent).toBe('stopped');
+        expect(row('mediainfo')?.querySelector('[data-stage-state]')?.textContent).toBe('not reached');
     });
 
     it('keeps the counter that says how far the run got', () => {
@@ -518,7 +585,29 @@ describe('a checklist for a run that has ended', () => {
 
         expect(modal.dataset.runOver).toBe('1');
         expect(row('reconcile')?.querySelector('[data-stage-icon]')?.className).not.toContain('fa-spin');
-        expect(row('reconcile')?.querySelector('[data-stage-detail]')?.textContent).toBe('stopped');
+        expect(row('reconcile')?.querySelector('[data-stage-state]')?.textContent).toBe('stopped');
+    });
+
+    it('says failed on the row where a failed run stopped', () => {
+        initTaskStageMonitor(42, '');
+        window.dispatchEvent(new CustomEvent('task-progress-event', {
+            detail: JSON.stringify({
+                task_job_id: 42,
+                status: 'running',
+                percent: 61,
+                stages: {stages: [
+                    {key: 'reconcile', label: 'Files', state: 'active', done: null, total: null, note: ''},
+                    {key: 'mediainfo', label: 'MediaInfo', state: 'pending', done: null, total: null, note: ''},
+                ], tail: ''},
+            }),
+        }));
+        window.dispatchEvent(new CustomEvent('task-progress-event', {
+            detail: JSON.stringify({task_job_id: 42, status: 'failed', percent: 61}),
+        }));
+
+        expect(modal.dataset.runFailed).toBe('1');
+        expect(row('reconcile')?.querySelector('[data-stage-state]')?.textContent).toBe('failed');
+        expect(row('mediainfo')?.querySelector('[data-stage-state]')?.textContent).toBe('not reached');
     });
 });
 

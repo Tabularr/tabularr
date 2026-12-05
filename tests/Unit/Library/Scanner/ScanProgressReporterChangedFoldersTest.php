@@ -139,9 +139,10 @@ final class ScanProgressReporterChangedFoldersTest extends TestCase
     }
 
     /**
-     * While the walk runs, the MediaInfo row and the lanes that wait for media info say that they
-     * wait for the changed folders, with no liveness clause, and afterwards they wait for media
-     * info again, because media info then reads the files the walk queued.
+     * While the walk runs, the MediaInfo row and the lanes that wait for media info are drawn as
+     * waiting and say in a sentence that they wait for the changed folders, with no liveness
+     * clause, and afterwards the lanes wait for media info again, because media info then reads
+     * the files the walk queued.
      */
     public function testTheWaitingRowsWaitForTheChangedFoldersWhileTheWalkRuns(): void
     {
@@ -157,13 +158,14 @@ final class ScanProgressReporterChangedFoldersTest extends TestCase
         $this->clock->advance(65.0);
         $reporter->advanceChangedFolders(3, 9);
 
-        $waiting = 'waiting for the folders that changed during the scan';
-        self::assertSame('pass 1: titles found by the file scan · ' . $waiting, self::stage($reporter, 'radarr')->note);
-        self::assertSame($waiting, self::stage($reporter, 'mediainfo')->note);
+        self::assertSame('Radarr reads the rest of its titles once Tabularr has looked through the folders that changed during the scan.', self::stage($reporter, 'radarr')->note);
+        self::assertSame('MediaInfo waits for Tabularr to look through the folders that changed during the scan.', self::stage($reporter, 'mediainfo')->note);
+        self::assertSame([StageState::Pending, StageState::Pending], [self::stage($reporter, 'radarr')->state, self::stage($reporter, 'mediainfo')->state]);
         self::assertSame(self::WALKING, self::stage($reporter, 'changed_folders')->note);
 
         $reporter->endChangedFolders('3 folders, 9 files');
-        self::assertSame('pass 1: titles found by the file scan · waiting for media info', self::stage($reporter, 'radarr')->note);
+        self::assertSame('Radarr reads the rest of its titles once MediaInfo has read the new files.', self::stage($reporter, 'radarr')->note);
+        self::assertSame(StageState::Active, self::stage($reporter, 'mediainfo')->state);
         self::assertSame('', self::stage($reporter, 'mediainfo')->note, 'media info has its own note again, and no liveness from the walk');
     }
 
