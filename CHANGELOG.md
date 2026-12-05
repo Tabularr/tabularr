@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Before You Update
+
+- **Deploy — On a Mac that runs Tabularr's server with Homebrew, update it with Homebrew too.** The
+  Mac app opens only a server that carries Tabularr's signature, and a Homebrew server from
+  0.1.0-beta carries none, so run `brew upgrade tabularr` in Terminal when you update the Mac app.
+
 ### Added
 
 - **UI — The detail band names every source a title's details came from.** The bottom right of the
@@ -120,6 +126,15 @@ All notable changes to this project are documented here. The format follows
   with the information icon. Failed update checks, Experimental, Deprecated, Lossy, Removes
   Tracks, and the questions before an action that cannot be taken back stay amber. Edit
   Subtitles' note also reads as one sentence again, where its words stood in three columns.
+- **UI — Each page of Tabularr's own shows in the top bar at every count, and a button with three
+  dots holds what the bar has no room for.** *Staged*, *Matches*, and *Subtitles* show only their
+  icons while nothing waits there, and their names and counts while something does, so the
+  *Pages* button is gone. When the window is too narrow, the icons where nothing waits fold into
+  the button with three dots first and the pages where something waits last, and its menu lists
+  each folded page with its count or *None waiting*. Once every page has folded, the button shows
+  the sum of their counts, and its tooltip lists what waits on a line each. *Tasks* shows only its
+  icon while nothing runs, and its name and count while something does. *Tasks* and *Settings*
+  never fold, and every icon shown alone keeps its name as its tooltip.
 
 - **Security — The Mac app opens a Server only when it carries Tabularr's own signature.** The
   window checks the program on Tabularr's port against the Developer ID signature of Tabularr's
@@ -127,6 +142,13 @@ All notable changes to this project are documented here. The format follows
   A program that Tabularr did not sign, even one put in the folder of a stopped Server, gets no
   request, and the start screen names it and the file it runs and says why the window does not open
   it.
+
+- **Deploy — The Tabularr server that Homebrew installs carries Tabularr's signature.** Its
+  FrankenPHP and the server bundle it runs from carry Tabularr's Developer ID signature, as the Mac
+  app's server does, so the Mac app opens a Homebrew server. A Homebrew server from 0.1.0-beta
+  carries no signature, so the Mac app's start screen says to run `brew upgrade tabularr` in
+  Terminal. macOS asks once more about each protected folder after that update, and keeps your
+  answers at later updates.
 
 - **Desktop — The startup problem on Windows names each program that holds the port on a line of its
   own.** The report under *Show Startup Problem* in the tray icon's menu, on the start screen, and in
@@ -244,13 +266,28 @@ All notable changes to this project are documented here. The format follows
 
 - **Performance — A Flat View that the table's indexes cannot page scrolls in milliseconds after its
   first 200 rows.** Tabularr keeps the order of such a view, such as one filtered to series or sorted
-  by Audio Bit Depth, from its first block, and brings it up to date from the change journal, so each
-  later block reads 200 files by their place in it instead of sorting the view again. On a library of
-  a million files a later block of the series took 0.3 to 0.7 seconds and now takes 10 to 35 ms, and
-  one sorted by Audio Bit Depth took 0.8 to 4.1 seconds and now takes 13 to 75 ms. The first block
-  builds the order, so it takes longer than before: 0.7 seconds for the series, against 0.55, and
-  1.3 to 1.4 seconds by Audio Bit Depth, against 0.8.
+  by Audio Bit Depth, and brings it up to date from the change journal, so each later block reads 200
+  files by their place in it instead of sorting the view again. On a library of a million files a
+  later block of the series took 0.2 to 0.5 seconds and now takes 8 to 21 ms, and one sorted by Audio
+  Bit Depth took 0.6 to 4.6 seconds and now takes 10 to 38 ms. The first block is read as before and
+  Tabularr builds the order once that block is sent, so the first block takes as long as it did
+  before: about 0.2 seconds for the series and 0.6 seconds by Audio Bit Depth.
 
+- **Performance — Tabs that open the same page at once get its rows and panels together.** Chrome
+  sends a request for an address only after an earlier tab's request for the same address has its
+  answer, unless the request asks it not to keep the answer, so six tabs of the Media page got their
+  rows and each of their panels one tab after another. Tabularr's pages now ask that way for their
+  rows, their panels, and their other reads, whose answers Tabularr never lets a browser keep, so
+  the tabs get them at the same time. The pages themselves still arrive one tab after another.
+- **Performance — A task run no longer reads the default Folder View before its first write unless
+  someone opened it that day.** The count Tabularr makes of the default Folder View when a run ends
+  counted as the view being opened, so every run read that view before its first write, as it does
+  for the views people opened in the last day. That count no longer does.
+- **Performance — Three indexes an earlier update removed are back, because Tabularr reads with
+  them on a large library.** They serve a scan's check of whether a file it finds is already known
+  with the same size and time, the audio tracks of one file, and the presets of one kind. The update
+  adds them, and a test of the database now fails when an index that no test shows in use is added
+  or one that a test shows in use is removed.
 - **Performance — A Folder View sorted by Path shows its folders in milliseconds.** Its first block
   read through the index of every path in the library, about 5 seconds on a library of a million
   files, and now reads each folder from its own place in an index, in under 20 ms. A sort by a column
@@ -596,6 +633,28 @@ All notable changes to this project are documented here. The format follows
   took many lines, and now takes the dialog's width under its other text, in two lines at most. The
   note under the checks, "Continue opens the website's form in a new tab", keeps the gap the
   dialog's fields keep, where it touched the checks before.
+- **Tasks — "Task queued" after Run on the Run Task dialog shows in the corner of the window.**
+  The message no longer appears at the top left of the window, over the task monitor's header,
+  or moves while the task monitor loads. A message pinned beside a button that is then hidden or
+  replaced moves to the corner too, rather than staying where the button was.
+- **Deploy — A command run on a data root that no Tabularr of its own serves sends nothing to
+  another Tabularr on the same computer.** A command such as `bin/migrate.php` on a development
+  data root or on a copy of a database published its live updates to port 7676, the port of the
+  Tabularr installed on that computer, which refused them, and its background runner asked that
+  Tabularr's workers to release memory. Both now use only the port of the server the data root's
+  own rendered Caddyfile names, and a data root without one publishes nothing unless
+  `MERCURE_HUB_URL` names a hub.
+- **Docs — The settings and style guides name the color tokens the stylesheets define.**
+  `docs/SETTINGS_UI.md` named `--accent-10`, `--border-color`, and `--border-color-subtle`, and
+  the style guide's token table named `--warning-text-muted`, none of which exists. A test now
+  fails when a topic doc names a CSS custom property that no stylesheet, script, or view defines
+  or reads.
+- **Internal — The visual suite's Setup tests finish on Windows.** The suite's fixture server
+  starts PHP with FFI on, as the preview server does, so a page no longer asks PowerShell for the
+  machine's memory twice, which made each page take over a second and every test of
+  `setup-titles.spec.js` pass its time limit. Those tests, which open nine pages each, also get the
+  time of three tests.
+
 - **Desktop — The Linux start screen calls a program another copy of Tabularr only when it is.**
   When a program of your own account holds Tabularr's port, the start screen says another copy of
   Tabularr holds it only when that program is the package's own FrankenPHP, and calls any other

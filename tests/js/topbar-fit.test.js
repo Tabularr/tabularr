@@ -17,13 +17,18 @@ const SCRIPT = SOURCE.slice(START, SOURCE.indexOf('</script>', START));
 
 /**
  * Builds a bar whose search box is as wide as `widths` says for the number of steps taken, and
- * whose width a count may change by `extra`.
+ * whose width a count may change by `extra`. It holds the three-dot button, with the names the
+ * server gives it for a bar that folded only the idle alerts and for one that folded them all.
  *
- * @param {number[]} widths the search box's width after 0, 1, ... 6 steps
+ * @param {number[]} widths the search box's width after 0, 1, ... 7 steps
  */
 function bar(widths) {
     document.body.innerHTML = '<header class="topbar"><div class="top-search-shell"></div>'
-        + '<div class="topbar-actions"><a id="alert" hidden>Matches</a></div></header>';
+        + '<div class="topbar-actions"><a id="alert" hidden>Matches</a>'
+        + '<button type="button" class="topbar-more-btn" data-tooltip="More Pages" aria-label="More Pages"'
+        + ' data-tooltip-idle="More Pages" data-name-idle="More Pages"'
+        + ' data-tooltip-all="More Pages&#10;Staged Files, 3 waiting" data-name-all="More Pages: Staged Files, 3 waiting"></button>'
+        + '</div></header>';
     const header = document.querySelector('header');
     const shell = header.querySelector('.top-search-shell');
     const state = {extra: 0};
@@ -50,40 +55,40 @@ describe('the top bar fit', () => {
     });
 
     it('takes no step while the search box has its room', () => {
-        const {header} = bar([568, 600, 620, 640, 660, 680, 700]);
+        const {header} = bar([568, 600, 620, 640, 660, 680, 700, 720]);
         run();
         expect(steps(header)).toBe('');
     });
 
     it('takes the steps in order and keeps the first that leaves the search box 340 pixels', () => {
-        const {header} = bar([0, 120, 250, 345, 400, 450, 500]);
+        const {header} = bar([0, 120, 250, 345, 400, 450, 500, 550]);
         run();
-        expect(steps(header)).toBe('alert-icons mark-icons alerts-folded');
+        expect(steps(header)).toBe('idle-folded alert-icons mark-icons');
     });
 
     it('needs 280 pixels in the desktop app, whose own buttons take room a browser does not spend', () => {
         document.documentElement.className = 'is-desktop-shell';
-        const {header} = bar([0, 120, 290, 345, 400, 450, 500]);
+        const {header} = bar([0, 120, 290, 345, 400, 450, 500, 550]);
         run();
-        expect(steps(header)).toBe('alert-icons mark-icons');
+        expect(steps(header)).toBe('idle-folded alert-icons');
     });
 
     it('takes every step when nothing leaves the search box its room', () => {
-        const {header} = bar([0, 0, 0, 0, 0, 0, 10]);
+        const {header} = bar([0, 0, 0, 0, 0, 0, 0, 10]);
         run();
-        expect(steps(header)).toBe('alert-icons mark-icons alerts-folded control-icons brand-mark memory-icon');
+        expect(steps(header)).toBe('idle-folded alert-icons mark-icons alerts-folded control-icons brand-mark memory-icon');
     });
 
     /** A count that appears takes room, and the bar measures again before the next paint. */
     it('measures again when an alert appears, and again when it leaves', async () => {
-        const {header, state} = bar([400, 420, 440, 460, 480, 500, 520]);
+        const {header, state} = bar([400, 420, 440, 460, 480, 500, 520, 540]);
         run();
         expect(steps(header)).toBe('');
 
         state.extra = 90;
         header.querySelector('#alert').hidden = false;
         await Promise.resolve();
-        expect(steps(header)).toBe('alert-icons mark-icons');
+        expect(steps(header)).toBe('idle-folded alert-icons');
 
         state.extra = 0;
         header.querySelector('#alert').hidden = true;
@@ -92,7 +97,7 @@ describe('the top bar fit', () => {
     });
 
     it('measures again when a count is rewritten', async () => {
-        const {header, state} = bar([400, 420, 440, 460, 480, 500, 520]);
+        const {header, state} = bar([400, 420, 440, 460, 480, 500, 520, 540]);
         const alert = header.querySelector('#alert');
         alert.hidden = false;
         run();
@@ -101,17 +106,50 @@ describe('the top bar fit', () => {
         state.extra = 70;
         alert.textContent = 'Matches 2,516';
         await Promise.resolve();
-        expect(steps(header)).toBe('alert-icons');
+        expect(steps(header)).toBe('idle-folded');
     });
 
     it('measures again when the desktop app marks the page', async () => {
-        const {header} = bar([300, 320, 340, 360, 380, 400, 420]);
+        const {header} = bar([300, 320, 340, 360, 380, 400, 420, 440]);
         run();
-        expect(steps(header)).toBe('alert-icons mark-icons');
+        expect(steps(header)).toBe('idle-folded alert-icons');
 
         document.documentElement.classList.add('is-desktop-shell');
         await Promise.resolve();
         expect(steps(header)).toBe('');
+    });
+
+    /**
+     * The three-dot button names what waits among the alerts folded into it, which are none while
+     * only the idle ones are folded and all of them from the step that folds every alert.
+     */
+    it('names the three-dot button by what waits among the alerts it holds', () => {
+        const more = () => document.querySelector('.topbar-more-btn');
+
+        bar([0, 345, 400, 450, 500, 550, 600, 650]);
+        run();
+        expect(more().getAttribute('data-tooltip')).toBe('More Pages');
+        expect(more().getAttribute('aria-label')).toBe('More Pages');
+
+        const {header} = bar([0, 0, 0, 0, 345, 400, 450, 500]);
+        run();
+        expect(steps(header)).toBe('idle-folded alert-icons mark-icons alerts-folded');
+        expect(more().getAttribute('data-tooltip')).toBe('More Pages\nStaged Files, 3 waiting');
+        expect(more().getAttribute('aria-label')).toBe('More Pages: Staged Files, 3 waiting');
+    });
+
+    /** A refresh of the alerts gives the button the server's name again, and the bar puts its own back. */
+    it('names the button again when a refresh puts back the name the server gave', async () => {
+        bar([0, 0, 0, 0, 345, 400, 450, 500]);
+        run();
+        const more = document.querySelector('.topbar-more-btn');
+
+        more.setAttribute('data-tooltip', 'More Pages');
+        more.setAttribute('aria-label', 'More Pages');
+        await Promise.resolve();
+
+        expect(more.getAttribute('data-tooltip')).toBe('More Pages\nStaged Files, 3 waiting');
+        expect(more.getAttribute('aria-label')).toBe('More Pages: Staged Files, 3 waiting');
     });
 
     it('does nothing on a page with no bar', () => {

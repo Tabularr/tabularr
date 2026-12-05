@@ -2474,6 +2474,8 @@ describe('dismissCtxDialog guards', () => {
         const dialog = document.getElementById('dlg');
         let allowClose = false;
         setCtxDialogDismissGuard(dialog, () => Promise.resolve(allowClose));
+        // An anchor on screen has a height, which jsdom does not give it.
+        document.getElementById('toast-anchor').getBoundingClientRect = () => ({top: 300, bottom: 330, left: 400, right: 500, width: 100, height: 30, x: 400, y: 300});
         const anchored = toast.success('Tracks changed.', {anchor: document.getElementById('toast-anchor'), timeoutMs: 0});
         const unrelated = toast.info('Background task finished.', {placement: 'stack', timeoutMs: 0});
 

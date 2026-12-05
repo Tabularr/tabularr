@@ -226,10 +226,16 @@ mark the order was built at, so a later block reads its 200 IDs by position and 
 in about 2 ms. `RuntimeSchema` creates the tables, and R98 adds them to an existing `runtime.db`.
 They are safe to empty, because a view with no kept order builds one at its next block.
 
-The first block builds the order, in one read into a TEMP table that is then copied in a short
-write, so it costs about what sorting the view once costs plus the write: 1.3 seconds for the
-series against 0.8 before, and 2.4 seconds for every file by Audio Bit Depth against 8.4 before,
-because that sort read every file's tracks once per block too. A block reads the files that
+A first block, the block at the top of the view, is read from a kept order when one is current and
+otherwise from the view's own sorted query, as it was before orders were kept, so it never waits for
+a build. `MediaTableRepository::keptFlatBlock()` leaves the build in
+`MediaQueryState::$afterAnswer`, and `MediaTableController` runs it through `Response::afterSend()`
+once the answer is sent, so the order is usually ready before the grid asks for the second block. A
+later block that finds no current order builds it before it answers, because reading it from the
+view's own query at a deep offset costs more than the build. The build is one read into a TEMP table
+that is then copied in a short write, so it costs about what sorting the view once costs plus the
+write. A first block asked again while the order is being built reads the view's own query once
+more. A block reads the files that
 changed since the order was built from the change journal, which DATABASE.md "Change journal"
 describes, and the `media_files` IDs above the highest the order saw. When none of those files is
 in the order or shown by the view now, the order stays and only its mark moves. When one is, the

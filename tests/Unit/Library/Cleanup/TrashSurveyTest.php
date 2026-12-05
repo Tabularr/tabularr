@@ -477,18 +477,22 @@ final class TrashSurveyTest extends TestCase
 
     /**
      * A share that goes silent after its root answered leaves the copies the child had not
-     * reached with no answer, which the Trash page shows as not reachable. The patience is the
-     * real one, because the child has to start within it.
+     * reached with no answer, which the Trash page shows as not reachable.
+     *
+     * The question asks for volumes, as a worker's does, so the child has a minute to start and
+     * the wait for the next copy begins at its last line. A child that a loaded machine starts
+     * late still answers, which a request's patience, counted from the start, did not allow. The
+     * child writes both lines in one write, so the survey reads them together.
      */
     public function testACopyTheChildHadNotReachedHasNoAnswer(): void
     {
         $child = $this->child(
-            'echo json_encode(["survey" => "state", "state" => "present"]), "\n";'
-            . 'echo json_encode(["survey" => "copy", "key" => "file:1", "present" => true]), "\n";'
+            'echo json_encode(["survey" => "state", "state" => "present"]) . "\n" . json_encode(["survey" => "copy", "key" => "file:1", "present" => true]) . "\n";'
             . 'flush(); usleep(30_000_000);',
         );
+        $survey = new TrashSurvey($this->locations(), self::createStub(LoggerInterface::class), ProbeGuardFactory::probesEverything(), $child, '--', 1.0, 1.0, 60.0);
 
-        $answer = $this->survey($child)->ask(['root' => ['root' => $this->base, 'volume' => null, 'paths' => ['file:1' => 'a', 'file:2' => 'b']]])['root'];
+        $answer = $survey->ask(['root' => ['root' => $this->base, 'volume' => null, 'paths' => ['file:1' => 'a', 'file:2' => 'b'], 'volumes' => true]])['root'];
 
         self::assertTrue($answer->isPresent());
         self::assertTrue($answer->copyPresent('file:1'));

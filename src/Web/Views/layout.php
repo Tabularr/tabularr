@@ -468,10 +468,10 @@ $__pageLayout = match (true) {
         require __DIR__ . '/partials/topbar-health.php';
         ?>
         <?php
-        // The alerts and the Pages button, with every alert page's count read here so the bar is
-        // settled in the first paint and never shifts. The null-guard keeps the layout renderable
-        // in isolation, as the health badge's does. The Pages menu sits beside the region rather
-        // than in it, because the region's refresh would close an open menu.
+        // The alerts and the three-dot More Pages button, with every alert page's count read here
+        // so the bar is settled in the first paint and never shifts. The null-guard keeps the
+        // layout renderable in isolation, as the health badge's does. The More Pages menu sits
+        // beside the region rather than in it, because the region's refresh would close an open menu.
         $__topbarCounts = ($topbarCounts ?? null) instanceof TopbarCounts ? $topbarCounts : null;
         $__alerts = $__topbarCounts?->alerts(($matchesFigures ?? null) instanceof MatchesFigures ? $matchesFigures : null);
         $alertCounts = $__alerts->counts ?? [];
@@ -493,16 +493,26 @@ $__pageLayout = match (true) {
                 ?>
             </div>
         </div>
+        <?php
+        // Tasks is its icon alone while nothing runs, and its name and count while something
+        // does, which layout.css draws from the count's being hidden. The count comes before the
+        // name for that, and `order` draws it last. The link is named Tasks, and the count, whose
+        // own name says how many run, is its description, so a screen reader hears the link
+        // first and the count after it. The name is the word the bar shows, and the tooltip the
+        // page's full name.
+        ?>
         <a href="<?= ViewEscape::escape(AppLink::url(AppDestination::Tasks)) ?>" class="topbar-tasks-btn<?= ($activeNav ?? '') === 'dashboard' ? ' is-active' : ''; ?>"
-           data-tooltip="<?= ViewEscape::escape(AppDestination::Tasks->label()) ?>">
+           data-tooltip="<?= ViewEscape::escape(AppDestination::Tasks->label()) ?>"
+           aria-label="<?= ViewEscape::escape(AppDestination::Tasks->shortLabel()) ?>"
+           aria-describedby="topbar-task-count">
             <i class="<?= ViewEscape::escape(AppDestination::Tasks->icon()->classes()) ?>" aria-hidden="true"></i>
-            <span class="topbar-btn-label"><?= ViewEscape::escape(AppDestination::Tasks->shortLabel()) ?></span>
             <?php
             // The indexed count, read here so the badge is in the first paint. Task lifecycle
             // events refresh the same partial, and progress ticks do not.
             $activeTaskCount = $__topbarCounts?->activeTasks() ?? 0;
             require __DIR__ . '/partials/topbar-task-count.php';
             ?>
+            <span class="topbar-btn-label"><?= ViewEscape::escape(AppDestination::Tasks->shortLabel()) ?></span>
         </a>
         <a href="<?= ViewEscape::escape(AppLink::url(SettingsDestination::Index)) ?>"
            class="topbar-settings-btn<?= $__settingsActive ? ' is-active' : ''; ?>"
@@ -726,18 +736,24 @@ $__pageLayout = match (true) {
  * Reload take room a browser does not spend. The bar's `data-fit-steps` lists the steps it took,
  * which layout.css reads, and each step keeps the steps before it:
  *
- * 1. `alert-icons`: the alerts drop their names.
- * 2. `mark-icons`: the Read only and Not encrypted marks drop their words.
- * 3. `alerts-folded`: the alerts fold into the Pages button, which shows their sum.
- * 4. `control-icons`: Tasks, Settings, and Pages drop their names.
- * 5. `brand-mark`: the brand shows only its mark.
- * 6. `memory-icon`: the memory widget shows only its icon.
+ * 1. `idle-folded`: the alerts where nothing waits fold into the three-dot More Pages button.
+ * 2. `alert-icons`: the alerts where something waits drop their names and keep their counts.
+ * 3. `mark-icons`: the Read only and Not encrypted marks drop their words.
+ * 4. `alerts-folded`: every alert folds into the More Pages button, which shows their sum.
+ * 5. `control-icons`: Tasks and Settings drop their names.
+ * 6. `brand-mark`: the brand shows only its mark.
+ * 7. `memory-icon`: the memory widget shows only its icon.
+ *
+ * Tasks and Settings never fold. Once it has its step, the script gives the More Pages button the
+ * name and the tooltip the alerts render for that step, More Pages alone while only the idle
+ * alerts fold, and with what waits once every alert folds, because only this script knows the step.
  *
  * It measures again when the bar's width changes, when anything in the bar is added, removed,
- * shown, hidden, or rewritten, which is how a count's change arrives, when the icon font has
- * loaded, and when the desktop app changes the classes on the page. Each of those is an event the
- * browser raises, so it polls nothing. A mutation observer runs before the next paint, so a count
- * that arrives is drawn at the step it needs.
+ * shown, hidden, retitled, or rewritten, which is how a count's change arrives, when the icon font
+ * has loaded, and when the desktop app changes the classes on the page. Each of those is an event
+ * the browser raises, so it polls nothing. A mutation observer runs before the next paint, so a
+ * count that arrives is drawn at the step it needs, and a refresh that gives the More Pages button
+ * its first name again is answered before it is seen.
  *
  * tests/js/topbar-fit.test.js runs this script.
  */
@@ -749,12 +765,18 @@ $__pageLayout = match (true) {
         if (!bar || !shell) {
             return;
         }
-        var steps = ["alert-icons", "mark-icons", "alerts-folded", "control-icons", "brand-mark", "memory-icon"];
+        var steps = ["idle-folded", "alert-icons", "mark-icons", "alerts-folded", "control-icons", "brand-mark", "memory-icon"];
         var root = document.documentElement;
 
         function room() {
             var style = window.getComputedStyle(shell);
             return shell.clientWidth - parseFloat(style.paddingLeft || "0") - parseFloat(style.paddingRight || "0");
+        }
+
+        function rename(button, attribute, value) {
+            if (value !== null && button.getAttribute(attribute) !== value) {
+                button.setAttribute(attribute, value);
+            }
         }
 
         function fit() {
@@ -765,6 +787,12 @@ $__pageLayout = match (true) {
                 taken += 1;
                 bar.setAttribute("data-fit-steps", steps.slice(0, taken).join(" "));
             }
+            var more = bar.querySelector(".topbar-more-btn");
+            if (more) {
+                var held = taken >= steps.indexOf("alerts-folded") + 1 ? "all" : "idle";
+                rename(more, "data-tooltip", more.getAttribute("data-tooltip-" + held));
+                rename(more, "aria-label", more.getAttribute("data-name-" + held));
+            }
         }
 
         fit();
@@ -774,7 +802,7 @@ $__pageLayout = match (true) {
                 fit();
                 changes.takeRecords();
             });
-            changes.observe(bar, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden"]});
+            changes.observe(bar, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "data-tooltip", "aria-label"]});
             changes.observe(root, {attributes: true, attributeFilter: ["class"]});
         }
         if (typeof ResizeObserver === "function") {
@@ -1024,7 +1052,7 @@ $mods = ['count-formatter', 'list-words', 'option-reason', 'byte-formatter', 'im
         'set-episode-order',
         'actions', 'builder-actions', 'builder-keys', 'task-monitor-actions',
         'column-room', 'table-layout', 'column-draft', 'header-columns', 'task-monitor', 'task-stage-monitor', 'task-picker', 'task-dashboard-choices', 'task-picker-fields', 'task-options-editor', 'task-field-defaults', 'task-run-summary', 'task-preset-name-dialog', 'join-names', 'task-preset-dialog', 'task-preset-menu', 'task-picker-outside', 'task-picker-pin-order', 'task-picker-view', 'drop-line', 'task-pins', 'restore-job', 'history-modal', 'tooltip-edge', 'value-title', 'pcre-pattern', 'rename-rules', 'rename-edits', 'rename-edit-recorder', 'filename-template', 'filename-template-input', 'filename-token-builder', 'bulk-rename-selection-preview', 'bulk-rename-editor', 'bulk-rename', 'cell-text', 'context-menus', 'dialog-commit', 'release-info', 'ctx-busy', 'title-template', 'title-template-input', 'track-editor-batch', 'track-editor-model', 'track-editor-view', 'track-editor-selection', 'track-editor-selected', 'track-editor-selector', 'track-editor-state', 'track-editor-drafts', 'track-editor-issues', 'track-editor-modified', 'track-editor-ordering', 'track-editor-rows', 'language-field', 'track-editor-filter', 'track-editor-history', 'track-editor-title-format', 'track-editor-title-panel', 'track-editor-presets', 'track-editor', 'track-editor-actions', 'track-editor-actions-title', 'track-editor-actions-flags', 'track-editor-actions-move', 'track-editor-row-menu', 'row-menus', 'row-menu-lists', 'track-editor-reload', 'narrow-window', 'global-events', 'path-nav', 'jump-list', 'path-lists', 'destination-field', 'share-note', 'media-table-scan', 'grid-geometry', 'grid-shapes', 'grid-cells', 'grid-blocks', 'grid-store', 'grid-probe', 'grid-rowmap', 'grid-folders', 'grid-tree', 'media-grid', 'grid-selection', 'grid-keys', 'grid-mirror', 'grid-tooltips', 'grid-row-element', 'grid-pending', 'poster-queue', 'picture-retry', 'picture-failure', 'title-lanes', 'posters-grid', 'table-sort', 'posters-view', 'folder-sort', 'folder-values', 'disk-check', 'copy-rows',
-        'row-focus', 'row-selection', 'folder-task-totals', 'row-status', 'row-mutation', 'table-footer-count', 'filters', 'temp-filter', 'filter-chips', 'panel-layout', 'task-activity-refresh', 'top-search', 'tag-chip', 'combobox', 'color-picker', 'css-named-colors', 'field-population', 'episode-ordinal', 'task-result-conditions', 'builder-catalogs', 'source-options', 'service-icons', 'logo', 'service-icon-catalog', 'path-media-servers', 'illustrations', 'confirm', 'htmx-origin', 'htmx-json-body', 'modal-focus', 'escape-layers', 'shortcuts', 'table-keys', 'outside-click', 'menu-controller', 'submenus', 'htmx-confirm', 'after-options', 'library-access', 'held-libraries', 'theme-switch', 'clipboard', 'folder-picker', 'column-builder',
+        'row-focus', 'row-selection', 'folder-task-totals', 'row-status', 'row-mutation', 'table-footer-count', 'filters', 'temp-filter', 'filter-chips', 'panel-layout', 'task-activity-refresh', 'top-search', 'tag-chip', 'combobox', 'color-picker', 'css-named-colors', 'field-population', 'episode-ordinal', 'task-result-conditions', 'builder-catalogs', 'source-options', 'service-icons', 'logo', 'service-icon-catalog', 'path-media-servers', 'illustrations', 'confirm', 'htmx-origin', 'htmx-json-body', 'fresh-requests', 'modal-focus', 'escape-layers', 'shortcuts', 'table-keys', 'outside-click', 'menu-controller', 'submenus', 'htmx-confirm', 'after-options', 'library-access', 'held-libraries', 'theme-switch', 'clipboard', 'folder-picker', 'column-builder',
         'detail-panel', 'episode-compare', 'tree-view', 'options-menu', 'table-options', 'filter-options', 'player-runtime', 'player-volume', 'subtitle-fonts', 'player-mount', 'playback-consent', 'graphics-acceleration', 'audio-player', 'audio-conversion', 'track-label', 'preview-modals', 'subtitle-cue-table', 'subtitle-audio', 'subtitle-preview', 'condition-catalog', 'date-value-popover', 'condition-values', 'condition-rows', 'value-catalogs', 'token-field-menu', 'token-field-order', 'token-field-selection', 'token-field', 'builder-rows', 'builder-columns', 'column-picker', 'resting-combobox', 'filter-builder', 'automatic-icons', 'style-columns', 'style-when', 'style-display', 'style-display-picker', 'style-builder', 'title-tag-rule-conditions', 'tag-chip', 'tag-set-arrival', 'tag-token-picker', 'title-tag-app-sections',
         'settings-scanning', 'metadata-choices', 'metadata-matches',
         'task-chip-fit', 'widgets', 'menu-button', 'system-menu', 'topbar-pages', 'modal-chrome', 'modal-art', 'toggle-switch', 'search-field', 'empty-state', 'hidden-line', 'spinner', 'badge', 'progress', 'data-table', 'inline-status', 'callout', 'help-tips', 'no-break-text', 'modal-resize', 'modal-hold', 'page-restore', 'popover-anchor', 'builder-modes', 'builder-io', 'template-list', 'templates', 'template-import', 'removes-tracks', 'track-preset-tokens', 'track-preset-rank', 'track-preset-template', 'track-preset-templates', 'track-preset-builder',

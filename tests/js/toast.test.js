@@ -108,6 +108,8 @@ describe("dismissing", () => {
         const surface = document.getElementById("surface");
         const trigger = document.getElementById("trigger");
         surface.getBoundingClientRect = () => ({height: 100});
+        // An anchor on screen has a height, which jsdom does not give it.
+        trigger.getBoundingClientRect = () => ({top: 300, bottom: 330, left: 400, right: 500, width: 100, height: 30, x: 400, y: 300});
         trigger.dispatchEvent(new Event("pointerdown", {bubbles: true}));
         const scoped = toast.info("Saved.", {timeoutMs: 8000});
         const anchored = toast.warning("Check the title.", {anchor: trigger, timeoutMs: 8000});
@@ -701,6 +703,72 @@ describe("a toast pinned to its trigger", () => {
         });
     });
 
+    /**
+     * A hidden or replaced element has an all-zero rect, and a toast placed by it would sit
+     * at the window's top left, over whatever is there, such as the task monitor's header.
+     */
+    describe("when its anchor is hidden or replaced", () => {
+        it("joins the shared stack when the anchor it is given is already hidden", () => {
+            sizeToasts({width: 200, height: 40});
+            const anchor = trigger({top: 300, bottom: 330, right: 500});
+            anchor.hidden = true;
+
+            const element = toast.success("Task queued (#7).", {anchor});
+
+            expect(element.classList.contains("toast--anchored")).toBe(false);
+            expect(element.parentElement).toBe(stack());
+        });
+
+        it("joins the shared stack when the anchor it is given has left the page", () => {
+            sizeToasts({width: 200, height: 40});
+            const anchor = trigger({top: 300, bottom: 330, right: 500});
+            anchor.remove();
+
+            const element = toast.success("Task queued (#7).", {anchor});
+
+            expect(element.parentElement).toBe(stack());
+        });
+
+        it("moves to the shared stack when its anchor is hidden while it shows", () => {
+            sizeToasts({width: 200, height: 40});
+            const anchor = trigger({top: 300, bottom: 330, right: 500});
+            const element = toast.success("Task queued (#7).", {anchor});
+            expect(element.parentElement).toBe(document.body);
+
+            anchor.hidden = true;
+            window.dispatchEvent(new Event("resize"));
+
+            expect(element.parentElement).toBe(stack());
+            expect(element.classList.contains("toast--anchored")).toBe(false);
+            expect(element.style.top).toBe("");
+            expect(element.style.left).toBe("");
+        });
+
+        it("moves to the shared stack when its anchor is replaced while it shows, with nothing resized", async () => {
+            sizeToasts({width: 200, height: 40});
+            const anchor = trigger({top: 300, bottom: 330, right: 500});
+            const element = toast.success("Task queued (#7).", {anchor});
+
+            anchor.replaceWith(document.createElement("button"));
+            await Promise.resolve();
+
+            expect(element.parentElement).toBe(stack());
+        });
+
+        it("moves to the shared stack when the button pressed is hidden while the toast shows", () => {
+            sizeToasts({width: 200, height: 40});
+            const button = trigger({top: 300, bottom: 330, right: 500});
+            button.dispatchEvent(new Event("pointerdown", {bubbles: true}));
+            const element = toast.info("Saved.");
+            expect(element.classList.contains("toast--anchored")).toBe(true);
+
+            button.hidden = true;
+            window.dispatchEvent(new Event("resize"));
+
+            expect(element.parentElement).toBe(stack());
+        });
+    });
+
     it("falls back to the shared stack when the anchor is not an element", () => {
         const element = toast.warning("Careful.", {anchor: "#save-button"});
 
@@ -876,6 +944,7 @@ describe("a toast that finds its own host", () => {
         dialog();
         const field = document.createElement("input");
         document.querySelector(".modal-body").appendChild(field);
+        field.getBoundingClientRect = () => ({top: 300, bottom: 330, left: 400, right: 500, width: 100, height: 30, x: 400, y: 300});
         press(document.getElementById("save"));
 
         const element = toast.warning("Enter a preset name.", {anchor: field});

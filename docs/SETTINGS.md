@@ -316,8 +316,8 @@ A switch that posts nothing is off, as an unchecked box posts nothing, and a lan
 that posts nothing keeps its stored value. The save reads each name through
 `Request::getInputParam()`, because PHP turns each dot of a multipart field name into an
 underscore. `TopbarCounts::alerts()` asks `FeatureSwitches` and drops the alert page of a feature
-that is off from `AppDestination::alertPages()`, so the top bar and its Pages menu show no link to
-it and its count is never read. Metadata Matches is the one exception, because its areas of
+that is off from `AppDestination::alertPages()`, so the top bar and its More Pages menu show no link
+to it and its count is never read. Metadata Matches is the one exception, because its areas of
 Episode Matching and Media Server Episodes need a person whether Match Titles by Name is on or off, and so
 do the titles that lack a match their kind needs: while matching is off, it stays whenever any of
 its areas has something waiting. Its count is always what waits in the area its overview
