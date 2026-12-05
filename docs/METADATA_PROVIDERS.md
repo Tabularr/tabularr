@@ -1270,6 +1270,13 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   lists, because a missing file is no difference in the order. The same module marks a table's box
   `is-scrolled` while it is scrolled sideways, which draws a line beside the row names that stay in
   place, so a number cut at their edge reads as cut.
+- The line under a series' name names the order Plex shows it in and the order Tabularr numbers it by,
+  with where Tabularr's order came from, which `EpisodeOrderReview::tabularrOrder()` reads from
+  `media_titles.episode_order_source`: "your choice" for a person's, and otherwise the media manager
+  that names the files, the media server, the NFO file, or the library path. The row of the order
+  Tabularr uses is tagged Used in Tabularr, and In Plex says Offered (Current) on the order the
+  series is set to in Plex and Offered (Library Default) on its library's order where the series
+  follows its library, which `EpisodeOrderLine::$inPlexNow` carries.
 - The group of each series is stored, as [Stored groups](#stored-groups) says, so the counts, each
   page, and its search read an index and never sort the library. A page reads the rows of its own
   25 series alone, and Export Table as CSV reads the rows of its group 500 series at a time. A page
