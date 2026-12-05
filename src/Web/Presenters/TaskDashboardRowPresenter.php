@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\RunSentence;
 use App\Scheduling\ScheduledTaskLauncher;
 use App\Tasks\Execution\History\BlockedFileCounts;
 use App\Tasks\Execution\Models\JobLifecycle;
@@ -313,19 +314,14 @@ final class TaskDashboardRowPresenter
     }
 
     /**
-     * The longest error a history row shows before it cuts the rest, far past the few sentences a
-     * failed run writes, so only a dump of a tool's output is cut.
-     */
-    public const int ERROR_LINE_LIMIT = 600;
-
-    /**
      * A failed run's message as its history row shows it: whole, because a scan that stopped says
      * at its end which library's first scan did not finish, or cut with an ellipsis past
-     * {@see self::ERROR_LINE_LIMIT} characters. The row's title and its Copy button hold all of it.
+     * {@see RunSentence::SHOWN} characters, far past the few sentences a failed run writes, so only
+     * a dump of a tool's output is cut. The row's title and its Copy button hold all of it.
      */
     public function errorLine(string $error): string
     {
-        return mb_strlen($error) > self::ERROR_LINE_LIMIT ? rtrim(mb_substr($error, 0, self::ERROR_LINE_LIMIT)) . '…' : $error;
+        return RunSentence::shown($error);
     }
 
     /**

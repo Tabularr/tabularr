@@ -723,6 +723,8 @@ also keeps, once per ID per request, because a bulk push can reach thousands of 
 whose ID no other title keeps is sent without a read. A read that goes unanswered keeps both
 titles of the ID owed, and a 404 sends as before. The copy keeps showing the series' tags.
 
+### Folder IDs
+
 `FolderIdParser` reads the first ID of each provider from the folder name, in any case, and
 `TitleMetadataParser` cuts the same spellings from the title name.
 A TheTVDB token whose number TheTVDB never issued is read as none but still cut, because a Sonarr
@@ -735,7 +737,23 @@ that serves another source's data names the folder by a stand-in of its own, as 
 | Jellyfin | `[tvdbid-81189]`, `[tmdbid-603]`, `[imdbid-tt0133093]` |
 | Emby | `[tvdbid=81189]`, `[tmdbid=603]`, `[imdbid=tt0133093]` |
 
-The app shows no warning about folders without an ID. A title without one is found through the
+A media server reads only some of these spellings, and which ones depends on whether the library
+holds series or movies, so a descriptor's `folderIdTags` lists the ones its server reads for each
+kind, each as the text before the number, as `FolderIdParser::tagPrefixes()` gives a name's tags,
+and `folderIdTagsFor()` reads them for the kind of the media manager's library. Jellyfin 10.11 and
+Emby 4.9 were measured in the lab, each with folders named for one work and tagged with another
+work's ID, and `MediaServerFolderIdsTest` holds what they did. Jellyfin reads the brackets with a
+hyphen or an equals sign, and `{imdb-}`, and passes over `{tvdb-}` and `{tmdb-}`. Emby matches a
+series only by its TheTVDB ID, as `{tvdb-}`, `[tvdbid-]`, or `[tvdbid=]`, and a movie by any spelling
+of its TMDB or IMDb ID. Plex reads the braces, as its naming guide says. A server that finds no tag it reads matches
+the folder by its name and year, so Shorten the Title Folder cuts a folder only when every media
+server the library path lists finds a tag it reads, which `MediaServerFolderIds` decides, and a
+library no media server shows needs any tag `FolderIdParser` reads. A folder without one keeps its
+name, because a cut name, or one that also has no year, can match another work. The result names
+the setting of the media manager that writes the tag, its descriptor's `folderFormatName`, with
+the token from `folderIdTokens` in the spelling the server reads, such as `{tvdb-{TvdbId}}`.
+
+The app shows no other warning about folders without an ID. A title without one is found through the
 history when its import is recent, or costs a share of one catalog download per pass otherwise,
 and is found by its stored ID from then on, and the only remedy would be renaming the library. The no-match warning above is the one this case needs, because
 a pass that matches nothing points at a path mapping the user can fix.

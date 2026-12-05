@@ -53,7 +53,7 @@ help:
 
 ![The Task Dashboard with the runs of the last month](shot:tasks "The Task Dashboard. The monitor button at the end of a row opens the monitor of that run.")
 
-The monitor updates as the run works. Closing it, with the close button at the top right or Esc, doesn't stop the run. The heading shows the task and the run's number, with a copy button beside the number. A dry run has a *Dry run* badge and a line saying no file will change. A task you added as a PHP file has a *Script* badge here, in *Run Task*, and in the task history. {page:Settings.ScriptTasks} lists those files.
+The monitor updates as the run works. Closing it, with the close button at the top right or Esc, doesn't stop the run. The heading shows the task and the run's number, with a copy button beside the number. A dry run has a *Dry run* badge and a line saying no file will change. A finished run shows the whole sentence it ended with above the list, under *Finished* or *Finished with errors*, because the row on the [Task Dashboard](task-dashboard.md) shows at most two lines of it. A task you added as a PHP file has a *Script* badge here, in *Run Task*, and in the task history. {page:Settings.ScriptTasks} lists those files.
 
 ## Files or stages
 
