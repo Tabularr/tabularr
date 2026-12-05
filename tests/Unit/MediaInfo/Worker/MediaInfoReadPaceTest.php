@@ -263,6 +263,42 @@ final class MediaInfoReadPaceTest extends TestCase
     }
 
     /**
+     * The climb that doubles the reads takes short steps, so storage that reads faster with each
+     * read added has Automatic at its ceiling of 8 within the first seconds of a run. With a step
+     * of 4 seconds at each number, Automatic was below 8 for the first 16 seconds and more.
+     */
+    public function testTheDoublingClimbReachesTheCeilingWithinTheFirstSeconds(): void
+    {
+        $pace = new MediaInfoReadPace(8, true);
+
+        $limits = $this->simulate($pace, 60.0, self::fastSizes(5), static fn(int $reads): array => [400.0 * self::MB * $reads, 0.03]);
+
+        $first = array_search(8, $limits, true);
+        self::assertIsInt($first, 'Automatic never reached 8.');
+        self::assertLessThan(6.0, $first * self::TICK, 'Automatic reached 8 only after ' . $first * self::TICK . ' s.');
+        self::assertSame(8, $pace->limit());
+    }
+
+    /**
+     * A short step of the first climb that meets small files on a slow share does not double the
+     * reads. These are the first three steps of a share held to 20 MB a second on lab guest 955:
+     * two at 2 reads, and a step of one second at 4 that met small files and finished 86 files a
+     * second against 15 while it read fewer bytes. Taken as a gain, it led Automatic to settle at
+     * 4 where every number read the same. It measures 2 again in a long step instead.
+     */
+    public function testAShortStepOfSmallFilesOnASlowShareDoesNotDoubleTheReads(): void
+    {
+        $pace = new MediaInfoReadPace(8, true);
+
+        foreach ([[1.0, 56.8, 9.29], [2.7, 15.1, 15.73], [1.0, 85.8, 10.86]] as [$seconds, $filesASecond, $megabytesASecond]) {
+            $this->measureStepOf($pace, $seconds, (int) round($filesASecond * $seconds), $megabytesASecond);
+        }
+
+        self::assertFalse($pace->hasSettled());
+        self::assertSame(2, $pace->limit(), 'The step at 4 reads passed for a gain.');
+    }
+
+    /**
      * Once a doubled number is not clearly faster the climb goes back to one read at a time
      * from the best, so storage that gains with each read up to 5 and loses a tenth with each
      * read past that, as reads that compete for it do, settles at 5.
@@ -448,6 +484,21 @@ final class MediaInfoReadPaceTest extends TestCase
         $this->clock += 10.0;
         $this->files += $files;
         $this->bytes += (int) ($megabytesASecond * 10.0 * self::MB);
+        $pace->observe($this->clock, $pace->limit(), $this->files, $this->bytes);
+    }
+
+    /**
+     * Has `$pace` measure one step of `$seconds` at its limit, in which `$files` files end and the
+     * reads ask for `$megabytesASecond` MB a second, after the files the number before left running.
+     */
+    private function measureStepOf(MediaInfoReadPace $pace, float $seconds, int $files, float $megabytesASecond): void
+    {
+        $this->clock += 1.0;
+        $this->files += 20;
+        $pace->observe($this->clock, $pace->limit(), $this->files, $this->bytes);
+        $this->clock += $seconds;
+        $this->files += $files;
+        $this->bytes += (int) ($megabytesASecond * $seconds * self::MB);
         $pace->observe($this->clock, $pace->limit(), $this->files, $this->bytes);
     }
 

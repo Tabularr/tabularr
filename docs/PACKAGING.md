@@ -377,12 +377,14 @@ run. `FrankenPhpBuildRecipeTest` fails when the two pins part. static-php-cli's 
 configure is autosetup since 3.48. It refuses static-php-cli's `--with-pic` and `--enable-pic`,
 and builds FTS4, FTS5, R*Tree, and Geopoly only on request, so the build patches the library's
 build step to drop the two flags and ask for the four features. The search index needs FTS5, and
-the index of the file names its trigram tokenizer, which FTS5 always builds since SQLite 3.34. The
-Windows library's probe makes a trigram table, and the Linux build's probe does not yet.
+the index of the file names its trigram tokenizer, which FTS5 always builds since SQLite 3.34 and
+which no compile option names.
 The step builds and installs only the library, because SQLite's `sqlite3` shell does not link
 with the libraries static-php-cli passes, and the runtime does not carry it.
 The build refuses a binary whose `SQLite3` or PDO reports another SQLite, or whose SQLite lacks
-one of those features.
+one of those features. Its probe makes a trigram FTS5 table through `SQLite3` and through PDO, as
+the Windows library's probe does, and refuses a binary where either fails, so a runtime without the
+tokenizer stops the build rather than the first start of the schema step that makes the index.
 
 Both architectures' runtimes carry this SQLite, and so does the macOS one built here. FrankenPHP's
 macOS release carries SQLite 3.45.2, and the Mac app ships it while the pin names it, so a query that plans worse before 3.53 keeps a form that holds there too, as the

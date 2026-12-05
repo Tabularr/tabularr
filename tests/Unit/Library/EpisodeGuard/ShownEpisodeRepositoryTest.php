@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\EpisodeGuard;
 
+use App\Core\Database\TitleSearch;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
@@ -116,6 +117,41 @@ final class ShownEpisodeRepositoryTest extends LibraryMutationDatabaseTest
         }
         self::assertSame([], $repository->filesOfSeries([], [1])->getValue());
         self::assertSame([], $repository->filesOfSeries(ShownEpisodeKind::cases(), [])->getValue());
+    }
+
+    /**
+     * Each kind's count of Media Server Episodes is the number of its rows the whole list holds,
+     * for every file, the hidden files, a set of series or every series but it, one series, and a
+     * search, whichever table the count starts from.
+     */
+    public function testEachCountIsWhatTheWholeListHolds(): void
+    {
+        $repository = $this->repository();
+        $cases = [
+            'every file' => [false, null, null, null],
+            'hidden' => [true, null, null, null],
+            'some series' => [false, ShownEpisodeSeries::only([2, 4]), null, null],
+            'all but some series' => [false, ShownEpisodeSeries::except([2, 4]), null, null],
+            'one series' => [false, null, 3, null],
+            'one series, hidden' => [true, null, 1, null],
+            'a search' => [false, null, null, 'amber'],
+        ];
+        foreach ($cases as $label => [$hidden, $series, $titleId, $search]) {
+            $expected = [];
+            foreach (ShownEpisodeKind::cases() as $kind) {
+                $among = $titleId !== null ? ShownEpisodeSeries::only([$titleId]) : ($search !== null ? ShownEpisodeSeries::only([2, 3]) : $series);
+                $files = count($this->simpleSort([$kind], $hidden, $among));
+                if ($files > 0) {
+                    $expected[$kind->value] = $files;
+                }
+            }
+            self::assertNotSame([], $expected, $label . ' counts something.');
+            $counted = $repository->counts($titleId, $search === null ? null : TitleSearch::of($search), $series, $hidden)->getValue();
+            ksort($counted);
+            ksort($expected);
+
+            self::assertSame($expected, $counted, $label);
+        }
     }
 
     /** A row of a page carries what the whole list says of it. */

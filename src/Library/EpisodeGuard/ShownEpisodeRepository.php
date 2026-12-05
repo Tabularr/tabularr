@@ -174,19 +174,30 @@ class ShownEpisodeRepository
      * of the series whose name, year, or folder holds its text, and a set of series keeps or
      * leaves out the files of those series.
      *
+     * The statement names the order its tables are read in, so it plans the same on a database
+     * whose tables have no statistics. One series' files are read from its episodes. Every other
+     * count reads the index of the files a media server shows wrong, which holds only those, and
+     * SQLite without statistics would read every file of each media server instead: 1.3 to 1.5 s
+     * against 0.1 ms on a library of 1.6 million media server files.
+     *
      * @return Result<array<string, int>> Keyed by kind.
      */
     public function counts(?int $titleId = null, ?TitleSearch $search = null, ?ShownEpisodeSeries $series = null, bool $hidden = false): Result
     {
         $searched = $search?->condition('mt', ':search');
         $among = $series?->condition('me.media_title_id');
+        $episodesFirst = $titleId === null ? '' : 'media_entries me INDEXED BY idx_media_entries_title CROSS JOIN ';
+        $index = match (true) {
+            $titleId !== null => 'idx_mediaserver_entries_media_entry ON s.media_entry_id = me.id AND me.media_title_id = :media_title_id',
+            $searched === null && $among === null => 'idx_mediaserver_entries_shown_episode',
+            default => 'idx_mediaserver_entries_shown_episode CROSS JOIN media_entries me ON me.id = s.media_entry_id',
+        };
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: JUDGED is a literal constant of this class, and the search's and the series' conditions are literal SQL over bound values */
-            'SELECT s.shown_episode AS kind, COUNT(*) AS files FROM mediaserver_entries s JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED
-                . ($titleId === null && $searched === null && $among === null ? '' : ' JOIN media_entries me ON me.id = s.media_entry_id')
-                . ($titleId === null ? '' : ' AND me.media_title_id = :media_title_id')
+            /* sql-identifier: JUDGED is a literal constant of this class, the index and the episodes are literal SQL, and the search's and the series' conditions are literal SQL over bound values */
+            'SELECT s.shown_episode AS kind, COUNT(*) AS files FROM ' . $episodesFirst . 'mediaserver_entries s INDEXED BY ' . $index
+                . ' CROSS JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED
                 . ($among === null ? '' : ' AND ' . $among->sql)
-                . ($searched === null ? '' : ' JOIN media_titles mt ON mt.id = me.media_title_id AND ' . $searched->sql)
+                . ($searched === null ? '' : ' CROSS JOIN media_titles mt ON mt.id = me.media_title_id AND ' . $searched->sql)
                 . ' WHERE s.shown_episode IS NOT NULL AND ' . self::hiddenCondition($hidden) . ' GROUP BY s.shown_episode LIMIT 10',
             ($titleId === null ? [] : [':media_title_id' => [$titleId, SQLITE3_INTEGER]]) + ($searched->bindings ?? []) + ($among->bindings ?? []),
             $hidden ? 'hidden media server episode counts' : 'wrong media server episode counts',

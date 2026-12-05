@@ -99,6 +99,24 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The counts of Media Server Episodes no longer read every media server file on a
+  database that has no statistics of its tables yet.** The counts of the files a media server shows
+  as the wrong episode, which Metadata Matches shows and the task worker and your own hides and
+  unhides count again, read only those files whatever SQLite knows of the tables. Before, a
+  database whose media server files had not been analyzed yet, as on a new install whose media
+  server is read outside a library scan until the night's maintenance, read every file of each
+  media server for each count.
+
+- **Performance — Automatic MediaInfo Workers reaches its number of reads within the first seconds
+  of a read.** When MediaInfo Workers is Automatic, the measuring that doubles the reads at the
+  start of a scan's MediaInfo step or of Read Detailed MediaInfo takes steps of a second rather
+  than four, so a fast disk reads at its full number a few seconds in. A slow disk or a network
+  share, which finishes the files of a step more slowly, measures as before.
+
+- **Deploy — The Linux runtime build refuses a SQLite that cannot make the index the search of file
+  names reads.** The build's check of the runtime makes a trigram FTS5 table through SQLite3 and
+  through PDO, as the Windows build's check does, so a runtime whose SQLite lacks the trigram
+  tokenizer stops the build rather than failing an install's update to the search index.
 - **UI — News, a person's own choices, and limits are drawn in blue rather than amber.** Amber now
   means only that something is wrong or needs care before acting. A newer release on Settings,
   Status, in the Updates section, a newer build of a media tool, the developer-only Settings
