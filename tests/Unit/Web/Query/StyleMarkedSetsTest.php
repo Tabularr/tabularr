@@ -287,7 +287,7 @@ final class StyleMarkedSetsTest extends TestCase
         $ranks = array_map(static function (BuiltQuery $query): int {
             self::assertSame(1, preg_match('/FROM \(SELECT DISTINCT id FROM \((.*?)\)\) _candidate/s', $query->sql, $driver), 'A set had no driver.');
 
-            return str_contains($driver[1], 'mediainfo_general_tracks') ? 2 : (str_contains($driver[1], 'mediainfo_') ? 1 : 0);
+            return str_contains($driver[1] ?? '', 'mediainfo_general_tracks') ? 2 : (str_contains($driver[1] ?? '', 'mediainfo_') ? 1 : 0);
         }, $plan->statements());
 
         self::assertSame([0, 1, 2], array_values(array_unique($ranks)), 'Problem Marks has no set of each kind, so the test proves nothing, or reads them out of order.');
