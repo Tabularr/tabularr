@@ -34,7 +34,7 @@ This task reads each episode's quality, the source and the resolution together, 
 5. In a mixed season, it finds the most common quality. Each file with another quality is marked *Different*, and the rest are marked *Majority*.
 6. When two qualities tie for the most common, every file of the season is marked *Different*.
 
-The run's link to the results opens the *Media Table* on the files of the mixed seasons, with the columns *Quality*, *Release Group*, *Platform* and, for each season, *Distinct Qualities*.
+The run's link to the results opens the *Media Table* on the files of the mixed seasons, with the columns *Quality*, *Release Group*, *Platform*, and, for each season, *Distinct Qualities*.
 
 The *Platform* column names the streaming platform the file name gives, such as NF or AMZN, read from every platform Tabularr knows, and it plays no part in the comparison. {task:c3c0d7e8} compares the platforms themselves.
 

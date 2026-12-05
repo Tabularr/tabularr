@@ -24,7 +24,7 @@ The task lists every file in which MediaInfo sees no audio track or no video tra
 <!-- task:summary 0714303e -->
 
 1. It reads the file's tracks from the MediaInfo the library stored, so the file must have been scanned.
-2. A file with a general section, at least one video track and at least one audio track is left as it was.
+2. A file with a general section, at least one video track, and at least one audio track is left as it was.
 3. With *Rebuild Unreadable Containers* off, the default, it reports the file and leaves it as it was.
 4. With the option on, it remuxes the file in its own container: an MKV with mkvmerge, any other with FFmpeg. It reads the new file's tracks, which must now include audio and video, or the original stays.
 5. With *Auto-accept Output* on, the new file takes the old one's place and the old one goes to the trash.

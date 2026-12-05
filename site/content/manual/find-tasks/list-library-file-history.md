@@ -44,7 +44,7 @@ Each library scan records every file it finds. When a scan later finds a file go
 3. It puts each file's row in the *Task Results* view, the removed ones with when and why they went.
 4. It ends with the count of removed files among those it listed.
 
-The run opens no file and asks no other app anything, so it is quick. A library of 138,000 files takes about 18 seconds.
+The run opens no file and asks no other app anything, so it is quick.
 
 ### Undo
 

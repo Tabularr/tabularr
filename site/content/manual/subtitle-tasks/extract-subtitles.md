@@ -29,9 +29,9 @@ A subtitle track inside a video can only be edited by writing the whole video ag
 
 <!-- task:summary df956d14 -->
 
-1. It reads the video's subtitle tracks. An MKV is read with mkvmerge, and another video from ffprobe's subtitle streams, with the track names from its media information. It keeps the tracks in a language of *Track Languages to Extract* and a format of *Subtitle Formats to Extract* that the *Tracks* options select, English SRT and ASS by default.
+1. It reads the video's subtitle tracks. An MKV is read with mkvmerge, and another video from FFprobe's subtitle streams, with the track names from its media information. It keeps the tracks in a language of *Track Languages to Extract* and a format of *Subtitle Formats to Extract* that the *Tracks* options select, English SRT and ASS by default.
 2. It plans each file's name: the video's name, the track's language with *Add Language Suffix*, `.forced` or `.sdh` with *Add Subtitle Type Suffixes*, and the format's extension. A name that two tracks would share gets the track number, as `Movie.track3.en.srt`. A track whose name a file already holds is left out and named in the report as "Already extracted", unless *Replace Existing Output Files* is on.
-3. It extracts the tracks. From an MKV, a WebVTT track goes through ffmpeg and every other through mkvextract, which reads Matroska files only. From an MP4, M4V, or another container, every track goes through ffmpeg, and an MP4's timed text is written as SRT.
+3. It extracts the tracks. From an MKV, a WebVTT track goes through FFmpeg and every other through mkvextract, which reads Matroska files only. From an MP4, M4V, or another container, every track goes through FFmpeg, and an MP4's timed text is written as SRT.
 4. With *Clean Extracted Subtitles* on, it cleans each extracted SRT, ASS, and VTT file in a language of *Subtitle Languages to Clean*, as {task:4b48ea81} cleans a file. A file the cleaning would empty is placed as it was extracted.
 5. It places each file beside the video. With *Replace Existing Output Files* on, a file that holds the name goes to the trash first. When one file cannot be placed, the run puts every file of that video back.
 
@@ -47,7 +47,7 @@ The task never holds its output in *Staged Files*, and deleting the extracted fi
 
 <!-- task:needs df956d14 -->
 
-For an MKV it needs mkvmerge to read the tracks, mkvextract to extract them, and ffmpeg for a WebVTT track. For another container it needs the media information, ffprobe, and ffmpeg. {page:Settings.Tools} shows where Tabularr finds each tool.
+For an MKV it needs mkvmerge to read the tracks, mkvextract to extract them, and FFmpeg for a WebVTT track. For another container it needs the media information, FFprobe, and FFmpeg. {page:Settings.Tools} shows where Tabularr finds each tool.
 
 ## Options
 
@@ -77,7 +77,7 @@ The run's file types start as every video type, so a run over a folder passes ov
 
 ### Media information older than the file skips an MP4
 
-An MP4's tracks are numbered from ffprobe's subtitle streams and named from the stored media information. When the file changed after that information was read, as a share can show for a minute after a write, the video is skipped with "The stored media information is older than the file", because the stored tracks may not be the file's. A later run reads it again.
+An MP4's tracks are numbered from FFprobe's subtitle streams and named from the stored media information. When the file changed after that information was read, as a share can show for a minute after a write, the video is skipped with "The stored media information is older than the file", because the stored tracks may not be the file's. A later run reads it again.
 
 ### Replace Existing Output Files replaces any file at the name
 
@@ -103,11 +103,11 @@ The task monitor's line says "Extracted 2 subtitles".
 
 ### An MP4 with two timed text tracks
 
-`Show - S01E01.mp4` holds an English and a French timed text track. With *Track Languages to Extract* set to English and French, ffmpeg writes both as SRT:
+`Show - S01E01.mp4` holds an English and a French timed text track. With *Track Languages to Extract* set to English and French, FFmpeg writes both as SRT:
 
 | Track | File |
 |---|---|
 | English timed text | `Show - S01E01.en.srt` |
 | French timed text | `Show - S01E01.fr.srt` |
 
-mkvextract reads Matroska files only and refuses an MP4 with "Not a valid Matroska file", so the task extracts from an MP4 with ffmpeg.
+mkvextract reads Matroska files only and refuses an MP4 with "Not a valid Matroska file", so the task extracts from an MP4 with FFmpeg.
