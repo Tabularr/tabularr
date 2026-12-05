@@ -452,7 +452,9 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
         $fourth = $pathConfig['options'][3] ?? null;
         self::assertIsArray($fourth);
         self::assertTrue(($fourth['separator'] ?? false) === true);
-        self::assertFalse(($pathConfig['options'][2]['separator'] ?? false) === true, 'The rule comes after Move to Library, not before it.');
+        $third = $pathConfig['options'][2] ?? null;
+        self::assertIsArray($third);
+        self::assertFalse(($third['separator'] ?? false) === true, 'The rule comes after Move to Library, not before it.');
 
         // The reads of one source are a path's alone, so the library has no card for them.
         self::assertSame(0, $this->nodeCount($xpath, $anime . '//div[contains(@class, "card__head")]/strong[contains(normalize-space(), "sources")]'));
