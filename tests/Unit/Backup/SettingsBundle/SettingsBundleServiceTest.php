@@ -2782,6 +2782,28 @@ final class SettingsBundleServiceTest extends TestCase
         self::assertSame(['Sonarr: Lock Titles and Summaries in Plex', 'Sonarr: Lock Titles and Summaries in Plex 2'], $names);
     }
 
+    /**
+     * A file written before Shorten Long Filenames was Shorten Long Paths for Windows names its
+     * trigger after the new label, and its preset and schedule lose the options that counted words,
+     * so each takes the default in characters.
+     */
+    public function testAFileFromBeforeShortenLongPathsForWindowsFollowsTheRename(): void
+    {
+        $shorten = '180674e4';
+
+        $this->import(['version' => SettingsBundleService::BUNDLE_VERSION, 'task_presets' => [
+            ['preset_name' => 'Short', 'task_key' => $shorten, 'options' => ['fewest_title_words' => 2, 'fewest_show_title_words' => 1, 'shorten_show_title' => true]],
+        ], 'schedules' => [
+            ['schedule_name' => 'Nightly shortening', 'task_key' => $shorten, 'options' => ['fewest_title_words' => 2, 'dry_run' => true]] + $this->scheduleRow('Nightly shortening'),
+        ], 'triggers' => [
+            ['name' => 'Sonarr: Shorten Long Filenames', 'source' => 'sonarr', 'task_key' => $shorten, 'presets' => []],
+        ]]);
+
+        self::assertSame([['Short', ['shorten_show_title' => true]]], array_map(static fn(TaskPreset $preset): array => [$preset->presetName, $preset->options], $this->presets()));
+        self::assertSame(['dry_run' => true], $this->schedules()[0]->options);
+        self::assertSame(['Sonarr: Shorten Long Paths for Windows'], array_keys($this->triggerConnections()));
+    }
+
     /** Setup finds its trigger by its connection after an import, unless one here is already its own. */
     public function testATriggersConnectionTravelsUnlessAnotherTriggerHereHoldsIt(): void
     {

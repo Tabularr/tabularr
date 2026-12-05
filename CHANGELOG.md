@@ -6,7 +6,36 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Before You Update
+
+- **Library — Shorten Long Paths for Windows forgets how many words it kept.** *Fewest Words Kept in
+  the Title* and *Fewest Words Kept in the Show's Title* are now *Fewest Characters Kept in the
+  Title* and *Fewest Characters Kept in the Show's Title*, with 20 characters by default. A saved
+  run, preset, schedule, or trigger that set a number of words takes the default of 20 characters,
+  because a count of words is no count of characters, so set the new options again where you
+  changed the old ones. With the default, more files may fail than before, because a title keeps
+  more of itself, and *Shorten the Title Folder* can make room for them.
+
 ### Added
+
+- **Library — Shorten Long Paths for Windows can shorten the title folder too.** With the new
+  *Shorten the Title Folder* option, off by default, a file that still cannot fit once its own name
+  is cut gets a shorter title folder: the title part of the folder's name is cut after a whole word
+  with three dots, and the year and the tags in brackets or braces stay, so `The Very Long Show
+  Title (2024) {tvdb-1}` can become `The Very Long... (2024) {tvdb-1}`. Sonarr or Radarr moves the
+  folder, so it holds the new path and keeps every file's history, and the media servers are told.
+  The folder is cut once for the title, by the most any of its files needs, down to *Fewest
+  Characters Kept in the Folder's Title*, 20 by default, and no season folder or library folder
+  changes. A title no Sonarr or Radarr holds keeps its folder, and the result says why. A dry run
+  lists each folder it would rename once, with the files the shorter folder lets fit.
+
+- **Library — A folder or a file that Shorten Long Paths for Windows shortened stays shortened.**
+  *Rename Title Folders to Match Media Manager* skips a folder it shortened while *Rename Kept
+  Folder Names* is off, and *Find Renamed Title Folders* lists the folder as kept, with
+  *Kept, Shortened for Windows* in its Kept column. *Rename Files in Media Manager* has a new
+  option, *Rename Shortened Files*, off by default, so a file that still has the shorter name the
+  task gave it is skipped, with a reason that says so, and Sonarr or Radarr is not asked to give it
+  its long name back. A file renamed since by anything else is renamed as usual.
 
 - **UI — The detail band names every source a title's details came from.** The bottom right of the
   band on the Media page says, for example, *Metadata from Radarr, TMDB, and Plex*, the source that
@@ -92,6 +121,19 @@ All notable changes to this project are documented here. The format follows
   leaves your own view as it was.
 
 ### Changed
+
+- **Library — Shorten Long Filenames is now Shorten Long Paths for Windows.** Its key stays
+  `180674e4`, so saved runs, schedules, triggers, and the API keep working, and the system schedule,
+  presets, and triggers Tabularr named after the old name take the new one, while a name you gave
+  stays. The manual page moved to `/manual/rename-tasks/shorten-long-paths-for-windows`, and the
+  Events page lists the task's older events under the new name too.
+
+- **Library — Shorten Long Paths for Windows keeps a number of characters of a title rather than of
+  words.** *Fewest Characters Kept in the Title* and *Fewest Characters Kept in the Show's Title*,
+  20 characters by default, replace the word counts. A cut still ends after a whole word, or after a
+  whole character in a title without spaces, with three dots, and a title no longer than its floor
+  is never cut. The result of a file that cannot fit counts its figures in characters, such as
+  *To keep the first 24 characters of the episode title, it would have to lose 17 characters.*
 
 - **Security — The Mac app opens a Server only when it carries Tabularr's own signature.** The
   window checks the program on Tabularr's port against the Developer ID signature of Tabularr's

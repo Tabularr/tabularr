@@ -228,7 +228,7 @@ shot("task-presets", {viewport: {width: 1220, height: 1600}}, async (page) => {
     return pageDownTo(page, page.locator("tr").filter({hasText: "Original Language First"}).first());
 });
 
-// File History of the first episode of Rick and Morty that the showcase's Shorten Long Filenames
+// File History of the first episode of Rick and Morty that the showcase's Shorten Long Paths for Windows
 // run renamed, so the task stands between the two versions. The build picks the length that
 // shortens about half of the names it can, so which episodes it renames can change from one
 // build to the next, and the shot finds one by the "..." a shortened name ends its title with.

@@ -13,6 +13,8 @@ covers:
   - src/Library/Rename/RenamedNameFitter.php
   - src/Tasks/Plans/FileOperationNamePlanner.php
   - src/Tasks/Batch/Results/ShortenedNameReport.php
+  - src/Core/Files/TitleFolderCut.php
+  - src/Tasks/User/Rename/TitleFolderShortening.php
   - tests/Unit/Core/Files/FileTransferNamePolicyTest.php
 ---
 
@@ -22,7 +24,8 @@ Every file name the app writes passes through one policy before it reaches the d
 policy fits the name to the name limit of the folder it goes to, 255 UTF-16 units on a local
 Windows drive and 255 bytes on a network share and on every other host, and to the Windows Path
 Limit when the user asks for it, by cutting only the title. It
-never shortens a folder. Restore, Undo, and put back bring back the exact name and are refused
+never shortens a folder, and only Shorten the Title Folder of Shorten Long Paths for Windows
+does, when a person turns it on, through Sonarr or Radarr. Restore, Undo, and put back bring back the exact name and are refused
 only past the name limit.
 
 ## Reasons
@@ -30,7 +33,11 @@ only past the name limit.
 - A name past the name limit can never be written, and the OS says so only after the work is done.
   A version tag that stamps a 253-byte name to 259 bytes fails the final rename after a whole
   remux, so every producer fits its name before any tool runs.
-- Folder names belong to Sonarr, Radarr, and the user, so the policy never shortens one.
+- Folder names belong to Sonarr, Radarr, and the user, so the policy never shortens one. The one
+  exception is Shorten the Title Folder of Shorten Long Paths for Windows, which a person turns on
+  for a run, preset, or schedule, and which cuts only the title part of a title folder's name and
+  has Sonarr or Radarr move the folder, so the folder name still belongs to them and they hold the
+  new path. A title that no Sonarr or Radarr holds keeps its folder.
 - The Windows path limit is a Windows client's problem. The default never applies it on a host
   that is not Windows, and the app never assumes a Windows client.
 - Restore and Undo exist to put back what was there, so they bring back the exact name.
@@ -145,10 +152,10 @@ The title is the only part that is cut. `FileNameTitle` finds it.
   and a movie title `FILE_NAME_MOVIE_MIN_TITLE`. A name that does not fit at the minimum is
   refused.
 
-### Whole-word cuts for Shorten Long Filenames
+### Whole-word cuts for Shorten Long Paths for Windows
 
 `WholeWordShortener` in `App\Core\Files` is a second pure fitter, which only
-[Shorten Long Filenames](../site/content/manual/rename-tasks/shorten-long-filenames.md) reaches,
+[Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) reaches,
 through `LongNamePolicy::shortenAtWholeWords()` and `RenamedNameFitter::shorten()`. Every other
 producer keeps the character cuts above, because their names come from Sonarr, Radarr, or a
 template and a person never chose how far they may be cut.
@@ -160,30 +167,50 @@ template and a person never chose how far they may be cut.
   dashes, underscores, commas, colons, and semicolons after the last of them, and appends `...`.
 - A title with none of these is one word, and it is cut after a whole character instead, a
   character being a grapheme cluster (`\X`), so a Thai vowel mark or a joined emoji stays whole.
-  The fewest words of `TitleCutRules` then count characters, and `WholeWordFit::titleInCharacters`
-  tells the report to say so.
+  `WholeWordFit::titleInCharacters` tells the report that the title was cut after a character.
 - A scene name such as `Show.S01E01.Title.1080p.WEB.x264-GRP.mkv` keeps its quality, source,
   codec, and release group outside the title, so its title is cut at a dot between the title's
   words, as `Show.S01E01.The.Very...1080p.WEB.x264-GRP.mkv`, whose three dots stand for the dot
   that followed the last word kept.
 - A cut is made only when it gives a name shorter than the current one, in UTF-16 units and in the
-  folder's unit. When the cut at the fewest words is not shorter, as in `Alpha Beta Gamma I`, the
+  folder's unit. When the cut at the fewest characters is not shorter, as in `Alpha Beta Gamma I`, the
   title keeps every word, `fewestWouldNotBeShorter` says why, and the name at its fewest is the
   current name, so the folder advice never asks for more than the whole title needs.
-- `TitleCutRules` carries the task's three options. The episode or movie title loses words down
-  to `fewestTitleWords`, and a title of no more words than that is never cut. The show's title
+- `TitleCutRules` carries the task's three options. The episode or movie title loses words while
+  it keeps at least `fewestTitleCharacters` characters, so the shortest cut keeps the fewest
+  whole words that reach that count, and a title no longer than that is never cut. The show's title
   that `FileNameTitle::beforeIdentity()` finds loses words only when `shortenShowTitle` is on,
-  only once the episode title is at its fewest, and down to `fewestShowTitleWords`. The character
-  minimums in `SettingsRegistry` do not apply, because the word counts replace them.
+  only once the episode title is at its fewest, and while it keeps `fewestShowTitleCharacters`.
+  `WholeWordCut` counts the characters as graphemes. The character minimums in `SettingsRegistry`
+  do not apply, because the task's own floors replace them.
 - A sidecar and a name that is not UTF-8 are never cut.
 - A name within the folder's name limit whose path is within the limit is kept, even when it leaves
   no room for the sidecar suffix, because the task shortens paths and a name in an alphabet of two
   or three bytes a letter is close to 255 bytes while its path is short. A name that is cut keeps
   the room in the name as well as in the path.
 - It returns a `WholeWordFit` rather than a refusal: the fitted name or none, the words each title
-  kept, and the client lengths a report needs. `lossForWholeName()` and `lossForFewestWords()` say
+  kept, and the client lengths a report needs. `lossForWholeName()` and `lossAtFloors()` say
   how many characters the folders would have to lose, and the task names the longest folder under
   the library root as the one to shorten.
+
+### Title folder cuts for Shorten the Title Folder
+
+`TitleFolderCut` cuts the title part of a title folder's name, the part before a year in
+parentheses and the tags in brackets or braces at its end, such as `{tvdb-349109}`, at whole
+words with `...`, and keeps that tail whole. A name with no such tail is not cut, because the
+three dots would end the name and Windows keeps no folder name that ends in a dot. The title keeps
+at least Fewest Characters Kept in the Folder's Title, by the rule of the file name floors.
+
+`TitleFolderShortening` uses it only for a file whose name, cut to its floors, still leaves the
+path too long. It measures every video below the title folder, so the folder is cut once, by the
+most any of its files needs, and asks the title's Sonarr or Radarr to move the folder with
+`moveFiles`, as Rename Title Folders to Match Media Manager does. Before it asks, it marks the new
+name as kept on purpose in `media_title_folder_choices` with the reason `shortened`, so a run
+stopped at any point leaves the folder either moved and kept or not moved, with a mark that matches
+no folder and so holds nothing back. The run then waits for the move, follows the files to the new
+folder, and tells the media servers. Each name the task gives a file is recorded in
+`media_file_shortened_names`, by the file's path, so Rename Files in Media Manager leaves it alone
+until something else renames the file.
 
 ### Sidecar allowance
 
@@ -218,11 +245,11 @@ setting reference to `AppLink::text(SettingsDestination::FileNaming)`.
 | Method | Use |
 |---|---|
 | `LongNamePolicy::fit()` | Fits a path's name to the current mode, or to a task's override |
-| `LongNamePolicy::shortenAtWholeWords()` | Cuts whole words to fit Windows paths of a caller's own limit, whatever the setting says, for Shorten Long Filenames |
+| `LongNamePolicy::shortenAtWholeWords()` | Cuts whole words to fit Windows paths of a caller's own limit, whatever the setting says, for Shorten Long Paths for Windows |
 | `LongNamePolicy::exactNameRefusal()` | Checks a name restored exactly against the name limit only |
 | `FileInstaller::planNewVersionPath()` | Plans a new version's name before a tool runs |
 | `RenamedNameFitter::fit()` | Fits a rename's new name, shared by a task and its preview |
-| `RenamedNameFitter::shorten()` | Shortens a file's current name at whole words, with room for its sidecars, for Shorten Long Filenames |
+| `RenamedNameFitter::shorten()` | Shortens a file's current name at whole words, with room for its sidecars, for Shorten Long Paths for Windows |
 | `FileOperationNamePlanner::fit()` | Fits a move, copy, import, or upload destination with its sidecars |
 
 A name the write does not change is never fitted or refused. A version tag bump, a container
@@ -262,7 +289,7 @@ CODING_STANDARDS "Task options — three tiers, one owner".
 | [Rename Temporary Episode Names](../site/content/manual/rename-tasks/rename-temporary-episode-names.md), [Rename Files in Media Manager](../site/content/manual/rename-tasks/rename-files-in-media-manager.md) | Declares the option, and a shortened suggestion is written by the app |
 | Bulk Rename dialog | The same choice, neither saved with a preset nor remembered |
 | [Rename Subtitle Files](../site/content/manual/subtitle-tasks/rename-subtitle-files.md) | Follows the setting and refuses rather than cuts, because it writes sidecars |
-| [Shorten Long Filenames](../site/content/manual/rename-tasks/shorten-long-filenames.md) | None. It always fits Windows paths to its Maximum Path Length, at whole words, and a file that cannot fit fails with the folder to shorten |
+| [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) | None. It always fits Windows paths to its Maximum Path Length, at whole words, and a file that cannot fit fails with the folder to shorten, unless Shorten the Title Folder is on and Sonarr or Radarr can move the title folder to a name that fits |
 | [Rename Title Folders to Match Media Manager](../site/content/manual/rename-tasks/rename-title-folders-to-match-media-manager.md) | None, because it renames folders |
 
 An undo of a rename is never fitted, because it restores names exactly.
@@ -272,7 +299,7 @@ An undo of a rename is never fitted, because it restores names exactly.
 - A task whose name was shortened adds "Name shortened to fit" with both names to its file
   report, through `ShortenedNameReport` or `DestinationReport::withShortenedName()`.
   `FileReplacement::requestedPath` carries the name asked for.
-- Shorten Long Filenames reports what each title kept and the new path length, under the code
+- Shorten Long Paths for Windows reports what each title kept and the new path length, under the code
   `FileReport::CODE_WHOLE_NAME`, so the task monitor shows the whole name, wrapping, with the cut
   words struck through. A file it cannot fit fails under the same code, with the lengths and the
   folder to shorten, and the run's closing note names each such folder once. A sidecar of a

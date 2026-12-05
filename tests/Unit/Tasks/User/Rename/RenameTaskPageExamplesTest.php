@@ -63,14 +63,14 @@ final class RenameTaskPageExamplesTest extends TestCase
 
     private const string PAGES = __DIR__ . '/../../../../../site/content/manual/rename-tasks/';
 
-    /** The folder the Shorten Long Filenames examples name, and their Maximum Path Length. */
+    /** The folder the Shorten Long Paths for Windows examples name, and their Maximum Path Length. */
     private const string SHORTEN_FOLDER = '/tv/Shows/The Marvelous Mrs. Maisel (2017)/Season 02';
     private const int SHORTEN_TARGET = 185;
 
-    /** The run options each value of the Options column of the Shorten Long Filenames examples names. */
+    /** The run options each value of the Options column of the Shorten Long Paths for Windows examples names. */
     private const array SHORTEN_OPTIONS = [
         'The defaults'                  => [],
-        '*Shorten the Show\'s Title* on' => ['shorten_show_title' => true],
+        '*Shorten the Show\'s Title* on, *Fewest Characters Kept in the Show\'s Title* at 10' => ['shorten_show_title' => true, 'fewest_show_title_characters' => 10],
     ];
 
     /** @return iterable<string, array{string, string}> */
@@ -82,10 +82,10 @@ final class RenameTaskPageExamplesTest extends TestCase
     /** @return iterable<string, array{string, string, string}> */
     public static function shortenExamples(): iterable
     {
-        preg_match_all('/^\| `([^`]+)` \| ([^|]+?) \| (`[^`]+`|Unchanged: [^|]+?|Fails: [^|]+?) \|$/m', self::examples('shorten-long-filenames.md'), $rows, PREG_SET_ORDER);
-        self::assertCount(7, $rows, 'shorten-long-filenames.md lost an example row.');
+        preg_match_all('/^\| `([^`]+)` \| ([^|]+?) \| (`[^`]+`|Unchanged: [^|]+?|Fails: [^|]+?) \|$/m', self::examples('shorten-long-paths-for-windows.md'), $rows, PREG_SET_ORDER);
+        self::assertCount(7, $rows, 'shorten-long-paths-for-windows.md lost an example row.');
         foreach ($rows as $index => $row) {
-            yield 'shorten-long-filenames.md row ' . ($index + 1) => [$row[1], $row[2], trim($row[3], '`')];
+            yield 'shorten-long-paths-for-windows.md row ' . ($index + 1) => [$row[1], $row[2], trim($row[3], '`')];
         }
     }
 

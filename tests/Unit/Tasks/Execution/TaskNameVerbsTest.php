@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\Execution;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Database\Migration\Steps\V254TaskCatalogNames;
 use App\Core\Database\Migration\Steps\V271LockTaskNames;
+use App\Core\Database\Migration\Steps\V301ShortenLongPaths;
 use App\Kernel\Definitions\ConnectionsDefinitions;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskRegistry;
@@ -89,16 +90,17 @@ final class TaskNameVerbsTest extends TestCase
      * Every rename of the catalog is in the schema step's table, which renames what the app
      * stored under the former name, so a former name names no task and a new name is the
      * task's label. Shorten Filenames became Shorten Long Filenames on its own branch and is
-     * in the table too. The two lock tasks were renamed again by schema step 271, whose table
-     * holds their names now, and a task renamed again without a step, such as Export Table as CSV,
-     * which became Export Table View as CSV, is in `RENAMED_AGAIN` with the name it has now.
+     * in the table too. The two lock tasks were renamed again by schema step 271, and Shorten Long
+     * Filenames became Shorten Long Paths for Windows in schema step 301, whose tables hold their
+     * names now, and a task renamed again without a step, such as Export Table as CSV, which became
+     * Export Table View as CSV, is in `RENAMED_AGAIN` with the name it has now.
      */
     public function testEveryRenameIsInTheTableOfRenames(): void
     {
         $registry = new TaskRegistry();
         $labels = self::labels();
-        foreach ([...array_map(null, array_keys(V254TaskCatalogNames::LABELS), V254TaskCatalogNames::LABELS), ...array_map(null, array_keys(V271LockTaskNames::LABELS), V271LockTaskNames::LABELS)] as [$key, [$former, $name]]) {
-            self::assertSame(self::RENAMED_AGAIN[$key] ?? V271LockTaskNames::LABELS[$key][1] ?? $name, $registry->get($key)?->getLabel(), $key);
+        foreach ([...array_map(null, array_keys(V254TaskCatalogNames::LABELS), V254TaskCatalogNames::LABELS), ...array_map(null, array_keys(V271LockTaskNames::LABELS), V271LockTaskNames::LABELS), ...array_map(null, array_keys(V301ShortenLongPaths::LABELS), V301ShortenLongPaths::LABELS)] as [$key, [$former, $name]]) {
+            self::assertSame(self::RENAMED_AGAIN[$key] ?? V271LockTaskNames::LABELS[$key][1] ?? V301ShortenLongPaths::LABELS[$key][1] ?? $name, $registry->get($key)?->getLabel(), $key);
             self::assertNotContains($former, $labels, 'A former name names a task again.');
         }
 

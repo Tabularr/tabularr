@@ -38,7 +38,7 @@ use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Shorten Long Filenames renames a file to the name {@see RenamedNameFitter::shorten()} fits
+ * Shorten Long Paths for Windows renames a file to the name {@see RenamedNameFitter::shorten()} fits
  * to the task's target at whole words. ShortenFilenamesOptionsTest pins how the options change
  * the decision, and this mirror pins the branches around that call: a fitting path is a real
  * no-op, a name that cannot fit fails with the folder to shorten, a dry run only reports, and
