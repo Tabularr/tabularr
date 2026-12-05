@@ -223,6 +223,21 @@ final class LibraryPresetPreviewTest extends TestCase
         self::assertGreaterThan(LibraryPresetPreview::MARKED_CAP, $total);
     }
 
+    /**
+     * A style under its cap is tested once: its count names the files it marks, and the drawing
+     * reads those files by their ids rather than run the style's statement again, which on a
+     * library of a million files cost the style's whole time a second time.
+     */
+    public function testAStyleUnderItsCapRunsItsStatementOnce(): void
+    {
+        [$drawn, $runs] = $this->library->getDb()->countingStatements(fn(): Result => $this->preview->draw('style', self::mkvStyle()));
+
+        self::assertTrue($drawn->isSuccess(), $drawn->getMessage());
+        self::assertFalse(Cast::toStringKeyedArray($drawn->getValue())['more'] ?? true);
+        $tested = array_filter($runs, static fn(string $sql): bool => preg_match('~\bfile_extension"?\s*(?:=|IN\s*\()\s*:~i', $sql) === 1, ARRAY_FILTER_USE_KEY);
+        self::assertSame(1, array_sum($tested), "The style's statement ran more than once:\n" . implode("\n", array_keys($tested)));
+    }
+
     /** A Media table whose request reads the rules as they are, with no kept set. */
     private function table(): MediaTableRepository
     {
