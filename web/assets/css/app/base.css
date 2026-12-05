@@ -485,6 +485,15 @@ i.htmx-indicator.htmx-request {
     color: var(--warning-icon);
 }
 
+/* Every list that shows bullets or numbers stands at the one indent of --list-indent, in place of
+   the browser's 40px. The selector sits inside :where(), which gives it no specificity, so a list
+   drawn without markers, such as a list of rows or a picker, keeps the padding its own class sets.
+   A list with markers sets no padding of its own at the start of its lines, which
+   ListsWithMarkersShareOneIndentTest checks. */
+:where(ul, ol) {
+    padding-inline-start: var(--list-indent);
+}
+
 /* Every link takes the accent color with no underline, visited or not, in place of the browser's
    blue and its underline. On hover it takes the stronger accent, and a person who moves by keyboard
    sees a ring around the link that has focus. The selectors sit inside :where(), which gives them

@@ -258,7 +258,6 @@
 /* The setup steps of the trigger wizard's last step. */
 .webhook-steps {
     margin: var(--space-4) 0 0;
-    padding-left: var(--space-6);
     display: flex;
     flex-direction: column;
     gap: 0;

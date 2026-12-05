@@ -376,7 +376,6 @@
 
 .library-reachability-list {
     margin: var(--space-3) 0 0;
-    padding-left: var(--space-5);
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -530,7 +529,6 @@
     flex-direction: column;
     gap: var(--space-1);
     margin: 0;
-    padding-left: var(--space-5);
 }
 
 /* The route: the current location, an arrow and the new location in one tinted band. A long
@@ -647,7 +645,6 @@
 
 .media-location-misses {
     margin: var(--space-1) 0 0;
-    padding-left: var(--space-8);
     overflow-wrap: anywhere;
 }
 

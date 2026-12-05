@@ -925,12 +925,11 @@
    `.modal-description` sets it. The numbers stand in their own
    room before their text, and the steps keep the gate pages' spacing, so every numbered list in
    Tabularr reads alike. `.modal-points` is the same list with bullets, for items in no order. The
-   list stands indented from the text around it, so its numbers and bullets do not line up with the
-   start of a paragraph. */
+   list takes the indent of every list with markers from --list-indent, so its numbers and bullets
+   stand in from the start of a paragraph as a gate page's do. */
 .modal-steps,
 .modal-points {
-    margin: 0 0 var(--space-6) var(--space-8);
-    padding-left: var(--space-7);
+    margin: 0 0 var(--space-6);
     font-size: var(--text-sm);
     line-height: 1.5;
 }
@@ -1205,7 +1204,6 @@
 /* Optional bulleted list (e.g. "what will be deleted"). */
 .confirm-dialog__list {
     margin: var(--space-2) 0 0;
-    padding-left: var(--space-9);
     color: var(--text);
     font-size: var(--text-sm);
     line-height: 1.5;
