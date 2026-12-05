@@ -181,7 +181,7 @@ final class TitleTagPageController
             'colorAction' => 'keep',
             'iconAction' => 'keep',
             'panelAction' => 'keep',
-            'color' => 'style-violet',
+            'color' => '',
             'icon' => '',
             'error' => '',
             'csrfToken' => $this->csrfService->ensureSessionToken(),

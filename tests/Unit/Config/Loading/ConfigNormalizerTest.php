@@ -6,6 +6,7 @@ namespace Tests\Unit\Config\Loading;
 
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Model\Library;
+use App\Config\Model\LibraryDefaultView;
 use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
 use App\Connections\Registry\Connection;
@@ -740,6 +741,22 @@ final class ConfigNormalizerTest extends TestCase
         $libraries = $result->getValue();
         $this->assertSame('', $libraries[0]->description);
         $this->assertSame('Everything else', $libraries[1]->description);
+    }
+
+    /** A library names the view the Media page switches to, and a value it does not know reads as Last Used. */
+    public function testALibraryReadsItsDefaultViewAndFallsBackToLastUsed(): void
+    {
+        $result = $this->normalizer->normalizeLibraries([
+            ['config_key' => 'movies', 'default_view' => 'flat', 'paths' => []],
+            ['config_key' => 'shows', 'default_view' => 'titles', 'paths' => []],
+            ['config_key' => 'music', 'paths' => []],
+        ], []);
+
+        $this->assertTrue($result->isSuccess());
+        $this->assertSame(
+            [LibraryDefaultView::Flat, LibraryDefaultView::LastUsed, LibraryDefaultView::LastUsed],
+            array_map(static fn(Library $library): LibraryDefaultView => $library->defaultView, $result->getValue()),
+        );
     }
 
     /** NFO files are read only where a path says so, and a save keeps it. */

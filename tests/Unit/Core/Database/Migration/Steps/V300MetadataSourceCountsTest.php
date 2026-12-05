@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
-use App\Core\Database\Migration\Steps\V298MetadataSourceCounts;
+use App\Core\Database\Migration\Steps\V300MetadataSourceCounts;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V298MetadataSourceCounts.php
+ * Mirrors: src/Core/Database/Migration/Steps/V300MetadataSourceCounts.php
  *
- * V298 gives each title the column of the sources its details came from, empty, and owes one merge of
+ * V300 gives each title the column of the sources its details came from, empty, and owes one merge of
  * the library, which fills it. Applying it twice changes nothing more, and a library with no title
  * owes nothing.
  */
-final class V298MetadataSourceCountsTest extends LibraryMutationDatabaseTest
+final class V300MetadataSourceCountsTest extends LibraryMutationDatabaseTest
 {
     private const string NOW = '2026-12-05 12:00:00';
 
@@ -27,8 +27,8 @@ final class V298MetadataSourceCountsTest extends LibraryMutationDatabaseTest
 
     public function testItTargetsTwoHundredNinetyEight(): void
     {
-        self::assertSame(298, (new V298MetadataSourceCounts())->targetVersion());
-        self::assertNotSame('', (new V298MetadataSourceCounts())->describe());
+        self::assertSame(300, (new V300MetadataSourceCounts())->targetVersion());
+        self::assertNotSame('', (new V300MetadataSourceCounts())->describe());
     }
 
     public function testALibraryKeepsItsRowsAndOwesOneMerge(): void
@@ -53,6 +53,6 @@ final class V298MetadataSourceCountsTest extends LibraryMutationDatabaseTest
 
     private function apply(): void
     {
-        self::assertTrue((new V298MetadataSourceCounts())->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger)->isSuccess());
+        self::assertTrue((new V300MetadataSourceCounts())->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger)->isSuccess());
     }
 }

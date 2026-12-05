@@ -8,6 +8,7 @@ use App\Config\AppSettingsRepository;
 use App\Config\Config;
 use App\Config\Loading\ConfigSettingsHydrator;
 use App\Config\Model\Library;
+use App\Config\Model\LibraryDefaultView;
 use App\Config\Model\LibraryPath;
 use App\Config\Model\MediaKind;
 use App\Config\Registry\LibraryRegistry;
@@ -130,6 +131,41 @@ final class SetupLibrariesTest extends SettingsControllerFixture
         $library = $this->service(LibraryRegistry::class)->getLibraries()[0] ?? null;
         self::assertNotNull($library);
         self::assertSame(['films', 'Films', $this->root . '/media/films', 'movie', null, []], [$library->id, $library->name, $library->paths[0]->path, $library->paths[0]->mediaType, $library->paths[0]->connectionId, $library->paths[0]->mediaServers]);
+    }
+
+    /**
+     * The dialog adds a library with its first folder, so the folder's Media Type names the view the
+     * Media page switches to for it: Flat for movies, Folder for TV shows, and Last Used for any other.
+     * A library the apps reported is left on Last Used.
+     */
+    public function testADialogLibraryTakesTheDefaultViewOfItsMediaType(): void
+    {
+        $plans = [];
+        foreach (['Films' => 'movie', 'Shows' => 'series', 'Songs' => 'music', 'Misc' => 'unknown'] as $name => $type) {
+            mkdir($this->root . '/media/' . $name, recursive: true);
+            $plans[] = ['name' => $name, 'paths' => [[
+                'key' => 'new', 'folder' => '', 'local' => $this->root . '/media/' . $name, 'media_type' => $type, 'manager' => '', 'servers' => [], 'mapping' => '',
+            ]]];
+        }
+        mkdir($this->root . '/media/reported', recursive: true);
+        $plans[] = ['name' => 'Reported', 'paths' => [[
+            'key' => '0-0', 'folder' => $this->root . '/media/reported', 'local' => $this->root . '/media/reported', 'media_type' => 'movie', 'manager' => '', 'servers' => [], 'mapping' => '',
+        ]]];
+
+        [$status, $refusal] = $this->create($plans, []);
+
+        self::assertSame([200, ''], [$status, $refusal]);
+        $views = [];
+        foreach ($this->service(LibraryRegistry::class)->getLibraries() as $library) {
+            $views[$library->name] = $library->defaultView;
+        }
+        self::assertSame([
+            'Films'    => LibraryDefaultView::Flat,
+            'Shows'    => LibraryDefaultView::Folder,
+            'Songs'    => LibraryDefaultView::LastUsed,
+            'Misc'     => LibraryDefaultView::LastUsed,
+            'Reported' => LibraryDefaultView::LastUsed,
+        ], $views);
     }
 
     /** Plex's libraries lead, Sonarr links to its folder, and a folder Plex names that is not here carries the mapping box. */

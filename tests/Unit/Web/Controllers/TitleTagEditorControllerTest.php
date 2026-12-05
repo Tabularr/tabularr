@@ -360,6 +360,7 @@ final class TitleTagEditorControllerTest extends TestCase
         self::assertMatchesRegularExpression('/class="ttag-swatch is-selected"[^>]*aria-pressed="true"\s+data-action="ttag-editor\.color" data-color="style-teal"/', $html);
         self::assertSame(1, preg_match('/<div class="color-group-label">Adapts to the Theme<.*?<div class="color-group-label">Same in Every Theme<.*?data-color="#ffffff".*?data-color="#000000"/s', $html));
         self::assertStringContainsString('name="icon" value="fa-star"', $html);
+        self::assertMatchesRegularExpression('/<button(?![^>]*hidden)[^>]*data-ttag-editor-no-color[^>]*>/', $html);
         self::assertStringContainsString('&quot;name&quot;:&quot;group_id&quot;,&quot;value&quot;:&quot;1&quot;', $html);
         self::assertStringContainsString('<span class="ttag-link-connection">Sonarr A</span>', $html);
         self::assertStringContainsString('<code class="code-token code-token--clip">anime</code>', $html);
@@ -380,7 +381,9 @@ final class TitleTagEditorControllerTest extends TestCase
         self::assertStringNotContainsString('Linked app tags', $html);
         self::assertStringNotContainsString('/archive', $html);
         self::assertStringContainsString('&quot;value&quot;:&quot;1&quot;', $html);
-        self::assertStringContainsString('data-color="style-violet"></button>', $html);
+        self::assertStringContainsString('<input type="hidden" name="color" value="" data-ttag-editor-color>', $html);
+        self::assertStringNotContainsString('ttag-swatch is-selected', $html);
+        self::assertMatchesRegularExpression('/<button[^>]*data-ttag-editor-no-color[^>]*hidden>/', $html);
     }
 
     public function testEditorSavesVisibilityAndKeepsItWhenTheFieldIsOmitted(): void

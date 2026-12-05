@@ -18,6 +18,7 @@ import {saveRememberedState} from "app/bootstrap";
 import {titlePlaceHistoryEntry} from "app/title-place";
 import {endTableSort, TABLE_SORT_LOADING_MS, TABLE_SORT_REASON} from "app/table-sort";
 import {keepPostersPlace, postersPlace} from "app/posters-view";
+import {settleLibraryView} from "app/library-view";
 import {withPresetDescription} from "app/preset-description";
 
 /**
@@ -138,6 +139,8 @@ function fetchTable(opts) {
     }
 
     dropForeignColumnDraft();
+    // A library selection that changed shows the view its libraries name, or the person's own.
+    settleLibraryView();
     const params = collectFilterParams();
 
     // Bust the cache after a style-preset save or toggle, so a cross-worker cache does not

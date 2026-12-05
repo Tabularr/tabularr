@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Web\Query;
 
+use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Utils\Cast;
 use App\Core\Utils\TitleNormalizer;
+use App\Web\Query\MediaTableSearchCandidates;
 use App\Web\Query\MediaTableSearchCondition;
 use App\Web\Query\ParsedSearchQuery;
 use App\Web\Query\SearchQueryParser;
@@ -42,6 +45,47 @@ final class MediaTableSearchConditionDatabaseTest extends SearchDatabaseTest
             new SqlPlaceholderAllocator(),
         );
         self::assertSame($expected, array_column($this->rows($condition, true), 'id'));
+    }
+
+    /**
+     * The files the search may find, {@see MediaTableSearchCandidates}, hold every file it finds, so
+     * the search with them beside it finds exactly what it finds alone, from the index of the file
+     * names and the titles' indexes.
+     *
+     * @param list<int> $expected
+     */
+    #[DataProvider('searches')]
+    public function testTheFilesTheSearchMayFindHoldEveryFileItFinds(string $raw, array $expected): void
+    {
+        $parsed = (new SearchQueryParser())->parse($raw);
+        $alloc = new SqlPlaceholderAllocator();
+        $condition = MediaTableSearchCondition::buildParsedSearchCondition($parsed, $raw, ['mf.filename'], 'mf.filename', $alloc);
+        $candidates = MediaTableSearchCandidates::of($parsed, $raw, $alloc);
+
+        self::assertSame($expected, array_column($this->rows(SqlFragment::merge(' AND ', $condition, ...$candidates), true), 'id'));
+        foreach ($candidates as $candidate) {
+            $held = array_map(Cast::toInt(...), array_column($this->rows($candidate, true), 'id'));
+            self::assertSame([], array_values(array_diff($expected, $held)), 'A candidate set left out a file the search finds: ' . $candidate->sql);
+        }
+    }
+
+    /**
+     * A search with a word of three characters or more, a year, or an id reads the files from
+     * indexes, and one whose every word is shorter, or folds to nothing, reads them as before.
+     */
+    public function testWhichSearchesReadTheFilesFromIndexes(): void
+    {
+        $count = static fn(string $raw): int => count(MediaTableSearchCandidates::of((new SearchQueryParser())->parse($raw), $raw, new SqlPlaceholderAllocator()));
+
+        self::assertSame(1, $count('batman'));
+        self::assertSame(2, $count('dark knight'));
+        self::assertSame(1, $count('dts-hd.ma'), 'The parts of three characters are looked up.');
+        self::assertSame(2, $count('red 2001'), 'A word and a year.');
+        self::assertSame(1, $count('tvdb:456'));
+        self::assertSame(0, $count('hd'), 'A word of two characters cannot be looked up.');
+        self::assertSame(0, $count('a b'));
+        self::assertSame(0, $count('%'), 'A word that folds to nothing is in every title.');
+        self::assertSame(1, $count('ab abc'), 'One word that can be looked up is enough.');
     }
 
     /** @return iterable<string, array{string, list<int>}> */

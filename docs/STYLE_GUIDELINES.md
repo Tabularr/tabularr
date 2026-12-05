@@ -2900,8 +2900,8 @@ forced, default, SDH, commentary, AD, original, and enabled, in that order. One 
 Stylesheet `segmented-control.css`. One choice of a few names drawn as one field: the media
 page's view, Bulk Rename's mode and token scope, Run task's Live and Dry Run and its folder
 scope, the title tag pages' and dialogs' switches, a growth chart's switches, Edit subtitles'
-step controls, the Desktop page's title bar, a library's media server mode, and the task
-dashboard's History range.
+step controls, the Desktop page's title bar, a library's media server mode and its Default View,
+and the task dashboard's History range.
 
 - The frame is as tall as a button, so it lines up with a button beside it. It draws its border
   on a layer above its items, and each item is at least the control height and stretches to the

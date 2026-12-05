@@ -22,7 +22,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
-use App\Library\Files\MediaFileScopeRepository;
+use App\Library\Files\LibraryFileCount;
 use App\Library\History\LibraryHistoryRepository;
 use App\Library\Libraries\LibraryRepository;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
@@ -77,7 +77,7 @@ class SettingsController
         private readonly DateFormatterFactory        $dateFormatterFactory,
         private readonly CurrentPasswordCheck        $currentPasswordCheck,
         private readonly RestoreReportDialog         $restoreReportDialog,
-        private readonly MediaFileScopeRepository    $mediaFileScopeRepository,
+        private readonly LibraryFileCount            $libraryFileCount,
         private readonly SubtitleChecks              $subtitleChecks,
         private readonly LanguageCatalog             $languageCatalog,
         private readonly UpdateSettings              $updateSettings,
@@ -195,7 +195,9 @@ class SettingsController
             ConnectionRole::MetadataProvider->types(),
             fn(string $type): bool => $this->providerAvailability->usableConnections($type) !== [],
         ));
-        $libraryFiles = $this->mediaFileScopeRepository->countLiveFiles()->log($this->resultHandler, __METHOD__);
+        // A stored count, which the process that changed the files counts again, so a load of this
+        // page counts no file.
+        $libraryFiles = $this->libraryFileCount->live()->log($this->resultHandler, __METHOD__);
         // The library menu of List Existing Subtitles, in the New Subtitles section.
         $libraries = $this->subtitleChecks->libraries()->log($this->resultHandler, __METHOD__);
         $content = $this->viewRenderer->render('pages/settings/scanning.php', [

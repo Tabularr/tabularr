@@ -4,6 +4,8 @@ covers:
   - src/Web/Services/TempFilterRuleParser.php
   - src/Web/Services/MediaResultLayoutComposer.php
   - src/Web/Query/FilterConditionBuilder.php
+  - src/Web/Query/MediaTableSearchCandidates.php
+  - src/Web/Repositories/SearchFileEstimate.php
   - src/Web/Query/FilterRuleReader.php
   - src/Web/Services/FilterRuleText.php
   - src/Web/Query/FilterValueConditions.php
@@ -364,8 +366,22 @@ whole table for each search, while the index answers the set of titles once for 
 word of two characters or more matches the start of a word in another name, with its accents
 folded, where the main title matches anywhere. A one-letter word reads no other name, because the
 index keeps no prefixes that short, and reading every name that starts with `a` made that search
-five times slower on a large library, measured 2026-11-29. A search for one title costs what it
-did, because the scan of the file names takes nearly all of its time.
+five times slower on a large library, measured 2026-11-29.
+
+The condition itself still tests every file it is given, so `MediaTableSearchCandidates` narrows
+the files first. For each word it names the files the search may find: the files whose name holds
+the word in `fts5_search_file_names`, a trigram index of every file's name that triggers on
+`media_files` keep, and the files of each title whose name, other name, or ID holds it. The page
+and the count read `mf.id IN` that set beside the condition, so the rows are the ones the condition
+alone finds. On a library of 1,072,115 files a page of `batman` took 0.10 s that way against 0.73 s.
+A word of fewer than three letters holds no trigram, so a search whose every word is that short
+reads every file as before. A word most names hold makes the set larger than the page, and a page
+read from it then sorted a million files, so `SearchFileEstimate` counts the names that hold each
+word, up to 100,000, and the page starts from the set only when one word is held by fewer. The
+count of a search always reads the set. A Folder view slice and a list of known files read no set,
+because each reads few files already. The index takes about 240 bytes for each file, and a new file
+written alone adds about 14 pages to the journal, which a rescan of known files never does, because
+no statement but an INSERT writes a file's name.
 
 ### The season and episode number
 

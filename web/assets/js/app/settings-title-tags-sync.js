@@ -14,7 +14,7 @@ import {confirmDialog} from "app/confirm";
 import {pushLayer} from "app/escape-layers";
 import {setCtxDialogDismissGuard} from "app/context-menus";
 import {htmxRequestOrigin} from "app/htmx-origin";
-import {mountEditor} from "app/title-tag-editor";
+import {clearEditorAppearance, mountEditor} from "app/title-tag-editor";
 
 /** The event the settings form fires after a change, which the summary asks the server about. */
 export const SYNC_INPUT_EVENT = "ttag-sync-input";
@@ -88,8 +88,13 @@ export function applyConditions(settingsForm) {
     }
 }
 
+/** The segmented controls that choose where a new tag's color and icon come from, and the kind each sets. */
+const APPEARANCE_SOURCES = {color_source: "color", icon_source: "icon"};
+
 /**
- * Presses one item of a segmented control and writes its value to the hidden input.
+ * Presses one item of a segmented control and writes its value to the hidden input. New Tag Color
+ * and New Tag Icon leaving Color or Icon clear the grid's choice, so the grid never shows a
+ * selection the save would not store.
  *
  * @param {HTMLElement} button
  * @param {boolean} notify whether to request a new summary
@@ -108,6 +113,10 @@ function pressSegment(button, notify = true) {
     button.parentElement?.querySelectorAll(".segmented-control__item").forEach((item) => {
         item.setAttribute("aria-pressed", item === button ? "true" : "false");
     });
+    const kind = APPEARANCE_SOURCES[/** @type {keyof typeof APPEARANCE_SOURCES} */ (name)];
+    if (kind !== undefined && input.value !== "custom") {
+        clearEditorAppearance(settingsForm, /** @type {"color" | "icon"} */ (kind));
+    }
     applyConditions(settingsForm);
     if (notify) {
         announce(settingsForm);
@@ -272,7 +281,13 @@ export function initTitleTagSync() {
             if (settingsForm instanceof HTMLFormElement) {
                 const kind = target?.hasAttribute("data-ttag-editor-color") ? "color"
                     : (target?.hasAttribute("data-ttag-editor-icon") ? "icon" : null);
-                if (kind !== null && target instanceof HTMLInputElement) {
+                // A picked color or icon switches its control to Color or Icon, and No Color or No
+                // Icon switches it from there to None. A choice the control cleared itself leaves
+                // None, Random, or Follow Group as it is.
+                const current = settingsForm.querySelector(`input[type="hidden"][name="${kind}_source"]`);
+                const clearedByHand = target instanceof HTMLInputElement && target.value === ""
+                    && current instanceof HTMLInputElement && current.value === "custom";
+                if (kind !== null && target instanceof HTMLInputElement && (target.value !== "" || clearedByHand)) {
                     const source = settingsForm.querySelector(`[data-name="${kind}_source"][data-value="${target.value === "" ? "none" : "custom"}"]`);
                     if (source instanceof HTMLElement) {
                         pressSegment(source, false);

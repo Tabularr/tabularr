@@ -236,9 +236,9 @@ describes.
 - The count rides on the picks the merge makes anyway, and the value is written by the statement
   that writes the title's other details, so it adds no read and no statement. A merge of a library
   of 69,529 titles with every kind of source ran 188,524 statements before and after it. The first
-  merge after V298 writes every title once, because each title's stored value changes then.
+  merge after V300 writes every title once, because each title's stored value changes then.
 
-V298 adds the column and owes a merge of the library, which the next scan or Rebuild Title Metadata
+V300 adds the column and owes a merge of the library, which the next scan or Rebuild Title Metadata
 repays from the rows the sources already wrote, with no request to any of them.
 
 ## Metadata providers

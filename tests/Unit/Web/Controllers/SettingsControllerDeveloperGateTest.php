@@ -94,7 +94,7 @@ final class SettingsControllerDeveloperGateTest extends TestCase
                 self::createStub(\App\Web\Services\HeldLibrariesAnswers::class),
                 self::createStub(ViewRenderer::class),
             ),
-            self::createStub(\App\Library\Files\MediaFileScopeRepository::class),
+            self::createStub(\App\Library\Files\LibraryFileCount::class),
             self::createStub(\App\MediaProcessing\Subtitles\Checks\SubtitleChecks::class),
             new \App\Web\ValueCatalogs\LanguageCatalog(new \App\Core\Utils\LanguageUtils()),
             new \App\Updates\UpdateSettings(self::createStub(\App\Config\Config::class)),

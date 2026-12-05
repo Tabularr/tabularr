@@ -313,6 +313,27 @@ final class TitleTagSyncControllerTest extends TestCase
         self::assertStringContainsString('which Sonarr A links.', $html);
     }
 
+    public function testTheDialogSelectsNoColorOrIconWhileNoneIsSaved(): void
+    {
+        $html = $this->controller->dialog($this->request('GET', '/partials/tags/sync/2', 2))->getBody();
+
+        self::assertStringContainsString('<input type="hidden" name="color_source" value="none">', $html);
+        self::assertStringContainsString('<input type="hidden" name="icon_source" value="none">', $html);
+        self::assertStringContainsString('<input type="hidden" name="color" value="" data-ttag-editor-color>', $html);
+        self::assertStringContainsString('<input type="hidden" name="icon" value="" data-ttag-editor-icon>', $html);
+        self::assertStringNotContainsString('ttag-swatch is-selected', $html);
+    }
+
+    public function testTheDialogSelectsTheSavedColor(): void
+    {
+        self::assertTrue($this->settings->save(2, ['color_source' => 'custom', 'color' => 'style-teal'] + self::input())->isSuccess());
+
+        $html = $this->controller->dialog($this->request('GET', '/partials/tags/sync/2', 2))->getBody();
+
+        self::assertStringContainsString('<input type="hidden" name="color" value="style-teal" data-ttag-editor-color>', $html);
+        self::assertMatchesRegularExpression('/class="ttag-swatch is-selected"[^>]*data-color="style-teal"/', $html);
+    }
+
     public function testTheSummaryFollowsUnsavedSettingsAndShowsARefusalInPlace(): void
     {
         $all = $this->controller->liveSummary($this->post('/partials/tags/sync/2/live', 2, ['scope' => 'all'] + self::FORM))->getBody();

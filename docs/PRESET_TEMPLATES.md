@@ -148,7 +148,9 @@ under the preset and the saved content of the style presets that are on, so a st
 A style's count stops one file past `LibraryPresetPreview::MARKED_CAP`, and *Preview* then says that more than 1,000 files meet
 its conditions. A style with hundreds of conditions costs milliseconds a file, and most files meet one of them, so the whole
 count of a large library took 20 s and more, while the library's first hundred files with the style on them take what the
-Media page's first page takes.
+Media page's first page takes. The library's total, which every drawing counts first, is a shared count that the writes of the
+library bring up to date, as the top bar's counts are, so a drawing reads it rather than counting every file, which took 120 to
+131 ms each time on a library of 1,072,115 files.
 
 A style whose conditions each read one source, as Recently Added's read a date on the file, the title, a Servarr app's title or
 file, and a media server's title, season, or episode, and Missing IDs' read the title, is counted by `StyleMarkedSets` rather

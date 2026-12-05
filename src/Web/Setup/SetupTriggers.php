@@ -74,13 +74,16 @@ final readonly class SetupTriggers
 
     /**
      * The shortest time limit one app's step runs under, in seconds: the longest its waits can take,
-     * which are four reads of Sonarr, Radarr, or Lidarr, the check whose test the app sends with the
-     * check code, and the write whose test the app sends with the token, 100 seconds, or a read and a
-     * write of Bazarr with Tabularr's own check of the address between them, 45, with 15 seconds for
-     * Tabularr's own work. A shorter configured limit, which
-     * the setting allows down to 30, would end the request inside an app.
+     * with 15 seconds for Tabularr's own work. Moving a webhook to a new port waits longest in Sonarr,
+     * Radarr, or Lidarr, because it reads the webhook the app holds before it sets the webhook up
+     * again, and setting it up reads the app's webhooks and its webhook template, sends the check
+     * whose test the app sends with the check code, reads the webhooks and the template once more, and
+     * writes the webhook, whose test the app sends with the token. That is five reads and two tests,
+     * 105 seconds. Bazarr's step waits less, for a read and a write of Bazarr with Tabularr's own check
+     * of the address between them. A shorter configured limit, which the setting allows down to 30,
+     * would end the request inside an app.
      */
-    public const int APP_STEP_SECONDS = 4 * SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS + SettingsRegistry::SERVARR_WEBHOOK_TEST_TIMEOUT_SECONDS
+    public const int APP_STEP_SECONDS = 5 * SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS + SettingsRegistry::SERVARR_WEBHOOK_TEST_TIMEOUT_SECONDS
         + SettingsRegistry::SERVARR_WEBHOOK_TEST_TIMEOUT_SECONDS + 15;
 
     public function __construct(

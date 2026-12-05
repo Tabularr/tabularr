@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Config\Model;
 
 use App\Config\Model\Library;
+use App\Config\Model\LibraryDefaultView;
 use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
 use PHPUnit\Framework\TestCase;
@@ -85,6 +86,8 @@ final class LibraryTest extends TestCase
             'description' => 'Feature films',
             // A library built without a kind is a library, and the key is always written.
             'kind'        => 'library',
+            // A library built without a default view follows the person's own view.
+            'default_view' => 'last_used',
             'paths'       => [
                 ['path' => '/a', 'media_type' => 'movie', 'title_depth' => 1, 'episode_notations' => 'strict', 'connection_id' => null, 'inotify_enabled' => false, 'media_servers' => [], 'read_only' => false, 'title_folder_exceptions' => [], 'episode_order' => '', 'read_nfo' => false, 'metadata_source' => '', 'provider_language' => '', 'certification_country' => '', 'use_original_title' => null],
                 ['path' => '/b', 'media_type' => 'movie', 'title_depth' => 3, 'episode_notations' => 'strict', 'connection_id' => 'radarr', 'inotify_enabled' => true, 'media_servers' => [], 'read_only' => false, 'title_folder_exceptions' => [], 'episode_order' => '', 'read_nfo' => false, 'metadata_source' => '', 'provider_language' => '', 'certification_country' => '', 'use_original_title' => null],
@@ -115,5 +118,21 @@ final class LibraryTest extends TestCase
         self::assertTrue(new LibraryPath('/a', 'music', 1, null, false, readNfo: true)->readsNfo());
         self::assertFalse(new LibraryPath('/a', 'unknown', 1, null, false, readNfo: true)->readsNfo());
         self::assertFalse(new LibraryPath('/a', 'movie', 1, null, false)->readsNfo());
+    }
+
+    public function testALibraryWritesTheViewItNames(): void
+    {
+        $library = new Library('films', 'Films', '', [], defaultView: LibraryDefaultView::Flat);
+
+        self::assertSame('flat', $library->toConfigArray()['default_view']);
+    }
+
+    /** No table column holds a library's default view, so a save from the tables has to carry it over. */
+    public function testEveryLibraryKeyIsEitherAColumnOrConfigOnly(): void
+    {
+        $keys = array_keys((new Library('films', 'Films', '', []))->toConfigArray());
+
+        self::assertSame(['id', 'name', 'description', 'kind', 'paths'], array_values(array_diff($keys, Library::CONFIG_ONLY_KEYS)));
+        self::assertSame(['default_view'], Library::CONFIG_ONLY_KEYS);
     }
 }

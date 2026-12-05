@@ -84,7 +84,7 @@ A copy of a series in a second root folder shows the series' tags, but Sonarr on
 | *Description* | A note about the tag. |
 | *Group* | The one group the tag belongs to, or none. |
 | *Media Panel* | Whether the tag shows in the media panel. A hidden tag is still available in filters, rules, and the tag editor. |
-| *Color* | A color that adapts to the theme, white or black in every theme, or a *Custom Color…*. A switch can make it follow the group's. |
+| *Color* | A color that adapts to the theme, white or black in every theme, or a *Custom Color…*. *No Color* removes it, and a switch can make it follow the group's. A new tag starts with no color, which shows as a plain chip. |
 | *Icon* | An icon from the list or *More Icons…*. *No Icon* removes it, and a switch can make it follow the group's. |
 
 *Linked app tags* lists the app tag on each connection this tag is linked to, with how many titles have it and the sync direction. *Link an App Tag* picks a connection and then one of its tags.
@@ -93,7 +93,7 @@ A link at the bottom opens the tag's titles in the {page:MediaTable}. *Archive* 
 
 ## Appearance of several tags
 
-*Set Appearance* changes the *Color*, *Icon*, and *Media Panel* choice of the tags checked on {page:Settings.Tags}. Each starts at *Keep Current*, which leaves every tag's own value alone, so *Apply* only changes what you chose.
+*Set Appearance* changes the *Color*, *Icon*, and *Media Panel* choice of the tags checked on {page:Settings.Tags}. Each starts at *Keep Current*, which leaves every tag's own value alone, so *Apply* only changes what you chose. *Choose* shows the colors or icons with none selected until you select one.
 
 *Follow Group* uses the group's color or icon, and updates when the group's changes. A tag with no group uses the default.
 
@@ -397,7 +397,7 @@ Each connection has its own *Sync Settings*, which apply to the app tags that ar
 | *Separators* | Dashes and underscores become spaces in a new tag's name. |
 | *Smart Case* | Familiar spellings such as iPhone and AMZN, with initial capitals for other words. |
 | *Uppercase Abbreviations* | Also writes unknown two- or three-letter words with no vowel in capitals. |
-| *New Tag Color* and *New Tag Icon* | *None*, *Random*, *Follow Group*, or the one you select. |
+| *New Tag Color* and *New Tag Icon* | *None*, *Random*, *Follow Group*, or the one you select. Selecting a color or an icon in the grid chooses *Color* or *Icon*, and choosing *None*, *Random*, or *Follow Group* clears the grid's selection. |
 | *Media Panel* | Whether new tags are *Shown* or *Hidden*. Existing tags keep their setting. |
 | *Link Same-Named Tags* | A new tag is linked to the tag another connection links to, or used to, under the same name, or else to an unlinked tag here with that name. Names must match exactly, apart from capitals. |
 | *Deleted in*, with the linked app's name | *Archive the Tag*, *Keep the Tag*, or *Delete the Tag*. The link is removed, and titles lose the tag unless you, a rule, or another app also gives it to them. A tag that another link still uses is kept, and *Delete the Tag* archives one that something else still uses. In Sonarr, Radarr, and Lidarr this applies when a tag was deleted and a tag of the same name was made again under a new number. A number that is simply gone stops its link instead, as [A link that stops](#a-link-that-stops) says. |

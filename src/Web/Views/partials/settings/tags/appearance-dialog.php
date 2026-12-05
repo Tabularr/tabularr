@@ -33,7 +33,7 @@ use App\Web\Presenters\ViewEscape;
 // Every action opens on Keep Current, which changes nothing, so Apply waits for a choice. The
 // actions a refused apply posted are a choice already.
 $holdCommit = $error === '';
-$color = TitleTagService::isValidColor($color) ? $color : 'style-violet';
+$color = TitleTagService::isValidColor($color) ? $color : '';
 $actions = ['keep' => 'Keep Current', 'set' => 'Choose', 'group' => 'Follow Group', 'clear' => 'Clear'];
 ?>
 <div class="modal-backdrop" data-modal-dismiss="dismissCtxDialog">

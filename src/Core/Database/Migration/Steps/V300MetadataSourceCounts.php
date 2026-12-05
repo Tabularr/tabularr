@@ -13,7 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v297 to v298: adds `media_title_details.metadata_sources_json`, how many of a title's details each
+ * v299 to v300: adds `media_title_details.metadata_sources_json`, how many of a title's details each
  * source gave in its last merge, which the detail band's Metadata line and the Metadata Sources column
  * read.
  *
@@ -22,11 +22,11 @@ use App\Core\Models\Result;
  * transaction covers both, so a failure changes nothing, and a second run finds the column and the
  * debt and adds nothing.
  */
-final class V298MetadataSourceCounts implements MigrationStep
+final class V300MetadataSourceCounts implements MigrationStep
 {
     public function targetVersion(): int
     {
-        return 298;
+        return 300;
     }
 
     public function describe(): string

@@ -67,13 +67,16 @@ final class HeldRemovalSettlementTest extends HeldLibrariesTestCase
         self::assertSame(2, $this->liveFiles());
     }
 
-    /** A path both stores name keeps what only config.json holds, such as Monitoring, and the files it holds are no loss. */
+    /**
+     * A path both stores name keeps what only config.json holds, such as Monitoring, and the files it holds are no loss.
+     * Its library keeps the Default View of the library config.json names it under.
+     */
     public function testAPathConfigJsonNamesUnderAnotherIdKeepsItsFilesAndItsOwnSettings(): void
     {
         $this->db->exec("UPDATE libraries SET config_key = 'small'");
         $this->insert('libraries', ['id' => 2, 'name' => 'Other', 'config_key' => 'other']);
         $this->insert('library_paths', ['library_id' => 2, 'path' => $this->folder('Other')]);
-        $this->writeConfig([['id' => 'renamed', 'name' => 'Small library', 'paths' => [['path' => $this->libraryPath, 'media_type' => 'series', 'read_only' => false, 'inotify_enabled' => true, 'media_servers' => []]]]]);
+        $this->writeConfig([['id' => 'renamed', 'name' => 'Small library', 'default_view' => 'folder', 'paths' => [['path' => $this->libraryPath, 'media_type' => 'series', 'read_only' => false, 'inotify_enabled' => true, 'media_servers' => []]]]]);
         self::assertTrue($this->sync()->syncFromConfigIfNeeded()->isNoOp());
 
         $held = $this->current();
@@ -86,6 +89,7 @@ final class HeldRemovalSettlementTest extends HeldLibrariesTestCase
             'other' => ['read_only' => true, 'inotify_enabled' => false],
             'small' => ['read_only' => false, 'inotify_enabled' => true],
         ], $this->pathSettings());
+        self::assertSame(['other' => 'last_used', 'small' => 'folder'], $this->defaultViews());
         self::assertSame(2, $this->liveFiles());
     }
 
@@ -311,6 +315,26 @@ final class HeldRemovalSettlementTest extends HeldLibrariesTestCase
         ksort($settings);
 
         return $settings;
+    }
+
+    /**
+     * The Default View of each library in config.json.
+     *
+     * @return array<string, mixed>
+     */
+    private function defaultViews(): array
+    {
+        $document = json_decode((string) file_get_contents($this->root . '/config.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($document);
+        self::assertIsArray($document['libraries']);
+        $views = [];
+        foreach ($document['libraries'] as $library) {
+            self::assertIsArray($library);
+            $views[Cast::toString($library['id'])] = $library['default_view'] ?? null;
+        }
+        ksort($views);
+
+        return $views;
     }
 
     private function assertRefused(string $shown, HeldAnswer $answer, string $reason, int $live = 2): void

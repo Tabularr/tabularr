@@ -748,6 +748,28 @@ final class ConfigBundleSectionTest extends TestCase
         self::assertSame('', $byName['Nameless id']['id'], 'a library with no id keeps none');
     }
 
+    /** A library's Default View travels with it, and a file from before it existed leaves it on Last Used. */
+    public function testALibraryKeepsTheDefaultViewTheFileNames(): void
+    {
+        $saved = null;
+        $this->syncService->method('saveLibraries')
+            ->willReturnCallback(static function (array $payload) use (&$saved): Result {
+                $saved = $payload;
+
+                return Result::success();
+            });
+
+        $skipped = [];
+        $this->ok($this->section->import(['libraries' => [
+            ['id' => 'films', 'name' => 'Films', 'default_view' => 'flat', 'paths' => []],
+            ['id' => 'shows', 'name' => 'Shows', 'paths' => []],
+        ]], $skipped));
+
+        $byName = self::librariesByName($saved);
+        self::assertSame('flat', $byName['Films']['default_view'] ?? null);
+        self::assertSame('last_used', $byName['Shows']['default_view'] ?? null);
+    }
+
     /**
      * A library the file names by another id is the library of that name here. A settings file
      * from another machine holds that machine's ids, and a library renamed since it was added

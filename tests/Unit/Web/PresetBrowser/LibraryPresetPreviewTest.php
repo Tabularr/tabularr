@@ -34,6 +34,7 @@ use App\Web\Services\MediaRowColumnResolver;
 use App\Web\Services\StyleEvaluator;
 use PHPUnit\Framework\TestCase;
 use PresetSite\Preview\LibrarySeeder;
+use Tests\Support\Database\SharedCountsOnTheDatabase;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -44,6 +45,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class LibraryPresetPreviewTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    use SharedCountsOnTheDatabase;
 
     private string $lock;
 
@@ -88,6 +90,7 @@ final class LibraryPresetPreviewTest extends TestCase
             new LibraryDrawTurn($this->lock),
             new CalculatedRollupMaterializer(new SystemMonotonicClock(), $main, $runners, $logger, $results, new MediaTableQueryBuilder(), new ConnectionChangeProbe($main, $runners, $logger, $results)),
             $this->table(),
+            $this->sharedCounts($main, $logger),
         );
     }
 
@@ -111,6 +114,26 @@ final class LibraryPresetPreviewTest extends TestCase
     }
 
     /** A column preset is drawn as it is, its first column whatever it is, over up to a hundred files. */
+    /**
+     * SPEED-HUNT 5: the library's total is stored, so a drawing after the first counts no file for
+     * it, and a write to the files has it counted again.
+     */
+    public function testTheLibrarysTotalIsStoredAndCountedAgainAfterAWrite(): void
+    {
+        $db = $this->library->getDb();
+        $total = $this->preview->total()->getValue();
+        $counts = static fn(array $runs): array => array_values(array_filter(array_keys($runs), static fn(string $sql): bool => str_contains($sql, 'COUNT(') && str_contains($sql, 'media_files')));
+
+        [$stored, $runs] = $db->countingStatements(fn(): int => $this->preview->total()->getValue());
+        self::assertSame($total, $stored);
+        self::assertSame([], $counts($runs), 'The stored total is read, not counted.');
+
+        $db->exec("UPDATE media_files SET deleted_at = '2026-12-05' WHERE id = (SELECT MIN(id) FROM media_files WHERE deleted_at IS NULL)");
+        [$after, $runs] = $db->countingStatements(fn(): int => $this->preview->total()->getValue());
+        self::assertSame($total - 1, $after);
+        self::assertNotSame([], $counts($runs), 'A write to the files has the total counted again.');
+    }
+
     public function testAColumnPresetIsDrawnWithItsOwnColumnsOverAHundredFiles(): void
     {
         $columns = [['key' => 'file.file_size', 'width' => '90px'], ['key' => 'file.filename', 'width' => '320px'], ['key' => 'file.file_extension']];

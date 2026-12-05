@@ -338,7 +338,8 @@ final class SettingsInformationArchitectureRegressionTest extends TestCase
      * label column is as narrow as its labels and leaves the fields the rest of the dialog's width.
      * The described form's wide label column left an empty band beside the fields.
      */
-    public function testAddLibraryUsesTheCompactFormBecauseItsRowsCarryNoDescription(): void
+    /** Default View carries a description, so the Add Library dialog uses the described form. */
+    public function testAddLibraryUsesTheDescribedFormBecauseDefaultViewCarriesADescription(): void
     {
         $html = $this->renderer->render('pages/settings/libraries.php', [
             'libraries'                 => [],
@@ -349,8 +350,8 @@ final class SettingsInformationArchitectureRegressionTest extends TestCase
         $xpath = $this->xpath($html);
 
         self::assertSame(1, $this->queryCount($xpath, '//form[@id="library-form" and contains(concat(" ", normalize-space(@class), " "), " modal-form-grid ")]'));
-        self::assertSame(0, $this->queryCount($xpath, '//form[@id="library-form" and contains(@class, "modal-form-grid--described")]'));
-        self::assertSame(0, $this->queryCount($xpath, '//form[@id="library-form"]//*[contains(concat(" ", normalize-space(@class), " "), " modal-form-desc ")]'));
+        self::assertSame(1, $this->queryCount($xpath, '//form[@id="library-form" and contains(@class, "modal-form-grid--described")]'));
+        self::assertSame(1, $this->queryCount($xpath, '//form[@id="library-form"]//*[contains(concat(" ", normalize-space(@class), " "), " modal-form-desc ")]'));
     }
 
     public function testMovedScalarPagesUseTheEstablishedRowLayoutAndOnePageShell(): void
