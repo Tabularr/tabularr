@@ -6,7 +6,8 @@
    task monitor and the task log do. `.list-toolbar__end` pushes a group to the end of the
    row. `--dense` lets the end group's controls share the lines of the others in the Narrow
    tier. A choice in the row is a combobox of 170px, and a search field 242px, and both give
-   up width before the row wraps. */
+   up width before the row wraps. `--pinned` keeps the row at the top of the page's scroll area,
+   under the top bar, while the list under it scrolls. */
 
 /* A toolbar in a flex column keeps its height rather than shrinking under the list. */
 .list-toolbar {
@@ -21,6 +22,17 @@
 
 .list-toolbar--inset {
     padding: var(--space-5) var(--list-toolbar-inset, var(--space-10));
+}
+
+/* A pinned row covers the list that scrolls under it, so it takes the page's background and a
+   little room above its controls, and it stands under menus and popovers. Its containing block
+   is the parent it shares with the list, so it stays only while that list is on screen. */
+.list-toolbar--pinned {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-content-header);
+    padding-top: var(--space-5);
+    background: var(--bg-main);
 }
 
 /* The basis is the narrowest a control reads at, because a row wraps by its bases. */

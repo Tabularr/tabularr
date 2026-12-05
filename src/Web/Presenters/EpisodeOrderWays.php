@@ -171,7 +171,7 @@ final class EpisodeOrderWays
 
     private static function rename(EpisodeOrderReviewRow $row, EpisodeOrderLine $best): EpisodeOrderWay
     {
-        $name = 'Rename to Episode Order';
+        $name = 'Rename Files to Episode Order';
         if ($row->managedBy !== '') {
             return new EpisodeOrderWay(Icon::EpisodeWayRename, $name, [
                 $row->managedBy . ' manages this series, so it would rename the files back to the numbers of TVDB.',

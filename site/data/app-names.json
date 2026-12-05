@@ -1628,7 +1628,7 @@
             "icon": "fa-trash-arrow-up"
         },
         "3b3ffe32": {
-            "label": "Rename to Episode Order",
+            "label": "Rename Files to Episode Order",
             "description": "A series' files take the season and episode numbers of a TMDB order.",
             "icon": "fa-i-cursor"
         },
@@ -2733,7 +2733,7 @@
             "label": "Why Remove .plexmatch Files keeps watch history"
         },
         "rename-keeps-watch-history": {
-            "label": "Why Rename to Episode Order keeps watch history"
+            "label": "Why Rename Files to Episode Order keeps watch history"
         },
         "scan-kinds": {
             "label": "Which scan to run"
@@ -3196,6 +3196,7 @@
         "Add to Plex",
         "Add to Preset",
         "All Help Pages",
+        "All Series",
         "Allow Again",
         "Allow Anywhere",
         "Apply",
@@ -3474,7 +3475,7 @@
         "Remove mapping",
         "Remove the Stored Headers",
         "Remove the Stored Token",
-        "Rename to Episode Order",
+        "Rename Files to Episode Order",
         "Replace Address",
         "Rescan",
         "Rescore",

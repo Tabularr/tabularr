@@ -72,7 +72,7 @@ final class PlexmatchController
 
     /**
      * POST /ui/title/{id}/episode-ways/{way}, a way out on Metadata Matches' Episode Matching area that
-     * queues a task for the series alone, Write .plexmatch Files or Rename to Episode Order. It
+     * queues a task for the series alone, Write .plexmatch Files or Rename Files to Episode Order. It
      * answers with the line the way shows beside its buttons.
      */
     public function queueWay(Request $request): Response
@@ -80,7 +80,7 @@ final class PlexmatchController
         $titleId = $request->getRouteId();
         [$taskClass, $queued] = match (EpisodeOrderWayAction::tryFrom(Cast::toString($request->getRouteParam('way', '')))) {
             EpisodeOrderWayAction::WritePlexmatch => [WritePlexmatchFiles::class, 'Write .plexmatch Files is queued for this series.'],
-            EpisodeOrderWayAction::Rename => [RenameToEpisodeOrder::class, 'Rename to Episode Order is queued for this series.'],
+            EpisodeOrderWayAction::Rename => [RenameToEpisodeOrder::class, 'Rename Files to Episode Order is queued for this series.'],
             default => ['', ''],
         };
         if ($titleId === null || $taskClass === '') {

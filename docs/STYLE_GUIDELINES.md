@@ -1106,7 +1106,7 @@ never builds a copy under its own prefix (CO9).
 | [Tabs](#tabs) | `tabs.css` | default |
 | [Progress](#progress) | `progress.css` | `progress--sm`, default; `progress--warning`, `--danger`, `--busy` |
 | [Data table](#data-table) | `data-table.css` | `data-table--sm`, default, `data-table--lg`, the settings list, with `data-table--one-line` for rows of one line, `data-table--log`, a long log; `data-table--inset`, `--flush`, `--grouped`, `--share`, `--sticky`, `--fixed`, `--pin-actions`, `--top`, `--prose`, `--roomy`, `--hover`, `--select` |
-| [List toolbar](#list-toolbar) | `list-toolbar.css` | default, `list-toolbar--inset`, `list-toolbar--dense` |
+| [List toolbar](#list-toolbar) | `list-toolbar.css` | default, `list-toolbar--inset`, `list-toolbar--dense`, `list-toolbar--pinned` |
 | [Card](#card) | `card.css` | `card--xs`, `card--sm`, default, `card--lg`; `card--flush`, `card--raised`, `card--accent`, `card--danger`, `card--stripe` |
 | [Breakdown](#breakdown) | `breakdown.css` | default |
 | [Media panel](#media-panel) | `media-panel.css` | default; `media-panel-poster--square`, `media-panel-poster--empty` |
@@ -3220,6 +3220,11 @@ task monitor, and the task log.
   `search-field--sm`, 242px down to 150px.
   `list-toolbar__end` pushes a group, usually the search, to the end of the row, and its
   controls keep their size.
+- `list-toolbar--pinned` keeps the row under the top bar while its page scrolls a long list,
+  on the page's own `--bg-main` and over the list that passes under it, as Metadata Matches and
+  New Subtitles do. A page whose list scrolls in a box of its own, such as the task dashboard's
+  history, a Settings section that already pins its action bar at the top, and a dialog leave
+  the row unpinned. `PinnedListToolbarTest` lists the views that pin it.
 - Controls in a dialog header, such as the log viewer's file, level, and search, are the
   header's own row rather than a list toolbar.
 
