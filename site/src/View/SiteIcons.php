@@ -91,6 +91,7 @@ final class SiteIcons
                 $glyphs[] = $glyph;
             }
         }
+        $glyphs[] = DocsNav::CATEGORIES_GLYPH;
         $glyphs = array_values(array_unique($glyphs));
         sort($glyphs, SORT_STRING);
 

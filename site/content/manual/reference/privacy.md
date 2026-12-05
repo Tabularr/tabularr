@@ -24,7 +24,7 @@ Tabularr has no account, no analytics, and no crash reports. Your library, your 
 
 ## The update check
 
-Tabularr asks the website for one small file, `https://tabularr.com/updates.json`, which lists the newest release of each channel. It and [Online Presets](#online-presets), which is on until you turn it off, are the only requests Tabularr makes to its makers. {page:Help} and the menu at the top right link to a feedback form on the website, and following that link is a visit by your browser, as [The feedback form](#the-feedback-form) describes.
+Tabularr asks the website for one small file, `https://tabularr.com/updates.json`, which names the newest release. It and [Online Presets](#online-presets), which is on until you turn it off, are the only requests Tabularr makes to its makers. {page:Help} and the menu under the power button at the top right link to a feedback form on the website, and following that link is a visit by your browser, as [The feedback form](#the-feedback-form) describes.
 
 | Question | Answer |
 |---|---|

@@ -6,6 +6,7 @@ use Site\View\Html;
 use Site\View\SmallCaps;
 use Site\View\LicenseText;
 use Site\View\ProductView;
+use Site\View\SiteUrls;
 
 /**
  * The download page, one panel per platform built from `content/releases.yaml`.
@@ -40,6 +41,10 @@ $releases = $view->releases;
                 <p><?= $view->summaryHtml($platform) ?></p>
 <?php if ($platform->tested !== ''): ?>
                 <p class="tested">Tested on <?= Html::e($platform->tested) ?></p>
+<?php endif; ?>
+<?php $guide = $view->guideUrl($platform); ?>
+<?php if ($guide !== null): ?>
+                <p class="guide-link"><a href="<?= Html::e($guide) ?>">The install guide</a> walks through each step, with what to do when one goes wrong.</p>
 <?php endif; ?>
             </div>
 <?php foreach ($platform->files as $i => $file): ?>
@@ -79,8 +84,19 @@ $releases = $view->releases;
     <section class="needs">
         <h2>What it needs</h2>
         <table>
-            <tr><td>A browser</td><td>Any current Chrome, Edge, Firefox, or Safari, on any computer on your network.</td></tr>
-            <tr><td>Media tools</td><td>MediaInfo, FFmpeg, and MKVToolNix. On Windows Tabularr downloads them for you, the Linux packages recommend them, and the Docker image carries them.</td></tr>
+            <tr><td>A browser</td><td>Chrome or Edge 123 or later, Firefox 128 or later, or Safari 17 or later, on any computer on your network. An older browser gets a message that says so.</td></tr>
+            <tr><td>Media tools</td><td>MediaInfo, FFmpeg, and MKVToolNix, which do the work on files. Tabularr starts and browses your library without them. Each install gets them its own way:
+                <ul>
+                    <li>The Windows installer downloads them.</li>
+                    <li>The Mac app takes them from Homebrew, as its steps above show.</li>
+                    <li>The Debian and Ubuntu package installs them.</li>
+                    <li>The Fedora and openSUSE package installs MediaInfo and MKVToolNix, and FFmpeg comes from RPM Fusion on Fedora and from Packman on openSUSE.</li>
+                    <li>Rocky takes all three from extra repositories, such as EPEL.</li>
+                    <li>Arch Linux leaves them to you.</li>
+                    <li>The Docker image carries them.</li>
+                </ul>
+                Each package's install report names a tool that is missing and the command that adds it.</td></tr>
+            <tr><td>Memory</td><td>At least 256 MB for Tabularr itself, and 512 MB or 1 GB is comfortable.</td></tr>
             <tr><td>Connections</td><td>Optional. Sonarr, Radarr, Lidarr, Bazarr, Plex, Jellyfin, and Emby each connect on their own. <a href="/guides/connections/sonarr-radarr-and-lidarr#versions-it-works-with">Tested with</a> Sonarr 4 and 5, Radarr 6 and 7, and Lidarr 3, and <a href="/guides/connections/bazarr#what-each-release-runs-on">with</a> Bazarr 1.5.4 and 1.6.2.</td></tr>
         </table>
         <div class="links">
@@ -101,5 +117,6 @@ $releases = $view->releases;
 <?php foreach (LicenseText::PARAGRAPHS as $paragraph): ?>
         <p><?= Html::e($paragraph) ?></p>
 <?php endforeach; ?>
+        <p>The license is in <a href="<?= Html::e(SiteUrls::GITHUB . '/blob/master/LICENSE') ?>">LICENSE</a>, and <a href="<?= Html::e(SiteUrls::GITHUB . '/blob/master/NOTICE') ?>">NOTICE</a> holds its three additional terms: a copy keeps the author's credit, a modified version says that it is modified, and the license grants no rights to the Tabularr name or logo, which the <a href="/brand">brand page</a> covers.</p>
     </section>
 </div>
