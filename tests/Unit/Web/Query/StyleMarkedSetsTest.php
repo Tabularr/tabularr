@@ -273,24 +273,27 @@ final class StyleMarkedSetsTest extends TestCase
     }
 
     /**
-     * The sets of a file's MediaInfo tracks are read after the others, because their tables hold a
-     * row or more for each file and a rule such as Problem Marks' search of the general track's
-     * extra fields reads every row, 230 ms on a library of a million files, while its media manager's
-     * set holds more files than the cap in 30 ms and ends the read.
+     * The sets of a file's MediaInfo tracks are read after the others, and the sets of its general
+     * track last, because a rule no index reads, such as Problem Marks' search of the general track's
+     * extra fields, reads a row of every file, 260 ms on a library of a million files when it finds
+     * fewer files than the cap. Its media manager's set holds more files than the cap in 30 ms and
+     * ends the read, and so does its video tracks' set where no media manager is connected.
      */
-    public function testTheSetsOfAFilesTracksAreReadAfterTheOthers(): void
+    public function testTheSetsOfAFilesTracksAreReadAfterTheOthersAndItsGeneralTrackLast(): void
     {
         $plan = StyleMarkedSets::plan($this->state(self::shipped('problem-marks')), 1_000);
         self::assertNotNull($plan);
 
-        $readsTracks = array_map(static function (BuiltQuery $query): bool {
+        $ranks = array_map(static function (BuiltQuery $query): int {
             self::assertSame(1, preg_match('/FROM \(SELECT DISTINCT id FROM \((.*?)\)\) _candidate/s', $query->sql, $driver), 'A set had no driver.');
 
-            return str_contains($driver[1], 'mediainfo_');
+            return str_contains($driver[1], 'mediainfo_general_tracks') ? 2 : (str_contains($driver[1], 'mediainfo_') ? 1 : 0);
         }, $plan->statements());
 
-        self::assertContains(false, $readsTracks, 'Problem Marks has no set off its tracks, so the test proves nothing.');
-        self::assertSame(array_merge(array_filter($readsTracks, static fn(bool $one): bool => !$one), array_filter($readsTracks)), $readsTracks, 'A set of the tracks is read before another set.');
+        self::assertSame([0, 1, 2], array_values(array_unique($ranks)), 'Problem Marks has no set of each kind, so the test proves nothing, or reads them out of order.');
+        $sorted = $ranks;
+        sort($sorted);
+        self::assertSame($sorted, $ranks, 'A set of the tracks is read before another set, or one of the general track before one of the others.');
     }
 
     public function testTheSetsStopOneFilePastTheCap(): void

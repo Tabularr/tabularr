@@ -125,14 +125,16 @@ final readonly class StyleMarkedSets
                 $sources[$key]['groups'][] = $group;
             }
         }
-        // The sets of a file's MediaInfo tracks are read last, because their tables hold a row or
-        // more for each file and a rule no index reads, such as a search of the general track's
-        // extra fields, reads all of them, while another set often holds more files than the cap
-        // and ends the read before them.
-        $readsTracks = static fn(string $key): bool => str_starts_with($key, self::TRACK_SET_PREFIX) || str_starts_with($key, self::GENERAL_SET_PREFIX);
+        // The sets of a file's MediaInfo tracks are read after the others, and those of its general
+        // track last, because their tables hold a row or more for each file, and a rule no index
+        // reads, such as a search of the general track's extra fields, reads a row of every file
+        // when it finds fewer files than the cap, while another set often holds more and ends the
+        // read before them.
+        $rank = static fn(string $key): int => str_starts_with($key, self::GENERAL_SET_PREFIX) ? 2 : (str_starts_with($key, self::TRACK_SET_PREFIX) ? 1 : 0);
         $sources = array_merge(
-            array_filter($sources, static fn(string $key): bool => !$readsTracks($key), ARRAY_FILTER_USE_KEY),
-            array_filter($sources, $readsTracks, ARRAY_FILTER_USE_KEY),
+            array_filter($sources, static fn(string $key): bool => $rank($key) === 0, ARRAY_FILTER_USE_KEY),
+            array_filter($sources, static fn(string $key): bool => $rank($key) === 1, ARRAY_FILTER_USE_KEY),
+            array_filter($sources, static fn(string $key): bool => $rank($key) === 2, ARRAY_FILTER_USE_KEY),
         );
         $builder = new MediaTableQueryBuilder();
         $marked = [];

@@ -163,8 +163,9 @@ the file's modified time, so its two sets hold more files than it marks, and the
 condition on a file's general track, its release, its media manager's file, season, or episode, a title's or a season's
 completion, or any of its video, audio, or text tracks is read from that table's rows that meet it, so Problem Marks, Release
 Flag Marks, and Collection Health are counted from sets too, and the table's condition tests their files. The sets of a
-file's tracks and its general track are read last, because their tables hold a row or more for each file, and the count
-stops once more files than the cap are found, which another set often holds on its own. A style with a
+file's tracks are read after the others, and those of its general track last, because their tables hold a row or more
+for each file and a rule no index reads reads all of them, while the count stops once more files than the cap are found,
+which another set often holds on its own. A style with a
 condition no set reads, such as one on a numbered track or on several sources at once, is counted by the table's statement. The count names the files,
 so a style under the cap draws its first hundred from them and tests no condition again. The dates added have the indexes
 V290 made, which lead with the service on a media server's tables.
