@@ -14,6 +14,8 @@ use App\Core\Utils\Cast;
 use App\Web\Models\MediaQueryState;
 use App\Web\PresetBrowser\StyleMatchRules;
 use App\Web\PresetPreview\PreviewLibrary;
+use App\Web\Query\FilterConditionBuilder;
+use App\Web\Query\MediaManagerGate;
 use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Query\StyleMarkedSets;
 use App\Web\Services\WorkFolderScope;
@@ -141,6 +143,77 @@ final class StyleMarkedSetsTest extends TestCase
 
         self::assertContains('recently-added', $answered);
         self::assertContains('missing-ids', $answered);
+        self::assertContains('genre-mood-dots', $answered, 'Genre Mood Dots was left to the statement that tests the genres of every file.');
+    }
+
+    /**
+     * A group on the genres of a media manager's title, as the Preview resolves it while one media
+     * manager cannot be used and the install has no Plex connection, reads the titles of those
+     * genres from the media manager's table, the table's own condition tests the gate on their
+     * files, and the group on Plex's genres marks nothing.
+     */
+    public function testAGenreGroupReadsItsTitlesAndTheTableTestsTheGateOnTheirFiles(): void
+    {
+        $managers = $this->texts('SELECT DISTINCT c.config_key FROM mediamanager_titles mmt JOIN connections c ON c.id = mmt.connection_id WHERE c.enabled = 1 ORDER BY c.id');
+        self::assertGreaterThan(1, count($managers));
+        $genres = $this->texts('SELECT DISTINCT _g.value FROM mediamanager_titles, json_each(genres_json) _g ORDER BY 1');
+        self::assertNotSame([], $genres);
+        $genre = ['source' => 'mediamanager_title', 'field' => 'genres', 'operator' => 'eq', 'values' => $genres, 'connector' => 'and', 'enabled' => true];
+        $state = $this->stateOf([
+            $genre,
+            ['connector' => 'or'] + MediaManagerGate::rule([$managers[0]]),
+            ['source' => 'plex_title', 'field' => 'genres', 'operator' => FilterConditionBuilder::MATCHES_NOTHING, 'values' => [], 'connector' => 'and', 'enabled' => true],
+        ]);
+
+        $plan = StyleMarkedSets::plan($state, self::EVERY_FILE);
+
+        self::assertNotNull($plan, 'The genres were left to the statement that reads every file.');
+        self::assertCount(1, $plan->statements());
+        self::assertStringContainsString('FROM mediamanager_titles', $plan->statements()[0]->sql);
+        [$sets, $table] = $this->bothOf($state);
+        self::assertNotSame([], $table);
+        self::assertSame($table, $sets, 'The titles of the genres named other files than the table.');
+        $ungated = $this->read((new MediaTableQueryBuilder())->buildAllIdsQuery($this->stateOf([$genre])))->getValue();
+        self::assertGreaterThan(count($table), count($ungated), 'The gate took no file away, so the test proves nothing about it.');
+    }
+
+    /**
+     * Duplicate Marks, one rule on Duplicate Group Size, reads the groups of files that share their
+     * content sample and size from their index rather than grouping every file of the library for
+     * each one, and names the files the table names: not a removed copy, not a file alone in its
+     * group, not a file of no sample, and the work folder's copy counted in its group but not shown.
+     */
+    public function testDuplicateMarksReadsTheGroupsOfCopiesFromTheirIndex(): void
+    {
+        $db = $this->library->getDb();
+        $files = $this->ints('SELECT id FROM media_files WHERE deleted_at IS NULL AND library_id IS NOT ' . self::WORK_FOLDER . ' ORDER BY id');
+        $this->exec('UPDATE media_files SET edge_hash = NULL');
+        $this->exec("UPDATE media_files SET edge_hash = 'pair', file_size = 7 WHERE id IN ({$files[0]}, {$files[1]})");
+        $this->exec("UPDATE media_files SET edge_hash = 'three', file_size = 9 WHERE id IN ({$files[2]}, {$files[3]}, {$files[4]})");
+        $this->exec("UPDATE media_files SET edge_hash = 'removed', file_size = 5 WHERE id IN ({$files[5]}, {$files[6]})");
+        $this->exec("UPDATE media_files SET deleted_at = '2026-01-01 00:00:00' WHERE id = {$files[6]}");
+        $this->exec("UPDATE media_files SET edge_hash = 'alone', file_size = 3 WHERE id = {$files[7]}");
+        $this->exec("UPDATE media_files SET edge_hash = 'sized', file_size = 1 WHERE id = {$files[8]}");
+        $this->exec("UPDATE media_files SET edge_hash = 'sized', file_size = 2 WHERE id = {$files[9]}");
+        $this->exec("UPDATE media_files SET edge_hash = 'worked', file_size = 4, library_id = " . self::WORK_FOLDER . " WHERE id = {$files[10]}");
+        $this->exec("UPDATE media_files SET edge_hash = 'worked', file_size = 4 WHERE id = {$files[11]}");
+        self::assertTrue($db->exec('ANALYZE'));
+
+        $plan = StyleMarkedSets::plan($this->state(self::shipped('duplicate-marks')), self::EVERY_FILE);
+        self::assertNotNull($plan, 'Duplicate Marks was left to the statement that groups every file.');
+        self::assertCount(1, $plan->statements());
+        self::assertStringContainsString('idx_media_files_edge_live', $this->queryPlan($plan->statements()[0]));
+        [$sets, $table] = $this->both(self::shipped('duplicate-marks'));
+        $expected = [$files[0], $files[1], $files[2], $files[3], $files[4], $files[11]];
+        sort($expected);
+        self::assertSame([$expected, $expected], [$table, $sets]);
+
+        $rule = static fn(string $operator, string $value): array => ['styles' => [['id' => 'd', 'enabled' => true, 'columns' => [['source' => 'calc_file', 'field' => 'duplicate_group_size']], 'operator' => $operator, 'values' => [$value], 'decoration' => ['icon' => 'fa-clone'], 'when' => []]]];
+        [$sets, $table] = $this->both($rule('gte', '3'));
+        self::assertSame([[$files[2], $files[3], $files[4]], [$files[2], $files[3], $files[4]]], [$table, $sets]);
+        foreach ([['gte', '1'], ['eq', '1'], ['gt', '0'], ['lt', '3']] as [$operator, $value]) {
+            self::assertNull(StyleMarkedSets::plan($this->state($rule($operator, $value)), self::EVERY_FILE), "A file alone meets {$operator} {$value}, which no set of copies holds.");
+        }
     }
 
     /** Past the cap the sets stop, and name one file more than the cap, as the table's statement does. */
@@ -165,11 +238,21 @@ final class StyleMarkedSetsTest extends TestCase
      */
     private function both(array $config): array
     {
-        $plan = StyleMarkedSets::plan($this->state($config), self::EVERY_FILE);
+        return $this->bothOf($this->state($config));
+    }
+
+    /**
+     * What the sets and the table's statement name for a request, each sorted.
+     *
+     * @return array{list<int>, list<int>}
+     */
+    private function bothOf(MediaQueryState $state): array
+    {
+        $plan = StyleMarkedSets::plan($state, self::EVERY_FILE);
         self::assertNotNull($plan);
         $sets = $plan->idsUpTo($this->read(...))->getValue();
         sort($sets);
-        $table = array_map(static fn(array $row): int => Cast::toInt($row['id'] ?? null), $this->read((new MediaTableQueryBuilder())->buildAllIdsQuery($this->state($config)))->getValue());
+        $table = array_map(static fn(array $row): int => Cast::toInt($row['id'] ?? null), $this->read((new MediaTableQueryBuilder())->buildAllIdsQuery($state))->getValue());
         sort($table);
 
         return [$sets, $table];
@@ -182,7 +265,17 @@ final class StyleMarkedSetsTest extends TestCase
      */
     private function state(array $config): MediaQueryState
     {
-        $state = MediaQueryState::forFilterRules(StyleMatchRules::of($config));
+        return $this->stateOf(StyleMatchRules::of($config));
+    }
+
+    /**
+     * The table's request for rules as the Preview resolves them, with the work folder hidden.
+     *
+     * @param list<array<string, mixed>> $rules
+     */
+    private function stateOf(array $rules): MediaQueryState
+    {
+        $state = MediaQueryState::forFilterRules($rules);
         WorkFolderScope::apply($state, [self::WORK_FOLDER]);
 
         return $state;
