@@ -19,11 +19,11 @@ use App\Core\Models\Result;
  * {@see \App\MediaManager\MediaManagerReadPaces}. It starts empty, so each connection is priced
  * at its type's constants until its first pass after the update.
  */
-final class R98MediaManagerReadPaces implements RuntimeMigrationStep
+final class R99MediaManagerReadPaces implements RuntimeMigrationStep
 {
     public function targetVersion(): int
     {
-        return 98;
+        return 99;
     }
 
     public function describe(): string

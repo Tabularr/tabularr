@@ -92,7 +92,7 @@ use App\Core\Database\Migration\RuntimeSteps\R94KeptFolderViews;
 use App\Core\Database\Migration\RuntimeSteps\R95SharedTitleSets;
 use App\Core\Database\Migration\RuntimeSteps\R96SubtitleDownloadAway;
 use App\Core\Database\Migration\RuntimeSteps\R97KeptFolderViewReads;
-use App\Core\Database\Migration\RuntimeSteps\R98MediaManagerReadPaces;
+use App\Core\Database\Migration\RuntimeSteps\R99MediaManagerReadPaces;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\Schema\RuntimeSchema;
@@ -119,7 +119,7 @@ use App\Core\Models\Result;
 final class RuntimeSchemaMigrator
 {
     /** The runtime schema version, stamped in `PRAGMA runtime.user_version`. */
-    public const int SCHEMA_VERSION = 98;
+    public const int SCHEMA_VERSION = 99;
 
     /**
      * The oldest runtime schema version that can be brought current. It is the runtime version
@@ -223,7 +223,7 @@ final class RuntimeSchemaMigrator
             new R95SharedTitleSets(),
             new R96SubtitleDownloadAway(),
             new R97KeptFolderViewReads(),
-            new R98MediaManagerReadPaces(),
+            new R99MediaManagerReadPaces(),
         ];
     }
 
