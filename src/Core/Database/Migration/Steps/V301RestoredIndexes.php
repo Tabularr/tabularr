@@ -13,7 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v299 to v300: makes again the three indexes that steps since 2026-11-01 dropped and that SQLite
+ * v300 to v301: makes again the three indexes that steps since 2026-11-01 dropped and that SQLite
  * picks for a statement today on the statistics of a library of a million files.
  *
  * The owner decided on 2026-12-05 that an index is removed only when it is sure to be unused, and
@@ -36,7 +36,7 @@ use App\Core\Models\Result;
  * true size. It changes no row. One transaction covers it, so a failure changes nothing, and a
  * second run finds each index and makes none again.
  */
-final class V300RestoredIndexes implements MigrationStep
+final class V301RestoredIndexes implements MigrationStep
 {
     /**
      * The indexes by name, copied from {@see \App\Core\Database\Schema\CurrentSchema} when the step
@@ -50,7 +50,7 @@ final class V300RestoredIndexes implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 300;
+        return 301;
     }
 
     public function describe(): string

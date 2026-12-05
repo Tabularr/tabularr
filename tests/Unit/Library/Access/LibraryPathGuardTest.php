@@ -125,6 +125,35 @@ final class LibraryPathGuardTest extends TestCase
         self::assertSame([], $this->guard->libraryRoots());
     }
 
+    // librariesWithRoots()
+
+    /**
+     * Each library keeps its own resolved paths in the order the repository lists the
+     * libraries, a missing path is left out, and a library with no reachable path is still named.
+     */
+    public function testLibrariesWithRootsResolveEachLibrarysOwnPathsInOrder(): void
+    {
+        mkdir($this->root . '/Shows', 0777, true);
+        $this->libraryRepository->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([
+            ['id' => 7, 'name' => 'Films', 'paths' => [['path' => $this->root . '/Movies'], ['path' => $this->root . '/gone']]],
+            ['id' => 3, 'name' => 'Lost', 'paths' => [['path' => $this->root . '/also-gone']]],
+            ['id' => 5, 'name' => 'Series', 'paths' => [['path' => $this->root . '/Shows']]],
+        ]));
+
+        self::assertSame([
+            ['id' => 7, 'name' => 'Films', 'roots' => [realpath($this->root . '/Movies')]],
+            ['id' => 3, 'name' => 'Lost', 'roots' => []],
+            ['id' => 5, 'name' => 'Series', 'roots' => [realpath($this->root . '/Shows')]],
+        ], $this->guard->librariesWithRoots());
+    }
+
+    public function testLibrariesWithRootsAreEmptyOnRepositoryFailure(): void
+    {
+        $this->libraryRepository->method('listLibrariesWithPaths')->willReturn(Result::databaseFailure('boom'));
+
+        self::assertSame([], $this->guard->librariesWithRoots());
+    }
+
     // rootContaining()
 
     public function testRootContainingNamesTheRootAFileSitsIn(): void

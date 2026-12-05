@@ -11,7 +11,7 @@ use PHPUnit\Framework\Assert;
  * The planner statistics of a large library, as `sqlite_stat1` held them on a copy of a production
  * database at schema 291, so a plan test weighs each table and index as SQLite does there. A table
  * or index with no row here has none there either, and SQLite plans it from its defaults in both.
- * An index added after that copy has no row until a later copy is taken. The three indexes V300 made
+ * An index added after that copy has no row until a later copy is taken. The three indexes V301 made
  * again carry the statistics a copy of that database at schema 296 gave them, scaled to its row counts.
  */
 final class LiveLibraryStatistics

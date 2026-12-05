@@ -15,9 +15,9 @@ use Tests\Support\Database\LiveLibraryStatistics;
 use Tests\Support\Library\BootsTheAppOnItsOwnRoot;
 
 /**
- * Each index V300 made again is the one SQLite picks for the statement it serves on the statistics of
+ * Each index V301 made again is the one SQLite picks for the statement it serves on the statistics of
  * a large library, so removing it fails here, see
- * {@see \App\Core\Database\Migration\Steps\V300RestoredIndexes}. Each case runs the reader the app
+ * {@see \App\Core\Database\Migration\Steps\V301RestoredIndexes}. Each case runs the reader the app
  * runs and plans every statement it ran.
  */
 final class RestoredIndexPlansTest extends TestCase

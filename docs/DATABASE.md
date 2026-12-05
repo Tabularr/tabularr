@@ -130,8 +130,8 @@ makes it slow. PLANNER_STATISTICS.md covers the statistics the planner reads.
 
 Every index is named by a plan test that holds it in the plan of the statement it serves, which
 `EveryIndexIsNamedByAPlanTestTest` checks, as CODING_STANDARDS.md "Speed checks" states. No index
-is removed without the owner's yes by name. Step 300 made again the three indexes that steps since
-2026-11-01 had dropped and that SQLite picks today on a large library's statistics, and
+is removed without the owner's yes by name. Step 301 makes again the three indexes that steps since
+2026-11-01 dropped and that SQLite picks on a large library's statistics, and
 `RestoredIndexPlansTest` holds each in its plan.
 
 ## Schema and migrations
@@ -318,6 +318,11 @@ keeps the value an earlier read stored, and the column stays empty until the fir
 V297 adds the triggers that write to the change journal each file whose video, audio, or text
 track is added, changed, or removed, so a kept Folder view that reads a track stays kept while a
 scan reads MediaInfo, as "Change journal" below says. It changes no row.
+
+V300 adds `metadata_sources_json` to `media_title_details`, how many of a title's details each
+source gave, keyed by the source's connection type, such as `{"radarr":14,"themoviedb":6}`, as
+METADATA_SOURCES.md says. The step owes every title a merge, so the next merge fills the column for
+the whole library from what the sources already sent.
 
 ### Change journal
 

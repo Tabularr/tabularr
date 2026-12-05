@@ -6,7 +6,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V300RestoredIndexes;
+use App\Core\Database\Migration\Steps\V301RestoredIndexes;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -17,12 +17,12 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V300RestoredIndexes.php
+ * Mirrors: src/Core/Database/Migration/Steps/V301RestoredIndexes.php
  *
- * V300 gives a database of V299 the three indexes a fresh database has again, each analyzed, and keeps
+ * V301 gives a database of V300 the three indexes a fresh database has again, each analyzed, and keeps
  * every row. A second run makes no index again.
  */
-final class V300RestoredIndexesTest extends TestCase
+final class V301RestoredIndexesTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -54,13 +54,13 @@ final class V300RestoredIndexesTest extends TestCase
 
     public function testTheStepNamesItsOwnIndexes(): void
     {
-        $file = (new \ReflectionClass(V300RestoredIndexes::class))->getFileName();
+        $file = (new \ReflectionClass(V301RestoredIndexes::class))->getFileName();
         self::assertIsString($file);
 
         self::assertStringContainsString('private const array INDEXES', (string) file_get_contents($file));
     }
 
-    public function testTheStepGivesADatabaseOfV299TheIndexesAFreshOneHasWithTheirStatisticsAndKeepsEveryRow(): void
+    public function testTheStepGivesADatabaseOfV300TheIndexesAFreshOneHasWithTheirStatisticsAndKeepsEveryRow(): void
     {
         $fresh = $this->indexes();
         self::assertSame(self::INDEXES, array_keys($fresh), 'A fresh database has the indexes.');
@@ -72,8 +72,8 @@ final class V300RestoredIndexesTest extends TestCase
         self::assertSame([], $this->indexes());
         $rows = $this->rows();
         $logger = self::createStub(LoggerInterface::class);
-        $step = new V300RestoredIndexes();
-        self::assertSame(300, $step->targetVersion());
+        $step = new V301RestoredIndexes();
+        self::assertSame(301, $step->targetVersion());
 
         self::assertTrue($step->apply($this->db, new SchemaDdlOperations($this->main, $logger), $logger)->isSuccess());
         self::assertSame($fresh, $this->indexes());

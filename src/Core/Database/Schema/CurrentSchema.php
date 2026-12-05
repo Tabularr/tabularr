@@ -1519,6 +1519,8 @@ final class CurrentSchema
             /* sql-identifier: fileNameDdl() returns only literal DDL */
             $this->db->exec($sql);
         }
+        // How many of a title's details each source gave. See V300MetadataSourceCounts.
+        $this->ddl->addColumnIfMissing('media_title_details', 'metadata_sources_json', self::METADATA_SOURCES_COLUMN);
     }
 
     /**
@@ -2026,7 +2028,7 @@ SQL);
         // the time of the full index. idx_media_files_path_range holds every row, for the
         // reads with no deleted_at term. idx_media_files_fast_live holds the live rows with
         // their size and time, which SQLite picks for a scan's question of whether a live file
-        // of that path, size, and time is known, see V300RestoredIndexes.
+        // of that path, size, and time is known, see V301RestoredIndexes.
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_files_path_range ON media_files(file_path)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_files_fast_live ON media_files(file_path, file_size, file_mtime) WHERE deleted_at IS NULL');
         $this->db->exec(self::MEDIA_FILES_DELETED_AT_INDEX);
@@ -3365,6 +3367,12 @@ SQL;
         'first_source'          => 'TEXT',
         'metadata_choices_json' => 'TEXT',
     ];
+
+    /**
+     * How many of a title's descriptive fields each source won in its last merge, as a JSON object
+     * of counts in rank order, which `MetadataSourceCounts` writes and reads.
+     */
+    public const string METADATA_SOURCES_COLUMN = 'TEXT';
 
     /** Where a saved preset came from, as `PresetSource` writes it, or an empty text. */
     /**

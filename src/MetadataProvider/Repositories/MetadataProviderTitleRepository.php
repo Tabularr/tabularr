@@ -755,38 +755,6 @@ class MetadataProviderTitleRepository
     }
 
     /**
-     * The connections that are on whose provider answered for a title, lowest connection first, each
-     * with its type, config key and the provider's id for the title. A connection that is off gives
-     * the title nothing, as {@see MetadataProviderWinningRow} rules, so it is credited for nothing.
-     *
-     * @return Result<list<array{type: string, config_key: string, provider_id: string}>>
-     */
-    public function answeredFor(int $mediaTitleId): Result
-    {
-        /* sql-identifier: connectionIsOn() is literal SQL over a literal column */
-        $rows = $this->runner->fetchAll(
-            'SELECT c.type, c.config_key, p.provider_id
-               FROM metadataprovider_titles p
-               JOIN connections c ON c.id = p.connection_id
-              WHERE p.media_title_id = :media_title_id AND p.fetched_at IS NOT NULL AND p.provider_id <> \'\'
-                AND ' . MetadataProviderWinningRow::connectionIsOn('p.connection_id') . '
-              ORDER BY p.connection_id',
-            [':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER]],
-            'metadata provider rows answered for a title',
-            LogCategory::forClass(self::class),
-        );
-        if ($rows->isFailure()) {
-            return $rows;
-        }
-
-        return Result::successWithArray(array_map(static fn(array $row): array => [
-            'type'        => RowCast::string($row['type'] ?? null),
-            'config_key'  => RowCast::string($row['config_key'] ?? null),
-            'provider_id' => RowCast::string($row['provider_id'] ?? null),
-        ], $rows->getValue()), 'Answered provider rows read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
      * Marks every title one connection fetched after `$instant` due by `$dueDay`, so the daily
      * refresh refetches them a slice a day, as it refetches the titles a schema step marks for the
      * facts Tabularr started keeping. A title fetched earlier comes due sooner already, and a title

@@ -84,7 +84,7 @@ final class FilterStyleAgreementTest extends TestCase
             if (!in_array($source, $sources, true) || in_array($meta['type'] ?? '', $skipTypes, true) || ($meta['json_blob'] ?? false)) {
                 continue;
             }
-            if (MediaColumnReferenceCatalog::holdsJsonNameList($source, $field) || in_array($field, ['person', 'actors', 'directors', 'writers', 'producers', 'tag_count', 'title_tags', 'library_id'], true)) {
+            if (MediaColumnReferenceCatalog::holdsJsonNameList($source, $field) || MediaColumnReferenceCatalog::holdsJsonNameKeys($source, $field) || in_array($field, ['person', 'actors', 'directors', 'writers', 'producers', 'tag_count', 'title_tags', 'library_id'], true)) {
                 continue;
             }
             $cells = $this->cells($key);

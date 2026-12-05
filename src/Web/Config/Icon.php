@@ -329,6 +329,9 @@ enum Icon: string
     /** A saved library selection preset. */
     case LibraryPreset = 'library-preset';
 
+    /** A library on the folder picker's Libraries level, whose check box checks every path it holds. */
+    case FolderPickerLibrary = 'folder-picker-library';
+
     /** An unselected favorite control, drawn with an outline. */
     case Favorite = 'favorite';
 
@@ -1511,6 +1514,7 @@ enum Icon: string
             self::StyleDisplay      => 'fa-chart-simple',
             self::StyleIconOnly     => 'fa-text-slash',
             self::LibraryPreset     => 'fa-book',
+            self::FolderPickerLibrary => 'fa-book',
             self::Favorite          => 'fa-star',
             self::FavoriteSelected  => 'fa-star',
             self::DefaultTrack      => 'fa-star',

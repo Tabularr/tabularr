@@ -7705,6 +7705,7 @@ components:
         title.summary: {kind: text, operators: [eq, neq, contains, not_contains, starts_with, ends_with, is_null, is_not_null], compareTo: true}
         title.first_source: {kind: text, operators: [eq, neq, is_null, is_not_null]}
         title.metadata_choices: {kind: text, operators: [eq, neq, is_null, is_not_null, contains, not_contains]}
+        title.metadata_sources: {kind: text, operators: [eq, neq, is_null, is_not_null]}
         title.rating_imdb: {kind: number, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], compareTo: true}
         title.rating_tmdb: {kind: number, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], compareTo: true}
         title.rating_rt_critic: {kind: integer, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], compareTo: true}

@@ -457,3 +457,199 @@ describe('loadFolderPicker() sizes', () => {
         expect(urls[1]).not.toContain('flush=');
     });
 });
+
+describe('the Libraries level of Run Task', () => {
+    const LIBRARIES = [
+        {id: 7, name: 'Films', paths: ['/a/Movies', '/b/Movies']},
+        {id: 8, name: 'Series', paths: ['/c/Shows']},
+        {id: 9, name: 'Music', paths: ['/d/Music']},
+    ];
+
+    /** The markup of the Libraries level, as folder-picker-rows.php renders it. */
+    function librariesLevelHtml(libraries = LIBRARIES) {
+        const rows = libraries.map((library) => `
+            <div class="folder-picker__row" data-fp-library="${library.id}" data-name="${library.name}"
+                 data-paths='${JSON.stringify(library.paths)}'>
+                <button type="button" class="folder-picker__row-select" data-fp-checkbox><i class="fa-solid fa-check"></i></button>
+                <button type="button" class="folder-picker__row-open" data-fp-enter><span>${library.name}</span></button>
+            </div>`).join('');
+        return `
+            <div class="folder-picker__breadcrumb" data-fp-breadcrumb>
+                <button type="button" data-fp-up data-path="" data-level="" data-library="0" disabled></button>
+                <span class="folder-picker__crumb is-current">Libraries</span>
+            </div>
+            <div class="folder-picker__rows" data-fp-rows data-parent-path="" data-level="libraries" data-library="0">${rows}</div>`;
+    }
+
+    /** One library's paths, opened from its arrow, with a crumb back to Libraries. */
+    function libraryPathsHtml(library) {
+        const rows = library.paths.map((path) => `
+            <div class="folder-picker__row" data-fp-folder data-path="${path}" data-name="Movies">
+                <button type="button" class="folder-picker__row-select" data-fp-checkbox></button>
+                <button type="button" class="folder-picker__row-open" data-fp-enter></button>
+            </div>`).join('');
+        return `
+            <div class="folder-picker__breadcrumb" data-fp-breadcrumb>
+                <button type="button" data-fp-up data-path="" data-level="libraries" data-library="0"></button>
+                <button type="button" class="folder-picker__crumb" data-fp-crumb data-path="" data-level="libraries" data-library="0">Libraries</button>
+                <span class="folder-picker__crumb is-current">${library.name}</span>
+            </div>
+            <div class="folder-picker__rows" data-fp-rows data-parent-path="" data-level="library" data-library="${library.id}">${rows}</div>`;
+    }
+
+    let container;
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    function libraryPicker(levelMarkup = librariesLevelHtml(), libraries = LIBRARIES) {
+        container = buildContainer({multi: true});
+        container.dataset.libraryLevel = '1';
+        container.dataset.libraries = JSON.stringify(libraries);
+        container.querySelector('[data-fp-level]').innerHTML = levelMarkup;
+        return createFolderPicker({container});
+    }
+
+    const libraryRow = (id) => container.querySelector(`[data-fp-library="${id}"]`);
+    const countText = () => container.querySelector('[data-fp-count]').textContent;
+
+    afterEach(() => {
+        container?.remove();
+        container = null;
+        delete globalThis.fetch;
+    });
+
+    it('checks every path of a library, and unchecks them all again', () => {
+        const picker = libraryPicker();
+
+        libraryRow(7).querySelector('[data-fp-checkbox]').click();
+        expect(picker.getSelected().sort()).toEqual(['/a/Movies', '/b/Movies']);
+        expect(libraryRow(7).classList.contains('is-selected')).toBe(true);
+        expect(libraryRow(7).querySelector('[data-fp-checkbox]').getAttribute('aria-pressed')).toBe('true');
+
+        libraryRow(7).querySelector('[data-fp-checkbox]').click();
+        expect(picker.getSelected()).toEqual([]);
+        expect(libraryRow(7).classList.contains('is-selected')).toBe(false);
+    });
+
+    it('shows a library whose paths are partly checked, and a check on it checks the rest', () => {
+        const picker = libraryPicker();
+
+        picker.setSelected(['/a/Movies']);
+        expect(libraryRow(7).classList.contains('is-partial')).toBe(true);
+        expect(libraryRow(7).classList.contains('is-selected')).toBe(false);
+        expect(libraryRow(7).querySelector('[data-fp-checkbox]').getAttribute('aria-pressed')).toBe('mixed');
+
+        // A folder inside one of its paths also leaves the library partly checked.
+        picker.setSelected(['/c/Shows/Show One']);
+        expect(libraryRow(8).classList.contains('is-partial')).toBe(true);
+
+        picker.setSelected(['/a/Movies']);
+        libraryRow(7).querySelector('[data-fp-checkbox]').click();
+        expect(picker.getSelected().sort()).toEqual(['/a/Movies', '/b/Movies']);
+        expect(libraryRow(7).classList.contains('is-partial')).toBe(false);
+    });
+
+    it('selects every library from Select All on the Libraries level', () => {
+        const picker = libraryPicker();
+        const button = container.querySelector('[data-fp-select-all]');
+
+        button.click();
+        expect(picker.getSelected().sort()).toEqual(['/a/Movies', '/b/Movies', '/c/Shows', '/d/Music']);
+        expect(button.textContent).toBe('Deselect All');
+        button.click();
+        expect(picker.getSelected()).toEqual([]);
+    });
+
+    it('opens a library from its arrow, and the check made there shows on the Libraries level', async () => {
+        const picker = libraryPicker();
+        globalThis.fetch = vi.fn(() => Promise.resolve({ok: true, text: () => Promise.resolve(libraryPathsHtml(LIBRARIES[0]))}));
+
+        libraryRow(7).querySelector('[data-fp-enter]').click();
+        await tick();
+        await tick();
+
+        const url = new URL(globalThis.fetch.mock.calls[0][0], 'http://x');
+        expect(url.searchParams.get('level')).toBe('library');
+        expect(url.searchParams.get('library')).toBe('7');
+        expect(url.searchParams.get('library_level')).toBe('1');
+
+        container.querySelector('[data-fp-folder][data-path="/b/Movies"] [data-fp-checkbox]').click();
+        expect(picker.getSelected()).toEqual(['/b/Movies']);
+
+        globalThis.fetch = vi.fn(() => Promise.resolve({ok: true, text: () => Promise.resolve(librariesLevelHtml())}));
+        container.querySelector('[data-fp-crumb]').click();
+        await tick();
+        await tick();
+
+        const back = new URL(globalThis.fetch.mock.calls[0][0], 'http://x');
+        expect(back.searchParams.get('level')).toBe('libraries');
+        expect(libraryRow(7).classList.contains('is-partial')).toBe(true);
+    });
+
+    it('opens a folder of a library with that library, so its crumbs lead back through it', async () => {
+        libraryPicker(libraryPathsHtml(LIBRARIES[0]));
+        globalThis.fetch = vi.fn(() => Promise.resolve({ok: true, text: () => Promise.resolve(levelHtml([], '/a/Movies'))}));
+
+        container.querySelector('[data-fp-folder][data-path="/a/Movies"] [data-fp-enter]').click();
+        await tick();
+
+        const url = new URL(globalThis.fetch.mock.calls[0][0], 'http://x');
+        expect(url.searchParams.get('path')).toBe('/a/Movies');
+        expect(url.searchParams.get('library')).toBe('7');
+        expect(url.searchParams.get('level')).toBe('');
+    });
+
+    it('says which libraries are checked in the line under the list', () => {
+        const picker = libraryPicker();
+
+        picker.setSelected(['/a/Movies', '/b/Movies']);
+        expect(countText()).toBe('The Films library is selected.');
+
+        picker.setSelected(['/a/Movies', '/b/Movies', '/c/Shows']);
+        expect(countText()).toBe('The Films and Series libraries are selected.');
+
+        picker.setSelected(['/a/Movies', '/b/Movies', '/c/Shows/Show One']);
+        expect(countText()).toBe('The Films library and 1 other folder are selected.');
+
+        picker.setSelected(['/a/Movies', '/c/Shows/Show One']);
+        expect(countText()).toBe('2 folders are selected.');
+
+        picker.setSelected(['/a/Movies']);
+        expect(countText()).toBe('1 folder is selected.');
+
+        picker.setSelected(['/a/Movies', '/b/Movies', '/c/Shows', '/d/Music']);
+        expect(countText()).toBe('All 3 libraries are selected.');
+
+        picker.setSelected([]);
+        expect(countText()).toBe('');
+    });
+
+    it('names four or more checked libraries by their count', () => {
+        const many = [...LIBRARIES, {id: 10, name: 'Kids', paths: ['/e/Kids']}, {id: 11, name: 'Other', paths: ['/f/Other']}];
+        const picker = libraryPicker(librariesLevelHtml(many), many);
+
+        picker.setSelected(['/a/Movies', '/b/Movies', '/c/Shows', '/d/Music', '/e/Kids', '/media/Movies/Alpha']);
+        expect(countText()).toBe('4 libraries and 1 other folder are selected.');
+
+        picker.setSelected(['/a/Movies', '/b/Movies', '/c/Shows', '/d/Music']);
+        expect(countText()).toBe('The Films, Series, and Music libraries are selected.');
+    });
+
+    it('asks the server for the Libraries level only when the caller does', async () => {
+        const urls = [];
+        vi.stubGlobal('fetch', vi.fn(async (url) => {
+            urls.push(String(url));
+            return {ok: true, text: async () => buildContainer().outerHTML};
+        }));
+        const host = document.createElement('div');
+        document.body.appendChild(host);
+
+        await loadFolderPicker({container: host, multiSelect: true, libraryLevel: true});
+        await loadFolderPicker({container: host, multiSelect: true});
+
+        expect(urls[0]).toContain('library_level=1');
+        expect(urls[1]).not.toContain('library_level');
+        vi.unstubAllGlobals();
+        host.remove();
+        document.body.innerHTML = '';
+    });
+});

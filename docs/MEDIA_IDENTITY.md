@@ -212,7 +212,7 @@ value only `MetadataMergeService` writes is resolved metadata.
 | `media_titles` | `title_path`, `kind`, `title`, `title_normalized`, `release_year`, `artist` | The scanner from the path, then the merge |
 | `media_titles` | `tvdb_id`, `tmdb_id`, `imdb_id`, `musicbrainz_artist_id`, `musicbrainz_release_group_id`, `musicbrainz_release_id` | The scanner or the merge, each indexed for lookups |
 | `media_titles` | `tvmaze_id` | The merge, from Sonarr first, then a media server, and then an NFO file, with no index because nothing looks a title up by it |
-| `media_title_details` | `release_date`, `original_language`, `status`, `duration`, `certification`, `genres_json`, `studio`, the five `rating_*` columns, `release_kind`, `summary_id`, `tagline`, `original_title`, `countries_json`, `collection`, `first_source`, `metadata_choices_json` | The merge alone |
+| `media_title_details` | `release_date`, `original_language`, `status`, `duration`, `certification`, `genres_json`, `studio`, the five `rating_*` columns, `release_kind`, `summary_id`, `tagline`, `original_title`, `countries_json`, `collection`, `first_source`, `metadata_choices_json`, `metadata_sources_json` | The merge alone |
 | `media_volumes`, `media_entries` | `summary_id` | The merge alone |
 
 `media_title_details` has one row per title keyed by `media_title_id`, and a title the merge

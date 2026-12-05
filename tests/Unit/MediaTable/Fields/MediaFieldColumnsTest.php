@@ -101,8 +101,8 @@ final class MediaFieldColumnsTest extends TestCase
 
     /**
      * A field reading a `*_json` column shows raw JSON in its cell unless {@see MediaFieldColumns}
-     * says what the column holds: a name list the cell decodes, an id list it looks up, or a
-     * document it shows whole.
+     * says what the column holds: a name list the cell decodes, an object whose keys are the names,
+     * an id list it looks up, or a document it shows whole.
      */
     public function testEveryJsonColumnACatalogExposesIsDeclared(): void
     {
@@ -118,6 +118,7 @@ final class MediaFieldColumnsTest extends TestCase
                 continue;
             }
             if (!MediaFieldColumns::holdsJsonNameList($table, $field)
+                && !MediaFieldColumns::holdsJsonNameKeys($table, $field)
                 && !MediaFieldColumns::holdsJsonIdList($table, $field)
                 && !MediaFieldColumns::holdsJsonDocument($table, $field)
             ) {
