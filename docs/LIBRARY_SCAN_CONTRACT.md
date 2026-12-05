@@ -3354,7 +3354,7 @@ MediaInfo and the force passes that do not walk keep the calibrated weights.
 | The merges owed | 1.13 ms for each title `media_title_owed_merges` holds, which the merge step repays after its own titles and counts as part of its step. A connection turned on or off owes a merge of every title it touches, and on guest 941 the repayment of about 69,500 of them took 84 s of a Deep Scan & Update's 296 s while the bar stood at 99% |
 | Media info beside the media servers' lanes | 4 times its cost while their first pass runs, which takes 20 s and 30 ms a title of the largest server lane's own list |
 | A media manager's owed reads in wave 2 | each owed title at its type's cost, 139 ms for Lidarr, which the lab measured for 14 albums whose artist Tabularr stored, in 1.62 and 2.26 s, and 21 ms for Radarr, Sonarr, and an unmeasured type. A pass that holds an album with no stored artist also reads Lidarr's artist list once, priced once at 1.45 s, the gap the lab measured between 1.59 s an album with the list and 139 ms without it. Those costs were measured on a Lidarr of 3,160 artists and stand only for a Lidarr connection that has no pace of its own yet. Each pass that walks a Lidarr connection's artists times it in three parts, the artist list, the tracks of each album, and the rest, which is the artists' part, and `MediaManagerReadPaces` keeps that pace in `runtime.mediamanager_read_paces`. The next scan prices the connection's owed reads at it: one artist for each stored artist of an owed album and one for each album with none, each album, and the list once when an album has no stored artist, at the slowest pace of the type's connections. A walk that failed keeps no pace |
-| The fixed reads after the group | 3.7 s for the unlisted check and 3.5 s for each metadata provider, before their first unit |
+| The fixed reads after the group | 1.23 s for each media server the unlisted check reads, and 3.5 s for each metadata provider, before their first unit |
 
 - A sliced walk sizes the slices it has yet to reach before it reaches them. The planner counts
   only the files the database holds, so after a purge or on a new library a slice it sized near
@@ -3431,7 +3431,11 @@ MediaInfo and the force passes that do not walk keep the calibrated weights.
   14 owed albums took 22.3 s of wave 2 on production's repeat scan, which held no album, so the
   bar priced none of it.
 - The unlisted check and each provider open with reads that take seconds whatever they count,
-  3.7 s and 7.0 s on that scan, and a step with nothing to count adds none.
+  3.7 s and 7.0 s on that scan, and a step with nothing to count adds none. The unlisted check
+  opens what each media server of the scan read, its folders and its marks, so its opening is
+  priced at 1.23 s for each media server in the plan: that scan read three, guest 941's Deep Scan
+  & Update read three and took 2.3 s with nothing changed, and guest 949's Music scan read none and
+  took 5 ms, where the fixed 3.7 s held the bar at 42% when the check began.
 - Scan & Update and Deep Scan & Update force their media managers and media servers to read
   every title in scope, which `ScanPlan::forces()` names. Before the walk the scan counts the
   titles the database holds in scope by kind, through `ScanWorkloadCounter::titlesInScope()`,
