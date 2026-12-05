@@ -25,9 +25,19 @@ final class InlineStatusTest extends TestCase
         );
     }
 
+    /** A line of news, a choice, or a limit is in the info tone and leads with the info icon. */
+    public function testAnInfoLineLeadsWithTheInfoIcon(): void
+    {
+        self::assertSame(
+            '<div class="inline-status inline-status--info">' . Icon::StatusInfo->html('inline-status__icon')
+            . '<span class="inline-status__text">Listing is off.</span></div>',
+            InlineStatus::html('Listing is off.', StatusTone::Info),
+        );
+    }
+
     public function testEachToneLeadsWithItsIcon(): void
     {
-        foreach ([StatusTone::Error, StatusTone::Success, StatusTone::Warning] as $tone) {
+        foreach ([StatusTone::Error, StatusTone::Success, StatusTone::Warning, StatusTone::Info] as $tone) {
             $icon = $tone->icon();
             self::assertNotNull($icon);
             self::assertSame(

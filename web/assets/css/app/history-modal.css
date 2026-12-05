@@ -142,12 +142,11 @@
 }
 
 .history-v--moved {
-    --v-color: var(--warning);
-    --v-color-text: var(--warning-text);
-    --v-color-icon: var(--warning-icon);
-    --v-color-bg: var(--warning-bg);
-    --v-color-border: var(--warning-border);
-    --v-contrast: var(--warning-content);
+    --v-color: var(--info);
+    --v-color-text: var(--info-text);
+    --v-color-icon: var(--info-icon);
+    --v-color-bg: var(--info-bg);
+    --v-color-border: var(--info-border);
 }
 
 .history-v--missing {

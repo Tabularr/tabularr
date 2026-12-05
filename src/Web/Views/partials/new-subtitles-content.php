@@ -168,7 +168,7 @@ foreach ($subtitles['rows'] as $pageRow) {
 <?php // How many subtitles arrived while the list holds a selection, which app/new-subtitles fills, and a drawing empties.?>
 <div id="new-subtitles-arrivals" class="ns-notice" aria-live="polite"></div>
 <?php if (!$subtitles['listing'] && $subtitles['rows'] !== []): ?>
-    <?= InlineStatus::html('List New Subtitles is off in New Subtitles Settings, so no new subtitle is listed and the top bar shows no count. The subtitles listed here keep their rows and their checks.', StatusTone::Warning) ?>
+    <?= InlineStatus::html('List New Subtitles is off in New Subtitles Settings, so no new subtitle is listed and the top bar shows no count. The subtitles listed here keep their rows and their checks.', StatusTone::Info) ?>
 <?php endif; ?>
 
 <div id="new-subtitles-sink" hidden></div>

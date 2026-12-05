@@ -84,7 +84,7 @@ $instruction = ($instruction ?? null) instanceof InstallInstruction ? $instructi
                 $badges[] = [BadgeTone::Success, Icon::ActionSucceeded, 'Ready, installed by Tabularr' . ($runningVersion !== '' ? ' ' . $runningVersion : ''), $runsFrom];
             }
             if ($state === 'update-available') {
-                $badges[] = [BadgeTone::Warning, Icon::StatusWarning, 'Update to ' . $availableVersion, []];
+                $badges[] = [BadgeTone::Info, Icon::StatusInfo, 'Update to ' . $availableVersion, []];
             }
 
             // The button's wording turns on runnability, which ToolInstallState does not

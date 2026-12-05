@@ -60,6 +60,24 @@ final class UpdateCardFactsTest extends TestCase
         self::assertStringContainsString('Newer than this installation', $this->fact($xpath, 'Latest Release'));
     }
 
+    /**
+     * A newer release is news rather than a fault, so its badge takes the info tone and the info
+     * icon, as the top bar's reminder of it does, and never the warning tone.
+     */
+    public function testANewerReleaseIsMarkedInTheInfoTone(): void
+    {
+        $xpath = $this->xpath($this->render(['state' => 'available', 'latestVersion' => '0.2.0-beta', 'canApply' => true]));
+
+        $badges = $xpath->query('//span[contains(@class, "badge") and contains(., "Newer than this installation")]');
+        self::assertNotFalse($badges);
+        $badge = $badges->item(0);
+        self::assertInstanceOf(DOMElement::class, $badge);
+        self::assertStringContainsString('badge--info', $badge->getAttribute('class'));
+        self::assertStringNotContainsString('badge--warning', $badge->getAttribute('class'));
+        self::assertSame(1, $this->countNodes($xpath, '//span[contains(@class, "badge--info")]/i[contains(@class, "fa-circle-info")]'));
+        self::assertSame(0, $this->countNodes($xpath, '//i[contains(@class, "fa-triangle-exclamation")]'));
+    }
+
     /** Scheduled Check says when the system schedule runs and links to the page that changes it. */
     public function testScheduledCheckSaysWhenItRunsAndWhereToChangeIt(): void
     {
