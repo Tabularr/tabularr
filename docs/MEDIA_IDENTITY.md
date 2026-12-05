@@ -932,7 +932,9 @@ configures it. The save gives that library the path's own `library_paths` row, s
 first scan, its media servers, and its row ID, and the affinity recompute sets `library_id` on
 every file under it, reading only the files under the paths the save changed. Settings, Libraries
 offers Move to Library on each path's menu, which answers before that recompute and runs it once
-the answer is sent, because it writes every file under the path. A config.json edited by hand that
+the answer is sent, because it writes every file under the path. That save leaves config.json
+unstamped until the recompute ends, so a process that stops in between has the next start's sync
+point every file at its library, as it does after a hand edit. A config.json edited by hand that
 moves a path in one edit does the same at the next start, where the bulk deletion guard counts none
 of the path's files when a library that already exists takes the path.
 

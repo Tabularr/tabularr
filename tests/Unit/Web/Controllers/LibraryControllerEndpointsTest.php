@@ -745,10 +745,10 @@ final class LibraryControllerEndpointsTest extends TestCase
             static function (array $libraries) use (&$saved): Result {
                 $saved = $libraries;
 
-                return Result::successWithArray(['affinity_paths' => ['/media/4K']]);
+                return Result::successWithArray(['affinity_paths' => ['/media/4K'], 'config_hash' => 'h1']);
             },
         );
-        $this->moveFollowUp->expects(self::once())->method('afterMove')->with([7, 8], ['/media/4K']);
+        $this->moveFollowUp->expects(self::once())->method('afterMove')->with([7, 8], ['/media/4K'], 'h1');
         $this->viewRenderer->method('render')->willReturn('<div>libraries</div>');
 
         $response = $this->controller->movePath($this->mockRequest([
@@ -788,12 +788,12 @@ final class LibraryControllerEndpointsTest extends TestCase
                 // The eighth argument is deferAffinity.
                 $deferred = $arguments[7] ?? null;
 
-                return Result::successWithArray(['affinity_paths' => ['/media/4K']]);
+                return Result::successWithArray(['affinity_paths' => ['/media/4K'], 'config_hash' => 'h1']);
             },
         );
         $moved = [];
-        $this->moveFollowUp->method('afterMove')->willReturnCallback(static function (array $libraryIds, array $paths) use (&$moved): void {
-            $moved[] = [$libraryIds, $paths];
+        $this->moveFollowUp->method('afterMove')->willReturnCallback(static function (array $libraryIds, array $paths, string $configHash) use (&$moved): void {
+            $moved[] = [$libraryIds, $paths, $configHash];
         });
         $this->viewRenderer->method('render')->willReturn('<div>libraries</div>');
 
@@ -805,7 +805,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         self::assertSame([], $moved, 'Nothing follows the move before the answer is sent.');
         self::assertCount(1, $response->afterSendWork());
         $response->afterSendWork()[0]();
-        self::assertSame([[[7, 8], ['/media/4K']]], $moved);
+        self::assertSame([[[7, 8], ['/media/4K'], 'h1']], $moved);
     }
 
     /** @return iterable<string, array{array<string, string>, int, string}> */

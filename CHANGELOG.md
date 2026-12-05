@@ -304,6 +304,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Settings — The files of a path moved to another library are moved with it after a restart.**
+  Move to Library on Settings, Libraries answers first and then points the files under the path at
+  the library they joined. When Tabularr stopped in between, as at a restart of its service, those
+  files stayed in the library they left on the Media page and in its figures until a scan was
+  started from the page. The next start of Tabularr now points them at their library.
+
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
   When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`

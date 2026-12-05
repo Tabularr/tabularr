@@ -1747,6 +1747,7 @@ class LibraryController
         ], static fn(int $id): bool => $id > 0));
         $savedValue = $result->getValue();
         $affinityPaths = Cast::toStringList(is_array($savedValue) ? $savedValue['affinity_paths'] ?? [] : []);
+        $configHash = Cast::toString(is_array($savedValue) ? $savedValue['config_hash'] ?? '' : '');
         $this->logger->info(sprintf('Moved the library path "%s" from the library "%s" to the library "%s".', $origPath, $libraryKey, $targetKey), LogCategory::forClass(self::class));
         $targetName = Cast::toString($libraries[$targetIndex]['name'] ?? '');
         $saved = sprintf('The path "%s" is moved to the library "%s"', Cast::toString($moved['path'] ?? $origPath), $targetName !== '' ? $targetName : $targetKey);
@@ -1766,7 +1767,7 @@ class LibraryController
             Response::html($this->libraryListHtml($libraries)),
             $events !== [] ? $events : [QueuedReadEvent::NAME => ['message' => $saved . '.']],
             $this->logger,
-        )->afterSend(fn() => $this->libraryPathMoveFollowUp->afterMove($libraryIds, $affinityPaths));
+        )->afterSend(fn() => $this->libraryPathMoveFollowUp->afterMove($libraryIds, $affinityPaths, $configHash));
     }
 
     /**
