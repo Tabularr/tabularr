@@ -215,10 +215,7 @@ final class MediaServerTitleRepositoryTest extends TestCase
         self::assertSucceeded($this->titles()->upsertTitle(1, MediaServerService::from('plex'), 1, ['remote_id' => 'a', 'remote_library_id' => '7', 'tmdb_id' => 949, 'tvdb_id' => null], $this->now));
         self::assertSucceeded($this->titles()->upsertTitle(2, MediaServerService::from('plex'), 1, ['remote_id' => 'b', 'remote_library_id' => '9', 'tmdb_id' => 5000, 'tvdb_id' => 81189], $this->now));
 
-        $items = $this->titles()->itemsOfTitle(1);
-
-        self::assertSucceeded($items);
-        self::assertSame([['connection' => 'plex-1', 'libraryId' => '7', 'tmdbId' => '949', 'tvdbId' => '']], $items->getValue());
+        self::assertSame([['connection' => 'plex-1', 'libraryId' => '7', 'tmdbId' => '949', 'tvdbId' => '']], self::assertSucceeded($this->titles()->itemsOfTitle(1)));
     }
 
     public function testDisplayLabelsSubstituteInvalidUtf8WithoutEmptyingTheList(): void
