@@ -38,6 +38,7 @@ use App\Web\Presenters\ViewEscape;
  * @var int    $oldestVersion The oldest schema this release migrates, for the too-old branch.
  * @var string $logPath       Where the full detail was written.
  * @var string $updateBackup  The backup the update made before its first step, or ''.
+ * @var bool   $backupSkipped Whether the update made no backup, because the data root holds throwaway data.
  */
 
 $status = Cast::toString($status ?? MigrationStatus::Running->value);
@@ -53,6 +54,10 @@ $stepLabel = Cast::toString($stepLabel ?? '');
 $error = Cast::toString($error ?? '');
 $errorHidden = ($errorHidden ?? false) === true;
 $updateBackupGone = ($updateBackupGone ?? false) === true;
+$backupSkipped = ($backupSkipped ?? false) === true;
+// Only a data root of throwaway data skips the backup, and the setting that does it is named so
+// a developer who did not set it knows where to look.
+$noBackupSentence = "No backup was made before this update, because skip_update_backup and development_mode are both on in this data root's config.json.";
 $updateBackupName = basename(str_replace('\\', '/', $updateBackup));
 $hiddenSentence = static fn(string $what): string => 'The message that says ' . $what . ' can name folders on the computer Tabularr runs on, '
     . 'so this page shows it only in a browser that was signed in to Tabularr before the update, or in a browser on that computer.';
@@ -214,7 +219,13 @@ require __DIR__ . '/../partials/_path-display.php';
                 <li>Fix the cause if the error names one, such as a full disk or a file another program
                     holds. While this page is open, Tabularr tries the failed step again about every
                     <?= ViewEscape::escape($retryEvery) ?>.</li>
-                <?php if ($updateBackupGone): ?>
+                <?php if ($backupSkipped): ?>
+                <li>If it keeps failing, go back to the version you had with an older backup.
+                    <?= ViewEscape::escape($noBackupSentence) ?>
+                    Stop Tabularr, move the files whose names start with <code><?= ViewEscape::escape(MainDatabase::DEFAULT_FILE_NAME) ?></code> and
+                    <code><?= ViewEscape::escape(RuntimeDatabase::DB_FILE_NAME) ?></code> out of the database folder, install the
+                    older version, and start it. The page that opens lists the backups there are.</li>
+                <?php elseif ($updateBackupGone): ?>
                 <li>If it keeps failing, go back to the version you had with an older backup. The backup
                     Tabularr made before the update, <code><?= ViewEscape::escape($updateBackupName) ?></code>, is no
                     longer in its folder, and Tabularr does not make another one of a database the update
@@ -261,6 +272,10 @@ require __DIR__ . '/../partials/_path-display.php';
                 <?= ViewEscape::escape($stepLine) ?><?php else: ?>Starting<?php endif; ?><?php if ($stepLabel !== ''): ?>: <span class="gate-step-label"><?= ViewEscape::escape($stepLabel) ?></span><?php endif; ?>
 
         </p>
+
+        <?php if ($backupSkipped): ?>
+            <p class="gate-foot"><?= ViewEscape::escape($noBackupSentence) ?></p>
+        <?php endif; ?>
 
         <p class="gate-foot">
             A large library can take several minutes. Do not stop Tabularr while this is running.

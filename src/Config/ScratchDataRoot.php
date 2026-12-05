@@ -21,7 +21,8 @@ final class ScratchDataRoot
     private function __construct() {}
 
     /**
-     * The config.json document with `server.port` set to {@see PORT} and everything else kept.
+     * The config.json document with `server.port` set to {@see PORT}, `development_mode` and
+     * `skip_update_backup` on, and everything else kept.
      *
      * @param array<string, mixed> $document
      * @return array<string, mixed>
@@ -30,6 +31,10 @@ final class ScratchDataRoot
     {
         $global = is_array($document['global_config'] ?? null) ? $document['global_config'] : [];
         $global['server.port'] = self::PORT;
+        // The root holds throwaway data, so an update on it makes no backup first, which
+        // skip_update_backup does only while development_mode is on.
+        $global['development_mode'] = true;
+        $global['skip_update_backup'] = true;
         $document['global_config'] = $global;
 
         return $document;

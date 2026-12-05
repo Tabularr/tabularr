@@ -24,6 +24,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Backup — A data root of throwaway data can skip the backup before an update.** The new
+  `skip_update_backup` key in `config.json` makes an update skip the backup it takes before it
+  changes the database, which saves minutes on a large test database. It counts only while
+  `development_mode` is on too, so an ordinary install always backs up, and only a person editing
+  `config.json` can set it. An update that skips the backup writes the reason to the log, and the
+  Updating the Database page says that no backup was made. The development tools' scratch data
+  roots and a preview's new private data root turn it on.
 - **Backup — The page that offers the backup from before an update is wider.** When this version
   of Tabularr finds data that a newer version changed, the page that offers to restore the backup
   from before the update showed the backup's file name and its folder broken over two lines. The

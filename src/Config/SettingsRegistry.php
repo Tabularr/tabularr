@@ -792,6 +792,14 @@ final class SettingsRegistry
         // Read it with Config::fileSettingBool(). settingBool() on a store=file key returns
         // this registry default whatever config.json says.
         'development_mode' => ['type' => 'bool', 'category' => 'development', 'default' => '0', 'store' => self::STORE_FILE],
+        // Whether an update skips the backup it makes before its first schema step, which the
+        // development tools and the lab set on data roots that hold throwaway data, because
+        // copying and checking a large database takes minutes of each update they time. It
+        // counts only while development_mode is on too, so a person's install never loses its
+        // backup by it, and no file Tabularr ships sets it (`ShippedFilesSkipNoUpdateBackupTest`).
+        //
+        // Read it through {@see \App\Backup\PreUpdateBackup::skippedBecause()}.
+        'skip_update_backup' => ['type' => 'bool', 'category' => 'development', 'default' => '0', 'store' => self::STORE_FILE],
 
         // Script tasks.
         //
@@ -838,7 +846,7 @@ final class SettingsRegistry
      *
      * @var list<string>
      */
-    public const array HAND_EDITED_KEYS = ['script_tasks_enabled', 'development_mode', 'updates.feed_url', 'tools.trusted_folders'];
+    public const array HAND_EDITED_KEYS = ['script_tasks_enabled', 'development_mode', 'skip_update_backup', 'updates.feed_url', 'tools.trusted_folders'];
 
     // App defaults. These have no store, no UI and no save route. Edit this file to change
     // one, and reference it as `SettingsRegistry::THE_CONST` rather than restating its

@@ -188,7 +188,11 @@ back, because an older version offers the newest one when it finds this database
 reads. A backup that cannot be made runs no step and records
 `not_backed_up`, and a retry of a failed step or an upgrade that follows a restore makes no
 second one. An update that stopped before its first step and whose backup is gone since makes
-the backup again. HEALTH.md "The migration gate" covers who runs a pending migration and what the user
+the backup again. A data root of throwaway data, whose `config.json` turns on both
+`skip_update_backup` and `development_mode`, makes no backup. The port's `skippedBecause()`
+gives the reason, which the migrator writes to the log, and the migrator records
+`backupSkipped` in the state the Updating the Database page reads. RUNNING_LOCALLY.md "Skipping
+the backup before an update" lists the roots that set it. HEALTH.md "The migration gate" covers who runs a pending migration and what the user
 sees meanwhile.
 
 `SchemaConvergenceTest` compares a fresh database with a migrated one, and

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Backup;
 
 use App\Backup\Recovery\PreUpdateBackupName;
+use App\Config\Config;
 use App\Core\AppVersion;
 use App\Core\Database\Migration\UpdateBackup;
 use App\Core\Database\SqliteConnection;
@@ -12,6 +13,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use Override;
 
 /**
  * Backs up the database before an update's first schema step changes it.
@@ -30,10 +32,26 @@ final readonly class PreUpdateBackup implements UpdateBackup
     public function __construct(
         private WaitingCopy     $copies,
         private BackupRunLock   $runLock,
+        private Config          $config,
         private LoggerInterface $logger,
     ) {}
 
+    /**
+     * A data root of throwaway data skips the backup: `skip_update_backup` and `development_mode`
+     * both on in its config.json, which the development tools and the lab set and no file
+     * Tabularr ships does. Either one alone backs up as always, so a person's install never loses
+     * its backup by the first.
+     */
+    #[Override]
+    public function skippedBecause(): string
+    {
+        return $this->config->fileSettingBool('skip_update_backup') && $this->config->fileSettingBool('development_mode')
+            ? 'skip_update_backup and development_mode are both on in config.json'
+            : '';
+    }
+
     /** @return Result<string> */
+    #[Override]
     public function take(SqliteConnection $db, string $dbPath, int $fromVersion): Result
     {
         $this->logger->notice('Backing up the database before the update changes it.', LogCategory::forClass(self::class));

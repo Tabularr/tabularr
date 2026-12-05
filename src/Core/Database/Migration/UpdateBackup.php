@@ -23,4 +23,11 @@ interface UpdateBackup
      *                        copy was made and what a person does about it.
      */
     public function take(SqliteConnection $db, string $dbPath, int $fromVersion): Result;
+
+    /**
+     * Why this install makes no backup before an update, as the end of a sentence that starts
+     * "No backup was made before the update, because", or '' when it makes one. Only a data root
+     * that holds throwaway data skips it.
+     */
+    public function skippedBecause(): string;
 }

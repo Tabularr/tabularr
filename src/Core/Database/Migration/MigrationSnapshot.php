@@ -44,6 +44,12 @@ final readonly class MigrationSnapshot
          * update made, has no backup step. The backup is done once `updateBackup` names it.
          */
         public bool            $backupStep = false,
+        /**
+         * Whether this update made no backup because the data root holds throwaway data, which
+         * {@see UpdateBackup::skippedBecause()} says, so the Updating the Database page says that
+         * no backup was made rather than naming one.
+         */
+        public bool            $backupSkipped = false,
     ) {}
 
     /** The default reading when no state file exists, meaning nothing has ever migrated here. */
@@ -121,6 +127,7 @@ final readonly class MigrationSnapshot
             'oldestVersion'  => $this->oldestVersion,
             'updateBackup'   => $this->updateBackup,
             'backupStep'     => $this->backupStep,
+            'backupSkipped'  => $this->backupSkipped,
         ];
     }
 
