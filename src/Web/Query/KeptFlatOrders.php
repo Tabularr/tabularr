@@ -33,9 +33,7 @@ use App\Core\Utils\RowCast;
  * {@see \App\Core\Database\Schema\MediaChangeJournal}, and copied to runtime.db. The first block
  * of a view that finds no order, or one a change reached, is read as before, because building the
  * order costs more than reading one block, and the order is built once that block's answer is
- * sent, see {@see keep()}, so the person waits for neither. The first block holds the view's
- * lock from before it looks for the order until the build ends, so a block another request asks
- * for meanwhile waits for the order and reads it. A later block that still finds none
+ * sent, see {@see keep()}, so the person waits for neither. A later block that still finds none
  * builds it before it answers. A later block reads the files that changed since from the journal and from the file
  * ids above the highest the order saw, as {@see KeptFolderViews} does. When none of them is in the
  * order and none of them is a file the view shows now, the order stays as it is and only its marks
@@ -89,22 +87,17 @@ class KeptFlatOrders
      * and of the changed files with true. The text and bindings of the first say which view the
      * order holds, so an order whose filter, sort, or hidden libraries changed is built again.
      *
-     * A request that holds the view's lock, see {@see hold()}, passes it as `$held`, and the block
-     * then takes the lock no second time.
-     *
      * @param \Closure(bool): BuiltQuery $order
      * @return array{ids: list<int>, total_files: int}|null
      */
-    public function block(string $key, \Closure $order, int $offset, int $limit, bool $build = true, ?HeldFolderCountLock $held = null): ?array
+    public function block(string $key, \Closure $order, int $offset, int $limit, bool $build = true): ?array
     {
         $full = $order(false);
         $hash = self::hashOf($full);
         if (isset($this->refused[$hash])) {
             return null;
         }
-        $kept = $held !== null
-            ? $this->current($key, $hash, $full, $order, $build)
-            : $this->lock->run('flat ' . $key, fn(): ?array => $this->current($key, $hash, $full, $order, $build));
+        $kept = $this->lock->run('flat ' . $key, fn(): ?array => $this->current($key, $hash, $full, $order, $build));
         if (!is_array($kept)) {
             return null;
         }
@@ -117,17 +110,6 @@ class KeptFlatOrders
         ));
 
         return $ids === null ? null : ['ids' => array_map(RowCast::int(...), array_values($ids)), 'total_files' => RowCast::int($kept['total_files'] ?? null)];
-    }
-
-    /**
-     * Takes the lock of the view `$key`, which a first block holds from before it looks for the
-     * order until {@see keep()} has built it, or null when the lock file cannot be opened. A lock
-     * another request held past the time limit comes back holding nothing, and the request then
-     * goes on without it, as {@see FolderCountLock::run()} does.
-     */
-    public function hold(string $key): ?HeldFolderCountLock
-    {
-        return $this->lock->hold('flat ' . $key);
     }
 
     /** Whether this worker found that the order of `$full` cannot be kept, see {@see KeptFolderViews::fixedTables()}. */
@@ -143,24 +125,9 @@ class KeptFlatOrders
      * than build it, and a block another worker asks for meanwhile waits for the build and reads
      * what it stored.
      *
-     * A first block that held the view's lock since it looked for the order passes it as `$held`,
-     * which is let go once the build ends.
-     *
      * @param \Closure(bool): BuiltQuery $order the same as {@see block()} takes
      */
-    public function keep(string $key, \Closure $order, ?HeldFolderCountLock $held = null): void
-    {
-        try {
-            $this->keepHeld($key, $order, $held);
-        } finally {
-            $held?->release();
-        }
-    }
-
-    /**
-     * @param \Closure(bool): BuiltQuery $order
-     */
-    private function keepHeld(string $key, \Closure $order, ?HeldFolderCountLock $held): void
+    public function keep(string $key, \Closure $order): void
     {
         $startedAt = $this->clock->now();
         $full = $order(false);
@@ -168,9 +135,7 @@ class KeptFlatOrders
         if (isset($this->refused[$hash])) {
             return;
         }
-        $kept = $held !== null
-            ? $this->current($key, $hash, $full, $order, true)
-            : $this->lock->run('flat ' . $key, fn(): ?array => $this->current($key, $hash, $full, $order, true));
+        $kept = $this->lock->run('flat ' . $key, fn(): ?array => $this->current($key, $hash, $full, $order, true));
         $this->logger->debug(sprintf(
             'Kept Flat view order made ready after the first block in %.2fms (files=%s).',
             ($this->clock->now() - $startedAt) * 1000,

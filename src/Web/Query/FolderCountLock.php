@@ -101,11 +101,9 @@ class FolderCountLock
     /**
      * Takes the lock of `$key`, waiting for any other holder up to the time limit, and returns the
      * held lock, which the caller releases, or null when the lock file cannot be opened. A lock
-     * that was not free within the limit is returned with `locked` false, and holds nothing. A
-     * request that answers before it builds, as the first block of a Flat view does, holds the lock
-     * from before its answer until the build ends, so a request that comes meanwhile waits for what
-     * the build stores. The lock is let go when the held lock is released or destroyed, so a request
-     * that fails before its build never keeps it.
+     * that was not free within the limit is returned with `locked` false, and holds nothing. The
+     * lock is let go when the held lock is released or destroyed, so a request that fails while it
+     * holds the lock never keeps it.
      */
     public function hold(string $key): ?HeldFolderCountLock
     {

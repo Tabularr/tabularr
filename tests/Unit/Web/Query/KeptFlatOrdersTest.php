@@ -24,7 +24,6 @@ use App\Web\Query\TransientCountMemo;
 use App\Web\Repositories\FolderInterleavedPaginator;
 use App\Web\Repositories\MediaTableRepository;
 use Tests\Support\LibraryMutationDatabaseTest;
-use Tests\Support\Temp\TemporaryDirectory;
 use Tests\Support\Web\MissingCountCache;
 use Tests\Support\Web\RowHydratorFactory;
 use Tests\Support\Web\SeedsMediaTableRows;
@@ -244,52 +243,6 @@ final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
         self::assertSame([103], $this->ids($repository, $third));
     }
 
-    /**
-     * TABLE-FIRST-BLOCK-AND-PLAN-GUARDS 5: a first block asked for again while the order of its
-     * view was built, by a reload or a new tab, read the view's own query beside the build, 452 ms
-     * for the series of the large library against 221 ms for the first block. The first block holds
-     * the view's lock from before it looks for the order until the build after its answer ends, so
-     * a request on either worker waits for the order and reads it.
-     */
-    public function testTheFirstBlockHoldsTheViewsLockUntilItsOrderIsBuilt(): void
-    {
-        $locks = TemporaryDirectory::create('kept-flat-locks');
-        $repository = $this->repository(new MediaTableQueryBuilder(), $locks);
-        $first = $this->state(self::SERIES, 'size', 'asc');
-        self::assertTrue($repository->fetchRows($first, ['file.filename'])->isSuccess());
-        self::assertNotNull($first->afterAnswer);
-        self::assertSame(1, self::heldLocks($locks), 'The first block let the view\'s lock go before its order was built.');
-
-        ($first->afterAnswer)();
-        self::assertSame(0, self::heldLocks($locks), 'The build kept the view\'s lock.');
-        self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_flat_orders'));
-
-        // A request whose work after the answer never runs lets the lock go when it ends.
-        $other = $this->state(self::SRT, 'size', 'asc');
-        self::assertTrue($repository->fetchRows($other, ['file.filename'])->isSuccess());
-        self::assertSame(1, self::heldLocks($locks));
-        $other = null;
-        self::assertSame(0, self::heldLocks($locks), 'A request that ended kept the view\'s lock.');
-    }
-
-    /** How many of the lock files in `$folder` another worker cannot take now. */
-    private static function heldLocks(string $folder): int
-    {
-        $held = 0;
-        foreach (glob($folder . '/folder-count-*.lock') ?: [] as $file) {
-            $handle = fopen($file, 'c');
-            self::assertNotFalse($handle);
-            if (flock($handle, LOCK_EX | LOCK_NB)) {
-                flock($handle, LOCK_UN);
-            } else {
-                $held++;
-            }
-            fclose($handle);
-        }
-
-        return $held;
-    }
-
     /** @return list<int> */
     private function ids(MediaTableRepository $repository, MediaQueryState $state): array
     {
@@ -363,17 +316,17 @@ final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
         return $rows;
     }
 
-    private function keptOrders(?ConnectionChangeProbe $probe = null, ?string $locks = null): KeptFlatOrders
+    private function keptOrders(?ConnectionChangeProbe $probe = null): KeptFlatOrders
     {
         $results = new ResultHandler($this->logger);
         $probe ??= new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results);
         $writers = self::createStub(RunningWriters::class);
         $views = new KeptFolderViews($this->main, $this->factory, $this->logger, $results, $probe, $writers, new SystemMonotonicClock(), new FolderCountLock(sys_get_temp_dir()));
 
-        return new KeptFlatOrders($this->main, $this->factory, $this->logger, $results, $probe, $views, new SystemMonotonicClock(), new FolderCountLock($locks ?? sys_get_temp_dir()));
+        return new KeptFlatOrders($this->main, $this->factory, $this->logger, $results, $probe, $views, new SystemMonotonicClock(), new FolderCountLock(sys_get_temp_dir()));
     }
 
-    private function repository(MediaTableQueryBuilder $builder, ?string $locks = null): MediaTableRepository
+    private function repository(MediaTableQueryBuilder $builder): MediaTableRepository
     {
         $results = new ResultHandler($this->logger);
         $probe = new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results);
@@ -393,7 +346,7 @@ final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
             $results,
             new TransientCountMemo($probe),
             self::createStub(\App\Web\Repositories\SearchFileEstimate::class),
-            keptFlatOrders: $this->keptOrders($probe, $locks),
+            keptFlatOrders: $this->keptOrders($probe),
         );
     }
 }

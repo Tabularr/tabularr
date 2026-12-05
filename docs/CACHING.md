@@ -239,10 +239,8 @@ once the answer is sent, so the order is usually ready before the grid asks for 
 later block that finds no current order builds it before it answers, because reading it from the
 view's own query at a deep offset costs more than the build. The build is one read into a TEMP table
 that is then copied in a short write, so it costs about what sorting the view once costs plus the
-write. The first block holds the view's `FolderCountLock` from before it looks for the order until
-the build after its answer ends, so a first block asked again meanwhile, by a reload or a new tab on
-either worker, waits for the order and reads it, rather than read the view's own query beside the
-build. A block reads the files that
+write. A first block asked again while the order is being built reads the view's own query once
+more, because waiting for the order would cost it the first block's answer and the build together. A block reads the files that
 changed since the order was built from the change journal, which DATABASE.md "Change journal"
 describes, and the `media_files` IDs above the highest the order saw. When none of those files is
 in the order or shown by the view now, the order stays and only its mark moves. When one is, the

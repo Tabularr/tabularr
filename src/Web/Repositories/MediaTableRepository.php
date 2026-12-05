@@ -634,10 +634,7 @@ class MediaTableRepository
      * block, 0.71 s against 0.55 s for the series of a library of a million files, and every later
      * block then reads the order in about 15 ms. A later block that finds no order builds it before
      * it answers, because reading a block deep in the view sorts every file before it and costs
-     * more than the build. The first block holds the view's lock from before it looks for the order
-     * until the build ends, so a block asked for meanwhile, by a reload or a new tab on either
-     * worker, waits for the order and reads it rather than read the view's own query beside the
-     * build, which cost it twice the first block's time.
+     * more than the build.
      *
      * @param string[] $visibleColumnKeys
      * @return Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int}>|null
@@ -655,19 +652,17 @@ class MediaTableRepository
         $key = sha1(implode(' ', [$state->cacheKey(), $state->sort, $state->dir, $state->naturalSort ? 'natural' : 'binary']));
         $order = fn(bool $changedOnly): BuiltQuery => $this->mediaTableQueryBuilder->buildKeptOrderQuery($plain, $changedOnly) ?? new BuiltQuery('SELECT NULL AS id WHERE 0', []);
         $firstBlock = $state->offset() === 0;
-        $held = $firstBlock ? $this->keptFlatOrders->hold($key) : null;
-        $block = $this->keptFlatOrders->block($key, $order, $state->offset(), $state->perPage ?? 0, !$firstBlock, $held);
+        $block = $this->keptFlatOrders->block($key, $order, $state->offset(), $state->perPage ?? 0, !$firstBlock);
         if ($block === null) {
             if ($firstBlock) {
                 $orders = $this->keptFlatOrders;
-                $state->afterAnswer = static function () use ($orders, $key, $order, $held): void {
-                    $orders->keep($key, $order, $held);
+                $state->afterAnswer = static function () use ($orders, $key, $order): void {
+                    $orders->keep($key, $order);
                 };
             }
 
             return null;
         }
-        $held?->release();
         // Every file of the order passes the filter, so its rows are read by id without testing the
         // rules again, which on a rule over another table costs 175 ms of a 176 ms block.
         $named = clone $state;
