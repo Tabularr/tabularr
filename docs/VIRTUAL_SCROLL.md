@@ -470,6 +470,16 @@ read the set a newer build replaced reads its titles to the end.
   million files. Without it SQLite read every row of `media_files`, 320 MB, and the first visit after
   an idle spell took 9 seconds where it takes 1. `PostersSetPlansOnLiveStatisticsTest` holds the
   plan of every statement of the build on the statistics of such a library.
+- A set built again after a file changed reads its matches from the view `KeptFolderViews` keeps of
+  its filter, each title a folder of its files, which is first brought up to date from the files
+  the journal of changed files names, so only the order and the store run again, about 0.1 to
+  0.15 s on a library of a million files where a full match takes 0.35 to 0.57 s with the database
+  in memory and 1.1 to 1.2 s with the disk cache dropped. The view is kept as a Folder view is,
+  built as a task run starts when a page read it in the last day, or while a run runs, so a view
+  no run built is matched as before. A view with a search, a folder, or a rule on a title's own
+  fields is not kept, because its filter reads the title a second time, which the journal cannot
+  keep. `TitleCardRepositoryTest` holds that a kept set lists what a full match lists after each
+  kind of write a scan makes.
 
 On a library of 70,000 titles and a million files, two workers on a Debian guest, the first visit
 after a restart with the disk cache dropped takes about 1.8 s when the set is built and 0.8 to 1.2 s

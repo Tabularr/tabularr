@@ -60,7 +60,7 @@ final class TaskMonitorFilesViewTest extends TestCase
         self::assertStringContainsString('none matched this task\'s input rules', $html);
         // The empty-state illustration is drawn at random from the task_files_not_found
         // pool (SettingsRegistry::ILLUSTRATION_POOLS), not the static noresults.svg.
-        self::assertMatchesRegularExpression('~src="/assets/img/robot/[\w-]+\.svg\?v=\d+"~', $html);
+        self::assertMatchesRegularExpression('~src="/assets/img/robot/[\w-]+\.svg\?v=[0-9a-f]{16}"~', $html);
         self::assertStringNotContainsString('/assets/img/noresults.svg', $html);
         // The robot sits in the art box that reserves its 5 by 3 space.
         self::assertMatchesRegularExpression('~<span class="empty-state__art"><img class="empty-state__illustration"[^>]*width="500" height="300"></span>~', $html);

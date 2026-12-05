@@ -18,6 +18,8 @@ use App\MediaServer\Support\MediaServerColumnGroups;
 use App\MediaServer\Support\MediaServerWinningRow;
 use App\MediaTable\Fields\FilterValueParser;
 use App\MediaTable\Fields\TrackPosition;
+use App\MetadataProvider\Support\MetadataProviderColumnGroups;
+use App\Nfo\Source\NfoColumnGroups;
 use App\Web\Models\MediaQueryState;
 
 /**
@@ -40,9 +42,13 @@ use App\Web\Models\MediaQueryState;
  * its group marks and no others. An AND group is answered from one rule only when every other rule
  * reads the same row, as the title rules of Missing IDs all read the file's title. Date Added reads a
  * media server's date or else the file's modified time, so its two sets each hold more than it marks,
- * and the table's own condition for Date Added tests their files. A style with a group no set
- * answers, such as one that reads a file's tracks, is left to the table's statement, {@see plan()}
- * answering null.
+ * and the table's own condition for Date Added tests their files. Duplicate Group Size reads the
+ * groups of files that share their content sample and size from their index, so a style of that
+ * rule alone is read from its set too. A group with a rule on a title source, such as the genres of
+ * Genre Mood Dots, is read from the titles whose row meets that rule, and the table's own condition
+ * tests their files, and a group with a rule on a service this install has no connection for marks
+ * nothing and has no set. A style with a group no set answers, such as one that reads a file's
+ * tracks, is left to the table's statement, {@see plan()} answering null.
  */
 final readonly class StyleMarkedSets
 {
@@ -65,6 +71,19 @@ final readonly class StyleMarkedSets
     /** The title rules that narrow a title's set, though a file with no title also meets them. */
     private const array TITLE_NARROWING = ['is_null', 'is_not_null'];
 
+    /** The calculated file field that counts the live files of the same content sample and size. */
+    private const string DUPLICATE_FIELD = 'duplicate_group_size';
+
+    /**
+     * The files of the keys a set of the Media table's filter names, by the column the keys are of,
+     * where `%s` stands for the statement of the keys.
+     */
+    private const array KEY_FILES = [
+        'id' => 'SELECT _k.id AS id FROM %s _k',
+        'media_item_id' => 'SELECT _f.id AS id FROM %s _k CROSS JOIN media_files _f ON _f.media_item_id = _k.id',
+        'media_title_id' => 'SELECT _f.id AS id FROM %s _k CROSS JOIN media_items _i ON _i.media_title_id = _k.id CROSS JOIN media_files _f ON _f.media_item_id = _i.id',
+    ];
+
     /** The field of the Servarr and media server tables an index reads, which V290 made. */
     private const string REMOTE_ADDED = 'remote_added_at';
 
@@ -79,7 +98,7 @@ final readonly class StyleMarkedSets
     public static function plan(MediaQueryState $state, int $cap): ?self
     {
         $groups = self::groups($state->filterRules);
-        if (count($groups) < 2) {
+        if (count($groups) < 2 && !($groups !== [] && self::isDuplicateGroup($groups[0]))) {
             return null;
         }
         $alloc = new SqlPlaceholderAllocator('mk');
@@ -220,6 +239,9 @@ final readonly class StyleMarkedSets
      */
     private static function groupSets(array $group, SqlPlaceholderAllocator $alloc, int $now): ?array
     {
+        if (array_any($group, static fn(array $rule): bool => ($rule['operator'] ?? '') === FilterConditionBuilder::MATCHES_NOTHING)) {
+            return [];
+        }
         foreach ($group as $rule) {
             if (!self::plain($rule)) {
                 return null;
@@ -230,7 +252,46 @@ final readonly class StyleMarkedSets
             return self::titleSet($group, $alloc);
         }
 
-        return count($group) === 1 ? self::ruleSets($group[0], $alloc, $now) : null;
+        return (count($group) === 1 ? self::ruleSets($group[0], $alloc, $now) : null) ?? self::titleRowSet($group, $alloc);
+    }
+
+    /**
+     * The files of the titles whose row of one title source meets one rule of the group, such as the
+     * titles whose genres Sonarr lists as Horror, read by the statement that keeps the Media table's
+     * set of that rule, {@see FilterSetSourceBuilder::filterSetSourceForRule()}. A title source holds
+     * one row for each title, so the statement reads a few tens of thousands of rows where the table's
+     * own statement tests every file of the library. The files of those titles hold every file the
+     * group marks, because a file the group marks meets each of its rules, and the table's own
+     * condition tests them, which also applies the group's other rules, such as the rule that the
+     * file's media manager can be used. Null when no rule of the group reads a title source.
+     *
+     * @param list<array<string, mixed>> $group
+     * @return array<string, array{from: string, condition: SqlFragment, exact: bool}>|null
+     */
+    private static function titleRowSet(array $group, SqlPlaceholderAllocator $alloc): ?array
+    {
+        foreach ($group as $rule) {
+            $source = Cast::toString($rule['source'] ?? '');
+            $operator = Cast::toString($rule['operator'] ?? '');
+            if (!self::readsTitleRow($source) || $operator === 'is_null' || FilterValueConditions::isNegativeOperator($operator)) {
+                continue;
+            }
+            $set = FilterSetSourceBuilder::filterSetSourceForRule('style-marks', $rule, false, $alloc);
+            $from = $set === null || $set->negated ? null : (self::KEY_FILES[$set->keyColumn] ?? null);
+            if ($set !== null && $from !== null) {
+                return ['rule.' . $source . '.' . $set->keyColumn => ['from' => $from, 'condition' => new SqlFragment($set->keySelectSql, $set->bindings), 'exact' => false]];
+            }
+        }
+
+        return null;
+    }
+
+    /** Whether a source reads one row for each title: the title's own, its media manager's, its NFO's, a media server's, or a metadata provider's. */
+    private static function readsTitleRow(string $source): bool
+    {
+        return in_array($source, ['title', 'mediamanager_title', NfoColumnGroups::TITLE], true)
+            || MetadataProviderColumnGroups::isGrain($source, 'title')
+            || (MediaServerColumnGroups::parse($source)['grain'] ?? null) === 'title';
     }
 
     /**
@@ -294,6 +355,9 @@ final readonly class StyleMarkedSets
         if ($source === 'calc_file' && $field === 'added_at') {
             return self::dateAddedSets($rule, $alloc, $now);
         }
+        if ($source === 'calc_file' && $field === self::DUPLICATE_FIELD) {
+            return self::duplicateSet($rule, $alloc);
+        }
         $from = match (true) {
             $source === 'file' && in_array($field, self::FILE_FIELDS, true)
                 => 'SELECT _ss.id AS id FROM media_files _ss WHERE _ss.deleted_at IS NULL AND %s',
@@ -346,6 +410,48 @@ final readonly class StyleMarkedSets
                 . $files . $ofService . MediaServerWinningRow::inUsePredicate('_ss') . ' AND %s',
             default => null,
         };
+    }
+
+    /**
+     * Whether a group is one rule on Duplicate Group Size, which no index of the table answers, so
+     * a style of that rule alone is read from its set rather than by the table's statement, which
+     * groups every file of the library by its content: 7 to 9 s on a library of a million files.
+     *
+     * @param list<array<string, mixed>> $group
+     */
+    private static function isDuplicateGroup(array $group): bool
+    {
+        return count($group) === 1 && ($group[0]['source'] ?? '') === 'calc_file' && ($group[0]['field'] ?? '') === self::DUPLICATE_FIELD && self::plain($group[0]);
+    }
+
+    /**
+     * The files of every group of live files that share their content sample and size, as Duplicate
+     * Group Size counts them, with more files than the rule asks for, read from
+     * `idx_media_files_edge_live` in its order. A file alone in its group, or of no sample, counts
+     * one, so only a rule that one never meets has this set: more than one or more, at least two or
+     * more, or exactly two or more.
+     *
+     * @param array<string, mixed> $rule
+     * @return array<string, array{from: string, condition: SqlFragment, exact: bool}>|null
+     */
+    private static function duplicateSet(array $rule, SqlPlaceholderAllocator $alloc): ?array
+    {
+        $values = array_values((array) ($rule['values'] ?? []));
+        $value = count($values) === 1 ? filter_var($values[0], FILTER_VALIDATE_INT) : false;
+        $operator = Cast::toString($rule['operator'] ?? '');
+        $sign = ['gt' => '>', 'gte' => '>=', 'eq' => '='][$operator] ?? null;
+        if ($value === false || $sign === null || ($operator === 'gt' ? $value < 1 : $value < 2)) {
+            return null;
+        }
+        $size = $alloc->next();
+
+        return ['calc_file.' . self::DUPLICATE_FIELD => [
+            'from' => 'SELECT _f.id AS id FROM (SELECT _ss.edge_hash, _ss.file_size FROM media_files _ss INDEXED BY idx_media_files_edge_live'
+                . ' WHERE _ss.deleted_at IS NULL AND _ss.edge_hash IS NOT NULL GROUP BY _ss.edge_hash, _ss.file_size HAVING %s) _g'
+                . ' CROSS JOIN media_files _f INDEXED BY idx_media_files_edge_live ON _f.edge_hash = _g.edge_hash AND _f.file_size = _g.file_size AND _f.deleted_at IS NULL',
+            'condition' => new SqlFragment('COUNT(*) ' . $sign . ' ' . $size, [$size => [$value, SQLITE3_INTEGER]]),
+            'exact' => true,
+        ]];
     }
 
     /**

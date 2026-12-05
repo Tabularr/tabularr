@@ -8,8 +8,8 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 
 /**
- * The two halves of one invariant: layout.php stamps ?v=<filemtime> on every
- * same-origin asset URL, and the Caddyfile only promises an immutable year to
+ * The two halves of one invariant: layout.php stamps ?v=<hash of the file's bytes> on
+ * every same-origin asset URL, and the Caddyfile only promises an immutable year to
  * URLs that carry that stamp.
  *
  * Break either half and the browser is back to guessing freshness from
@@ -58,19 +58,19 @@ final class StaticAssetCachingTest extends TestCase
 
         $unversioned = array_values(array_filter(
             $urls,
-            static fn(string $url): bool => preg_match('~\?v=\d+$~', $url) !== 1,
+            static fn(string $url): bool => preg_match('~\?v=[0-9a-f]{16}$~', $url) !== 1,
         ));
 
         self::assertSame(
             [],
             $unversioned,
-            'These asset URLs carry no ?v=<filemtime>, so the Caddyfile can only give them '
+            'These asset URLs carry no ?v=<hash>, so the Caddyfile can only give them '
             . 'a day of freshness instead of an immutable year: ' . implode(', ', $unversioned),
         );
     }
 
     /** A changed robot is a new URL, so it shows on the next page load rather than a day later. */
-    public function testEveryIllustrationUrlCarriesItsFileMtime(): void
+    public function testEveryIllustrationUrlCarriesTheHashOfItsFile(): void
     {
         [$html, $projectRoot] = $this->renderLayout();
 
@@ -87,7 +87,7 @@ final class StaticAssetCachingTest extends TestCase
             foreach ($urls as $url) {
                 self::assertIsString($url);
                 $path = strtok($url, '?');
-                self::assertSame($path . '?v=' . filemtime($projectRoot . '/web' . $path), $url);
+                self::assertSame($path . '?v=' . substr((string) hash_file('xxh128', $projectRoot . '/web' . $path), 0, 16), $url);
             }
         }
     }

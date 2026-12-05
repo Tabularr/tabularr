@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Repositories;
 
+use App\Backup\RestoreSettlement;
 use App\Config\SettingsRegistry;
 use App\Core\Database\Schema\CacheSchema;
+use App\Core\Database\SqliteConnection;
 use App\Web\Models\MediaQueryState;
 use App\Web\Models\TitleCard;
 use App\Web\Models\TitleCardPage;
@@ -127,6 +129,43 @@ final class TitleSetsAcrossWorkersTest extends LibraryMutationDatabaseTest
         $this->now += SettingsRegistry::TITLE_SET_STAMP_SECONDS;
         $later = $this->otherConnection();
         self::assertSame([1, 3, 2], self::ids($this->page($this->worker($later), $block)), 'Once the stamp has run out, the block reads the new name.');
+    }
+
+    /**
+     * A restored backup whose files differ from the replaced database's, though their stamp is the
+     * one a stored set was built under, never serves that set: a backup that removed Gamma where the
+     * live database brought Gone back advanced the generation as often, and the set the live
+     * database stored a moment before the restore still names Gone and Gamma.
+     */
+    public function testASetStoredBeforeARestoreIsNotServedAfterIt(): void
+    {
+        $backup = $this->root . '/backup.db';
+        self::assertTrue($this->db->exec("VACUUM INTO '" . $backup . "'"), $this->db->lastErrorMsg());
+        $copy = new SqliteConnection($backup);
+        self::assertTrue($copy->exec("UPDATE media_files SET deleted_at = '2026-11-02 00:00:00' WHERE id = 300"), $copy->lastErrorMsg());
+        $copy->close();
+        $this->exec('UPDATE media_files SET deleted_at = NULL WHERE id = 500');
+        self::assertSame(['alpha', 'Beta', 'Gamma', 'Gone'], self::names($this->page($this->worker(), self::postersState())));
+        self::assertSame($this->stampOf($this->databasePath()), $this->stampOf($backup), 'The backup does not share the stamp of the stored set, so the test proves nothing.');
+
+        $floors = RestoreSettlement::floorsOf($this->db);
+        self::assertTrue($floors->isSuccess(), $floors->getMessage());
+        $settled = RestoreSettlement::settle($backup, $floors->getValue());
+        self::assertTrue($settled->isSuccess(), $settled->getMessage());
+
+        $restored = $this->workerConnection($backup, $this->root . '/runtime.db', $this->logger);
+        $cards = $this->postersWorker($restored, $backup, $this->root . '/title-sorts', $this->logger);
+        self::assertSame(['alpha', 'Beta'], self::names($this->page($cards, self::postersState())), 'The set stored before the restore was served after it.');
+    }
+
+    private function stampOf(string $path): int
+    {
+        $db = new SqliteConnection($path, SQLITE3_OPEN_READONLY);
+        $stamp = $db->querySingle("SELECT COALESCE(SUM(generation), 0) + COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'media_files'), 0) FROM library_file_generations");
+        $db->close();
+        self::assertIsInt($stamp);
+
+        return $stamp;
     }
 
     private function worker(?RowCountingSqliteConnection $db = null): TitleCardRepository

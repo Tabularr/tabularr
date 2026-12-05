@@ -628,6 +628,33 @@ class MediaTableQueryBuilder
     }
 
     /**
+     * Every file {@see buildTitleMatchSetQuery()} counts, one row each with its id as `file_id` and
+     * its title's id as `directory`, or an empty text for a file of no title, so
+     * {@see KeptFolderViews} keeps a Posters view's matches as it keeps a Folder view's folders,
+     * each title a folder of its files.
+     *
+     * With `$changedOnly` the rows are those of the files whose ids {@see KeptFolderViews} put in
+     * the TEMP table it names, sought by their ids, and each rule tests the row of each file, as
+     * {@see FolderGroupQueryBuilder::buildMembershipQuery()} does.
+     */
+    public function buildTitleMembershipQuery(MediaQueryState $state, bool $changedOnly = false): BuiltQuery
+    {
+        $alloc = new SqlPlaceholderAllocator();
+        $dependencies = MediaTableJoins::resolveDependencies($state, [], true);
+        $where = $this->whereBuilder->buildWhere($state, $dependencies, $alloc, everyFile: !$changedOnly, knownFiles: $changedOnly);
+        $scopeIndex = $changedOnly ? null : MediaTableIndexHints::scopeSeekIndex($state, $where->sql);
+        $changed = $changedOnly ? ' AND mf.id IN (SELECT id FROM temp.' . KeptFolderViews::CHANGED_TABLE . ')' : '';
+
+        return new BuiltQuery(
+            "SELECT /* plan-audit-allow */ mf.id AS file_id, COALESCE(mi_ts.media_title_id, '') AS directory
+                FROM media_files mf" . ($scopeIndex !== null ? ' INDEXED BY ' . $scopeIndex : '') . '
+                LEFT JOIN media_items mi_ts ON mi_ts.id = mf.media_item_id
+                ' . MediaTableJoins::buildJoinSql($dependencies) . $where->sql . $changed,
+            $where->bindings,
+        );
+    }
+
+    /**
      * The files Folder view lists under the request's filter, each with its folder `d`, its item,
      * extension, and size, and the projection of the columns whose value is read from one.
      *

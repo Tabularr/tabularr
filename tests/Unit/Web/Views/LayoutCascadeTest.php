@@ -76,7 +76,7 @@ final class LayoutCascadeTest extends TestCase
         // features, so the frame loads first and each view is imported into the features layer.
         foreach (['library-stats-panel', 'media-detail-panel'] as $panel) {
             self::assertMatchesRegularExpression(
-                '~/assets/css/app/' . $panel . '\.css\?v=\d+"\) layer\(features\);~',
+                '~/assets/css/app/' . $panel . '\.css\?v=[0-9a-f]{16}"\) layer\(features\);~',
                 $html,
                 "$panel must be imported into the features layer",
             );

@@ -97,7 +97,7 @@ final class HtmxVendoringTest extends TestCase
     {
         $html = $this->renderLayout();
 
-        $pattern = '~<script[^>]*src="' . preg_quote(self::SOURCE_URL, '~') . '\?v=\d+"[^>]*'
+        $pattern = '~<script[^>]*src="' . preg_quote(self::SOURCE_URL, '~') . '\?v=[0-9a-f]{16}"[^>]*'
             . 'integrity="sha384-([A-Za-z0-9+/=]+)"~';
         if (preg_match($pattern, $html, $found) !== 1) {
             self::fail('The htmx script tag carries no sha384 integrity attribute.');

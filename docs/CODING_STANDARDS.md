@@ -777,7 +777,9 @@ scan path.
 ### JavaScript structure (when you must write JS)
 
 JS is native ES modules under `web/assets/js/app/`, loaded through the PHP-generated import
-map in `layout.php` and cache-busted with `filemtime`. There is no bundler and no build step.
+map in `layout.php`, each URL stamped with a hash of its file's bytes by `AssetVersionStamp`, so
+an update makes a browser fetch only the files that changed. There is no bundler and no build
+step. `MediaPageRequestBudgetTest` holds the files a page fetches before it runs to a budget.
 
 - One concern per module, named for its domain, and never a catch-all file. Length is a
   prompt to look for a second concern rather than a limit. A module past about 600 lines

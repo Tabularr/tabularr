@@ -29,7 +29,7 @@ $assetStamp = AssetVersionStamp::fromServer();
 $assetRoot = $assetStamp->webRoot;
 $cssDir = $assetRoot . '/assets/css/app';
 
-// Same ?v=<filemtime> stamping the app layout uses, so the Caddyfile's immutable-year
+// Same ?v=<hash of the file> stamping the app layout uses, so the Caddyfile's immutable-year
 // rule applies here too (a changed file is a changed URL). fonts.css and tokens.css come first
 // and the themes after them in the same layer, as in layout.php, because a theme overrides the
 // defaults tokens.css gives on `:root` only by coming later.
