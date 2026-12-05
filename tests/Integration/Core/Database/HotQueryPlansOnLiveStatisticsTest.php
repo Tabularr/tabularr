@@ -6,9 +6,11 @@ namespace Tests\Integration\Core\Database;
 
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqliteConnection;
+use App\Core\Database\TitleSearch;
 use App\Core\Utils\RowCast;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
+use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Library\Identity\MediaTitleMovePairRepository;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\Nfo\Source\NfoSource;
@@ -18,6 +20,7 @@ use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Query\SharedTitleSets;
 use App\Web\Repositories\CompareProvidersRepository;
 use App\Web\Repositories\CompareSites;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Database\LiveLibraryStatistics;
 use Tests\Support\Library\BootsTheAppOnItsOwnRoot;
@@ -91,6 +94,55 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(ShownEpisodeRepository::class)->servers([ShownEpisodeKind::Another, ShownEpisodeKind::Unmatched])->isSuccess());
 
         self::assertStringContainsString('USING COVERING INDEX idx_mediaserver_titles_series_leaves', $this->naming($plans, 'mediaserver_titles'));
+    }
+
+    /**
+     * MATCHES-COUNTS-FOLLOWUP 1: the counts of the files a media server shows as the wrong
+     * episode read the index of those files, or one series' episodes, and never every file of a
+     * media server, with the large library's statistics and with none. Without statistics SQLite
+     * read every file of each media server through the table's unique key: 1.3 to 1.5 s against
+     * 0.1 ms on a library of 1.6 million media server files. A fresh install has no statistics
+     * of `mediaserver_entries` until a scan or the night's maintenance analyzes it.
+     *
+     * @return iterable<string, array{0: bool, 1: string}>
+     */
+    public static function wrongEpisodeCounts(): iterable
+    {
+        foreach (['with statistics' => true, 'without statistics' => false] as $label => $statistics) {
+            foreach (['every file', 'hidden files', 'some series', 'all but some series', 'a search', 'one series'] as $shape) {
+                yield $shape . ', ' . $label => [$statistics, $shape];
+            }
+        }
+    }
+
+    #[DataProvider('wrongEpisodeCounts')]
+    public function testTheWrongEpisodeCountsReadOnlyTheFilesShownWrongWhatEverTheStatistics(bool $statistics, string $shape): void
+    {
+        $db = $this->appDb();
+        if (!$statistics) {
+            self::assertTrue($db->exec('DELETE FROM sqlite_stat1'), $db->lastErrorMsg());
+            self::assertTrue($db->exec('ANALYZE sqlite_schema'), $db->lastErrorMsg());
+        }
+        $repository = $this->service(ShownEpisodeRepository::class);
+        $count = match ($shape) {
+            'every file'          => static fn(): bool => $repository->counts()->isSuccess(),
+            'hidden files'        => static fn(): bool => $repository->counts(hidden: true)->isSuccess(),
+            'some series'         => static fn(): bool => $repository->counts(series: ShownEpisodeSeries::only([3, 5, 8]))->isSuccess(),
+            'all but some series' => static fn(): bool => $repository->counts(series: ShownEpisodeSeries::except([3, 5, 8]))->isSuccess(),
+            'a search'            => static fn(): bool => $repository->counts(search: TitleSearch::of('harbor'))->isSuccess(),
+            'one series'          => static fn(): bool => $repository->counts(7)->isSuccess(),
+        };
+
+        $plan = $this->naming($this->plansOfWhatRuns($count), 'mediaserver_entries');
+
+        self::assertStringNotContainsString('sqlite_autoindex_mediaserver_entries_1', $plan);
+        self::assertDoesNotMatchRegularExpression('/(SCAN|SEARCH) c\b/', explode(' | ', $plan)[0], 'The count starts from the connections: ' . $plan);
+        if ($shape === 'one series') {
+            self::assertStringContainsString('SEARCH me USING COVERING INDEX idx_media_entries_title (media_title_id=?)', $plan);
+            self::assertStringContainsString('SEARCH s USING COVERING INDEX idx_mediaserver_entries_media_entry (media_entry_id=?)', $plan);
+        } else {
+            self::assertStringStartsWith('SEARCH s USING COVERING INDEX idx_mediaserver_entries_shown_episode', $plan);
+        }
     }
 
     /**
