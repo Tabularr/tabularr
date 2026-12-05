@@ -313,8 +313,10 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
     /**
      * The change counts of the tables the view reads that the journal does not cover, read now, or
      * null when the view reads a journaled table more than once or reads a column of one the journal
-     * does not watch, reads a TEMP table, or reads a table no change count covers. A kept Flat view
-     * order asks the same of its query, see {@see KeptFlatOrders}.
+     * does not watch, or reads a table no change count covers. A TEMP table or view adds the counts
+     * it was filled at, such as a filter set or a rollup {@see SharedQuerySets} stores, so a write to
+     * what the set read moves them, and one no count covers is null. A kept Flat view order asks the
+     * same of its query, see {@see KeptFlatOrders}.
      *
      * @return array<string, int>|null
      */
@@ -337,9 +339,6 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
             $dot = strpos($table, '.');
             $schema = $dot === false ? '' : substr($table, 0, $dot);
             $name = $dot === false ? $table : substr($table, $dot + 1);
-            if ($schema === 'temp') {
-                return null;
-            }
             if (($schema === 'main' || $schema === '') && isset(MediaChangeJournal::TABLES[$name])) {
                 foreach (array_keys($columns) as $column) {
                     if (!self::journaled($name, $column)) {
@@ -354,9 +353,8 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
         if ($fixed === []) {
             return [];
         }
-        $counts = $this->probe->countsBefore();
 
-        return $counts === null ? null : ConnectionChangeProbe::watchedCounts($fixed, $counts);
+        return $this->probe->countsOfReads($fixed);
     }
 
     /** Whether a change of `$column` of the journaled `$table` writes a row of the journal. */

@@ -543,9 +543,10 @@ is filled only by a request that counts, because most files match the rule and a
 early. A rule whose own condition is a list of every file it matches, as a count of a
 file's tracks is, has a cap of its own, `SettingsRegistry::LIST_FILTER_SET_MAX_KEYS`, 250,000,
 because the list is built again by each statement that reads it, so the set costs no more than one
-of them, and a folder view page whose count and structure both read it builds it once. Track and calculated fields have none. Up to `SettingsRegistry::FILTER_SET_KEPT_SETS`, 8, sets stay
-on the worker's connection between requests, under the freshness check of
-[Kept match sets](#kept-match-sets).
+of them, and a folder view page whose count and structure both read it builds it once. Track and calculated fields have none. Up to `SettingsRegistry::FILTER_SET_KEPT_SETS`, 8, sets are
+stored in `runtime.db` between requests, where both web workers read them, under the freshness
+check of [Kept match sets](#kept-match-sets), and CACHING.md "Shared Media table sets" says how
+they are stored.
 
 ### The index a filtered page reads
 
@@ -725,7 +726,8 @@ Matching Files. The combobox's `neutralValue` sets the `is-active` class that dr
 ### Match set
 
 `AdditionalFilesMaterializer` builds the match set once per request into TEMP tables, in one
-statement that records each match's folder, title, and the count per group. The count, the
+statement that records each match's folder, title, and the count per group, and stores it in
+`runtime.db`, which a request reads through TEMP views. The count, the
 page, the folder structure, and the folder totals all read it. `FilterMembership` compiles the
 rows shown as membership in those tables, or as an inline subquery of the same filter for a
 statement that runs without them. `MediaTableIndexHints` decides from the membership's size
@@ -733,10 +735,12 @@ whether a page walks the sort index.
 
 ### Kept match sets
 
-Up to `SettingsRegistry::ADDITIONAL_FILES_KEPT_MATCH_SETS`, 4, match sets stay on the worker's
-connection, in slot tables named from `AdditionalFilesMaterializer::TABLE_PREFIX`. A request
-reuses a set with the same mode, the same match state `cacheKey()` and the same compiled
-statement and bindings, and the least recently used set gives up its slot.
+Up to `SettingsRegistry::ADDITIONAL_FILES_KEPT_MATCH_SETS`, 4, match sets are stored in
+`runtime.db` for both web workers, and a request reads one through TEMP views named from
+`AdditionalFilesMaterializer::TABLE_PREFIX` and the set's id. A request reuses a set with the same
+mode, the same match state `cacheKey()` and the same compiled statement and bindings, and the set
+read longest ago makes room once nobody read it for two minutes, as CACHING.md "Shared Media
+table sets" describes.
 
 `ConnectionChangeProbe` keeps every kept set honest. `MediaTableRepository::fetchRows()` reads
 it before the request's own TEMP writes and records it after them.
@@ -747,10 +751,10 @@ it before the request's own TEMP writes and records it after them.
 | `total_changes()` | This connection writes anything, TEMP inserts included |
 | The count of slot tables | The connection was reopened |
 
-Any change drops every kept match set. The data version kept is the one read before a fill, so
-a commit during the fill drops the set on the next request. A stale set would show the wrong
-rows and marks, which is why freshness is checked rather than invalidated by writers. The
-development server keeps nothing between requests, so it never reuses a set.
+A set whose fill read something no change count covers is not stored, and its TEMP tables last
+only for its request. A stale set would show the wrong rows and marks, which is why freshness is
+checked rather than invalidated by writers. The development server opens a connection for each
+request, and it reads the stored sets as a worker does.
 
 A kept set outlives a change when every table and column its fill read has a count in
 `app_table_changes`. This holds for a filter key set of `FilterSetMaterializer` and a rule it
@@ -770,8 +774,8 @@ a filter on Duplicate Group Size reads its rollup and its set once rather than i
 of a request. The total size of a group reads `media_files.file_size`, which V286 counts, and a
 sort the folder order or the title set fills through a prepared statement is kept on the counts
 the prepared values carry. A TEMP table no materializer named and a set filled at different
-counts of one table are not counted, so a set that reads one is dropped on any change as before,
-and a reopened connection drops every set.
+counts of one table are not counted, so a set that reads one is not stored and lasts only for its
+request.
 
 A rule found over its cap is remembered as over it while its counts hold, and a rule whose
 tables are all of file grain, `media_files` and the MediaInfo tables, stays remembered while

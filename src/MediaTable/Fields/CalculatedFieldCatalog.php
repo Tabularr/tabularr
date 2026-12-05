@@ -1348,20 +1348,34 @@ final class CalculatedFieldCatalog
         }
 
         $name = self::materializedTableName($derivedKey);
-        // 'cfe.edge_hash = mf.edge_hash AND cfe.file_size = mf.file_size'
-        //     gives ['edge_hash', 'file_size'].
+
+        return [
+            'drop'   => "DROP TABLE IF EXISTS temp.\"{$name}\"",
+            'create' => "CREATE TEMP TABLE \"{$name}\" AS SELECT * FROM " . self::collapse($table['sql']),
+            'index'  => "CREATE INDEX \"idx_{$name}\" ON \"{$name}\"(" . self::rollupKeyColumns($derivedKey) . ")",
+            'select' => 'SELECT * FROM ' . self::collapse($table['sql']),
+        ];
+    }
+
+    /**
+     * The columns a materialized rollup is joined on, quoted and joined by commas, which its index
+     * holds, or an empty text for an unknown key. They are read off the declared ON clause, one
+     * conjunct per column, so the declaration stays the one authority: `cfe.edge_hash =
+     * mf.edge_hash AND cfe.file_size = mf.file_size` gives `"edge_hash", "file_size"`.
+     */
+    public static function rollupKeyColumns(string $derivedKey): string
+    {
+        $table = self::DERIVED_TABLES[$derivedKey] ?? null;
+        if ($table === null) {
+            return '';
+        }
         $keyColumns = [];
         foreach (explode(' AND ', $table['on']) as $conjunct) {
             $left = trim(explode('=', $conjunct, 2)[0]);
             $keyColumns[] = '"' . substr($left, strlen($table['alias']) + 1) . '"';
         }
 
-        return [
-            'drop'   => "DROP TABLE IF EXISTS temp.\"{$name}\"",
-            'create' => "CREATE TEMP TABLE \"{$name}\" AS SELECT * FROM " . self::collapse($table['sql']),
-            'index'  => "CREATE INDEX \"idx_{$name}\" ON \"{$name}\"(" . implode(', ', $keyColumns) . ")",
-            'select' => 'SELECT * FROM ' . self::collapse($table['sql']),
-        ];
+        return implode(', ', $keyColumns);
     }
 
     /**

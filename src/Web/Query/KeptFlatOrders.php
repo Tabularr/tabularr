@@ -33,14 +33,18 @@ use App\Core\Utils\RowCast;
  * {@see \App\Core\Database\Schema\MediaChangeJournal}, and copied to runtime.db. The first block
  * of a view that finds no order, or one a change reached, is read as before, because building the
  * order costs more than reading one block, and the order is built once that block's answer is
- * sent, see {@see keep()}, so the person waits for neither. A later block that still finds none
+ * sent, see {@see keep()}, so the person waits for neither. The first block holds the view's
+ * lock from before it looks for the order until the build ends, so a block another request asks
+ * for meanwhile waits for the order and reads it. A later block that still finds none
  * builds it before it answers. A later block reads the files that changed since from the journal and from the file
  * ids above the highest the order saw, as {@see KeptFolderViews} does. When none of them is in the
  * order and none of them is a file the view shows now, the order stays as it is and only its marks
  * move. When one of them is, its place in the order is not known without its sort value compared
  * with those of every file around it, so the order is built again. An order whose query reads a
  * table the journal does not cover is kept on that table's change count, and built again once the
- * count moves. A query that reads what neither covers, such as a TEMP table, is never kept.
+ * count moves. A query that reads a filter set or a rollup the request materialized is kept on the
+ * counts it was filled at, see {@see SharedQuerySets}, and a query that reads what no count covers,
+ * such as a TEMP table a request filled for itself, is never kept.
  *
  * At most {@see SettingsRegistry::KEPT_FLAT_ORDERS_MAX} orders are kept, and the one read longest
  * ago makes room. {@see KeptFolderViews::prune()} drops an order no page read for a week, or that
@@ -85,17 +89,22 @@ class KeptFlatOrders
      * and of the changed files with true. The text and bindings of the first say which view the
      * order holds, so an order whose filter, sort, or hidden libraries changed is built again.
      *
+     * A request that holds the view's lock, see {@see hold()}, passes it as `$held`, and the block
+     * then takes the lock no second time.
+     *
      * @param \Closure(bool): BuiltQuery $order
      * @return array{ids: list<int>, total_files: int}|null
      */
-    public function block(string $key, \Closure $order, int $offset, int $limit, bool $build = true): ?array
+    public function block(string $key, \Closure $order, int $offset, int $limit, bool $build = true, ?HeldFolderCountLock $held = null): ?array
     {
         $full = $order(false);
         $hash = self::hashOf($full);
         if (isset($this->refused[$hash])) {
             return null;
         }
-        $kept = $this->lock->run('flat ' . $key, fn(): ?array => $this->current($key, $hash, $full, $order, $build));
+        $kept = $held !== null
+            ? $this->current($key, $hash, $full, $order, $build)
+            : $this->lock->run('flat ' . $key, fn(): ?array => $this->current($key, $hash, $full, $order, $build));
         if (!is_array($kept)) {
             return null;
         }
@@ -111,15 +120,47 @@ class KeptFlatOrders
     }
 
     /**
+     * Takes the lock of the view `$key`, which a first block holds from before it looks for the
+     * order until {@see keep()} has built it, or null when the lock file cannot be opened. A lock
+     * another request held past the time limit comes back holding nothing, and the request then
+     * goes on without it, as {@see FolderCountLock::run()} does.
+     */
+    public function hold(string $key): ?HeldFolderCountLock
+    {
+        return $this->lock->hold('flat ' . $key);
+    }
+
+    /** Whether this worker found that the order of `$full` cannot be kept, see {@see KeptFolderViews::fixedTables()}. */
+    public function refuses(BuiltQuery $full): bool
+    {
+        return isset($this->refused[self::hashOf($full)]);
+    }
+
+    /**
      * Builds the order of the view `$key` when none is kept or a change reached it, and brings a
      * kept one up to date, while holding the view's {@see FolderCountLock} as a block does. It runs
      * once the answer of the view's first block is sent, so a later block reads the order rather
      * than build it, and a block another worker asks for meanwhile waits for the build and reads
      * what it stored.
      *
+     * A first block that held the view's lock since it looked for the order passes it as `$held`,
+     * which is let go once the build ends.
+     *
      * @param \Closure(bool): BuiltQuery $order the same as {@see block()} takes
      */
-    public function keep(string $key, \Closure $order): void
+    public function keep(string $key, \Closure $order, ?HeldFolderCountLock $held = null): void
+    {
+        try {
+            $this->keepHeld($key, $order, $held);
+        } finally {
+            $held?->release();
+        }
+    }
+
+    /**
+     * @param \Closure(bool): BuiltQuery $order
+     */
+    private function keepHeld(string $key, \Closure $order, ?HeldFolderCountLock $held): void
     {
         $startedAt = $this->clock->now();
         $full = $order(false);
@@ -127,7 +168,9 @@ class KeptFlatOrders
         if (isset($this->refused[$hash])) {
             return;
         }
-        $kept = $this->lock->run('flat ' . $key, fn(): ?array => $this->current($key, $hash, $full, $order, true));
+        $kept = $held !== null
+            ? $this->current($key, $hash, $full, $order, true)
+            : $this->lock->run('flat ' . $key, fn(): ?array => $this->current($key, $hash, $full, $order, true));
         $this->logger->debug(sprintf(
             'Kept Flat view order made ready after the first block in %.2fms (files=%s).',
             ($this->clock->now() - $startedAt) * 1000,

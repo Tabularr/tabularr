@@ -63,13 +63,59 @@ class FolderCountLock
      */
     public function run(string $countKey, \Closure $work): mixed
     {
+        $held = $this->hold($countKey);
+        try {
+            return $work();
+        } finally {
+            $held?->release();
+        }
+    }
+
+    /**
+     * Runs `$work` while holding the lock of `$key`, after waiting for any other holder up to the
+     * time limit, and runs `$otherwise` instead when the limit passes first, so two requests never
+     * both run `$work`. A lock file that cannot be opened runs `$work` unlocked, as {@see run()}
+     * does. A cache that one worker builds uses it, and the request that waited past the limit
+     * reads without the cache rather than build it a second time.
+     *
+     * @template T
+     * @param \Closure(): T $work
+     * @param \Closure(): T $otherwise
+     * @return T
+     */
+    public function runAlone(string $key, \Closure $work, \Closure $otherwise): mixed
+    {
+        $held = $this->hold($key);
+        if ($held !== null && !$held->locked) {
+            $held->release();
+
+            return $otherwise();
+        }
+        try {
+            return $work();
+        } finally {
+            $held?->release();
+        }
+    }
+
+    /**
+     * Takes the lock of `$key`, waiting for any other holder up to the time limit, and returns the
+     * held lock, which the caller releases, or null when the lock file cannot be opened. A lock
+     * that was not free within the limit is returned with `locked` false, and holds nothing. A
+     * request that answers before it builds, as the first block of a Flat view does, holds the lock
+     * from before its answer until the build ends, so a request that comes meanwhile waits for what
+     * the build stores. The lock is let go when the held lock is released or destroyed, so a request
+     * that fails before its build never keeps it.
+     */
+    public function hold(string $key): ?HeldFolderCountLock
+    {
         if (!is_dir($this->directory)) {
             @mkdir($this->directory, 0o775, true);
         }
-        $stripe = hexdec(substr(hash('sha256', $countKey), 0, 4)) % self::STRIPES;
+        $stripe = hexdec(substr(hash('sha256', $key), 0, 4)) % self::STRIPES;
         $handle = @fopen($this->directory . '/folder-count-' . $stripe . '.lock', 'c');
         if ($handle === false) {
-            return $work();
+            return null;
         }
 
         $deadline = hrtime(true) + (int) ($this->waitSeconds * 1e9);
@@ -77,13 +123,6 @@ class FolderCountLock
             usleep(self::RETRY_MICROSECONDS);
         }
 
-        try {
-            return $work();
-        } finally {
-            if ($locked) {
-                flock($handle, LOCK_UN);
-            }
-            fclose($handle);
-        }
+        return new HeldFolderCountLock($handle, $locked);
     }
 }
