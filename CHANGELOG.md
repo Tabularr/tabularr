@@ -333,9 +333,8 @@ All notable changes to this project are documented here. The format follows
 
 - **Setup — Moving the webhooks to a new port waits long enough for a slow Sonarr, Radarr, or
   Lidarr.** Moving a webhook reads the app five times and sends two tests, which can take up to
-  105 seconds, but the step's time limit allowed for four reads, so a slow app could end the
-  request before it answered, and the Status page could call a move that was still working stopped.
-  The limit now allows for all five reads.
+  105 seconds, but the step's time limit allowed for four reads, so a slow app could have the
+  step ended before it answered. The limit now allows for all five reads.
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
   When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`
