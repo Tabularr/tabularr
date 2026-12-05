@@ -24,6 +24,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Desktop — The start screen's message about a port another program uses is laid out in short
+  paragraphs.** Each paragraph wraps at the width of the text, the ways to start Tabularr are one
+  bulleted list in which each choice is said once, and the path of `config.json` and the command to
+  run each stand on a line of their own in a monospace font. The same message reads in paragraphs in
+  the startup problem dialog of the Windows tray, in Setup, and in the log.
 - **UI — The Episode Matching area of Metadata Matches names the order a series follows through its
   Plex library.** A series that sets no order of its own in Plex follows its library's default, and
   its card now says which one, such as *Plex: the library's default, The Movie Database (Aired)*, as *Set
@@ -304,6 +309,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Desktop — On Windows, the start screen names the program that holds Tabularr's port now.** When
+  that program ended and another one took the port while the start screen was open, the screen kept
+  naming the first one. It now reads the report again while it waits and names each new program.
+- **Deploy — On Windows, a request never finds the file of trusted roots missing while Tabularr
+  writes it again.** Windows PowerShell removed the old file before it moved the new one into its
+  place, so a request or a live page update that started in that moment failed its secure
+  connection. The new file now replaces the old one in a single step.
+- **Web — A picture your browser kept keeps its own protections when Tabularr says it has not
+  changed.** That answer carried the policy of a page, which the browser then kept with the picture
+  in place of the stricter policy the picture was served with.
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
   When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`
