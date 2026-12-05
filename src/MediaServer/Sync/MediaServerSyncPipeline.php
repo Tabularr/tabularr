@@ -535,7 +535,7 @@ final class MediaServerSyncPipeline
             }
         }
         if ($walkPaths !== []) {
-            $stats->absorb($this->syncConnection($adapter, $connection, $options, $walkPaths, $sweep, $respectWatermark, $progress, $musicSections, $deferredMerge, $mayGoOn, self::cleanPaths($feed->titlePaths), $cover?->withUnasked($unasked), serverWide: $serverWide));
+            $stats->absorb($this->syncConnection($adapter, $connection, $options, $walkPaths, $sweep, $respectWatermark, $progress, $musicSections, $deferredMerge, $mayGoOn, self::cleanPaths($feed->titlePaths), $cover?->withUnasked($unasked), serverWide: $serverWide, feedItemIds: $feed->itemIds));
         } elseif ($musicSections === MusicSectionMode::Only) {
             // Every tracked title under this scope was targetable, so there is no music
             // library to walk and the pass is empty.
@@ -616,7 +616,7 @@ final class MediaServerSyncPipeline
             $notFound = array_diff_key($candidates, $locatable);
         }
         if ($musicSections->allows(MediaKind::Music) && $music !== []) {
-            $stats->absorb($this->syncConnection($adapter, $connection, $options, self::titlePaths($music), $sweep, false, $progress, $musicSections, $deferredMerge, $mayGoOn, fenced: true));
+            $stats->absorb($this->syncConnection($adapter, $connection, $options, self::titlePaths($music), $sweep, false, $progress, $musicSections, $deferredMerge, $mayGoOn, fenced: true, feedItemIds: $feed->itemIds));
         }
         if ($notFound !== []) {
             $this->logger->verbose(sprintf(
@@ -1085,6 +1085,9 @@ final class MediaServerSyncPipeline
      *        rows in a sweep, and judging whether the server matches Tabularr's libraries. A
      *        pass over the libraries a scan over selected paths holds whole does none of it,
      *        because it reads only those libraries.
+     * @param array<string, list<string>> $feedItemIds every id the change feed gave a title, by
+     *        title folder, which a music read asks the server for by album, as Plex's read of
+     *        named albums does.
      */
     public function syncConnection(
         MediaServerSyncAdapter $adapter,
@@ -1101,6 +1104,7 @@ final class MediaServerSyncPipeline
         ?MediaServerWalkCover  $cover = null,
         bool                   $fenced = false,
         bool                   $serverWide = true,
+        array                  $feedItemIds = [],
     ): MediaServerSyncStats {
         $stats = new MediaServerSyncStats();
         $progress ??= new NullWorkProgress();
@@ -1116,7 +1120,7 @@ final class MediaServerSyncPipeline
             return $stats;
         }
 
-        $run = $this->openRun($adapter, $connection, $service, $stats, $progress, $scopePaths, $sweep, $respectWatermark, $musicSections, cover: $cover, fenced: $fenced);
+        $run = $this->openRun($adapter, $connection, $service, $stats, $progress, $scopePaths, $sweep, $respectWatermark, $musicSections, cover: $cover, fenced: $fenced, feedItemIds: $feedItemIds);
         if ($run === null) {
             return $stats;
         }
@@ -1730,6 +1734,7 @@ final class MediaServerSyncPipeline
      * @template TSession of object
      * @param MediaServerSyncAdapter<TOptions, TSession> $adapter
      * @param list<string>|null $scopePaths
+     * @param array<string, list<string>> $feedItemIds every id the change feed gave a title, by title folder
      */
     private function openRun(
         MediaServerSyncAdapter $adapter,
@@ -1744,6 +1749,7 @@ final class MediaServerSyncPipeline
         ?int                  $connectionId = null,
         ?MediaServerWalkCover $cover = null,
         bool                  $fenced = false,
+        array                 $feedItemIds = [],
     ): ?MediaServerSyncRun {
         $connectionId ??= $this->resolveConnectionId($connection);
         if ($connectionId < 1) {
@@ -1764,7 +1770,7 @@ final class MediaServerSyncPipeline
         // connections a bare library name does not say which server is being read.
         $namesConnection = count($this->connectionRegistry->getEnabledConnections($service->value)) > 1;
 
-        $run = MediaServerSyncRun::start($connection, $connectionId, $service, $baseUrl, $token, $stats, $progress, $scopePaths, $sweep, $respectWatermark, $musicSections, $this->servedPaths($connectionId), $this->resultHandler, $namesConnection, $cover, $fenced);
+        $run = MediaServerSyncRun::start($connection, $connectionId, $service, $baseUrl, $token, $stats, $progress, $scopePaths, $sweep, $respectWatermark, $musicSections, $this->servedPaths($connectionId), $this->resultHandler, $namesConnection, $cover, $fenced, $feedItemIds);
         $adapter->confirmServer($run);
         $paused = $this->pause->reason($connectionId, $connection->name);
         if ($paused !== '') {

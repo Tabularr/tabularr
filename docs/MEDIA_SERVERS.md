@@ -704,10 +704,14 @@ libraries costs two fetches.
   track Tabularr tracked since the library's last full walk is read once more, because Emby
   leaves a track with a guest artist out of the listing by album artist. The read is of the
   server's album that holds a track the server listed in the same folder, and the library is
-  walked when the album is still short. Plex reads a music section by artist
-  folder: it lists the tracks Plex holds under each folder's path, because Plex files a folder
-  under the artist its tags name, which need not be the folder's name. It never walks the
-  section for an album Plex did not list.
+  walked when the album is still short. Plex reads the albums in scope of a music section by
+  their Plex IDs, which the change feed gives for each changed track and Tabularr stores for each
+  album Plex listed before, and checks that the answer holds every album it asked for and no
+  other. A Plex that ignores the filter answers with every track of the section, so an answer with
+  an album it did not ask for, an album left out, or an album with no Plex ID yet makes the pass
+  read by artist folder instead: it lists the tracks Plex holds under each folder's path, because
+  Plex files a folder under the artist its tags name, which need not be the folder's name. It
+  never walks the section for an album Plex did not list.
   [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#fetching-less-is-only-allowed-when-the-pass-can-prove-it-fetched-enough)
   states the rule.
 - The forced fetch sweeps the rows it did not see only for the pairs of title and library it fetched, so
@@ -738,9 +742,10 @@ libraries costs two fetches.
   and no media manager gives, takes the kind of the one server library that holds its folder, so it
   is fetched by the feed's ID as well, but when two libraries hold the folder, or none does, or the
   one that does holds music or no kind, the title is walked, because the search by name needs a
-  kind too. Plex's change feed gives a movie's own rating key and an episode's show, its
-  `grandparentRatingKey`, so a movie whose file Plex replaced under a new rating key is fetched by
-  that key rather than by a walk of its section. LIBRARY_SCAN_CONTRACT.md
+  kind too. Plex's change feed gives a movie's own rating key, an episode's show, its
+  `grandparentRatingKey`, and a track's album, its `parentRatingKey`, so a movie whose file Plex
+  replaced under a new rating key is fetched by that key rather than by a walk of its section,
+  and an album Plex listed for the first time is read by that key with the other albums in scope. LIBRARY_SCAN_CONTRACT.md
   [A scan reads what each media server says changed before it reads the
   server](LIBRARY_SCAN_CONTRACT.md#a-scan-reads-what-each-media-server-says-changed-before-it-reads-the-server)
   holds the rule.

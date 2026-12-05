@@ -414,6 +414,34 @@ class PlexApiClient
     }
 
     /**
+     * The tracks of the albums with the rating keys `$albumKeys` in one music section, as
+     * `GET /library/sections/{key}/all?type=10&album.id=a,b,…`, with pagination. Plex 1.43.6
+     * answered 40 albums' 468 tracks exactly in one request of 35 to 47 ms, where walking the
+     * section reads every track. Plex answers a filter it does not know by leaving it out, which
+     * lists every track of the section, and answers `parent.id` with no track at all, so the
+     * caller checks that the answer holds only and all of the albums it asked for.
+     *
+     * @param list<string> $albumKeys
+     * @return Result<array{items: list<array<array-key, mixed>>, total: int|null, offset?: int}>
+     */
+    public function getSectionTracksOfAlbums(string $baseUrl, #[\SensitiveParameter] string $token, string $sectionKey, array $albumKeys, int $start, int $size): Result
+    {
+        $path = sprintf(
+            '/library/sections/%s/all?type=10&album.id=%s&includeGuids=1&X-Plex-Container-Start=%d&X-Plex-Container-Size=%d',
+            rawurlencode($sectionKey),
+            implode(',', array_map(rawurlencode(...), $albumKeys)),
+            max(0, $start),
+            max(1, $size),
+        );
+        $result = $this->getContainer($baseUrl, $token, $path);
+        if ($result->isFailure()) {
+            return Result::runtimeFailure($result->getMessage(), LogLevel::Warning);
+        }
+
+        return Result::successWithArray($this->page($result->getValue()));
+    }
+
+    /**
      * Searches one section by title. The caller proves each candidate by its folder path.
      * @return Result<list<array<array-key, mixed>>>
      */

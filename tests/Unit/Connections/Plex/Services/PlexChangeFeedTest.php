@@ -52,9 +52,9 @@ final class PlexChangeFeedTest extends TestCase
     /**
      * Each change names the server's id of its title, as Jellyfin's and Emby's do, so a scan
      * reads a movie whose file Plex replaced under a new rating key by that key: a movie's own
-     * rating key and an episode's show, its `grandparentRatingKey`. A track names none, because
-     * its album is no title a read by id fetches, and neither does an episode Plex names no show
-     * for.
+     * rating key, an episode's show, its `grandparentRatingKey`, and a track's album, its
+     * `parentRatingKey`, which the music read asks Plex for by album. An episode Plex names no
+     * show for and a track it names no album for name none.
      */
     public function testEachChangeNamesTheRatingKeyOfItsTitle(): void
     {
@@ -73,8 +73,11 @@ final class PlexChangeFeedTest extends TestCase
                     ['ratingKey' => '7001', 'grandparentRatingKey' => '700', 'addedAt' => 1795973901, 'Media' => [['Part' => [['file' => '/media/TV/Show/S01E02.mkv']]]]],
                     ['ratingKey' => '7002', 'addedAt' => 1795973902, 'Media' => [['Part' => [['file' => '/media/TV/Other/S01E01.mkv']]]]],
                 ],
-                default => [['ratingKey' => '9001', 'grandparentRatingKey' => '900', 'addedAt' => 1795973903, 'Media' => [['Part' => [['file' => '/media/Music/Artist/Album/01.flac']]]]]],
-            }, 'total' => $key === '2' ? 2 : 1]);
+                default => [
+                    ['ratingKey' => '9001', 'parentRatingKey' => '901', 'grandparentRatingKey' => '900', 'addedAt' => 1795973903, 'Media' => [['Part' => [['file' => '/media/Music/Artist/Album/01.flac']]]]],
+                    ['ratingKey' => '9002', 'grandparentRatingKey' => '900', 'addedAt' => 1795973904, 'Media' => [['Part' => [['file' => '/media/Music/Artist/Other/01.flac']]]]],
+                ],
+            }, 'total' => in_array($key, ['2', '3'], true) ? 2 : 1]);
         });
         $feed = new PlexChangeFeed($client, self::createStub(ConnectionRegistry::class));
 
@@ -85,7 +88,8 @@ final class PlexChangeFeedTest extends TestCase
             new ConnectionChange('6130:1795973900', 1795973900, ['/media/Anime/Boonie Bears/boonie.mkv'], titleItemId: '6130'),
             new ConnectionChange('7001:1795973901', 1795973901, ['/media/TV/Show/S01E02.mkv'], titleItemId: '700'),
             new ConnectionChange('7002:1795973902', 1795973902, ['/media/TV/Other/S01E01.mkv']),
-            new ConnectionChange('9001:1795973903', 1795973903, ['/media/Music/Artist/Album/01.flac']),
+            new ConnectionChange('9001:1795973903', 1795973903, ['/media/Music/Artist/Album/01.flac'], titleItemId: '901'),
+            new ConnectionChange('9002:1795973904', 1795973904, ['/media/Music/Artist/Other/01.flac']),
         ], $page->getValue()->changes);
     }
 

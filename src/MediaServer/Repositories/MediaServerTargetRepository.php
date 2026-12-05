@@ -941,6 +941,42 @@ class MediaServerTargetRepository
     }
 
     /**
+     * The server's id of each of these titles in one of its libraries, as the connection's last
+     * read stored it, keyed by title id. A title the connection holds in no row of that library
+     * is left out, and so is every title when the read fails, which the caller reads as titles it
+     * has no id for.
+     *
+     * @param list<int> $titleIds
+     * @return array<int, list<string>>
+     */
+    public function storedIdsInLibrary(int $connectionId, string $remoteLibraryId, array $titleIds): array
+    {
+        $out = [];
+        foreach (array_chunk(array_values(array_unique($titleIds)), 500) as $chunk) {
+            $in = SqlFragment::inList('media_title_id', $chunk, new SqlPlaceholderAllocator());
+            /* sql-identifier: the IN list is a SqlFragment run of bound placeholders */
+            $fetch = $this->sqliteStatementRunner->fetchAll(
+                'SELECT media_title_id, remote_id FROM mediaserver_titles
+                  WHERE connection_id = :cid AND remote_library_id = :library AND ' . $in->sql,
+                [':cid' => [$connectionId, SQLITE3_INTEGER], ':library' => [$remoteLibraryId, SQLITE3_TEXT], ...$in->bindings],
+                'storedIdsInLibrary',
+                LogCategory::forClass(self::class),
+            );
+            if ($fetch->isFailure()) {
+                return [];
+            }
+            foreach ($fetch->getValue() as $row) {
+                $remoteId = RowCast::string($row['remote_id'] ?? null);
+                if ($remoteId !== '') {
+                    $out[RowCast::int($row['media_title_id'] ?? null)][] = $remoteId;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * The mtime of each title's oldest live file, keyed by title id, over every live file of
      * the title rather than only those in a pass's scope, because a scope can name one file of
      * an album. A title with no live file is absent, and a failed read is empty, so the caller
