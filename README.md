@@ -487,6 +487,63 @@ rule, the sign-off every commit needs, and where a question or a bug goes. Secur
 
 AI assistance was used to build Tabularr.
 
+## Thank you
+
+<!-- credits:start. tools/export-site-credits.php writes the lists below from the app. -->
+
+Tabularr is built on these open source projects. Every package carries THIRD-PARTY-NOTICES.txt with each license in full, and Settings → About in Tabularr opens it.
+
+| Project | What it does for Tabularr | License |
+|---|---|---|
+| [FFmpeg](https://ffmpeg.org) | Converts, cuts, and remuxes video and audio, and finds the black screens a split cuts at. | GNU LGPL 2.1 or later, GNU GPL in most builds |
+| [MKVToolNix](https://mkvtoolnix.download) | Edits Matroska tracks, flags, and tags in place, and extracts and merges tracks. | GNU GPL 2.0 |
+| [MediaInfo](https://mediaarea.net/MediaInfo) | Reads the codec, language, and format of every track, which fills the Media Table. | BSD 2-Clause |
+| [FrankenPHP](https://frankenphp.dev) | Runs Tabularr, serves its pages, and keeps its PHP workers warm between requests. | MIT |
+| [PHP](https://www.php.net) | Runs every line of Tabularr's own code. | BSD 3-Clause |
+| [Caddy](https://caddyserver.com) | Serves Tabularr over HTTP and HTTPS from inside FrankenPHP, and compresses its responses. | Apache 2.0 |
+| [Mercure](https://mercure.rocks) | Pushes live updates, such as task progress, to every open tab. | GNU AGPL 3.0 or later |
+| [SQLite](https://sqlite.org) | Holds the library index, the settings, and the history in one file. | Public domain |
+| [htmx](https://htmx.org) | Swaps parts of a page in place, so Tabularr answers without reloading. | BSD Zero-Clause |
+| [Shaka Player](https://github.com/shaka-project/shaka-player) | Plays video and audio in the browser. | Apache 2.0 |
+| [JASSUB and libass](https://github.com/ThaUnknown/jassub) | Draw ASS and SSA subtitles over the player and in subtitle previews. | MIT and ISC |
+| [libbitsub](https://github.com/altqx/libbitsub) | Draws PGS and VobSub image subtitles over the player. | MIT |
+| [Tauri](https://tauri.app) | Builds the optional desktop window. | MIT or Apache 2.0 |
+| [PHP-DI](https://php-di.org) | Wires Tabularr's services together. | MIT |
+| [ForceUTF8](https://github.com/neitanod/forceutf8) | Repairs subtitle text that mixes UTF-8 with older encodings. | BSD 3-Clause |
+| [Font Awesome Free](https://fontawesome.com) | Draws Tabularr's icons. | CC BY 4.0, SIL OFL 1.1, and MIT |
+| [IBM Plex](https://github.com/IBM/plex) | Sets Tabularr's text and its tables. | SIL OFL 1.1 |
+| [Twemoji](https://github.com/twitter/twemoji) | Draws the country flags beside track languages. | CC BY 4.0 |
+| [Liberation, Noto, and DejaVu fonts](https://github.com/liberationfonts/liberation-fonts) | Draw subtitle previews at the size a player draws them. | SIL OFL 1.1 and the Bitstream Vera license |
+| [7-Zip](https://www.7-zip.org) | Unpacks the media tools a Windows install downloads. | GNU LGPL 2.1 or later, with BSD parts |
+| [WinSW](https://github.com/winsw/winsw) | Runs Tabularr as a Windows service. | MIT |
+| [Probable-Wordlists](https://github.com/berzerk0/Probable-Wordlists) | Lists the common passwords Tabularr refuses as a new sign-in password. | CC BY-SA 4.0 |
+
+### Inspired by
+
+These projects shaped how Tabularr works, through their ideas or their code.
+
+| Project | What it does for Tabularr | License |
+|---|---|---|
+| [Sonarr](https://sonarr.tv) | Shows how a self-hosted app manages a TV library from a browser tab, and Tabularr follows its lead. | GNU GPL 3.0 |
+| [Radarr](https://radarr.video) | Does for movies what Sonarr does for TV, and Tabularr follows its lead too. | GNU GPL 3.0 |
+| [Plex](https://www.plex.tv) | Started the media management Tabularr grew from: making each file play better in Plex. | Proprietary |
+| [Tdarr](https://tdarr.io) | Transcodes and checks the video files of a whole library from a browser tab, with plugins and flows. Tabularr was inspired by Tdarr. | Proprietary |
+| [Directory Opus](https://www.gpsoft.com.au) | Shows how far columns, groups, and filters over a file list can take a library. | Commercial |
+| [ffmpeg-black-split](https://github.com/slhck/ffmpeg-black-split) | Cuts a video at its black screens, written by Werner Robitza. The black-screen detection in Split Multi-Episode Files is a PHP port of it. | MIT |
+| [CuMediaExtenders](https://github.com/cy-gh/DOpus_CuMediaExtenders) | Shows MediaInfo fields as file list columns in Directory Opus, by cuneytyilmaz.com. It showed what a library looks like with a column for every track fact. | CC BY-SA 4.0 |
+| [subcleaner](https://github.com/KBlixt/subcleaner) | Removes ads from subtitle files, written in Python by KBlixt. Clean Subtitle Files began as a PHP port of its scoring and its English regex profile. | MIT |
+
+<!-- credits:end -->
+
+### Metadata providers
+
+A TMDB or TVDB connection reads each title's metadata from that provider's API.
+
+- [TMDB](https://www.themoviedb.org): This application uses TMDB and the TMDB APIs but is not
+  endorsed, certified, or otherwise approved by TMDB.
+- [TheTVDB](https://thetvdb.com): Metadata provided by [TheTVDB](https://thetvdb.com). You can
+  add missing information there, or [subscribe](https://thetvdb.com/subscribe) to support it.
+
 ## License and no warranty
 
 Tabularr is free and open source software, licensed under the GNU Affero General Public License,
