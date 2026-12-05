@@ -37,6 +37,7 @@ The page lists each command under *Navigation*, *Media Table*, *Selection*, *Fil
 | *Rename*, *Move to Trash* | F2, Delete |
 | *Save*, *Save & Close* | Ctrl+S, Ctrl+Enter, in the column, filter, style, and tracks preset builders |
 | *New Window* | Ctrl+N, in the desktop app |
+| *Copy Rows as Text* | None. It copies the selected rows, or the highlighted row, as text with a tab between cells and a first line that names the columns, for pasting into a spreadsheet. Give it a key with *Change*. |
 
 When the focus is on one of a row's buttons, *Row Menu* also opens the right-click menu of a row on these pages:
 

@@ -3,7 +3,7 @@ title: Help
 description: Help lists every guide and manual page that came with this version of Tabularr and finds one by its words.
 order: 7
 where:
-  - Help in the menu at the top right
+  - Help in the menu under the power button at the top right
 covers:
   - page:Help
   - src/Web/Help/HelpSearch.php
@@ -17,7 +17,7 @@ help:
   - page:Help
 ---
 
-Come here to read about a part of Tabularr before you use it, or to find the page that answers a question. *Help* in the menu at the top right opens it. Every page here can also be opened from the screen it explains.
+Come here to read about a part of Tabularr before you use it, or to find the page that answers a question. *Help* in the menu under the power button at the top right opens it. Every page here can also be opened from the screen it explains.
 
 ## Open a page from where you are
 
@@ -45,7 +45,7 @@ The search box is in that menu, and at the top of the *Help* page. It finds page
 
 ## Online
 
-*Website* and *Release Notes* on the *Help* page open the project's site in your browser. *Send Feedback* opens a form there for a problem, an idea, or anything else, and so does *Send Feedback* in the menu at the top right of every page. They are the only help links that need the internet, because every other page comes with Tabularr.
+*Website* and *Release Notes* on the *Help* page open the project's site in your browser. *Send Feedback* opens a form there for a problem, an idea, or anything else, and so does *Send Feedback* in the menu under the power button at the top right of every page. They are the only help links that need the internet, because every other page comes with Tabularr.
 
 Tabularr sends nothing when you follow *Send Feedback*. Its link carries the version, the system, and how Tabularr was installed, in a part of the address that browsers never send to a server, and the form shows them in a field you can clear. [Privacy](privacy.md#the-feedback-form) says what the form sends.
 

@@ -31,9 +31,7 @@ The menu at the end of a row edits the trigger, opens its *Activity*, copies its
 
 ### A trigger whose task a trigger can no longer start
 
-A trigger of {task:5184af5c} whose preset had the *Add Release Group Tags* switch off when the task was *Add Locking Tags* only removed duplicate tags, and {task:5184af5c} always adds them, so Tabularr turned it off when it was updated, and its row says why. Turn it on only if it should add release group tags in Sonarr and Radarr, and the line goes away.
-
-A trigger you saved for a task that a trigger can no longer start, such as *Retime Subtitle Files*, stays in the list turned off, and its row says why. Its switch can't turn it on, and a request to it starts nothing and turns it off, and its *Activity* shows the request as *Ignored* with the same reason. Tabularr never deletes such a trigger, so edit it to choose another task, or delete it from the row's menu. It stays off after you choose another task, until you turn it on with its switch.
+A trigger you saved for a task that a trigger can no longer start, such as {task:e4fe9391}, stays in the list turned off, and its row says why. Its switch can't turn it on, and a request to it starts nothing and turns it off, and its *Activity* shows the request as *Ignored* with the same reason. Tabularr never deletes such a trigger, so edit it to choose another task, or delete it from the row's menu. It stays off after you choose another task, until you turn it on with its switch.
 
 ### A trigger whose preset would change the video again at each call
 
@@ -64,17 +62,13 @@ Some presets only make each call do the same work again, which leaves the video 
 
 A trigger's URL ends with an ID of 32 letters and digits that is unique to it, such as `/hooks/triggers/5be08c21d9f84a7a8e0f3c6d2b1a9e47/sonarr-imports`, and Tabularr finds the trigger by that ID. A settings file includes the ID, so the URL keeps working on a new install.
 
-A row that says its URL changed shows the old URL the other app may still be calling, which now starts nothing. To fix it:
+A trigger that a settings file brought in at a different URL, because a trigger here already had its name or its ID, shows the old URL the other app may still be calling, which now starts nothing. To fix it:
 
 1. Choose *Copy URL* in the row's menu.
 2. Paste the URL into the webhook or command of the calling app, which the *Source* column names.
 3. Save it there.
 
 The row stops reminding you once you copy the URL. Until then, a call to the old URL is refused, and *Activity* shows it as *Rejected*.
-
-<!-- fold Why did the URL change? -->
-A trigger's URL used to contain its number, such as `/hooks/triggers/12`, and a settings file moved to a new install could give that number to a different trigger. The update that introduced IDs gave every trigger one, and a URL that *Setup* wrote into Sonarr, Radarr, or Lidarr is rewritten with the new ID the next time that app responds. A URL you pasted yourself has to be pasted again.
-<!-- /fold -->
 
 A right click on a trigger's row opens the menu at the end of the row at the mouse, with the same items. The Menu key or Shift+F10 on a control of the row opens it under the row, and Escape closes it and returns to the control.
 
@@ -90,13 +84,13 @@ A right click on a trigger's row opens the menu at the end of the row at the mou
 
 A trigger runs its task on every file the calling app sends, without anyone looking at the file first, so the task list leaves out:
 
-- the tasks that need a person's judgment of each file, such as *Retime Subtitle Files*, *Join Video Parts*, and *Split Multi-Episode Files*
-- the tasks that undo something a person did, such as *Remove .plexmatch Files*
-- *Export Table View as CSV*, which needs a table
+- the tasks that need a person's judgment of each file, such as {task:e4fe9391}, {task:5819ec84}, and {task:0dd0c39e}
+- the tasks that undo something a person did, such as {task:7338df0c}
+- {task:09d9afa7}, which needs a table
 
-The list also leaves out the tasks that always work on the same things and not on the files the calling app sends, because every call would do all of their work again: *Re-read Release Facts* works on every library, *Rebuild Music Credits* on every music library, *Rebuild Title Metadata* on every title, *Sync Title Tags* on every tag mapping, *Save Watch History* on every media server, *Find Unrecorded Trash Files* on every trash folder, and *Get Recent Changes from Metadata Providers* on every title a metadata provider changed since its last run, which never includes the file that just arrived. *Run Task* still offers all of them.
+The list also leaves out the tasks that always work on the same things and not on the files the calling app sends, because every call would do all of their work again: {task:05b7ea32} works on every library, {task:e6bac94b} on every music library, {task:ea85805a} on every title, {task:15411cb5} on every tag mapping, {task:eaed39c0} on every media server, {task:ee46c31f} on every trash folder, and {task:dd26fdf5} on every title a metadata provider changed since its last run, which never includes the file that just arrived. *Run Task* still offers all of them.
 
-Every trigger's URL starts with *Tabularr Address* from {page:Settings.General} when it is set, and otherwise with the address your browser opened Tabularr at. With a Sonarr, Radarr, or Lidarr connection on {page:Settings.Connections}, the last step asks each connection of the trigger's app to send its test message to that address and says beside *Done* whether it reached Tabularr, with *Check Again* when it did not. *Add to Sonarr*, named for the trigger's app, adds a webhook named *Tabularr:* and the trigger's name to each checked connection, and never changes the webhook *Setup* added or one that Tabularr did not add for this trigger. [Let Tabularr add the webhook](../../guides/connections/triggers-from-sonarr-and-radarr.md#let-tabularr-add-the-webhook) has the details.
+Every trigger's URL starts with *Tabularr Address* from {page:Settings.General} when it is set, and otherwise with the address your browser opened Tabularr at. With a Sonarr, Radarr, or Lidarr connection on {page:Settings.Connections}, the last step asks each connection of the trigger's app to send its test message to that address and says beside *Done* whether it reached Tabularr, with *Check Again* when it did not. *Add to Sonarr*, named for the trigger's app, adds a webhook named *Tabularr:* and the trigger's name to each checked connection, and never changes the webhook {page:Setup} added or one that Tabularr did not add for this trigger. [Let Tabularr add the webhook](../../guides/connections/triggers-from-sonarr-and-radarr.md#let-tabularr-add-the-webhook) has the details.
 
 Bazarr is set up with its external webhook, which needs Bazarr 1.5.4 or later. Older versions don't have one. With a Bazarr connection on {page:Settings.Connections}, the last step of a Bazarr trigger's wizard has *Set in Bazarr*, which writes the trigger's address and token into Bazarr's webhook for you. When the webhook calls an address that is not one of Tabularr's triggers, a dialog names that address and asks before replacing it. A *Custom Command* reads the path from the environment variable named in *Path Variable*, which the calling app sets. [Set up a script or another app](../../guides/connections/triggers-from-sonarr-and-radarr.md#set-up-a-script-or-another-app) covers both custom sources.
 
@@ -130,7 +124,7 @@ A request with no token, or with a token that was deleted, revoked, or has expir
 
 1. Edit the trigger.
 2. Create a token on its access step.
-3. Paste the new password into the calling app.
+3. Paste the new token into the calling app's *Password* field.
 
 {page:Settings.Status} warns once an app's calls to an enabled trigger have been refused three times, an hour or more apart, with none accepted in between. The item names the trigger, how long its calls have been refused, and why, and its link opens the trigger. It clears with the next call the trigger accepts, such as the calling app's own *Test*, or when you turn the trigger off, delete it, or give it a different token.
 
@@ -144,7 +138,7 @@ The calling app sees the library under a different folder, such as `/tv` in a co
 
 1. Edit the trigger.
 2. Create a token with the pair under *Path Mappings* on its access step.
-3. Paste the new password into the calling app.
+3. Paste the new token into the calling app's *Password* field.
 
 ### Requests are accepted and nothing changes
 

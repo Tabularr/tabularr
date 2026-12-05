@@ -50,7 +50,7 @@ A run over a whole library path, or over every library, sends each connection on
 | The arrow beside *Scan Libraries* on {page:Settings.Libraries} | Every library |
 | The scan menu above the *Media Table* | The folder the table shows |
 | *Scan* in a folder's or a title's right-click menu | That folder |
-| Run Task | The folders and files you pick |
+| *Run Task* | The folders and files you pick |
 
 The menus offer it only where a connection covers the folder, and the message that follows names the connections it asks.
 

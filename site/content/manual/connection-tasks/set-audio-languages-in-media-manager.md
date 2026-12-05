@@ -11,9 +11,10 @@ help:
 
 ## When to use it
 
-The task carries the *Deprecated* label, because Sonarr and Radarr keep a language set this way for good: no refresh, rescan, or request hands the languages back to what the file says, so a later track edit leaves the record wrong again unless you run the task again. It still runs for you if you use it. If you do not use it yet, let Sonarr or Radarr read the languages from the file, which they do when they import it.
-
 Use it after a track edit that removed an audio track or changed its language, when Sonarr or Radarr still lists the old languages, so their file names, searches, and custom formats use the wrong ones.
+
+> [!CAUTION]
+> The task carries the *Deprecated* label, because Sonarr and Radarr keep a language set this way for good: no refresh, rescan, or request hands the languages back to what the file says, so a later track edit leaves the record wrong again unless you run the task again. It still runs for you if you use it. If you do not use it yet, let Sonarr or Radarr read the languages from the file, which they do when they import it.
 
 ## What it does
 
@@ -70,7 +71,7 @@ The check for a file in use starts off for this task, because it changes no file
 
 ### The languages it sets stay fixed
 
-The task writes the languages through the file editor of Sonarr or Radarr, the same way a person sets them by hand, and Sonarr and Radarr keep languages set that way. A later click on the **Refresh & Scan** button in Sonarr or Radarr, a rescan, a rename, or a change in the file's size leaves them as they are, even when the file's tracks change again, so run the task again after the next track edit. No request clears a language set by hand: an empty list and the language Unknown are kept as they are too.
+The task writes the languages through the file editor of Sonarr or Radarr, the same way a person sets them by hand, and Sonarr and Radarr keep languages set that way. A later click on the "Refresh & Scan" button in Sonarr or Radarr, a rescan, a rename, or a change in the file's size leaves them as they are, even when the file's tracks change again, so run the task again after the next track edit. No request clears a language set by hand: an empty list and the language Unknown are kept as they are too.
 
 ### A partial update leaves the other languages out
 

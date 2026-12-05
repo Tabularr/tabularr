@@ -45,13 +45,13 @@ The checks cover, among others:
 - A trigger that keeps refusing calls from its app, such as Sonarr with a token that was deleted. [Triggers](triggers.md#activity) says which refused calls count.
 - A notification target that keeps failing, and a script task or script target whose file changed.
 - A scan that stopped instead of marking too many of your files missing. The item names the folders and the numbers, and stays until a scan reads those folders without stopping. {setting:library.bulk_delete_guard_percent} on {page:Settings.Scanning} decides how many is too many.
-- A Temp, Trash, or *Transcode Folder* that is a library's own folder or contains one, set before *Settings* started refusing that. Tabularr keeps working with it.
+- A Temp, Trash, or *Transcode Folder* that is a library's own folder or contains one. Tabularr keeps working with it.
 - Libraries on hold, because `config.json` would remove too many of your files when Tabularr starts. The same setting decides how many is too many. The item names the libraries and offers *Keep Held Libraries* and *Remove Held Libraries*, which [Backups](backups.md#libraries-on-hold) explains.
 - On Windows, a media tool Tabularr installed that is older than the version this build of Tabularr would install. The item's link opens {page:Settings.Tools}, where you update it.
 - Damage SQLite reported in a database file. A read that failed can't say whether the damage is in `tabularr.db` or in `runtime.db`, so the item names both until {task:a5f0a296} checks each file and names the damaged one. For `tabularr.db` it then says to restore a recent backup. For `runtime.db`, which a backup doesn't hold, it says to restart Tabularr, which sets the damaged file aside and starts a new one, as [Optimize Databases](../system-tasks/optimize-databases.md) explains.
 - A restore waiting for the next start, with a *Cancel Restore* button. [Backups](backups.md#a-restore-waits-for-the-next-start) says when that happens.
 - A library path left unwatched because of Linux's watch limit, and monitoring close to that limit. The item gives the commands that raise the limit, with copy buttons.
-- Webhooks that may still call Tabularr's old port after you change it, with an *Update Webhooks* button. While Sonarr and Radarr answer, the button reads *Updating Webhooks…* and cannot be clicked, also in a page you reload meanwhile. Tabularr asks the apps in the background, so leaving the page does not stop the move, and the item shows each app's result as soon as that app answers. The note that follows names each app a firewall may hold. After some apps moved and others did not, the item names only the apps that are left. An app whose connection is turned off keeps the item showing, because its webhook may still call the old port, and while only such apps are left the item has no button, because Tabularr asks no app that is turned off. [Triggers from Sonarr and Radarr](../../guides/connections/triggers-from-sonarr-and-radarr.md#after-you-change-tabularrs-port) says what to do then.
+- Webhooks that may still call Tabularr's old port after you change it, with an *Update Webhooks* button, which [Webhooks still call the old port](#webhooks-still-call-the-old-port) explains.
 
 Some items can be dismissed, and a dismissed item comes back if the problem happens again. Dismissing the task alert opens *Dismiss Task Alert*, which can also mark the runs it counts as reviewed, as [the task monitor](../tasks/task-monitor.md#dismiss-a-task-alert) explains. {setting:tasks.health_dismiss_review} on {page:Settings.Tasks} can remember that choice.
 
@@ -68,9 +68,7 @@ Folder sizes aren't live. {task:aa11a5b7} measures them on its daily schedule, a
 
 ## Version
 
-On a wide window *Version* and *Runtime* sit on the left and *Updates* on the right. Below 1,200 pixels the sections stack.
-
-The version, the build number, the commit, and the database and config schemas. A build of *dev* means Tabularr runs from a source folder rather than a package. *Provider keys* only shows on a package built without the TMDB and TVDB keys, where a connection to either needs your own key.
+This section shows the version, the build number, the commit, and the database and config schemas. A build of *dev* means Tabularr runs from a source folder rather than a package. *Provider keys* only shows on a package built without the TMDB and TVDB keys, where a connection to either needs your own key.
 
 *License*, beside the Tabularr logo, names the author and the license, the GNU Affero General Public License, version 3 or later, with a link to its text. Its additional terms are in the NOTICE file next to LICENSE in the install folder.
 
@@ -114,6 +112,16 @@ Tabularr only uses the feed when its signature checks out and it isn't older tha
 ### The last check failed
 
 The card gives the reason, and the daily check tries again by itself. Nothing else in Tabularr depends on it.
+
+### Webhooks still call the old port
+
+After you change Tabularr's port, the *Health* list names the apps whose webhooks may still call the old one, and *Update Webhooks* moves them to the new port. While Sonarr and Radarr answer, the button reads *Updating Webhooks…* and cannot be clicked, also in a page you reload meanwhile. Tabularr asks the apps in the background, so leaving the page does not stop the move, and the item shows each app's result as soon as that app answers.
+
+- The note that follows names each app a firewall may hold.
+- After some apps moved and others did not, the item names only the apps that are left.
+- An app whose connection is turned off keeps the item showing, because its webhook may still call the old port. While only such apps are left, the item has no button, because Tabularr asks no app that is turned off.
+
+[Triggers from Sonarr and Radarr](../../guides/connections/triggers-from-sonarr-and-radarr.md#after-you-change-tabularrs-port) says what to do then.
 
 ### An item about a library folder will not clear
 

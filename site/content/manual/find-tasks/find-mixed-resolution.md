@@ -34,7 +34,7 @@ The task reads each episode's resolution from its file name and compares the epi
 4. In a mixed group, it finds the most common resolution. Each file with another resolution is marked *Different*, and the rest are marked *Majority*.
 5. When two resolutions tie for the most common, there is no majority to measure against, so every file of the group is marked *Different*.
 
-The run's link to the results opens the *Media Table* on the files it found, with the columns *Resolution*, *Release Group*, *Platform* and, for each season, *Distinct Resolutions*.
+The run's link to the results opens the *Media Table* on the files it found, with the columns *Resolution*, *Release Group*, *Platform*, and, for each season, *Distinct Resolutions*.
 
 The *Platform* column names the streaming platform the file name gives, such as NF or AMZN, read from every platform Tabularr knows, and it plays no part in the comparison. {task:c3c0d7e8} compares the platforms themselves.
 
@@ -84,7 +84,7 @@ A name with `[DVD]` or `[SDTV]` and no resolution reads as 480p, the rating Sona
 
 ### Release facts keep the old reading until they are read again
 
-This task reads each file name as it runs. The release facts the *Media Table* and rename templates use are read once, when the scan adds a file, so a `[DVD]`, `[SDTV]`, `4K`, or `UHD` file added by an older version of Tabularr may show no resolution there. Run {task:05b7ea32} from *Run Task* to read them again. Facts you changed in *Release Info* are kept.
+This task reads each file name as it runs, while the release facts the *Media Table* and rename templates use are read once, when the scan adds a file. When the two disagree for a `[DVD]`, `[SDTV]`, `4K`, or `UHD` file, run {task:05b7ea32} from *Run Task* to read them again. Facts you changed in *Release Info* are kept.
 
 ### The name is trusted, not the video
 

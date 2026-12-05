@@ -49,11 +49,11 @@ It links to the setting on {page:Settings.Tasks} that decides how long it is kep
 The first two removals count what they would remove, such as "436 of 138,000 indexed files", and *Remove Albums Without Audio or Video* lists each album. Each only goes ahead once you check that you understand and confirm. They only remove records and never touch a file on disk. A file that comes back under a library is found again by the next scan.
 
 <!-- fold Why can an album hold only covers? -->
-A music library makes an album of a folder that holds a track, and a folder that holds only a picture or a text file, such as `cover.jpg` or `artist.nfo`, makes none. A cover found before its album's first track waits without an album until the track arrives. A library scanned by an earlier version can still hold albums made of covers alone, often for an album Lidarr is still waiting for. They stay until you remove them here, because Tabularr never removes an album without asking. An album whose tracks went missing held music once, and it is not listed.
+A music library makes an album of a folder that holds a track, and a folder that holds only a picture or a text file, such as `cover.jpg` or `artist.nfo`, makes none. A cover found before its album's first track waits without an album until the track arrives. An album made of covers alone, often one Lidarr is still waiting for, stays until you remove it here, because Tabularr never removes an album without asking. An album whose tracks went missing held music once, and it is not listed.
 <!-- /fold -->
 
 ## Pitfalls
 
 ### Optimize does not run after a purge
 
-A purge or a library removal never starts *Optimize Databases* by itself, because rebuilding a large file locks it while the rebuild runs. The space comes back at the next weekly run, or right away with *Optimize*.
+A purge or a library removal never starts *Optimize Databases* by itself, because rebuilding a large file locks it while the rebuild runs. The space comes back at the next weekly run, or right away with *Optimize Databases*.

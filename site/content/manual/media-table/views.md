@@ -60,7 +60,7 @@ help:
 
 ## The four views
 
-The view buttons beside *Run Task* switch between four layouts of the same files. A view only changes how the rows are laid out, not which files the table shows. Each view leaves a narrow empty strip after its last column, also when the table scrolls sideways, so you can see where the last column ends.
+The view buttons beside *Run Task* switch between four layouts of the same files. A view only changes how the rows are laid out, not which files the table shows.
 
 | View | Shows |
 |---|---|
@@ -110,7 +110,7 @@ A click shows the title in the media panel, and a double click opens it. Inside,
 
 Filters, searches, tags, and libraries work as in the other views. A title shows when one of its files matches, and its card says how many do, such as 2 of 10 files. In the results of a run that lists removed files, such as {task:f40cb90c}, a card and a *Folder View* row also say how many of their files were removed, and one whose files were all removed is struck through. A task you run on selected titles works on the same files it would in *Folder View*, so a filter leaves out the files it doesn't match.
 
-When there are more names off to the left or right, the edge shows an arrow. Drag one of the preset's names to move it, or right-click it, as [on a column header](columns.md#change-columns-from-the-table). The five fixed names stay where they are. *Poster Size* in the table options makes the cards small, medium, or large, as does {setting:ui.posters_card_size} on {page:Settings.MediaTable}.
+*Poster Size* in the table options makes the cards small, medium, or large, as does {setting:ui.posters_card_size} on {page:Settings.MediaTable}.
 
 A movie or series kept in two folders has a card for each, and its poster shows the part of the folder that differs, such as Movies 4K. A file that belongs to no title has no card. The footer counts these files, and clicking the count shows them in *Flat View*.
 
@@ -160,6 +160,8 @@ Some columns take a few seconds to sort on a large library the first time. The t
 
 The names above the titles are columns, and clicking one sorts the titles by it. Click it again to reverse the order. Five always come first: *Title*, *Year*, *Date Added*, *File Count*, and *Total Size*. After them come the columns of the [column preset](columns.md) you pick in *Posters View*, which it remembers separately from the other views and which starts as the built-in *Default*. A preset column that is one of the five shows only once, in its place, and so does one that gives a title the same value, such as *File Size*, which is the title's total size. With the built-in *Default*, the five are followed by *Resolution*, *Video Codec*, *File Type*, and *File Modified*. *Posters View* opens in the preset's own sort, and the built-in *Default* has none, so the titles are in name order from A to Z.
 
+When there are more names than fit, the edge of the row of names shows an arrow. Drag one of the preset's names to move its column, or right-click it, as [on a column header](columns.md#change-columns-from-the-table). The five fixed names stay where they are.
+
 *Title* sorts by the title's name. A title sorts by the name its card shows, as Sonarr and Plex sort names: without the punctuation at its start, and then without The, A, or An. The Matrix stands under M, and "Weird Al" Yankovic under W. A title no source has named yet sorts by its folder's name.
 
 Titles with the same value stand by name from A to Z, in either direction, so a click on *Year* puts each year's titles in alphabetical order.
@@ -203,7 +205,7 @@ When you go to another folder or library, a filter preset can stay or be cleared
 
 Clicking a row opens its details in the media panel, and Ctrl-click or Shift-click adds rows to the selection. [The media panel](the-detail-panel.md) covers what the panel shows for one file, a folder, and a selection.
 
-The table options button at the left end of the header row has the selection tools. Its first level holds what you do, such as selecting rows, *Expand All* and *Collapse All* in *Tree View* and *Folder View*, and *Fit All Columns to Content*. In *Tree View*, the *Tree View* group also holds *Expand All Row Limit* and *Title Folder Auto-expand Depth*, each with a minus and a plus button that step through its choices. The settings that change how the table looks are under *Display*: *Folder Row Style*, *Tree Guide Lines*, *Grid Lines*, *Auto-expand Columns*, *Pinned Columns*, *Slim Table Scrollbars*, *Natural Sorting*, *Check Files on Disk*, and *Double Click Navigates into Folder*. Point at *Display* or press the Right Arrow on it to open it, and the Left Arrow goes back.
+The *Selection* group of the [table options](#the-table-options-menu) has the selection tools:
 
 | Option | Does |
 |---|---|
@@ -213,7 +215,22 @@ The table options button at the left end of the header row has the selection too
 | *Select Matching Files* | Selects only the files the filter matches, not the files shown around them |
 | *Clear Selection* | Empties the selection |
 
-*Reset*, beside *Table Settings* at the bottom of the menu, puts every switch in the menu and in *Display*, *Folder Row Style*, the auto-expand depth, and the row limit back to their defaults. They are the same settings as on {page:Settings.MediaTable}, so the reset applies there too.
+## The table options menu
+
+The table options button at the left end of the header row opens a menu of groups. Most of its switches are also settings on {page:Settings.MediaTable}, so a change here changes them there too.
+
+| Group | Holds |
+|---|---|
+| *Selection* | The selection tools in the table above |
+| *Tree View* | *Expand All* and *Collapse All*, *Expand All Row Limit*, and *Title Folder Auto-expand Depth*. The last two each have a minus and a plus button that step through their choices. The group shows in *Tree View* |
+| *Folder View* | *Expand All*, *Collapse All*, and {setting:ui.folder_values}. The group shows in *Folder View* |
+| *Column Widths* | *Fit All Columns to Content* |
+| *Columns* | *Show Comparison Columns* while a filter compares two fields, and *Show Current Values* while the table shows a task's results, as [Columns](columns.md#columns-the-table-adds-for-a-moment) describes |
+| *Display* | The settings that change how the table looks: *Folder Row Style*, *Tree Guide Lines*, *Grid Lines*, *Auto-expand Columns*, *Pinned Columns*, *Slim Table Scrollbars*, *Natural Sorting*, *Check Files on Disk*, and *Double Click Navigates into Folder* |
+
+Point at *Display* or press the Right Arrow on it to open it, and the Left Arrow goes back. In *Posters View* the menu also holds *Poster Size*.
+
+*Reset*, beside *Table Settings* at the bottom of the menu, puts every switch in the menu and in *Display*, *Folder Row Style*, the auto-expand depth, and the row limit back to their defaults. *Table Settings* opens {page:Settings.MediaTable}.
 
 ## The right-click menu
 

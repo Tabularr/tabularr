@@ -70,23 +70,15 @@ At the default 0, any file with a skip is listed. Raise it to list only the file
 
 ### It predicts, it does not play
 
-The prediction follows the way Plex Media Server laid out its pieces when the check was written. A later Plex release that cuts its pieces differently can skip in other places, or not at all.
+The prediction follows the way Plex Media Server lays out its pieces today. A later Plex release that cuts its pieces differently can skip in other places, or not at all.
 
 ### A server with a changed transcoder skips less than the check says
 
-Some people who run a Plex server stop these skips by putting a small script in front of Plex's transcoder, so that every stream it starts gets one more option, `-format_options movflags=+skip_sidx`. On such a server the skips stop. The pieces Plex Web receives are then laid out differently from the ones the check works out, so the check still lists skips that no longer happen there. Read its list as the skips the files would have without the script.
-
-A Plex update replaces the transcoder and so removes the script, and the skips come back until the script is put back. From then on the check's list matches what the browser does again.
-
-<!-- fold What is Plex's transcoder? -->
-
-The transcoder is the program Plex Media Server runs to turn a file into the stream a player receives. For Plex Web in a browser it repackages the video into the small pieces this page describes, and it decides where each piece starts and ends. It comes with Plex and lives in Plex's own program folder, which is why a Plex update writes over anything put in its place.
-
-<!-- /fold -->
+Some people stop these skips by putting a small script in front of Plex's transcoder, the program Plex Media Server runs to turn a file into the pieces a browser receives, so that every stream it starts gets the option `-format_options movflags=+skip_sidx`. On such a server the skips stop, but the check still lists them, so read its list as the skips the files would have without the script. A Plex update writes over the script, and the skips and the check agree again until the script is put back.
 
 <!-- fold What does a script in front of it mean? -->
 
-Plex starts the transcoder by its file name. The real transcoder is renamed, and a short script takes its old name. Plex then runs the script, and the script runs the real transcoder with the options Plex asked for plus the one added to it.
+Plex starts the transcoder by its file name, from Plex's own program folder. The real transcoder is renamed, and a short script takes its old name. Plex then runs the script, and the script runs the real transcoder with the options Plex asked for plus the one added to it.
 
 <!-- /fold -->
 
@@ -106,7 +98,7 @@ An HEVC episode from a release encoded with open GOPs.
 |---|---|
 | *Skips* | 3 stream skips found, 30.0 s in all, over the limit of 0 |
 
-Below it, "First skip at 0:04:21", "Keyframes: 512", "Stream skip limit: 0" and the three skips, such as "0:04:21 for 10.0 s".
+Below it, "First skip at 0:04:21", "Keyframes: 512", "Stream skip limit: 0", and the three skips, such as "0:04:21 for 10.0 s".
 
 An HEVC episode encoded with closed GOPs.
 

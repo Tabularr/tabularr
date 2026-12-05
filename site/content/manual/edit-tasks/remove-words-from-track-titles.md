@@ -30,7 +30,7 @@ A release group often writes its name into the titles of the tracks it muxed and
 2. It reads the video's titles from the library's media information, or from the file when the scan has none, and cleans each kind of title the run cleans: the file's own title, and the titles of its video, audio, and subtitle tracks.
 3. A video with no title to clean is left with "No track title to clean".
 4. For an MKV, it writes the new titles into the file's header with mkvpropedit, where the file stands. A track it cannot address, because its media information gives it no track UID, keeps its title.
-5. For another container, it writes a new file with ffmpeg that copies every track and carries the new titles, and installs it in the original's place. A file that cannot be read whole, as from a share that drops or a failing disk, stays as it was.
+5. For another container, it writes a new file with FFmpeg that copies every track and carries the new titles, and installs it in the original's place. A file that cannot be read whole, as from a share that drops or a failing disk, stays as it was.
 
 The task monitor's line says "Cleaned 2 track titles", with a tag for each title that shows the title before and after, such as "Text: English Dialogue → English". A title that was only a keyword reads "Audio: Hindi → no title".
 
@@ -46,7 +46,7 @@ For an MP4 or another container, the original moves to the trash and the new fil
 
 <!-- task:needs 247a092a -->
 
-It needs mkvpropedit for an MKV and ffmpeg for every other container. {page:Settings.Tools} shows where Tabularr finds each tool. A run that reads the library database needs the media information a library scan reads.
+It needs mkvpropedit for an MKV and FFmpeg for every other container. {page:Settings.Tools} shows where Tabularr finds each tool. A run that reads the library database needs the media information a library scan reads.
 
 ## Options
 

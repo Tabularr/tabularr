@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use Site\Changelog\ChangelogVersion;
 use Site\View\ChangelogView;
 use Site\View\Html;
 use Site\View\SmallCaps;
 
 /**
  * One version's full list: every shown entry, grouped by kind, then by category in a closed list.
+ * Before You Update opens its lists, because a reader acts on it before updating.
  *
  * @var ChangelogView $view
  */
@@ -50,7 +52,7 @@ if ($version === null) {
                 <h3 class="<?= Html::e($kindClass) ?>"><?= Html::e($kind) ?></h3>
 <?php foreach ($categories as $category => $entries): ?>
 <?php if ($category !== ''): ?>
-                <details class="area-list">
+                <details class="area-list"<?php if ($kind === ChangelogVersion::BEFORE_YOU_UPDATE): ?> open<?php endif; ?>>
                     <summary><?= Html::e($category) ?> <small><?= Html::e(number_format(count($entries))) ?></small></summary>
 <?php endif; ?>
 <?php foreach ($entries as $entry): ?>

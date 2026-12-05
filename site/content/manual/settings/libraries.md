@@ -20,13 +20,18 @@ help:
   - dialog:move-library-path#moving-a-path-to-another-library
 ---
 
-[Add a library](../../guides/your-library/add-a-library.md) walks through a first library, and [Scan and update](../../guides/your-library/scan-and-update.md) explains the scans.
+Come here to add a library and the folders it reads, to change how a folder's titles get their names and metadata, or to find out why a folder isn't scanned. [Add a library](../../guides/your-library/add-a-library.md) walks through a first library, and [Scan and update](../../guides/your-library/scan-and-update.md) explains the scans.
 
 ## The page header
 
 *Scanning Settings* opens {page:Settings.Scanning}, which decides which files are included in a library.
 
-Notices above the list say when a path can't be opened right now, with *Show the Paths* and *Check Again*, and when an upgrade left a refresh to run, with buttons to run it or dismiss it. Another notice names each library whose first scan has not started yet, which the Media page shows too. Changes in those libraries start no scan and a scheduled scan leaves them out until the first scan has started, and its *Start First Scan* button starts a *Library Scan* of them. The same notice, as a warning, names each library whose first scan started and stopped before it had read every folder, because Tabularr was restarted or the scan failed or was canceled, and its *Start First Scan Again* button scans those libraries again.
+Notices above the list say:
+
+- when a path can't be opened right now, with *Show the Paths* and *Check Again*
+- when an upgrade left a refresh to run, with buttons to run it or dismiss it
+- which libraries have not started their first scan yet, which the Media page shows too. Changes in those libraries start no scan, and a scheduled scan leaves them out until the first scan has started. *Start First Scan* starts a {task:bb3ab062} of them.
+- as a warning, which libraries started their first scan and stopped before it had read every folder, because Tabularr was restarted or the scan failed or was canceled. *Start First Scan Again* scans those libraries again.
 
 While {setting:scan.read_mediainfo} on {page:Settings.Scanning} is off, a notice says that library scans leave MediaInfo out and how many files wait for it, and the count follows the scans and the runs that read the files. Its *Read Missing MediaInfo* button starts {task:a3596770}, which reads them, and *Scanning Settings* opens the setting. The notice goes away when the setting is on again and the page is opened again.
 
@@ -81,7 +86,7 @@ Each folder of the library has a row.
 | *Servers* | The Plex, Jellyfin, and Emby connections that have it |
 | *Manager* | The Sonarr, Radarr, or Lidarr connection that supplies its titles |
 
-A path of the *Other* type holds media that is not movies, series, or music, as the Other Videos library type does in Plex. Tabularr makes a title of each folder and of each file directly in it, reads MediaInfo, and runs the tasks that work on files, but matches no title on TMDB or TVDB, reads no episodes or tracks, and takes no media manager. A new path asks for its type before it saves, so no folder becomes *Other* by mistake. When you change a path from *Other* to *Movie* or *Series*, the next *Library Scan* gives each of its titles that type, so they are matched, and a title that already had a type keeps it.
+A path of the *Other* type holds media that is not movies, series, or music, as the "Other Videos" library type does in Plex. Tabularr makes a title of each folder and of each file directly in it, reads MediaInfo, and runs the tasks that work on files, but matches no title on TMDB or TVDB, reads no episodes or tracks, and takes no media manager. A new path asks for its type before it saves, so no folder becomes *Other* by mistake. When you change a path from *Other* to *Movie* or *Series*, the next *Library Scan* gives each of its titles that type, so they are matched, and a title that already had a type keeps it.
 
 A path that gives a connection its first library queues a read of that library from the connection, and a message says so. The menu at the end of a row, the ⋮ button, edits and scans the path. *Edit* opens the path's dialog at its top, as *Add Path* does, however far down it was scrolled when it last closed, and *Metadata Settings* and *Title Folder Exceptions* open the same dialog at that section, whose title then names it. *Get Latest Data* reads one media manager or media server again for the path, and its NFO files when the path reads them, and *Advanced* has the less common actions, including {task:3dd385ff}. *Purge Scanned Data* and *Delete Path* remove what the scans recorded about the path, or the path itself.
 
@@ -126,7 +131,8 @@ Most libraries never need to. An anime folder is the usual case: Sonarr may call
 
 In the dialog for several paths, *What Changes* appears once a metadata field you choose would change at least one of the selected paths, and goes away again when you set the field back. It says only that the titles under each changed path change in the background after the save, because the counts are worked out for one path at a time.
 
-> *Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use the new names from their next run, so a path in another language, or with original titles, also renames its folders the next time one of them runs.
+> [!NOTE]
+> {task:ee3206ea}, {task:79c42c09}, and templates use the new names from their next run, so a path in another language, or with original titles, also renames its folders the next time one of them runs.
 
 A title that neither provider has in the language keeps the name your other sources give it, and so does an episode they only number, such as `Folge 3`.
 

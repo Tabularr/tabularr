@@ -7,12 +7,13 @@ use Site\View\AboutView;
 use Site\View\Html;
 use Site\View\Logo;
 use Site\View\ProductView;
+use Site\View\SiteUrls;
 
 /**
- * The About page: how it began, what the app holds to, the name, the open source projects it
- * thanks and learned from, its metadata providers, and how to get involved.
+ * The About page: where it began, with a link to the home page's timeline, which tells each step,
+ * what the app holds to, the name, the open source projects it thanks and learned from, its
+ * metadata providers, and where a question, a bug, a message, and a security problem go.
  *
- * The timeline names no person and carries no byline.
  * The metadata section carries the attribution TMDB's and TVDB's API terms ask for: TMDB's logo
  * with its notice in its exact words, and TVDB's credit by its own name, TheTVDB, with a direct
  * link to TheTVDB.com. That credit is the one line of the website that says TheTVDB, because
@@ -31,16 +32,8 @@ use Site\View\ProductView;
 
 <div class="wrap">
     <div class="about">
-        <h2>How it began</h2>
-        <p>Every step below solved what the step before it could not, and each one left something behind in Tabularr.</p>
-        <ol class="timeline">
-            <li><div class="when">Before 2018</div><div><h3>Desktop tools</h3><p>MKVToolNix, HandBrake, and other GUI tools fixed one file at a time, by hand.</p></div></li>
-            <li><div class="when">2020</div><div><h3>Bash scripts</h3><p>Batch scripting began, though each fix was still a command typed by hand, with the path pasted in.</p></div></li>
-            <li><div class="when">2023</div><div><h3>PHP scripts</h3><p>Scripts cached the MediaInfo output in JSON files, which made larger batches and clearer console output possible.</p></div></li>
-            <li><div class="when">2024</div><div><h3>A lookup database</h3><p>JSON data moved to SQLite, and any question became a quick query, such as every episode with Japanese audio and no English subtitles.</p></div></li>
-            <li><div class="when">2026</div><div><h3>Tabularr</h3><p>A table with columns you choose and data from every source made a whole library easy to manage.</p></div></li>
-        </ol>
-<?php /* The sentence on AI use goes here, in the maintainer's own words. */ ?>
+        <p>It began with desktop tools in the years before 2018, and grew through Bash scripts, PHP scripts, and a SQLite database into the table it is today. <a href="/#how-it-began">How it began</a> on the home page tells each step.</p>
+        <p>AI assistance was used to build Tabularr.</p>
 
         <h2>What it holds to</h2>
         <p>These are the rules Tabularr keeps, whatever task is running.</p>
@@ -82,6 +75,11 @@ use Site\View\ProductView;
         </div>
 
         <h2>Get involved</h2>
-        <p>Tabularr is in beta. Try it on a copy of your library, read the <a href="/changelog">changelog</a> to see what has changed, and start with <a href="/guides/getting-started/your-first-hour">your first hour</a>.</p>
+        <p>Tabularr is in beta. Start with <a href="/guides/getting-started/your-first-hour">your first hour</a>, and read the <a href="/changelog">changelog</a> to see what each version changed. Then tell us what you found:</p>
+        <ul class="about-involved">
+            <li>A question goes to the Question form, and a bug to the Bug report form, on <a href="<?= Html::e(SiteUrls::GITHUB . '/issues/new/choose') ?>">GitHub's issues page</a>.</li>
+            <li>A message that only the maintainer should read goes through the <a href="/feedback">feedback form</a>.</li>
+            <li>A security problem goes to <a href="<?= Html::e(SiteUrls::GITHUB . '/security/advisories/new') ?>">GitHub's private reporting</a>, never to a public issue.</li>
+        </ul>
     </div>
 </div>

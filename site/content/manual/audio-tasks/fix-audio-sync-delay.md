@@ -123,11 +123,7 @@ The task knows the FFmpeg encoder of the common codecs, from AAC and AC-3 to FLA
 
 ### A file a fast scan read is fixed in the same run
 
-A library scan that finds more than 100 new files reads them with a fast MediaInfo read, which can leave the delay of an audio track of any codec empty. This task does not wait for {task:344efb6d} to read such a file, whatever *Detailed MediaInfo* is set to on the {page:Settings.Scanning} page. Its search finds a video whose stored delay is empty as well as one whose stored delay is late, so a file with an empty delay is looked at in the first run.
-
-For an MKV file, mkvmerge tells the task when each audio track starts. When every track starts within *Minimum Delay to Fix*, the file has nothing to fix and no MediaInfo is read again. When a track starts late, or mkvmerge could not tell when a track starts, the task reads the file's *Detailed MediaInfo* itself, at that moment, and uses it for this file alone. It stores nothing, so the file's row in the *Media Table* still shows the fast read until {task:344efb6d} or the next scan of the fixed file reads it.
-
-A file in another format, with *Convert Video to MKV* on, is measured by FFprobe and then fixed in an MKV of it, which the task always reads in detail.
+A library scan that finds more than 100 new files reads them with a fast MediaInfo read, which can leave the delay of an audio track empty. This task does not wait for {task:344efb6d}, whatever *Detailed MediaInfo* is set to on the {page:Settings.Scanning} page: its search finds a video whose stored delay is empty as well as one whose delay is late, and it measures each file itself. For an MKV, mkvmerge tells it when each audio track starts, and when a track starts late, or mkvmerge cannot tell, the task reads the file's *Detailed MediaInfo* for this run alone. A file in another format, with *Convert Video to MKV* on, is measured by FFprobe. The task stores nothing it reads, so the *Media Table* shows the fast read until {task:344efb6d} or the next scan reads the file.
 
 ## Examples
 

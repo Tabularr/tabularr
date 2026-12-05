@@ -155,7 +155,7 @@ A subtitle with a second name on disk, such as a file Sonarr hard-linked from it
 
 ### A cue between an advertisement and the dialogue stays
 
-*Adjacent Cue Removal Gap* removes a cue along with a removed neighbor only at the start or end of the file, or between two removed cues. That is cautious on purpose, so a line of dialogue right after an advertisement is never lost. A short line such as "Enjoy the show." a fifth of a second after an opening credit therefore stays when dialogue follows it, as [the second example](#a-line-after-the-opening-credit) shows. The *Clean* step of *Edit Subtitles* offers *Remove* only on a flagged cue, so it cannot remove this one either.
+*Adjacent Cue Removal Gap* removes a cue along with a removed neighbor only at the start or end of the file, or between two removed cues. That is cautious on purpose, so a line of dialogue right after an advertisement is never lost. A short line such as "Enjoy the show." a fifth of a second after an opening credit therefore stays when dialogue follows it, as [the second example](#a-line-after-the-opening-credit) shows. The *Clean* step of *Edit Subtitles* offers *Remove* only on a flagged or trimmed cue, and this one is neither, so it cannot remove it either.
 
 ### A line of dialogue beside a credit stays
 

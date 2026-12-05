@@ -618,6 +618,7 @@ section.readonly { margin-top: 104px; padding: 72px 0; background: var(--bg-deep
 .panel-head h2 { margin: 0 0 4px; font-size: 22px; font-weight: 600; color: var(--emphasis); }
 .panel-head p { margin: 0; font-size: 14.5px; color: var(--muted); }
 .panel-head .tested { margin-top: 6px; font-size: 13px; color: var(--accent-text); }
+.panel-head .guide-link { margin-top: 6px; font-size: 13.5px; }
 .download-file { display: flex; flex-shrink: 0; gap: 14px; align-items: center; }
 .download-file small { font: 400 12.5px var(--font-mono); text-align: right; color: var(--muted); }
 .download-panel .checksum { margin: 14px 0 0; font-size: 12.5px; color: var(--muted); }
@@ -637,22 +638,13 @@ section.readonly { margin-top: 104px; padding: 72px 0; background: var(--bg-deep
 .needs table { width: 100%; font-size: 14.5px; border-collapse: collapse; }
 .needs td { padding: 12px 0; vertical-align: top; border-bottom: 1px solid var(--border); }
 .needs td:first-child { width: 220px; font-weight: 500; color: var(--emphasis); }
+.needs td ul { padding-left: 20px; margin: 8px 0; }
 .needs .links { display: flex; gap: 22px; margin-top: 18px; font-size: 14.5px; }
 
-/* About: the story in full, the promises the app keeps, and the name. */
+/* About: where it began, the promises the app keeps, and the name. */
 .about { max-width: 820px; padding-bottom: 96px; margin: 0 auto; }
 .about h2 { margin: 72px 0 14px; font-size: 28px; font-weight: 600; color: var(--emphasis); scroll-margin-top: 80px; }
 .about p { margin: 0 0 16px; font-size: 17px; }
-.timeline { padding: 0; margin: 28px 0 0; list-style: none; }
-.timeline li { position: relative; display: grid; grid-template-columns: 130px 1fr; gap: 24px; padding: 0 0 30px; }
-.timeline li::before { content: ""; position: absolute; top: 6px; left: 117px; width: 12px; height: 12px; background: var(--bg); border: 1.5px solid color-mix(in oklch, var(--accent) 60%, var(--border)); border-radius: 50%; }
-.timeline li::after { content: ""; position: absolute; top: 22px; bottom: 0; left: 122.5px; width: 1.5px; background: linear-gradient(180deg, var(--border), color-mix(in oklch, var(--accent) 50%, var(--border))); }
-.timeline li:last-child::after { display: none; }
-.timeline li:last-child::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 5px var(--accent-soft); }
-.timeline .when { padding-top: 2px; font: 500 12.5px var(--font-mono); color: var(--muted); --caps-spacing: 0.06em; }
-.timeline li:last-child .when { color: var(--accent-text); }
-.timeline h3 { margin: 0 0 6px; font-size: 19px; font-weight: 600; color: var(--emphasis); }
-.timeline p { margin: 0; font-size: 16px; }
 .promises { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
 .promise { padding: 20px 22px; background: var(--surface); border: 1px solid var(--border); border-top: 2px solid var(--accent); border-radius: 12px; }
 .promise h3 { margin: 0 0 6px; font-size: 17px; font-weight: 600; color: var(--emphasis); }
@@ -669,6 +661,8 @@ section.readonly { margin-top: 104px; padding: 72px 0; background: var(--bg-deep
 .about-provider img { width: auto; height: 30px; }
 .about .about-provider p { margin: 0; font-size: 16px; }
 .about .about-brand { margin-top: 18px; font-size: 16px; }
+.about-involved { padding-left: 22px; margin: 0 0 16px; font-size: 17px; }
+.about-involved li { margin-bottom: 8px; }
 
 /* Brand: the logo kit by part and version, each version on its ground, the colors and the
    sizes. Its headings are set at Light or Regular.
@@ -778,9 +772,6 @@ section.readonly { margin-top: 104px; padding: 72px 0; background: var(--bg-deep
     .needs td:first-child { width: 130px; }
     .needs .links { flex-wrap: wrap; }
     .promises, .about-name { grid-template-columns: 1fr; }
-    .timeline li { grid-template-columns: 1fr; gap: 4px; padding-left: 30px; }
-    .timeline li::before { left: 0; }
-    .timeline li::after { left: 5.5px; }
 }
 
 /* Footer */
