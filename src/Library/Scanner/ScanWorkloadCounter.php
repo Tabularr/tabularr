@@ -204,6 +204,9 @@ final readonly class ScanWorkloadCounter
      * at its type's {@see \App\Connections\Registry\ConnectionScanWeights::$owedReadMicroseconds},
      * and once its type's `owedArtistListMicroseconds` when a title it owes has no stored artist,
      * because the pass then reads the service's whole artist list, 1.45 s on the lab's Lidarr.
+     * A connection whose earlier pass measured its own pace is priced at that pace instead, see
+     * {@see \App\MediaManager\MediaManagerReadPaces}, because a constant cannot fit a Lidarr of a
+     * few dozen artists and one of thousands at once.
      *
      * @return array<string, float>
      */
@@ -214,7 +217,11 @@ final readonly class ScanWorkloadCounter
             $type = $phase->mediaManagerType();
             $sync = $type === null || !$plan->includes($phase) ? null : $this->mediaManagers->forType($type);
             $owed = $sync === null || $type === null ? 0 : $sync->countOwedTitles($type, $fence);
-            if ($owed > 0) {
+            // A connection that measured its own pace on an earlier pass is priced at it.
+            $paced = $owed > 0 && $type !== null ? $sync?->owedReadSeconds($type, $fence) : null;
+            if ($paced !== null) {
+                $byPhase[$phase->value] = $paced;
+            } elseif ($owed > 0) {
                 $weights = $phase->scanWeights();
                 $listMicroseconds = $weights->owedArtistListMicroseconds > 0 && $sync?->owesAnArtistList((string) $type, $fence) === true
                     ? $weights->owedArtistListMicroseconds

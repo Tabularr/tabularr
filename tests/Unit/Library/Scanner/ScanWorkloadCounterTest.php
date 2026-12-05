@@ -228,6 +228,25 @@ final class ScanWorkloadCounterTest extends TestCase
         self::assertEqualsWithDelta(['radarr' => 0.147, 'lidarr' => 1.946 + 1.45], $seconds, 0.001);
     }
 
+    /**
+     * Once a Lidarr connection has a pace measured on its last pass, its owed reads are priced at
+     * that pace rather than at the type's constant, which was measured on a Lidarr of 3,160
+     * artists. On guest 928 a scan owed 46 albums of 4 artists with the artist list, which the
+     * constants priced at 7.8 s, and the Lidarr step took 0.55 s.
+     */
+    public function testAnOwedReadIsPricedAtTheConnectionsOwnPaceOnceItHasOne(): void
+    {
+        $calls = self::createStub(MediaManagerScanCalls::class);
+        $calls->method('countOwedTitles')->willReturnCallback(static fn(string $type): int => ['radarr' => 7, 'lidarr' => 46][$type] ?? 0);
+        $calls->method('owesAnArtistList')->willReturn(true);
+        $calls->method('owedReadSeconds')->willReturnCallback(static fn(string $type): ?float => ['lidarr' => 0.55][$type] ?? null);
+        $counter = self::counter(mediaManagers: ForwardingMediaManagerScanSync::registry($calls));
+
+        $seconds = $counter->fillSeconds(ScanPlan::fromGates(ScanGates::scan(), ['radarr', 'sonarr', 'lidarr']));
+
+        self::assertEqualsWithDelta(['radarr' => 0.147, 'lidarr' => 0.55], $seconds, 0.001, 'Radarr has no pace yet and keeps its constant.');
+    }
+
     /** A media manager outside the plan is not asked. */
     public function testAMediaManagerOutsideThePlanIsNotAsked(): void
     {

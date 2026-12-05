@@ -39,6 +39,8 @@ interface MediaManagerScanCalls
 
     public function owesAnArtistList(string $type): bool;
 
+    public function owedReadSeconds(string $type): ?float;
+
     /**
      * @param array<int, string> $directoryPrefixes
      * @param list<int> $skipTitleIds

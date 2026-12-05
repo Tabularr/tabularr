@@ -72,6 +72,11 @@ final class ForwardingMediaManagerScanSync implements MediaManagerScanSync
         return $this->calls->owesAnArtistList($type);
     }
 
+    public function owedReadSeconds(string $type, ScanFence $fence): ?float
+    {
+        return $this->calls->owedReadSeconds($type);
+    }
+
     public function syncForceForDirectories(
         string                $type,
         array                 $directoryPrefixes,

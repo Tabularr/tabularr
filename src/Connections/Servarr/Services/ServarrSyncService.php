@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Services;
 
+use App\Config\Model\MediaKind;
 use App\Config\Model\PathMapper;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionTypeCatalog;
@@ -56,6 +57,7 @@ use App\Library\Models\ArtworkFlags;
 use App\Library\Scanner\ScanFence;
 use App\Library\Scanner\ScanPaths;
 use App\MediaManager\MediaManagerOwedReads;
+use App\MediaManager\MediaManagerPassTiming;
 use App\MediaManager\MediaManagerScanCoverage;
 use App\MediaManager\MediaManagerScanSync;
 use App\MediaManager\MediaManagerSyncStats;
@@ -544,6 +546,52 @@ class ServarrSyncService implements MediaManagerScanSync
         }
 
         return [$mine, $uncovered];
+    }
+
+    /**
+     * Seconds the owed read pass of this type takes at the pace its connections measured on
+     * their last pass that walked artists, the slowest of them, or null while none of them has
+     * one, which leaves the bar at the type's constants. The pass walks one artist for each
+     * stored artist of an owed album and one for each album with none, reads the tracks of each
+     * album, and reads the artist list once when an album has no stored artist, which a list no
+     * pass has read yet prices at the type's constant.
+     */
+    public function owedReadSeconds(string $type, ScanFence $fence): ?float
+    {
+        // Only Lidarr's pass walks artists, so only its connections keep a pace.
+        $listMicroseconds = null;
+        foreach (ServarrModule::descriptors() as $descriptor) {
+            if ($descriptor->type === $type && $descriptor->libraryKind === MediaKind::Music) {
+                $listMicroseconds = $descriptor->scanWeights->owedArtistListMicroseconds;
+            }
+        }
+        $mine = $listMicroseconds === null ? [] : $this->dueOwedTitlePaths($type, $fence)[0];
+        if ($mine === []) {
+            return null;
+        }
+        $connectionIds = [];
+        foreach ($mine as $titlePath) {
+            $connectionId = $this->servarrContextProcessor->create($titlePath)?->getDbId() ?? 0;
+            if ($connectionId > 0) {
+                $connectionIds[$connectionId] = $connectionId;
+            }
+        }
+        $pace = $this->owedReads->paces()->slowest(array_values($connectionIds));
+        if ($pace === null) {
+            return null;
+        }
+        $rows = $this->mediaManagerSatelliteRepository->findTitlesAtPaths($mine);
+        $storedArtists = [];
+        $withoutArtist = count($mine) - count($rows);
+        foreach ($rows as $row) {
+            $artistId = (int) ($row['artist_remote_id'] ?? 0);
+            if ($artistId > 0) {
+                $storedArtists[$artistId] = true;
+            } else {
+                $withoutArtist++;
+            }
+        }
+        return $pace->seconds(count($storedArtists) + $withoutArtist, count($mine), $withoutArtist > 0 && $listMicroseconds > 0, $listMicroseconds);
     }
 
     /** @param list<string> $libraryPaths */
@@ -1189,6 +1237,9 @@ class ServarrSyncService implements MediaManagerScanSync
         foreach ($lidarrBuckets as $bucket) {
             $progress->note('loading Lidarr artists');
             $bucketTitles = $bucket['titles'];
+            // The walk of this connection is timed, so the next scan's bar prices its owed reads
+            // at its own pace. See MediaManagerReadPaces.
+            $timing = $this->owedReads->paces()->startPass();
             if ($allowTargetedLookup && !$preferBulkPathLookup) {
                 $bucketTitles = $this->syncLidarrAlbumsUnderKnownArtists(
                     $bucket['context'],
@@ -1201,8 +1252,10 @@ class ServarrSyncService implements MediaManagerScanSync
                     $total,
                     restrictToRequestedTitles: !$forceCompare,
                     writtenConnectionIds: $writtenConnectionIds,
+                    timing: $timing,
                 );
                 if ($bucketTitles === []) {
+                    $this->owedReads->paces()->record($bucket['context']->getDbId() ?? 0, $timing);
                     continue;
                 }
             }
@@ -1221,6 +1274,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 $bucketTitles = array_values(array_diff_key($bucketTitles, $outsideCatalog));
             }
             if ($bucketTitles === []) {
+                $this->owedReads->paces()->record($bucket['context']->getDbId() ?? 0, $timing);
                 continue;
             }
             $bucketFailuresBefore = $this->fetchFailures->count();
@@ -1237,13 +1291,17 @@ class ServarrSyncService implements MediaManagerScanSync
                 unplacedTitleIds: $unplacedTitleIds,
                 writtenConnectionIds: $writtenConnectionIds,
                 heldElsewhereTitleIds: $heldElsewhereTitleIds,
+                timing: $timing,
             );
             // The walk answers for an artist's albums together, so a failed fetch anywhere in
-            // it leaves every album of the bucket unanswered.
+            // it leaves every album of the bucket unanswered, and a walk that failed keeps no
+            // pace, because the failure's wait is not the connection's pace.
             if ($this->fetchFailures->count() !== $bucketFailuresBefore) {
                 foreach ($bucketTitles as $bucketTitle) {
                     $unansweredTitleIds[(int) ($bucketTitle['id'] ?? 0)] = true;
                 }
+            } else {
+                $this->owedReads->paces()->record($bucket['context']->getDbId() ?? 0, $timing);
             }
         }
         unset($bucket, $lidarrBuckets);
@@ -1668,6 +1726,7 @@ class ServarrSyncService implements MediaManagerScanSync
         int                   $total,
         bool                  $restrictToRequestedTitles,
         array                 &$writtenConnectionIds,
+        ?MediaManagerPassTiming $timing = null,
     ): array {
         /** @var array<int, array<int, MediaTitleRow>> $titlesByArtistId artist id to the titles nominated under it, by title id */
         $titlesByArtistId = [];
@@ -1725,6 +1784,7 @@ class ServarrSyncService implements MediaManagerScanSync
             $restrictToRequestedTitles,
             writtenConnectionIds: $writtenConnectionIds,
             knownArtists: $artists,
+            timing: $timing,
         );
         $walkFailed = $this->fetchFailures->count() !== $walkFailuresBefore;
 
@@ -2638,6 +2698,7 @@ class ServarrSyncService implements MediaManagerScanSync
         array                &$writtenConnectionIds = [],
         array                &$heldElsewhereTitleIds = [],
         ?array               $knownArtists = null,
+        ?MediaManagerPassTiming $timing = null,
     ): void {
         $connectionId = $context->getDbId();
         if ($connectionId === null || $connectionId < 1) {
@@ -2654,7 +2715,12 @@ class ServarrSyncService implements MediaManagerScanSync
 
         // A bulk artist map keyed by Lidarr's path, because ServarrBulkClient keys any item by
         // the service path key of its `path`. A walk of the artists already known needs none.
-        $artistMap = $knownArtists !== null ? ServarrCatalog::fromItems([]) : $this->servarrBulkClient->getAllItemsByPath($context);
+        $artistMap = ServarrCatalog::fromItems([]);
+        if ($knownArtists === null) {
+            $listStarted = $timing?->mark() ?? 0.0;
+            $artistMap = $this->servarrBulkClient->getAllItemsByPath($context);
+            $timing?->artistListRead($listStarted);
+        }
         if ($knownArtists === null) {
             $this->logger->verbose(sprintf('Artist map loaded: %s artist(s).', CountFormatter::format(count($artistMap))), LogCategory::forClass(self::class));
         }
@@ -2747,6 +2813,7 @@ class ServarrSyncService implements MediaManagerScanSync
             foreach ($rounds[$round] as $artistId => $bucket) {
                 $artist = $bucket['artist'];
                 $artistTitles = $bucket['titles'];
+                $timing?->artistWalked();
                 $progress->note(sprintf(
                     'syncing Lidarr artists: %d of %s',
                     $artistsProcessed,
@@ -2877,7 +2944,10 @@ class ServarrSyncService implements MediaManagerScanSync
                     }
                 }
 
-                $this->warmLidarrTracks($context, $artist, $artistId, array_keys($albumToTitleId));
+                $albumIds = array_keys($albumToTitleId);
+                $albumsStarted = $timing?->mark() ?? 0.0;
+                $this->warmLidarrTracks($context, $artist, $artistId, $albumIds);
+                $timing?->albumsRead(count($albumIds), $albumsStarted);
                 $albumAddedAt = self::earliestTrackFileAddedByAlbum($trackFiles);
 
                 // The same track-file response decorates files through ServarrFilesClient's hydration and field-drift handling.
