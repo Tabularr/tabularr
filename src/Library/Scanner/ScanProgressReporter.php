@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Progress\ChangeCountListener;
 use App\Core\Progress\ProgressCount;
 use App\Core\Progress\Stage;
 use App\Core\Progress\StageSnapshot;
@@ -57,7 +58,7 @@ use Override;
  *
  * @phpstan-type LaneState array{done: int, total: int, note: string, fraction: float, ceiling: float, closed: bool, within: float, pass: string, base: float, span: float, firstSpan: float, firstDone: bool, heldSeconds: float, heldSince: float|null, heldUntil: float|null, passName: string, passNumber: int, passWorked: bool, workedPasses: list<string>, passCounts: array<int, array{int, int}>, passNames: array<int, string>, walk: ProgressCount|null}
  */
-final class ScanProgressReporter implements WorkProgressListener
+final class ScanProgressReporter implements WorkProgressListener, ChangeCountListener
 {
     /**
      * How long a step may go without its unit count changing before the message starts
@@ -269,6 +270,24 @@ final class ScanProgressReporter implements WorkProgressListener
 
     /** @var array<string, true> */
     private array $sizedByCount = [];
+
+    /**
+     * How many titles each metadata provider has found changed of those it checked so far, keyed
+     * by phase value, which prices the merge until the scan counts what changed before it. See
+     * {@see countProviderChanges()}.
+     *
+     * @var array<string, array{int, int}>
+     */
+    private array $providerChanges = [];
+
+    /** The titles the sources changed this run, which the scan counts as its merge starts, or null before. */
+    private ?int $changedTitles = null;
+
+    /** The titles owed a merge, which the merge step repays after its own titles. See {@see expectOwedMerges()}. */
+    private int $owedMergeTitles = 0;
+
+    /** The merge step's own titles, which it counts before the owed ones it repays. */
+    private int $mergeOwnTotal = 0;
 
     /**
      * How far each metadata provider's lane has got through its pass, from 0 to 1, keyed by phase
@@ -701,6 +720,17 @@ final class ScanProgressReporter implements WorkProgressListener
     }
 
     /**
+     * Prices each media manager's new albums at the pace its last pass measured, keyed by phase
+     * value, from the next {@see sizeWorkload()} on. See {@see ScanWorkloadCounter::readPaces()}.
+     *
+     * @param array<string, MediaManagerReadPace> $paces
+     */
+    public function expectReadPaces(array $paces): void
+    {
+        $this->readPaces = $paces;
+    }
+
+    /**
      * Sizes the slices a sliced walk has yet to reach: `$newFiles` new media files the media
      * servers count in the scope, of which `$newAudioFiles` are music. The slices still to walk
      * hold what the walked ones have not reached of them. See {@see sizeWorkload()}.
@@ -728,7 +758,7 @@ final class ScanProgressReporter implements WorkProgressListener
         $this->note('counting the new titles');
         if ($this->workload === null) {
             $this->sizeFill($this->workloadCounter->fillSeconds($this->plan, $this->walkRoots, $this->givenNoPaths));
-            $this->readPaces = $this->workloadCounter->readPaces($this->plan);
+            $this->expectReadPaces($this->workloadCounter->readPaces($this->plan));
             if ($this->readsUnreadMediaInfo && $this->plan->includes(ScanPhase::mediaInfo())) {
                 $this->expectUnreadMediaInfo(...$this->workloadCounter->unreadMediaInfoFiles($this->givenNoPaths ? null : $this->walkRoots));
             }
@@ -779,6 +809,9 @@ final class ScanProgressReporter implements WorkProgressListener
             }
         }
         $this->laneFirstPassSeconds = $this->costs->forcedFirstPassSeconds($this->plan, $whole, $this->knownTitles);
+        if ($this->providerChanges !== [] || $this->changedTitles !== null) {
+            $this->sizeMerge();
+        }
     }
 
     /** The seconds the slowest forced lane is expected to take over its first pass, or 0. */
@@ -1029,6 +1062,118 @@ final class ScanProgressReporter implements WorkProgressListener
     }
 
     /**
+     * Notes how many of the titles a metadata provider's pass checked so far it found changed, and
+     * prices the merge by the share. A changed title costs the merge its files too, so a deep scan
+     * whose providers change every title merges for minutes where one that changes none merges in
+     * seconds, and the bar holds no step at its end for that time.
+     */
+    public function countProviderChanges(ScanPhase $phase, int $changed, int $checked): void
+    {
+        if ($phase->metadataProviderType() === null) {
+            return;
+        }
+        $this->providerChanges[$phase->value] = [max(0, $changed), max(0, $checked)];
+        $this->sizeMerge();
+    }
+
+    /** The in-process provider pass's count of what it changed, see {@see countProviderChanges()}. */
+    #[Override]
+    public function countChanged(int $changed, int $checked): void
+    {
+        if ($this->phase !== null) {
+            $this->countProviderChanges($this->phase, $changed, $checked);
+        }
+    }
+
+    /**
+     * Prices the merge about to start by the titles the sources changed this run, `$changedTitles`,
+     * which the scan counts from what each source reported it changed.
+     */
+    public function expectMerge(int $changedTitles): void
+    {
+        $this->changedTitles = max(0, $changedTitles);
+        $this->sizeMerge();
+    }
+
+    /**
+     * Prices the repayment of the `$titles` titles owed a merge, which the merge step makes after
+     * its own titles, see {@see \App\Library\Merge\MediaTitleOwedMerges::repay()}. A connection
+     * turned on or off owes a merge of every title it touches, and on a lab guest's Deep Scan &
+     * Update over 938 series the repayment of about 69,000 such titles held the bar at 99% for 92 s.
+     */
+    public function expectOwedMerges(int $titles): void
+    {
+        $this->owedMergeTitles = max(0, $titles);
+        $this->sizeMerge();
+    }
+
+    /**
+     * Counts the owed titles the merge step has repaid so far after its own, so the step's count
+     * runs on through the repayment, see {@see expectOwedMerges()}.
+     */
+    public function advanceOwedMerges(int $repaid): void
+    {
+        if ($this->phase !== ScanPhase::merge() || $this->owedMergeTitles <= 0) {
+            return;
+        }
+        $this->advance($this->mergeOwnTotal + min(max(0, $repaid), $this->owedMergeTitles), $this->mergeOwnTotal);
+    }
+
+    /** Sizes the merge again from what the sources changed, before the merge counts its titles. */
+    private function sizeMerge(): void
+    {
+        $merge = ScanPhase::merge();
+        if (!$this->plan->includes($merge) || isset($this->sizedByCount[$merge->value]) || isset($this->finishedPhases[$merge->value]) || $this->phase === $merge) {
+            return;
+        }
+        $this->estimates[$merge->value] = $this->mergeSecondsOver($this->mergeTitles());
+    }
+
+    /**
+     * The titles the merge will take: every title in scope after a forced pass, the walk's new
+     * titles otherwise.
+     */
+    private function mergeTitles(): int
+    {
+        $new = $this->workload?->newTitles() ?? 0;
+
+        return $new + ($this->plan->forcesAny() ? array_sum($this->knownTitles) : 0);
+    }
+
+    /**
+     * Seconds the merge takes over `$titles` titles, of which the scan's count before the merge,
+     * or else the largest share a provider has found changed so far, are changed titles, each
+     * with the scope's average files.
+     */
+    private function mergeSecondsOver(int $titles): float
+    {
+        $changed = $this->changedTitles;
+        if ($changed === null) {
+            $share = 0.0;
+            foreach ($this->providerChanges as [$found, $checked]) {
+                $share = max($share, $checked > 0 ? $found / $checked : 0.0);
+            }
+            $changed = $share * $titles;
+        }
+
+        return $this->costs->mergeSeconds($titles, (float) $changed, $this->filesPerTitle())
+            + $this->costs->mergeSeconds($this->owedMergeTitles, 0.0, 1.0);
+    }
+
+    /** The files of a title in the scan's scope on average, or 1 before the walk has counted any. */
+    private function filesPerTitle(): float
+    {
+        $workload = $this->workload;
+        $titles = ($workload?->newTitles() ?? 0) + array_sum($this->knownTitles);
+        if ($workload === null || $titles <= 0) {
+            return 1.0;
+        }
+        $files = $workload->knownAudioFiles + $workload->knownOtherFiles + $workload->unwalkedFiles + $workload->newFiles();
+
+        return max(1.0, $files / $titles);
+    }
+
+    /**
      * Notes that a metadata provider's lane ended its process to wait for the media managers and
      * media servers, so its row keeps its count and says that it waits, until the lane counts again.
      */
@@ -1053,11 +1198,17 @@ final class ScanProgressReporter implements WorkProgressListener
 
             return;
         }
+        if ($phase === ScanPhase::merge()) {
+            $this->estimates[$phase->value] = $this->mergeSecondsOver(max(0, $total - $this->owedMergeTitles));
+            $this->sizedByCount[$phase->value] = true;
+
+            return;
+        }
         $unit = $this->costs->unitSeconds($phase);
         if ($unit === null) {
             return;
         }
-        $this->estimates[$phase->value] = $total * $unit + ($total > 0 ? $this->costs->fixedSeconds($phase) : 0.0);
+        $this->estimates[$phase->value] = $total * $unit + ($total > 0 ? $this->costs->fixedSeconds($phase, $this->plan) : 0.0);
         $this->sizedByCount[$phase->value] = true;
     }
 
@@ -1121,6 +1272,11 @@ final class ScanProgressReporter implements WorkProgressListener
         if ($done !== $this->done) {
             // A new unit started, so whatever fraction described the old one is spent.
             $this->within = 0.0;
+        }
+        // The merge step counts the owed titles it repays after its own, see expectOwedMerges().
+        if ($phase === ScanPhase::merge() && $this->owedMergeTitles > 0 && ($total > 0 || $done > 0)) {
+            $this->mergeOwnTotal = $total;
+            $total += $this->owedMergeTitles;
         }
         $this->done = max(0, $done);
         if ($total > 0) {

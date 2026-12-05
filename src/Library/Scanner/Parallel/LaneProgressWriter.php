@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Scanner\Parallel;
 
 use App\Core\Models\Result;
+use App\Core\Progress\ChangeCountListener;
 use App\Core\Progress\ProgressCount;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\Json;
@@ -32,7 +33,7 @@ use Override;
  * in-process reporter, so the lane runner hands one of these to `syncChangedTitles()`
  * and the service needs no change.
  */
-final class LaneProgressWriter implements WorkProgressListener
+final class LaneProgressWriter implements WorkProgressListener, ChangeCountListener
 {
     private readonly ScanPhase $phase;
 
@@ -40,6 +41,9 @@ final class LaneProgressWriter implements WorkProgressListener
     private int $lastDone = -1;
     private int $lastTotal = -1;
     private string $lastNote = '';
+
+    /** The changed count last sent, so a chunk that changed nothing new costs no write. */
+    private int $lastChanged = -1;
 
     /** Last emitted within-unit fraction. -1.0 means none sent yet and is never a real value. */
     private float $lastFraction = -1.0;
@@ -88,6 +92,24 @@ final class LaneProgressWriter implements WorkProgressListener
         $this->lastNote = $note;
 
         $this->write(['type' => 'advance', 'done' => $done, 'total' => $total, 'note' => $note])->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * Tells the parent how many of the titles the pass checked so far it found changed, with the
+     * checked count mapped as {@see advance()} maps its count, so the scan's bar prices the merge
+     * by them. See {@see \App\Library\Scanner\ScanProgressReporter::countProviderChanges()}.
+     */
+    #[Override]
+    public function countChanged(int $changed, int $checked): void
+    {
+        if ($this->countTotal > 0) {
+            $checked = min($this->countTotal, $this->countBase + $checked);
+        }
+        if ($changed === $this->lastChanged) {
+            return;
+        }
+        $this->lastChanged = $changed;
+        $this->write(['type' => 'changed', 'done' => max(0, $changed), 'total' => max(0, $checked)])->log($this->resultHandler, __METHOD__);
     }
 
     #[Override]
