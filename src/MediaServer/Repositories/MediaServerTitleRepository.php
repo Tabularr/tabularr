@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Repositories;
 
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SharedStrings;
 use App\Core\Database\SqlFragment;
@@ -409,14 +410,15 @@ class MediaServerTitleRepository
 
     /**
      * Each media server item of a title, with its connection's key, its library, and the TMDB and
-     * TheTVDB IDs the server holds for it, which say what the server matched the title to.
+     * TheTVDB IDs the server holds for it, which say what the server matched the title to. A
+     * connection that is off holds none here, because nothing would ask it to refresh the title.
      *
      * @return Result<list<array{connection: string, libraryId: string, tmdbId: string, tvdbId: string}>>
      */
     public function itemsOfTitle(int $mediaTitleId): Result
     {
         $rows = $this->sqliteStatementRunner->fetchAll(
-            'SELECT c.config_key, t.remote_library_id, t.tmdb_id, t.tvdb_id FROM mediaserver_titles t JOIN connections c ON c.id = t.connection_id WHERE t.media_title_id = :media_title_id',
+            'SELECT c.config_key, t.remote_library_id, t.tmdb_id, t.tvdb_id FROM mediaserver_titles t JOIN connections c ON c.id = t.connection_id WHERE t.media_title_id = :media_title_id AND +t.connection_id IN ' . ConnectionInUseSql::IN_USE_IDS,
             [':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER]],
             'media server items of a title',
             LogCategory::forClass(self::class),
