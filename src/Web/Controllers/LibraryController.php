@@ -38,6 +38,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Access\LibraryRootWriteVerifier;
 use App\Library\Cleanup\LibraryDataPurger;
+use App\Library\Libraries\LibraryEditLock;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Services\LibraryConfigSyncService;
 use App\Library\Statistics\LibraryStatisticsService;
@@ -128,6 +129,7 @@ class LibraryController
         private readonly RebuildTitleMetadataTaskLauncher                 $rebuildTitleMetadataTaskLauncher,
         private readonly MediaInfoWaitingCallout                   $mediaInfoWaiting,
         private readonly LibraryPathMoveFollowUp                   $libraryPathMoveFollowUp,
+        private readonly LibraryEditLock                           $libraryEditLock,
     ) {}
 
     public function index(Request $request): Response
@@ -402,6 +404,12 @@ class LibraryController
      */
     public function upsertLibrary(Request $request): Response
     {
+        return $this->libraryEditLock->hold(fn(): Response => $this->upsertLibraryUnderLock($request));
+    }
+
+    /** {@see upsertLibrary()} once it holds the edit lock, so no other edit of the libraries runs beside it. */
+    private function upsertLibraryUnderLock(Request $request): Response
+    {
         $body = $request->getBodyParams();
         $name = trim(Cast::toString($body['name'] ?? ''));
         $description = Cast::toString($body['description'] ?? '');
@@ -476,6 +484,12 @@ class LibraryController
      * resolve them by, and the data is stranded rather than purged.
      */
     public function deleteLibrary(Request $request): Response
+    {
+        return $this->libraryEditLock->hold(fn(): Response => $this->deleteLibraryUnderLock($request));
+    }
+
+    /** {@see deleteLibrary()} once it holds the edit lock, so no other edit of the libraries runs beside it. */
+    private function deleteLibraryUnderLock(Request $request): Response
     {
         $body = $request->getBodyParams();
         $deleteId = Cast::toString($body['_prev_id'] ?? $body['id'] ?? '');
@@ -977,6 +991,12 @@ class LibraryController
      * POST /settings/libraries/path/upsert
      */
     public function upsertPath(Request $request): Response
+    {
+        return $this->libraryEditLock->hold(fn(): Response => $this->upsertPathUnderLock($request));
+    }
+
+    /** {@see upsertPath()} once it holds the edit lock, so no other edit of the libraries runs beside it. */
+    private function upsertPathUnderLock(Request $request): Response
     {
         $body = $request->getBodyParams();
         $targets = SelectedLibraryPaths::targets($body);
@@ -1559,6 +1579,12 @@ class LibraryController
      */
     public function deletePath(Request $request): Response
     {
+        return $this->libraryEditLock->hold(fn(): Response => $this->deletePathUnderLock($request));
+    }
+
+    /** {@see deletePath()} once it holds the edit lock, so no other edit of the libraries runs beside it. */
+    private function deletePathUnderLock(Request $request): Response
+    {
         $body = $request->getBodyParams();
         $libraryKey = trim(Cast::toString($body['library_config_key'] ?? ''));
         $origPath = PathNormalizer::normalize(Cast::toString($body['orig_path'] ?? ''));
@@ -1671,6 +1697,12 @@ class LibraryController
      */
     public function movePath(Request $request): Response
     {
+        return $this->libraryEditLock->hold(fn(): Response => $this->movePathUnderLock($request));
+    }
+
+    /** {@see movePath()} once it holds the edit lock, so no other edit of the libraries runs beside it. */
+    private function movePathUnderLock(Request $request): Response
+    {
         $body = $request->getBodyParams();
         $libraryKey = trim(Cast::toString($body['library_config_key'] ?? ''));
         $origPath = PathNormalizer::normalize(Cast::toString($body['orig_path'] ?? ''));
@@ -1747,6 +1779,7 @@ class LibraryController
         ], static fn(int $id): bool => $id > 0));
         $savedValue = $result->getValue();
         $affinityPaths = Cast::toStringList(is_array($savedValue) ? $savedValue['affinity_paths'] ?? [] : []);
+        $configHash = Cast::toString(is_array($savedValue) ? $savedValue['config_hash'] ?? '' : '');
         $this->logger->info(sprintf('Moved the library path "%s" from the library "%s" to the library "%s".', $origPath, $libraryKey, $targetKey), LogCategory::forClass(self::class));
         $targetName = Cast::toString($libraries[$targetIndex]['name'] ?? '');
         $saved = sprintf('The path "%s" is moved to the library "%s"', Cast::toString($moved['path'] ?? $origPath), $targetName !== '' ? $targetName : $targetKey);
@@ -1766,7 +1799,7 @@ class LibraryController
             Response::html($this->libraryListHtml($libraries)),
             $events !== [] ? $events : [QueuedReadEvent::NAME => ['message' => $saved . '.']],
             $this->logger,
-        )->afterSend(fn() => $this->libraryPathMoveFollowUp->afterMove($libraryIds, $affinityPaths));
+        )->afterSend(fn() => $this->libraryPathMoveFollowUp->afterMove($libraryIds, $affinityPaths, $configHash));
     }
 
     /**

@@ -36,6 +36,7 @@ use App\Library\FileUse\Probes\DotSiblingProbe;
 use App\Library\FileUse\Probes\MtimeRecencyProbe;
 use App\Library\FileUse\WriterHandoverRegistry;
 use App\Library\Health\LibraryWritabilityHealthCheck;
+use App\Library\Libraries\LibraryEditLock;
 use App\Library\Libraries\LibraryRepository;
 use App\Library\Libraries\Location\MediaLocationMoveJournal;
 use App\Library\Release\MediaFileReleaseRepository;
@@ -227,6 +228,11 @@ final class LibraryDefinitions
             // moves the media location or syncs config.json opens the one record of a move.
             MediaLocationMoveJournal::class  => function (): MediaLocationMoveJournal {
                 return MediaLocationMoveJournal::atDefaultPath();
+            },
+            // Bound from the data root, because the lock is one file that every worker thread
+            // editing the libraries opens.
+            LibraryEditLock::class           => function (): LibraryEditLock {
+                return LibraryEditLock::atDefaultPath();
             },
             MigrationRunnerLauncher::class   => autowire(),
             MigrationCoordinator::class      => autowire(),
