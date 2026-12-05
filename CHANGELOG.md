@@ -24,6 +24,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The Active Now cards on the Task Dashboard show after 2 seconds and go oldest first.** A
+  run's card shows once the run has existed for 2 seconds instead of 5, and stays 3 seconds after
+  the run ends instead of 10. The cards now go in the order the runs were queued, so the run that
+  has been going longest has the first card on the left, a new run's card is added at the end, and
+  when a card goes, the cards after it move left. A burst of short runs, such as several updates of
+  the library statistics, still shows no card.
 - **Performance — The file count on the Scanning page, the Preview of a style or filter, and the
   list of extensions in the filter builder no longer count the library each time.** Each kept a
   count of the whole library that Tabularr counted again on every load. They now read stored counts,
