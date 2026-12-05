@@ -8,6 +8,7 @@ use OpenSSLAsymmetricKey;
 use OpenSSLCertificate;
 use OpenSSLCertificateSigningRequest;
 use PHPUnit\Framework\Assert;
+use Tests\Support\Temp\TemporaryDirectory;
 
 /**
  * Made-up certificates in the shape of Apple's Developer ID, for the tests of the release check
@@ -34,10 +35,9 @@ final class MadeUpDeveloperId
             return self::$made[$key];
         }
 
-        $dir = sys_get_temp_dir() . '/made-up-developer-id-' . getmypid() . '-' . count(self::$made);
-        if (!is_dir($dir)) {
-            mkdir($dir, 0o700, true);
-        }
+        // openssl_cms_sign() reads and writes files only, so the blob is made in a directory
+        // of its own that the shared helper removes whole.
+        $dir = TemporaryDirectory::create('made-up-developer-id');
         $config = $dir . '/developer-id.cnf';
         file_put_contents($config, implode("\n", [
             '[req]', 'distinguished_name = name', '[name]',
@@ -62,10 +62,7 @@ final class MadeUpDeveloperId
             (string) openssl_error_string(),
         );
         $blob = (string) file_get_contents($signed);
-        foreach ([$config, $content, $signed, $chain] as $file) {
-            @unlink($file);
-        }
-        @rmdir($dir);
+        Assert::assertSame([], TemporaryDirectory::remove($dir));
 
         return self::$made[$key] = $blob;
     }
