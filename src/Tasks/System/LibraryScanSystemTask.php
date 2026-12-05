@@ -35,6 +35,7 @@ use App\Library\ValueObjects\ScanStart;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\MediaServer\ProviderSetup\ProviderTextRefresh;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -70,6 +71,7 @@ class LibraryScanSystemTask implements ExecutableTask
         private readonly RefreshedTitlePictures          $refreshedPictures,
         private readonly NewSubtitlesNotifier            $newSubtitles,
         private readonly ScanMediaInfoSwitch             $mediaInfoSwitch,
+        private readonly ProviderTextRefresh             $providerTextRefresh,
     ) {}
 
     /** @return Result<null> */
@@ -280,6 +282,11 @@ class LibraryScanSystemTask implements ExecutableTask
             $this->libraryScanner->moveDestinations(),
             $this->libraryScanner->sidecarOnlyTitlePaths(),
         );
+        // A person's decision on Metadata Matches reaches the media servers that take the Tabularr
+        // Metadata Provider's text once the fetch it queued is done.
+        foreach (TaskJob::decidedTitlesOf($config) as $titleId => $titleFolder) {
+            $this->providerTextRefresh->refresh($titleId, $titleFolder);
+        }
 
         // The run's one closing sentence rides on the summary rather than as the Result's
         // message, because the worker reads the outcome's terminalMessage() and never the

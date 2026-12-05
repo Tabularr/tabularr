@@ -16,7 +16,9 @@ use App\Web\Presenters\ViewEscape;
  * has $children, $crumbs and $parentPath set.
  *
  * A row is a folder, or on the Libraries level a library, whose check box checks every path in
- * `paths` and whose arrow opens the list of those paths. A crumb and the rows carry the level
+ * `paths` and whose arrow opens the list of those paths. The Libraries level starts with All Library
+ * Paths, a row with no check box that leads back to Library Paths, the list of every library's
+ * paths, as its crumb does, and keeps every check. A crumb and the rows carry the level
  * they lead to or show, and the library a folder was opened from, which folder-picker.js sends
  * back when it opens the next level.
  *
@@ -84,6 +86,18 @@ require __DIR__ . '/_path-display.php';
     <?php if (empty($children)): ?>
         <?= EmptyState::line($emptyText) ?>
     <?php else: ?>
+        <?php if ($level === 'libraries'): ?>
+            <div class="folder-picker__row folder-picker__row--all-paths">
+                <span class="folder-picker__row-select" aria-hidden="true"></span>
+                <button type="button" class="folder-picker__row-open" data-fp-crumb data-path="" data-level="" data-library="0">
+                    <i class="<?= Icon::FolderPickerAllPaths->classes() ?> folder-picker__row-icon" aria-hidden="true"></i>
+                    <span class="folder-picker__row-name">All Library Paths</span>
+                    <span class="folder-picker__row-enter" aria-hidden="true">
+                        <i class="<?= Icon::ExpandFolder->classes() ?>"></i>
+                    </span>
+                </button>
+            </div>
+        <?php endif; ?>
         <?php foreach ($children as $child): ?>
             <?php
             $childName = Cast::toString($child['name'] ?? '');

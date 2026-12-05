@@ -1117,9 +1117,28 @@ a.pm-link:hover {
     width: var(--pm-details-fix);
 }
 
-/* An ID on another site, one on each line, in the IDs on Other Sites row. */
+/* An ID on another site, one on each line, in the IDs on Other Sites row and an ID row of the
+   differences. The ID's copy slot takes the whole line, so the pointer anywhere on the line shows
+   its button. */
 .pm-id-line {
     display: block;
+}
+
+/* Beside an ID whose provider answered it no longer holds the record, in the warning's text color. */
+.pm-id-gone {
+    color: var(--warning-text);
+    white-space: nowrap;
+}
+
+/* A line under a value of the Details or the differences that says what was compared, such as how
+   many of the episodes on disk the record holds. It wraps where its column is narrow, rather than
+   ending in an ellipsis as the value above it may. */
+.pm-details .pm-details-note {
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 400;
+    white-space: normal;
 }
 
 .pm-details th,

@@ -585,6 +585,32 @@ describe('the Libraries level of Run Task', () => {
         expect(libraryRow(7).classList.contains('is-partial')).toBe(true);
     });
 
+    /**
+     * All Library Paths at the top of the Libraries level leads back to the list of every library's
+     * paths, keeps every check, and is no folder Select All could check.
+     */
+    it('leads back to Library Paths from the All Library Paths row and keeps every check', async () => {
+        const allPaths = `
+            <div class="folder-picker__row folder-picker__row--all-paths">
+                <span class="folder-picker__row-select" aria-hidden="true"></span>
+                <button type="button" class="folder-picker__row-open" data-fp-crumb data-path="" data-level="" data-library="0"><span>All Library Paths</span></button>
+            </div>`;
+        const picker = libraryPicker(librariesLevelHtml().replace('data-library="0">', 'data-library="0">' + allPaths));
+        picker.setSelected(['/a/Movies']);
+        container.querySelector('[data-fp-select-all]').click();
+        expect(picker.getSelected().sort()).toEqual(['/a/Movies', '/b/Movies', '/c/Shows', '/d/Music']);
+        picker.setSelected(['/a/Movies']);
+
+        globalThis.fetch = vi.fn(() => Promise.resolve({ok: true, text: () => Promise.resolve(levelHtml([{name: 'Movies', path: '/a/Movies'}], ''))}));
+        container.querySelector('.folder-picker__row--all-paths [data-fp-crumb]').click();
+        await tick();
+        await tick();
+
+        const url = new URL(globalThis.fetch.mock.calls[0][0], 'http://x');
+        expect([url.searchParams.get('path'), url.searchParams.get('level'), url.searchParams.get('library')]).toEqual(['', '', '']);
+        expect(picker.getSelected()).toEqual(['/a/Movies']);
+    });
+
     it('opens a folder of a library with that library, so its crumbs lead back through it', async () => {
         libraryPicker(libraryPathsHtml(LIBRARIES[0]));
         globalThis.fetch = vi.fn(() => Promise.resolve({ok: true, text: () => Promise.resolve(levelHtml([], '/a/Movies'))}));

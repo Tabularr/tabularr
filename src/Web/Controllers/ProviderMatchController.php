@@ -302,7 +302,7 @@ final class ProviderMatchController
         $titleId = $request->getRouteId();
         $differences = $titleId === null ? null : $this->differences($titleId, $request->getStringInput('service'), $providerId);
 
-        return $this->act($request, fn(int $titleId, string $service): Result => $this->review->confirm($titleId, $service, $providerId), $differences);
+        return $this->act($request, fn(int $titleId, string $service): Result => $this->review->confirm($titleId, $service, $providerId, $differences->record ?? ''), $differences);
     }
 
     /**
@@ -364,13 +364,13 @@ final class ProviderMatchController
     /** POST /ui/title/{id}/provider-match/hide, hiding a title from Metadata Matches for a provider. */
     public function hide(Request $request): Response
     {
-        return $this->act($request, fn(int $titleId, string $service): Result => $this->review->setHidden($titleId, $service, true));
+        return $this->act($request, fn(int $titleId, string $service): Result => $this->review->setHidden($titleId, $service, true), refills: true);
     }
 
     /** POST /ui/title/{id}/provider-match/unhide. */
     public function unhide(Request $request): Response
     {
-        return $this->act($request, fn(int $titleId, string $service): Result => $this->review->setHidden($titleId, $service, false));
+        return $this->act($request, fn(int $titleId, string $service): Result => $this->review->setHidden($titleId, $service, false), refills: true);
     }
 
     /** POST /ui/moved-titles/{id}/keep-one, folding a pair on Moved Titles into its old title. */
@@ -418,8 +418,9 @@ final class ProviderMatchController
      *
      * @param callable(int, string): Result<string> $action
      * @param ConfirmedMatchDifferences|null $differences Where a confirmed record and the title disagree, which a row of Metadata Matches and the dialog's match block list after Confirm.
+     * @param bool $refills Whether the action takes the title off the page of a view, as Hide and Unhide do, so a success there draws the same page again in place rather than a line in the row.
      */
-    private function act(Request $request, callable $action, ?ConfirmedMatchDifferences $differences = null): Response
+    private function act(Request $request, callable $action, ?ConfirmedMatchDifferences $differences = null, bool $refills = false): Response
     {
         $titleId = $request->getRouteId();
         if ($titleId === null) {
@@ -433,6 +434,9 @@ final class ProviderMatchController
         $notice = $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done);
 
         if (self::from($request) === 'review') {
+            if ($refills && $done->isSuccess()) {
+                return $this->matchesChanged->refill(Response::html(''));
+            }
             $html = $this->viewRenderer->render('partials/review-matches-done.php', [
                 'notice'      => $notice,
                 'failed'      => $done->isFailure(),

@@ -204,6 +204,20 @@ final class MediaServerTitleRepositoryTest extends TestCase
         self::assertSame([], $this->titles()->resolveTitleIdsByRemoteIds(91, MediaServerService::from('plex'), ['known']));
     }
 
+    /**
+     * A title's items on each server come with their library and the IDs the server holds, and a
+     * connection that is turned off gives none, because nothing would ask it to refresh the title.
+     */
+    public function testATitlesItemsComeFromTheConnectionsInUseWithTheirLibraryAndIds(): void
+    {
+        $this->db()->exec("INSERT INTO connections (id, config_key, name, type, enabled) VALUES (1, 'plex-1', 'Plex', 'plex', 1), (2, 'plex-off', 'Plex Off', 'plex', 0)");
+        $this->seedTitleChain(1, '/media/Heat (1995)', '/media/Heat (1995)/heat.mkv');
+        self::assertSucceeded($this->titles()->upsertTitle(1, MediaServerService::from('plex'), 1, ['remote_id' => 'a', 'remote_library_id' => '7', 'tmdb_id' => 949, 'tvdb_id' => null], $this->now));
+        self::assertSucceeded($this->titles()->upsertTitle(2, MediaServerService::from('plex'), 1, ['remote_id' => 'b', 'remote_library_id' => '9', 'tmdb_id' => 5000, 'tvdb_id' => 81189], $this->now));
+
+        self::assertSame([['connection' => 'plex-1', 'libraryId' => '7', 'tmdbId' => '949', 'tvdbId' => '']], self::assertSucceeded($this->titles()->itemsOfTitle(1)));
+    }
+
     public function testDisplayLabelsSubstituteInvalidUtf8WithoutEmptyingTheList(): void
     {
         $this->db()->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'plex-1', 'Plex', 'plex')");
