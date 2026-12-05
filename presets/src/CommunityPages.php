@@ -174,7 +174,7 @@ final readonly class CommunityPages implements PageHandler
         }
         $end  = $this->reports->add($preset->id, $report, $request->address);
         $said = match ($end) {
-            ReportEnd::Taken => ['It was reported', 'Someone of the project looks at it by hand. Thank you.'],
+            ReportEnd::Taken => ['It was reported', 'A person from the project looks at it by hand. Thank you.'],
             ReportEnd::Again => ['It was reported before', 'A report of this preset came from your internet connection already, and nobody has looked at it yet.'],
             ReportEnd::Gone  => ['It is gone', 'The preset is not public any more.'],
         };

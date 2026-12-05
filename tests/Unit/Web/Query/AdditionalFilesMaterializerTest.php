@@ -77,7 +77,7 @@ final class AdditionalFilesMaterializerTest extends TestCase
         $cache = new MissingCountCache();
         $handler = self::createStub(ResultHandler::class);
         $hydrator = RowHydratorFactory::withoutDiskCheck();
-        $this->materializer = new AdditionalFilesMaterializer($clock, $database, $factory, $logger, $handler, $builder, new ConnectionChangeProbe($database, $factory, $logger, $handler));
+        $this->materializer = new AdditionalFilesMaterializer($clock, $database, $factory, $logger, $handler, $builder, new ConnectionChangeProbe($database, $factory, $logger, $handler), \Tests\Support\Web\SharedQuerySetsFixture::store($database, $logger));
         $folderGroups = new FolderGroupQueryBuilder();
         $this->repository = new MediaTableRepository(
             $clock,
@@ -465,7 +465,10 @@ final class AdditionalFilesMaterializerTest extends TestCase
     /** A results view with its run's results and, when `$filtered`, the filter on top. */
     private function resultsState(string $mode, bool $filtered): MediaQueryState
     {
-        self::assertTrue($this->db->exec("ATTACH DATABASE ':memory:' AS runtime"));
+        // The shared sets' store attached a runtime.db already.
+        if ($this->db->querySingle("SELECT COUNT(*) FROM pragma_database_list WHERE name = 'runtime'") === 0) {
+            self::assertTrue($this->db->exec("ATTACH DATABASE ':memory:' AS runtime"));
+        }
         (new RuntimeSchema())->ensure($this->db);
         self::assertTrue($this->db->exec("INSERT INTO runtime.job_files (job_id, media_file_id, status, matched, data_json) VALUES
             (9, 101, 'evaluated', 1, NULL), (9, 102, 'evaluated', 0, NULL), (9, 103, 'evaluated', 0, '{\"size\":1}'),

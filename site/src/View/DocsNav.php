@@ -19,6 +19,13 @@ final readonly class DocsNav
     /** The heading over the task categories. */
     public const string CATEGORIES = 'Task categories';
 
+    /**
+     * The glyph before the Task categories heading, which stands in the icon column every other
+     * group heading fills, so the heading lines up with them. `SiteIcons::glyphs()` keeps it in the
+     * site's icon font.
+     */
+    public const string CATEGORIES_GLYPH = 'fa-layer-group';
+
     private const string CHEVRON = '<svg class="docs-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
         . 'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 

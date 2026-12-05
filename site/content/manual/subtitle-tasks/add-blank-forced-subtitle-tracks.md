@@ -26,7 +26,7 @@ The task leaves every existing track and flag as it was.
 <!-- task:summary e14e526a -->
 
 1. It looks in the library database for videos with a subtitle track in *New Track Language* that is flagged default and not forced. With *Skip Already Forced Files* on, a video with a forced subtitle track is left out, and the run's file filters narrow the list further. A video the scan has not read yet is missed, unless the run reads the disk: a run a trigger or an API call starts, or one with *File List Source* set to *Disk*.
-2. It reads the video's tracks, with mkvmerge for an MKV and ffprobe for an MP4 or M4V. Another container is skipped, a MOV among them, because its remux loses the forced flag.
+2. It reads the video's tracks, with mkvmerge for an MKV and FFprobe for an MP4 or M4V. Another container is skipped, a MOV among them, because its remux loses the forced flag.
 3. It skips the video when a subtitle track is already forced and *Skip Already Forced Files* is on, when an MP4 holds a data stream the remux would drop, or when no subtitle track in *New Track Language* is flagged default and not forced.
 4. It writes a subtitle of one cue, three seconds long, holding a zero-width space, in *New Track Format*. Automatic takes the one format the video's text subtitles share, or SRT when they differ. An MP4 or M4V converts it to MOV_TEXT.
 5. It writes a new video with the blank track before the first subtitle track, flagged forced and not default, in *New Track Language* and named *New Track Title*. Every other track is copied as it is, with its flags.
@@ -42,7 +42,7 @@ The task never holds its output in *Staged Files*. The original video moves to [
 
 <!-- task:needs e14e526a -->
 
-It needs the media information a library scan reads to find the video, mkvmerge for an MKV, and ffmpeg and ffprobe for an MP4 or M4V. {page:Settings.Tools} shows where Tabularr finds each tool.
+It needs the media information a library scan reads to find the video, mkvmerge for an MKV, and FFmpeg and FFprobe for an MP4 or M4V. {page:Settings.Tools} shows where Tabularr finds each tool.
 
 ## Options
 
@@ -56,7 +56,7 @@ It names the language of the new track and the language the default subtitle mus
 
 When the option is on, a video that already has a forced subtitle track in any language is left alone, since it already starts with a forced choice. When it is off, such a video gains another blank forced track, before its first subtitle track.
 
-A schedule and a trigger can't run the task with the option off, because each later run of the same video would add one more blank forced track. Sonarr and Radarr call a trigger again when they upgrade or rename a video, and Bazarr calls once for each subtitle it saves, so three calls gave a test video three blank forced tracks. [A trigger whose preset would change the video again at each call](/manual/settings/triggers#a-trigger-whose-preset-would-change-the-video-again-at-each-call) says what happens to a trigger saved with it.
+A schedule and a trigger cannot run the task with the option off, because each later run of the same video would add one more blank forced track. Sonarr and Radarr call a trigger again when they upgrade or rename a video, and Bazarr calls once for each subtitle it saves, so three calls would give a video three blank forced tracks. [A trigger whose preset would change the video again at each call](/manual/settings/triggers#a-trigger-whose-preset-would-change-the-video-again-at-each-call) says what happens to a trigger saved with it.
 
 ## What it skips
 

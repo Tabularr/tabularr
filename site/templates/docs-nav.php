@@ -26,7 +26,7 @@ $headingClass = DocsNav::headingClass($entries);
 <?php foreach ($entries as $group): ?>
 <?php if (is_array($group)): ?>
             <div class="docs-nav-group">
-                <div class="docs-nav-head"><span class="<?= Html::e(trim('docs-nav-heading ' . $headingClass)) ?>"><?= Html::e(DocsNav::CATEGORIES) ?></span></div>
+                <div class="docs-nav-head"><span class="<?= Html::e(trim('docs-nav-heading ' . $headingClass)) ?>"><i class="fa-solid <?= Html::e(DocsNav::CATEGORIES_GLYPH) ?> docs-nav-icon" aria-hidden="true"></i><?= Html::e(DocsNav::CATEGORIES) ?></span></div>
 <?php foreach ($group as $category): ?>
                 <?= $nav->categoryLinkHtml($category) ?>
 

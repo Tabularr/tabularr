@@ -32,7 +32,7 @@ A disc rip or a release for many countries often carries every subtitle the sour
 
    *Subtitle Positions to Remove* narrows the result to the positions it lists.
 3. When no rule removes a track, the file is left with "No subtitle track matches these options", and the details say why each track stays.
-4. It writes a new file without the removed tracks, with mkvmerge for an MKV and ffmpeg for the MP4 family and MOV, so each file keeps its container. Every other track is copied as it is.
+4. It writes a new file without the removed tracks, with mkvmerge for an MKV and FFmpeg for the MP4 family and MOV, so each file keeps its container. Every other track is copied as it is.
 5. It keeps the original file and installs the new one in its place, or holds it in *Staged Files*.
 
 The task monitor's line says "Removed 3 subtitle tracks", with a *Removed* tag for each track, named by its language, and its rule on hover.
@@ -47,7 +47,7 @@ With *Auto-accept Output* on, the original moves to [the trash](/manual/tasks/tr
 
 <!-- task:needs 8ee24614 -->
 
-It needs mkvmerge for an MKV and ffmpeg for the MP4 family and MOV. *original* in a language list needs the title's original language, which Sonarr, Radarr, or a metadata provider fills in.
+It needs mkvmerge for an MKV and FFmpeg for the MP4 family and MOV. *original* in a language list needs the title's original language, which Sonarr, Radarr, or a metadata provider fills in.
 
 ## Options
 

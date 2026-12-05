@@ -94,6 +94,12 @@ final class WebDefinitions
         return [
             \App\Web\Query\TransientCountMemo::class => autowire(),
             \App\Web\Query\FolderCountLock::class => static fn(): \App\Web\Query\FolderCountLock => \App\Web\Query\FolderCountLock::atDefaultPath(),
+            // The shared sets take their locks in a folder of their own, so a request that holds a
+            // Folder view's or a Flat view's lock never waits on its own lock file for a set.
+            \App\Web\Query\SharedQuerySets::class => autowire()->constructorParameter(
+                'lock',
+                factory(static fn(): \App\Web\Query\FolderCountLock => new \App\Web\Query\FolderCountLock(AppDataRoot::runtimeDir() . '/shared-sets')),
+            ),
             ViewRenderer::class => factory(function () {
                 // __DIR__ is src/Kernel/Definitions and the views live at src/Web/Views, so
                 // the path walks up two levels, from Definitions to Kernel to src.
@@ -121,9 +127,11 @@ final class WebDefinitions
             MediaTableService::class                        => autowire()
                 ->constructorParameter('nfoTitleSource', get(\App\Web\Services\NfoTitleSource::class)),
             // PHP-DI skips an optional parameter, and a repository left without the kept orders
-            // sorts the whole Flat view again for every page.
+            // sorts the whole Flat view again for every page, and one left without the lock counts
+            // a filtered view on both workers at once.
             \App\Web\Repositories\MediaTableRepository::class => autowire()
-                ->constructorParameter('keptFlatOrders', get(\App\Web\Query\KeptFlatOrders::class)),
+                ->constructorParameter('keptFlatOrders', get(\App\Web\Query\KeptFlatOrders::class))
+                ->constructorParameter('countLock', get(\App\Web\Query\FolderCountLock::class)),
             FilterVocabularyProvider::class                   => autowire(),
             TitleTagReferenceStore::class                     => get(\App\MediaTable\Presets\UiPresetRepository::class),
             TitleTagPinStore::class                           => get(\App\Web\Repositories\PathNavRepository::class),

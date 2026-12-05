@@ -329,7 +329,7 @@ class MediaTableQueryBuilder
     /**
      * Every file id a Flat view shows, as `id`, in the view's order, with only the joins its
      * filter and its sort read, for the order {@see KeptFlatOrders} keeps, or null when the filter
-     * or the sort reads a calculated rollup, which no kept order holds. No index is forced, because
+     * or the sort reads a calculated field whose rollup the request did not materialize. No index is forced, because
      * the statement reads every file it shows and SQLite then picks the narrowest one. With `$changedOnly` the
      * files are those whose ids {@see KeptFolderViews::CHANGED_TABLE} holds, each sought by its id.
      */
@@ -341,7 +341,8 @@ class MediaTableQueryBuilder
         $sortKeys = MediaTableOrdering::expandVisibleColumnKeysForSort([], $state);
         $ownRow = MediaTableOrdering::sortsByFileColumn($state);
         $dependencies = MediaTableJoins::resolveDependencies($state, $ownRow ? [] : $sortKeys, $ownRow);
-        if (Cast::toStringList($dependencies['calc_derived']) !== []) {
+        // A calculated field is read from its rollup, which only a request that built it holds.
+        if (Cast::toStringList($dependencies['calc_derived']) !== [] && !$state->useMaterializedCalcRollups) {
             return null;
         }
         $where = $this->whereBuilder->buildWhere($state, $dependencies, $alloc, everyFile: true, knownFiles: $changedOnly);

@@ -154,6 +154,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Docs — The manual's task pages are shorter and say what a newcomer needs.** The rename pages
+  give the long pitfalls about a stopped run and the folders beside a video in two sentences and
+  link to the whole text on Rename from Template, and Edit Tracks, Shorten Long Paths for Windows,
+  Rename Files to Episode Order, Fix Audio Sync Delay, Check Browser Stream Skips, Write NFO Files, and
+  Rename from MediaInfo say the same in fewer, plainer words. The pages write FFmpeg and FFprobe
+  as Settings does, put another program's labels in quotes, and say what Tabularr does rather
+  than what a test once showed.
+- **Performance — A filter you used before is quick again on every request of the Media table.**
+  Tabularr answers the browser with two workers, and the browser asks for the first two blocks of
+  the table at once, so each worker worked out a filter on its own. Tabularr now keeps what the
+  Media table works out for a filter, its matching files, the values of a calculated field, the
+  folders of a Folder View, and the order of a Folder View sorted by a column, where both workers
+  read it, and when both need the same one at once, one works it out while the other waits for it.
+  On a library of a million files, going back to a Folder View filtered to series took 176 to 193
+  ms and now takes 43 to 57 ms, and to one filtered to files with no subtitles 176 to 187 ms and
+  now 44 to 49 ms. The first visit of a filter on a calculated field, such as Duplicate Group Size,
+  takes about 0.1 seconds longer, 0.5 seconds rather than 0.4, because Tabularr stores its values
+  for both workers. A Flat View filtered on a calculated field now keeps its order for its later
+  blocks as well.
 - **Internal — Every index of the media, MediaInfo, media server, and metadata provider tables
   that a statement reads is held by a test of that statement's plan.** 67 of them now have a test
   that plans the statement the app runs on a large library's statistics and fails when the index
@@ -588,6 +607,19 @@ All notable changes to this project are documented here. The format follows
 
 - **Docs — The home page's "Tabularr Metadata Provider" links to its guide,** as the other links of
   the home page do.
+- **Docs — The website's own pages say what Tabularr does today.** The home page lists the task
+  categories Run Task shows, finds *Templates…* in the menu beside Preset, and names movies beside
+  TV shows for the Tabularr Metadata Provider, and its timeline is the one the About page links to.
+  The download page shows the compose file that comes with Tabularr, the systems the Docker image
+  was tested on, each platform's install guide, the browsers and memory Tabularr needs, how each
+  install gets the media tools, and links to LICENSE and NOTICE. A version shows all three of its
+  numbers, such as 0.1.0 beta. The changelog shows what to do before you update first and open,
+  and the next version has highlights. The About page says where a question, a bug, a message, and
+  a security problem go, and that AI assistance was used to build Tabularr. The Reference pages,
+  the preset website's rules and report pages, and the Brand page are clearer, and the preset
+  website sends a security problem to GitHub's private reporting, as every other page does.
+- **Docs — The manual's menu marks Task categories with an icon,** so the heading lines up with
+  the group headings around it.
 
 - **UI — The Episode Matching card shows what each order can do, and Set Episode Order in Plex keeps its settings over its list.**
   The name of each order in a series' season table opens a menu with *Use in Tabularr*, *Set in
@@ -835,6 +867,12 @@ All notable changes to this project are documented here. The format follows
   Stable as an update channel, and Triggers said to paste a password where the calling app takes
   the token in its Password field. The Keyboard page now lists *Copy Rows as Text*, and Media
   Tools says how a Mac gets its tools and where `config.json` is.
+- **Docs — Seven task pages of the manual give the right names and examples.** Find Mixed Audio
+  Language quotes the line the task writes, Find Renamed Title Folders filters on `ID changed`,
+  Add Titles Back to Media Manager names the *Files to List* option, Fix AAC 5.1 Channel Layout's
+  second example uses a layout the task fixes at its defaults, Rename from MediaInfo's first
+  example names the *Language-Tag Folders* it needs, Fix Subtitle Files' French example is in
+  French, and Convert Embedded VTT to SRT shows its own VTT track.
 - **Desktop — On KDE Plasma, opening Tabularr again brings its open window to the front.** A second
   launch from the application menu or from a terminal left the window behind the one in front and
   only marked its button in the taskbar, because the window was raised without the launch's

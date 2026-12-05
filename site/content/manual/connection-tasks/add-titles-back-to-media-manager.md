@@ -49,7 +49,7 @@ Sonarr, Radarr, and Lidarr keep each title in its own folder inside a root folde
 
 Each title is added once, on its first file, and the task monitor shows the same outcome on its other files.
 
-To see what a run would add before it adds anything, switch the **Run Task** dialog from *Live* to *Dry Run*, at the top of its options. The dry run looks each title up in Sonarr, Radarr, or Lidarr and lists each one it would add, with the root folder, such as "Sonarr would add Show under /tv", and adds none.
+To see what a run would add before it adds anything, switch the *Run Task* dialog from *Live* to *Dry Run*, at the top of its options. The dry run looks each title up in Sonarr, Radarr, or Lidarr and lists each one it would add, with the root folder, such as "Sonarr would add Show under /tv", and adds none.
 
 ### Undo
 
@@ -113,7 +113,7 @@ The profile is matched by name. A title whose profile was renamed or deleted sin
 
 ## Examples
 
-A Sonarr database rebuilt from an old backup lost three series. Run [List Library File History](/manual/find-tasks/list-library-file-history) with *List* set to *Removed Files*, select their rows, and choose *Add Titles Back to Media Manager*.
+A Sonarr database rebuilt from an old backup lost three series. Run [List Library File History](/manual/find-tasks/list-library-file-history) with *Files to List* set to *Removed Files*, select their rows, and choose *Add Titles Back to Media Manager*.
 
 | Title | Result | Media Manager |
 |---|---|---|
