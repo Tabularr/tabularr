@@ -64,6 +64,9 @@ class GroupCompletionTracker
     /** @var array<int, bool> */
     private array $libraryGroupNeedsRescan = [];  // libraryId => bool
 
+    /** @var (\Closure(string): ?string)|null Where a folder the run moved is now, or null when the run moves no folder. */
+    private ?\Closure $movedFolder = null;
+
     public function __construct(
         private readonly TitlePathResolver        $titlePathResolver,
         private readonly LibraryChangeBroadcaster $libraryChangeBroadcaster,
@@ -71,6 +74,20 @@ class GroupCompletionTracker
         private readonly MediaManagerRenameLauncher $renameLauncher,
         private readonly ResultHandler            $resultHandler,
     ) {}
+
+    /**
+     * Has a finished title asked about at the folder it is in now, which `$movedFolder` gives for
+     * a folder an earlier item of the run moved, such as a title folder Shorten Long Paths for
+     * Windows had Sonarr or Radarr rename. The media manager holds the title at that folder and
+     * sends nothing for the one it left. The groups keep the paths the run listed, so the counts
+     * still add up.
+     *
+     * @param \Closure(string): ?string $movedFolder
+     */
+    public function followMovedFolders(\Closure $movedFolder): void
+    {
+        $this->movedFolder = $movedFolder;
+    }
 
     /**
      * Build the path-to-groupId registries and pre-allocate completion counters for every
@@ -296,6 +313,9 @@ class GroupCompletionTracker
         if ($type === 'title' && $needsRescan) {
             /** @var string|null $titlePath */
             $titlePath = $context['titlePath'] ?? null;
+            if ($titlePath !== null && $this->movedFolder !== null) {
+                $titlePath = ($this->movedFolder)($titlePath) ?? $titlePath;
+            }
             if ($titlePath !== null) {
                 // Read from RunOptions rather than TaskRunOptions. Both keys are master
                 // options, and only RunOptions carries the whole precedence chain: the

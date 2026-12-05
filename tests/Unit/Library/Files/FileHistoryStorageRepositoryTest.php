@@ -98,7 +98,7 @@ final class FileHistoryStorageRepositoryTest extends TestCase
             "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'index' AND tbl_name = 'media_files'
              AND sql LIKE '%WHERE deleted_at IS NULL'",
         );
-        self::assertSame(16, $liveOnly);
+        self::assertSame(17, $liveOnly);
     }
 
     public function testAQueryFailureDoesNotBecomeAnEmptyMeasurement(): void

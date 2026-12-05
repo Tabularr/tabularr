@@ -10,8 +10,10 @@
 # because launchd opens that file before anything runs and creates no folder for it, and a
 # formula cannot create one under ~/Library at install.
 #
-# A formula is not quarantined, so the server needs no Apple signature beyond the ad-hoc one
-# FrankenPHP's binary already carries.
+# The tarball's frankenphp and its server bundle, deploy/macos/server-bundle/Tabularr.app, carry
+# Tabularr's Developer ID signature, which deploy/macos/sign-app.sh --server makes on the build rig.
+# The Mac window opens only a Server that carries it, and deploy/run-app.sh runs the bundle as it
+# is. Homebrew keeps that signature byte for byte, and the test below asks codesign about both.
 class Tabularr < Formula
   desc "Library manager for movies, series, and music, used in a browser"
   homepage "https://tabularr.com"
@@ -82,5 +84,7 @@ class Tabularr < Formula
 
   test do
     assert_match "FrankenPHP", shell_output("#{libexec}/runtime/frankenphp/frankenphp version")
+    system "codesign", "--verify", "--strict", libexec/"runtime/frankenphp/frankenphp"
+    system "codesign", "--verify", "--strict", libexec/"deploy/macos/server-bundle/Tabularr.app"
   end
 end

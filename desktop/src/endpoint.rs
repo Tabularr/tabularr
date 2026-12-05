@@ -228,7 +228,7 @@ impl Endpoint {
         if self.port_overridden {
             return None;
         }
-        let (holder, program) = crate::listener::unsigned_listener(self.port())?;
+        let (holder, program, homebrew) = crate::listener::unsigned_listener(self.port())?;
 
         Some(crate::unsigned_holder_report(
             self.port(),
@@ -236,6 +236,7 @@ impl Endpoint {
             &program,
             &self.data_dir.join("config.json"),
             crate::signature::trusted().is_some(),
+            homebrew,
         ))
     }
 

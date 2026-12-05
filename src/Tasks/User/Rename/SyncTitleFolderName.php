@@ -22,6 +22,7 @@ use App\MediaManager\MediaManagerPathContexts;
 use App\MediaManager\MediaManagerPathRouter;
 use App\MediaManager\Models\MediaManagerFolderRename;
 use App\MediaManager\Models\MediaManagerFolderRenameState;
+use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\MediaManager\TitleFolders\WrongTitleHeldNotice;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
@@ -60,7 +61,7 @@ use App\Tasks\Logging\BatchLogPresenter;
             'key'         => self::OPTION_RENAME_KEPT,
             'type'        => 'checkbox',
             'label'       => 'Rename Kept Folder Names',
-            'description' => 'Folders whose names you kept on purpose in Find Renamed Title Folders are renamed too. When the option is off, a folder that still has its kept name is skipped, and Sonarr or Radarr is not asked about it.',
+            'description' => 'Folders whose names you kept on purpose in Find Renamed Title Folders, and folders that Shorten Long Paths for Windows shortened, are renamed too. When the option is off, a folder that still has its kept name is skipped, and Sonarr or Radarr is not asked about it.',
         ],
     ],
     mutatesFiles: true,
@@ -84,6 +85,9 @@ class SyncTitleFolderName extends AbstractBatchProcessor
 
     #[SkipReason(when: 'The folder still has the name you kept on purpose in Find Renamed Title Folders, and *Rename Kept Folder Names* is off.')]
     private const string KEPT = 'The folder name is kept on purpose';
+
+    #[SkipReason(when: 'The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, and *Rename Kept Folder Names* is off.')]
+    private const string SHORTENED = 'Shorten Long Paths for Windows shortened the folder name, which is kept on purpose';
 
     #[SkipReason(when: 'Another file of the title carries the title\'s row, so this file adds nothing to the report and no second request is sent.')]
     private const string SAME_TITLE = 'The title is listed on the row of its first file';
@@ -179,8 +183,9 @@ class SyncTitleFolderName extends AbstractBatchProcessor
             return;
         }
 
-        if ($this->keepsItsName($titlePath)) {
-            $this->setOutcomes($batch, ProcessOutcome::unchanged(TaskSkip::of(self::KEPT)), $titlePath);
+        $keep = $this->keptName($titlePath);
+        if ($keep !== null) {
+            $this->setOutcomes($batch, ProcessOutcome::unchanged($keep->isShortened() ? TaskSkip::of(self::SHORTENED) : TaskSkip::of(self::KEPT)), $titlePath);
             return;
         }
 
@@ -289,15 +294,18 @@ class SyncTitleFolderName extends AbstractBatchProcessor
         }
     }
 
-    /** Whether the folder still has a name kept on purpose, which the run leaves alone unless it renames kept names. */
-    private function keepsItsName(string $titlePath): bool
+    /**
+     * The mark of a folder that still has a name kept on purpose, which the run leaves alone unless
+     * it renames kept names, or null when the run renames the folder.
+     */
+    private function keptName(string $titlePath): ?MediaTitleFolderChoice
     {
         if (Cast::toBool($this->taskRunOptions->get(self::OPTION_RENAME_KEPT, false), false)) {
-            return false;
+            return null;
         }
         $found = $this->keeps->findForTitlePath($titlePath)->log($this->resultHandler, __METHOD__);
         $keep = $found->isSuccess() ? $found->getValue() : null;
 
-        return $keep !== null && $keep->folderName === basename($titlePath);
+        return $keep !== null && $keep->folderName === basename($titlePath) ? $keep : null;
     }
 }

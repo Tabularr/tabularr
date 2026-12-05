@@ -15,6 +15,7 @@ use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
 use App\Tasks\Batch\Contracts\ProcessorInterface;
+use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchMode;
@@ -186,6 +187,9 @@ class BatchProcessor
             // Build the group-completion index before any batches run. A fresh tracker is
             // created per run, because it holds per-run mutable accounting state.
             $groupTracker = $this->groupCompletionTrackerFactory->create();
+            if ($this->processorInterface instanceof RelocatesSourcesInterface) {
+                $groupTracker->followMovedFolders($this->processorInterface->relocatedSource(...));
+            }
             $perfMark = PerfTrace::mark();
             $groupTracker->buildGroupIndex($files);
             PerfTrace::add('group_index', $perfMark);

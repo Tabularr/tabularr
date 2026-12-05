@@ -101,7 +101,17 @@ out as before, and `MediaInfoReadPace` finds the number under it while the run r
 - A run starts with `MEDIAINFO_READS_AUTO_START` reads at once, 2, and measures in steps. A
   step ends once it is `MEDIAINFO_READS_AUTO_STEP_SECONDS` long, 4 s, and holds
   `MEDIAINFO_READS_AUTO_STEP_FILES` finished files, 40. The first number is measured for two
-  steps before any other is tried.
+  steps before any other is tried. Until the run's first search stops, the two steps at the
+  first number and each step at a doubled number need only
+  `MEDIAINFO_READS_AUTO_CLIMB_STEP_SECONDS`, 1 s, and the same 40 files, because only a clear
+  gain moves that climb. A fast disk then has its number about 3 s into a run, where steps of
+  4 s took 12 to 13 s on lab guest 955 with 16 processors, and slow storage, which finishes 40
+  files in more than a second, takes steps as long as before. A short step holds too few files
+  for their sizes to even out, so in one a doubled number is taken at once only for a gain in
+  files a second and in bytes a second alike, and any other gain is measured again in steps of
+  4 s. Without that rule a step of one second at 4 reads met small files on a share held to
+  20 MB a second, finished 86 files a second against 15, and Automatic settled at 4 there,
+  where every number read the same and steps of 4 s settle at 2.
 - A step's speed is work per second, where the work of a file is the bytes its mediainfo
   process asked the system for plus the work of opening it. Counting bytes rather than files
   is what keeps the files' own sizes out of the measure: a step of large files finishes fewer

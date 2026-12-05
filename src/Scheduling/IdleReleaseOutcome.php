@@ -18,6 +18,12 @@ final readonly class IdleReleaseOutcome
     public const string REASON_DISABLED = 'disabled';
     /** A classic deployment, where the process dies with the request and nothing accumulates. */
     public const string REASON_NOT_WORKER_MODE = 'not-worker-mode';
+    /**
+     * No server of this install serves the data root, because no Caddyfile is rendered into it,
+     * as on a development data root. The default port such a root names is the port of a
+     * Tabularr installed on the same computer, whose workers are not this install's to release.
+     */
+    public const string REASON_NO_SERVER = 'no-server';
     /** The install waits for its claim code, so no worker has served the app to anyone. */
     public const string REASON_UNCLAIMED = 'unclaimed';
     /** The web tier served a counted request inside the idle window. */

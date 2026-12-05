@@ -6,7 +6,41 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Before You Update
+
+- **Library — Shorten Long Paths for Windows forgets how many words it kept.** *Fewest Words Kept in
+  the Title* and *Fewest Words Kept in the Show's Title* are now *Fewest Characters Kept in the
+  Title* and *Fewest Characters Kept in the Show's Title*, with 20 characters by default. A saved
+  run, preset, schedule, or trigger that set a number of words takes the default of 20 characters,
+  because a count of words is no count of characters, so set the new options again where you
+  changed the old ones. With the default, more files may fail than before, because a title keeps
+  more of itself, and *Shorten the Title Folder* can make room for them.
+- **Deploy — On a Mac that runs Tabularr's server with Homebrew, update it with Homebrew too.** The
+  Mac app opens only a server that carries Tabularr's signature, and a Homebrew server from
+  0.1.0-beta carries none, so run `brew upgrade tabularr` in Terminal when you update the Mac app.
+
 ### Added
+
+- **Library — Shorten Long Paths for Windows can shorten the title folder too.** With the new
+  *Shorten the Title Folder* option, off by default, a file that still cannot fit once its own name
+  is cut gets a shorter title folder: the title part of the folder's name is cut after a whole word
+  with three dots, and the year and the tags in brackets or braces stay, so `The Very Long Show
+  Title (2024) {tvdb-1}` can become `The Very Long... (2024) {tvdb-1}`. Sonarr or Radarr moves the
+  folder, so it holds the new path and keeps every file's history, and the media servers are told.
+  The folder is cut once for the title, by the most any of its files needs, down to *Fewest
+  Characters Kept in the Folder's Title*, 20 by default, and no season folder or library folder
+  changes. A title no Sonarr or Radarr holds keeps its folder, and so does a folder Sonarr or
+  Radarr cannot or does not move, and the result says why. The title and its files keep their
+  history in Tabularr at the new folder. A dry run lists each folder it would rename once, with the
+  files the shorter folder lets fit.
+
+- **Library — A folder or a file that Shorten Long Paths for Windows shortened stays shortened.**
+  *Rename Title Folders to Match Media Manager* skips a folder it shortened while *Rename Kept
+  Folder Names* is off, and *Find Renamed Title Folders* lists the folder as kept, with
+  *Kept, Shortened for Windows* in its Kept column. *Rename Files in Media Manager* has a new
+  option, *Rename Shortened Files*, off by default, so a file that still has the shorter name the
+  task gave it is skipped, with a reason that says so, and Sonarr or Radarr is not asked to give it
+  its long name back. A file renamed since by anything else is renamed as usual.
 
 - **UI — The detail band names every source a title's details came from.** The bottom right of the
   band on the Media page says, for example, *Metadata from Radarr, TMDB, and Plex*, the source that
@@ -93,6 +127,56 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — Shorten Long Filenames is now Shorten Long Paths for Windows.** Its key stays
+  `180674e4`, so saved runs, schedules, triggers, and the API keep working, and the system schedule,
+  presets, and triggers Tabularr named after the old name take the new one, while a name you gave
+  stays. The manual page moved to `/manual/rename-tasks/shorten-long-paths-for-windows`, and the
+  Events page lists the task's older events under the new name too.
+
+- **Library — Shorten Long Paths for Windows keeps a number of characters of a title rather than of
+  words.** *Fewest Characters Kept in the Title* and *Fewest Characters Kept in the Show's Title*,
+  20 characters by default, replace the word counts. A cut still ends after a whole word, or after a
+  whole character in a title without spaces, with three dots, and a title no longer than its floor
+  is never cut. The result of a file that cannot fit counts its figures in characters, such as
+  *To keep the first 24 characters of the episode title, it would have to lose 17 characters.*
+- **Performance — The counts of Media Server Episodes no longer read every media server file on a
+  database that has no statistics of its tables yet.** The counts of the files a media server shows
+  as the wrong episode, which Metadata Matches shows and the task worker and your own hides and
+  unhides count again, read only those files whatever SQLite knows of the tables. Before, a
+  database whose media server files had not been analyzed yet, as on a new install whose media
+  server is read outside a library scan until the night's maintenance, read every file of each
+  media server for each count.
+
+- **Performance — Automatic MediaInfo Workers reaches its number of reads within the first seconds
+  of a read.** When MediaInfo Workers is Automatic, the measuring that doubles the reads at the
+  start of a scan's MediaInfo step or of Read Detailed MediaInfo takes steps of a second rather
+  than four, so a fast disk reads at its full number a few seconds in. A slow disk or a network
+  share, which finishes the files of a step more slowly, measures as before.
+
+- **Deploy — The Linux runtime build refuses a SQLite that cannot make the index the search of file
+  names reads.** The build's check of the runtime makes a trigram FTS5 table through SQLite3 and
+  through PDO, as the Windows build's check does, so a runtime whose SQLite lacks the trigram
+  tokenizer stops the build rather than failing an install's update to the search index.
+- **Desktop — The desktop window runs on Tauri 2.12.** The window on Windows, Linux, and the Mac
+  moved from Tauri 2.11 to Tauri 2.12.7, with the plugins, WebView2, and windowing crates of that
+  release. The five unic crates, which nobody maintains any longer and which Tauri 2.11 used to
+  read the addresses a window's permissions name, left the window with it, so the crate audit of
+  `composer security` warns of six crates rather than eleven. Building the window needs Rust 1.90
+  or newer, which the pinned Rust 1.99.1 is.
+
+- **Desktop — On Windows the plugin that keeps the window to one process follows Tauri 2.12.**
+  Tabularr's copy of it moved to 2.5.5, the release made for Tauri 2.12, and keeps the two fixes
+  that "On Windows a later launch reaches the open Tabularr whole" under Fixed describes: an
+  argument that holds a `|` arrives as one argument, and a launch made while Tabularr is still
+  opening waits for it. With 2.5.5, the open window may come to the front when a later launch asks
+  it to, and lets go of its lock when Tabularr exits.
+
+- **Security — The desktop window's pages still cannot open the Open and Save dialogs.** The dialog
+  plugin's release that goes with Tauri 2.12, 2.8.4, still adds every file or folder picked in
+  those dialogs to what the window may read, which CVE-2026-95627 describes, and no release fixes
+  it yet. The window's pages keep only the message dialog, and the folder and program pickers of
+  Settings stay Tabularr's own.
+
 - **UI — News, a person's own choices, and limits are drawn in blue rather than amber.** Amber now
   means only that something is wrong or needs care before acting. A newer release on Settings,
   Status, in the Updates section, a newer build of a media tool, the developer-only Settings
@@ -102,6 +186,15 @@ All notable changes to this project are documented here. The format follows
   with the information icon. Failed update checks, Experimental, Deprecated, Lossy, Removes
   Tracks, and the questions before an action that cannot be taken back stay amber. Edit
   Subtitles' note also reads as one sentence again, where its words stood in three columns.
+- **UI — Each page of Tabularr's own shows in the top bar at every count, and a button with three
+  dots holds what the bar has no room for.** *Staged*, *Matches*, and *Subtitles* show only their
+  icons while nothing waits there, and their names and counts while something does, so the
+  *Pages* button is gone. When the window is too narrow, the icons where nothing waits fold into
+  the button with three dots first and the pages where something waits last, and its menu lists
+  each folded page with its count or *None waiting*. Once every page has folded, the button shows
+  the sum of their counts, and its tooltip lists what waits on a line each. *Tasks* shows only its
+  icon while nothing runs, and its name and count while something does. *Tasks* and *Settings*
+  never fold, and every icon shown alone keeps its name as its tooltip.
 
 - **Security — The Mac app opens a Server only when it carries Tabularr's own signature.** The
   window checks the program on Tabularr's port against the Developer ID signature of Tabularr's
@@ -109,6 +202,13 @@ All notable changes to this project are documented here. The format follows
   A program that Tabularr did not sign, even one put in the folder of a stopped Server, gets no
   request, and the start screen names it and the file it runs and says why the window does not open
   it.
+
+- **Deploy — The Tabularr server that Homebrew installs carries Tabularr's signature.** Its
+  FrankenPHP and the server bundle it runs from carry Tabularr's Developer ID signature, as the Mac
+  app's server does, so the Mac app opens a Homebrew server. A Homebrew server from 0.1.0-beta
+  carries no signature, so the Mac app's start screen says to run `brew upgrade tabularr` in
+  Terminal. macOS asks once more about each protected folder after that update, and keeps your
+  answers at later updates.
 
 - **Desktop — The startup problem on Windows names each program that holds the port on a line of its
   own.** The report under *Show Startup Problem* in the tray icon's menu, on the start screen, and in
@@ -231,13 +331,28 @@ All notable changes to this project are documented here. The format follows
 
 - **Performance — A Flat View that the table's indexes cannot page scrolls in milliseconds after its
   first 200 rows.** Tabularr keeps the order of such a view, such as one filtered to series or sorted
-  by Audio Bit Depth, from its first block, and brings it up to date from the change journal, so each
-  later block reads 200 files by their place in it instead of sorting the view again. On a library of
-  a million files a later block of the series took 0.3 to 0.7 seconds and now takes 10 to 35 ms, and
-  one sorted by Audio Bit Depth took 0.8 to 4.1 seconds and now takes 13 to 75 ms. The first block
-  builds the order, so it takes longer than before: 0.7 seconds for the series, against 0.55, and
-  1.3 to 1.4 seconds by Audio Bit Depth, against 0.8.
+  by Audio Bit Depth, and brings it up to date from the change journal, so each later block reads 200
+  files by their place in it instead of sorting the view again. On a library of a million files a
+  later block of the series took 0.2 to 0.5 seconds and now takes 8 to 21 ms, and one sorted by Audio
+  Bit Depth took 0.6 to 4.6 seconds and now takes 10 to 38 ms. The first block is read as before and
+  Tabularr builds the order once that block is sent, so the first block takes as long as it did
+  before: about 0.2 seconds for the series and 0.6 seconds by Audio Bit Depth.
 
+- **Performance — Tabs that open the same page at once get its rows and panels together.** Chrome
+  sends a request for an address only after an earlier tab's request for the same address has its
+  answer, unless the request asks it not to keep the answer, so six tabs of the Media page got their
+  rows and each of their panels one tab after another. Tabularr's pages now ask that way for their
+  rows, their panels, and their other reads, whose answers Tabularr never lets a browser keep, so
+  the tabs get them at the same time. The pages themselves still arrive one tab after another.
+- **Performance — A task run no longer reads the default Folder View before its first write unless
+  someone opened it that day.** The count Tabularr makes of the default Folder View when a run ends
+  counted as the view being opened, so every run read that view before its first write, as it does
+  for the views people opened in the last day. That count no longer does.
+- **Performance — Three indexes an earlier update removed are back, because Tabularr reads with
+  them on a large library.** They serve a scan's check of whether a file it finds is already known
+  with the same size and time, the audio tracks of one file, and the presets of one kind. The update
+  adds them, and a test of the database now fails when an index that no test shows in use is added
+  or one that a test shows in use is removed.
 - **Performance — A Folder View sorted by Path shows its folders in milliseconds.** Its first block
   read through the index of every path in the library, about 5 seconds on a library of a million
   files, and now reads each folder from its own place in an index, in under 20 ms. A sort by a column
@@ -598,6 +713,23 @@ All notable changes to this project are documented here. The format follows
   The message no longer appears at the top left of the window, over the task monitor's header,
   or moves while the task monitor loads. A message pinned beside a button that is then hidden or
   replaced moves to the corner too, rather than staying where the button was.
+- **Deploy — A command run on a data root that no Tabularr of its own serves sends nothing to
+  another Tabularr on the same computer.** A command such as `bin/migrate.php` on a development
+  data root or on a copy of a database published its live updates to port 7676, the port of the
+  Tabularr installed on that computer, which refused them, and its background runner asked that
+  Tabularr's workers to release memory. Both now use only the port of the server the data root's
+  own rendered Caddyfile names, and a data root without one publishes nothing unless
+  `MERCURE_HUB_URL` names a hub.
+- **Docs — The settings and style guides name the color tokens the stylesheets define.**
+  `docs/SETTINGS_UI.md` named `--accent-10`, `--border-color`, and `--border-color-subtle`, and
+  the style guide's token table named `--warning-text-muted`, none of which exists. A test now
+  fails when a topic doc names a CSS custom property that no stylesheet, script, or view defines
+  or reads.
+- **Internal — The visual suite's Setup tests finish on Windows.** The suite's fixture server
+  starts PHP with FFI on, as the preview server does, so a page no longer asks PowerShell for the
+  machine's memory twice, which made each page take over a second and every test of
+  `setup-titles.spec.js` pass its time limit. Those tests, which open nine pages each, also get the
+  time of three tests.
 
 - **Desktop — The Linux start screen calls a program another copy of Tabularr only when it is.**
   When a program of your own account holds Tabularr's port, the start screen says another copy of

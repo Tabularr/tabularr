@@ -982,12 +982,20 @@ class BatchItemProcessor
 
     /**
      * The identity row of one of the run's files. A file an earlier item of the run consumed is
-     * gone from disk, and it keeps the row it had rather than being registered again.
+     * gone from disk, and it keeps the row it had rather than being registered again. A file whose
+     * folder an earlier item moved keeps its row too, which the move took to the new folder or,
+     * when the library already held a title there, left at the old one, so its result is written
+     * on the row the run listed.
      *
      * @return array<string, mixed>|null
      */
     private function identityRowOf(string $file, string $titlePath): ?array
     {
+        $current = $this->currentPathOf($file);
+        if ($current !== $file) {
+            return $this->liveFileRegistrar->lastKnown($current) ?? $this->liveFileRegistrar->lastKnown($file);
+        }
+
         $phpPath = WindowsLongPath::forPhp($file);
         if (file_exists($phpPath) || is_link($phpPath)) {
             return $this->resolveIdentityRow($file, $titlePath);

@@ -29,6 +29,9 @@ final class FolderSetMaterializerTest extends LibraryMutationDatabaseTest
     private string $sortsFolder;
     private float $now = 1000.0;
 
+    /** The Unix time the materializer reads a filter's dates from now at, which only a case moves. */
+    private int $wallNow = 1_800_000_000;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -56,6 +59,7 @@ final class FolderSetMaterializerTest extends LibraryMutationDatabaseTest
             new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results),
             $stamps,
             new PreparedSortFiles($this->sortsFolder = TemporaryDirectory::create('folder-sorts'), $this->logger, $stamps, $clock),
+            fn(): int => $this->wallNow,
         );
     }
 
@@ -185,12 +189,11 @@ final class FolderSetMaterializerTest extends LibraryMutationDatabaseTest
         $state = $this->state('audio.format', 'asc');
         $state->filterRules = [['source' => 'file', 'field' => 'created_at', 'operator' => 'gt', 'values' => ['90 minutes ago'], 'connector' => 'and']];
         $this->folders($state);
-        $second = time();
         self::assertTrue($this->held($state));
 
-        while (time() === $second) {
-            usleep(20000);
-        }
+        // The clock is the test's, so a second that passes while a loaded machine fills the set
+        // moves nothing, and the time moves only here.
+        $this->wallNow++;
         self::assertFalse($this->held($state), 'The time the filter names moved on.');
     }
 

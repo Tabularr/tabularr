@@ -120,6 +120,17 @@ class IdleMemoryReleaser
             );
         }
 
+        // The workers to ask are the ones of the server this data root's rendered Caddyfile
+        // names. A data root with none, such as a development data root, would otherwise probe
+        // the default port, which is the port of a Tabularr installed on the same computer.
+        $port = ServedPort::rendered();
+        if ($port === null) {
+            return $this->skip(
+                IdleReleaseOutcome::REASON_NO_SERVER,
+                'No server of this install serves the data root, so there is no worker of its own to ask.',
+            );
+        }
+
         // An unclaimed install answers the probe with a redirect to its claim page, and its
         // workers hold no cache, because nobody can open the app.
         if ($this->claimCode->isPending()) {
@@ -187,7 +198,7 @@ class IdleMemoryReleaser
             return $tokenResult;
         }
 
-        return $this->fanOut($tokenResult->getValue());
+        return $this->fanOut($tokenResult->getValue(), $port);
     }
 
     /**
@@ -196,12 +207,12 @@ class IdleMemoryReleaser
      *
      * @return Result<IdleReleaseOutcome>
      */
-    private function fanOut(#[\SensitiveParameter] string $token): Result
+    private function fanOut(#[\SensitiveParameter] string $token, int $port): Result
     {
         $idleSeconds = $this->idleWindowSeconds();
         $workerCount = max(1, WebServerSize::of($this->config)->workers);
 
-        $url = 'http://127.0.0.1:' . ServedPort::of($this->config) . WorkerActivity::RELEASE_PROBE_PATH;
+        $url = 'http://127.0.0.1:' . $port . WorkerActivity::RELEASE_PROBE_PATH;
 
         // One entry per distinct worker, true once it has answered "drained", meaning
         // released in this pass or already released earlier. Those are the answers that

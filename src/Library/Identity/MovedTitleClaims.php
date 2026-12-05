@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
+use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Scanner\TitleMetadataParser;
 use App\Library\ValueObjects\TitleMetadata;
 use App\MediaManager\MediaManagerPathRouter;
@@ -42,6 +43,7 @@ class MovedTitleClaims
         private readonly ResultHandler             $resultHandler,
         private readonly LoggerInterface           $logger,
         private readonly TitleFolderName           $folderName,
+        private readonly ShortenedFileNameRepository $shortenedNames,
     ) {}
 
     /**
@@ -185,7 +187,13 @@ class MovedTitleClaims
 
     private function move(int $titleId, string $oldPath, string $folder, string $now): bool
     {
-        $moved = $this->writeTransaction->run(fn(): Result => $this->repository->moveTitleToPath($titleId, $folder, $now));
+        // The files keep the names they had, so a name Shorten Long Paths for Windows gave one
+        // stays marked as its own at the new folder, in the same write as the title.
+        $moved = $this->writeTransaction->run(function () use ($titleId, $oldPath, $folder, $now): Result {
+            $title = $this->repository->moveTitleToPath($titleId, $folder, $now);
+
+            return $title->isFailure() ? $title : $this->shortenedNames->moveFolder($oldPath, $folder);
+        });
         if (!$moved instanceof Result || $moved->isFailure()) {
             $this->logger->error(sprintf(
                 'Title %d was not moved to "%s": %s',

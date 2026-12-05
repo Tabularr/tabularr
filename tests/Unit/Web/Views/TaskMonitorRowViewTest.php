@@ -210,7 +210,7 @@ final class TaskMonitorRowViewTest extends TestCase
     }
 
     /**
-     * A name Shorten Long Filenames shortened is shown whole, with no tail split off, so it
+     * A name Shorten Long Paths for Windows shortened is shown whole, with no tail split off, so it
      * wraps rather than being cut at the row's edge, and its cut words are marked as removed.
      */
     public function testAShortenedNameIsShownWholeWithItsCutWordsMarked(): void

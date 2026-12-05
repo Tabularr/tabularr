@@ -20,8 +20,8 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 
 /**
- * The top bar's alerts answer a count's change with the alerts, the Pages button, and the rows of
- * the Pages menu, so a count that the server pushes reaches all three without a reload.
+ * The top bar's alerts answer a count's change with the alerts, the three-dot More Pages button,
+ * and the rows of its menu, so a count that the server pushes reaches all three without a reload.
  *
  * Mirrors: src/Web/Controllers/TopbarController.php
  */
@@ -43,26 +43,26 @@ final class TopbarControllerTest extends TestCase
         return new TopbarController($counts, new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'));
     }
 
-    public function testACountReachesTheAlertThePagesButtonAndTheMenu(): void
+    public function testACountReachesTheAlertTheMoreButtonAndTheMenu(): void
     {
         $body = $this->controller(1284, 0)->alerts(new Request('GET', '/partials/topbar-alerts'))->getBody();
 
         self::assertStringContainsString('<span class="btn-count-badge topbar-alert-num">1,284</span>', $body);
-        self::assertStringContainsString('<span class="btn-count-badge topbar-pages-num">1,284</span>', $body);
-        self::assertStringContainsString('aria-label="Pages: Staged Files, 1,284 waiting"', $body);
+        self::assertStringContainsString('<span class="btn-count-badge topbar-more-num">1,284</span>', $body);
+        self::assertStringContainsString('data-name-all="More Pages: Staged Files, 1,284 waiting"', $body);
         self::assertStringContainsString('<div id="topbar-pages-rows"', $body);
         self::assertStringContainsString('aria-label="Staged Files, 1,284 waiting"', $body);
         self::assertStringContainsString('aria-label="Metadata Matches, nothing waits"', $body);
     }
 
-    /** A failed read hides the alert until the next change, as the first paint does. */
-    public function testAFailedReadHidesTheAlert(): void
+    /** A failed read shows the page's icon alone until the next change, as the first paint does. */
+    public function testAFailedReadShowsThePageIdle(): void
     {
         $body = $this->controller(0, 3, stagedFails: true)->alerts(new Request('GET', '/partials/topbar-alerts'))->getBody();
 
         self::assertSame(1, preg_match('~<a id="topbar-alert-staged"[^>]*>~', $body, $staged));
-        self::assertStringContainsString('hidden', $staged[0] ?? '');
-        self::assertStringContainsString('<span class="btn-count-badge topbar-pages-num">3</span>', $body);
+        self::assertStringContainsString('is-idle', $staged[0] ?? '');
+        self::assertStringContainsString('<span class="btn-count-badge topbar-more-num">3</span>', $body);
     }
 
     /** The page that asked keeps its alert's mark and its row's current page. */

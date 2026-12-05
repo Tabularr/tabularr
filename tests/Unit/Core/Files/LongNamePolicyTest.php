@@ -146,7 +146,7 @@ final class LongNamePolicyTest extends TestCase
     }
 
     /**
-     * Shorten Long Filenames fits Windows paths to its own target whatever the setting says,
+     * Shorten Long Paths for Windows fits Windows paths to its own target whatever the setting says,
      * cutting the title at whole words, and a name that cannot fit has no fitted name.
      */
     public function testShortenAtWholeWordsUsesTheTargetWhateverTheSetting(): void

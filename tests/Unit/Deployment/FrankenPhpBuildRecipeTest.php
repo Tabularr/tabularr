@@ -291,7 +291,8 @@ final class FrankenPhpBuildRecipeTest extends TestCase
      *
      * A query plan the suite pins is then the plan both packaged runtimes run. static-php-cli's
      * own SQLite is 3.45.2, so the build hands it the recipe's archive, patches the configure
-     * step 3.48's autosetup changed, and refuses a binary with another SQLite or without FTS5.
+     * step 3.48's autosetup changed, and refuses a binary with another SQLite, without FTS5, or
+     * whose SQLite3 or PDO cannot make the trigram FTS5 table that schema step V299 makes.
      */
     public function testTheLinuxRuntimeBuildsTheSqliteTheWindowsInstallerShips(): void
     {
@@ -311,7 +312,16 @@ final class FrankenPhpBuildRecipeTest extends TestCase
         self::assertStringContainsString("->make('libsqlite3.a', 'install-lib install-headers install-pc');", $driver, 'SQLite\'s shell does not link under static-php-cli, and the runtime needs only the library.');
         self::assertStringContainsString("const SQLITE_CONFIGURE = ['--fts4', '--fts5', '--rtree', '--geopoly'];", $driver);
         self::assertMatchesRegularExpression("/const SQLITE_OPTIONS = \\[[^\\]]*'ENABLE_FTS5'/", $driver, 'The build no longer refuses a SQLite without the FTS5 the search index needs.');
-        self::assertStringContainsString("\$sqlite['sqlite3'] !== \$expected || \$sqlite['pdo'] !== \$expected", $driver, 'The build no longer refuses a binary with another SQLite.');
+        self::assertStringContainsString("verifySqlite(\$binary, (string) \$recipe['sources']['sqlite']['version'], SQLITE_OPTIONS);", $driver, 'The build no longer checks the binary\'s SQLite.');
+        self::assertStringContainsString("\$sqlite['sqlite3'] !== \$version || \$sqlite['pdo'] !== \$version", $driver, 'The build no longer refuses a binary with another SQLite.');
+
+        // The probe makes the table of schema step V299 through each driver, as the Windows probe does.
+        $step = $this->read('src/Core/Database/Migration/Steps/V299FileNameSearchIndex.php');
+        self::assertStringContainsString("tokenize='trigram'", $step, 'The search of file names no longer reads a trigram FTS5 table, so the probe can go.');
+        self::assertStringContainsString("USING fts5(name, tokenize='trigram', detail=full)", $driver, 'The build no longer makes a trigram FTS5 table in the binary.');
+        self::assertStringContainsString('"trigram" => ["SQLite3" => made(function () use ($db, $trigram)', $driver, 'The build no longer makes the trigram table through SQLite3.');
+        self::assertStringContainsString('"PDO" => made(function () use ($pdo, $trigram)', $driver, 'The build no longer makes the trigram table through PDO.');
+        self::assertStringContainsString("cannot make a trigram FTS5 table", $driver, 'The build no longer refuses a binary whose SQLite has no trigram tokenizer.');
     }
 
     public function testThePinNamesTheRecipeAndTheFileItBuilds(): void

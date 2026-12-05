@@ -1126,6 +1126,7 @@ final class CurrentSchema
         }
 
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_ui_presets_kind_system  ON ui_presets(kind, is_system)');
+        $this->db->exec('CREATE INDEX IF NOT EXISTS idx_ui_presets_kind_hidden ON ui_presets(kind, is_hidden)');
 
         // api_tokens holds the bearer tokens for the external HTTP API under /api/v1.
         $this->db->exec(
@@ -1282,6 +1283,7 @@ final class CurrentSchema
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediainfo_video_tracks_codec_id ON mediainfo_video_tracks(codec_id)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediainfo_video_tracks_language_norm ON mediainfo_video_tracks(language_normalized)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediainfo_audio_tracks_media_file_stream_order ON mediainfo_audio_tracks(media_file_id, stream_order, id)');
+        $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediainfo_audio_tracks_media_file_id ON mediainfo_audio_tracks(media_file_id)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediainfo_audio_tracks_format ON mediainfo_audio_tracks(format)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediainfo_audio_tracks_language_norm ON mediainfo_audio_tracks(language_normalized)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediainfo_text_tracks_media_file_id ON mediainfo_text_tracks(media_file_id)');
@@ -1519,6 +1521,10 @@ final class CurrentSchema
         }
         // How many of a title's details each source gave. See V300MetadataSourceCounts.
         $this->ddl->addColumnIfMissing('media_title_details', 'metadata_sources_json', self::METADATA_SOURCES_COLUMN);
+        // Why a folder name is kept, and the files Shorten Long Paths for Windows shortened. See V302ShortenLongPaths.
+        $this->ddl->addColumnIfMissing('media_title_folder_choices', 'reason', self::FOLDER_CHOICE_REASON);
+        /* sql-identifier: mediaFileShortenedNamesDdl() returns only literal DDL */
+        $this->db->exec(self::mediaFileShortenedNamesDdl());
     }
 
     /**
@@ -2021,12 +2027,14 @@ SQL);
 
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_files_media_item_id ON media_files(media_item_id)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_files_edge_live ON media_files(edge_hash, file_size) WHERE deleted_at IS NULL');
-        // Two indexes lead on file_path. idx_media_files_sort_file_path holds the live rows,
+        // Three indexes lead on file_path. idx_media_files_sort_file_path holds the live rows,
         // so a live path range, count or sort reads it without touching the table, at half
         // the time of the full index. idx_media_files_path_range holds every row, for the
-        // reads with no deleted_at term. A live (file_path, file_size, file_mtime) index
-        // would save one row read per scan probe, about 0.2 µs, so there is none.
+        // reads with no deleted_at term. idx_media_files_fast_live holds the live rows with
+        // their size and time, which SQLite picks for a scan's question of whether a live file
+        // of that path, size, and time is known, see V301RestoredIndexes.
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_files_path_range ON media_files(file_path)');
+        $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_files_fast_live ON media_files(file_path, file_size, file_mtime) WHERE deleted_at IS NULL');
         $this->db->exec(self::MEDIA_FILES_DELETED_AT_INDEX);
     }
 
@@ -3369,6 +3377,31 @@ SQL;
      * of counts in rank order, which `MetadataSourceCounts` writes and reads.
      */
     public const string METADATA_SOURCES_COLUMN = 'TEXT';
+
+    /**
+     * Why a title folder's name is kept on purpose: empty for a name the user kept in Find Renamed
+     * Title Folders, and {@see \App\MediaManager\TitleFolders\MediaTitleFolderChoice::REASON_SHORTENED}
+     * for a name Shorten Long Paths for Windows gave the folder.
+     */
+    public const string FOLDER_CHOICE_REASON = "TEXT NOT NULL DEFAULT ''";
+
+    /**
+     * One row per file Shorten Long Paths for Windows gave a shorter name, by the path the file has
+     * now, with the name it had before. Rename Files in Media Manager skips a file whose path is
+     * here, so Sonarr or Radarr does not give the long name back. A file renamed since by anything
+     * else has another path, so its row no longer matches it. A library location move rewrites the
+     * path, as {@see \App\Library\Libraries\Location\MediaLocationMoveRepository::PATH_COLUMNS} lists.
+     */
+    public static function mediaFileShortenedNamesDdl(): string
+    {
+        return <<<'SQL'
+CREATE TABLE IF NOT EXISTS media_file_shortened_names (
+    file_path      TEXT PRIMARY KEY,
+    shortened_from TEXT NOT NULL,
+    shortened_at   TEXT NOT NULL
+)
+SQL;
+    }
 
     /** Where a saved preset came from, as `PresetSource` writes it, or an empty text. */
     /**

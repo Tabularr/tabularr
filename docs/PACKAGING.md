@@ -377,12 +377,14 @@ run. `FrankenPhpBuildRecipeTest` fails when the two pins part. static-php-cli's 
 configure is autosetup since 3.48. It refuses static-php-cli's `--with-pic` and `--enable-pic`,
 and builds FTS4, FTS5, R*Tree, and Geopoly only on request, so the build patches the library's
 build step to drop the two flags and ask for the four features. The search index needs FTS5, and
-the index of the file names its trigram tokenizer, which FTS5 always builds since SQLite 3.34. The
-Windows library's probe makes a trigram table, and the Linux build's probe does not yet.
+the index of the file names its trigram tokenizer, which FTS5 always builds since SQLite 3.34 and
+which no compile option names.
 The step builds and installs only the library, because SQLite's `sqlite3` shell does not link
 with the libraries static-php-cli passes, and the runtime does not carry it.
 The build refuses a binary whose `SQLite3` or PDO reports another SQLite, or whose SQLite lacks
-one of those features.
+one of those features. Its probe makes a trigram FTS5 table through `SQLite3` and through PDO, as
+the Windows library's probe does, and refuses a binary where either fails, so a runtime without the
+tokenizer stops the build rather than the first start of the schema step that makes the index.
 
 Both architectures' runtimes carry this SQLite, and so does the macOS one built here. FrankenPHP's
 macOS release carries SQLite 3.45.2, and the Mac app ships it while the pin names it, so a query that plans worse before 3.53 keeps a form that holds there too, as the
@@ -539,9 +541,9 @@ The Windows runtime's archive holds 9 sources: FrankenPHP, PHP, and the seven of
 build's own archive holds its 26 sources, libiconv and PHP among them, with FrankenPHP, StaticPHP, the
 recipe, and the scripts.
 
-A changed runtime gives the server bundle a new signature on the Homebrew route, so macOS asks each user
-again for the folders they allowed. `MacosPayloadTest` holds the SHA-256 for that reason, and
-`pin-runtime.py` moves it.
+A changed runtime gives an ad-hoc server bundle a new signature, so macOS asks again for the folders
+allowed to a Tabularr that carries no Developer ID, such as a Mac app built without it. `MacosPayloadTest`
+holds the SHA-256 for that reason, and `pin-runtime.py` moves it.
 
 ### The Windows and macOS runtime files
 
@@ -887,7 +889,7 @@ server process and cannot stop it. The app writes `<data root>/runtime/power-int
 | The macOS agent sets `APP_LIFECYCLE_STAY_DOWN_EXIT=0` | launchd has no `RestartPreventExitStatus=`, so `run-app.sh` ends a give-up and a refusal with 0, which `KeepAlive` with `SuccessfulExit` false leaves down. |
 | `run-app.sh` unloads the macOS agent before it stays down | launchd keeps a stopped job loaded, and `launchctl bootstrap`, which `brew services start` runs, fails with status 5 while it does. The unload frees the label at once. |
 | The macOS agent uses `ExitTimeOut` 45 | The same patience as `TimeoutStopSec=45s`, for the same drain. |
-| On a Mac, `run-app.sh` runs `frankenphp` from a bundle it builds at `runtime/frankenphp/<key>.noindex/Tabularr.app` in the data root | macOS names a bare binary by its file name in every privacy prompt and ties a folder answer to its path, which carries the version in the Cellar and the build in the Mac app's copy. The bundle's `Info.plist`, from `deploy/macos/server-bundle`, names Tabularr with the app's icon under `com.tabularr.tabularr.server`, and carries no version. It is signed ad hoc, which gives the same code hash for the same inputs, and `<key>` is a checksum of them, so an upgrade with the same FrankenPHP keeps every answer. A bundle is never changed once built: it is assembled under a name of its own and renamed to its key, because macOS kills a process whose code file changes under it. A start removes every other key except one a running process uses, and rebuilds its own key's folder when it holds no executable. A failed build logs why and runs the bundled `frankenphp`. The executable keeps the name `frankenphp`, which `PhpCliCommand`, `lsof`, and `pgrep` recognize. Each start registers the bundle with LaunchServices and forgets the ones it removes, because `tccutil reset`, the removal guides' step that forgets the folder answers, answers `No such bundle identifier` for a bundle nothing registered, measured on macOS 27. The folder's name ends in `.noindex`, which Spotlight skips, so its answer to "Tabularr" is the app rather than a bundle that shows nothing when opened. A new FrankenPHP, any change to the bundle's `Info.plist`, and a new `desktop/icons/icon.icns` each give the bundle a new signature, and macOS asks every Mac user again for each protected place, so `MacosPayloadTest` pins all three. |
+| On a Mac, `run-app.sh` runs `frankenphp` from a bundle it builds at `runtime/frankenphp/<key>.noindex/Tabularr.app` in the data root | macOS names a bare binary by its file name in every privacy prompt and ties a folder answer to its path, which carries the version in the Cellar and the build in the Mac app's copy. The bundle's `Info.plist`, from `deploy/macos/server-bundle`, names Tabularr with the app's icon under `com.tabularr.tabularr.server`, and carries no version. A release ships the bundle signed with the Developer ID, in the Mac app and in the Homebrew tarball, and `run-app.sh` copies it as it is under a `signed-` key, which keys every answer to the Team ID. A program folder without one gets a bundle signed ad hoc, which gives the same code hash for the same inputs, and `<key>` is a checksum of them, so an upgrade with the same FrankenPHP keeps every answer. A bundle is never changed once built: it is assembled under a name of its own and renamed to its key, because macOS kills a process whose code file changes under it. A start removes every other key except one a running process uses, and rebuilds its own key's folder when it holds no executable. A failed build logs why and runs the bundled `frankenphp`. The executable keeps the name `frankenphp`, which `PhpCliCommand`, `lsof`, and `pgrep` recognize. Each start registers the bundle with LaunchServices and forgets the ones it removes, because `tccutil reset`, the removal guides' step that forgets the folder answers, answers `No such bundle identifier` for a bundle nothing registered, measured on macOS 27. The folder's name ends in `.noindex`, which Spotlight skips, so its answer to "Tabularr" is the app rather than a bundle that shows nothing when opened. A new FrankenPHP, any change to the bundle's `Info.plist`, and a new `desktop/icons/icon.icns` each give an ad-hoc bundle a new signature, and macOS asks again for each protected place, so `MacosPayloadTest` pins all three. |
 | `run-app.sh` hands over to the new version when the opt link moves | `brew upgrade` repoints the link and deletes the old folder without restarting the agent, and the old server then answers 404. The supervisor stops the server, then every other process in its process group, which on a Mac holds the background runner and the watchers, and every task worker that runs a script from its program folder, each with its own process group. Then it runs the new `run-app.sh` in the same process, so launchd keeps the job. A launchd stop ends the job's group, but the handover does not, and launchd never reaches a task worker's group, so `run-app.sh` also stops the task workers at a launchd stop and a shutdown. A link that stays missing for 30 s is an uninstall: the server stays down and the supervisor removes the agents that name the folder, because `brew uninstall` leaves the plist and launchd retried the missing program every 10 s from the next sign-in. |
 | The macOS agent starts through `deploy/macos/Tabularr` | macOS names a launch agent by its first program's file name in Login Items and its background activity notice. The launcher runs `run-app.sh` under the path it was started by. In the Mac app it is `deploy/macos/launcher.c`, compiled, because macOS honors the agent's `AssociatedBundleIdentifiers` only for a Mach-O program with the app's Team ID, and then shows the app's name and icon. For a script it logs that the key is ignored, and for a team-signed program without the key it shows the developer's name. The compiled launcher starts `run-app.sh` as a child that disclaims the launcher's responsibility and leads its own process group, passes every stop signal on, and ends as the child ended. A SIGKILL ends the launcher alone, so `run-app.sh` notes the launcher as launchd's pid for the agent when it starts and stops as on a stop signal once that process is gone, because launchd starts the agent again and two servers otherwise ran, measured on macOS 27. It watches the launcher while the server runs, while it waits for a held port, and while it waits before a new start, each in naps of half a second, because a supervisor left waiting beside the new one took the port from it once the port was free. macOS asks for a protected folder on behalf of a process's responsible program, so a launcher that ran `run-app.sh` in its own process, as the script does, sent every answer to the launcher's path, which changes with every build, measured on macOS 27. The Homebrew formula keeps the shell launcher and leaves the key out. |
 | A Mac app's server copy stays down once its app is in the Trash or deleted | The agent starts at every sign-in whether or not the app is installed. `tabularr-agent.sh` records the app's folder and inode in the copy's `app-location`. `run-app.sh` follows a renamed or moved app through `/.vol`, and a deleted one to another copy of the same build that Spotlight knows outside `/Volumes`, a translocated copy, and any Trash. An app in the Trash is never followed, because the drag is the removal and another copy may be installed. It starts whenever it cannot tell, and otherwise removes the agents that name the copy or the app, then the copy itself, which the app makes again when it opens. |
@@ -1793,8 +1795,10 @@ the rig twice. The four steps take about 12 minutes, of which Apple's notary ser
 - It adds the server bundle `deploy/run-app.sh` would build, as
   `deploy/macos/server-bundle/Tabularr.app` in the app's server, with the app's version in its
   `Info.plist`. `run-app.sh` copies that bundle byte for byte into the data root, checks it
-  with `codesign`, and never signs it again. Without it, as on the Homebrew route, or when the
-  copy does not verify, it builds and signs one ad hoc as before.
+  with `codesign`, and never signs it again. When the copy does not verify, it runs the bundle
+  where it is once `codesign` accepts it there, and only a program folder with no signed bundle,
+  or one that `codesign` refuses, gets a bundle built and signed ad hoc, which the Mac window
+  does not open.
 - The window and the agent's launcher take the hardened runtime with no entitlement. Both
   copies of `frankenphp` take `deploy/macos/entitlements/server.plist`. Any other Mach-O file
   stops the build until its entitlements are decided.
@@ -1817,6 +1821,27 @@ A Developer ID changes what macOS keys a privacy answer to. An ad-hoc signature 
 ID, so macOS ties a Files and Folders or Network Volumes answer to the code itself, and a new
 build asks again. A Developer ID ties it to the identifier and the Team ID, which every build
 keeps.
+
+The Homebrew tarball is signed on the rig as well, because the Mac window opens only a Server that
+carries the Developer ID, and the Mac app above is built from the signed tarball.
+`deploy/macos/sign-app.sh --server tabularr-<version>-macos-arm64.tar.gz` signs the tarball's
+`frankenphp` and adds the server bundle with the tarball's version, both with the hardened runtime
+and the server's entitlements, and puts the signed tarball in place of the one given.
+`deploy/build.ps1` runs it right after `stage-payload.sh` when `TABULARR_SIGNING_IDENTITY` names
+the signing file, before the build record describes the tarball, and with `-Target release` it
+refuses to start without that file or without `rcodesign` in the rig, which `-Rcodesign` names.
+
+- `tools/prepare-release.php` reads the tarball as a stream and refuses it unless its `frankenphp`
+  and the bundle's executable carry a Developer ID Application certificate, the hardened runtime,
+  and one Team ID, and the bundle carries its seal, `_CodeSignature/CodeResources`.
+- Homebrew installs the tarball's files as they are, so the signatures reach the Cellar byte for
+  byte, and the formula's test asks `codesign` about both.
+- `build-app.sh` removes the tarball's bundle from the app before it signs ad hoc, because an
+  ad-hoc signature of its `frankenphp` would break the bundle's seal. `sign-app.sh --app` adds the
+  app's own.
+- A Developer ID keys every privacy answer to the Team ID and the identifier, so the first signed
+  release asks a Homebrew user once more for each protected place, and later releases keep the
+  answers.
 
 An upgrade is Quit, then a new app dragged over the old one, because Finder refuses to replace
 an open app. The Server keeps running meanwhile from its copy, which is outside the bundle so

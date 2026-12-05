@@ -11,18 +11,18 @@ use App\Core\Utils\PathNormalizer;
 
 /**
  * Fits a name to a Windows path limit by cutting its titles at whole words, for Shorten Long
- * Filenames. It is pure and never touches the disk.
+ * Paths for Windows. It is pure and never touches the disk.
  *
  * {@see FileNameTitle} finds the title, and everything it protects stays: the episode marker,
  * an absolute number, the year, every tag in brackets or braces, the release group, and the
- * extension. The episode or movie title loses words from its end, one at a time, down to the
- * fewest the {@see TitleCutRules} keep, and a cut title ends after a whole word with `...`.
- * A word ends at a space, the wide space U+3000, a dot, or an underscore, and holds a letter or
- * a digit, so a lone dash is not one. A title with none of these is one word, and it is cut
- * after a whole character instead, so a Japanese or Thai title, which has no spaces, can be
- * shortened, and the fewest the rules keep then counts characters. A title of no more words or
- * characters than the fewest is never cut, and a cut that would not make the name shorter is
- * never made.
+ * extension. The episode or movie title loses words from its end, one at a time, and a cut title
+ * ends after a whole word with `...`. A word ends at a space, the wide space U+3000, a dot, or an
+ * underscore, and holds a letter or a digit, so a lone dash is not one. A title with none of these
+ * is one word, and it is cut after a whole character instead, so a Japanese or Thai title, which
+ * has no spaces, can be shortened. A cut keeps at least the fewest characters the
+ * {@see TitleCutRules} ask for, counted as a reader sees characters and without the three dots,
+ * so a title keeps the first whole words that reach that floor. A title no longer than its floor
+ * is never cut, and a cut that would not make the name shorter is never made.
  *
  * A scene name such as `Show.S01E01.Title.1080p.WEB.x264-GRP.mkv` and a name made by Sonarr's
  * or Radarr's default format, such as `Movie (2019) Bluray-1080p.mkv`, keep their quality,
@@ -41,12 +41,6 @@ use App\Core\Utils\PathNormalizer;
  */
 final class WholeWordShortener
 {
-    /** What a cut drops from the end of the words it keeps before it adds `...`. */
-    private const string TRAILING = '/[ ._\-,;:\x{3000}]+$/u';
-
-    /** The characters that end a word: a space, the wide space U+3000, a dot, and an underscore. */
-    private const string SEPARATORS = ' \x{3000}._';
-
     private readonly NetworkShareLookup $shares;
 
     /**
@@ -90,23 +84,23 @@ final class WholeWordShortener
         $notUtf8 = InvalidUtf8::isIn($name);
         $neverCut = $pairedSidecar || $notUtf8;
         $title = FileNameTitle::fromName($name, $namingFormat);
-        [$titleEnds, $titleInCharacters] = $neverCut ? [[], false] : self::wordEnds($title);
+        [$titleEnds, $titleInCharacters] = $neverCut ? [[], false] : WholeWordCut::wordEnds($title->title);
         $show = $neverCut ? null : FileNameTitle::beforeIdentity($name, $title);
-        [$showEnds, $showInCharacters] = $show === null ? [[], false] : self::wordEnds($show);
+        [$showEnds, $showInCharacters] = $show === null ? [[], false] : WholeWordCut::wordEnds($show->title);
         $titleCount = count($titleEnds);
         $showCount = count($showEnds);
 
-        // The name with the episode title at its fewest words, and then with the show's title at
-        // its fewest too where the rules allow it. A cut at the fewest that is no shorter than the
-        // name, as when the one word it drops is shorter than the three dots, is never made, so
-        // the title then keeps every word.
+        // The name with the episode title at its fewest characters, and then with the show's title
+        // at its fewest too where the rules allow it. A cut at the fewest that is no shorter than
+        // the name, as when the one word it drops is shorter than the three dots, is never made,
+        // so the title then keeps every word.
         $fewestNotShorter = false;
-        $titleFewest = $titleCount > $rules->fewestTitleWords ? $rules->fewestTitleWords : $titleCount;
+        $titleFewest = WholeWordCut::fewestWords($title->title, $titleEnds, $rules->fewestTitleCharacters);
         $atFewestTitle = $titleFewest < $titleCount ? self::cut($title, $titleEnds, $titleFewest) : $name;
         if (!$shorter($atFewestTitle)) {
             [$fewestNotShorter, $titleFewest, $atFewestTitle] = [$titleFewest < $titleCount, $titleCount, $name];
         }
-        $showFewest = $rules->shortenShowTitle && $showCount > $rules->fewestShowTitleWords ? $rules->fewestShowTitleWords : $showCount;
+        $showFewest = $rules->shortenShowTitle && $show !== null ? WholeWordCut::fewestWords($show->title, $showEnds, $rules->fewestShowTitleCharacters) : $showCount;
         $atFewest = $show !== null && $showFewest < $showCount ? self::cutShow($show, $showEnds, $showFewest, $atFewestTitle) : $atFewestTitle;
         if ($atFewest !== $atFewestTitle && !$shorter($atFewest)) {
             [$showFewest, $atFewest] = [$showCount, $atFewestTitle];
@@ -141,10 +135,10 @@ final class WholeWordShortener
             neverCut: $neverCut,
             notUtf8: $notUtf8,
             titleKind: $title->kind,
-            titleWords: $titleCount,
-            titleWordsKept: $titleKept,
-            showWords: $showCount,
-            showWordsKept: $showKept,
+            titleCharacters: WholeWordCut::characters($title->title),
+            titleCharactersKept: WholeWordCut::keptCharacters($title->title, $titleEnds, $titleKept),
+            showCharacters: $show === null ? 0 : WholeWordCut::characters($show->title),
+            showCharactersKept: $show === null ? 0 : WholeWordCut::keptCharacters($show->title, $showEnds, $showKept),
             pathLimit: $pathLimit,
             reserveUnits: $reserveUnits,
             reserveSuffix: $reserveSuffix,
@@ -160,52 +154,10 @@ final class WholeWordShortener
         );
     }
 
-    /**
-     * The byte offset at which each word of the title ends, and whether those are the ends of
-     * its characters, because the title has no word of its own to end at.
-     *
-     * @return array{list<int>, bool}
-     */
-    private static function wordEnds(FileNameTitle $title): array
-    {
-        $text = $title->title;
-        preg_match_all('/[^' . self::SEPARATORS . ']+/u', $text, $tokens, PREG_OFFSET_CAPTURE);
-        $ends = [];
-        foreach ($tokens[0] as [$token, $offset]) {
-            if (preg_match('/[\pL\pN]/u', $token) === 1) {
-                $ends[] = $offset + strlen($token);
-            }
-        }
-        if (count($ends) !== 1) {
-            return [$ends, false];
-        }
-
-        // One word: it ends after each of its characters instead, a character being what a
-        // reader sees as one, so a Thai vowel mark or a joined emoji stays with the letter it is on.
-        preg_match_all('/\X/u', $text, $characters, PREG_OFFSET_CAPTURE);
-        $ends = [];
-        foreach ($characters[0] as [$character, $offset]) {
-            $ends[] = $offset + strlen($character);
-        }
-
-        return [$ends, true];
-    }
-
-    /**
-     * The first `$words` words of `$title`, without the separators that followed the last of
-     * them, and `...`.
-     *
-     * @param list<int> $ends
-     */
-    private static function keep(string $title, array $ends, int $words): string
-    {
-        return (preg_replace(self::TRAILING, '', substr($title, 0, $ends[$words - 1])) ?? '') . '...';
-    }
-
     /** @param list<int> $ends */
     private static function cut(FileNameTitle $title, array $ends, int $words): string
     {
-        return $title->before . self::keep($title->title, $ends, $words) . $title->after;
+        return $title->before . WholeWordCut::keep($title->title, $ends, $words) . $title->after;
     }
 
     /**
@@ -218,6 +170,6 @@ final class WholeWordShortener
      */
     private static function cutShow(FileNameTitle $show, array $ends, int $words, string $name): string
     {
-        return $show->before . self::keep($show->title, $ends, $words) . substr($name, strlen($show->before) + strlen($show->title));
+        return $show->before . WholeWordCut::keep($show->title, $ends, $words) . substr($name, strlen($show->before) + strlen($show->title));
     }
 }

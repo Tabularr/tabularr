@@ -21,9 +21,9 @@ shot("run-task-options", {}, async (page) => {
     return dialog(page);
 });
 
-// The task monitor of the newest finished live run of Shorten Long Filenames, which renamed 13
+// The task monitor of the newest finished live run of Shorten Long Paths for Windows, which renamed 13
 // episodes of Rick and Morty.
-shot("monitor-run", {}, async (page) => openRun(page, "Shorten Long Filenames"));
+shot("monitor-run", {}, async (page) => openRun(page, "Shorten Long Paths for Windows"));
 
 // The task monitor of the newest finished run of Check Browser Stream Skips, which read a few
 // episodes of 86: Eighty Six and changed nothing, on its Skips list, so each line names the time

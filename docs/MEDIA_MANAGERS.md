@@ -88,7 +88,7 @@ and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-libra
 | `mediamanager_auto_tag_rules` | Rule and connection | The connection's auto tagging rules, as the tag refresh last read them. The app never edits a rule. |
 | `mediamanager_title_absences` | Title | That the title was offered to its media manager and came back unmatched, or that the item it would hold is held at the title `held_by_media_title_id` names. A pass that gets the same answer again writes nothing, so `probed_at` says since when the answer has held |
 | `mediamanager_owed_paths` | Title and connection | The new folder of a title that moved while Sonarr or Radarr did not answer, with the folder the service held it at, until the folder is sent |
-| `media_title_folder_choices` | Title | A folder name the user keeps on purpose, with the ID the media manager held then, which Find Renamed Title Folders then lists only when the ID changes. It is user data, so no sync or connection purge touches it |
+| `media_title_folder_choices` | Title | A folder name kept on purpose, with the ID the media manager held then, which Find Renamed Title Folders then lists only when the ID changes, and Rename Title Folders to Match Media Manager skips. `reason` is empty for a name the user kept and `shortened` for a name Shorten Long Paths for Windows gave the folder. It is user data, so no sync or connection purge touches it |
 | `mediamanager_custom_formats`, `mediamanager_file_custom_formats` | Format and connection, file and format | Custom formats and each file's formats in order |
 | `runtime.mediamanager_artist_folders` | Folder, artist, and connection | Lidarr's artist folder index, a cache |
 | `runtime.mediamanager_owed_reads` | Title folder | A read a scan owes the title after it changed a file of it, until a read answers for every live media file the service can list, with the reads counted and the rescan asked and finished. [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) states the backoff |
@@ -483,7 +483,10 @@ Ask Media Servers narrow whom it asks.
 Ask Connections to Rescan is also the run option `ask_connections_to_rescan` of a task that
 changes files. `LibraryChangeBroadcaster` then asks the connections that cover the files the run
 touched, as each connection's Scan Requests choice allows. Delete Title and Rename Title Folders to Match Media Manager
-ask the media servers alone, because the media manager did the work and knows of it. Sync Title
+ask the media servers alone, because the media manager did the work and knows of it, and so does
+Shorten the Title Folder of Shorten Long Paths for Windows, which has the media manager move a title
+folder to a name the app chose, through `MediaManagerFolderRenamer::moveTitleFolder()` and the same
+`moveFiles` path update. Sync Title
 Folder Name first waits for the `MoveSeries` or `MoveMovie` command that its path update queued,
 through `ServarrCommandProcessor::awaitMove()`, because a server asked before the move ends reads a
 folder that is going. It waits only when a media server takes this app's changes, and asks none
@@ -516,6 +519,9 @@ row end the wait the same way.
 - A suggestion that is not a path inside the title folder, such as one with `..`, a leading slash,
   or a drive, is skipped and the file keeps its name. `ServarrRenamePath::insideTitleFolder()`
   decides it, and a title folder rename takes only one plain folder name.
+- A file that still has the name Shorten Long Paths for Windows gave it, which
+  `media_file_shortened_names` records by its path, is skipped while Rename Shortened Files is off,
+  and the manager is not asked to rename it, because its suggestion is the long name again.
 - A media manager on Windows lists paths in backslashes. `ServarrRenamePath::pathMatchesFilter()`
   finds the file of such a path on Linux and macOS too.
 - Each file is renamed by its own `RenameFiles` command under its mutation claim, and recorded

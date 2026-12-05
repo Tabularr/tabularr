@@ -484,6 +484,31 @@ class ServarrProcessor
     }
 
     /**
+     * Asks Sonarr or Radarr to move the title's folder to `$folderName`, a name Tabularr chose,
+     * with the media manager moving the files. A copy the service holds at another folder is a
+     * no-op, as for {@see renameTitleDirectory()}.
+     *
+     * @return Result<MediaManagerFolderRename>
+     */
+    public function moveTitleDirectory(string $titlePath, string $folderName): Result
+    {
+        $context = $this->resolveContext($titlePath, __FUNCTION__);
+        if ($context === null) {
+            return Result::dependencyFailure('No media manager owns this title');
+        }
+
+        $found = $this->titleResolver->resolve($context, $titlePath)->log($this->resultHandler, __METHOD__);
+        if (self::isCopy($found)) {
+            return Result::noOp($found->getMessage(), LogLevel::Debug);
+        }
+        if (!$found->isSuccess()) {
+            return Result::dependencyFailure($found->getMessage(), LogLevel::Warning);
+        }
+
+        return $this->servarrFolderRenameProcessor->moveTitleDirectory($context, $found->getValue(), $folderName);
+    }
+
+    /**
      * Waits for the move Sonarr or Radarr made of the item's folder to its new path.
      *
      * @return Result<mixed>

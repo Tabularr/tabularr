@@ -2583,10 +2583,12 @@ fn held_port_report(port: u16, holders: &[listener::PortHolder], config: &std::p
 
 /// What the Mac splash says when a program of this account holds the Server's port but its running
 /// code does not carry the Developer ID signature of Tabularr's team, so the window does not open
-/// its page. `holder` names it, `program` is the file it runs, and `signed` is whether this window
-/// knows the team at all, which a development build may not.
+/// its page. `holder` names it, `program` is the file it runs, `signed` is whether this window
+/// knows the team at all, which a development build may not, and `homebrew` is whether the program
+/// runs from a Homebrew keg of Tabularr, which a release before the signed Homebrew tarball left
+/// unsigned and which `brew upgrade` replaces.
 #[cfg(any(target_os = "macos", test))]
-fn unsigned_holder_report(port: u16, holder: &str, program: &std::path::Path, config: &std::path::Path, signed: bool) -> String {
+fn unsigned_holder_report(port: u16, holder: &str, program: &std::path::Path, config: &std::path::Path, signed: bool, homebrew: bool) -> String {
     let free = if port < u16::MAX { port + 1 } else { port - 1 };
     let program = program.display();
     if !signed {
@@ -2595,6 +2597,15 @@ fn unsigned_holder_report(port: u16, holder: &str, program: &std::path::Path, co
     {program}
 
 To open a server of your own account, open this window with --port={port}."
+        );
+    }
+    if homebrew {
+        return format!(
+            "Tabularr Server on port {port} was installed with Homebrew before Tabularr signed it, so this window does not open it. It is {holder}, and it runs this file:
+    {program}
+
+To update it, run this command in Terminal, and then choose Start Server:
+    brew upgrade tabularr"
         );
     }
     let config = config.display();
@@ -3786,7 +3797,7 @@ To start Tabularr, do one of these:
     fn the_mac_splash_says_why_a_program_without_tabularrs_signature_is_not_opened() {
         let program = std::path::Path::new("/opt/homebrew/Cellar/tabularr/0.1.0.20490-beta/libexec/runtime/frankenphp/frankenphp");
         let config = std::path::Path::new("/Users/a/Library/Application Support/Tabularr/config.json");
-        let refused = unsigned_holder_report(7676, "frankenphp (pid 89327)", program, config, true);
+        let refused = unsigned_holder_report(7676, "frankenphp (pid 89327)", program, config, true, false);
         assert_eq!(
             refused,
             "A program that Tabularr did not sign is using port 7676, so this window does not open it. It is frankenphp (pid 89327), and it runs this file:
@@ -3799,7 +3810,7 @@ To start Tabularr, do one of these:
 - Give Tabularr another port. Set \"server.port\" to a free one, such as 7677, in this file, and then start Tabularr again:
     /Users/a/Library/Application Support/Tabularr/config.json"
         );
-        let unsigned = unsigned_holder_report(7676, "frankenphp (pid 89327)", program, config, false);
+        let unsigned = unsigned_holder_report(7676, "frankenphp (pid 89327)", program, config, false, false);
         assert!(
             unsigned.starts_with("This copy of Tabularr carries no Developer ID signature, so it trusts no Server and opens none. The program using port 7676 is frankenphp (pid 89327), and it runs this file:
     /opt/"),
@@ -3809,6 +3820,29 @@ To start Tabularr, do one of these:
         for line in refused.lines().chain(unsigned.lines()) {
             assert!(line.is_empty() || line.starts_with("    ") || line.ends_with('.') || line.ends_with(':'), "a sentence broken by hand: {line}");
         }
+    }
+
+    /// A Server Homebrew installed before Tabularr signed its Homebrew tarball is refused as any
+    /// unsigned program is, and the splash says to update it with Homebrew rather than to close it.
+    /// A window with no Developer ID signature says what it says for every program.
+    #[test]
+    fn the_mac_splash_tells_an_older_homebrew_server_to_update_with_brew() {
+        let program = std::path::Path::new("/Users/a/Library/Application Support/Tabularr/runtime/frankenphp/3641082649-164887825.noindex/Tabularr.app/Contents/MacOS/frankenphp");
+        let config = std::path::Path::new("/Users/a/Library/Application Support/Tabularr/config.json");
+        let refused = unsigned_holder_report(7676, "frankenphp (pid 9736)", program, config, true, true);
+        assert_eq!(
+            refused,
+            "Tabularr Server on port 7676 was installed with Homebrew before Tabularr signed it, so this window does not open it. It is frankenphp (pid 9736), and it runs this file:
+    /Users/a/Library/Application Support/Tabularr/runtime/frankenphp/3641082649-164887825.noindex/Tabularr.app/Contents/MacOS/frankenphp
+
+To update it, run this command in Terminal, and then choose Start Server:
+    brew upgrade tabularr"
+        );
+        for line in refused.lines() {
+            assert!(line.is_empty() || line.starts_with("    ") || line.ends_with('.') || line.ends_with(':'), "a sentence broken by hand: {line}");
+        }
+        let unsigned = unsigned_holder_report(7676, "frankenphp (pid 9736)", program, config, false, true);
+        assert!(unsigned.starts_with("This copy of Tabularr carries no Developer ID signature"), "{unsigned}");
     }
 
     /// A later launch is handed to the open process, which keeps its own port, so a launch that

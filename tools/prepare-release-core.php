@@ -371,8 +371,7 @@ final class ImageArchive
  */
 final readonly class DiskImage
 {
-    /** The signature slots' numbers, from Apple's `cs_blobs.h`. */
-    private const int SLOT_CMS = 0x10000;
+    /** The notarization ticket's slot number, from Apple's `cs_blobs.h`. */
     private const int SLOT_TICKET = 0x10002;
 
     /** @param array{data: int, plist: int, plistLength: int, signature: int, signatureLength: int} $parts */
@@ -417,7 +416,7 @@ final readonly class DiskImage
 
         $blob = (string) file_get_contents($this->file, false, null, $this->parts['signature'], min($this->parts['signatureLength'], 16_777_216));
         $slots = self::slots($blob);
-        if (!str_contains($slots[self::SLOT_CMS] ?? '', 'Developer ID Application')) {
+        if (!str_contains($slots[CodeSignature::SLOT_CMS] ?? '', 'Developer ID Application')) {
             return 'its signature names no Developer ID Application certificate';
         }
         if (strlen($slots[self::SLOT_TICKET] ?? '') <= 8) {
@@ -465,22 +464,7 @@ final readonly class DiskImage
     /** @return array<int, string> Each slot's blob by its number. */
     private static function slots(string $signature): array
     {
-        $header = strlen($signature) >= 12 ? unpack('Nmagic/Nlength/Ncount', $signature) : false;
-        if ($header === false || $header['magic'] !== 0xfade0cc0) {
-            return [];
-        }
-
-        $slots = [];
-        for ($i = 0; $i < min((int) $header['count'], 64); $i++) {
-            $index = unpack('Ntype/Noffset', substr($signature, 12 + $i * 8, 8) . str_repeat("\0", 8));
-            if ($index === false) {
-                break;
-            }
-            $length = unpack('N', substr($signature, (int) $index['offset'] + 4, 4) . "\0\0\0\0");
-            $slots[(int) $index['type']] = substr($signature, (int) $index['offset'], (int) ($length[1] ?? 0));
-        }
-
-        return $slots;
+        return CodeSignature::slots($signature);
     }
 
     /** @return Generator<string> The image's data, one unpacked block at a time. */
@@ -511,6 +495,234 @@ final readonly class DiskImage
             }
         }
         fclose($handle);
+    }
+}
+
+/**
+ * Reads Apple's code signature, the superblob a signed disk image or Mach-O file carries: a header,
+ * an index of slots, and each slot's blob, all in big-endian order.
+ */
+final class CodeSignature
+{
+    /** The slot numbers of the code directory and the CMS signature, from Apple's `cs_blobs.h`. */
+    public const int SLOT_CODE_DIRECTORY = 0;
+    public const int SLOT_CMS = 0x10000;
+
+    /** The code directory's flag for the hardened runtime, CS_RUNTIME. */
+    public const int RUNTIME = 0x10000;
+
+    /** @return array<int, string> Each slot's blob by its number, or an empty list for anything but a superblob. */
+    public static function slots(string $signature): array
+    {
+        $header = strlen($signature) >= 12 ? unpack('Nmagic/Nlength/Ncount', $signature) : false;
+        if ($header === false || $header['magic'] !== 0xfade0cc0) {
+            return [];
+        }
+
+        $slots = [];
+        for ($i = 0; $i < min((int) $header['count'], 64); $i++) {
+            $index = unpack('Ntype/Noffset', substr($signature, 12 + $i * 8, 8) . str_repeat("\0", 8));
+            if ($index === false) {
+                break;
+            }
+            $length = unpack('N', substr($signature, (int) $index['offset'] + 4, 4) . "\0\0\0\0");
+            $slots[(int) $index['type']] = substr($signature, (int) $index['offset'], (int) ($length[1] ?? 0));
+        }
+
+        return $slots;
+    }
+
+    /**
+     * The Team ID of a Developer ID signature with the hardened runtime, or why the signature is not
+     * one, as a sentence that ends with what it names.
+     *
+     * An ad-hoc signature holds no certificate, so its CMS slot is missing or empty, and it names no
+     * team. The code directory names the team from version 0x20200 on, at offset 48.
+     *
+     * @return array{team: string, problem: null}|array{team: null, problem: string}
+     */
+    public static function developerId(string $signature): array
+    {
+        $slots = self::slots($signature);
+        $directory = $slots[self::SLOT_CODE_DIRECTORY] ?? '';
+        $fields = strlen($directory) >= 52 ? unpack('Nmagic/Nlength/Nversion/Nflags', $directory) : false;
+        if ($fields === false || $fields['magic'] !== 0xfade0c02) {
+            return ['team' => null, 'problem' => 'is not signed'];
+        }
+        if (!str_contains($slots[self::SLOT_CMS] ?? '', 'Developer ID Application')) {
+            return ['team' => null, 'problem' => 'is signed ad hoc, with no Developer ID Application certificate'];
+        }
+        $offset = $fields['version'] >= 0x20200 ? (int) (unpack('N', substr($directory, 48, 4))[1] ?? 0) : 0;
+        $team = $offset > 0 ? strstr(substr($directory, $offset, 32), "\0", true) : false;
+        if (!is_string($team) || preg_match('/^[A-Z0-9]{10}$/D', $team) !== 1) {
+            return ['team' => null, 'problem' => 'carries no Team ID'];
+        }
+        if (($fields['flags'] & self::RUNTIME) === 0) {
+            return ['team' => null, 'problem' => 'is not signed with the hardened runtime'];
+        }
+
+        return ['team' => $team, 'problem' => null];
+    }
+}
+
+/**
+ * Reads the Developer ID signatures of the macOS server tarball, the one Homebrew installs.
+ *
+ * The Mac window opens only a Server whose running code carries Tabularr's Developer ID, so the
+ * tarball carries its frankenphp signed, and the server bundle deploy/run-app.sh runs, signed and
+ * sealed the same way. `deploy/macos/sign-app.sh --server` makes both. The tarball is read as a
+ * stream, because its frankenphp is tens of megabytes, and a Mach-O file's signature lies where its
+ * LC_CODE_SIGNATURE load command says.
+ */
+final class MacServerTarball
+{
+    public const string FRANKENPHP = 'tabularr/runtime/frankenphp/frankenphp';
+
+    public const string BUNDLE = 'tabularr/deploy/macos/server-bundle/Tabularr.app';
+
+    /** How much of a Mach-O file is read for its load commands. */
+    private const int HEAD = 65_536;
+
+    /** The largest signature read, which is far above a real one. */
+    private const int SIGNATURE_LIMIT = 16_777_216;
+
+    /** Why the tarball cannot be published, or null when both its Mach-O files carry one team's Developer ID signature. */
+    public static function signatureProblem(string $file): ?string
+    {
+        $executable = self::BUNDLE . '/Contents/MacOS/frankenphp';
+        $read = [self::FRANKENPHP => null, $executable => null];
+        $sealed = false;
+        $handle = @gzopen($file, 'rb');
+        if ($handle !== false) {
+            try {
+                $long = null;
+                while (strlen($header = self::read($handle, 512)) === 512 && $header !== str_repeat("\0", 512)) {
+                    $prefix = str_starts_with(substr($header, 257, 8), "ustar\0") ? rtrim(substr($header, 345, 155), "\0") : '';
+                    $name = $long ?? (($prefix === '' ? '' : $prefix . '/') . rtrim(substr($header, 0, 100), "\0"));
+                    $name = str_starts_with($name, './') ? substr($name, 2) : $name;
+                    $long = null;
+                    $size = (int) octdec(trim(substr($header, 124, 12), " \0"));
+                    $padded = (int) (ceil($size / 512) * 512);
+                    $type = $header[156];
+                    if ($type === 'L') {
+                        $long = rtrim(substr(self::read($handle, $padded), 0, $size), "\0");
+                        continue;
+                    }
+                    if (array_key_exists($name, $read) && ($type === '0' || $type === "\0")) {
+                        $read[$name] = self::signatureOf($handle, $size);
+                        self::skip($handle, $padded - $size);
+                        continue;
+                    }
+                    $sealed = $sealed || $name === self::BUNDLE . '/Contents/_CodeSignature/CodeResources';
+                    self::skip($handle, $padded);
+                }
+            } finally {
+                gzclose($handle);
+            }
+        }
+
+        $teams = [];
+        foreach ($read as $name => $signature) {
+            if ($signature === null) {
+                return "it carries no {$name}";
+            }
+            if ($signature['problem'] !== null) {
+                return "{$name} {$signature['problem']}";
+            }
+            $teams[$signature['team']] = true;
+        }
+        if (!$sealed) {
+            return 'its server bundle carries no seal, _CodeSignature/CodeResources';
+        }
+
+        return count($teams) === 1 ? null : 'its frankenphp and its server bundle carry two Team IDs';
+    }
+
+    /**
+     * The Developer ID signature of the Mach-O file the stream is at, `$size` bytes long, all of
+     * which this reads.
+     *
+     * @param resource $handle
+     *
+     * @return array{team: string, problem: null}|array{team: null, problem: string}
+     */
+    private static function signatureOf($handle, int $size): array
+    {
+        $head = self::read($handle, min($size, self::HEAD));
+        $done = strlen($head);
+        $header = strlen($head) >= 32 ? unpack('Vmagic/Vcpu/Vsubtype/Vtype/Vcommands/Vlength', $head) : false;
+        if ($header === false || $header['magic'] !== 0xfeedfacf) {
+            self::skip($handle, $size - $done);
+
+            return ['team' => null, 'problem' => 'is not a 64-bit Mach-O file'];
+        }
+
+        $at = 32;
+        $where = null;
+        for ($i = 0; $i < min((int) $header['commands'], 1024) && $at + 16 <= strlen($head); $i++) {
+            $command = unpack('Vcmd/Vlength/Voffset/Vsize', substr($head, $at, 16));
+            if ($command === false || $command['length'] < 8) {
+                break;
+            }
+            if ($command['cmd'] === 0x1d) {
+                $where = [(int) $command['offset'], (int) $command['size']];
+                break;
+            }
+            $at += (int) $command['length'];
+        }
+        if ($where === null || $where[1] <= 0 || $where[1] > self::SIGNATURE_LIMIT || $where[0] + $where[1] > $size) {
+            self::skip($handle, $size - $done);
+
+            return ['team' => null, 'problem' => 'is not signed'];
+        }
+
+        [$offset, $length] = $where;
+        if ($offset >= $done) {
+            self::skip($handle, $offset - $done);
+            $signature = self::read($handle, $length);
+            $done = $offset + strlen($signature);
+        } else {
+            $signature = substr($head, $offset, $length);
+            if ($offset + $length > $done) {
+                $more = self::read($handle, $offset + $length - $done);
+                $signature .= $more;
+                $done += strlen($more);
+            }
+        }
+        self::skip($handle, $size - $done);
+
+        return CodeSignature::developerId($signature);
+    }
+
+    /**
+     * Up to `$length` bytes, fewer only at the end of the stream.
+     *
+     * @param resource $handle
+     */
+    private static function read($handle, int $length): string
+    {
+        $bytes = '';
+        while ($length > strlen($bytes)) {
+            $chunk = gzread($handle, min($length - strlen($bytes), 1_048_576));
+            if ($chunk === false || $chunk === '') {
+                break;
+            }
+            $bytes .= $chunk;
+        }
+
+        return $bytes;
+    }
+
+    /** @param resource $handle */
+    private static function skip($handle, int $length): void
+    {
+        while ($length > 0) {
+            $chunk = gzread($handle, min($length, 1_048_576));
+            if ($chunk === false || $chunk === '') {
+                return;
+            }
+            $length -= strlen($chunk);
+        }
     }
 }
 
@@ -1360,6 +1572,12 @@ final class ReleaseInputs
         $unsigned = $kind === 'windows' && !$standIn ? AuthenticodeSignature::problem($path, $this->facts->codeSigningIssuer, $this->facts->codeSigningIdentity, $this->facts->timestampIssuer) ?? self::unsignedScripts($record) : null;
         if ($unsigned !== null) {
             $this->problems[] = "{$kind}: {$name} cannot be published, because {$unsigned}. Build it again with TABULARR_WINDOWS_SIGNING naming the signing file, as docs/PACKAGING.md \"Signing the Windows programs\" describes, and prepare the release again.";
+
+            return null;
+        }
+        $unsignedServer = $kind === 'macos-server' && !$standIn ? MacServerTarball::signatureProblem($path) : null;
+        if ($unsignedServer !== null) {
+            $this->problems[] = "{$kind}: {$name} cannot be published, because {$unsignedServer}. Build it again with TABULARR_SIGNING_IDENTITY naming the signing file, as docs/PACKAGING.md \"Developer ID signing\" describes, and prepare the release again.";
 
             return null;
         }

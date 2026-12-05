@@ -1225,6 +1225,37 @@ final class BatchItemProcessorTest extends TestCase
         self::assertSame(['media_file_id' => 1], $identityOf->invoke($instance, __FILE__, '/lib/A'));
     }
 
+    /**
+     * A file whose folder an earlier item of the run moved, as Shorten the Title Folder has Sonarr
+     * or Radarr move one, keeps the row the move took to the new folder, so its result is written
+     * on its own listed row. When the move left the rows at the old folder, the old path finds it.
+     */
+    public function testAFileAnEarlierItemMovedKeepsItsRowAtTheNewFolder(): void
+    {
+        $repo = self::createStub(MediaFileScopeRepository::class);
+        $repo->method('countLiveFilesByPathPrefix')->willReturn(Result::successWithInt(0, 'counted'));
+        $repo->method('findLiveFilesByPathPrefix')->willReturn(Result::successWithArray([]));
+        $registrar = $this->createMock(LiveFileRegistrar::class);
+        $registrar->expects($this->never())->method('register');
+        $registrar->method('lastKnown')->willReturnCallback(static fn(string $path): ?array => match ($path) {
+            '/lib/Show.../e2.mkv' => ['media_file_id' => 6],
+            '/lib/Kept/e3.mkv'    => ['media_file_id' => 7],
+            default               => null,
+        });
+        $processor = self::createStubForIntersectionOfInterfaces([ProcessorInterface::class, RelocatesSourcesInterface::class]);
+        $processor->method('relocatedSource')->willReturnCallback(static fn(string $path): ?string => match ($path) {
+            '/lib/Show/e2.mkv' => '/lib/Show.../e2.mkv',
+            '/lib/Kept/e3.mkv' => '/lib/Kept.../e3.mkv',
+            default            => null,
+        });
+        self::assertInstanceOf(ProcessorInterface::class, $processor);
+        $instance = $this->identityInstance(directories: ['/lib'], repo: $repo, registrar: $registrar, processor: $processor);
+        $identityOf = new ReflectionMethod(BatchItemProcessor::class, 'identityRowOf');
+
+        self::assertSame(['media_file_id' => 6], $identityOf->invoke($instance, '/lib/Show/e2.mkv', '/lib/Show'));
+        self::assertSame(['media_file_id' => 7], $identityOf->invoke($instance, '/lib/Kept/e3.mkv', '/lib/Kept'));
+    }
+
     public function testIdentityMapMissFallsBackToPerFileRegistration(): void
     {
         $repo = self::createStub(MediaFileScopeRepository::class);
@@ -1375,6 +1406,7 @@ final class BatchItemProcessorTest extends TestCase
         int $jobId = 0,
         string $triggerSource = 'manual',
         ?\App\Tasks\SubtitleChecks\TaskSubtitleCheckFollower $follower = null,
+        ?ProcessorInterface $processor = null,
     ): BatchItemProcessor {
         $runOptions = self::createStub(RunOptions::class);
         $runOptions->method('getDirectories')->willReturn($directories);
@@ -1383,7 +1415,7 @@ final class BatchItemProcessorTest extends TestCase
         $reflection = new \ReflectionClass(BatchItemProcessor::class);
         /** @var BatchItemProcessor $instance */
         $instance = $reflection->newInstanceWithoutConstructor();
-        $this->setProp($instance, 'processorInterface', self::createStub(ProcessorInterface::class));
+        $this->setProp($instance, 'processorInterface', $processor ?? self::createStub(ProcessorInterface::class));
         $this->setProp($instance, 'leavesDiscTreesWhole', false);
         $this->setProp($instance, 'deadline', new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()));
         $this->setProp($instance, 'pacing', self::createStub(\App\Tasks\Execution\TaskPacing::class));
