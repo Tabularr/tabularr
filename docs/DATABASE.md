@@ -304,6 +304,11 @@ V297 adds the triggers that write to the change journal each file whose video, a
 track is added, changed, or removed, so a kept Folder view that reads a track stays kept while a
 scan reads MediaInfo, as "Change journal" below says. It changes no row.
 
+V298 adds `metadata_sources_json` to `media_title_details`, how many of a title's details each
+source gave, keyed by the source's connection type, such as `{"radarr":14,"themoviedb":6}`, as
+METADATA_SOURCES.md says. The step owes every title a merge, so the next merge fills the column for
+the whole library from what the sources already sent.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write
