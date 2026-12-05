@@ -158,8 +158,9 @@ All notable changes to this project are documented here. The format follows
   that a statement reads is held by a test of that statement's plan.** 67 of them now have a test
   that plans the statement the app runs on a large library's statistics and fails when the index
   leaves the plan, and two that serve only a foreign key's cascade are kept with that reason, so
-  the list of indexes no plan test names lost 69 rows. Five stay on it, because no statement of
-  the app reads them on a large library.
+  the list of indexes no plan test names lost 69 rows. Five more that no statement of the app reads
+  on a large library are kept with the reason each is not read, because no index is removed, so the
+  list lost 74 rows and names only indexes still owed a plan test.
 - **UI — An Episode Matching card says which order Plex shows a series in and which order Tabularr
   numbers it by.** The line under a series' name reads, for example, *Plex: the library's default,
   The Movie Database (Aired) · Tabularr: TMDB Aired, from Sonarr*, naming where Tabularr's order came
