@@ -7,7 +7,10 @@
 
 import {beforeEach, describe, expect, it} from "vitest";
 
+// The one choice every view shared before each kept its own, which the module removes as it loads.
+localStorage.setItem("review_matches_details", "1");
 const {detailsOpen, pageDetails, rememberedDetails, setPageDetails} = await import("app/review-matches-details");
+const sharedKeyAfterLoad = localStorage.getItem("review_matches_details");
 const {registeredActionNames, installActionDelegation} = await import("app/actions");
 
 installActionDelegation();
@@ -16,7 +19,7 @@ installActionDelegation();
 function page() {
     document.body.innerHTML = `
         <div id="review-matches" data-details-scope>
-            <label class="switch"><input type="checkbox" role="switch" data-action-change="review-matches.details"></label>
+            <label class="switch"><input type="checkbox" role="switch" data-action-change="review-matches.details" data-details-view="review" data-details-default="off"></label>
             <article data-match-target><button data-action="review-matches.title-details" aria-pressed="false">Details</button></article>
             <article data-match-target><button data-action="review-matches.title-details" aria-pressed="false">Details</button></article>
         </div>`;
@@ -60,7 +63,8 @@ describe("Metadata Matches details", () => {
         toggle.dispatchEvent(new Event("change", {bubbles: true}));
 
         expect(rows.every((row) => row.classList.contains("is-details"))).toBe(true);
-        expect(rememberedDetails()).toBe(true);
+        expect(rememberedDetails("review")).toBe(true);
+        expect(rememberedDetails("matched-themoviedb")).toBeNull();
         buttons[1].click();
         expect(rows[1].classList.contains("is-details")).toBe(false);
         expect(buttons[1].getAttribute("aria-pressed")).toBe("false");
@@ -89,10 +93,10 @@ describe("Metadata Matches details", () => {
             toggle.checked = true;
             toggle.dispatchEvent(new Event("change", {bubbles: true}));
             expect(rows[0].classList.contains("is-details")).toBe(true);
-            expect(rememberedDetails()).toBe(false);
+            expect(rememberedDetails("review")).toBeNull();
 
             scope.innerHTML = `
-                <input type="checkbox" data-on-mount="review-matches.details-mount">
+                <input type="checkbox" data-on-mount="review-matches.details-mount" data-details-view="review" data-details-default="off">
                 <article data-match-target><button data-action="review-matches.title-details" data-on-mount="review-matches.title-details-mount" aria-pressed="false">Details</button></article>`;
             document.dispatchEvent(new CustomEvent("htmx:afterSettle"));
 
@@ -105,19 +109,49 @@ describe("Metadata Matches details", () => {
         }
     });
 
-    it("draws a page whose box holds no choice yet with the one this browser remembered", () => {
-        localStorage.setItem("review_matches_details", "1");
-        expect(pageDetails(null)).toBe(true);
-        const box = document.createElement("div");
-        box.dataset.details = "off";
-        expect(pageDetails(box)).toBe(false);
+    it("removes the one choice every view shared", () => {
+        expect(sharedKeyAfterLoad).toBeNull();
     });
 
-    it("draws a swapped-in page with the choice this browser remembered", () => {
-        localStorage.setItem("review_matches_details", "1");
+    it("draws a view whose box holds no choice for it with the one this browser remembered for it, else its default", () => {
+        localStorage.setItem("review_matches_details:review", "1");
+        expect(pageDetails(null, "review", false)).toBe(true);
+        expect(pageDetails(null, "matched-thetvdb", true)).toBe(true);
+        expect(pageDetails(null, "missing-thetvdb", false)).toBe(false);
+        const box = document.createElement("div");
+        box.dataset.details = "off";
+        box.dataset.detailsView = "review";
+        expect(pageDetails(box, "review", false)).toBe(false);
+        // The box holds another view's choice, which this view does not take.
+        expect(pageDetails(box, "matched-thetvdb", true)).toBe(true);
+    });
+
+    it("leaves a view the page drew with its default as it is, and keeps each view's choice apart", () => {
         document.body.innerHTML = `
             <div id="review-matches" data-details-scope>
-                <input type="checkbox" data-on-mount="review-matches.details-mount">
+                <input type="checkbox" checked data-action-change="review-matches.details" data-on-mount="review-matches.details-mount" data-details-view="matched-thetvdb" data-details-default="on">
+                <article data-match-target class="is-details" data-on-mount="review-matches.title-details-mount"><button data-action="review-matches.title-details" aria-pressed="true">Details</button></article>
+            </div>`;
+        const scope = /** @type {HTMLElement} */ (document.getElementById("review-matches"));
+        const row = /** @type {HTMLElement} */ (scope.querySelector("article"));
+
+        document.dispatchEvent(new CustomEvent("htmx:afterSettle"));
+        expect(row.classList.contains("is-details")).toBe(true);
+        expect(scope.dataset.details).toBe("on");
+
+        const toggle = /** @type {HTMLInputElement} */ (scope.querySelector("input"));
+        toggle.checked = false;
+        toggle.dispatchEvent(new Event("change", {bubbles: true}));
+        expect(rememberedDetails("matched-thetvdb")).toBe(false);
+        expect(rememberedDetails("review")).toBeNull();
+        expect(row.classList.contains("is-details")).toBe(false);
+    });
+
+    it("draws a swapped-in view with the choice this browser remembered for it", () => {
+        localStorage.setItem("review_matches_details:review", "1");
+        document.body.innerHTML = `
+            <div id="review-matches" data-details-scope>
+                <input type="checkbox" data-on-mount="review-matches.details-mount" data-details-view="review" data-details-default="off">
                 <article data-match-target><button data-action="review-matches.title-details" data-on-mount="review-matches.title-details-mount" aria-pressed="false">Details</button></article>
             </div>`;
 

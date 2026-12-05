@@ -25,7 +25,7 @@ each one ships the help pages built from it.
 | `public/` | The web root: the front controller, `.htaccess`, the stylesheet, the scripts, and the screenshots |
 | `src/` | The `Site\` classes: routing, the Markdown renderer, the menu, the changelog reader, the releases, and the logo kit |
 | `templates/` | Plain PHP templates: the layout, the home, download, About and Brand pages, and one template per page kind |
-| `content/` | The guide and manual pages, one Markdown file each, in group folders, the changelog highlights in `changelog/`, `releases.yaml`, and `credits.json`, which `php tools/export-site-credits.php` writes from the app's credits |
+| `content/` | The guide and manual pages, one Markdown file each, in group folders, the changelog highlights in `changelog/`, `releases.yaml`, and `credits.json`, which `php tools/export-site-credits.php` writes from the app's credits, with the Thank you lists of the repository's README.md |
 | `bin/` | `dev-router.php`, the development server's router, and `build-release.php`, which builds a release tree |
 | `shots/` | The Playwright scenarios that take the screenshots, and the runner with its privacy gate |
 

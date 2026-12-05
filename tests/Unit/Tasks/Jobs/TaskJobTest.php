@@ -191,6 +191,21 @@ final class TaskJobTest extends TestCase
         $this->assertSame(9876, $job->workerPid);
     }
 
+    /**
+     * The titles a person's decision queued a scan for are stored as [title id, folder] pairs,
+     * because a key made only of digits turns into a number, and read back by title. A pair of
+     * another shape is left out, and the run's task options leave the option out.
+     */
+    public function testTheDecidedTitlesRoundTripAsPairsAndStayOutOfTheTaskOptions(): void
+    {
+        $stored = TaskJob::decidedTitlesOption([4 => '/media/Movies/Heat (1995)']);
+
+        $this->assertSame([[4, '/media/Movies/Heat (1995)']], $stored);
+        $this->assertSame([4 => '/media/Movies/Heat (1995)'], TaskJob::decidedTitlesOf([TaskJob::DECIDED_TITLES_OPTION => [...$stored, [0, '/x'], ['5'], 'odd']]));
+        $job = self::assertSucceeded(TaskJob::fromRow(['id' => 1, 'options_json' => '{"decided_titles":[[4,"/media/Movies/Heat (1995)"]],"dry_run":false}']));
+        $this->assertSame(['dry_run' => false], $job->taskOptions());
+    }
+
     /** A stored option is a JSON value, so a string or number spelling of true counts too. */
     public function testIsDryRunReadsTheDryRunOption(): void
     {

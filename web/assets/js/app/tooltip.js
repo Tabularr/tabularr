@@ -8,7 +8,9 @@
  * that is a value rather than help.
  *
  * `data-tooltip` on any element is a hover: one sentence, shown after a short delay, at once
- * on a keyboard focus, gone on leave, blur or Escape. It sits on the control, on the label
+ * on a keyboard focus, gone on leave, blur or Escape. Its lines break as app/tooltip-lines lays
+ * them out before it shows: each sentence on a line of its own once the text runs past one line,
+ * and never one word alone on a sentence's last line. It sits on the control, on the label
  * that holds it, or on the label beside it, and a focus on the control finds it on any of
  * the three. The focused control is described by it, so a screen reader hears it.
  *
@@ -35,6 +37,7 @@ import {requestJson} from "app/json-request";
 import {describeBy} from "app/option-reason";
 import {fixedOriginFor, pinPopoverToAnchor, trackAnchor, unpinPopover} from "app/popover-anchor";
 import {openMenu} from "app/menu-controller";
+import {WIDEST_TOOLTIP, tooltipLines} from "app/tooltip-lines";
 import {VALUE_TITLE_MARK} from "app/value-title";
 
 /** How long the pointer rests on a trigger before its tooltip opens, in ms. */
@@ -242,6 +245,52 @@ function ensureTooltip() {
     return tooltipEl;
 }
 
+/** The canvas the tooltip's lines are measured on, made on first use. @type {CanvasRenderingContext2D | null | undefined} */
+let measureContext;
+
+/**
+ * Breaks the tooltip's text into the lines app/tooltip-lines lays out, and widens the tooltip as
+ * far as they need, before it shows. The text is measured on a canvas set to the tooltip's font,
+ * which a browser without a canvas does not have, and there the text wraps where the stylesheet's
+ * limit falls.
+ *
+ * @param {HTMLElement} el
+ * @param {string} text
+ */
+function layOutLines(el, text) {
+    el.style.maxWidth = "";
+    if (measureContext === undefined) {
+        measureContext = document.createElement("canvas").getContext("2d");
+    }
+    const context = measureContext;
+    const style = getComputedStyle(el);
+    const limit = parseFloat(style.maxWidth);
+    if (context === null || !Number.isFinite(limit)) {
+        return;
+    }
+    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const chrome = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"]
+        .reduce((sum, side) => sum + (parseFloat(style[/** @type {"paddingLeft"} */ (side)]) || 0), 0);
+    /** @type {Map<string, number>} */
+    const widths = new Map();
+    const measure = (/** @type {string} */ run) => {
+        let width = widths.get(run);
+        if (width === undefined) {
+            width = context.measureText(run).width;
+            widths.set(run, width);
+        }
+        return width;
+    };
+    const laid = tooltipLines(text, measure, limit - chrome, WIDEST_TOOLTIP - chrome);
+    if (laid === null) {
+        return;
+    }
+    el.textContent = laid.lines.join("\n");
+    // A line measured to fit can come out a pixel wider on the page, which would wrap its last
+    // word, so the tooltip gets that pixel and one more.
+    el.style.maxWidth = `${Math.ceil(laid.width + chrome) + 2}px`;
+}
+
 /**
  * Centers an already pinned layer on its trigger and points its arrow at the same midpoint.
  *
@@ -346,6 +395,7 @@ function showTooltip(trigger) {
 
     const el = ensureTooltip();
     el.textContent = text;
+    layOutLines(el, text);
     tooltipTrigger = trigger;
 
     // A popover opened after the menu is drawn above it, and it must be open before it is

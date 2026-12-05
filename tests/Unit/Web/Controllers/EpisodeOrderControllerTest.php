@@ -233,13 +233,13 @@ final class EpisodeOrderControllerTest extends TestCase
 
         $response = $this->controller(null, $wrong)->hideFile($this->post([]));
 
-        self::assertSame(['', ProviderMatchController::CHANGED_EVENT], [$response->getBody(), $response->getHeaders()['HX-Trigger'] ?? null]);
+        self::assertSame(['', ProviderMatchController::CHANGED_EVENT . ', ' . ProviderMatchesNotifier::REFILL_EVENT, 'none'], [$response->getBody(), $response->getHeaders()['HX-Trigger'] ?? null, $response->getHeaders()['HX-Reswap'] ?? null]);
     }
 
     /**
      * Hide All on the table of Media Server Episodes hides the files of the series of the kind its
-     * view lists, or of every kind on All, and answers with nothing, which takes the series' rows
-     * off the table, where the series' Order tab gets the tab drawn again.
+     * view lists, or of every kind on All, and answers with nothing, after which the view draws its
+     * page again in place without the series' rows, where the series' Order tab gets the tab drawn again.
      */
     public function testHideAllOnTheTableHidesTheViewsKindAndTakesTheSeriesAway(): void
     {
@@ -255,7 +255,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $one = $controller->hideTitle($this->post(['from' => 'review', 'group' => 'unmatched']));
         $all = $controller->hideTitle($this->post(['from' => 'review', 'group' => '']));
 
-        self::assertSame(['', ProviderMatchController::CHANGED_EVENT], [$one->getBody(), $one->getHeaders()['HX-Trigger'] ?? null]);
+        self::assertSame(['', ProviderMatchController::CHANGED_EVENT . ', ' . ProviderMatchesNotifier::REFILL_EVENT, 'none'], [$one->getBody(), $one->getHeaders()['HX-Trigger'] ?? null, $one->getHeaders()['HX-Reswap'] ?? null]);
         self::assertSame('', $all->getBody());
         self::assertSame([[null, 1, ShownEpisodeKind::Unmatched], [null, 1, null]], $asked);
     }
@@ -268,7 +268,7 @@ final class EpisodeOrderControllerTest extends TestCase
 
         $response = $this->controller(null, $wrong)->unhideFile($this->post([]));
 
-        self::assertSame(['', ProviderMatchController::CHANGED_EVENT], [$response->getBody(), $response->getHeaders()['HX-Trigger'] ?? null]);
+        self::assertSame(['', ProviderMatchController::CHANGED_EVENT . ', ' . ProviderMatchesNotifier::REFILL_EVENT, 'none'], [$response->getBody(), $response->getHeaders()['HX-Trigger'] ?? null, $response->getHeaders()['HX-Reswap'] ?? null]);
     }
 
     /** Hiding a series or one of its files tells every open page, so their counts follow it as the tab that hid it does. */

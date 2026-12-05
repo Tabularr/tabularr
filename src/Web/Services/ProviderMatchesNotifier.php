@@ -37,11 +37,30 @@ final readonly class ProviderMatchesNotifier
             ->log($this->resultHandler, __METHOD__);
     }
 
+    /**
+     * The body event after which a view of Metadata Matches draws its page again in place, which
+     * a Hide, a Hide All, or an Unhide that took rows off the page raises, so the later rows move up.
+     */
+    public const string REFILL_EVENT = 'review-matches-refill';
+
     /** Tells every open page, and adds the body event to the answer of the tab that decided. */
     public function answer(Response $response): Response
     {
         $this->changed();
 
         return $response->withHeader('HX-Trigger', self::EVENT);
+    }
+
+    /**
+     * {@see answer()} for an action that took rows off the page of a view: the answer swaps
+     * nothing, and the tab that acted draws the same page again in place on {@see self::REFILL_EVENT},
+     * so the rows stay where they are until the redraw puts the later rows in their place. A
+     * failure answers with {@see answer()} instead, whose line in the row says why.
+     */
+    public function refill(Response $response): Response
+    {
+        $this->changed();
+
+        return $response->withHeader('HX-Trigger', self::EVENT . ', ' . self::REFILL_EVENT)->withHeader('HX-Reswap', 'none');
     }
 }

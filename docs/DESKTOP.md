@@ -1206,6 +1206,16 @@ WebKitGTK is a `Recommends`, so a headless server leaves it out.
   `libwebkit2gtk-4.1.so.0`, `DISPLAY` or `WAYLAND_DISPLAY` is set, and `TABULARR_URL` is
   unset. Otherwise it opens the default browser.
 - The desktop entry sets `StartupWMClass=tabularr-desktop` to match the window.
+- A later launch reaches the running process over the session bus, through the Linux part of the
+  single-instance plugin, and hands it the launch's `XDG_ACTIVATION_TOKEN`, or its
+  `DESKTOP_STARTUP_ID` on X11, which the plugin reads before GTK opens the display, because GTK
+  clears both then. The running process raises the window with that token through
+  `gtk_window_set_startup_id` and `gtk_window_present_with_time`, and on X11 with the time the
+  startup ID carries, or with the X server's own time when a launch from a shell carries none,
+  because KWin raises a window only for a request no older than the active window's last input,
+  and otherwise marks its taskbar button. The bus method that carries the token is new, so a later
+  launch that finds an older build running falls back to the method that carries none, which the
+  running process still answers for an older later launch.
 - Open, Open With, and reveal use the Linux commands in the table above. "Drag out", "Drop in",
   "The drag between windows", "The clipboard", and "The Desktop app's settings" each say what
   differs on Linux.

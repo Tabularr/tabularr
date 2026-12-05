@@ -145,7 +145,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
     </div>
 </div>
 <?php if ($review['error'] === ''): ?>
-    <div class="list-toolbar pm-toolbar">
+    <div class="list-toolbar list-toolbar--pinned pm-toolbar">
         <div class="pm-toolbar__start">
             <?php if ($view === ReviewMatchesQuery::COMPARE_RECORDS): ?>
                 <div class="segmented-control" role="group" aria-label="Which records">

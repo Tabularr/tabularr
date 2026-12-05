@@ -981,7 +981,7 @@ final class MoveFilesTest extends TestCase
 
     /**
      * The video's `.trickplay` folder and its folder in `Subs` go with it to a folder on the same
-     * drive, as Rename to Episode Order takes them along. Before, they stayed in the folder the
+     * drive, as Rename Files to Episode Order takes them along. Before, they stayed in the folder the
      * video left.
      */
     public function testAVideosOwnFoldersMoveWithIt(): void

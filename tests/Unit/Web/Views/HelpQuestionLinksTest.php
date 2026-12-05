@@ -29,7 +29,7 @@ final class HelpQuestionLinksTest extends TestCase
         'episode-order-not-offered'            => ['site/content/manual/system-tasks/set-episode-order-in-plex.md', 'plex-lists-only-some-of-tmdbs-orders'],
         'episode-order-unread-accounts'        => ['site/content/manual/system-tasks/set-episode-order-in-plex.md', 'accounts-that-cannot-be-put-back'],
         'episode-order-two-libraries'          => ['site/content/manual/system-tasks/set-episode-order-in-plex.md', 'a-series-in-two-libraries'],
-        'rename-keeps-watch-history'           => ['site/content/manual/rename-tasks/rename-to-episode-order.md', 'keep-watch-history'],
+        'rename-keeps-watch-history'           => ['site/content/manual/rename-tasks/rename-files-to-episode-order.md', 'keep-watch-history'],
         'write-plexmatch-keeps-watch-history'  => ['site/content/manual/metadata-tasks/write-plexmatch-files.md', 'keep-watch-history'],
         'remove-plexmatch-keeps-watch-history' => ['site/content/manual/metadata-tasks/remove-plexmatch-files.md', 'keep-watch-history'],
         'watch-mark-dated-today'               => ['site/content/manual/system-tasks/restore-watch-history.md', 'plex-dates-it-today'],

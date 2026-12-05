@@ -12,6 +12,7 @@ use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Library\Identity\MediaTitleMovePairRepository;
+use App\MediaServer\Repositories\MediaServerTitleRepository;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\Nfo\Source\NfoSource;
 use App\Web\Models\MediaQueryState;
@@ -94,6 +95,18 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(ShownEpisodeRepository::class)->servers([ShownEpisodeKind::Another, ShownEpisodeKind::Unmatched])->isSuccess());
 
         self::assertStringContainsString('USING COVERING INDEX idx_mediaserver_titles_series_leaves', $this->naming($plans, 'mediaserver_titles'));
+    }
+
+    /**
+     * MATCH-DECISION-REACHES-PLEX: the notice after Confirm on Metadata Matches names the media
+     * servers that take the title's text, which it reads from the title's own server items
+     * through the index of their title, and never from every item of a server.
+     */
+    public function testTheServerItemsOfATitleSeekTheIndexOfTheirTitle(): void
+    {
+        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(MediaServerTitleRepository::class)->itemsOfTitle(7)->isSuccess());
+
+        self::assertStringContainsString('USING INDEX idx_mediaserver_titles_media_title (media_title_id=?)', $this->naming($plans, 'mediaserver_titles'));
     }
 
     /**

@@ -13,11 +13,11 @@ help:
   - page:Settings.Schedules
 ---
 
-[Schedules](../../guides/tasks/schedules.md) explains how a schedule runs. Tabularr's own scans, cleanups, and backups are on {page:Settings.SystemSchedules}, along with the two rules every schedule follows.
+Come here to run a task at a set time without starting it yourself, or to pause, change, or delete a schedule you made. [Schedules](../../guides/tasks/schedules.md) explains how a schedule runs. Tabularr's own scans, cleanups, and backups are on {page:Settings.SystemSchedules}, and the two rules every schedule follows are in the *Scheduler* section of {page:Settings.Tasks}.
 
 ## Your Schedules
 
-Each schedule runs one task with the preset and paths you saved. *Add Schedule* asks for the task, then for the rest, which [Add a schedule](../../guides/tasks/schedules.md#add-a-schedule) describes field by field. It offers only the tasks that are safe to run again and again with nobody watching, and that guide says which those are. A line above the list says whether the scheduler is running, beside *Scheduler Settings*, which opens the rules on {page:Settings.SystemSchedules}.
+Each schedule runs one task with the preset and paths you saved. *Add Schedule* asks for the task, then for the rest, which [Add a schedule](../../guides/tasks/schedules.md#add-a-schedule) describes field by field. It offers only the tasks that are safe to run again and again with nobody watching, and that guide says which those are. A line above the list says whether the scheduler is running, beside *Scheduler Settings*, which opens those rules on {page:Settings.Tasks}.
 
 | Column | Shows |
 |---|---|
@@ -43,10 +43,6 @@ One of these happened, and the row says which:
 - {setting:library_read_only} stopped a task that writes files from starting.
 - Its preset turns on an option a schedule cannot run with.
 - Tabularr wasn't running at the time. [When a run does not happen](../../guides/tasks/schedules.md#when-a-run-does-not-happen) covers each case.
-
-### A schedule of Add Release Group Tags is paused after an update
-
-Add Locking Tags became {task:5184af5c} and {task:ae01d58d}, and {task:5184af5c} has no switch that turns adding the tags off. A schedule whose preset or own options had that switch off only removed duplicate tags before, so Tabularr paused it rather than let it add release group tags in Sonarr and Radarr, and its row says why. Resume it only if it should add them, which also clears the line, or delete it. The same happens to such a schedule that a settings file from before the update brings in.
 
 ### A schedule is Off and cannot be turned on
 

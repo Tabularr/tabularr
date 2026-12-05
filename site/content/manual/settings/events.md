@@ -15,7 +15,7 @@ help:
   - page:Settings.Events
 ---
 
-The page is shorter than the [log files](logs.md), and each row is written to be read by a person.
+Come here to find out what went wrong and when, such as a task that failed, a trigger that refused a request, or a connection that stopped answering. The page is shorter than the [log files](logs.md), and each row is written to be read by a person.
 
 ## Event History
 

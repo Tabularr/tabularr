@@ -103,6 +103,7 @@ final class TargetValidationTest extends TestCase
             self::createStub(\App\Library\Artwork\RefreshedTitlePictures::class),
             self::createStub(\App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier::class),
             new \App\Library\Scanner\ScanMediaInfoSwitch(self::createConfiguredStub(\App\Config\Config::class, ['settingBool' => true])),
+            self::createStub(\App\MediaServer\ProviderSetup\ProviderTextRefresh::class),
         );
 
         $invalidContext = new TaskExecutionContext(1, TaskKeys::scan('scan'), [], [], null);

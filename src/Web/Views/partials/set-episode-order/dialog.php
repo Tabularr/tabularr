@@ -35,6 +35,10 @@ use App\Web\Presenters\ViewEscape;
  *
  * One series is read from Plex at once, and several fill one after another, so Plex is not asked
  * for everything together. `app/set-episode-order` reads them, counts the checked ones, and starts the task.
+ * The dialog for several goes in two steps: a person chooses each series' order, and Review shows
+ * only the checked series before Set Order. Each part that belongs to one step carries
+ * `data-set-order-on` with the steps it shows in, "choose", "detail" for one series' episodes, and
+ * "confirm", and the script shows the parts of the step the dialog is at.
  *
  * @var string $mode One of the controller's dialogs.
  * @var EpisodeOrderGroup|null $group The Metadata Matches group it was opened for.
@@ -108,7 +112,7 @@ $commit = match ($mode) {
         <div class="modal-body modal-body--scrollable<?= !$several && $targets !== [] ? ' so-body--one' : '' ?>">
             <div class="so-stack">
                 <?php if ($subject !== ''): ?>
-                    <p class="modal-description"><?= ViewEscape::escape(trim($art !== null ? $about : $subject . $about)) ?></p>
+                    <p class="modal-description"<?= $several ? ' data-set-order-on="choose"' : '' ?>><?= ViewEscape::escape(trim($art !== null ? $about : $subject . $about)) ?></p>
                 <?php endif; ?>
                 <?php if ($titleIds === [] && $mode === SetEpisodeOrderController::UNDO): ?>
                     <?= Callout::html('Each order was changed in Plex after Tabularr set it, or its series is no longer in the library, so none can be undone.', CalloutTone::Info, Icon::StatusInfo, small: true) ?>
@@ -124,7 +128,7 @@ $commit = match ($mode) {
                     ) ?>
                 <?php endif; ?>
                 <?php if (count($connections) > 1): ?>
-                    <div class="field">
+                    <div class="field"<?= $several ? ' data-set-order-on="choose"' : '' ?>>
                         <label for="set-episode-order-connection">Media Server</label>
                         <select class="control control--fit" id="set-episode-order-connection" data-action-change="set-episode-order.connection">
                             <?php foreach ($connections as $choice): ?>
@@ -139,6 +143,7 @@ $commit = match ($mode) {
                     <div data-set-order-series="<?= (int) $targets[0]->titleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>"><?= EmptyState::loading('Reading the series from Plex…', attributes: ['data-set-order-waiting' => 'Reading the series from Plex…']) ?></div>
                 <?php endif; ?>
                 <?php if ($targets !== [] && $refusal === ''): ?>
+                    <?php if ($several): ?><div class="so-stack" data-set-order-on="confirm" hidden><?php endif; ?>
                     <?php /* `app/set-episode-order` shows the box once a series the dialog would send can have its watch marks moved, and the sentence once none can. */ ?>
                     <div class="so-checks" data-set-order-preserve-box hidden>
                         <div class="field">
@@ -158,6 +163,7 @@ $commit = match ($mode) {
                     <p class="field-help" data-set-order-untouched hidden><?= $several
                         ? 'Watch history stays as it is, because no file of the chosen series becomes a different episode.'
                         : 'Watch history stays as it is, because no file becomes a different episode.' ?></p>
+                    <?php if ($several): ?></div><?php endif; ?>
                 <?php endif; ?>
                 <?php if ($mode === SetEpisodeOrderController::PIN): ?>
                     <?= Callout::html('Plex offers TVDB data ' . ViewEscape::escape($dates->untilDay(EpisodeOrderLine::OFFERED_UNTIL_DAY)) . ', and said that the TVDB data a series already has stays after that day. What Plex does with a pinned series after that day has not been seen yet.', CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
@@ -165,12 +171,22 @@ $commit = match ($mode) {
                 <?= InlineStatus::html('', attributes: ['data-set-order-status' => true, 'role' => 'status']) ?>
             </div>
         </div>
-        <div class="modal-footer">
-            <button class="btn btn--ghost" type="button" data-action="modal.remove">Cancel</button>
-            <?php if ($several): ?>
-                <button class="btn btn--ghost" type="button" data-action="set-episode-order.dry-run" data-set-order-dry-run disabled>Dry Run</button>
-            <?php endif; ?>
-            <button class="btn btn--primary" type="button" data-action="set-episode-order.start" data-set-order-commit data-set-order-label="<?= ViewEscape::escape($commit) ?>" disabled><?= ViewEscape::escape($commit) ?></button>
-        </div>
+        <?php if ($several): ?>
+            <?php // Back leads on the left in step two and among one series' episodes, and Review and Set Order replace each other as the commit.?>
+            <div class="modal-footer modal-footer--split">
+                <button class="btn btn--ghost" type="button" data-action="set-episode-order.back" data-set-order-on="detail confirm" hidden>Back</button>
+                <div class="modal-footer__actions">
+                    <button class="btn btn--ghost" type="button" data-action="modal.remove" data-set-order-on="choose">Cancel</button>
+                    <button class="btn btn--ghost" type="button" data-action="set-episode-order.dry-run" data-set-order-dry-run data-set-order-on="confirm" hidden disabled>Dry Run</button>
+                    <button class="btn btn--primary" type="button" data-action="set-episode-order.review" data-set-order-review data-set-order-on="choose detail" disabled>Review</button>
+                    <button class="btn btn--primary" type="button" data-action="set-episode-order.start" data-set-order-commit data-set-order-label="<?= ViewEscape::escape($commit) ?>" data-set-order-on="confirm" hidden disabled><?= ViewEscape::escape($commit) ?></button>
+                </div>
+            </div>
+        <?php else: ?>
+            <div class="modal-footer">
+                <button class="btn btn--ghost" type="button" data-action="modal.remove">Cancel</button>
+                <button class="btn btn--primary" type="button" data-action="set-episode-order.start" data-set-order-commit data-set-order-label="<?= ViewEscape::escape($commit) ?>" disabled><?= ViewEscape::escape($commit) ?></button>
+            </div>
+        <?php endif; ?>
     </div>
 </div>

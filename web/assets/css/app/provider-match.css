@@ -277,8 +277,21 @@
     font-weight: 400;
 }
 
+/* The picker's tags: Baseline in the accent teal, and Compared in the info blue of its marked
+   seasons, as the notes under the picker's two dropdowns say. */
 .pm-seasons .pm-seasons__tag {
     color: var(--accent-text);
+}
+
+.pm-seasons .pm-seasons__tag--compared {
+    color: var(--info-text);
+}
+
+/* The TMDB order Tabularr numbers the series by, which reads as a fact of the row, not as a mark
+   of the comparison picker. */
+.pm-seasons .pm-seasons__used {
+    color: var(--text-emphasis);
+    font-weight: 600;
 }
 
 /* The name of an order Plex can set, which opens Set Episode Order in Plex with it chosen. It reads
@@ -361,12 +374,20 @@
     white-space: normal;
 }
 
+/* In Plex wraps to a second line, because "Offered (Library Default)" and "Current until
+   December 3" are longer than the column, and the order Plex shows the series in now reads in
+   the text's strongest color. */
 .pm-seasons .pm-seasons__plex {
-    width: 8.5rem;
-    min-width: 8.5rem;
-    max-width: 8.5rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    width: 9.5rem;
+    min-width: 9.5rem;
+    max-width: 9.5rem;
+    line-height: 1.25;
+    white-space: normal;
+}
+
+.pm-seasons td.pm-seasons__plex.is-now {
+    color: var(--text-emphasis);
+    font-weight: 600;
 }
 
 .pm-seasons td.pm-seasons__fit.is-all {
@@ -402,27 +423,52 @@
     color: var(--text-muted);
 }
 
+/* A season of the Compared row that differs from the baseline, in the info blue of the info
+   callouts, which stands apart from the teal the card uses for what fits. */
 .pm-seasons td.is-mark {
-    background: var(--accent-bg-muted);
-    color: var(--accent-text);
+    background: var(--info-bg);
+    color: var(--info-text);
     font-weight: 700;
 }
 
-/* The comparison picker: what to compare against, the button that swaps them, what gets marked. */
+/* The comparison picker: the baseline, the button that swaps them, and the order compared with
+   it. Each dropdown has its note under it, aligned to its left edge, so the label and the button
+   line up with the dropdowns rather than with the notes. */
 .pm-picker {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--space-3);
 }
 
 .pm-picker__label {
     color: var(--text-muted);
     font-size: var(--text-sm);
+    line-height: var(--ctl-height-sm);
+}
+
+.pm-picker__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    width: 15.5rem;
 }
 
 .pm-picker__select {
-    width: 15.5rem;
+    width: 100%;
+}
+
+.pm-picker__note {
+    font-size: var(--text-caption);
+    line-height: 1.3;
+}
+
+.pm-picker__note--baseline {
+    color: var(--accent-text);
+}
+
+.pm-picker__note--compared {
+    color: var(--info-text);
 }
 
 /* The ways out of a series, in the order to try them, each led by its own icon in a ring. The best
@@ -1071,9 +1117,28 @@ a.pm-link:hover {
     width: var(--pm-details-fix);
 }
 
-/* An ID on another site, one on each line, in the IDs on Other Sites row. */
+/* An ID on another site, one on each line, in the IDs on Other Sites row and an ID row of the
+   differences. The ID's copy slot takes the whole line, so the pointer anywhere on the line shows
+   its button. */
 .pm-id-line {
     display: block;
+}
+
+/* Beside an ID whose provider answered it no longer holds the record, in the warning's text color. */
+.pm-id-gone {
+    color: var(--warning-text);
+    white-space: nowrap;
+}
+
+/* A line under a value of the Details or the differences that says what was compared, such as how
+   many of the episodes on disk the record holds. It wraps where its column is narrow, rather than
+   ending in an ellipsis as the value above it may. */
+.pm-details .pm-details-note {
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 400;
+    white-space: normal;
 }
 
 .pm-details th,

@@ -79,7 +79,7 @@ final class VideoOnlyTaskExtensionsTest extends TestCase
         '5cf91dee' => 'Remove Subtitles in Other Languages',
         '247a092a' => 'Remove Words from Track Titles',
         '48523bc2' => 'Remux',
-        '3b3ffe32' => 'Rename to Episode Order',
+        '3b3ffe32' => 'Rename Files to Episode Order',
         '8721b91f' => 'Repair Duration Mismatch',
         '0714303e' => 'Repair Files Missing Audio or Video',
         'b3fc5052' => 'Retime Embedded Subtitles',

@@ -53,10 +53,32 @@
     outline-offset: -2px;
 }
 
+/* A slot that keeps its button's room after the value as padding, which the button takes over as
+   it shows, so the pointer on the empty room where the button appears shows it too and what
+   follows the slot stays where it is. Metadata Matches draws every ID this way. */
+.copy-slot--room {
+    padding-inline-end: calc(20px + var(--space-2));
+    transition: padding-inline-end 0.15s ease;
+}
+
+.copy-slot--room:is(:hover, :focus-within),
+[data-copy-buttons="1"] .copy-slot--room {
+    padding-inline-end: 0;
+    transition: padding-inline-end 0.15s ease-out 0.08s;
+}
+
+/* A slot that takes the whole line it stands on, so the pointer anywhere on the line shows the
+   button, which still sits right after the value. */
+.copy-slot--line {
+    display: flex;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .copy-slot__button,
     .copy-slot:hover > .copy-slot__button,
-    .copy-slot:focus-within > .copy-slot__button {
+    .copy-slot:focus-within > .copy-slot__button,
+    .copy-slot--room,
+    .copy-slot--room:is(:hover, :focus-within) {
         transition: none;
     }
 }
