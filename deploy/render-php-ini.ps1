@@ -42,9 +42,9 @@
 # holds, or that Windows distrusts through its own list of distrusted roots is left out, and each
 # one is written once. The certificate's extended key usage alone cannot tell a root whose
 # purposes were turned off from one valid for every purpose, because both read as an empty list,
-# which is why Windows judges each one. The file is written beside the ini and moved into place
-# whole, so a PHP that starts while it is written reads the old file or the new one. A store that
-# cannot be read is left out with a warning that names it and why, because the roots it holds are
+# which is why Windows judges each one. The file is written beside the ini and renamed into place
+# by Move-TabularrFileIntoPlace, so a PHP that reads it meanwhile reads the old file or the new
+# one. A store that cannot be read is left out with a warning that names it and why, because the roots it holds are
 # then not trusted, and HTTPS to a server one of them vouches for fails. With -OnlyWhenChanged the
 # file is written only when what it holds changed, which the supervisor uses while the server
 # runs, so a root added to Windows or removed from it counts within a minute rather than from the
@@ -115,9 +115,56 @@ function Write-TabularrTrustedRoots {
         return -1
     }
     $partial = $Target + '.' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.tmp'
-    [System.IO.File]::WriteAllText($partial, $text)
-    Move-Item -LiteralPath $partial -Destination $Target -Force
+    try {
+        [System.IO.File]::WriteAllText($partial, $text)
+    } catch {
+        Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
+        throw
+    }
+    Move-TabularrFileIntoPlace -Source $partial -Target $Target
     return $added
+}
+
+# Moves the file at $Source into the place of the file at $Target in one rename, so a process that
+# opens $Target meanwhile reads the old file or the new one and never finds none. Move-Item -Force
+# in Windows PowerShell deletes the target before it moves the new file in, and a reader that opened
+# the file between the two found none, which fails a cURL handshake that reads the file of trusted
+# roots then. MoveFileEx renames over the target, which Windows refuses while a reader holds the
+# target open without sharing deletion, as OpenSSL does while it reads the file, so the rename is
+# tried again for about a second. A rename that still fails removes $Source and throws, so the
+# target stays as it was and no partial file is left behind.
+function Move-TabularrFileIntoPlace {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)] [string] $Source,
+        [Parameter(Mandatory = $true)] [string] $Target
+    )
+
+    if (-not ('TabularrFileRename' -as [type])) {
+        Add-Type -TypeDefinition @'
+    using System.Runtime.InteropServices;
+    public static class TabularrFileRename {
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool MoveFileExW(string existing, string replacement, int flags);
+        // MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH. The answer is 0, or the Windows error.
+        public static int Over(string source, string target) {
+            return MoveFileExW(source, target, 0x1 | 0x8) ? 0 : Marshal.GetLastWin32Error();
+        }
+    }
+'@
+    }
+    for ($attempt = 1; ; $attempt++) {
+        $code = [TabularrFileRename]::Over($Source, $Target)
+        if ($code -eq 0) {
+            return
+        }
+        # 5 is access denied and 32 a sharing violation, which a reader that holds the file causes.
+        if ($attempt -ge 20 -or ($code -ne 5 -and $code -ne 32)) {
+            Remove-Item -LiteralPath $Source -Force -ErrorAction SilentlyContinue
+            throw "$Target could not be replaced, Windows error $code."
+        }
+        Start-Sleep -Milliseconds 50
+    }
 }
 
 # The extension files the template at $Template loads, each as the full path at which the PHP
