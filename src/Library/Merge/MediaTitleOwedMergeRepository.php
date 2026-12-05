@@ -193,6 +193,16 @@ class MediaTitleOwedMergeRepository
     }
 
     /**
+     * How many titles are owed a merge, which a scan's bar prices its merge by.
+     *
+     * @return Result<int>
+     */
+    public function count(): Result
+    {
+        return $this->runner->fetchScalarInt('SELECT COUNT(*) FROM media_title_owed_merges', [], 'titles owed a merge', LogCategory::forClass(self::class));
+    }
+
+    /**
      * Up to `$limit` owed titles, oldest first, each with the generation a settle must match.
      *
      * @return Result<array<int, int>> Title id to generation.

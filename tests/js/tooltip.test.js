@@ -78,6 +78,9 @@ function watchBubblingEscape() {
 // Delegated listeners live on the document and are installed once, the way main.js does it.
 initTooltips();
 
+// jsdom draws no canvas, so the tooltip measures its lines on one where every character is 6 px wide.
+HTMLCanvasElement.prototype.getContext = /** @type {any} */ (() => ({font: "", measureText: (/** @type {string} */ text) => ({width: text.length * 6})}));
+
 beforeEach(() => {
     document.body.innerHTML = "";
     vi.useFakeTimers();
@@ -338,6 +341,29 @@ describe("the hover tooltip", () => {
 
         expect(tooltip().textContent).toBe('<img src=x onerror="boom"> & co.');
         expect(tooltip().querySelector("img")).toBeNull();
+    });
+
+    /**
+     * A tooltip that runs past one line at the stylesheet's limit starts each sentence on a line
+     * of its own, measured before it shows, and widens as far as its lines need. One that fits
+     * keeps its text and the stylesheet's limit.
+     */
+    it("lays out the lines of a tooltip that runs past one line before it shows", () => {
+        const style = document.createElement("style");
+        style.textContent = ".tooltip { max-width: 280px; padding-left: 12px; padding-right: 12px; }";
+        document.head.append(style);
+        try {
+            keyboardFocus(trigger("Plex matches the file to no episode. Found 3 days ago."));
+            expect(tooltip().textContent).toBe("Plex matches the file to no episode.\nFound 3 days ago.");
+            expect(tooltip().style.maxWidth).toBe("282px");
+            expect(document.getElementById("icon")?.dataset.tooltip).toBe("Plex matches the file to no episode. Found 3 days ago.");
+
+            keyboardFocus(trigger("Fits on one line."));
+            expect(tooltip().textContent).toBe("Fits on one line.");
+            expect(tooltip().style.maxWidth).toBe("");
+        } finally {
+            style.remove();
+        }
     });
 
     it("describes the trigger while it has the focus", () => {

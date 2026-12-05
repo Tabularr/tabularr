@@ -70,6 +70,7 @@ final readonly class ConnectionTypeDescriptor
      * @param array<string, list<string>> $folderIdTags The ID tags a media server matches a title folder by, keyed by the `MediaKind` value of the library, each as the text before its number in lowercase, such as `{tmdb-` or `[tmdbid=`, which Shorten the Title Folder looks for before it shortens a folder the server shows, or none for another role. A server can read a tag in a movie's folder that it passes over in a series' folder, as Emby does with a TMDB ID. `FolderIdParser::tagPrefixes()` reads a name's tags the same way.
      * @param string|null $folderFormatName The name of a media manager's setting that names its title folders, such as Series Folder Format, or null for another role.
      * @param array<string, string> $folderIdTokens A media manager's tokens for the IDs its folder format can write, keyed by provider in the order a title folder's name best carries them, such as `tvdb` for `{TvdbId}` in Sonarr, or none for another role.
+     * @param array<string, list<string>> $takesIds The schemes of the other sites' IDs a metadata provider's record holds, keyed as `$titlePages`, such as `imdb`, which are the IDs its edit page has a field for. Metadata Matches compares no other ID with a record of that kind.
      */
     public function __construct(
         public string $type,
@@ -129,6 +130,7 @@ final readonly class ConnectionTypeDescriptor
         public array $folderIdTags = [],
         public ?string $folderFormatName = null,
         public array $folderIdTokens = [],
+        public array $takesIds = [],
     ) {}
 
     /**

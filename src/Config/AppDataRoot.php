@@ -183,7 +183,7 @@ final class AppDataRoot
      * other user: TrueNAS's convention is uid 568, and a `user: 568:568` container died at
      * the render step before it reached anything the operator could see. With the file here
      * the program directory is read-only at runtime on every shape, and the container runs
-     * as whoever owns the data. See README.md "Run the container as whoever owns the data".
+     * as whoever owns the data. See docs/PACKAGING.md "Run the container as whoever owns the data".
      *
      * It is 0640 and owned by the service account wherever a packager sets modes, because
      * it inlines both Mercure JWT signing keys, as config.json does.

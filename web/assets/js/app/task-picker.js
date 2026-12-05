@@ -796,7 +796,8 @@ function showTaskPickerBrowse(filter = "") {
 /**
  * The folder-selection step, shown in place of the task tiles for a library-scoped launch.
  *
- * The category sidebar advances to task browsing once a folder is selected.
+ * The category sidebar advances to task browsing once a folder is selected. The step opens on
+ * Library Paths each time it is shown, wherever its picker was left, and keeps every check.
  */
 function showTaskPickerFolders() {
     const browsePanel = document.getElementById("task-picker-browse");
@@ -843,24 +844,18 @@ function showTaskPickerFolders() {
     pointHelpAt(null);
     renderCategorySidebar();
     ensureFoldersPickerLoaded();
+    showLibraryPaths();
     refreshFoldersSelectionControls();
     void refreshOutsideAvailability();
 }
 
 /**
- * Loads the folder-picker panel into the folder-selection step once, and lazily, and lists the
- * folder it shows again each later time the step opens. Most dashboard visits never open Run
- * Task, so walking the filesystem on every page load buys nothing, and a run since the last
- * opening may have moved a folder the listing named, as Shorten the Title Folder moves a title
- * folder.
+ * Loads the folder-picker panel into the folder-selection step once, and lazily. Most dashboard
+ * visits never open Run Task, so walking the filesystem on every page load buys nothing.
  */
 function ensureFoldersPickerLoaded() {
     const container = document.getElementById("task-picker-folders-picker");
-    if (!container || container.dataset.folderPickerLoading === "1") {
-        return;
-    }
-    if (container.querySelector("[data-folder-picker]")) {
-        getFolderPicker("task-picker-folders-picker")?.refresh();
+    if (!container || container.querySelector("[data-folder-picker]") || container.dataset.folderPickerLoading === "1") {
         return;
     }
 
@@ -886,6 +881,26 @@ function ensureFoldersPickerLoaded() {
     }).finally(() => {
         delete container.dataset.folderPickerLoading;
     });
+}
+
+/**
+ * Takes the folder step's picker back to Library Paths, the list of every library's paths, when
+ * it was left on the Libraries level, on one library, or in a folder, and lists Library Paths
+ * again when it was left there, because a run since the last opening may have moved a folder the
+ * list names, as Shorten the Title Folder moves a title folder. The picker keeps its checks.
+ */
+function showLibraryPaths() {
+    const container = document.getElementById("task-picker-folders-picker");
+    const rows = container?.querySelector("[data-fp-rows]");
+    if (!(rows instanceof HTMLElement)) {
+        return;
+    }
+    const picker = getFolderPicker("task-picker-folders-picker");
+    if (rows.dataset.level === "" && rows.dataset.parentPath === "") {
+        picker?.refresh();
+        return;
+    }
+    picker?.navigateTo("");
 }
 
 /**
@@ -1894,16 +1909,15 @@ async function launchBulkTask(taskKey, options, monitor = false) {
     });
     queueAffectedRowsForTask(taskKey, ids, folderPaths, jobId ? String(jobId) : "");
     markJobLaunchedFromSelection(jobId ? String(jobId) : "");
-    // The picker hides the Run button pressed and the task monitor may open over the page, so a
-    // toast placed by that press had no place, and the monitor already names the task and its number.
-    setActionsStatus(`Task queued${jobId ? " (#" + jobId + ")" : ""}.${removalSentence(payload?.data?.removed_tracks)}`, "success", {placement: "stack"});
+    // The picker hides the Run button pressed, so a toast placed by that press has no place and
+    // goes to the corner stack. Run & Monitor shows none, because the task monitor it opens names
+    // the task, its number, and that it is queued, and a toast in the corner would cover its buttons.
+    const monitorOpens = monitorOpensFor(monitor, jobId);
+    setActionsStatus(monitorOpens ? "" : `Task queued${jobId ? " (#" + jobId + ")" : ""}.${removalSentence(payload?.data?.removed_tracks)}`, "success", {placement: "stack"});
 
     // Open the task monitor modal where the caller asked for it.
-    if (monitor && jobId) {
-        const anchor = document.getElementById("task-log-modal-anchor");
-        if (anchor && typeof window.htmx !== "undefined") {
-            window.htmx.ajax("GET", "/partials/task-monitor/" + jobId, {target: "#task-log-modal-anchor", swap: "innerHTML"});
-        }
+    if (monitorOpens) {
+        window.htmx.ajax("GET", "/partials/task-monitor/" + jobId, {target: "#task-log-modal-anchor", swap: "innerHTML"});
     }
 }
 
@@ -2003,11 +2017,23 @@ async function launchViewTask(taskKey, options, monitor) {
         return;
     }
     const jobId = payload?.data?.job_id;
-    setActionsStatus(`Task queued${jobId ? " (#" + jobId + ")" : ""}.`, "success", {placement: "stack"});
-    const anchor = document.getElementById("task-log-modal-anchor");
-    if (monitor && jobId && anchor && typeof window.htmx !== "undefined") {
+    const monitorOpens = monitorOpensFor(monitor, jobId);
+    setActionsStatus(monitorOpens ? "" : `Task queued${jobId ? " (#" + jobId + ")" : ""}.`, "success", {placement: "stack"});
+    if (monitorOpens) {
         window.htmx.ajax("GET", "/partials/task-monitor/" + jobId, {target: "#task-log-modal-anchor", swap: "innerHTML"});
     }
+}
+
+/**
+ * Whether a launch opens the task monitor: Run & Monitor asked for it, the launch queued a run,
+ * and the page has the monitor's anchor.
+ *
+ * @param {boolean} monitor whether the person pressed Run & Monitor
+ * @param {unknown} jobId the queued run's number
+ * @returns {boolean}
+ */
+function monitorOpensFor(monitor, jobId) {
+    return Boolean(monitor && jobId) && document.getElementById("task-log-modal-anchor") !== null && typeof window.htmx !== "undefined";
 }
 
 /**

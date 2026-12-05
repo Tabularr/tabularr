@@ -132,6 +132,33 @@ All notable changes to this project are documented here. The format follows
   view you pick by hand while a library's view shows lasts until you pick libraries again, and it
   leaves your own view as it was.
 
+- **UI — Every ID on Metadata Matches has a button that copies it.** Pointing at an ID on a
+  title, in a candidate's *Details*, or in the table after *Confirm* shows a copy button after it,
+  and the site's name before the ID still links to the title's page on that site.
+
+- **UI — Metadata Matches marks an ID that its site no longer holds.** An ID that TMDB or TVDB
+  answered it no longer holds reads *No longer exists* after it, and pointing at the mark says that
+  the site deleted the record or merged it into the record of another title.
+
+- **UI — The Seasons row of a candidate's Details says how many of your episodes the record
+  holds.** A line under the record's seasons, such as “Holds 14 of the 15 episodes on disk”, says
+  what the row's score measures, so two season counts that read differently but score in full are
+  no longer a puzzle.
+
+- **Connections — Plex shows a match you choose on Metadata Matches without a refresh by hand.**
+  When a Plex takes a title's text from the Tabularr Metadata Provider, Tabularr asks it to refresh
+  the title once the details of the match you confirmed are fetched, and the line after *Confirm*
+  says so. When that Plex matched the title to another show or movie, the line says that too, and
+  that *Fix Match* in Plex changes it.
+
+- **Tasks — Run Task's list of libraries has an All Library Paths row.** The first row of
+  *Libraries* in the folder step goes back to the list of every folder your libraries hold.
+- **Docs — README.md thanks the open source projects Tabularr is built on.** Its Thank you section
+  lists, as the website's About page does, each project Tabularr is built on and each one that
+  inspired it, with its link, its license, and what it does for Tabularr, and gives TMDB's and
+  TheTVDB's attribution. `tools/export-site-credits.php` writes the two lists from the app's
+  credits, so the README keeps up with the About page.
+
 ### Changed
 
 - **Tasks — A run's sentence stays short however many folders, files, or servers it names.** A
@@ -145,6 +172,13 @@ All notable changes to this project are documented here. The format follows
   were checked, and 3,171 would change." The Task Dashboard row shows a run's sentence in at most
   two lines, with the whole sentence in its tooltip and in Run Info, and a chat notification and
   the desktop app's notification cut a sentence longer than 600 characters.
+- **Internal — Every index of the media, MediaInfo, media server, and metadata provider tables
+  that a statement reads is held by a test of that statement's plan.** 67 of them now have a test
+  that plans the statement the app runs on a large library's statistics and fails when the index
+  leaves the plan, and two that serve only a foreign key's cascade are kept with that reason, so
+  the list of indexes no plan test names lost 69 rows. Five stay on it, because no statement of
+  the app reads them on a large library.
+
 - **Library — Shorten Long Filenames is now Shorten Long Paths for Windows.** Its key stays
   `180674e4`, so saved runs, schedules, triggers, and the API keep working, and the system schedule,
   presets, and triggers Tabularr named after the old name take the new one, while a name you gave
@@ -304,7 +338,12 @@ All notable changes to this project are documented here. The format follows
   fills a page of them at once. The index takes about 240 bytes for each file, 254 MB for that
   library, and the update builds it in about 20 seconds there. A scan that adds a file writes
   about 14 more pages to the database's journal for it, and a scan of files Tabularr already
-  knows writes nothing more.
+  knows writes nothing more. A scan that adds more than 20,000 files writes them without the
+  index and builds it once when its walk ends, and a search meanwhile still finds every file. On
+  a lab guest running the package, a first scan of 1,072,115 files in three parts took 1,268
+  seconds, against 1,401 when each new file went into the index as it was written, and building
+  the index of all of them takes about 9 seconds. A scan that stops, fails, or whose process dies
+  leaves the index to the next scan or to the next start of Tabularr, which builds it.
 - **Settings — The paths card on *Settings*, *Libraries* has no *Paths* title in its head.**
   *Select Multiple* stands at the left of the head and *Add Path* at the right, both for one
   library and for *All Libraries*.
@@ -370,6 +409,17 @@ All notable changes to this project are documented here. The format follows
   read through the index of every path in the library, about 5 seconds on a library of a million
   files, and now reads each folder from its own place in an index, in under 20 ms. A sort by a column
   Tabularr no longer knows, which falls back to Path, reads the same index.
+- **Performance — MediaInfo starts the next files before it saves what it read.** A library scan
+  saved the answers of the reads that ended before it started new reads in their place, so a
+  save that waited for another step of the scan left those places empty for the wait. It now
+  starts the next reads first. On a lab guest running the package, a scan that read 10,000
+  changed files of a library of a million read 25.3 files a second, against 24.4 before, and
+  27.2 against 26.4 when the copy was laid in again.
+- **Performance — A new worker of the web server reads its list of pages while it starts.** It
+  built that list on its first request, which held a new worker's first page on Windows. The list
+  is now built before the worker takes requests. On a lab guest running the
+  package, which starts its workers before they answer, a new worker's first request took a median
+  of 2 ms, as before. The log also says how long the start spent on `config.json`.
 
 - **UI — Every list with bullets or numbers stands at the same indent.** The gate pages, dialogs, help
   pages, confirmations, and notes in Settings each set their own room before a list's markers, from
@@ -694,18 +744,62 @@ All notable changes to this project are documented here. The format follows
   and `ipc:` on macOS and Linux, and a page that Tabularr serves to a browser, on the same computer
   or another one, allows no address but Tabularr's own, as before.
 
+- **UI — The line after Confirm on Metadata Matches names the record and the title.** It reads,
+  for example, “Confirmed TMDB's Severance (2022) for Severance (2022).”, so after several decisions
+  each line says which title it is about. The table under it leaves out an ID the provider has no
+  field for on that kind of title, such as a TVDB ID on a TMDB movie.
+
+- **UI — Each view of Metadata Matches keeps its own Details choice.** Turning *Details* off on one
+  view leaves the others as they were, and every *Matched* view starts with *Details* on.
+
+- **UI — Hide, Hide All, and Unhide on Metadata Matches draw the page again in place.** The rows
+  after the one that left move up, the page stays full and scrolled where it was, and the count and
+  the pages follow. When the last row of the last page leaves, the page before it opens.
+
+- **UI — A tooltip that runs past one line starts each sentence on a line of its own.** No line of
+  a tooltip ends with one word alone, because the tooltip widens a little or moves a word down.
+
+- **Tasks — Run Task's folder step opens on Library Paths each time.** It no longer opens on the
+  library or the list you left it on the last time.
+
+- **Tasks — Run & Monitor shows no message that the run was queued.** The task monitor it opens
+  shows the run from the start.
+
+- **Settings — The Development section is drawn as every other section.** It no longer carries a
+  blue Dev mark in the list of sections or a blue icon.
+- **Docs — README.md is rewritten for a person deciding whether to try Tabularr and for a person
+  installing it.** It now links the website at the top, says where Tabularr fits beside Sonarr,
+  Radarr, Plex, and the rest, lists what it needs, shows a quick way to try it with the promise
+  that a new install changes no file, and has a Help section and two more pictures. The install
+  table gains openSUSE and Homebrew on a Mac, the media tools table gains the Mac, openSUSE, and
+  Arch Linux, and the README now says which installs answer only their own computer and that the
+  Windows uninstaller can delete the data when you check its box. Building the packages, a
+  package updated from a checkout, and the reasons behind running it on a NAS moved to
+  `docs/PACKAGING.md`, and the README points a NAS owner to the Install with Docker guide.
+
 ### Fixed
 
-- **Tasks — Run Task's folder step lists the folder it opens on again each time it opens.** After a
-  run moved a title folder, such as one *Shorten Long Paths for Windows* shortened, the folder step
-  went on listing the folder by its old name until the dialog was closed. It now reads the folder
-  again each time the step opens, and a folder that is gone opens on the nearest folder that is
-  still there.
+- **Tasks — Run Task's folder step lists Library Paths again each time it opens.** After a run
+  moved a title folder, such as one *Shorten Long Paths for Windows* shortened, the folder step went
+  on listing the folder by its old name until the page was loaded again. It now reads the list
+  again each time the step opens, and a folder picker that lists a folder that is gone opens on the
+  nearest folder above it that is still there.
 - **Library — A media server connected after the first library scan no longer leaves its tables
   without database statistics until the night's maintenance.** A media server sync that writes
   many rows outside a library scan, such as the first sync of a newly connected Plex, Jellyfin, or
   Emby, now refreshes the statistics of the tables it grew, as a library scan does, so the pages
   that read them stay fast on a new install.
+- **Desktop — On KDE Plasma, opening Tabularr again brings its open window to the front.** A second
+  launch from the application menu or from a terminal left the window behind the one in front and
+  only marked its button in the taskbar, because the window was raised without the launch's
+  activation. The later launch now hands its activation to the running window, which raises
+  itself with it, as GNOME and the Mac already did.
+
+- **Desktop — The search box keeps its room in a narrow desktop window with large counts.** In a
+  window about 1024 pixels wide with a count in the thousands on every page in the top bar, the
+  search box shrank below 280 pixels once every other control had given way. Back, Forward, and
+  Reload now leave the top bar last, as they do in a window under 960 pixels, and Alt+Left,
+  Alt+Right, and F5 still go back, go forward, and reload.
 
 - **UI — The button that copies a title shows wherever the pointer is beside the title.** On the
   detail band of the Media page, the copy button showed only while the pointer was on the title's
@@ -841,6 +935,18 @@ All notable changes to this project are documented here. The format follows
   with nothing new is none. Over a large library of movies the bar read about half when the file
   scan ended and then crept to 98% for the rest of the run, most of its time. The bar now prices
   each of those steps by every title in scope and the requests each title takes.
+- **Library — The progress bar of Deep Scan & Update no longer waits at 99% while the merge catches
+  up.** A connection turned on or off leaves every title it touches owing a merge, and the next
+  scan pays those merges after its own, but the bar priced none of them. On a lab guest running the
+  package, a Deep Scan & Update of two series folders whose copy owed about 69,500 merges held the
+  bar at 99% for about 110 seconds. The bar now counts the owed merges into the merge step and
+  prices a merge by what the providers changed and by the files of each changed title, so on the
+  same run it climbed from 70% to 99% through those seconds.
+- **Library — The progress bar of a scan with no media server no longer waits on the check for
+  unlisted files.** That check was priced at 3.7 seconds whatever it opened, which is what it takes
+  when it asks three media servers, so a Music scan with Lidarr and no media server read 42% when
+  the check began and then jumped, though the check took 5 ms on that lab guest. It is now priced
+  at 1.23 seconds for each media server the scan reads.
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
   When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`

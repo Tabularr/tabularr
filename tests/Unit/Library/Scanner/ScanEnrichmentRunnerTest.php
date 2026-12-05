@@ -1109,6 +1109,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $this->mergeService->expects(self::never())->method('mergeTitles');
         $owed = $this->createMock(\App\Library\Merge\MediaTitleOwedMerges::class);
         $owed->expects(self::exactly($repaid))->method('repay')->willReturn(Result::successWithInt(1));
+        $owed->method('owedTitles')->willReturn(Result::successWithInt(1));
         $libraries = FixedLibraryRegistry::of([new Library('lib', 'Lib', '', [new LibraryPath('/lib', 'movie', 1, null, false, readNfo: $reads)])]);
         $gates = new ScanGates(reconcileFiles: true);
         $registry = StubConnectionRegistry::allScanProviders()->providers();

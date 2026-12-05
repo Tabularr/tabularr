@@ -102,7 +102,7 @@ A folder is cut only when its name holds an ID tag that each media server showin
 |---|---|---|
 | Plex | `{tvdb-81189}`, `{tmdb-1396}`, or `{imdb-tt0903747}` | `{tmdb-603}` or `{imdb-tt0133093}` |
 | Jellyfin | `[tvdbid-81189]`, `[tmdbid-1396]`, or `[imdbid-tt0903747]` | `[tmdbid-603]` or `[imdbid-tt0133093]` |
-| Emby | `{tvdb-81189}` or `[tvdbid-81189]`, because Emby finds a show only by its TheTVDB ID | any of the tags above |
+| Emby | `{tvdb-81189}` or `[tvdbid-81189]`, because Emby finds a show only by its TVDB ID | any of the tags above |
 
 A folder without such a tag keeps its name, its files fail as they do with the option off, and the result says how to add the tag: on the Media Management page of Sonarr's or Radarr's own settings, add the ID to the Series Folder Format or the Movie Folder Format, such as `{Series TitleYear} {tvdb-{TvdbId}}`, and give the folder its new name with {task:79c42c09}. A library that no media server shows needs a tag in any of these spellings.
 

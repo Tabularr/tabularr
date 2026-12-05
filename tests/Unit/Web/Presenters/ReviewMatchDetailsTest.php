@@ -49,10 +49,10 @@ final class ReviewMatchDetailsTest extends TestCase
 
         $rows = array_column($details->rows(self::candidate($facts, ['tmdb' => '70523', 'imdb' => 'tt5753856'])) ?? [], null, 'signal');
 
-        self::assertSame([['label' => 'TMDB', 'id' => '70523', 'url' => 'https://www.themoviedb.org/tv/70523']], $rows[ReviewMatchDetails::IDS]['titleLinks'] ?? null);
+        self::assertSame([['label' => 'TMDB', 'id' => '70523', 'url' => 'https://www.themoviedb.org/tv/70523', 'gone' => false]], $rows[ReviewMatchDetails::IDS]['titleLinks'] ?? null);
         self::assertSame([
-            ['label' => 'TMDB', 'id' => '70523', 'url' => 'https://www.themoviedb.org/tv/70523'],
-            ['label' => 'IMDb', 'id' => 'tt5753856', 'url' => 'https://www.imdb.com/title/tt5753856/'],
+            ['label' => 'TMDB', 'id' => '70523', 'url' => 'https://www.themoviedb.org/tv/70523', 'gone' => false],
+            ['label' => 'IMDb', 'id' => 'tt5753856', 'url' => 'https://www.imdb.com/title/tt5753856/', 'gone' => false],
         ], $rows[ReviewMatchDetails::IDS]['candidateLinks'] ?? null);
         self::assertArrayNotHasKey('titleLinks', $rows['Title'] ?? [], 'Only the IDs row lists links.');
     }
@@ -207,7 +207,7 @@ final class ReviewMatchDetailsTest extends TestCase
             ['Seasons', '3 seasons', '2 seasons', '60%', 'https://www.themoviedb.org/tv/70523/edit?active_nav_item=episode_groups'],
             ['Runtime', '55m', '57m', '96%', 'https://www.themoviedb.org/tv/70523/edit?active_nav_item=primary_facts'],
             ['TVDB ID', '334824', 'None', '', 'https://www.themoviedb.org/tv/70523/edit?active_nav_item=external_ids'],
-        ], array_map(static fn(array $row): array => array_values($row), $rows ?? []));
+        ], array_map(static fn(array $row): array => array_slice(array_values($row), 0, 5), $rows ?? []));
     }
 
     /**
@@ -226,7 +226,7 @@ final class ReviewMatchDetailsTest extends TestCase
         self::assertSame([
             ['Title', 'Heat 1995 Cut', 'Heat', '90%', 'https://thetvdb.com/movies/heat/translations'],
             ['Year', '1995', '1994', '50%', 'https://thetvdb.com/movies/heat/edit'],
-        ], array_map(static fn(array $row): array => array_values($row), $rows ?? []));
+        ], array_map(static fn(array $row): array => array_slice(array_values($row), 0, 5), $rows ?? []));
     }
 
     /**
@@ -241,6 +241,80 @@ final class ReviewMatchDetailsTest extends TestCase
         $candidate = new MatchCandidate('285323', 'Mommy Dearest', 2025, 'en', 0, [MatchSignal::Title->value => 1.0, MatchSignal::Year->value => 1.0], 0.8, true, facts: $facts);
 
         self::assertSame([], $details->differences($candidate, 'Mommy Dearest (2025)', 2025, ['Mommy Dearest [2025]']));
+    }
+
+    /**
+     * The Seasons row of the Details and of the differences says under the record's side how many
+     * of the episodes on disk the record holds, because its score measures that and not the two
+     * totals beside it: a record with more episodes than the disk still scores 100%.
+     */
+    public function testTheSeasonsRowSaysHowManyOfTheEpisodesOnDiskTheRecordHolds(): void
+    {
+        $details = self::details(MediaKind::Series, 'themoviedb', [], new MatchEvidence([1 => 7]));
+        $facts = new MatchCandidateFacts('Dark', 2017, ['Dark'], true, null, [1 => 8, 2 => 2]);
+
+        $rows = array_column($details->rows(self::candidate($facts)) ?? [], null, 'signal');
+        $differences = array_column($details->differences(self::candidate($facts), 'Dark', 2017, []) ?? [], null, 'what');
+
+        self::assertSame(['1 season, 7 episodes', '2 seasons, 10 episodes', 'Holds all 7 episodes on disk'], [$rows['Seasons']['title'] ?? '', $rows['Seasons']['candidate'] ?? '', $rows['Seasons']['candidateNote'] ?? '']);
+        self::assertSame(['1 season', '2 seasons', 'Holds all 7 episodes on disk'], [$differences['Seasons']['title'] ?? '', $differences['Seasons']['candidate'] ?? '', $differences['Seasons']['note'] ?? '']);
+        self::assertSame('', $rows['Title']['candidateNote'] ?? '', 'Only the Seasons row has the line.');
+    }
+
+    /** The line counts the episodes on disk season by season, as the score does. */
+    public function testTheHeldLineCountsEachSeasonsEpisodes(): void
+    {
+        self::assertSame('Holds 5 of the 7 episodes on disk', ReviewMatchDetails::heldLine([1 => 4, 2 => 3], [1 => 4, 2 => 1]));
+        self::assertSame('Holds none of the 7 episodes on disk', ReviewMatchDetails::heldLine([3 => 7], [1 => 10]));
+        self::assertSame('Holds the 1 episode on disk', ReviewMatchDetails::heldLine([0 => 4, 1 => 1], [1 => 1]));
+        self::assertSame('', ReviewMatchDetails::heldLine([0 => 4], [1 => 1]), 'Specials alone hold nothing to count.');
+    }
+
+    /**
+     * An ID a record of the title's kind can never hold is not compared, because None is no
+     * disagreement there: a TMDB movie has no TheTVDB ID, while a TheTVDB movie holds a TMDB ID.
+     * The Details pass it by too, so it never reads as a link the two sides disagree on.
+     */
+    public function testAnIdTheRecordsKindCannotHoldIsLeftOut(): void
+    {
+        $facts = new MatchCandidateFacts('Heat', 1995, ['Heat'], true);
+        $tmdb = self::details(MediaKind::Movie, 'themoviedb', ['tvdb_id' => '369623', 'imdb_id' => 'tt0113277'], new MatchEvidence());
+        $tvdb = self::details(MediaKind::Movie, 'thetvdb', ['tmdb_id' => '949', 'imdb_id' => 'tt0113277'], new MatchEvidence());
+        $candidate = new MatchCandidate('949', 'Heat', 1995, 'en', 0, [MatchSignal::Title->value => 1.0, MatchSignal::Year->value => 1.0], 0.9, true, externalIds: ['tvdb' => '1234'], facts: $facts);
+
+        self::assertSame(['IMDb ID'], array_column($tmdb->differences($candidate, 'Heat', 1995, []) ?? [], 'what'));
+        self::assertSame('', array_column($tmdb->rows($candidate) ?? [], null, 'signal')[ReviewMatchDetails::IDS]['state'] ?? null, 'A TheTVDB ID on a TMDB movie is not a disagreement.');
+        self::assertSame(['TMDB ID', 'IMDb ID'], array_column($tvdb->differences($candidate, 'Heat', 1995, []) ?? [], 'what'));
+    }
+
+    /**
+     * An ID row of the differences draws each side's ID as a link to its site, so a person opens
+     * the record the ID names, and None stays text.
+     */
+    public function testAnIdRowLinksEachSideToItsSite(): void
+    {
+        $details = self::details(MediaKind::Series, 'themoviedb', ['tvdb_id' => '475044', 'imdb_id' => 'tt32507176'], new MatchEvidence());
+        $facts = new MatchCandidateFacts('Dark', 2017, ['Dark'], true);
+        $candidate = new MatchCandidate('70523', 'Dark', 2017, 'de', 0, [MatchSignal::Title->value => 1.0, MatchSignal::Year->value => 1.0], 0.9, true, externalIds: ['tvdb' => '192151'], facts: $facts);
+
+        $rows = array_column($details->differences($candidate, 'Dark', 2017, []) ?? [], null, 'what');
+
+        self::assertSame([['label' => 'TheTVDB', 'id' => '475044', 'url' => 'https://thetvdb.com/dereferrer/series/475044', 'gone' => false]], $rows['TVDB ID']['titleLinks'] ?? null);
+        self::assertSame([['label' => 'TheTVDB', 'id' => '192151', 'url' => 'https://thetvdb.com/dereferrer/series/192151', 'gone' => false]], $rows['TVDB ID']['candidateLinks'] ?? null);
+        self::assertSame([], $rows['IMDb ID']['candidateLinks'] ?? null, 'None stays text.');
+        self::assertSame([], $rows['Title']['titleLinks'] ?? [], 'A row of another kind lists no link.');
+    }
+
+    /** A title's ID that its provider answered it no longer holds is marked wherever the Details list it. */
+    public function testAGoneIdIsMarkedInTheDetails(): void
+    {
+        $details = new ReviewMatchDetails('thetvdb', 'TheTVDB', MediaKind::Movie, new MatchEvidence(), ['tmdb_id' => '139579'], ['tmdb_id' => 'TMDB', 'tvdb_id' => 'TheTVDB'], 'tvdb_id', ['tmdb_id' => '139579']);
+        $facts = new MatchCandidateFacts('Little Tragedies', 1980, ['Little Tragedies'], true);
+
+        $rows = array_column($details->rows(self::candidate($facts, ['tmdb' => '139579'])) ?? [], null, 'signal');
+
+        self::assertTrue($rows[ReviewMatchDetails::IDS]['titleLinks'][0]['gone'] ?? false);
+        self::assertTrue($rows[ReviewMatchDetails::IDS]['candidateLinks'][0]['gone'] ?? false, 'The record\'s link to the same ID is marked too.');
     }
 
     public function testACandidateStoredWithoutFactsHasNoDifferences(): void
