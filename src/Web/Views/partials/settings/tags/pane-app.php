@@ -104,7 +104,7 @@ $chipTag = static fn(TagViewRemoteRow $row): array => array_filter([
  */
 $linkedChip = static fn(TagViewRemoteRow $row): string => TitleTagChip::render(
     $chipTag($row),
-    attributes: ($row->tagLabel ?? '') === '' ? [] : ['title' => $row->tagLabel ?? '', ValueTitle::MARK => ''],
+    attributes: array_map(static fn(string|true $value): string => $value === true ? '' : $value, ValueTitle::attributes($row->tagLabel ?? '')),
 );
 $action = static function (TagViewRemoteRow $row): string {
     $keys = ['connection_id' => (string) $row->connectionId, 'remote_key' => $row->remoteKey];
