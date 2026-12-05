@@ -1605,7 +1605,7 @@ fi
 #
 # 3000:3000 is the uid and gid of the share account in the TrueNAS measurement that produced
 # this work, where a scan as uid 568 indexed nothing and a write could not have landed
-# either. See the README section "Running it on a NAS".
+# either. See docs/PACKAGING.md "Running it on a NAS".
 
 # The log line every successful start prints, or the FATAL in its place. It is polled rather
 # than slept on, because it settles in about a second and a fixed sleep is either flaky or

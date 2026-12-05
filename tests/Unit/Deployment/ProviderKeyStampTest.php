@@ -361,7 +361,7 @@ final class ProviderKeyStampTest extends TestCase
         $sha256 = $composer['sha256'] ?? null;
         self::assertIsString($url);
         self::assertIsString($sha256);
-        $readme = self::read('README.md');
+        $readme = self::read('docs/PACKAGING.md');
 
         self::assertStringContainsString('curl -fsSLo composer.phar ' . $url . "\n", $readme);
         self::assertStringContainsString('echo "' . $sha256 . '  composer.phar" | sha256sum -c', $readme);

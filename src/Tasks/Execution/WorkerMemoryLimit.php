@@ -41,7 +41,7 @@ use App\Core\Utils\Cast;
  * Under a 128 MiB container cap the scan family's declared 2048M was applied and announced
  * verbatim, the worker was killed at 225 rows, and `docker inspect` reported
  * `OOMKilled=false` because it was an exec'd child rather than PID 1. Every line the app
- * wrote was consistent, and none named the number that ended the run. See README.md "Give
+ * wrote was consistent, and none named the number that ended the run. See docs/PACKAGING.md "Give
  * it at least 256 MB".
  *
  * The clamp may go below {@see SettingsRegistry::TASK_WORKER_MEMORY_LIMIT_MIN_MB}, which is
