@@ -1527,7 +1527,7 @@ Synology template already has. Set them to the account that owns your files:
       PGID: "3000"
 ```
 
-The container starts as root, remaps its own account to those ids, takes ownership of
+The container starts as root, remaps its own account to those IDs, takes ownership of
 `/data`, then drops privileges and runs Tabularr as that user. It takes its own folders
 in full, plus loose files and any small folder it does not recognize. A mount is never
 touched, and a large unrecognized folder is left alone and named in the log. Nothing but
