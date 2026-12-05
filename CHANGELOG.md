@@ -790,6 +790,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Backup — Backup History shows a backup while it runs.** While Back Up Database ran, the list on
+  the Backups page of Settings left the backup out until its file was written, so a person who
+  reloaded the page saw the previous backup on top and could take it for the new one. The running
+  backup now shows on top as Creating, also when another tab or a schedule started it, and the
+  list changes it to Created by itself when it finishes.
+
+- **Backup — A download manager can save a backup.** Internet Download Manager and other download
+  managers fetch a file again a moment after the browser, often in several parts at once, and each
+  of those requests was refused, because the address of a backup download opened the file only
+  once. The address now opens the file for every request of the signed-in browser that asked for
+  it during its minute, so a download manager and a resumed download save the whole file, while it
+  still opens only that backup, only for that browser, and only after the password check.
+
 - **Desktop — On KDE Plasma, opening Tabularr again brings its open window to the front.** A second
   launch from the application menu or from a terminal left the window behind the one in front and
   only marked its button in the taskbar, because the window was raised without the launch's
