@@ -287,10 +287,15 @@ elsewhere.
 6. Build the packages from the merge and test them. A fix lands as any branch does, with its entry
    in the release's own block, and the packages are built again from the new merge. A fix that
    moves a schema, or edits or adds a migration step, runs step 4 again.
-7. Run `php tools/released-schemas.php --check`, then tag the tested merge with
+7. Time the packages against the release before with `tools/speed-run.php` on a lab guest that
+   holds the large-library stand-in, as [TABLE_BENCHMARK.md](TABLE_BENCHMARK.md#the-timed-speed-run)
+   says. It times the requests a person waits on and a plain library scan, saves the figures beside
+   the earlier runs, and names each that got more than a fifth slower. A request it names is fixed,
+   or the maintainer accepts it, before the tag.
+8. Run `php tools/released-schemas.php --check`, then tag the tested merge with
    `git tag -a v0.2.0-beta -m "Release v0.2.0-beta"`. The tag closes the release's block of
    `CHANGELOG.md`. `git describe --tags` then places any working tree relative to a release.
-8. Move `master` forward to the tag. The first command refuses when `master` holds a fix that
+9. Move `master` forward to the tag. The first command refuses when `master` holds a fix that
    `develop` does not, which is merged into `develop` and landed first.
 
    ```bash
@@ -298,7 +303,7 @@ elsewhere.
    git update-ref refs/heads/master "v0.2.0-beta^{commit}" master
    ```
 
-9. Open landings again.
+10. Open landings again.
 
 The build number needs no step, because it is whatever git counts when a package is built.
 The same command recovers it for a release afterwards, which matches a `0.2.0.1892-beta` in a

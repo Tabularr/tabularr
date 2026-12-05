@@ -113,6 +113,7 @@ parameters:
         # And for the table load benchmark: TableBenchTest require_once's this, so the cases,
         # verdicts and comparison `tools/table-bench.php` reports are the ones under test.
         - tools/table-bench-core.php
+        - tools/speed-run-core.php
         # And for the task key lock: TaskKeysLockTest require_once's this, so the lock it
         # checks the registry against is read and written by the code `tools/new-task-key.php` runs.
         - tools/task-keys-lock.php
@@ -712,6 +713,10 @@ services:
                 # its claim is that no line the app writes holds the webhook's query token,
                 # and the only way to check that is to read the files it wrote.
                 - Tests\Integration\Web\Api\PublicApiHardeningTest
+                # The statement test serves requests through two real kernels, as two workers,
+                # and reads each one's connection and shared counts from its container, because
+                # its claim is what a whole request runs.
+                - Tests\Integration\Web\HotRequestStatementsTest
                 # The merge's order tests boot the real container through this trait, because their
                 # claim is that the merge with every collaborator production wires gives one answer
                 # in any order.

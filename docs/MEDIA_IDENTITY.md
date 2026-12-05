@@ -505,7 +505,9 @@ where a rename is no removal, and its
 new title holds a live file. A file that comes back closes it, and it opens again if the file goes. Keep Both sets `kept_apart_at`, and the pair is offered no more.
 
 The pair's `open` column holds that answer, so the count of moved titles that the top bar reads and
-the view's page read the partial index on `open` rather than the files of every pair. The scan sets
+the view's page read the partial index on `open` rather than the files of every pair. They name the
+index, because a library with no pair has no planner statistics for the table, and SQLite then read
+every title and looked for its pairs. The scan sets
 `open` again for every pair of a title it changed, `MediaTitleMovePairRepository::markOpenOf()`,
 Keep Both sets it to 0, and when the stored count of moved titles is stale and no task run is
 running, the open pairs read from the files set every other pair through `markOpen()`, so a write

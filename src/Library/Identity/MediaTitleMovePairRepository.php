@@ -70,8 +70,14 @@ class MediaTitleMovePairRepository
      * The open pairs, for a count or a page, read from the stored `open` column through its
      * index, so the count the top bar shows costs one seek for each open pair. `:kinds` is a JSON
      * list of title kinds, or null for every kind.
+     *
+     * The index is named because a library with no pair has no planner statistics for the table,
+     * and SQLite then reads every title and looks for its pairs: 5 to 106 ms on a large library,
+     * where the index answers in under a millisecond.
      */
-    private const string OPEN_SQL = self::PAIRS_SQL . '
+    private const string OPEN_SQL = 'FROM media_title_move_pairs p INDEXED BY idx_media_title_move_pairs_open
+          JOIN media_titles o ON o.id = p.media_title_id
+          JOIN media_titles n ON n.id = p.new_media_title_id
          WHERE p.open = 1
            AND (:kinds IS NULL OR o.kind IN (SELECT value FROM json_each(:kinds)))';
 
