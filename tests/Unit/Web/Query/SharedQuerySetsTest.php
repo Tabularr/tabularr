@@ -142,6 +142,29 @@ final class SharedQuerySetsTest extends TestCase
     }
 
     /**
+     * A rollup stored for both workers is written once, as a table keyed on its join columns, and
+     * no index is built for it in TEMP or in runtime.db: on the large library's Duplicate Group Size
+     * rollup the TEMP index and the runtime.db index took 80 ms each, and the copy's commit half of
+     * what it takes now. A group of no key joins no file, so it is not stored.
+     */
+    public function testARollupIsStoredOnceKeyedOnItsJoinColumnsWithNoIndexToBuild(): void
+    {
+        self::assertTrue($this->db->exec("UPDATE media_files SET edge_hash = NULL WHERE id = 201"));
+        [$first] = $this->worker($this->db);
+
+        [$ids, $statements] = $this->db->recordingStatements(fn(): array => $this->ids($first, self::duplicates()));
+
+        self::assertSame([101, 102], $ids);
+        self::assertSame([], array_values(array_filter($statements, static fn(string $sql): bool => str_contains($sql, 'CREATE INDEX') && str_contains($sql, 'calc_rollup'))), 'A rollup stored for both workers built an index.');
+        $table = RowCast::string($this->db->querySingle("SELECT json_extract(meta_json, '$.table') FROM runtime.cache_query_sets WHERE kind = '" . SharedQuerySets::ROLLUP . "'"));
+        $sql = RowCast::string($this->db->querySingle("SELECT sql FROM runtime.sqlite_master WHERE name = '" . $table . "'"));
+        self::assertStringContainsString('PRIMARY KEY ("edge_hash", "file_size")', $sql);
+        self::assertStringEndsWith('WITHOUT ROWID', $sql);
+        self::assertSame(0, RowCast::int($this->db->querySingle("SELECT COUNT(*) FROM runtime.sqlite_master WHERE type = 'index' AND tbl_name = '" . $table . "' AND sql IS NOT NULL")));
+        self::assertSame(2, RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM runtime."' . $table . '"')), 'The groups of x\'aa\' and x\'bb\' are stored, and the file of no sample is not.');
+    }
+
+    /**
      * A worker that finds another holding the lock of a set it needs waits up to the lock's limit,
      * and then reads the rule in its correlated form, so the set is never built twice.
      */
