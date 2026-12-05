@@ -17,7 +17,7 @@ use App\Core\Utils\TitleNormalizer;
 final class MediaTableSearchCondition
 {
     /** The fewest characters a word needs before the search reads the other names for it. */
-    private const int OTHER_NAME_MIN_LENGTH = 2;
+    public const int OTHER_NAME_MIN_LENGTH = 2;
 
     /**
      * Matches the set of titles {@see otherNameFragment()} reads. It names no column of the

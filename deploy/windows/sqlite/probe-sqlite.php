@@ -68,10 +68,13 @@ try {
         $nativeOptions[] = (string) $row[0];
     }
     $native->exec('CREATE VIRTUAL TABLE probe USING fts5(body)');
+    // The Media table's search reads a trigram index of the file names, see V298FileNameSearchIndex.
+    $native->exec("CREATE VIRTUAL TABLE probe_names USING fts5(name, tokenize='trigram', detail=full)");
 
     $pdo = new Pdo\Sqlite('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $pdoOptions = array_map('strval', $pdo->query('PRAGMA compile_options')->fetchAll(PDO::FETCH_COLUMN));
     $pdo->exec('CREATE VIRTUAL TABLE probe USING fts5(body)');
+    $pdo->exec("CREATE VIRTUAL TABLE probe_names USING fts5(name, tokenize='trigram', detail=full)");
 
     $report = [
         'sqlite3_version' => SQLite3::version()['versionString'],

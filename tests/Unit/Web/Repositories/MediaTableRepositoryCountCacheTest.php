@@ -64,6 +64,7 @@ final class MediaTableRepositoryCountCacheTest extends LibraryMutationDatabaseTe
             $this->cache,
             self::createStub(ResultHandler::class),
             new TransientCountMemo(new ConnectionChangeProbe($this->main, $this->factory, $this->logger, new ResultHandler($this->logger))),
+            self::createStub(\App\Web\Repositories\SearchFileEstimate::class),
         );
     }
 

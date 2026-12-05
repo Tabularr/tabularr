@@ -359,6 +359,7 @@ final class FilterSetKeptSetCacheTest extends TestCase
             $cache,
             $handler,
             new \App\Web\Query\TransientCountMemo($probe),
+            self::createStub(\App\Web\Repositories\SearchFileEstimate::class),
         );
     }
 
@@ -507,6 +508,7 @@ final class FilterSetKeptSetCacheTest extends TestCase
             $cache,
             $handler,
             new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($this->database, new SqliteRunnerFactory(), $logger, new ResultHandler($logger))),
+            self::createStub(\App\Web\Repositories\SearchFileEstimate::class),
         );
 
         $result = $repository->fetchRows($state);

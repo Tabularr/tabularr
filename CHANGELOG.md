@@ -24,6 +24,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The Search box of the Media page finds files without reading every file.** A
+  search tested each file's name and title in turn, so `batman` took 0.65 to 0.77 s to show its
+  rows on a library of 1,072,115 files, *the office* 1.1 s, and *dark knight* 1.5 s, and the first
+  search after a while took several seconds. Tabularr now keeps an index of the parts of every
+  file's name and looks a word up there and in the index of the titles' names, so those searches
+  took 0.10 s. A word most files hold, such as `x265`, still walks the table in its order, which
+  fills a page of them at once. The index takes about 240 bytes for each file, 254 MB for that
+  library, and the update builds it in about 20 seconds there. A scan that adds a file writes
+  about 14 more pages to the database's journal for it, and a scan of files Tabularr already
+  knows writes nothing more.
 - **UI — The Episode Matching area of Metadata Matches names the order a series follows through its
   Plex library.** A series that sets no order of its own in Plex follows its library's default, and
   its card now says which one, such as *Plex: the library's default, The Movie Database (Aired)*, as *Set

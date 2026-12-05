@@ -62,6 +62,17 @@ final class MediaTableWhereBuilder
                 $alloc,
             );
             $conditions[] = $search;
+            // The files the search may find, read from indexes, so the statement reads those files
+            // rather than every file and tests each with the search above. A count reads every file
+            // the search finds, so it always starts from them. A page stops at its last row, so it
+            // starts from them only when the search finds few files: walking the table's order
+            // finds a page of a word most names hold, such as x265, in 65 ms, where reading its
+            // 710,000 files and ordering them took 1.1 s. A folder slice reads one folder's files
+            // through the folder's index, which the set would only slow, because each slice builds
+            // the set again.
+            if ($sliceFolderParam === null && !$knownFiles && ($everyFile || $state->searchFindsFewFiles)) {
+                array_push($conditions, ...MediaTableSearchCandidates::of($parsed, $state->q, $alloc));
+            }
         }
 
         if ($state->path !== '') {

@@ -1512,6 +1512,11 @@ final class CurrentSchema
         $this->db->exec(self::POSTERS_MATCH_INDEX);
         // The episode order each media server library follows. See V296LibraryEpisodeOrder.
         $this->ddl->addColumnIfMissing('mediaserver_libraries', 'episode_order', self::MEDIASERVER_LIBRARY_EPISODE_ORDER);
+        // The trigram index of the file names the Media table's search reads. See V298FileNameSearchIndex.
+        foreach (GeneralSearchIndexSchema::fileNameDdl() as $sql) {
+            /* sql-identifier: fileNameDdl() returns only literal DDL */
+            $this->db->exec($sql);
+        }
     }
 
     /**

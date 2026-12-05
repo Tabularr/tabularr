@@ -299,6 +299,7 @@ final class FlatSortPlanOrderingTest extends TestCase
             new MissingCountCache(),
             self::createStub(ResultHandler::class),
             new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($this->library, new SqliteRunnerFactory(), $this->logger, new ResultHandler($this->logger))),
+            self::createStub(\App\Web\Repositories\SearchFileEstimate::class),
             3,
         );
     }

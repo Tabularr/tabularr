@@ -93,6 +93,7 @@ final class AdditionalFilesMaterializerTest extends TestCase
             $cache,
             $handler,
             new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($database, new SqliteRunnerFactory(), $logger, new ResultHandler($logger))),
+            self::createStub(\App\Web\Repositories\SearchFileEstimate::class),
         );
         $this->tree = new TreeRepository($clock, $database, $factory, $folderGroups, $logger);
 
