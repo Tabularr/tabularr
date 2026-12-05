@@ -64,6 +64,11 @@ All notable changes to this project are documented here. The format follows
 - **UI — The Media Table has a Metadata Sources column and filter.** *Metadata Sources*, under
   *Title*, lists the sources a title's details came from, the source that gave the most first, and
   its filter finds the titles a source gave anything to, such as every title TMDB gave details to.
+  A media manager is followed by the source its details come from, as the detail band's Metadata
+  line places it, so a series reads *Sonarr, TheTVDB, Plex*, a movie *Radarr, TMDB, Plex*, and an
+  album *Lidarr, MusicBrainz, File tags*. The filter offers MusicBrainz too, and filtering by
+  TheTVDB, TMDB, or MusicBrainz also finds the titles whose details came through Sonarr, Radarr, or
+  Lidarr.
 - **Desktop — A launch that asks for another port says which port the open Tabularr keeps.**
   Opening Tabularr with `--port=N` while it is already open opens a new window on the server the
   open Tabularr shows, as every launch on Windows does, and a dialog in that window names the port

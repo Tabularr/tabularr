@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Merge;
 
 use App\Config\Model\MetadataSource;
+use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Utils\Json;
 
@@ -50,21 +51,78 @@ final class MetadataSourceCounts
     }
 
     /**
-     * The name of every key a title can store, in the shipped order of the sources, each media
-     * manager in the place of the family.
+     * The name of every source a title can show, in the shipped order of the sources, each media
+     * manager in the place of the family and MusicBrainz, which no connection reads, right after
+     * Lidarr, whose details come from it.
      *
      * @return array<string, string>
      */
     public static function names(): array
     {
-        $names = [];
+        $keys = [];
         foreach (MetadataSource::cases() as $source) {
             foreach ($source->value === MetadataSource::SERVARR ? $source->connectionTypes() : [$source->value] as $key) {
-                $names[$key] = self::name($key);
+                $keys[] = $key;
             }
+        }
+        $names = [];
+        foreach (self::shownKeys($keys) as $key) {
+            $names[$key] = self::name($key);
         }
 
         return $names;
+    }
+
+    /**
+     * The sources a person reads for the stored keys, in order: each stored key, with a media
+     * manager's upstream right after its manager, because a manager's details are its upstream's,
+     * so Sonarr is followed by TheTVDB, Radarr by TMDB, and Lidarr by MusicBrainz. An upstream the
+     * keys already name keeps its own place. The band's Metadata line, the Media Table's Metadata
+     * Sources column, its filter, and the file name templates all show this list. See
+     * docs/METADATA_SOURCES.md "The sources a title's details came from".
+     *
+     * @param list<string> $storedKeys The stored keys in their stored order.
+     * @return list<string>
+     */
+    public static function shownKeys(array $storedKeys): array
+    {
+        $upstreams = ConnectionTypeCatalog::detailsSources();
+        $shown = [];
+        foreach ($storedKeys as $key) {
+            if (!in_array($key, $shown, true)) {
+                $shown[] = $key;
+            }
+            $upstream = $upstreams[$key] ?? null;
+            if ($upstream !== null && !in_array($upstream, $storedKeys, true) && !in_array($upstream, $shown, true)) {
+                $shown[] = $upstream;
+            }
+        }
+
+        return $shown;
+    }
+
+    /**
+     * Every stored key under which a title shows one of `$keys`: each key itself, and for an
+     * upstream every media manager whose details come from it, so a filter on TheTVDB also finds
+     * the titles that show it only because Sonarr gave their details.
+     *
+     * @param list<string> $keys
+     * @return list<string>
+     */
+    public static function storedKeysShowing(array $keys): array
+    {
+        $upstreams = ConnectionTypeCatalog::detailsSources();
+        $stored = [];
+        foreach ($keys as $key) {
+            $stored[] = $key;
+            foreach ($upstreams as $manager => $upstream) {
+                if ($upstream === $key) {
+                    $stored[] = $manager;
+                }
+            }
+        }
+
+        return array_values(array_unique($stored));
     }
 
     /**

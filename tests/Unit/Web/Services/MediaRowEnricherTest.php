@@ -714,6 +714,23 @@ final class MediaRowEnricherTest extends TestCase
         self::assertSame('radarr | themoviedb | plex', $result[0]->extra['col_title_metadata_sources']);
     }
 
+    /** A media manager's upstream follows the manager where the title stores none of its own, as the band's Metadata line places it. */
+    public function testMetadataSourcesNameAManagersUpstreamAfterIt(): void
+    {
+        $enricher = $this->makeEnricher(self::createStub(MediaRowEnrichmentRepository::class), self::createStub(MediaManagerLookupRepository::class));
+        $rows = [
+            $this->makeRowWithExtra(1, ['media_title_id' => 100, 'col_title_metadata_sources' => '{"sonarr":12,"plex":3}']),
+            $this->makeRowWithExtra(2, ['media_title_id' => 200, 'col_title_metadata_sources' => '{"lidarr":5,"mediainfo":1}']),
+            $this->makeRowWithExtra(3, ['media_title_id' => 300, 'col_title_metadata_sources' => '{"plex":9,"radarr":6,"themoviedb":1}']),
+        ];
+
+        $result = $enricher->resolveMediaManagerLookupColumns($rows, ['title.metadata_sources'], [], []);
+
+        self::assertSame('sonarr | thetvdb | plex', $result[0]->extra['col_title_metadata_sources']);
+        self::assertSame('lidarr | musicbrainz | mediainfo', $result[1]->extra['col_title_metadata_sources']);
+        self::assertSame('plex | radarr | themoviedb', $result[2]->extra['col_title_metadata_sources']);
+    }
+
     /**
      * Every column the catalog declares as a JSON name list renders as a list, whichever
      * source owns it, so a Plex genre or a TMDB country never shows as JSON text.

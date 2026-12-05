@@ -7,6 +7,7 @@ namespace App\Web\Query;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Utils\Cast;
+use App\Library\Merge\MetadataSourceCounts;
 use App\MediaManager\MediaManagerWinningRow;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Support\MediaServerColumnGroups;
@@ -321,9 +322,10 @@ final class FilterSetSourceBuilder
         }
 
         if ($source === 'title') {
-            // The sources a title's details came from are the keys of a JSON object.
+            // The sources a title's details came from are the keys of a JSON object, and a media
+            // manager's upstream matches the titles that store it or its manager.
             $condition = match (true) {
-                MediaColumnReferenceCatalog::holdsJsonNameKeys($source, $field) => FilterValueConditions::buildJsonObjectKeyCondition(FilterColumns::qualifiedColumn('_smt', $source, $field), $operator, array_values($values), $alloc),
+                MediaColumnReferenceCatalog::holdsJsonNameKeys($source, $field) => FilterValueConditions::buildJsonObjectKeyCondition(FilterColumns::qualifiedColumn('_smt', $source, $field), $operator, MetadataSourceCounts::storedKeysShowing(Cast::toStringList(array_values($values))), $alloc),
                 $jsonArrayField => FilterValueConditions::buildJsonTextArrayCondition(FilterColumns::qualifiedColumn('_smt', $source, $field), $operator, $values, $alloc),
                 default => FilterValueConditions::buildColumnCondition(FilterColumns::qualifiedColumn('_smt', $source, $field), $operator, $values, $fieldMeta, $alloc),
             };

@@ -38,16 +38,7 @@ final readonly class MetadataSourcesLine
     public static function names(array $counts, array $pages): array
     {
         $upstreams = ConnectionTypeCatalog::detailsSources();
-        $keys = [];
-        foreach (array_keys($counts) as $key) {
-            if (!in_array($key, $keys, true)) {
-                $keys[] = $key;
-            }
-            $upstream = $upstreams[$key] ?? null;
-            if ($upstream !== null && !isset($counts[$upstream]) && !in_array($upstream, $keys, true)) {
-                $keys[] = $upstream;
-            }
-        }
+        $keys = MetadataSourceCounts::shownKeys(array_map(strval(...), array_keys($counts)));
         $managerOf = [];
         foreach ($upstreams as $manager => $upstream) {
             if (isset($counts[$manager])) {

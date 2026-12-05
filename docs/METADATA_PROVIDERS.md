@@ -2047,7 +2047,8 @@ draws it, and a title that stores no source shows no line.
   when it gave details of its own and right after the manager when it did not, and the upstream's
   tooltip says "Sonarr's details come from TheTVDB." after its count. The line works this out as it
   draws, so nothing about it is stored. A media server names no upstream, because which source
-  Plex, Jellyfin, or Emby used cannot be known.
+  Plex, Jellyfin, or Emby used cannot be known. The Media Table's Metadata Sources column and its
+  filter name the upstream in the same place, as a plain name with no link or tooltip.
 - TheTVDB's name links to its page on thetvdb.com, or to the site itself where the app knows no page
   of the title, wherever the line names it, as its terms ask.
 

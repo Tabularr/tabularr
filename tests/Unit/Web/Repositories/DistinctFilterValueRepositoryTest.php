@@ -265,7 +265,7 @@ final class DistinctFilterValueRepositoryTest extends TestCase
             $result = $this->makeRepo($db)->fetchDistinctFilterValues('title', 'metadata_sources', 10);
 
             self::assertTrue($result->isSuccess(), $result->getMessage());
-            self::assertSame(['lidarr', 'plex', 'radarr', 'themoviedb'], $result->getValue()['values']);
+            self::assertSame(['lidarr', 'musicbrainz', 'plex', 'radarr', 'themoviedb'], $result->getValue()['values']);
         } finally {
             $db->close();
         }

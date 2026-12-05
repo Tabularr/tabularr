@@ -19,6 +19,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
 use App\Library\Extensions\FileTypeName;
+use App\Library\Merge\MetadataSourceCounts;
 use App\MediaServer\Support\MediaServerColumnGroups;
 use App\MediaTable\Fields\EpisodeOrdinal;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
@@ -548,7 +549,8 @@ class DistinctFilterValueRepository
     }
 
     /**
-     * Every key the JSON objects of one column hold, such as the sources of `metadata_sources_json`.
+     * Every key the JSON objects of one column hold, such as the sources of `metadata_sources_json`,
+     * with each media manager's upstream, which the column shows beside its manager.
      *
      * The keys come from a short, closed list, so the whole column is read rather than a sample of
      * its first rows, which could leave out a key only later rows hold. A whole library of 69,529
@@ -581,6 +583,7 @@ class DistinctFilterValueRepository
                 $values[] = $value;
             }
         }
+        $values = MetadataSourceCounts::shownKeys($values);
         usort($values, [self::class, 'compareDistinctFilterValues']);
 
         $overLimit = count($values) > $limit;
