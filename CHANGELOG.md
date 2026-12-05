@@ -173,6 +173,13 @@ All notable changes to this project are documented here. The format follows
   takes about 0.1 seconds longer, 0.5 seconds rather than 0.4, because Tabularr stores its values
   for both workers. A Flat View filtered on a calculated field now keeps its order for its later
   blocks as well.
+- **UI — The Media Table's Metadata Sources column names a media manager's source right after it,
+  as the media panel's Metadata line does.** Sonarr's details come from TheTVDB, Radarr's from TMDB,
+  and Lidarr's from MusicBrainz, so a series from Sonarr reads "Sonarr, TheTVDB, Plex" in the
+  column as in the panel, drawn as the other names are. A filter on TheTVDB, TMDB, or MusicBrainz
+  also finds the titles whose details came from Sonarr, Radarr, or Lidarr, and the filter's values
+  now offer MusicBrainz. A title whose sources already name TheTVDB, TMDB, or MusicBrainz keeps them
+  where they were.
 - **Internal — Every index of the media, MediaInfo, media server, and metadata provider tables
   that a statement reads is held by a test of that statement's plan.** 67 of them now have a test
   that plans the statement the app runs on a large library's statistics and fails when the index

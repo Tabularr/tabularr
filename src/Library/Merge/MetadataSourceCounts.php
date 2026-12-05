@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Merge;
 
 use App\Config\Model\MetadataSource;
+use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Utils\Json;
 
@@ -19,6 +20,11 @@ use App\Core\Utils\Json;
  * such as `plex`, `themoviedb`, `nfo`, or `mediainfo`. Sources that won as many fields stand in the
  * order the title merged with. The IDs are not counted, because they say which work a title is
  * rather than describe it, and neither are seasons and episodes, which merge in a step of their own.
+ *
+ * A media manager's details are its upstream's, so wherever a title's sources are named, in the detail
+ * band, the Media Table's Metadata Sources column, and its filter, {@see withUpstreams()} names Sonarr's
+ * TheTVDB, Radarr's TMDB, and Lidarr's MusicBrainz right after the manager, unless the title stores the
+ * upstream itself. The stored value never holds an upstream the merge did not count.
  * See docs/METADATA_SOURCES.md "The sources a title's details came from".
  */
 final class MetadataSourceCounts
@@ -50,8 +56,9 @@ final class MetadataSourceCounts
     }
 
     /**
-     * The name of every key a title can store, in the shipped order of the sources, each media
-     * manager in the place of the family.
+     * The name of every key a title's sources can be named by, in the shipped order of the sources,
+     * each media manager in the place of the family, and then each manager's upstream that is no
+     * source of its own, which is MusicBrainz.
      *
      * @return array<string, string>
      */
@@ -63,8 +70,54 @@ final class MetadataSourceCounts
                 $names[$key] = self::name($key);
             }
         }
+        foreach (ConnectionTypeCatalog::detailsSources() as $upstream) {
+            $names[$upstream] ??= self::name($upstream);
+        }
 
         return $names;
+    }
+
+    /**
+     * The stored keys as a title's sources are named, with each media manager's upstream right after
+     * the manager, such as `sonarr`, `thetvdb`, `plex` for the stored `sonarr`, `plex`. An upstream the
+     * title stores keeps its own place, because it gave details of its own.
+     *
+     * @param list<string> $keys The stored keys in their stored order.
+     * @return list<string>
+     */
+    public static function withUpstreams(array $keys): array
+    {
+        $upstreams = ConnectionTypeCatalog::detailsSources();
+        $named = [];
+        foreach ($keys as $key) {
+            if (!in_array($key, $named, true)) {
+                $named[] = $key;
+            }
+            $upstream = $upstreams[$key] ?? null;
+            if ($upstream !== null && !in_array($upstream, $keys, true) && !in_array($upstream, $named, true)) {
+                $named[] = $upstream;
+            }
+        }
+
+        return $named;
+    }
+
+    /**
+     * The stored keys that name `$key` among a title's sources: the key itself, and each media manager
+     * whose upstream it is, so a filter on TheTVDB finds the titles whose details came from Sonarr.
+     *
+     * @return non-empty-list<string>
+     */
+    public static function keysNaming(string $key): array
+    {
+        $keys = [$key];
+        foreach (ConnectionTypeCatalog::detailsSources() as $manager => $upstream) {
+            if ($upstream === $key) {
+                $keys[] = $manager;
+            }
+        }
+
+        return $keys;
     }
 
     /**

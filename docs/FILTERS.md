@@ -430,7 +430,10 @@ included, because the cell and the suggestions leave them out. `contains` matche
 any element. A field whose column holds a JSON object keyed by names, such as a title's Metadata
 Sources, which counts the details each source gave, is declared in the same place and read through
 `MediaColumnReferenceCatalog::holdsJsonNameKeys()`, so its `eq` matches one key through
-`json_each` and its suggestions are every key any title holds.
+`json_each` and its suggestions are every key any title holds. A media manager's details are its
+upstream's, so the suggestions add TheTVDB, TMDB, or MusicBrainz after Sonarr, Radarr, or Lidarr, and
+`FilterValueConditions::metadataSourceKeys()` lets a rule on the upstream match the manager's key
+too, as METADATA_SOURCES.md "The sources a title's details came from" says.
 `MediaFieldColumnsTest` fails when a field reads a `*_json` column that no declaration names.
 
 ### The Library field
