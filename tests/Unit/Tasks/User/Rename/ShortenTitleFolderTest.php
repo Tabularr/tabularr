@@ -26,6 +26,7 @@ use App\MediaManager\MediaManagerFolderRenamer;
 use App\MediaManager\MediaManagerFolderRenamers;
 use App\MediaManager\Models\MediaManagerFolderRename;
 use App\MediaManager\Models\MediaManagerFolderRenameState;
+use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
@@ -69,6 +70,9 @@ final class ShortenTitleFolderTest extends TestCase
     /** How many titles the library already holds at the shorter folder when the run moves the folder there. */
     private int $titlesAtNewFolder = 0;
 
+    /** The mark the title's folder name had before the run, or null when it had none. */
+    private ?MediaTitleFolderChoice $choiceBefore = null;
+
     /** @var list<array{string, string}> Each shortened name recorded, with the name it had. */
     private array $recorded = [];
 
@@ -105,7 +109,7 @@ final class ShortenTitleFolderTest extends TestCase
 
     /**
      * @param array<string, mixed> $options
-     * @param 'moves'|'refuses'|null $manager what the media manager does, or null when none holds the title
+     * @param 'moves'|'refuses'|'elsewhere'|null $manager what the media manager does, or null when none holds the title
      */
     private function runTask(BatchContext $batch, bool $dryRun, array $options, ?string $manager = 'moves'): void
     {
@@ -132,6 +136,17 @@ final class ShortenTitleFolderTest extends TestCase
         $keeps = self::createStub(MediaTitleFolderChoiceRepository::class);
         $keeps->method('keepShortened')->willReturnCallback(function (string $titlePath, string $name, string $managerId): Result {
             $this->asked[] = 'keep ' . $name . ' ' . $managerId;
+
+            return Result::successWithInt(1);
+        });
+        $keeps->method('findForTitlePath')->willReturnCallback(fn(): Result => Result::successWithNullableObject($this->choiceBefore, MediaTitleFolderChoice::class));
+        $keeps->method('keep')->willReturnCallback(function (int $titleId, string $name, string $managerId, string $keptAt, string $reason): Result {
+            $this->asked[] = 'restore ' . $titleId . ' ' . $name . ' ' . $managerId . ' ' . $keptAt . ' ' . $reason;
+
+            return Result::successWithInt(1);
+        });
+        $keeps->method('forgetShortened')->willReturnCallback(function (string $titlePath, string $name): Result {
+            $this->asked[] = 'forget ' . $name;
 
             return Result::successWithInt(1);
         });
@@ -188,7 +203,7 @@ final class ShortenTitleFolderTest extends TestCase
         }
     }
 
-    /** A media manager that moves the folder on the disk, as Sonarr does, or refuses the request. */
+    /** A media manager that moves the folder on the disk, as Sonarr does, refuses the request, or holds the title at another folder. */
     private function renamer(string $does, bool $dryRun): MediaManagerFolderRenamer
     {
         $renamer = self::createStub(MediaManagerFolderRenamer::class);
@@ -196,6 +211,9 @@ final class ShortenTitleFolderTest extends TestCase
             $this->asked[] = 'move ' . $name;
             if ($does === 'refuses') {
                 return Result::commandFailure('The media manager did not accept the title path update');
+            }
+            if ($does === 'elsewhere') {
+                return Result::noOp('The media manager holds the title at another folder.');
             }
             $newPath = dirname($titlePath) . '/' . $name;
             if (!$dryRun) {
@@ -305,7 +323,7 @@ final class ShortenTitleFolderTest extends TestCase
         self::assertSame([], $this->asked);
     }
 
-    /** A request the media manager refuses leaves the folder where it was, and its kept name matches no folder. */
+    /** A request the media manager refuses leaves the folder where it was, and takes back the name kept for it. */
     public function testARefusedMoveLeavesTheFolderWhereItWas(): void
     {
         [$one, $two, $batch] = $this->twoEpisodes();
@@ -316,7 +334,36 @@ final class ShortenTitleFolderTest extends TestCase
         self::assertTrue($batch->getOutcome($one)?->isFailed());
         self::assertTrue($batch->getOutcome($two)?->isFailed());
         self::assertStringContainsString('because Main did not move it: The media manager did not accept the title path update.', $this->text($batch, $two));
-        self::assertSame(['keep ' . self::SHORTER . ' ', 'move ' . self::SHORTER], $this->asked, 'the media manager is asked once');
+        self::assertSame(['keep ' . self::SHORTER . ' ', 'move ' . self::SHORTER, 'forget ' . self::SHORTER], $this->asked, 'the media manager is asked once');
+    }
+
+    /**
+     * A folder name a person kept before the run comes back when the media manager refuses the
+     * move, because the folder never moved and the shortened name kept for it names no folder.
+     */
+    public function testARefusedMoveGivesBackTheNameKeptBefore(): void
+    {
+        [, , $batch] = $this->twoEpisodes();
+        $this->choiceBefore = new MediaTitleFolderChoice(7, self::FOLDER, 'tvdb-442839', '2026-01-02 03:04:05');
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true], manager: 'refuses');
+
+        self::assertSame(
+            ['keep ' . self::SHORTER . ' ', 'move ' . self::SHORTER, 'restore 7 ' . self::FOLDER . ' tvdb-442839 2026-01-02 03:04:05 '],
+            $this->asked,
+        );
+    }
+
+    /** A media manager that holds the title at another folder moves nothing, so the name kept for the move is taken back. */
+    public function testATitleTheManagerHoldsElsewhereTakesBackTheKeptName(): void
+    {
+        [$one, , $batch] = $this->twoEpisodes();
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true], manager: 'elsewhere');
+
+        self::assertDirectoryExists($this->root . '/' . self::FOLDER);
+        self::assertTrue($batch->getOutcome($one)?->isFailed());
+        self::assertSame(['keep ' . self::SHORTER . ' ', 'move ' . self::SHORTER, 'forget ' . self::SHORTER], $this->asked);
     }
 
     /** A floor the cut cannot keep leaves the folder, and says so. */

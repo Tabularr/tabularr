@@ -207,7 +207,10 @@ most any of its files needs, and asks the title's Sonarr or Radarr to move the f
 `moveFiles`, as Rename Title Folders to Match Media Manager does. Before it asks, it marks the new
 name as kept on purpose in `media_title_folder_choices` with the reason `shortened`, so a run
 stopped at any point leaves the folder either moved and kept or not moved, with a mark that matches
-no folder and so holds nothing back. The run then waits for the move and moves every stored path
+no folder and so holds nothing back. When the media manager refuses the move, or holds the title at
+another folder, nothing moved, so the title gets back the mark it had before, or none. A request
+it accepted keeps the mark even when the run stops waiting, because the media manager can still
+finish the move. The run then waits for the move and moves every stored path
 under the old folder to the new one with `MediaLocationMoveRepository::rewrite()` in one
 transaction, so the title and its files keep their ids, their history, and the kept mark. It does
 that before it tells the media servers, because a media server's answer about a folder the library
@@ -215,9 +218,9 @@ does not hold yet would add a second title there. A run stopped between the move
 leaves the rows at the old folder, and the next library scan moves the title to the folder its
 media manager lists, as MEDIA_IDENTITY.md "A title folder moved outside the app keeps its title"
 describes. When a title already stands at the new folder the rows stay, and a warning says so.
-The run then follows the files to the new folder and tells the media servers. Each name the task gives a file is recorded in
-`media_file_shortened_names`, by the file's path, so Rename Files in Media Manager leaves it alone
-until something else renames the file.
+The run then follows the files to the new folder and tells the media servers. Each name the task
+gives a file is recorded in `media_file_shortened_names`, by the file's path, so Rename Files in
+Media Manager leaves it alone until something else renames the file.
 
 ### Sidecar allowance
 

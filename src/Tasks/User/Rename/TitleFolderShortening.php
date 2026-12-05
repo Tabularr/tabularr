@@ -32,6 +32,7 @@ use App\MediaManager\MediaManagerPathContexts;
 use App\MediaManager\MediaManagerPathRouter;
 use App\MediaManager\Models\MediaManagerFolderRename;
 use App\MediaManager\Models\MediaManagerFolderRenameState;
+use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\User\Manage\MovedAlong;
@@ -164,22 +165,30 @@ class TitleFolderShortening
         if ($renamer === null) {
             return $plan->keptBecause('no Sonarr or Radarr holds its title');
         }
+        $before = null;
         if (!$dryRun) {
             // The name is kept before the request, so a run stopped after it leaves the folder
-            // moved with its name kept, and a folder that never moved matches no kept name.
-            $kept = $this->folderChoices->keepShortened($plan->titlePath, $plan->newName, '', DbClock::now())->log($this->resultHandler, __METHOD__);
+            // moved with its name kept. The mark the title had is read first, so a request the
+            // media manager answers without moving anything gives it back.
+            $found = $this->folderChoices->findForTitlePath($plan->titlePath)->log($this->resultHandler, __METHOD__);
+            $kept = $found->isFailure() ? $found : $this->folderChoices->keepShortened($plan->titlePath, $plan->newName, '', DbClock::now())->log($this->resultHandler, __METHOD__);
             if ($kept->isFailure()) {
                 return $plan->keptBecause('Tabularr could not record its new name as one kept on purpose, so it did not ask ' . $plan->manager . ' to move it');
             }
+            $before = $found->getValue();
         }
 
         $requested = $renamer->moveTitleFolder($plan->titlePath, $plan->newName)->log($this->resultHandler, __METHOD__);
         if ($requested->isFailure()) {
+            $this->giveBackChoice($plan, $dryRun, $before);
+
             return $plan->keptBecause($plan->manager . ' did not move it: ' . $requested->getMessage());
         }
         // getStatus() rather than isNoOp(): the isFailure() guard above narrows the Result past a
         // no-op for PHPStan, which then deems the check impossible.
         if ($requested->getStatus() === ResultStatus::NoOp) {
+            $this->giveBackChoice($plan, $dryRun, $before);
+
             return $plan->keptBecause($plan->manager . ' holds its title at another folder');
         }
         $rename = $requested->getValue();
@@ -194,6 +203,23 @@ class TitleFolderShortening
         }
 
         return $this->awaitMove($plan, $renamer, $rename, $askMediaServers);
+    }
+
+    /**
+     * Gives the title back the mark it had before a real run kept the shortened name, or no mark
+     * when it had none, once the media manager answered without moving the folder. A request it
+     * accepted keeps the shortened name even when the move does not finish in time, because the
+     * media manager can still move the folder after the run gives up waiting.
+     */
+    private function giveBackChoice(TitleFolderPlan $plan, bool $dryRun, ?MediaTitleFolderChoice $before): void
+    {
+        if ($dryRun || $plan->newName === null) {
+            return;
+        }
+        $restored = $before === null
+            ? $this->folderChoices->forgetShortened($plan->titlePath, $plan->newName)
+            : $this->folderChoices->keep($before->mediaTitleId, $before->folderName, $before->managerId, $before->keptAt, $before->reason);
+        $restored->log($this->resultHandler, __METHOD__);
     }
 
     /** The folder's plan once the media manager answered a request that moves it. */

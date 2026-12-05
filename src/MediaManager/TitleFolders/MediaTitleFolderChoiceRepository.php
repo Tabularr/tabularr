@@ -91,6 +91,30 @@ class MediaTitleFolderChoiceRepository
     }
 
     /**
+     * Takes back the mark {@see keepShortened()} gave the title at `$titlePath` for `$folderName`,
+     * when its media manager moved nothing, so the title is left with no mark. A mark any other run
+     * or person gave it since stays.
+     *
+     * @return Result<int>
+     */
+    public function forgetShortened(string $titlePath, string $folderName): Result
+    {
+        return $this->runner->execute(
+            'DELETE FROM media_title_folder_choices
+              WHERE media_title_id IN (SELECT mt.id FROM media_titles mt WHERE mt.title_path = :title_path)
+                AND folder_name = :folder_name
+                AND reason = :reason',
+            [
+                ':title_path'  => [PathNormalizer::normalize($titlePath), SQLITE3_TEXT],
+                ':folder_name' => [$folderName, SQLITE3_TEXT],
+                ':reason'      => [MediaTitleFolderChoice::REASON_SHORTENED, SQLITE3_TEXT],
+            ],
+            'forgetShortened',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * Removes the title's mark, so the report shows its folder for every difference again.
      *
      * @return Result<int>
