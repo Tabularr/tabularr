@@ -150,6 +150,51 @@ final class LibraryPathMoveTest extends TestCase
     }
 
     /**
+     * The follow-up writes the files of a large moved path in chunks of at most
+     * {@see LibraryRepository::AFFINITY_CHUNK_FILES} files, one write each, so a person's own
+     * write waits behind one chunk rather than behind the whole path. A folder that holds more
+     * files than a chunk is written alone.
+     */
+    public function testTheFilesOfALargeMovedPathAreWrittenInChunks(): void
+    {
+        $movies = $this->libraryId('movies');
+        $this->db()->exec('BEGIN');
+        $statement = $this->db()->prepare('INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, library_id, created_at) VALUES (:path, :name, \'mkv\', 5, 1, :library, \'' . self::NOW . '\')');
+        self::assertNotFalse($statement);
+        $folders = ['Big Folder' => 25_000];
+        for ($folder = 0; $folder < 150; $folder++) {
+            $folders['Folder ' . $folder] = 300;
+        }
+        foreach ($folders as $folder => $count) {
+            for ($file = 0; $file < $count; $file++) {
+                $statement->bindValue(':path', $this->moved . '/' . $folder . '/' . $file . '.mkv', SQLITE3_TEXT);
+                $statement->bindValue(':name', $file . '.mkv', SQLITE3_TEXT);
+                $statement->bindValue(':library', $movies, SQLITE3_INTEGER);
+                self::assertNotFalse($statement->execute());
+                $statement->reset();
+            }
+        }
+        $this->db()->exec('COMMIT');
+        $underPath = "file_path LIKE '" . $this->moved . "/%'";
+        self::assertSame(70_003, $this->db()->querySingle('SELECT COUNT(*) FROM media_files WHERE library_id = ' . $movies . ' AND ' . $underPath));
+
+        $saved = $this->sync()->saveLibraries($this->entries(moved: true), deferAffinity: true);
+        self::assertTrue($saved->isSuccess(), $saved->getMessage());
+        $repository = $this->container()->get(LibraryRepository::class);
+        self::assertInstanceOf(LibraryRepository::class, $repository);
+        $recompute = $repository->recomputeMediaFileLibraryAffinityUnder([$this->moved]);
+
+        self::assertTrue($recompute->isSuccess(), $recompute->getMessage());
+        $value = $recompute->getValue();
+        self::assertIsArray($value);
+        self::assertSame(70_003, $value['updated_rows'] ?? null);
+        // 150 folders of 300 files fill three writes of up to 20,000 files, the folder of 25,000 is
+        // written alone, and the three films join one of the three.
+        self::assertSame(4, $value['chunks'] ?? null, 'The files of the moved path were not written in chunks.');
+        self::assertSame(70_003, $this->db()->querySingle('SELECT COUNT(*) FROM media_files WHERE library_id = ' . $this->libraryId('films') . ' AND ' . $underPath));
+    }
+
+    /**
      * A config.json edited by hand that moves the path holding most of the files is applied at the
      * next start, because the bulk deletion guard counts only what the config stops covering, and
      * the moved path is still covered.

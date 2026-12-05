@@ -258,12 +258,14 @@ class NfoReadPass
                 }
                 $checked++;
                 $reading = $outcome->getValue();
-                if ($reading->hash === null || $reading->hash === $row->contentHash) {
+                // A file whose values this path does not read is stored without them, under the
+                // unread hash of its bytes, so it is compared in that form.
+                $kept = $paths->reads($row->path) || $reading->byTabularr ? $reading : $reading->withoutValues();
+                if ($reading->hash === null || $kept->hash === $row->contentHash) {
                     continue;
                 }
                 $refilled = $this->refilled($row, $reading, $filledIds, $filledByHash);
-                $reading = $reading->withoutBytes();
-                $readings[] = [$row, $paths->reads($row->path) || $reading->byTabularr ? $reading : $reading->withoutValues(), $refilled];
+                $readings[] = [$row, $kept->withoutBytes(), $refilled];
             }
             $corrected += $this->write($readings);
         } while (count($batch->getValue()) === SettingsRegistry::NFO_READ_BATCH);

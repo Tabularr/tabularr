@@ -309,6 +309,17 @@ All notable changes to this project are documented here. The format follows
   `\u0000`, and it also refused a backup whose path held a backslash followed by the letters u0000,
   which holds no such byte. It now counts the backslashes before each match and refuses only the
   real byte.
+- **Library — Deep Scan & Update leaves an unchanged NFO file alone where its values are not
+  read.** In a library path that does not read NFO files, Tabularr still notes a file it wrote that
+  somebody changed, and every Deep Scan & Update wrote that file's record again and counted it as
+  corrected, 36,758 files on a large library in each run. Such a file is now written and counted
+  only when its content changed. The first Deep Scan & Update after the update writes each one
+  once more.
+- **Performance — Moving a large library path to another library no longer holds up other
+  changes.** After *Move to Library…* answers, Tabularr points every file under the path at its
+  new library, and it did that in one write, so another change made meanwhile, such as a setting
+  saved or a task started, waited up to 2.4 seconds for a path of 317,000 files. It now writes the
+  files in parts of at most 500 folders, and such a change waits at most about 0.3 seconds.
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
   When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`
