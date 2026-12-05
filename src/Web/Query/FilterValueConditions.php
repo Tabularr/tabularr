@@ -10,6 +10,7 @@ use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
+use App\Library\Merge\MetadataSourceCounts;
 use App\MediaTable\Fields\CalculatedFieldCatalog;
 use App\MediaTable\Fields\EpisodeOrdinal;
 use App\MediaTable\Fields\FilterDate;
@@ -901,6 +902,27 @@ final class FilterValueConditions
      *
      * @param list<mixed> $values
      */
+    /**
+     * The stored keys a Metadata Sources rule matches: each value it names, and each media manager
+     * whose upstream a value is, because the column names TheTVDB after Sonarr, TMDB after Radarr,
+     * and MusicBrainz after Lidarr wherever a title does not store the upstream itself.
+     *
+     * @param array<array-key, mixed> $values
+     * @return list<string>
+     */
+    public static function metadataSourceKeys(array $values): array
+    {
+        $keys = [];
+        foreach ($values as $value) {
+            $key = mb_trim(Cast::toString($value));
+            if ($key !== '') {
+                array_push($keys, ...MetadataSourceCounts::keysNaming($key));
+            }
+        }
+
+        return array_values(array_unique($keys));
+    }
+
     public static function buildJsonObjectKeyCondition(string $col, string $operator, array $values, SqlPlaceholderAllocator $alloc): ?SqlFragment
     {
         if ($operator === 'is_null') {

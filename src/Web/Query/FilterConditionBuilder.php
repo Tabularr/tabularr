@@ -660,7 +660,7 @@ class FilterConditionBuilder
         // a filter set, so only the plain file and title grains land here.
         // The sources a title's details came from are the keys of a JSON object, matched by key.
         if ($source === 'title' && MediaColumnReferenceCatalog::holdsJsonNameKeys($source, $field)) {
-            return FilterValueConditions::buildJsonObjectKeyCondition(FilterColumns::qualifiedColumn($alias, $source, $field), $operator, array_values($values), $alloc);
+            return FilterValueConditions::buildJsonObjectKeyCondition(FilterColumns::qualifiedColumn($alias, $source, $field), $operator, FilterValueConditions::metadataSourceKeys($values), $alloc);
         }
         if (in_array($source, ['title', 'mediamanager_title', 'mediamanager_file'], true) && MediaColumnReferenceCatalog::holdsJsonNameList($source, $field)) {
             return FilterValueConditions::buildJsonTextArrayCondition(FilterColumns::qualifiedColumn($alias, $source, $field), $operator, $values, $alloc);

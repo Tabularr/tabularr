@@ -99,6 +99,14 @@ final class CatalogTemplateFieldValueSourceTest extends TestCase
         self::assertSame('Radarr, TMDB, File tags', $values['title.metadata_sources'] ?? null);
     }
 
+    /** A media manager's upstream prints right after the manager, as the column and the band name it. */
+    public function testMetadataSourcesPrintAManagersUpstreamAfterIt(): void
+    {
+        $values = self::loadRow("SELECT 3 AS media_file_id, '{\"sonarr\":14,\"plex\":2}' AS col_title_metadata_sources");
+
+        self::assertSame('Sonarr, TheTVDB, Plex', $values['title.metadata_sources'] ?? null);
+    }
+
     /** A fact a provider answers as a word from a fixed set prints its name, and its list of networks the names. */
     public function testAProvidersFactsPrintTheirNames(): void
     {

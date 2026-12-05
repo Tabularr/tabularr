@@ -114,7 +114,7 @@ final class FilterConditionExecutionTest extends TestCase
         $this->exec(
             "INSERT INTO media_title_details (media_title_id, status, studio, genres_json, metadata_sources_json) VALUES
                 (1, 'ended', 'A24', '[\"Sci-Fi\",\"Thriller\"]', '{\"radarr\":14,\"themoviedb\":6}'),
-                (2, 'continuing', 'Fox', '[\"Horror\"]', '{\"plex\":3}')",
+                (2, 'continuing', 'Fox', '[\"Horror\"]', '{\"sonarr\":4,\"plex\":3}')",
         );
 
         $this->exec(
@@ -429,6 +429,10 @@ final class FilterConditionExecutionTest extends TestCase
         yield 'title metadata sources eq never matches a count' => [$rule('title', 'metadata_sources', 'eq', ['14']), []];
         yield 'title metadata sources neq matches a title without the source' => [$rule('title', 'metadata_sources', 'neq', ['plex']), [1, 4, 5]];
         yield 'title metadata sources is_null matches a title that stores none' => [$rule('title', 'metadata_sources', 'is_null', []), [4, 5]];
+        // A media manager's upstream is a source of its titles, as the column names it after the manager.
+        yield 'title metadata sources eq finds a title from Sonarr under TheTVDB' => [$rule('title', 'metadata_sources', 'eq', ['thetvdb']), [2, 3]];
+        yield 'title metadata sources eq finds a title that stores its upstream itself' => [$rule('title', 'metadata_sources', 'eq', ['themoviedb']), [1]];
+        yield 'title metadata sources neq leaves out a title from Sonarr under TheTVDB' => [$rule('title', 'metadata_sources', 'neq', ['thetvdb']), [1, 4, 5]];
 
         // --- Title-grain people: a semi-join for the narrow operators, a correlated
         // EXISTS for the broad ones. Both must find the same rows for the same person.

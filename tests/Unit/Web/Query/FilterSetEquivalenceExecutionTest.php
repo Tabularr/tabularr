@@ -109,6 +109,8 @@ final class FilterSetEquivalenceExecutionTest extends TestCase
             'title JSON name array'     => [[self::rule('title', 'genres', 'eq', ['Drama'])], [1]],
             'title metadata source'     => [[self::rule('title', 'metadata_sources', 'eq', ['themoviedb'])], [1]],
             'neq on a metadata source'  => [[self::rule('title', 'metadata_sources', 'neq', ['themoviedb'])], [2, 3, 4, 5]],
+            'a manager upstream source' => [[self::rule('title', 'metadata_sources', 'eq', ['thetvdb'])], [1]],
+            'neq on a manager upstream' => [[self::rule('title', 'metadata_sources', 'neq', ['thetvdb'])], [2, 3, 4, 5]],
             'media-server JSON array'   => [[self::rule('emby_title', 'collections', 'is_not_null')], [1]],
             'media-server list value'   => [[self::rule('emby_title', 'collections', 'eq', ['Noir'])], [1]],
             'media-server list substring' => [[self::rule('emby_title', 'collections', 'contains', ['oi'])], [1]],

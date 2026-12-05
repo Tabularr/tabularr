@@ -233,6 +233,14 @@ describes.
   one, the path's value after a source's data went, and a value only a file Tabularr wrote gives
   count for no source.
 - A title no source gave a counted field stores nothing, so the band shows no line.
+- A media manager's details are its upstream's, so wherever the stored sources are named,
+  `MetadataSourceCounts::withUpstreams()` puts Sonarr's TheTVDB, Radarr's TMDB, and Lidarr's
+  MusicBrainz right after the manager, as in "Sonarr, TheTVDB, and Plex": the band's Metadata line,
+  the Media Table's Metadata Sources column, a template's value of the column, and the filter's list
+  of values, which offers MusicBrainz where a title stores Lidarr. A title that stores the upstream
+  keeps it in its own place. The filter matches an upstream on the titles that store it and on the
+  titles that store its manager, through `MetadataSourceCounts::keysNaming()`. Nothing about the
+  upstream is stored, so the stored counts stay the merge's own.
 - The count rides on the picks the merge makes anyway, and the value is written by the statement
   that writes the title's other details, so it adds no read and no statement. A merge of a library
   of 69,529 titles with every kind of source ran 188,524 statements before and after it. The first
