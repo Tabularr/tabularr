@@ -14,6 +14,7 @@ use Site\Release\ReleasePlan;
 use Site\SiteApp;
 use Site\View\BrandView;
 use Site\View\Logo;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -21,6 +22,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * the header, footer and About page show the kit's lockups, the favicon is the slate app icon,
  * the zip is true to its sources, and every file is served and released.
  */
+#[ReadsFolders('web/assets/fonts/ibm-plex', 'web/assets/img/logos')]
 final class SiteBrandTest extends TestCase
 {
     use CreatesTemporaryDirectories;

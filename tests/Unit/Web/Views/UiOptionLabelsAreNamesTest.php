@@ -11,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use Tests\Support\ReadsFolders;
 
 /**
  * Dropdown, radio and segmented-control options are names, not descriptions.
@@ -35,6 +36,7 @@ use SplFileInfo;
  * The exemption list is keyed by relative path and exact label. It starts empty:
  * fix the text rather than exempt it.
  */
+#[ReadsFolders('src/Web/Presenters', 'src/Web/Views', 'web/assets/js/app')]
 final class UiOptionLabelsAreNamesTest extends TestCase
 {
     private const string VIEWS_DIR = __DIR__ . '/../../../../src/Web/Views';

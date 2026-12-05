@@ -13,6 +13,7 @@ use App\Web\Models\SettingsSearchEntry;
 use App\Web\Services\SettingsSearchIndex;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -26,6 +27,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * rules are rules rather than facts about today's pages, and pinning them to the live text
  * would make every reworded label a failing test.
  */
+#[ReadsFolders('src/Web/Views')]
 final class SettingsSearchIndexTest extends TestCase
 {
     use CreatesTemporaryDirectories;

@@ -107,6 +107,24 @@ class SubtitleContentFactsRepository
     }
 
     /**
+     * Deletes the facts kept under every key from `$from` up to but not including `$to` except
+     * `$keep`, which {@see SubtitleContentFactsService} asks for with the range of a rewritten file's
+     * version keys when it keeps a new version, so the file's older versions leave no rows behind.
+     * The range reads the primary key, so the delete reads only the rows it deletes.
+     *
+     * @return Result<int> how many rows it deleted
+     */
+    public function deleteBetween(string $from, string $to, string $keep): Result
+    {
+        return $this->runner->execute(
+            'DELETE FROM runtime.cache_subtitle_content_facts WHERE content_hash >= :from AND content_hash < :to AND content_hash <> :keep',
+            [':from' => [$from, SQLITE3_TEXT], ':to' => [$to, SQLITE3_TEXT], ':keep' => [$keep, SQLITE3_TEXT]],
+            __METHOD__,
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * Keeps the facts of one content, replacing what an earlier reading kept.
      *
      * @return Result<int>

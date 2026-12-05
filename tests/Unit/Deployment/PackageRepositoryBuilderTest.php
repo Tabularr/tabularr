@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
+use Tests\Support\ReadsFolders;
 
 /**
  * The rules of the package repository's builder that need no package tool.
@@ -15,6 +16,7 @@ use Symfony\Component\Process\Process;
  * Building a repository takes dpkg, rpm, createrepo_c, and a signing key, and the lab runs that.
  * What it offers, what it refuses, and the order it uploads are plain Python, so they run here.
  */
+#[ReadsFolders('deploy/repository')]
 final class PackageRepositoryBuilderTest extends TestCase
 {
     /** Two published versions with one file each, and the helpers the cases share. */

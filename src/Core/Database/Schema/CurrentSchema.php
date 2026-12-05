@@ -1508,6 +1508,8 @@ final class CurrentSchema
         }
         // The index of the fetched provider records the counts of Metadata Matches read. See V293MatchesFetchedIndex.
         $this->db->exec(self::MATCHES_FETCHED_INDEX);
+        // The live files by media item, which the Posters view's set reads. See V294PostersMatchIndex.
+        $this->db->exec(self::POSTERS_MATCH_INDEX);
     }
 
     /**
@@ -3479,6 +3481,16 @@ END',
      */
     public const string MATCHES_FETCHED_INDEX = 'CREATE INDEX IF NOT EXISTS idx_metadataprovider_titles_fetched
         ON metadataprovider_titles(connection_id, media_title_id, provider_id, tvdb_id, tmdb_id) WHERE fetched = 1';
+
+    /**
+     * The live files by their media item, with the column that makes them live, so the statement
+     * that builds the Posters view's set, which counts each title's live files, reads this index of
+     * about 13 MB rather than the 320 MB of `media_files` on a library of a million files, and reads
+     * the media items in the order of their ids. With the table not in memory that statement took
+     * 9.4 seconds and takes 0.6 with the index. See V294PostersMatchIndex.
+     */
+    public const string POSTERS_MATCH_INDEX = 'CREATE INDEX IF NOT EXISTS idx_media_files_item_live
+        ON media_files(media_item_id, deleted_at) WHERE deleted_at IS NULL';
 
     /**
      * The key a title's credit is unique on: a person in a role, once from the sources that are no

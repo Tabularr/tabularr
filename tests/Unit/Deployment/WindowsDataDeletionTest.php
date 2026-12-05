@@ -51,14 +51,17 @@ use App\Web\Setup\WebhookPortMoveLock;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 use Tests\Support\Deployment\LocksDataRoots;
+use Tests\Support\ReadsConstants;
 
 /**
  * Deleting all data on Windows deletes what Tabularr stored, also where a link of the data root
  * or of one of its own folders leads, follows no other link, and names what it left.
  *
  * It runs `deploy/windows/installer/delete-data-root.ps1`, which Setup and the uninstaller run,
- * on data roots it makes.
+ * on data roots it makes. It reads the file name of every class under src that keeps a file in the
+ * data root, so the check runs it for a changed class that declares one.
  */
+#[ReadsConstants('src', 'FILE_NAME', 'DEFAULT_FILE_NAME', 'DB_FILE_NAME', 'KEY_FILE')]
 final class WindowsDataDeletionTest extends TestCase
 {
     use LocksDataRoots;

@@ -158,7 +158,7 @@ final class GateLanding
         if ($renumbered !== null) {
             $tree = $renumbered['tree'] ?? throw new GateRefusal('the renumbered merge has no tree.');
             $second = $renumbered['commit'];
-            $renumbering = GateRenumber::lines($renumbered['renamed']);
+            $renumbering = GateRenumber::lines($renumbered['renamed'], $renumbered['joined']);
             $message = self::withTrailers($message, $renumbering);
         } else {
             $merged = GateGit::run($repository->common, ['--attr-source=' . $head, 'merge-tree', '--write-tree', '--name-only', '--no-messages', $head, $tip]);
@@ -264,7 +264,9 @@ final class GateLanding
         $candidate = $merge['commit'];
         $changes = GateGit::changes($repository->common, $head, $candidate);
         foreach ($merge['renumbered'] as $line) {
-            echo 'gate: ', $repository->target, ' already holds the number, so the merge brings a commit that renumbers the step. ', $line, ".\n";
+            echo 'gate: ', str_starts_with($line, 'Joined: ')
+                ? 'both ' . $repository->target . ' and the branch add lines at the same place of a schema file, so the merge puts ' . $repository->target . '\'s first and then the branch\'s. '
+                : $repository->target . ' already holds the number, so the merge brings a commit that renumbers the step. ', $line, ".\n";
         }
         echo 'gate: testing ', substr($candidate, 0, 9), ', the merge of ', $this->request['branch'], ' into ', $repository->target, ' ', substr($head, 0, 9), ', ', count($changes), " files changed.\n";
 
@@ -341,7 +343,8 @@ final class GateLanding
                 count($outcome->slow),
                 implode(', ', $outcome->tools),
                 $this->used(', and '),
-                $merge['renumbered'] === [] ? '' : "\nIt renumbered the steps whose numbers " . $repository->target . " already held:\n  " . implode("\n  ", $merge['renumbered']),
+                $merge['renumbered'] === [] ? '' : "\nIt renumbered the steps whose numbers " . $repository->target . ' already held'
+                    . (preg_grep('/^Joined: /', $merge['renumbered']) === [] ? '' : ', and joined the schema files both sides added to') . ":\n  " . implode("\n  ", $merge['renumbered']),
                 $red === [] ? '' : "\n" . $repository->target . " still fails these, which are no branch's:\n  " . implode("\n  ", $red),
                 $memory === null ? '' : "\n" . $memory,
             ),

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Web\HxSwapInventory;
 
 /**
@@ -53,6 +54,7 @@ use Tests\Support\Web\HxSwapInventory;
  * are none, and {@see self::testEveryModeIsALiteralTheTemplateCanBePinnedOn} fails the
  * build if one appears.
  */
+#[ReadsFolders('src/Web/Views')]
 final class HxSwapModesArePinnedTest extends TestCase
 {
     private const string VIEWS_DIR = __DIR__ . '/../../../../src/Web/Views';
