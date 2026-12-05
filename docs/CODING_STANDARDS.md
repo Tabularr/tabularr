@@ -29,7 +29,7 @@ Read this header, then the sections the table below names for what your change t
 |---|---|
 | Any code | [Follow the Happy Path](#follow-the-happy-path), [Result Class](#result-class-no-exceptions), [Prose — comments, docblocks and docs](#prose--comments-docblocks-and-docs) |
 | The schema or a table | [Schema changes](#schema-changes), [SQL & Database Handling](#sql--database-handling), [Schema naming](#schema-naming), [Media identity](#media-identity-is-durable--never-auto-delete-it) |
-| A repository or a query | [SQL & Database Handling](#sql--database-handling), [Database row models](#database-row-models--final-readonly--fromrow), [Casting `mixed` Values](#casting-mixed-values-phpstan) |
+| A repository or a query | [SQL & Database Handling](#sql--database-handling), [Database row models](#database-row-models--final-readonly--fromrow), [Speed checks](#speed-checks), [Casting `mixed` Values](#casting-mixed-values-phpstan) |
 | A setting | [Settings storage](#settings-storage--one-owner-per-key), ["Automatic" settings](#automatic-settings--the-app-sizes-it-for-this-machine), [Caching](#caching--cross-worker-invalidation-appcorecache) |
 | A task | [Task options](#task-options--three-tiers-one-owner), [Task identity](#task-identity), [ProcessOutcome](#processoutcome--one-resolution--orthogonal-effects), [File reports](#file-reports--every-result-says-what-happened-to-the-file), [Skip reasons](#skip-reasons--declared-on-the-task), [Output-file identity](#output-file-identity--install-through-fileinstaller-never-declare-a-replacement), [Scheduling](#scheduling--the-scheduler-enqueues-it-never-executes) |
 | The scan | [A library scan fills what it finds](#a-library-scan-fills-what-it-finds--refreshes-belong-to-scan--update), [Media identity](#media-identity-is-durable--never-auto-delete-it) |
@@ -78,6 +78,7 @@ These rules hold for every change.
 - [SQL & Database Handling](#sql--database-handling)
   - [Schema naming](#schema-naming)
   - [Database row models — `final readonly` + `fromRow()`](#database-row-models--final-readonly--fromrow)
+  - [Speed checks](#speed-checks)
 - [Paths — `PathNormalizer` is the single normalizer](#paths--pathnormalizer-is-the-single-normalizer)
   - [A NUL byte is refused where a path comes in](#a-nul-byte-is-refused-where-a-path-comes-in)
 - [Media identity is durable — never auto-delete it](#media-identity-is-durable--never-auto-delete-it)
@@ -498,6 +499,41 @@ A row that crosses the repository boundary becomes a typed model, which is the s
 
 
 ---
+
+### Speed checks
+
+A speedup carries a check that runs in the gate and fails when the speedup is undone, because a
+slowdown found in the live server's slow request lines has already made a person wait. A timing
+cannot be that check, since it moves with the machine's load, so the check is one of three things
+that do not:
+
+- A query plan. The plan seeks the index the speedup chose and scans no large table, on the schema
+  a fresh install builds and with a large library's planner statistics, so SQLite plans as it does
+  on a server. `HotQueryPlansOnLiveStatisticsTest` loads those statistics from
+  `Tests\Support\Database\LiveLibraryStatistics` and plans the real statement: one a builder
+  makes, or every statement a repository runs, recorded with `SqliteConnection::recordingStatements()`.
+  A plan test on a table of a few rows says less, because SQLite seeks almost anything in a small
+  table, and an index copied into the test passes while the schema lacks it.
+- A statement count. `HotRequestStatementsTest` serves each request a person waits on, steady and
+  on a second worker, and holds it to the statements it runs now, counted with every repeat through
+  `SqliteConnection::countingStatements()`. A change that needs a statement more raises the request's
+  budget in the same diff, where a reviewer sees it.
+- A kept count never counted live. The same test fails when a steady request or the second worker
+  counts again a value `SharedCounts` stores for every worker, or counts a Folder view's files that
+  the kept count in `cache_folder_counts` answers.
+
+Every class that runs SQL for a request a person waits on is named by a test that reads
+`EXPLAIN QUERY PLAN`. The requests are the Media table and its counts, the title page, search, the
+top bar, and Metadata Matches, and `HotRequestQueriesHavePlanTestsTest` follows their controllers'
+constructors to every class that runs SQL. The classes that had no plan test when the rule came are
+listed in `tests/Unit/Meta/fixtures/hot-queries-without-plan-tests.txt`, which only shrinks, so a
+class newly reached carries its plan test from the start. A new query in a class already named is
+not caught by the guard, so its author adds its plan to the class's plan test.
+
+Before each release, `tools/speed-run.php` times the same requests and a plain library scan on a
+large library and names any that got more than a fifth slower than the release before, as
+[VERSIONING.md](VERSIONING.md#release-procedure) and
+[TABLE_BENCHMARK.md](TABLE_BENCHMARK.md#the-timed-speed-run) say.
 
 ## Paths — `PathNormalizer` is the single normalizer
 
