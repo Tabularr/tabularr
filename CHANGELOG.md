@@ -16,6 +16,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The Episode Matching area of Metadata Matches names the order a series follows through its
+  Plex library.** A series that sets no order of its own in Plex follows its library's default, and
+  its card now says which one, such as *Plex: the library's default, The Movie Database (Aired)*, as *Set
+  Episode Order in Plex* does. Tabularr reads each Plex library's default order when it reads the
+  server's libraries, so the name appears after the next scan of the library that reads Plex.
+
+- **UI — *Set Episode Order in Plex* for several series sums each series up on one line.** The
+  Episodes column says how many files are not right afterward and of how many, such as *12 not right
+  of 89*, and Order Now gives the order's name first. The toolbar's *Read Again from Plex* is the one
+  button that reads the series again, a read more than a week old shows *Out of Date* beside the
+  series' name, the note on what happens when the task runs stands at the top of the dialog, the
+  progress keeps to the toolbar's line, and an opened series stands inset under its row.
+
+- **UI — Four long tooltips say what the control does, and a help popover beside it gives the
+  reason.** The sort buttons in the Column Preset Builder, the *Kept* badge on the Backups page of
+  Settings, and *Keep Held Libraries* and *Remove Held Libraries* on the Status page of Settings
+  now say in one short sentence what they do. The help icon over the sort buttons says how a sort
+  works in Folder View, the one beside *Kept* says why that backup stays, and the one beside the two
+  held-library buttons says which to press when.
+
 - **UI — Help on buttons, badges, and headers shows in Tabularr's own tooltip.** About 440 hints
   that the browser showed late, in its own font, on one long line, such as the Column Builder's
   sort button, now open in Tabularr's tooltip after a short pause, at once on a keyboard focus,
@@ -289,6 +309,17 @@ All notable changes to this project are documented here. The format follows
   "Not connected: Sonarr. The styles on the media manager columns mark none of its files." The
   files of the manager that can be used keep their marks, and a style and a filter read the same
   values.
+- **UI — *Set Episode Order in Plex* counts the episodes of the library it shows.** For a series
+  in two libraries, the filters over the list counted both libraries' episodes, such as *All 46*
+  over a list of 23. Each filter now counts the library chosen beside it, and its count changes with
+  that choice.
+
+- **UI — The library header on the Media page keeps Explore Library at its top right when it shows
+  no posters.** A library with no file yet, or with nothing on its shelf, drew *Recently added* and
+  *Explore Library* halfway down the header, and started the recent line in the middle of it. They
+  now sit at the top right, with the recent line right after the library's name, as they do over a
+  shelf of posters.
+
 - **Internal — The container image passes its install check again.** The check's artifact row
   expects the status line sender the image keeps on purpose, and its PUID and PGID rows turn on
   Merge and Split Cues, which Merge Duplicate Cues needs, so the three rows no longer fail an image

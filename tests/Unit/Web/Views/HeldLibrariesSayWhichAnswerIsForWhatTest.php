@@ -9,6 +9,7 @@ use App\Config\Model\LibraryPath;
 use App\Library\Cleanup\HeldAnswer;
 use App\Library\Cleanup\HeldRemoval;
 use App\Web\Presenters\HeldLibrariesPanel;
+use App\Web\Presenters\HelpIcon;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
@@ -33,7 +34,8 @@ final class HeldLibrariesSayWhichAnswerIsForWhatTest extends TestCase
         self::assertSame('Press ' . self::REMOVE_WHEN . ', or press ' . self::KEEP_WHEN . '.', HeldAnswer::choice());
     }
 
-    public function testEachButtonCarriesItsCaseOnHover(): void
+    /** Each button says on hover what it does, and the help beside the two says the case each is for. */
+    public function testEachButtonSaysWhatItDoesAndTheHelpBesideThemSaysTheCases(): void
     {
         $html = $this->views()->render('partials/held-libraries-answers.php', [
             'heldRemoval' => $this->removal(),
@@ -41,8 +43,14 @@ final class HeldLibrariesSayWhichAnswerIsForWhatTest extends TestCase
             'heldTarget'  => '#health',
         ]);
 
-        self::assertStringContainsString('data-tooltip="' . htmlspecialchars('Press ' . self::KEEP_WHEN . '.', ENT_QUOTES) . '"', $html);
-        self::assertStringContainsString('data-tooltip="Press ' . self::REMOVE_WHEN . '."', $html);
+        self::assertStringContainsString('data-tooltip="' . htmlspecialchars(HeldAnswer::Keep->does(), ENT_QUOTES) . '"', $html);
+        self::assertStringContainsString('data-tooltip="' . htmlspecialchars(HeldAnswer::Remove->does(), ENT_QUOTES) . '"', $html);
+        foreach (HeldAnswer::cases() as $answer) {
+            self::assertLessThanOrEqual(HelpIcon::MAX_HOVER_LENGTH, mb_strlen($answer->does()), $answer->label() . ' fits a hover.');
+        }
+        self::assertStringContainsString('data-help-title="Which Button to Press"', $html);
+        self::assertStringContainsString('<span class="help-popover-line">Press ' . self::REMOVE_WHEN . '.</span>', $html);
+        self::assertStringContainsString('<span class="help-popover-line">' . htmlspecialchars('Press ' . self::KEEP_WHEN . '.', ENT_QUOTES) . '</span>', $html);
     }
 
     public function testRestoreCompleteSaysWhichAnswerIsForWhat(): void

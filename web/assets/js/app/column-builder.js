@@ -998,15 +998,10 @@ function buildWidthCombobox(host, column) {
 }
 
 /**
- * What a sort does in Folder View, which closes each tooltip of a row's sort button, so the
- * button says in one sentence what it does and where.
- */
-const SORT_SCOPE = ", within each folder in Folder View, where a click on a table header sorts the folders";
-
-/**
  * What a row's sort button draws: its icon, its name, its tooltip, whether it is lit, and
  * whether the column can sort at all. A hidden column, or one whose metadata has no sort key,
- * cannot. The name says the state, and the tooltip says what the sort does.
+ * cannot. The name says the state, and the tooltip says what the sort does, while the help over
+ * the column of sort buttons says what a sort does in Folder View, which no hover holds.
  *
  * @param {ColumnBuilderColumn} column
  * @returns {{icon: string, label: string, tooltip: string, active: boolean, disabled: boolean}}
@@ -1017,12 +1012,12 @@ function columnSortButtonState(column) {
         return {icon: "column-sort-none", label: "Cannot sort by this column", tooltip: "Tabularr cannot sort the files by this column.", active: false, disabled: true};
     }
     if (column.sort === "asc") {
-        return {icon: "column-sort-asc", label: "Sorted ascending", tooltip: "Sorts the files in ascending order" + SORT_SCOPE + ".", active: true, disabled: false};
+        return {icon: "column-sort-asc", label: "Sorted ascending", tooltip: "Sorts the files in ascending order.", active: true, disabled: false};
     }
     if (column.sort === "desc") {
-        return {icon: "column-sort-desc", label: "Sorted descending", tooltip: "Sorts the files in descending order" + SORT_SCOPE + ".", active: true, disabled: false};
+        return {icon: "column-sort-desc", label: "Sorted descending", tooltip: "Sorts the files in descending order.", active: true, disabled: false};
     }
-    return {icon: "column-sort-none", label: "Sort files by this column", tooltip: "Sorts the files by this column" + SORT_SCOPE + ".", active: false, disabled: false};
+    return {icon: "column-sort-none", label: "Sort files by this column", tooltip: "Sorts the files by this column.", active: false, disabled: false};
 }
 
 /**

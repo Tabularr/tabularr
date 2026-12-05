@@ -599,12 +599,26 @@ function filterEpisodes(button) {
     }
 }
 
-/** Shows the episodes of one library. @param {HTMLElement} button */
+/**
+ * Shows the episodes of one library, and has each filter count that library's episodes from the
+ * counts of every library it carries.
+ *
+ * @param {HTMLElement} button
+ */
 function showLibrary(button) {
     press(button);
-    for (const list of button.closest("[data-set-order-series]")?.querySelectorAll("[data-set-order-of]") ?? []) {
+    const library = String(button.dataset.setOrderLibrary);
+    const series = button.closest("[data-set-order-series]");
+    for (const list of series?.querySelectorAll("[data-set-order-of]") ?? []) {
         if (list instanceof HTMLElement) {
-            list.hidden = list.dataset.setOrderOf !== button.dataset.setOrderLibrary;
+            list.hidden = list.dataset.setOrderOf !== library;
+        }
+    }
+    for (const count of series?.querySelectorAll("[data-set-order-counts]") ?? []) {
+        /** @type {Record<string, number>} */
+        const counts = count instanceof HTMLElement ? JSON.parse(count.dataset.setOrderCounts ?? "{}") : {};
+        if (library in counts) {
+            count.textContent = formatCount(counts[library]);
         }
     }
 }

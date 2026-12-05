@@ -34,6 +34,26 @@ final class MediaServerLibraryRepositoryTest extends TestCase
         self::assertNull($stored());
     }
 
+    /**
+     * The order a library's series follow when they set none follows each listing, also one no walk
+     * followed, and a listing that could not read it keeps the order stored before.
+     */
+    public function testTheEpisodeOrderALibraryFollowsIsStoredAndKeptWhenItWasNotRead(): void
+    {
+        $this->db()->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'plex-3', 'Plex', 'plex')");
+        $state = static fn(?string $order): MediaServerLibraryState => new MediaServerLibraryState('2', 'u', 'Series', 'show', 1, 1, 1, episodeOrder: $order);
+        $stored = fn(): mixed => $this->db()->querySingle('SELECT episode_order FROM mediaserver_libraries');
+
+        self::assertTrue($this->libraries()->upsertLibraryState(3, MediaServerService::from('plex'), $state('aired'), $this->now)->isSuccess());
+        self::assertSame('aired', $stored());
+        self::assertTrue($this->libraries()->updateLibraryDisplayMetadata(3, $state('tmdbAiring'), $this->now)->isSuccess());
+        self::assertSame('tmdbAiring', $stored());
+        self::assertTrue($this->libraries()->updateLibraryDisplayMetadata(3, $state(null), $this->now)->isSuccess());
+        self::assertSame('tmdbAiring', $stored(), 'A listing that could not read the order keeps it.');
+        self::assertTrue($this->libraries()->upsertLibraryState(3, MediaServerService::from('plex'), $state(null), $this->now)->isSuccess());
+        self::assertSame('tmdbAiring', $stored(), 'A walk after such a listing keeps it too.');
+    }
+
     public function testSectionStateRoundTripAndUpsertInPlace(): void
     {
         $this->db()->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'plex-3', 'Plex', 'plex')");

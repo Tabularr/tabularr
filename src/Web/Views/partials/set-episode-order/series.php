@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\ListWords;
-use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\Web\Config\Icon;
 use App\Web\Controllers\SetEpisodeOrderController;
 use App\Web\Help\HelpSubject;
@@ -93,13 +92,11 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
     <?php endif; ?>
     <?php if ($shown && $plan !== null): ?>
         <?php
-        $all = $plan->all();
-        $filters = [
-            ['', 'All', count($all)],
-            ['change', 'Changes', count(array_filter($all, static fn(PlannedEpisode $episode): bool => $episode->changes()))],
-            ['wrong', 'Not Right', $plan->notRight()],
-            ['mix', 'Watch History Mixes', count(array_filter($all, static fn(PlannedEpisode $episode): bool => $preview->markNote($episode) !== ''))],
-        ];
+        // Each filter counts the library the list shows, the first at the start, and carries every
+        // library's count, which app/set-episode-order shows when the toolbar switches libraries.
+        $filterCounts = $preview->filterCounts();
+        $firstLibrary = $plan->shows !== [] ? $plan->shows[0]->remoteId : '';
+        $filters = [['', 'All'], ['change', 'Changes'], ['wrong', 'Not Right'], ['mix', 'Watch History Mixes']];
         ?>
         <div class="list-toolbar so-toolbar">
             <?php if (count($plan->shows) > 1): ?>
@@ -113,8 +110,8 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
                 </div>
             <?php endif; ?>
             <div class="segmented-control segmented-control--sm so-filter" role="group" aria-label="Episodes">
-                <?php foreach ($filters as [$value, $label, $count]): ?>
-                    <button type="button" class="segmented-control__item" aria-pressed="<?= $value === '' ? 'true' : 'false' ?>" data-action="set-episode-order.episodes" data-set-order-filter="<?= ViewEscape::escape($value) ?>"><?= ViewEscape::escape($label) ?> <span class="segmented-control__count"><?= ViewEscape::escape(CountFormatter::format($count)) ?></span></button>
+                <?php foreach ($filters as [$value, $label]): ?>
+                    <button type="button" class="segmented-control__item" aria-pressed="<?= $value === '' ? 'true' : 'false' ?>" data-action="set-episode-order.episodes" data-set-order-filter="<?= ViewEscape::escape($value) ?>"><?= ViewEscape::escape($label) ?> <span class="segmented-control__count" data-set-order-counts="<?= ViewEscape::jsonAttribute($filterCounts[$value]) ?>"><?= ViewEscape::escape(CountFormatter::format($filterCounts[$value][$firstLibrary] ?? 0)) ?></span></button>
                 <?php endforeach; ?>
             </div>
             <div class="list-toolbar__end so-toolbar__end">

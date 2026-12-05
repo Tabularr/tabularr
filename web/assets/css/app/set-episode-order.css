@@ -93,6 +93,26 @@
     white-space: nowrap;
 }
 
+/* The button that opens a series, its name, and Out of Date share one line, where the name gives
+   way and is cut, so a long name never pushes the marker onto a line of its own. */
+.so-name__line {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    min-width: 0;
+}
+
+.so-name__line > .btn,
+.so-name__line > .badge {
+    flex: none;
+}
+
+.so-name__line > .so-name__text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 /* The libraries of a series read as a list where the columns do not fit, and each stands on a line
    of its own where they do. */
 .so-library + .so-library::before {
@@ -116,11 +136,11 @@
     }
 
     .so-series__now {
-        width: 15%;
+        width: 16%;
     }
 
     .so-series__new {
-        width: 21%;
+        width: 22%;
     }
 
     .so-series__libraries {
@@ -128,13 +148,7 @@
     }
 
     .so-series__episodes {
-        width: 12%;
-    }
-
-    /* The button that reads a series again from Plex, with the Out of Date marker above it when the
-       read is more than a week old, under a header that takes two lines where it must. */
-    .so-series__again {
-        width: 5.5rem;
+        width: 14%;
     }
 
     /* Only the name is cut, beside the button that opens the episodes, because a cell that
@@ -150,10 +164,6 @@
         text-overflow: ellipsis;
         white-space: nowrap;
         vertical-align: middle;
-    }
-
-    .so-series .so-name > .btn + .so-name__text {
-        max-width: calc(100% - var(--ctl-height-sm) - var(--space-2));
     }
 
     .so-series > tbody > tr > .so-now {
@@ -179,13 +189,12 @@
         width: 100%;
     }
 
-    .so-series .so-again {
-        white-space: normal;
-        text-align: center;
-    }
-
-    .so-series .so-again > .so-read {
-        justify-content: center;
+    /* Episodes holds one line, the count of files that are not right and of how many, so a badge
+       never pushes its row taller than its neighbors. */
+    .so-series > tbody > tr > .so-episodes {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 }
 
@@ -340,6 +349,15 @@
     padding: var(--space-6) var(--space-8) var(--space-8);
 }
 
+/* An opened series of the list stands inset under its row, past the column of boxes, with a line
+   of the accent down its left, so its episodes read as part of the series above them and not as
+   rows of the list. */
+.so-series .so-inner {
+    margin: 0 0 var(--space-4) 2.75rem;
+    padding: var(--space-5) 0 var(--space-5) var(--space-6);
+    border-left: 3px solid var(--accent);
+}
+
 /* Where the columns do not fit, a row is a block with the name of each column before its value. */
 @container (width < 960px) {
     .so-list,
@@ -435,6 +453,20 @@
 /* The progress of the shown page stays on one line, so the toolbar keeps its height while it changes. */
 .so-progress {
     white-space: nowrap;
+}
+
+/* In the list of series the progress stands on the line of the buttons and gives way before them,
+   cut at its end with the whole of it on hover, so the toolbar never takes a second line for it. */
+.so-toolbar__end--line {
+    flex-wrap: nowrap;
+    min-width: 0;
+}
+
+.so-toolbar__end--line > .so-progress {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* While another order of a series is read, what it replaces stays in sight under a dimmed cover

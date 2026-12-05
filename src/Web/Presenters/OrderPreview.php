@@ -124,6 +124,27 @@ final readonly class OrderPreview
         return $this->plan === null ? [] : $this->plan->of($show);
     }
 
+    /**
+     * How many episodes of each library every filter of the dialog shows, by the filter and then by
+     * the library's remote id. The list shows one library at a time, chosen in the toolbar, so a
+     * filter's count is that library's.
+     *
+     * @return array{'': array<string, int>, change: array<string, int>, wrong: array<string, int>, mix: array<string, int>}
+     */
+    public function filterCounts(): array
+    {
+        $counts = ['' => [], 'change' => [], 'wrong' => [], 'mix' => []];
+        foreach ($this->plan->shows ?? [] as $show) {
+            $episodes = $this->episodesOf($show);
+            $counts[''][$show->remoteId] = count($episodes);
+            $counts['change'][$show->remoteId] = count(array_filter($episodes, static fn(PlannedEpisode $episode): bool => $episode->changes()));
+            $counts['wrong'][$show->remoteId] = count(array_filter($episodes, static fn(PlannedEpisode $episode): bool => $episode->result->notRight()));
+            $counts['mix'][$show->remoteId] = count(array_filter($episodes, fn(PlannedEpisode $episode): bool => $this->markNote($episode) !== ''));
+        }
+
+        return $counts;
+    }
+
     public function mixes(): int
     {
         return $this->plan === null || $this->marks === null ? 0 : $this->marks->mixes($this->plan);
@@ -136,6 +157,35 @@ final readonly class OrderPreview
             $this->plan->all(),
             fn(PlannedEpisode $episode): bool => $this->movesUntilRefresh($episode),
         ));
+    }
+
+    /**
+     * The one line the list of several series gives a series in its Episodes column: how many files of every
+     * library are not right afterward and of how many, else how many are not known, else that every
+     * file is right. The badge holds the count and `of` the total beside it, empty when it says all.
+     *
+     * @return array{text: string, tone: BadgeTone, of: string}|null
+     */
+    public function episodesLine(): ?array
+    {
+        if ($this->plan === null) {
+            return null;
+        }
+        if ($this->plan->isSame()) {
+            return ['text' => 'No Change', 'tone' => BadgeTone::Neutral, 'of' => ''];
+        }
+        $total = count($this->plan->all());
+        $of = 'of ' . CountFormatter::format($total);
+        $notRight = $this->plan->notRight();
+        if ($notRight > 0) {
+            return ['text' => CountFormatter::format($notRight) . ' not right', 'tone' => BadgeTone::Danger, 'of' => $of];
+        }
+        $unknown = $this->plan->counts()[OrderResult::Unknown->value] ?? 0;
+        if ($unknown > 0) {
+            return ['text' => CountFormatter::format($unknown) . ' not known', 'tone' => BadgeTone::Neutral, 'of' => $of];
+        }
+
+        return ['text' => $total === 1 ? 'The file is right' : 'All ' . CountFormatter::format($total) . ' right', 'tone' => BadgeTone::Success, 'of' => ''];
     }
 
     /** @return list<array{text: string, tone: BadgeTone}> */
