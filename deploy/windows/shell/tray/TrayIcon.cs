@@ -518,9 +518,6 @@ namespace Tabularr.Tray
             string issue = LastIssue();
             if (issue != "")
             {
-                // The waiting server's sentence wraps in the box, and the report's indent makes it look
-                // like two, so it stands apart, as in Setup's own dialog.
-                issue = issue.Replace("  Tabularr Server is waiting", Environment.NewLine + "Tabularr Server is waiting");
                 MessageBox.Show(issue, "Tabularr startup problem", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
