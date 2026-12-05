@@ -133,6 +133,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — A filter you used before is quick again on every request of the Media table.**
+  Tabularr answers the browser with two workers, and the browser asks for the first two blocks of
+  the table at once, so each worker worked out a filter on its own. Tabularr now keeps what the
+  Media table works out for a filter, its matching files, the values of a calculated field, the
+  folders of a Folder View, and the order of a Folder View sorted by a column, where both workers
+  read it, and when both need the same one at once, one works it out while the other waits for it.
+  On a library of a million files, going back to a Folder View filtered to series took 176 to 193
+  ms and now takes 43 to 57 ms, and to one filtered to files with no subtitles 176 to 187 ms and
+  now 44 to 49 ms. The first visit of a filter on a calculated field, such as Duplicate Group Size,
+  takes about 0.1 seconds longer, 0.5 seconds rather than 0.4, because Tabularr stores its values
+  for both workers. A Flat View filtered on a calculated field now keeps its order for its later
+  blocks as well.
+
 - **Library — Shorten Long Filenames is now Shorten Long Paths for Windows.** Its key stays
   `180674e4`, so saved runs, schedules, triggers, and the API keep working, and the system schedule,
   presets, and triggers Tabularr named after the old name take the new one, while a name you gave
