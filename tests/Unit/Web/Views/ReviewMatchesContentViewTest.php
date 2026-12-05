@@ -638,7 +638,27 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         self::assertSame(2, preg_match_all('~<article class="card card--sm pm-row" data-match-target>\s*<p class="pm-row-bar"><i class="fa-solid fa-user-check pm-row-bar__icon" aria-hidden="true"></i> Needs a match</p>~', $toDecide), 'A title to decide shows a person with a check mark, because a person decides it, not the magnifying glass of Search Match.');
         self::assertStringNotContainsString('pm-label--needs', $toDecide, 'The bar says it once, not the label over the name too.');
-        self::assertMatchesRegularExpression('~<article class="card card--sm pm-row pm-row--matched" data-match-target>\s*<p class="pm-row-bar"><i class="fa-solid fa-check pm-row-bar__icon" aria-hidden="true"></i> Matched</p>~', $matched);
+        self::assertMatchesRegularExpression('~<article class="card card--sm pm-row pm-row--matched is-details" data-match-target>\s*<p class="pm-row-bar"><i class="fa-solid fa-check pm-row-bar__icon" aria-hidden="true"></i> Matched</p>~', $matched);
+    }
+
+    /**
+     * A Matched view is drawn with Details on, its switch on, and each title's comparison and
+     * candidates open, and every other view of Title Matching with Details off, so the script
+     * that applies a choice remembered for the view moves nothing on a view shown as it starts.
+     * The switch names its view and that default for the script.
+     */
+    public function testAMatchedViewIsDrawnWithDetailsOnAndEveryOtherViewWithItOff(): void
+    {
+        $toDecide = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [self::row('review')], 1);
+        $matched = $this->render(new ReviewMatchesQuery(ReviewMatchesQuery::MATCHED_PREFIX . 'themoviedb', providers: self::PROVIDERS), [self::row('matched')], 1, 'Matched TMDB');
+
+        self::assertMatchesRegularExpression('~<input type="checkbox"[^>]*data-details-view="matched-themoviedb" data-details-default="on" checked>~', $matched);
+        self::assertStringContainsString('aria-pressed="true" data-row-action="details"', $matched);
+        self::assertStringContainsString('<li class="pm-candidate is-details">', $matched);
+        self::assertDoesNotMatchRegularExpression('~<input type="checkbox"[^>]* checked~', $toDecide);
+        self::assertStringContainsString('data-details-view="review" data-details-default="off"', $toDecide);
+        self::assertStringContainsString('<li class="pm-candidate">', $toDecide);
+        self::assertStringNotContainsString('is-details', $toDecide);
     }
 
     /**
