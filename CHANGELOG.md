@@ -125,6 +125,28 @@ All notable changes to this project are documented here. The format follows
   view you pick by hand while a library's view shows lasts until you pick libraries again, and it
   leaves your own view as it was.
 
+- **UI — Every ID on Metadata Matches has a button that copies it.** Pointing at an ID on a
+  title, in a candidate's *Details*, or in the table after *Confirm* shows a copy button after it,
+  and the site's name before the ID still links to the title's page on that site.
+
+- **UI — Metadata Matches marks an ID that its site no longer holds.** An ID that TMDB or TVDB
+  answered it no longer holds reads *No longer exists* after it, and pointing at the mark says that
+  the site deleted the record or merged it into the record of another title.
+
+- **UI — The Seasons row of a candidate's Details says how many of your episodes the record
+  holds.** A line under the record's seasons, such as “Holds 14 of the 15 episodes on disk”, says
+  what the row's score measures, so two season counts that read differently but score in full are
+  no longer a puzzle.
+
+- **Connections — Plex shows a match you choose on Metadata Matches without a refresh by hand.**
+  When a Plex takes a title's text from the Tabularr Metadata Provider, Tabularr asks it to refresh
+  the title once the details of the match you confirmed are fetched, and the line after *Confirm*
+  says so. When that Plex matched the title to another show or movie, the line says that too, and
+  that *Fix Match* in Plex changes it.
+
+- **Tasks — Run Task's list of libraries has an All Library Paths row.** The first row of
+  *Libraries* in the folder step goes back to the list of every folder your libraries hold.
+
 ### Changed
 
 - **Library — Shorten Long Filenames is now Shorten Long Paths for Windows.** Its key stays
@@ -691,6 +713,30 @@ All notable changes to this project are documented here. The format follows
   its own window on the same computer now allows that address, `http://ipc.localhost` on Windows
   and `ipc:` on macOS and Linux, and a page that Tabularr serves to a browser, on the same computer
   or another one, allows no address but Tabularr's own, as before.
+
+- **UI — The line after Confirm on Metadata Matches names the record and the title.** It reads,
+  for example, “Confirmed TMDB's Severance (2022) for Severance (2022).”, so after several decisions
+  each line says which title it is about. The table under it leaves out an ID the provider has no
+  field for on that kind of title, such as a TVDB ID on a TMDB movie.
+
+- **UI — Each view of Metadata Matches keeps its own Details choice.** Turning *Details* off on one
+  view leaves the others as they were, and every *Matched* view starts with *Details* on.
+
+- **UI — Hide, Hide All, and Unhide on Metadata Matches draw the page again in place.** The rows
+  after the one that left move up, the page stays full and scrolled where it was, and the count and
+  the pages follow. When the last row of the last page leaves, the page before it opens.
+
+- **UI — A tooltip that runs past one line starts each sentence on a line of its own.** No line of
+  a tooltip ends with one word alone, because the tooltip widens a little or moves a word down.
+
+- **Tasks — Run Task's folder step opens on Library Paths each time.** It no longer opens on the
+  library or the list you left it on the last time.
+
+- **Tasks — Run & Monitor shows no message that the run was queued.** The task monitor it opens
+  shows the run from the start.
+
+- **Settings — The Development section is drawn as every other section.** It no longer carries a
+  blue Dev mark in the list of sections or a blue icon.
 
 ### Fixed
 

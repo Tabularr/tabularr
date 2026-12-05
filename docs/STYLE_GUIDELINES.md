@@ -2460,6 +2460,14 @@ lists the checks that run when a page is drawn.
   would be clipped by that body and cannot flip.
 - The tooltip is 280px wide at most, `--text-xs` on `--bg-elevated`, at `--z-overlay`, so it
   clears a modal, and `pointer-events: none`.
+- A tooltip that runs past one line starts each sentence on a line of its own, and no line it ends
+  with holds one word alone. `app/tooltip-lines` works the lines out before the tooltip shows, from
+  a canvas measure in the tooltip's font: it widens the tooltip a pixel at a time up to 320px to
+  take a lone word up, and past that moves words down, so the last line holds three words, or two.
+  It puts the breaks in the text, which `white-space: pre-line` keeps, because WebKitGTK and older
+  Safari, which draw the desktop windows, have no `text-wrap: pretty`. A chip tooltip's table
+  cell cannot widen its column, so `app/tooltip-edge` holds the last two words of each of its
+  texts together instead.
 
 ### Toast
 
@@ -3605,6 +3613,15 @@ pointer and then fades in, so the text after it slides rather than jumps.
   show copy buttons.
 - `--copy-slot-hover` is the button's ground under the pointer, which a feature sets on artwork
   to `--header-control-bg-hover`.
+- `CopySlot::html()` is the one markup source, which the detail panel and Metadata Matches draw
+  every copy button through. The slot is a flex box, which drops the spaces between inline
+  pieces, so a value of several pieces, such as a site's name, an ID, and a mark, stands in a span
+  of its own.
+- `copy-slot--room` keeps the button's room after the value as padding, which the button takes
+  over as it shows, so what follows the slot never moves and the pointer on that room shows the
+  button too. That is how an ID whose site's name is a link carries a slot on Metadata Matches:
+  the link stays where it is under the pointer. `copy-slot--line` makes the slot take the whole
+  line it stands on, so the pointer anywhere on the line shows the button.
 
 ```html
 <span class="copy-slot"><h2 class="media-detail__title">Severance</h2><button type="button" class="copy-slot__button"

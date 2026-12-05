@@ -569,7 +569,11 @@ kept candidate whose details were read, or the record a search by its ID finds, 
 `provider-match-differences.php`, which both draw, lists only the rows where the record and the
 title disagree: the title or another name the
 record lacks, the year, a series' episodes and seasons, the runtime and language, and each ID the
-title holds that the record lacks or holds another of. A TMDB series record with no runtime of its
+title holds that the record lacks or holds another of. An ID of a site that the provider's record
+cannot hold for the title's kind is compared nowhere on the page, because the descriptor's
+`takesIds` lists the IDs its edit page has a field for, so a TMDB movie compares no TheTVDB ID.
+The Seasons row of the Details says under the record's value how many of the episodes on disk
+the record holds, counted season by season as the score counts them. A TMDB series record with no runtime of its
 own compares by the median runtime of its episodes, which `ProviderRecordFacts::$runtimeOfEpisodes`
 marks so the row says so. Each row's Edit on TMDB or Edit on TVDB button opens the `editPages`
 section that holds that data, named by a `ProviderEditPage` case, and
@@ -582,7 +586,16 @@ comparison was not made. None of it writes anything to the provider.
 A pass forgets the attempt and candidates of every
 title steps 1 to 6 anchor, so a title a source identified since leaves the list. Confirm writes
 a `user` match through `MetadataProviderMatchDecisions` and queues the folder's Get Latest from the
-provider. The detail panel's Match block shows each provider's match state and offers Search Match, a
+provider. The launch carries the title's id and folder in the scan's `decided_titles` option, which
+is engine plumbing as `scan_gates` is, and the scan ends by asking `ProviderTextRefresh` to have each
+media server that takes the Tabularr Metadata Provider's text for that title refresh it, through
+`MediaServerNotifier::refreshTitleFor()`, so the server shows the text of the new match. The
+notice names the record and the title with their years, says which servers refresh the title,
+and says when a server's own IDs for the title name another record, because the provider's text
+follows the server's match and only the server's Fix Match changes it. Each ID the page lists
+is a link with a `copy-slot--room` copy button, and an ID whose own provider answered it no
+longer holds it, which `MetadataProviderGoneMatches::goneIds()` reads from the answers a fetch
+recorded, is marked No longer exists. The detail panel's Match block shows each provider's match state and offers Search Match, a
 search by name, by ID or by the provider's address, with the same actions. A Search Match the
 provider gave no answer to, by a search, a detail read, or a read by ID, answers with a line that
 says why, and never with "Nothing found", which is kept for a provider that answered and holds no
