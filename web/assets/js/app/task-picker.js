@@ -865,6 +865,8 @@ function ensureFoldersPickerLoaded() {
         registryId: "task-picker-folders-picker",
         scope: "libraries",
         fill: true,
+        // The step opens on Library Paths, and its Up button leads to the libraries.
+        libraryLevel: true,
     }).then((picker) => {
         if (_pendingFolderSelection.length > 0) {
             picker.setSelected(_pendingFolderSelection);

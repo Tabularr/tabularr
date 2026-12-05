@@ -23,6 +23,9 @@ declare(strict_types=1);
  * @param array<int, array{label?: string, path?: string, isCurrent?: bool}> $crumbs Initial breadcrumb.
  * @param string $parentPath Initial level's absolute path; '' is the roots list.
  * @param string $errorMessage Non-empty when no roots were resolvable.
+ * @param bool $libraryLevel Offer the Libraries level above Library Paths, as Run Task does.
+ * @param list<array{id: int, name: string, paths: list<string>}> $libraries Each library and
+ *        its paths, which folder-picker.js reads to say which libraries are checked.
  */
 
 use App\Core\Utils\Cast;
@@ -39,6 +42,8 @@ $selectCurrent = (bool) ($selectCurrent ?? false);
 $fill = (bool) ($fill ?? false);
 $flush = (bool) ($flush ?? false);
 $errorMessage = Cast::toString($errorMessage ?? '');
+$libraryLevel = (bool) ($libraryLevel ?? false);
+$libraries = (array) ($libraries ?? []);
 
 ?>
 <div class="folder-picker<?= $fill ? ' folder-picker--fill' : '' ?><?= $flush ? ' folder-picker--flush' : '' ?>"
@@ -48,7 +53,8 @@ $errorMessage = Cast::toString($errorMessage ?? '');
      data-name="<?= ViewEscape::escape($name) ?>"
      data-target="<?= ViewEscape::escape($target) ?>"
      data-scope="<?= ViewEscape::escape($scope) ?>"
-     data-select-current="<?= $selectCurrent ? '1' : '0' ?>">
+     data-select-current="<?= $selectCurrent ? '1' : '0' ?>"<?php if ($libraryLevel): ?>
+     data-library-level="1" data-libraries="<?= ViewEscape::jsonAttribute(array_values($libraries)) ?>"<?php endif; ?>>
     <?php if ($errorMessage !== ''): ?>
         <?= EmptyState::line($errorMessage, Icon::ErrorAlert, error: true) ?>
     <?php else: ?>

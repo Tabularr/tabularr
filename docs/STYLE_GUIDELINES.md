@@ -3938,6 +3938,12 @@ the Move dialog draws it.
 - `folder-picker--flush` drops the frame inside a panel that draws its own, so the rows run
   to the panel's edges, as the settings directory popover does. The caller asks for it with
   `loadFolderPicker({flush: true})`.
+- `loadFolderPicker({libraryLevel: true})` adds the Libraries level above Library Paths, which
+  only Run Task asks for. A library row is a `folder-picker__row` with `data-fp-library` and
+  the paths its check box checks. It takes `is-selected` when every path is checked and
+  `is-partial`, which draws a bar in the box, when only some are.
+- `folder-picker__row-meta` is the muted note after a row's name, such as the library of a
+  path whose folder name another library path shares.
 
 ```html
 <div class="folder-picker folder-picker--fill" data-folder-picker data-multi="1">
