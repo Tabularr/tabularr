@@ -167,6 +167,39 @@ final class PlexSyncServiceTest extends TestCase
         self::assertSame([null, 'aired', null], array_map(static fn($library): ?string => $library->listingState?->episodeOrder, $libraries));
     }
 
+    /** A scan of one whole library reads that library's order alone, and one of a folder inside it reads none. */
+    public function testAScanOfOneWholeLibraryReadsItsOrderAlone(): void
+    {
+        $api = $this->createStub(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([
+            ['key' => 2, 'type' => 'show', 'Location' => [['path' => '/media/tv']]],
+            ['key' => 3, 'type' => 'show', 'Location' => [['path' => '/media/anime']]],
+        ]));
+        $asked = [];
+        $api->method('getSectionEpisodeOrder')->willReturnCallback(static function (string $baseUrl, string $token, string $section) use (&$asked): Result {
+            $asked[] = $section;
+
+            return Result::successWithString('aired');
+        });
+
+        self::assertTrue($this->service($api)->listLibraries($this->listingRun(scope: ['/media/tv']))->isSuccess());
+        self::assertTrue($this->service($api)->listLibraries($this->listingRun(scope: ['/media/anime/Show']))->isSuccess());
+
+        self::assertSame(['2'], $asked);
+    }
+
+    /** A scan over selected paths reads no library's settings, so every library keeps its stored order. */
+    public function testAListingForAScanOverSelectedPathsReadsNoLibrarysOrder(): void
+    {
+        $api = $this->createMock(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([['key' => 2, 'type' => 'show']]));
+        $api->expects(self::never())->method('getSectionEpisodeOrder');
+
+        $libraries = $this->service($api)->listLibraries($this->listingRun(fenced: true))->getValue();
+
+        self::assertSame([null], array_map(static fn($library): ?string => $library->listingState?->episodeOrder, $libraries));
+    }
+
     /** Library listings preserve all locations and normalize supported section kinds. */
     public function testListingKeepsEveryLocationAndNormalizesSupportedKinds(): void
     {
@@ -854,7 +887,8 @@ final class PlexSyncServiceTest extends TestCase
         }
     }
 
-    private function listingRun(?\App\Core\Progress\WorkProgressListener $progress = null, bool $sweep = true, ?SpyLogger $refusals = null): \App\MediaServer\Sync\MediaServerSyncRun
+    /** @param list<string>|null $scope */
+    private function listingRun(?\App\Core\Progress\WorkProgressListener $progress = null, bool $sweep = true, ?SpyLogger $refusals = null, bool $fenced = false, ?array $scope = null): \App\MediaServer\Sync\MediaServerSyncRun
     {
         return \App\MediaServer\Sync\MediaServerSyncRun::start(
             $this->plexConnection(),
@@ -864,12 +898,13 @@ final class PlexSyncServiceTest extends TestCase
             'fake-token',
             new MediaServerSyncStats(),
             $progress ?? new \App\Core\Progress\NullWorkProgress(),
-            null,
+            $scope,
             $sweep,
             false,
             MusicSectionMode::Include,
             ['/media'],
             new ResultHandler($refusals ?? new SpyLogger()),
+            fenced: $fenced,
         );
     }
 

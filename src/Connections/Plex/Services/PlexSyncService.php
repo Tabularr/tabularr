@@ -342,9 +342,10 @@ final class PlexSyncService implements MediaServerSyncAdapter
             $title = Cast::toString($section['title'] ?? '');
             // A library of series names the order its series follow when they set none in its own
             // settings, one request a library, which the Episode Matching area of Metadata Matches
-            // names. A library that cannot say keeps the order stored before.
+            // names. A library that cannot say keeps the order stored before, and so does a library
+            // the scan does not hold whole, because a scan reads nothing outside what it covers.
             $episodeOrder = null;
-            if ($sectionType === 'show' && $sectionId !== null && $sectionId > 0) {
+            if ($sectionType === 'show' && $sectionId !== null && $sectionId > 0 && self::holdsWholeLibrary($run, self::sectionLocations($section))) {
                 $order = $this->plexApiClient->getSectionEpisodeOrder($run->baseUrl, $run->token, (string) $sectionId)->log($this->resultHandler, __METHOD__);
                 $episodeOrder = $order->isSuccess() ? $order->getValue() : null;
             }
@@ -950,6 +951,36 @@ final class PlexSyncService implements MediaServerSyncAdapter
         $sectionId = Cast::toIntOrNull($remoteItem['remote_library_id']);
 
         return $sectionId !== null && $sectionId > 0 ? $sectionId : null;
+    }
+
+    /**
+     * Whether the run covers the whole library at these server locations: a scan of every library,
+     * or a scan whose paths include a folder of the library or one that holds it. A scan over
+     * selected paths holds no library whole, and neither does a scan of one folder inside it.
+     *
+     * @param list<string> $locations
+     */
+    private static function holdsWholeLibrary(MediaServerSyncRun $run, array $locations): bool
+    {
+        if ($run->fenced) {
+            return false;
+        }
+        if ($run->scopePaths === null) {
+            return true;
+        }
+        foreach ($locations as $location) {
+            foreach ($run->pathMapper->toLocalCandidates($location) as $candidate) {
+                $local = PathNormalizer::normalize($candidate);
+                foreach ($run->scopePaths as $scopePath) {
+                    $scope = PathNormalizer::normalize($scopePath);
+                    if ($local !== '' && $scope !== '' && ($local === $scope || str_starts_with($local, rtrim($scope, '/') . '/'))) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

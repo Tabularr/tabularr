@@ -170,9 +170,11 @@ the rule that no session outlives the dialog.
   listing would change the URL of every recorded request. Emby answers `Aired` for a series that sets
   no order, so `JellyfinFamilyItemMapper::episodeOrder()` stores an Emby `Aired` as no order.
 - `mediaserver_libraries.episode_order` holds the ID of the order a library's shows follow when they
-  set none, which a Plex library's own settings hold as `tmdbAiring` or `aired`. Each reading of a
-  Plex server's libraries reads it again, one request for each library of shows, and a reading that
-  cannot keeps the stored one. The Episode Matching area of Metadata Matches names it as the Set
+  set none, which a Plex library's own settings hold as `tmdbAiring` or `aired`. A reading of a
+  Plex server's libraries reads it again for each library of shows the scan holds whole, one request
+  a library, so a scan of every library reads them all and a scan over selected paths reads none,
+  because it reads nothing outside its paths. A library the scan does not hold whole, or that cannot
+  say, keeps the stored one. The Episode Matching area of Metadata Matches names it as the Set
   Episode Order in Plex dialog does, with `ShowOrder::libraryOrderName()`, which takes the name from
   the show's own list, else Tabularr's name, so `tmdbAiring` reads as "The Movie Database (Aired)". It is NULL until a reading fills it,
   and the card then says only that the show follows its library's default.

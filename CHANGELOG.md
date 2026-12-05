@@ -20,7 +20,7 @@ All notable changes to this project are documented here. The format follows
   Plex library.** A series that sets no order of its own in Plex follows its library's default, and
   its card now says which one, such as *Plex: the library's default, The Movie Database (Aired)*, as *Set
   Episode Order in Plex* does. Tabularr reads each Plex library's default order when it reads the
-  server's libraries, so the name appears after the next scan that reads Plex.
+  server's libraries, so the name appears after the next scan of the library that reads Plex.
 
 - **UI — *Set Episode Order in Plex* for several series sums each series up on one line.** The
   Episodes column says how many files are not right afterward and of how many, such as *12 not right
