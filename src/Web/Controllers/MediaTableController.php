@@ -116,6 +116,29 @@ class MediaTableController
 
     public function index(Request $request): Response
     {
+        $state = null;
+        $response = $this->page($request, $state);
+
+        return self::withAfterAnswer($response, $state);
+    }
+
+    /**
+     * The response with the work the table's state leaves for after its answer, such as the build
+     * of a Flat view's kept order, see {@see MediaQueryState::$afterAnswer}.
+     */
+    private static function withAfterAnswer(Response $response, ?MediaQueryState $state): Response
+    {
+        $work = $state?->afterAnswer;
+
+        return $work === null ? $response : $response->afterSend($work);
+    }
+
+    /**
+     * The Media page, or the part of it a partial fetch asks for, with the table's state it read
+     * left in `$state` for {@see index()}.
+     */
+    private function page(Request $request, ?MediaQueryState &$state): Response
+    {
         $requestStartedAt = $this->monotonicClock->now();
 
         // A title is the path's place under a durable id, as docs/MEDIA_CONTROL_REGISTRY.md
@@ -665,10 +688,10 @@ class MediaTableController
             ], $rowsResult->isInvalidArgumentFailure() ? 422 : 500);
         }
 
-        return Response::json([
+        return self::withAfterAnswer(Response::json([
             'ok'   => true,
             'data' => $rowsResult->getValue(),
-        ]);
+        ]), $state);
     }
 
     /**
@@ -1116,7 +1139,7 @@ class MediaTableController
             $libraryPaths->isSuccess() ? $libraryPaths->getValue() : [],
         );
         $buildMs = ($this->monotonicClock->now() - $buildStartedAt) * 1000;
-        $response = Response::json(['ok' => true, 'data' => $block]);
+        $response = self::withAfterAnswer(Response::json(['ok' => true, 'data' => $block]), $state);
 
         $serverTiming = sprintf(
             'rows_fetch;dur=%.2f, rows_build;dur=%.2f, total;dur=%.2f',

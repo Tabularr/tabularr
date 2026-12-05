@@ -125,6 +125,8 @@ final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
         $page = $repository->fetchRows($first, ['file.filename']);
         self::assertTrue($page->isSuccess(), $page->getMessage());
         self::assertSame(6, $page->getValue()['total_files']);
+        self::assertNotNull($first->afterAnswer);
+        ($first->afterAnswer)();
 
         $second = $this->state(self::SERIES, 'size', 'asc');
         $second->perPage = 2;
@@ -148,6 +150,56 @@ final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
             }
         }
         self::assertSame([], $reads, 'The second block read media_files beyond the files it shows.');
+    }
+
+    /**
+     * TABLE-SPEED-4 2: building the order costs more than reading the first block, 0.71 s against
+     * 0.55 s for the series of a library of a million files, so the first block is read as before
+     * and builds no order, and the order is built once its answer is sent, which the request leaves
+     * in the state's after-answer work. The next block then reads the order the work built.
+     */
+    public function testTheFirstBlockBuildsNoOrderAndLeavesItsBuildForAfterTheAnswer(): void
+    {
+        $repository = $this->repository(new MediaTableQueryBuilder());
+        $first = $this->state(self::SERIES, 'size', 'asc');
+        $page = $repository->fetchRows($first, ['file.filename']);
+        self::assertTrue($page->isSuccess(), $page->getMessage());
+
+        self::assertSame(array_slice($this->fullOrder($first), 0, 2), array_map(static fn($row): int => $row->id, $page->getValue()['rows']));
+        self::assertSame(6, $page->getValue()['total_files']);
+        self::assertSame([], $this->rows('SELECT id FROM runtime.cache_flat_orders'), 'The first block built the order before it answered.');
+        self::assertNotNull($first->afterAnswer, 'The first block left no build of the order for after its answer.');
+
+        ($first->afterAnswer)();
+        $built = $this->rows('SELECT id, built_at, total_files FROM runtime.cache_flat_orders');
+        self::assertCount(1, $built, 'The work after the answer built the order.');
+
+        $second = $this->state(self::SERIES, 'size', 'asc');
+        $second->page = 2;
+        $second->knownTotalRows = 6;
+        $block = $repository->fetchRows($second, ['file.filename']);
+        self::assertTrue($block->isSuccess(), $block->getMessage());
+        self::assertSame(array_slice($this->fullOrder($second), 2, 2), array_map(static fn($row): int => $row->id, $block->getValue()['rows']));
+        self::assertNull($second->afterAnswer, 'A later block leaves no work.');
+        self::assertSame($built, $this->rows('SELECT id, built_at, total_files FROM runtime.cache_flat_orders'), 'The second block built the order again.');
+
+        $again = $this->state(self::SERIES, 'size', 'asc');
+        self::assertTrue($repository->fetchRows($again, ['file.filename'])->isSuccess());
+        self::assertNull($again->afterAnswer, 'A first block that finds the order kept reads it and leaves no work.');
+    }
+
+    /** A later block that finds no order, such as one asked for before the first block's work ran, builds it before it answers. */
+    public function testALaterBlockThatFindsNoOrderBuildsIt(): void
+    {
+        $second = $this->state(self::SERIES, 'size', 'asc');
+        $second->page = 2;
+        $second->knownTotalRows = 6;
+        $block = $this->repository(new MediaTableQueryBuilder())->fetchRows($second, ['file.filename']);
+        self::assertTrue($block->isSuccess(), $block->getMessage());
+
+        self::assertSame(array_slice($this->fullOrder($second), 2, 2), array_map(static fn($row): int => $row->id, $block->getValue()['rows']));
+        self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_flat_orders'));
+        self::assertNull($second->afterAnswer);
     }
 
     /** @param list<array<string, mixed>> $rules */
