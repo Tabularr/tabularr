@@ -743,6 +743,8 @@ $__pageLayout = match (true) {
  * 5. `control-icons`: Tasks and Settings drop their names.
  * 6. `brand-mark`: the brand shows only its mark.
  * 7. `memory-icon`: the memory widget shows only its icon.
+ * 8. `history-keys`: the desktop app's Back, Forward, and Reload leave the bar, as they do below
+ *    960 pixels, because Alt+Left, Alt+Right, and F5 still do what they do. A browser has none.
  *
  * Tasks and Settings never fold. Once it has its step, the script gives the More Pages button the
  * name and the tooltip the alerts render for that step, More Pages alone while only the idle
@@ -765,7 +767,7 @@ $__pageLayout = match (true) {
         if (!bar || !shell) {
             return;
         }
-        var steps = ["idle-folded", "alert-icons", "mark-icons", "alerts-folded", "control-icons", "brand-mark", "memory-icon"];
+        var steps = ["idle-folded", "alert-icons", "mark-icons", "alerts-folded", "control-icons", "brand-mark", "memory-icon", "history-keys"];
         var root = document.documentElement;
 
         function room() {
