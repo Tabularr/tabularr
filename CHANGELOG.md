@@ -101,6 +101,12 @@ All notable changes to this project are documented here. The format follows
   server is read outside a library scan until the night's maintenance, read every file of each
   media server for each count.
 
+- **Performance — Automatic MediaInfo Workers reaches its number of reads within the first seconds
+  of a read.** When MediaInfo Workers is Automatic, the measuring that doubles the reads at the
+  start of a scan's MediaInfo step or of Read Detailed MediaInfo takes steps of a second rather
+  than four, so a fast disk reads at its full number a few seconds in. A slow disk or a network
+  share, which finishes the files of a step more slowly, measures as before.
+
 - **Deploy — The Linux runtime build refuses a SQLite that cannot make the index the search of file
   names reads.** The build's check of the runtime makes a trigram FTS5 table through SQLite3 and
   through PDO, as the Windows build's check does, so a runtime whose SQLite lacks the trigram
