@@ -94,8 +94,8 @@ final class FolderEventsPresenter
             FolderEventKind::Found => ['live', BadgeTone::Success, 'Found', Icon::AddedItem->classes()],
             FolderEventKind::Returned => ['live', BadgeTone::Success, 'Came back', Icon::AddedItem->classes()],
             FolderEventKind::Missing => ['missing', BadgeTone::Neutral, 'Missing', Icon::MissingFromDisk->classes()],
-            FolderEventKind::Moved => ['moved', BadgeTone::Warning, 'Moved', 'fa-solid fa-arrow-right-arrow-left'],
-            FolderEventKind::Renamed => ['moved', BadgeTone::Warning, 'Renamed', Icon::RenamedFile->classes()],
+            FolderEventKind::Moved => ['moved', BadgeTone::Info, 'Moved', 'fa-solid fa-arrow-right-arrow-left'],
+            FolderEventKind::Renamed => ['moved', BadgeTone::Info, 'Renamed', Icon::RenamedFile->classes()],
             FolderEventKind::Replaced => ['replaced', BadgeTone::Info, 'Replaced', 'fa-solid fa-rotate'],
             FolderEventKind::Changed => ['replaced', BadgeTone::Info, 'Changed on disk', Icon::ChangedTo->classes()],
             FolderEventKind::Task => ['task', BadgeTone::Accent, 'Changed', Icon::TaskFallback->classes()],
@@ -112,8 +112,7 @@ final class FolderEventsPresenter
     {
         $word = DeleteReasonVocabulary::of($reason);
         $tone = match ($word['key']) {
-            'moved' => BadgeTone::Warning,
-            'replaced' => BadgeTone::Info,
+            'moved', 'replaced' => BadgeTone::Info,
             'missing' => BadgeTone::Neutral,
             default => BadgeTone::Danger,
         };

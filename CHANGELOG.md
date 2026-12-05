@@ -8,6 +8,47 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — The detail band names every source a title's details came from.** The bottom right of the
+  band on the Media page says, for example, *Metadata from Radarr, TMDB, and Plex*, the source that
+  gave the most details first, where it said *Metadata from TheTVDB* alone for any title TheTVDB
+  answered for. Each name links to the title's page in that source where Tabularr knows one, and its
+  tooltip says how many of the title's details it gave. NFO files and File tags are named without a
+  link. A title whose sources gave nothing shows no line. In a window narrower than 960 pixels, the
+  line has a row of its own above the tabs, and the band is one line taller.
+
+- **UI — The Metadata line names the source a media manager's details come from.** A title from
+  Sonarr also names TheTVDB, a title from Radarr names TMDB, and an album from Lidarr names
+  MusicBrainz, even where that source gave no detail of its own, and its tooltip says, for example,
+  *Sonarr's details come from TheTVDB.* TheTVDB's name always links to thetvdb.com.
+
+- **Library — Each title keeps how many of its details each source gave.** The merge that picks a
+  title's name, year, genres, and other details from its sources now also records how many each
+  source won, which the detail band and the Media Table read. After the update, the next library
+  scan or *Rebuild Title Metadata* fills it in for every title from what the sources already sent,
+  with no request to any of them.
+
+- **UI — The Media Table has a Metadata Sources column and filter.** *Metadata Sources*, under
+  *Title*, lists the sources a title's details came from, the source that gave the most first, and
+  its filter finds the titles a source gave anything to, such as every title TMDB gave details to.
+- **Desktop — A launch that asks for another port says which port the open Tabularr keeps.**
+  Opening Tabularr with `--port=N` while it is already open opens a new window on the server the
+  open Tabularr shows, as every launch on Windows does, and a dialog in that window names the port
+  it keeps and the one you asked for. It says to close every Tabularr window, or on Linux and macOS
+  to quit Tabularr from its icon in the tray or the menu bar, and then to open Tabularr again with
+  `--port=N`.
+- **Tasks — Run Task's folder step has a Libraries list, where checking a library checks all its
+  folders.** The up arrow button above *Library Paths* goes to *Libraries*, which lists your
+  libraries in the order *Settings*, *Libraries* shows them. Checking a library checks every
+  folder it holds, a library with only some of its folders checked shows a bar in its box, and
+  the arrow at the end of its row opens a list of that library's folders alone, with *Libraries*
+  above it to go back. A check made on one list shows on the others, and the run still gets the
+  folders, so saved runs and the API work as before.
+
+- **Tasks — Two library folders with the same name say which library each belongs to.** On
+  *Library Paths*, in Run Task and in the *Browse folders* list of the *Move* and *Copy*
+  dialogs, a folder whose name another library's folder shares, such as two folders called
+  `Movies`, shows its library after its name, such as “in the Kids Movies library”.
+
 - **Settings — A connection's Imported list on the Title Tags page shows each link's direction and
   sets it for several links at once.** The *Imported* list of a connection on *Settings*, *Title
   Tags* has a *Direction* column that says *Pull* or *Both Ways*. Checking links there shows the
@@ -51,6 +92,44 @@ All notable changes to this project are documented here. The format follows
   leaves your own view as it was.
 
 ### Changed
+
+- **UI — News, a person's own choices, and limits are drawn in blue rather than amber.** Amber now
+  means only that something is wrong or needs care before acting. A newer release on Settings,
+  Status, in the Updates section, a newer build of a media tool, the developer-only Settings
+  sections and their Dev badge, a file that moved or was renamed in a title's folder history, an
+  extension group you overrode, the New Subtitles line that says List New Subtitles is off, and
+  Edit Subtitles' note that it lists only its first videos now show in the blue information color
+  with the information icon. Failed update checks, Experimental, Deprecated, Lossy, Removes
+  Tracks, and the questions before an action that cannot be taken back stay amber. Edit
+  Subtitles' note also reads as one sentence again, where its words stood in three columns.
+
+- **Security — The Mac app opens a Server only when it carries Tabularr's own signature.** The
+  window checks the program on Tabularr's port against the Developer ID signature of Tabularr's
+  team, which it reads from its own signature, rather than against the folder the program runs from.
+  A program that Tabularr did not sign, even one put in the folder of a stopped Server, gets no
+  request, and the start screen names it and the file it runs and says why the window does not open
+  it.
+
+- **Desktop — The startup problem on Windows names each program that holds the port on a line of its
+  own.** The report under *Show Startup Problem* in the tray icon's menu, on the start screen, and in
+  the notification starts with the sentence that says the port is taken, and then the program's full
+  path and its process ID on a line of its own, where the sentence went on with "It is" before. More
+  than one program is each named on a line of its own. The tray icon shows it, and every other message
+  of the tray icon, in its own dialog, like its questions, wide enough that a program's path stays on
+  one line and with no paragraph ending in one word alone. The start screen's message is wider too,
+  so a typical program path and its process ID stand on one line.
+
+- **UI — The notices inside the Media table are tinted strips with no border.** The notice of a
+  filter that was refused, of a column preset, of a filter, and of the styles each spans the
+  table's card under the path bar with its tint and text and no border or rounded corners, so two
+  of them read as one strip.
+- **Tasks — The list of every library folder says *Library Paths*.** The path above the list in
+  Run Task's folder step and in the *Browse folders* list of the *Move* and *Copy* dialogs said
+  *Libraries*, although the list holds folders rather than libraries.
+
+- **Tasks — The line under Run Task's folder list names the checked libraries.** It says what is
+  checked in a sentence, such as “The Movies library and 1 other folder are selected.”, and
+  *Select All* there checks everything on the list that is open, the libraries included.
 
 - **Library — Setup shows each new library's *Default View*, which you can change before it is
   added.** Setup's *Add Library* dialog has the *Default View* of *Settings*, *Libraries* under
@@ -295,6 +374,27 @@ All notable changes to this project are documented here. The format follows
   of the first one open, so you see what its score is made of, and the Episode Orders picture shows
   Slam Dunk, an anime whose sources number its episodes differently.
 
+- **Docs — The website's picture of Compare Episodes shows an anime whose files no TMDB order fits.**
+  It shows The Prince of Tennis II in TMDB Aired, whose first season fits, so the *State* column
+  marks each later file that has a different number, needs a review, or is not in the order.
+
+- **Docs — The website's Episode Orders picture shows Slam Dunk's card as Episode Matching draws it
+  now,** with how many files each order holds at their own numbers and whether Plex offers it. The
+  Metadata Matches picture keeps Tom and Jerry, which its scenario now finds by the title's own
+  heading, so a later run shows it too.
+
+- **Docs — The website's Style Preset Builder picture shows the side where the styles are,** each
+  style's *When*, its *Style*, and the preview of a cell, and the Filter Preset Builder picture shows
+  the column picker of its last row open under the two rows above it.
+
+- **Docs — The website's pictures of the Custom Metadata Provider for Plex section, the preset
+  menu, and Edit Subtitles read more easily.** The section is taken in a narrower and taller window,
+  so its text reads without opening the picture, the preset menu shows *Share…* as a pointer over
+  it shows it, and the player of Edit Subtitles shows the episode's video.
+
+- **Docs — The home page's "Tabularr Metadata Provider" links to its guide,** as the other links of
+  the home page do.
+
 - **UI — The Episode Matching card shows what each order can do, and Set Episode Order in Plex keeps its settings over its list.**
   The name of each order in a series' season table opens a menu with *Use in Tabularr*, *Set in
   Plex…*, and *Compare Episodes*, and a note that you can close says so. The table says how many
@@ -462,6 +562,41 @@ All notable changes to this project are documented here. The format follows
   or another one, allows no address but Tabularr's own, as before.
 
 ### Fixed
+
+- **UI — The button that copies a title shows wherever the pointer is beside the title.** On the
+  detail band of the Media page, the copy button showed only while the pointer was on the title's
+  words, so moving the pointer to the empty space where the button appears hid it again. The whole
+  space from the title to its alternate titles icon, or to the end of the title's line when it has
+  none, now shows the button, and focusing the button with the keyboard shows it as before.
+
+- **UI — A provider's credit stays readable under the pointer.** The link in a *Candidates from
+  TheTVDB* or *Metadata from TheTVDB* line, on Metadata Matches, Compare Providers, and the detail
+  panel, took the accent color under the pointer and disappeared into the band over artwork. It now
+  keeps the text color and is underlined.
+- **UI — The Share dialog of a preset gives a too-large preset's message a line of its own.** "The
+  preset is too large to carry in an address" stood in a narrow column beside the buttons, where it
+  took many lines, and now takes the dialog's width under its other text, in two lines at most. The
+  note under the checks, "Continue opens the website's form in a new tab", keeps the gap the
+  dialog's fields keep, where it touched the checks before.
+- **Tasks — "Task queued" after Run on the Run Task dialog shows in the corner of the window.**
+  The message no longer appears at the top left of the window, over the task monitor's header,
+  or moves while the task monitor loads. A message pinned beside a button that is then hidden or
+  replaced moves to the corner too, rather than staying where the button was.
+
+- **Desktop — The Linux start screen calls a program another copy of Tabularr only when it is.**
+  When a program of your own account holds Tabularr's port, the start screen says another copy of
+  Tabularr holds it only when that program is the package's own FrankenPHP, and calls any other
+  program another program, even one that is also named frankenphp. Each program stands on a line of
+  its own.
+
+- **Desktop — On Windows a later launch reaches the open Tabularr whole.** An argument that holds a
+  `|` arrives as one argument, where it arrived as two, and a launch made while Tabularr was still
+  opening waits for it and opens its window there, rather than exiting with nothing opened.
+
+- **Settings — Below 960 pixels a section's buttons stand under its description.** On a window
+  narrower than 960 pixels, the buttons in the header of a section, such as *Measure Now* under
+  *Storage* on *Settings*, *Status*, stood in the middle of the header. They now stand on a line of
+  their own under the description, lined up with its text.
 
 - **Connections — Moving the webhooks to a new port waits long enough for a slow Sonarr, Radarr, or
   Lidarr.** Moving a webhook reads the app five times and sends two tests, which can take up to

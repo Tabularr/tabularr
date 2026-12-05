@@ -893,6 +893,47 @@ final class FilterValueConditions
         return null;
     }
 
+    /**
+     * A condition on a JSON object whose keys are the names, such as the sources a title's details
+     * came from, `{"radarr":14,"plex":2}`. `eq` matches a row whose object holds any of the keys,
+     * and `neq` every other row. A row with no object, or an object that does not decode, holds no
+     * key. A LIKE on the quoted key passes over most rows before `json_each()` reads the few left.
+     *
+     * @param list<mixed> $values
+     */
+    public static function buildJsonObjectKeyCondition(string $col, string $operator, array $values, SqlPlaceholderAllocator $alloc): ?SqlFragment
+    {
+        if ($operator === 'is_null') {
+            return SqlFragment::raw("({$col} IS NULL OR {$col} = '' OR {$col} = '{}')");
+        }
+        if ($operator === 'is_not_null') {
+            return SqlFragment::raw("({$col} IS NOT NULL AND {$col} != '' AND {$col} != '{}')");
+        }
+        if ($operator !== 'eq' && $operator !== 'neq') {
+            return null;
+        }
+        $parts = [];
+        $bindings = [];
+        foreach ($values as $value) {
+            $key = mb_trim(Cast::toString($value));
+            $jsonToken = Json::encodeValue($key, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            if ($key === '' || !is_string($jsonToken)) {
+                continue;
+            }
+            $token = $alloc->next();
+            $element = $alloc->next();
+            $bindings[$token] = ['%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $jsonToken) . ':%', SQLITE3_TEXT];
+            $bindings[$element] = [$key, SQLITE3_TEXT];
+            $parts[] = "({$col} LIKE {$token} ESCAPE '\\' AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid({$col}) THEN {$col} ELSE '{}' END) _jk WHERE _jk.key = {$element}))";
+        }
+        if ($parts === []) {
+            return null;
+        }
+        $condition = new SqlFragment(count($parts) === 1 ? $parts[0] : '(' . implode(' OR ', $parts) . ')', $bindings);
+
+        return $operator === 'neq' ? self::complement($condition) : $condition;
+    }
+
     public static function isNegativeOperator(string $op): bool
     {
         return in_array($op, ['neq', 'not_contains'], true);

@@ -99,7 +99,6 @@ class MediaTableService
         private readonly Config                      $config,
         private readonly UnreachableRootGuard $rootGuard,
         private readonly TitleArtworkUrls $titleArtworkUrls,
-        private readonly TitleProviderCredits $titleProviderCredits,
         private readonly ConnectionRegistry $connectionRegistry,
         private readonly NfoIdSources $nfoIdSources,
         private readonly FolderValues $folderValues,
@@ -1696,7 +1695,6 @@ class MediaTableService
         $detail['nfo'] = $this->nfoTitleSource?->forTitle($mediaTitleId, $mediaFileId);
         $detail = $this->withArtwork($detail, $mediaTitleId);
         $detail = $this->withEpisodeArtwork($detail, $mediaTitleId);
-        $detail['metadata_credits'] = $this->titleProviderCredits->forTitle($mediaTitleId);
         $detail['tasks'] = $tasksResult->isSuccess() ? $tasksResult->getValue() : [];
 
         return Result::successWithArray($detail, 'Detail payload prepared for id=' . $mediaFileId, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -1960,7 +1958,6 @@ class MediaTableService
         $connectionId = isset($data['connection_id']) ? Cast::toInt($data['connection_id']) : null;
         $servarrTitleId = isset($data['servarr_title_id']) ? Cast::toInt($data['servarr_title_id']) : null;
         $data = $this->withArtwork($data, $titleId);
-        $data['metadata_credits'] = $this->titleProviderCredits->forTitle($titleId);
         $data['external_links'] = $this->externalLinks($data, $titleId);
         $mbIds = is_array($data['musicbrainz_ids'] ?? null) ? $data['musicbrainz_ids'] : [];
         $data['musicbrainz_links'] = $this->mediaRowEnricher->buildMusicBrainzLinks([

@@ -40,9 +40,11 @@
 }
 
 /* A notice above the table, the refused filter's, the column preset's, the filter's, or the
-   styles', spans the card from edge to edge under the path bar, so its corners are square,
-   because rounded ones leave gaps where it meets the card's edges. */
+   styles', spans the card from edge to edge under the path bar, so it is a tinted strip of the
+   card with no border and square corners, because a border or rounded corners would draw a
+   callout set inside the card rather than a part of it. */
 .media-table-frame > :where(#media-table-wrapper) > .callout {
+    border: none;
     border-radius: 0;
 }
 

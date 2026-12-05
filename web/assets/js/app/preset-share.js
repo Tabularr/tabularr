@@ -181,10 +181,10 @@ function showShareDialog(type, name, file, check) {
                 <div class="field"><label id="preset-share-license-label">License</label><div class="segmented-control segmented-control--fill" role="radiogroup" aria-labelledby="preset-share-license-label">${licensesHtml}</div></div>
             </div>
             ${calloutHtml(check.said, {tone: check.passes ? "success" : "danger", icon: check.passes ? "status-success" : "error-alert", small: true})}
-            <p class="preset-review-aside">${iconHtml("stays-private")}<span>Continue opens the website’s form in a new tab with the preset in the address after a #, which a browser never sends. Nothing leaves until you press Send there.</span></p>
+            <p class="preset-review-aside preset-share-note">${iconHtml("stays-private")}<span>Continue opens the website’s form in a new tab with the preset in the address after a #, which a browser never sends. Nothing leaves until you press Send there.</span></p>
+            <p id="preset-share-status" role="status"></p>
         </div>
         <div class="modal-footer">
-            <span id="preset-share-status" role="status"></span>
             <div class="modal-footer__actions">
                 <button type="button" class="btn btn--ghost" data-action="preset-share.close">Cancel</button>
                 <button type="button" class="btn btn--primary" id="preset-share-go" data-action="preset-share.go"${check.passes ? "" : " disabled"}>${iconHtml("website", "button-icon")}Continue on the Website</button>

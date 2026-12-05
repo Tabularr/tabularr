@@ -624,6 +624,8 @@ describe('dashboard folder-selection step', () => {
         expect(document.getElementById('task-picker-sidebar').classList.contains('is-disabled')).toBe(true);
         const folderRequest = globalThis.fetch.mock.calls.find(([url]) => url.startsWith('/partials/folder-picker'));
         expect(folderRequest[0]).not.toContain('select_current=1');
+        // Run Task's picker has the Libraries level above Library Paths.
+        expect(folderRequest[0]).toContain('library_level=1');
     });
 
     it('opens the media header action on the tasks, and the folders it chooses are the target', async () => {
@@ -693,6 +695,21 @@ describe('dashboard folder-selection step', () => {
             expect(body.media_file_ids).toEqual([]);
             expect(body.folder_paths).toEqual([]);
             expect(body.options.found_files).toBe('list');
+        });
+
+        /**
+         * The picker hides the Run button it was started from, and the task monitor opens over the
+         * page, so a toast placed by the last press sat at the window's top left. The monitor names
+         * the task and its number, so the queued toast belongs in the corner.
+         */
+        it('says the task is queued in the corner stack, not beside the button pressed', async () => {
+            const shown = vi.spyOn(toast, 'success').mockImplementation(() => document.createElement('div'));
+            globalThis.fetch.mockResolvedValueOnce({ok: true, status: 200, json: async () => ({ok: true, data: {job_id: 5}})});
+
+            await launchBulkTask('find-unrecorded', {found_files: 'list'});
+
+            expect(shown).toHaveBeenCalledWith('Task queued (#5).', {placement: 'stack'});
+            shown.mockRestore();
         });
     });
 

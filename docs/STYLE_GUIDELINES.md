@@ -800,7 +800,8 @@ A meaning takes one tone on every page. The element decides the tone from this t
 | A hovered, pressed, or selected item | The item states, tinted from the accent | `--bg-hover`, `--bg-active`, `--bg-selected`, `--bg-selected-hover` |
 | A delete button, an error, a failed row or task | `danger` | `--ctl-danger-*` or `--ctl-primary-danger-*` on a control, `--danger-text`, `--danger-icon`, `--danger-bg` |
 | A completed task, a healthy check | `success` | `--success-text`, `--success-icon`, `--success-bg` |
-| A caution, a non-fatal problem, a run completed with errors | `warning` | `--warning-text`, `--warning-icon`, `--warning-bg` |
+| Something wrong, or something that needs care before acting: a non-fatal problem, a failed or refused check, a run completed with errors, an action that cannot be taken back, a mark such as Experimental, Deprecated, Lossy, or Removes Tracks | `warning` | `--warning-text`, `--warning-icon`, `--warning-bg` |
+| News, a person's own choice, a limit, or an ordinary event: a newer release, an update of a tool, a section shown because developer options are on, an override the person made, a feature the person turned off, a list cut at its limit, a file that moved or was renamed | `info` | `--info-text`, `--info-icon`, `--info-bg` |
 | Help: a help tip | `info`, as [Help widgets](#help-widgets) sets | `--info-icon`, `--info-bg` |
 | The help button and every other help question mark | Neither, the text color, as the top bar's help button has | `--ctl-ghost-text`, and `--ctl-ghost-text-hover` under the pointer and on focus |
 | A help icon beside a control | Neither, the muted text gray | `--text-muted`, and `--text-emphasis` under the pointer and on focus |
@@ -821,6 +822,11 @@ lists every underline the stylesheets draw.
 
 - A status tone marks its status and nothing else. A control is never amber for emphasis,
   and an error is never teal.
+- The warning tone means that something is wrong or needs care before acting, so a person who
+  sees amber looks for a fault or stops to think. News, a person's own choices, limits, and
+  ordinary events take the info tone with the info icon or none, because drawing them in amber
+  teaches a person to pass amber by. A newer release is the plainest case: it is news, so the
+  top bar's reminder, the Status health list, and the Updates section all draw it in blue.
 - A control takes its tone through its `--ctl-*` intent, as
   [Control roles](#control-roles-intent-layer) says, rather than naming a tone role.
 - A disabled control drops its tone, as [Disabled controls](#disabled-controls) says. A field
@@ -1118,7 +1124,7 @@ never builds a copy under its own prefix (CO9).
 | [Drop zone](#drop-zone) | `drop-zone.css` | `drop-zone--sm`, default |
 | [Drop line](#drop-line) | `drop-line.css` | default, `drop-line--x` |
 | [Choice card](#choice-card) | `choice-card.css` | default, `choice-card--roomy` |
-| [Icon tile](#icon-tile) | `icon-tile.css` | `icon-tile--xs`, `icon-tile--sm`, default, `icon-tile--lg`; `icon-tile--warning`, `--neutral`, `--tone`, `--empty` |
+| [Icon tile](#icon-tile) | `icon-tile.css` | `icon-tile--xs`, `icon-tile--sm`, default, `icon-tile--lg`; `icon-tile--info`, `--neutral`, `--tone`, `--empty` |
 | [Logo](#logo) | `logo.css` | default; `logo--mono` |
 | [List head](#list-head) | `list-head.css` | `list-head--sm`, default |
 | [Stat tile](#stat-tile) | `stat-tile.css` | default; `stat-tile--warning`, `stat-tile--mark`, `stat-tile--loading` |
@@ -2258,7 +2264,8 @@ a widget. A text too long for its widget moves to the next one down.
 What a control does is a hover on the control, and what a reader must know to use it stands in
 visible text. The info blue marks the help tip and an informational notice. A help question mark,
 the help button's or one in a sentence, takes the text color, as the top bar's help button does. A
-callout in the info tone is help, so a status note never takes it.
+callout in the info tone is help or a limit the reader needs to know, such as Edit Subtitles' note
+that it lists only its first videos, so a status note that says how an action went never takes it.
 
 | Widget | Carries | Usual length | Markup source |
 |---|---|---|---|
@@ -2466,12 +2473,17 @@ names nothing. It takes the first of these that applies.
 | Place | When | Draws |
 |---|---|---|
 | Dialog strip | The origin is inside `.modal-content` or a `[data-toast-host]` that is visible | `toast--scoped`, full width above the host's footer, replacing an earlier strip there |
-| Trigger anchor | The origin is still in the page | `toast--anchored`, above the trigger, flipped below when there is no room, and held inside the window on every side |
+| Trigger anchor | The origin is still on screen | `toast--anchored`, above the trigger, flipped below when there is no room, and held inside the window on every side |
 | Stack | No origin, or `{placement: "stack"}` | The shared stack in the corner |
 
 - `{anchor: element}` pins a toast to an element, for a message whose subject is a field
-  rather than the button that submitted it.
-- `{placement: "stack"}` is for an event that answers no click, such as a Mercure event.
+  rather than the button that submitted it. An anchor that is hidden or gone sends the toast to
+  the stack, and an anchored toast whose anchor is hidden or replaced while it shows moves to
+  the stack, because an element off screen has an all-zero rect that would put the toast at the
+  window's top left.
+- `{placement: "stack"}` is for an event that answers no click, such as a Mercure event, and
+  for a message a surface opening at the same moment repeats, such as Run Task's "Task queued",
+  which the task monitor names too.
 - `{action: {label, onClick}}` adds one button, such as Undo.
 - `data-toast-host` marks a surface that has an action bar but is not a modal, such as the
   task dashboard's bulk bar and the Tracks Preset Builder. A settings row takes none, because
@@ -2513,8 +2525,10 @@ line with an empty message, in the element its row needs, as
 - The line is the tone's icon, then the message in `.inline-status__text`, at `--text-sm` in
   the secondary color. It draws no box. The icon box is one line tall, so the glyph centers on
   the first line however many lines the message wraps to.
-- `inline-status--error`, `--success`, and `--warning` color the line in the tone's strong
-  color and lead it with `Icon::StatusError`, `StatusSuccess`, or `StatusWarning`. A neutral
+- `inline-status--error`, `--success`, `--warning`, and `--info` color the line in the tone's
+  strong color and lead it with `Icon::StatusError`, `StatusSuccess`, `StatusWarning`, or
+  `StatusInfo`. An info line reports news, a person's own choice, or a limit, such as New
+  Subtitles' line that says List New Subtitles is off. A neutral
   line draws no icon unless the caller passes one, such as the spinner while an action runs.
 - `inline-status--sm` is the caption size, for the tag sync footer, the memory panel, and a
   field's own error. `inline-status--fade` fades a confirmation after 3.5 s, as the settings
@@ -2784,17 +2798,25 @@ shows: a muted noun phrase, then the provider's name or mark, linked to its site
 ask for a link. A provider's images carry no credit of their own. One markup source:
 `App\Web\Presenters\ProviderCredit::html()`, given what came from the provider, the name its
 connection type declares as `attributionName` or else its label, and the mark it declares as
-`attributionLogo`. `ProviderCredit::forTypes()` writes one
-credit per connection type.
+`attributionLogo`. `ProviderCredit::link()` writes a source's name linked to its page, which the
+detail band's Metadata line uses for each source it names.
 
 - The mark is 10px tall and keeps its own colors and proportions, below the app's own marks, as
   TMDB's terms require. A provider with no mark is named in text.
-- A placement hook on the credit sets its color where the ground needs it, as the detail panel's
-  band does over artwork.
+- A link under the pointer or the keyboard takes the text color and an underline, never the
+  accent, which disappears into a band over artwork. A ground whose text is not `--text` names its
+  own in `--provider-credit-link-hover`, as the detail band does with `--header-text`.
 
 ```php
-<?= ProviderCredit::forTypes('Metadata', $metadataCredits, 'media-detail__metadata-credit') ?>
+<?= ProviderCredit::html('Candidates', ConnectionTypeCatalog::attributionName($type) ?? '', ConnectionTypeCatalog::attributionLogo($type) ?? '', '', $url) ?>
 ```
+
+The detail band's Metadata line, "Metadata from Radarr, TMDB, and Plex", sits at the band's
+bottom right in the band's own text color and at the caption size, and
+`App\Web\Presenters\MetadataSourcesLine` draws it. Each name is a part that never wraps inside, the
+first holding "Metadata from", so a narrow band breaks the line only between names and every line
+ends at the right edge. The word Metadata and each name carry the app's tooltip, with no underline
+until a link is under the pointer.
 
 ### Chip
 
@@ -3276,8 +3298,9 @@ take their widths from `breakdown-num` and `breakdown-pct` under `--fixed`.
 Stylesheet `media-panel.css`. The band above the media table, which shows one view at a time:
 `media-panel-view--idle` for the library band, `media-panel-view--details` for a loaded title
 or file, and `media-panel-view--selection` for the selection band. `app/panel-layout` writes the
-view onto the frame as `data-view`. The frame's height is the band's, Full at 122px or Slim at
-44px as the panel shell's `data-band` says, the same for all three views, so the table stays
+view onto the frame as `data-view`. The frame's height is the band's, Full at 122px, or 140px
+below the Narrow breakpoint, where a title band puts its line of sources over its tabs, or Slim
+at 44px as the panel shell's `data-band` says, the same for all three views, so the table stays
 where it is when the selection changes, and the slim library band is one line with the
 library's name, its figures, its recent count, and Explore Library. The 220px sheet adds to it
 while the shell's `data-sheet` is `open`: the tabs' panes under the detail and selection bands
@@ -3336,7 +3359,10 @@ The detail view itself is `media-detail-panel.css`, the `media-detail` feature:
   and the library are marked by a `--header-mark-border` edge with no fill, in the band's font
   with even digits, and the code takes no copy button, since a double click selects it. A title
   with alternate titles ends its line in `media-detail__aka`, a `chip-tooltip-host` that lists
-  them on hover and pins them on a click or Enter. The artwork sits in `media-detail__clip`, drawn at the band plus
+  them on hover and pins them on a click or Enter. The title's copy slot is
+  `media-detail__title-slot`, whose hover area runs from the title to that icon, or to the
+  artist's name of an album, or across the room its hidden button keeps at the end of the line,
+  so the pointer on the empty space where the button appears shows it. The artwork sits in `media-detail__clip`, drawn at the band plus
   the sheet's height, so opening the sheet uncovers more of the same picture.
 - `media-detail__backdrop` draws the artwork, and `App\Web\Presenters\TitleBackdrop` orders the
   images it tries. An episode's still comes first, then the wide artwork the setting prefers and
@@ -3938,6 +3964,12 @@ the Move dialog draws it.
 - `folder-picker--flush` drops the frame inside a panel that draws its own, so the rows run
   to the panel's edges, as the settings directory popover does. The caller asks for it with
   `loadFolderPicker({flush: true})`.
+- `loadFolderPicker({libraryLevel: true})` adds the Libraries level above Library Paths, which
+  only Run Task asks for. A library row is a `folder-picker__row` with `data-fp-library` and
+  the paths its check box checks. It takes `is-selected` when every path is checked and
+  `is-partial`, which draws a bar in the box, when only some are.
+- `folder-picker__row-meta` is the muted note after a row's name, such as the library of a
+  path whose folder name another library path shares.
 
 ```html
 <div class="folder-picker folder-picker--fill" data-folder-picker data-multi="1">
@@ -4121,8 +4153,8 @@ groups, a library's media type, and the audio player.
 
 - The default is the 40px tile of a pane header. `--xs` is 22px inside a line of text, `--sm`
   28px for a section head or a list row, and `--lg` 52px for a player.
-- A tile takes the accent wash and the accent glyph. `--warning` takes the warning tone, as the
-  Developer section does, and `--neutral` is the muted bordered tile of the Other media type
+- A tile takes the accent wash and the accent glyph. `--info` takes the info tone, as a developer-only
+  Settings section does, and `--neutral` is the muted bordered tile of the Other media type
   and of a library that has no path yet.
 - `--tone` tints the tile from `--icon-tile-tone`, a color that is data, as a tag group's tile
   does, and stays muted while none is set. `--empty` is the dashed outline of a group with no

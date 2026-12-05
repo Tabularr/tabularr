@@ -703,6 +703,17 @@ final class MediaRowEnricherTest extends TestCase
         self::assertSame('English | Japanese', $result[0]->extra['col_mediamanager_file_languages']);
     }
 
+    /** The sources a title's details came from show as the keys of their counts, in the stored order. */
+    public function testMetadataSourcesRenderAsTheKeysOfTheirCounts(): void
+    {
+        $enricher = $this->makeEnricher(self::createStub(MediaRowEnrichmentRepository::class), self::createStub(MediaManagerLookupRepository::class));
+        $rows = [$this->makeRowWithExtra(1, ['media_title_id' => 100, 'col_title_metadata_sources' => '{"radarr":14,"themoviedb":6,"plex":2}'])];
+
+        $result = $enricher->resolveMediaManagerLookupColumns($rows, ['title.metadata_sources'], [], []);
+
+        self::assertSame('radarr | themoviedb | plex', $result[0]->extra['col_title_metadata_sources']);
+    }
+
     /**
      * Every column the catalog declares as a JSON name list renders as a list, whichever
      * source owns it, so a Plex genre or a TMDB country never shows as JSON text.

@@ -687,7 +687,7 @@ final class MetadataMergeServiceTest extends TestCase
         $this->seedConnection($db, 1);
         $this->seedTitle($db, 1, '/lib/Show');
         $db->exec("UPDATE media_titles SET title = 'Show' WHERE id = 1");
-        $db->exec("INSERT INTO media_title_details (media_title_id, genres_json, first_source) VALUES (1, '[\"Crime\",\"Drama\"]', 'servarr')");
+        $db->exec("INSERT INTO media_title_details (media_title_id, genres_json, first_source, metadata_sources_json) VALUES (1, '[\"Crime\",\"Drama\"]', 'servarr', '{\"sonarr\":2}')");
         // Reordered, padded and duplicated. Every one of those is the same set, and the
         // normalization has to absorb all three or a merge rewrites the row on every run.
         $this->seedServarrTitle($db, 1, 1, ['title' => 'Show', 'genres_json' => '["Drama ","Crime","Crime"]']);
@@ -728,7 +728,7 @@ final class MetadataMergeServiceTest extends TestCase
         $this->seedTitle($db, 2, '/lib/AlreadyMerged');
         $db->exec("UPDATE media_titles SET title = 'Same' WHERE id = 2");
         $this->seedServarrTitle($db, 2, 1, ['title' => 'Same']);
-        $db->exec("INSERT INTO media_title_details (media_title_id, first_source) VALUES (2, 'servarr')");
+        $db->exec("INSERT INTO media_title_details (media_title_id, first_source, metadata_sources_json) VALUES (2, 'servarr', '{\"sonarr\":1}')");
         $this->seedTitle($db, 3, '/lib/Fresh');
         $this->seedServarrTitle($db, 3, 1, ['title' => 'Fresh Title']);
 

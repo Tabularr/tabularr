@@ -112,7 +112,7 @@ Every settings page is built from the pieces below and nothing else.
 | Section card | `--bg-elevated`, 1px `--border-color`, `--radius-xl`, never a card inside a card |
 | Section rail | 190px wide, 160px below 1200px, a strip of pill links above the sections below 960px |
 | Sections column | The page body less the nav and the rail, with no cap of its own |
-| Tag | Advanced on the neutral tone, Development options on the warning tone, both `badge--sm`. A Mac window adds Windows and Linux only after a row label it disables, neutral and `badge--sm`. |
+| Tag | Advanced on the neutral tone, Development options and the rail's Dev badge on the info tone, because showing them is the person's own choice, all `badge--sm`. A Mac window adds Windows and Linux only after a row label it disables, neutral and `badge--sm`. |
 | Unit inside a number field | `--text-micro` uppercase, `--text-muted`, no chip chrome |
 | Gaps | Section to section `--space-11`, which a master and detail frame keeps to the section after it, header to card `--space-5`, actions `--space-4`, icon to label `--space-3` |
 | Breakpoints | Below 1200px the rail narrows. Below 960px the sidebar is an icon rail, the section rail is a strip, and every row stacks. 720px is the floor. |
@@ -136,7 +136,7 @@ the Show advanced rule. A piece shared across the app is a component of
 | `.settings-action-bar-actions` | Reset Defaults as `.btn.btn--ghost`, then Save as `.btn.btn--primary`. At most one primary button, and it is the last button. The page's help is the top bar's question mark. |
 | `.settings-page-main` | The sections column. |
 | `.settings-section` | One section, with an `id` the rail points at. |
-| `.settings-section-head`, `.settings-section-text`, `.settings-section-actions` | The header `$sectionHead()` renders: an `icon-tile icon-tile--sm`, the `<h2>` with its tag and the `<p>`, and the section's buttons. The buttons and a save message take at most half the head and wrap there, so neither squeezes the title nor runs over the rail. A section marked `dev` takes `icon-tile--warning`. |
+| `.settings-section-head`, `.settings-section-text`, `.settings-section-actions` | The header `$sectionHead()` renders: an `icon-tile icon-tile--sm`, the `<h2>` with its tag and the `<p>`, and the section's buttons. The buttons and a save message take at most half the head and wrap there, so neither squeezes the title nor runs over the rail. Below 960px they take a line of their own under the description, lined up with its text after the icon tile. A section marked `dev` takes `icon-tile--info`. |
 | `.card`, `.card--flush` | The card holding the rows, the shared [Card](STYLE_GUIDELINES.md#card). A flush card holds a table. |
 | `.settings-section-rows` | Ordinary rows inside a flush card, above a table or a loaded island. |
 | `.settings-row`, `.settings-row-key`, `.settings-row-desc`, `.settings-row-value` | One row: label and description on the left, the control on the right. |
