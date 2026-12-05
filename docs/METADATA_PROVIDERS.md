@@ -569,7 +569,11 @@ kept candidate whose details were read, or the record a search by its ID finds, 
 `provider-match-differences.php`, which both draw, lists only the rows where the record and the
 title disagree: the title or another name the
 record lacks, the year, a series' episodes and seasons, the runtime and language, and each ID the
-title holds that the record lacks or holds another of. A TMDB series record with no runtime of its
+title holds that the record lacks or holds another of. An ID of a site that the provider's record
+cannot hold for the title's kind is compared nowhere on the page, because the descriptor's
+`takesIds` lists the IDs its edit page has a field for, so a TMDB movie compares no TheTVDB ID.
+The Seasons row of the Details says under the record's value how many of the episodes on disk
+the record holds, counted season by season as the score counts them. A TMDB series record with no runtime of its
 own compares by the median runtime of its episodes, which `ProviderRecordFacts::$runtimeOfEpisodes`
 marks so the row says so. Each row's Edit on TMDB or Edit on TVDB button opens the `editPages`
 section that holds that data, named by a `ProviderEditPage` case, and
@@ -582,7 +586,16 @@ comparison was not made. None of it writes anything to the provider.
 A pass forgets the attempt and candidates of every
 title steps 1 to 6 anchor, so a title a source identified since leaves the list. Confirm writes
 a `user` match through `MetadataProviderMatchDecisions` and queues the folder's Get Latest from the
-provider. The detail panel's Match block shows each provider's match state and offers Search Match, a
+provider. The launch carries the title's ID and folder in the scan's `decided_titles` option, which
+is engine plumbing as `scan_gates` is, and the scan ends by asking `ProviderTextRefresh` to have each
+media server that takes the Tabularr Metadata Provider's text for that title refresh it, through
+`MediaServerNotifier::refreshTitleFor()`, so the server shows the text of the new match. The
+notice names the record and the title with their years, says which servers refresh the title,
+and says when a server's own IDs for the title name another record, because the provider's text
+follows the server's match and only the server's Fix Match changes it. Each ID the page lists
+is a link with a `copy-slot--room` copy button, and an ID whose own provider answered it no
+longer holds it, which `MetadataProviderGoneMatches::goneIds()` reads from the answers a fetch
+recorded, is marked No longer exists. The detail panel's Match block shows each provider's match state and offers Search Match, a
 search by name, by ID or by the provider's address, with the same actions. A Search Match the
 provider gave no answer to, by a search, a detail read, or a read by ID, answers with a line that
 says why, and never with "Nothing found", which is kept for a provider that answered and holds no
@@ -1150,7 +1163,7 @@ one of them is matched again, and two files with the same answer are both that e
   first episode keeps a second one the provider dropped, and it joins again when the provider lists
   it again. The row keeps the first in `provider_id` and all of them in `provider_ids_json`, as an
   automatic match of two episodes does, so the merge, the purges, the rematches, a title fold, and
-  Rename to Episode Order keep and read every one of them alike.
+  Rename Files to Episode Order keep and read every one of them alike.
 
 - An answer belongs to its entry, the season and number, and not to the file. A file Sonarr renumbers
   keeps no answer, and the file that takes the old number takes the answer with it. The manual sends a
@@ -1270,6 +1283,13 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   lists, because a missing file is no difference in the order. The same module marks a table's box
   `is-scrolled` while it is scrolled sideways, which draws a line beside the row names that stay in
   place, so a number cut at their edge reads as cut.
+- The line under a series' name names the order Plex shows it in and the order Tabularr numbers it by,
+  with where Tabularr's order came from, which `EpisodeOrderReview::tabularrOrder()` reads from
+  `media_titles.episode_order_source`: "your choice" for a person's, and otherwise the media manager
+  that names the files, the media server, the NFO file, or the library path. The row of the order
+  Tabularr uses is tagged Used in Tabularr, and In Plex says Offered (Current) on the order the
+  series is set to in Plex and Offered (Library Default) on its library's order where the series
+  follows its library, which `EpisodeOrderLine::$inPlexNow` carries.
 - The group of each series is stored, as [Stored groups](#stored-groups) says, so the counts, each
   page, and its search read an index and never sort the library. A page reads the rows of its own
   25 series alone, and Export Table as CSV reads the rows of its group 500 series at a time. A page
@@ -1328,7 +1348,7 @@ reads them through an index.
 
 ## Renaming to an order
 
-Rename to Episode Order gives a series' files the numbers of a TMDB order, through the episode map
+Rename Files to Episode Order gives a series' files the numbers of a TMDB order, through the episode map
 and the order's places alone. `EpisodeRenamePlanner` decides what each file is called and changes
 nothing, and the task renames in its order.
 

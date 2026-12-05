@@ -19,6 +19,7 @@ use App\Library\Libraries\LibraryRepository;
 use App\Library\ValueObjects\ScanGates;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\TaskJob;
 use App\Web\Http\JsonResponseHeader;
 use App\Web\Http\Response;
 
@@ -86,9 +87,10 @@ final class LibraryScanService
      * scope.
      *
      * @param list<string> $paths
+     * @param array<int, string> $decidedTitles The titles a person's decision on Metadata Matches queued the scan for, each with its folder, keyed by title id, whose media servers the scan asks to refresh each title once it ends.
      * @return Result<ScanLaunch>
      */
-    public function launchForFolders(array $paths, ScanGates $gates, string $triggerSource): Result
+    public function launchForFolders(array $paths, ScanGates $gates, string $triggerSource, array $decidedTitles = []): Result
     {
         $paths = array_values(array_unique(array_filter(array_map(trim(...), $paths), static fn(string $path): bool => $path !== '')));
         if ($paths === []) {
@@ -100,7 +102,7 @@ final class LibraryScanService
             CountFormatter::format(count($paths)),
         ), LogCategory::forClass(self::class));
 
-        return $this->launch($paths, $gates, $triggerSource);
+        return $this->launch($paths, $gates, $triggerSource, $decidedTitles);
     }
 
     /**
@@ -206,9 +208,10 @@ final class LibraryScanService
      * no preset in the payload.
      *
      * @param list<string> $pathsTrimmed
+     * @param array<int, string> $decidedTitles
      * @return Result<ScanLaunch>
      */
-    private function launch(array $pathsTrimmed, ?ScanGates $gates, string $triggerSource): Result
+    private function launch(array $pathsTrimmed, ?ScanGates $gates, string $triggerSource, array $decidedTitles = []): Result
     {
         $gatesString = $gates !== null ? $gates->presetName() : 'scan';
         $payload = [
@@ -218,6 +221,9 @@ final class LibraryScanService
         ];
         if ($gates !== null) {
             $payload['scan_gates'] = $gatesString;
+        }
+        if ($decidedTitles !== []) {
+            $payload[TaskJob::DECIDED_TITLES_OPTION] = TaskJob::decidedTitlesOption($decidedTitles);
         }
         $this->logger->debug('launch payload: ' . Json::encodeDisplayValue($payload), LogCategory::forClass(self::class));
         $launchResult = $this->taskHandler->launch($payload);

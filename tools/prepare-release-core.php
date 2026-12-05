@@ -70,12 +70,16 @@ final readonly class ReleaseFacts
         return AppVersion::REPOSITORY_URL . '/releases/tag/v' . $this->release;
     }
 
-    /** The release as a visitor reads it, such as `0.1 beta`. */
+    /**
+     * The release as a visitor reads it, such as `0.1.0 beta`. It keeps all three numbers, so a
+     * fix release such as 0.1.1 never reads like the release it fixes, and the website writes a
+     * version the way the changelog does.
+     */
     public function label(): string
     {
         [$core, $channel] = explode('-', $this->release . '-', 3);
 
-        return trim((string) preg_replace('/^(\d+\.\d+)\.0$/', '$1', $core) . ' ' . $channel);
+        return trim($core . ' ' . $channel);
     }
 
     /**

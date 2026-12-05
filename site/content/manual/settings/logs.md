@@ -28,9 +28,9 @@ Come here when something went wrong and the [events](events.md) don't tell you e
 | Setting | What it does |
 |---|---|
 | {setting:minimum_log_level} | The lowest level written to the log files. The list runs from *Debug*, which writes the most, through verbose, *Info*, notice, *Warning*, and *Error* to silent, which writes nothing. A change applies from the next line, without a restart. A new install uses *Info*. |
-| {setting:logging.max_log_file_mb} | A log file is put aside as an archive and a new one started once it reaches this size, or once its first line is a week old. The archive is compressed to `.gz` two minutes later, after every process writing to it has switched to the new file. Advanced. |
-| {setting:logging.retention_days} | Archives, and log files nothing is writing to any more, are deleted once they are older than this. 0 keeps them. Files another program put in the folder are never deleted. Advanced. |
-| Log Folder | Where the files are written. You can't change it here, because it is set in `config.json` and needs a restart. |
+| {setting:logging.max_log_file_mb} | A log file is put aside as an archive and a new one started once it reaches this size, or once its first line is a week old. The archive is compressed to `.gz` two minutes later, after every process writing to it has switched to the new file. The default is 10 MB, and the field takes 1 to 1,024. Advanced. |
+| {setting:logging.retention_days} | Archives, and log files nothing is writing to any more, are deleted once they are older than this. 0 keeps them. Files another program put in the folder are never deleted. The default is 30 days, and the field takes 0 to 3,650. Advanced. |
+| {setting:logs.directory} | Where the files are written. You can't change it here, because it is set in `config.json` and needs a restart. |
 
 The task history has its own level on {page:Settings.Tasks}, {setting:task_log_level}, so debug lines in the files don't fill up the task history.
 

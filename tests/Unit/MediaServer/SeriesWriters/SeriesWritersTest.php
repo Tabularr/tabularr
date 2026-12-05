@@ -60,7 +60,7 @@ final class SeriesWritersTest extends LibraryMutationDatabaseTest
         self::assertTrue($this->writers()->take($claim, ['/tv/Another'])->isSuccess());
         self::assertTrue($this->writers()->take($claim, [self::SHOW])->isSuccess(), 'It has the series already.');
 
-        self::assertSame('Rename to Episode Order is working on it. Run this again when that has ended.', $this->writers()->claim(SeriesWriters::SET_EPISODE_ORDER, ['/tv/Another'])->getMessage());
+        self::assertSame('Rename Files to Episode Order is working on it. Run this again when that has ended.', $this->writers()->claim(SeriesWriters::SET_EPISODE_ORDER, ['/tv/Another'])->getMessage());
         $claim->release();
     }
 

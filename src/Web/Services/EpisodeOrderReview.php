@@ -23,6 +23,7 @@ use App\Library\MetadataChoices\MetadataChoiceResolver;
 use App\Library\Models\ArtworkKind;
 use App\MediaServer\EpisodeOrders\OrderChange;
 use App\MediaServer\EpisodeOrders\OrderChangeRepository;
+use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\MediaServer\Plexmatch\PlexmatchReaders;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
@@ -44,6 +45,7 @@ use App\MetadataProvider\MetadataProviderEpisodesRegistry;
 use App\MetadataProvider\MetadataProviderPass;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\EpisodeOrder;
+use App\MetadataProvider\Models\EpisodeOrderSource;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderLocale;
 use App\MetadataProvider\Models\MetadataProviderTitle;
@@ -686,15 +688,56 @@ class EpisodeOrderReview
     /**
      * The order a series that sets none follows on its media server, its library's, named as the
      * Set Episode Order in Plex dialog names it, such as "the library's default, The Movie Database (Aired)",
-     * or without a name where the library's order is not known yet.
+     * or without a name where the library's order is not known yet. Plex names a library's `aired`
+     * Alternate, and a show on it follows TheTVDB's aired order, so the line names both.
      *
      * @param array<string, mixed> $row
      */
     private static function libraryDefault(array $row): string
     {
-        $name = ShowOrder::libraryOrderName(RowCast::string($row['library_episode_order'] ?? null), RowCast::nullableString($row['remote_episode_orders_json'] ?? null));
+        $library = RowCast::string($row['library_episode_order'] ?? null);
+        if ($library === ShowOrder::LIBRARY_ALTERNATE) {
+            return 'the library\'s default, Alternate, which is TVDB Aired';
+        }
+        $name = ShowOrder::libraryOrderName($library, RowCast::nullableString($row['remote_episode_orders_json'] ?? null));
 
         return $name === '' ? 'the library\'s default order' : 'the library\'s default, ' . $name;
+    }
+
+    /**
+     * The order Tabularr numbers TMDB's episodes of the series by and where it came from, such as
+     * "Tabularr: TMDB Aired, from Sonarr", or '' when Tabularr has not chosen one yet.
+     *
+     * @param array<string, mixed> $row
+     * @param list<EpisodeOrderLine> $lines
+     * @param string $managedBy The media manager that names the series' files, '' for none.
+     */
+    private function tabularrOrder(array $row, array $lines, string $managedBy): string
+    {
+        $tmdb = $this->service(ExternalIdScheme::Tmdb);
+        $inUse = array_find($lines, static fn(EpisodeOrderLine $line): bool => $line->inUse && $line->service === $tmdb);
+        $order = EpisodeOrder::tryFrom(RowCast::string($row['episode_order'] ?? null));
+        $named = RowCast::string($row['episode_order_name'] ?? null);
+        $name = match (true) {
+            $inUse !== null => $inUse->name(),
+            $order !== null => self::providerLabel($tmdb) . ' ' . ($named !== '' ? $named : $order->label()),
+            default         => '',
+        };
+        if ($name === '') {
+            return '';
+        }
+        $server = RowCast::nullableString($row['server_service'] ?? null);
+        $from = match (EpisodeOrderSource::tryFrom(RowCast::string($row['episode_order_source'] ?? null))) {
+            EpisodeOrderSource::User         => 'your choice',
+            EpisodeOrderSource::MediaManager => 'from ' . ($managedBy !== '' ? $managedBy : 'the media manager'),
+            EpisodeOrderSource::MediaServer  => 'from ' . ($server !== null ? ConnectionTypes::find($server)->label ?? 'the media server' : 'the media server'),
+            EpisodeOrderSource::NfoFile      => 'from the NFO file',
+            EpisodeOrderSource::Library      => 'from the library path',
+            EpisodeOrderSource::Default      => 'the default',
+            null                             => '',
+        };
+
+        return 'Tabularr: ' . $name . ($from === '' ? '' : ', ' . $from);
     }
 
     /**
@@ -714,6 +757,8 @@ class EpisodeOrderReview
         ksort($onDisk);
         $order = RowCast::string($row['remote_episode_order_name'] ?? null);
         $newestFits = RowCast::nullableInt($row['newest_episode_fits'] ?? null);
+        $plexNow = $this->plexNow($row);
+        $shown = array_map(static fn(EpisodeOrderLine $line): EpisodeOrderLine => $line->withInPlexNow($plexNow($line)), $shown);
 
         return new EpisodeOrderReviewRow(
             RowCast::int($row['id'] ?? null),
@@ -743,7 +788,36 @@ class EpisodeOrderReview
             $managedBy,
             MetadataProviderTitlePage::url($this->service(ExternalIdScheme::Tvdb), MediaKind::Series->titleKind(), RowCast::string($row['tvdb_provider_id'] ?? null)),
             RowCast::string($row['tvdb_provider_id'] ?? null),
+            $this->tabularrOrder($row, $shown, $managedBy),
         );
+    }
+
+    /**
+     * Which order Plex shows the series in now: the one the show is set to, or its library's when
+     * it sets none. The function answers for one line, {@see EpisodeOrderLine::PLEX_CURRENT},
+     * {@see EpisodeOrderLine::PLEX_LIBRARY}, or '' for another order or a series no Plex shows.
+     *
+     * @param array<string, mixed> $row
+     * @return \Closure(EpisodeOrderLine): string
+     */
+    private function plexNow(array $row): \Closure
+    {
+        $own = RowCast::string($row['remote_episode_order'] ?? null);
+        $library = RowCast::string($row['library_episode_order'] ?? null);
+        $shown = $own !== '' ? $own : (ShowOrder::LIBRARY_ORDERS[$library] ?? $library);
+        $state = $own !== '' ? EpisodeOrderLine::PLEX_CURRENT : EpisodeOrderLine::PLEX_LIBRARY;
+        $tmdb = $this->service(ExternalIdScheme::Tmdb);
+        if (RowCast::nullableString($row['server_service'] ?? null) === null || $shown === '') {
+            return static fn(EpisodeOrderLine $line): string => '';
+        }
+
+        return static function (EpisodeOrderLine $line) use ($shown, $state, $tmdb): string {
+            [$kind, $groupId] = [...explode(':', $line->value, 2), ''];
+            $order = EpisodeOrder::tryFrom($kind);
+            $id = $order === null ? '' : ServerShow::orderIdOf($line->service === $tmdb ? ExternalIdScheme::Tmdb : ExternalIdScheme::Tvdb, $order, $groupId);
+
+            return $id !== '' && $id === $shown ? $state : '';
+        };
     }
 
     /**

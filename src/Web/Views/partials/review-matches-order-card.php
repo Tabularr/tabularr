@@ -139,9 +139,9 @@ $spinner = Icon::BusySpinner->html('fa-spin pm-busy');
                                     <?php elseif ($action === EpisodeOrderWayAction::Rename): ?>
                                         <button type="button" class="btn btn--sm btn--holds-press<?= $primary ?>" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-ways/<?= ViewEscape::escape($action->value) ?>"
                                                 hx-target="next .pm-way__status" hx-swap="innerHTML"<?= $busy ?>
-                                                hx-confirm="<?= ViewEscape::escape('Rename to Episode Order renames the files of ' . TitleYear::name($row->title, $row->year) . ' to the numbers of the order Tabularr uses for it, and saves their watch history first.') ?>"
-                                                data-confirm-title="Rename to Episode Order" data-confirm-ok="Rename" data-confirm-variant="warning"
-                                                data-confirm-detail="Undo in the task's history gives the files their old names back."><?= $spinner ?> Rename to Episode Order…</button>
+                                                hx-confirm="<?= ViewEscape::escape('Rename Files to Episode Order renames the files of ' . TitleYear::name($row->title, $row->year) . ' to the numbers of the order Tabularr uses for it, and saves their watch history first.') ?>"
+                                                data-confirm-title="Rename Files to Episode Order" data-confirm-ok="Rename" data-confirm-variant="warning"
+                                                data-confirm-detail="Undo in the task's history gives the files their old names back."><?= $spinner ?> Rename Files to Episode Order…</button>
                                     <?php endif; ?>
                                 <?php endforeach; ?>
                                 <span class="pm-way__status"></span>

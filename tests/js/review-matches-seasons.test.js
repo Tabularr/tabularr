@@ -44,7 +44,7 @@ function page() {
 /** @param {HTMLElement} block */
 const marked = (block) => Array.from(block.querySelectorAll("td.is-mark")).map((cell) => `${cell.closest("tr")?.dataset.seasonRow}:${cell.getAttribute("data-season")}`);
 /** @param {HTMLElement} block */
-const badges = (block) => Array.from(block.querySelectorAll("[data-season-marks] .badge")).map((badge) => [badge.textContent, badge.classList.contains("badge--accent")]);
+const badges = (block) => Array.from(block.querySelectorAll("[data-season-marks] .badge")).map((badge) => [badge.textContent, badge.classList.contains("badge--info")]);
 
 describe("Metadata Matches comparison picker", () => {
     beforeEach(() => {
@@ -66,13 +66,21 @@ describe("Metadata Matches comparison picker", () => {
         expect(DEFAULT_PAIR).toEqual({base: "tvdb", target: "best"});
     });
 
-    it("marks the seasons of the marked row that differ, and counts them in teal", () => {
+    it("marks the seasons of the Compared row that differ from the Baseline, and counts them in blue", () => {
         const [hours, hunter] = page();
         markSeasons(hours, DEFAULT_PAIR);
         expect(marked(hours)).toEqual(["tmdb best:37", "tmdb best:38"]);
         expect(badges(hours)).toEqual([["2 of 3 seasons differ", true]]);
-        expect(hours.querySelector("tr[data-season-row='tvdb'] [data-season-tag]")?.textContent).toBe("Compared Against");
-        expect(hours.querySelector("tr[data-season-row='tmdb best'] [data-season-tag]")?.textContent).toBe("Marked");
+        expect(hours.querySelector(".badge--info")?.textContent).toBe("2 of 3 seasons differ");
+        const baseline = hours.querySelector("tr[data-season-row='tvdb'] [data-season-tag]");
+        const compared = hours.querySelector("tr[data-season-row='tmdb best'] [data-season-tag]");
+        expect(baseline?.textContent).toBe("Baseline");
+        expect(baseline?.classList.contains("pm-seasons__tag--compared")).toBe(false);
+        expect(compared?.textContent).toBe("Compared");
+        expect(compared?.classList.contains("pm-seasons__tag--compared")).toBe(true);
+        markSeasons(hours, {base: "best", target: "tvdb"});
+        expect(compared?.classList.contains("pm-seasons__tag--compared")).toBe(false);
+        markSeasons(hours, DEFAULT_PAIR);
 
         markSeasons(hunter, DEFAULT_PAIR);
         expect(marked(hunter)).toEqual(["tmdb best:0"]);

@@ -52,7 +52,7 @@ final class SiteIconsTest extends TestCase
         ]));
 
         self::assertSame(
-            ['fa-book', 'fa-circle-check', 'fa-file-audio', 'fa-lock', 'fa-plug', 'fa-sliders', 'fa-terminal'],
+            ['fa-book', 'fa-circle-check', 'fa-file-audio', 'fa-layer-group', 'fa-lock', 'fa-plug', 'fa-sliders', 'fa-terminal'],
             SiteIcons::glyphs($names, ['libraries-page', 'no-such-case']),
         );
     }

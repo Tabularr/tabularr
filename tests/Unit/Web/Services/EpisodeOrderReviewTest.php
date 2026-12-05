@@ -599,10 +599,43 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, episode_order, created_at, updated_at)
             VALUES (2, 'plex', '7', 'Series', 'show', '" . self::NOW . "', 'aired', '" . self::NOW . "', '" . self::NOW . "')");
-        self::assertSame("Plex: the library's default, TheTVDB (Aired)", $serverOrder());
+        self::assertSame("Plex: the library's default, Alternate, which is TVDB Aired", $serverOrder(), 'Plex names the library\'s `aired` Alternate, and a show on it follows TheTVDB\'s aired order.');
 
         $this->exec("UPDATE mediaserver_libraries SET episode_order = 'tmdbAiring'");
         self::assertSame("Plex: the library's default, The Movie Database (Aired)", $serverOrder());
+    }
+
+    /**
+     * The In Plex column says which order the series is set to in Plex, or which its library sets
+     * when it follows its library, and the card's line names Plex's order beside the one Tabularr
+     * numbers the series by and where Tabularr's came from.
+     */
+    public function testARowSaysWhichOrderPlexShowsAndWhichTabularrUses(): void
+    {
+        $this->series(1, fits: 0);
+        $this->order(1, 'g1', same: 2);
+        $this->order(1, '', same: 1, other: 1);
+        $this->plex(1, offers: '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"},{"id":"tmdbGroup-g1","name":"The Movie Database (g1)","tmdb":"g1"}]');
+        $this->exec("UPDATE metadataprovider_titles SET episode_order_source = 'media_manager' WHERE service = 'themoviedb'");
+        $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, episode_order, created_at, updated_at)
+            VALUES (2, 'plex', '7', 'Series', 'show', '" . self::NOW . "', 'tmdbAiring', '" . self::NOW . "', '" . self::NOW . "')");
+        $row = fn(): EpisodeOrderReviewRow => $this->review()->rowFor(1)->getValue() ?? self::fail('no row');
+
+        self::assertSame(['', EpisodeOrderLine::PLEX_LIBRARY, ''], array_map(static fn(EpisodeOrderLine $line): string => $line->inPlexNow, $row()->lines));
+        self::assertSame("Plex: the library's default, The Movie Database (Aired)", $row()->serverOrder);
+        self::assertSame('Tabularr: TMDB Aired, from the media manager', $row()->tabularrOrder, 'No media manager names the files here, so its name is not known.');
+
+        $this->exec("UPDATE mediaserver_titles SET remote_episode_order = 'tmdbGroup-g1', episode_order_group = 'g1'");
+        $this->exec("UPDATE metadataprovider_titles SET episode_order_source = 'user' WHERE service = 'themoviedb'");
+        self::assertSame([EpisodeOrderLine::PLEX_CURRENT, '', ''], array_map(static fn(EpisodeOrderLine $line): string => $line->inPlexNow, $row()->lines));
+        self::assertSame('Tabularr: TMDB Aired, your choice', $row()->tabularrOrder);
+
+        $this->exec("UPDATE mediaserver_titles SET remote_episode_order = 'tvdbAiring', episode_order_group = NULL");
+        self::assertSame(['', '', EpisodeOrderLine::PLEX_CURRENT], array_map(static fn(EpisodeOrderLine $line): string => $line->inPlexNow, $row()->lines), 'TheTVDB\'s row is the one Plex shows.');
+
+        $this->exec("UPDATE mediaserver_titles SET remote_episode_order = NULL");
+        $this->exec("UPDATE mediaserver_libraries SET episode_order = 'aired'");
+        self::assertSame(['', '', EpisodeOrderLine::PLEX_LIBRARY], array_map(static fn(EpisodeOrderLine $line): string => $line->inPlexNow, $row()->lines), 'Alternate is TheTVDB\'s aired order.');
     }
 
     public function testTheSideBySideListHoldsEachFileAndTheEpisodesNoFileIsSureOf(): void

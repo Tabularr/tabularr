@@ -26,7 +26,17 @@ final readonly class EpisodeOrderLine
     /** A show Plex has not refreshed names no TMDB order. */
     public const string OFFERED_UNKNOWN = 'After a Refresh';
 
-    /** @param array<int, int> $seasons The episodes each season lists. */
+    /** The order is the one the series is set to in Plex. */
+    public const string PLEX_CURRENT = 'current';
+
+    /** The series sets no order in Plex and follows its library's, which is this one. */
+    public const string PLEX_LIBRARY = 'library';
+
+    /**
+     * @param array<int, int> $seasons The episodes each season lists.
+     * @param string $inPlexNow Whether Plex shows the series in this order now, {@see PLEX_CURRENT}
+     *                          or {@see PLEX_LIBRARY}, or '' for another order or no Plex.
+     */
     public function __construct(
         public string $service,
         public string $provider,
@@ -37,6 +47,7 @@ final readonly class EpisodeOrderLine
         public bool $inUse,
         public string $offered = '',
         public bool $best = false,
+        public string $inPlexNow = '',
     ) {}
 
     /** What the Plex Offers It column says of TheTVDB's orders, the day in the date format of Settings. */
@@ -45,9 +56,29 @@ final readonly class EpisodeOrderLine
         return ucfirst($dates->untilDay(self::OFFERED_UNTIL_DAY));
     }
 
+    /**
+     * What the In Plex column of the Episode Matching card says of TheTVDB's order: until when
+     * Plex offers it, which Plex shows the series in now, as "Current until December 3", or which
+     * its library sets, as "Library Default until December 3".
+     */
+    public static function tvdbInPlexText(DateFormatter $dates, string $inPlexNow): string
+    {
+        return match ($inPlexNow) {
+            self::PLEX_CURRENT => 'Current ' . $dates->untilDay(self::OFFERED_UNTIL_DAY),
+            self::PLEX_LIBRARY => 'Library Default ' . $dates->untilDay(self::OFFERED_UNTIL_DAY),
+            default            => self::offeredUntil($dates),
+        };
+    }
+
     public function withScore(EpisodeOrderScore $score): self
     {
         return clone($this, ['score' => $score]);
+    }
+
+    /** The line with what Plex shows of the series now, {@see PLEX_CURRENT} or {@see PLEX_LIBRARY}, or ''. */
+    public function withInPlexNow(string $inPlexNow): self
+    {
+        return clone($this, ['inPlexNow' => $inPlexNow]);
     }
 
     /**

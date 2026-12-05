@@ -25,7 +25,7 @@ each one ships the help pages built from it.
 | `public/` | The web root: the front controller, `.htaccess`, the stylesheet, the scripts, and the screenshots |
 | `src/` | The `Site\` classes: routing, the Markdown renderer, the menu, the changelog reader, the releases, and the logo kit |
 | `templates/` | Plain PHP templates: the layout, the home, download, About and Brand pages, and one template per page kind |
-| `content/` | The guide and manual pages, one Markdown file each, in group folders, the changelog highlights in `changelog/`, `releases.yaml`, and `credits.json`, which `php tools/export-site-credits.php` writes from the app's credits |
+| `content/` | The guide and manual pages, one Markdown file each, in group folders, the changelog highlights in `changelog/`, `releases.yaml`, and `credits.json`, which `php tools/export-site-credits.php` writes from the app's credits, with the Thank you lists of the repository's README.md |
 | `bin/` | `dev-router.php`, the development server's router, and `build-release.php`, which builds a release tree |
 | `shots/` | The Playwright scenarios that take the screenshots, and the runner with its privacy gate |
 
@@ -361,7 +361,7 @@ capitals.
 - Headings, menu entries, page titles, and buttons are in sentence case, as in "Your first
   hour" and "Add a library", because a site page reads as a guide.
 - A small heading shows in capitals only when it is a single word, a number, or a name, such as
-  About, 404, Auto Tagging, or Version 0.1 beta, and one that reads as a phrase, such as "Make
+  About, 404, Auto Tagging, or Version 0.1.0 beta, and one that reads as a phrase, such as "Make
   it yours" or "Before 2018", shows as written in sentence case. The small headings are the
   kickers over a page's or a section's heading, the menu's group headings, the footer's
   column headings, the changelog's kinds, and the head cells of a table. `Site\View\SmallCaps`
@@ -569,7 +569,7 @@ Unreleased block with no entry to show is left out, so a release leaves no empty
 A page's icons come from `public/assets/icons.woff2`, the app's Font Awesome Free solid font
 cut to the glyphs a page can show, and `public/assets/icons.css`, which holds the license, the
 font's SHA-256, and one rule for each glyph. `tools/site-icons/glyphs.php` lists the glyphs:
-each page's and task's icon in the names file, each group's icon, and the marks on code blocks
+each page's and task's icon in the names file, each group's icon, the mark before the menu's Task categories heading, and the marks on code blocks
 and tables. A new task icon, page icon, or group icon fails `SiteIconsTest` until the font is
 cut again:
 

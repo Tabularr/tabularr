@@ -56,6 +56,18 @@ A subtitle file holds the lines of a video's dialogue with the time each line sh
 
 *Subtitles* in the top bar, beside *Matches*, opens the page and counts the subtitles that wait for a check. The count changes as soon as a subtitle arrives or you check one, in every open window, and while no subtitle waits the link shows only its icon. When the window is too narrow for the top bar, the link folds into the button with three dots, whose menu lists {page:NewSubtitles} with its count or *None waiting*. While {setting:new_subtitles.enabled} is off, neither the bar nor the menu shows the page.
 
+## Which subtitles are listed
+
+*New Subtitles Settings* on the page opens the *New Subtitles* section of {page:Settings.Scanning}, which decides what reaches the page: whether new subtitles are listed at all, in which languages, whether a subtitle with no language is listed, and whether the subtitle tracks inside the videos are listed too. [New Subtitles](../settings/scanning.md#new-subtitles) describes each setting and its default. A setting you change leaves the rows and checks the page already has: a language you take out hides its subtitles, and putting it back shows them again with their checks, and turning {setting:new_subtitles.list_embedded} off stops listing new tracks while the tracks the page already lists keep their rows.
+
+A subtitle file's language is the language its name gives before the extension. The name can carry labels after the language, such as `forced`, `sdh`, `hi`, `cc`, `default`, `commentary`, `full`, `signs`, or `songs`, and Tabularr reads the language behind them, so `Movie (2019).en.commentary.srt` is English. *Edit Subtitles* and every subtitle task read the language of a name the same way.
+
+The tracks of a video are listed once MediaInfo has read the video. When the read fails, such as for a file that is still being copied, a later scan reads the video again and lists its tracks then. It reads only the videos whose MediaInfo is still missing, so it does not read again anything an earlier scan filled in.
+
+## An existing library
+
+The page starts with only the subtitles that arrive after the feature was enabled, so it does not open with every subtitle a library already holds. A library's first scan lists none of its subtitles either. *List Existing Subtitles* under {setting:new_subtitles.list_existing} adds the subtitles that the library you choose already holds under *Waiting*, as [New Subtitles](../settings/scanning.md#new-subtitles) describes. Choosing it again adds only the subtitles that arrived since.
+
 ## Finding a subtitle
 
 The page groups its subtitles by title, and a show's subtitles by season, in the order of the titles' names and then of the episodes. Each group's heading names its title and then its season, or says *Movie* for a movie. A heading that says *Episode not matched* holds the subtitles of a show whose video Tabularr has not linked to an episode yet, as when Bazarr reports a subtitle before a library scan has found its video. Tabularr then starts a library scan of the show's folder by itself, which links the video, and the subtitle moves under its season when that scan ends. The bar above the list narrows what it shows:
@@ -68,9 +80,15 @@ The page groups its subtitles by title, and a show's subtitles by season, in the
 | The search box | The subtitles whose title or file path holds what you type |
 | *Status* | *Waiting*, the subtitles nobody has checked, then *Checked* and *Ignored*, each with its count |
 
-The list shows 25 subtitles a page, and the menu of subtitles per page, beside the page numbers under the list, shows 50 or 100 instead, which keeps your filters and goes back to the first page. The page remembers your choices of *Show*, *Origin*, and *Language* the next time you open it, and the address in the browser holds every choice and the page size, so a bookmark opens the same list.
+The filters and the search box stay pinned under the top bar while you scroll down the list, so you can change them from anywhere on the page. The list shows 25 subtitles a page, and the menu of subtitles per page, beside the page numbers under the list, shows 50 or 100 instead, which keeps your filters and goes back to the first page. The page remembers your choices of *Show*, *Origin*, and *Language* the next time you open it, and the address in the browser holds every choice and the page size, so a bookmark opens the same list.
 
-The list follows what changes while it is open, whatever *Status* shows. When you check or ignore a subtitle in *Edit Subtitles* or in another window, its row on the page changes at once, in its place, even while you have checked boxes: a checked row is crossed out with the *Checked* label, and an ignored row is crossed out with the *Ignored* label and says "Ignored just now". Such a row leaves the list the next time the list is drawn again, as it would after a reload. When a subtitle arrives, or a task marks or ignores one, the list is drawn again on the page you are reading, and the keyboard stays on the same row, or on the row that took its place when that row left the list. While you have checked a box, or just checked or ignored a row, the list waits, so your selection and the page stay as they are, and only the counts under *Status* follow. A line above the list then says how many subtitles arrived since the list was drawn, such as "3 more subtitles arrived after this list was drawn, and they wait for a check.", and its *Show Them* button draws the list again on the page you are reading and keeps the boxes you checked. When the list has more than one page, the line says how many of the new subtitles land on the page you are reading and how many land on other pages, and it shows no *Show Them* button when none of them lands on your page. A checked row that the new subtitles push onto another page loses its check, and a line above the list then says how many selected subtitles moved off the page.
+The list follows what changes while it is open, whatever *Status* shows. When you check or ignore a subtitle in *Edit Subtitles* or in another window, its row on the page changes at once, in its place, even while you have checked boxes: a checked row is crossed out with the *Checked* label, and an ignored row is crossed out with the *Ignored* label and says "Ignored just now". Such a row leaves the list the next time the list is drawn again, as it would after a reload.
+
+When a subtitle arrives, or a task marks or ignores one, the list is drawn again on the page you are reading, and the keyboard stays on the same row, or on the row that took its place when that row left the list.
+
+While you have checked a box, or just checked or ignored a row, the list waits, so your selection and the page stay as they are, and only the counts under *Status* follow. A line above the list then says how many subtitles arrived since the list was drawn, such as "3 more subtitles arrived after this list was drawn, and they wait for a check.", and its *Show Them* button draws the list again on the page you are reading and keeps the boxes you checked.
+
+When the list has more than one page, the line says how many of the new subtitles land on the page you are reading and how many land on other pages, and it shows no *Show Them* button when none of them lands on your page. A checked row that the new subtitles push onto another page loses its check, and a line above the list then says how many selected subtitles moved off the page.
 
 ## Reading a row
 
@@ -161,8 +179,8 @@ Tabularr keeps each answer until the video changes, until the subtitle file it w
 
 *Review* on a row opens *Edit Subtitles* on the subtitle with its video, so you can play the video with it. A strip at the bottom of *Edit Subtitles* shows only what asks for a look:
 
-- The sentence of why a checked subtitle waits again, such as "The video changed since you checked this subtitle."
-- The row's alerts, as the same short labels, each with its whole sentence in its tooltip. Pressing one opens the step that fixes it, as on the row.
+- The sentence of why a checked subtitle waits again, such as "The video changed since you checked this subtitle.", followed by the question *Why does a checked subtitle wait again?*, which opens the help at the answer.
+- The row's alerts, as the same short labels, each with its whole sentence in its tooltip. Pressing one opens the step that fixes it, as on the row. An alert that names a speed or an offset opens *Basic Sync* with it filled in, and the strip then holds a *Basic Sync* button that fills it in again.
 
 Every step that fixes one of the subtitle's alerts is highlighted in the bar under the list, such as *Clean* for *Ads found* and *Fix* for *Long lines*, and the tooltip of each highlighted step names the alerts it answers. *Basic Sync* sits in the *More* menu, so *More* is highlighted too when *Basic Sync* is. When *Checked* moves on to the next subtitle, the highlight follows that subtitle's alerts.
 
@@ -208,7 +226,13 @@ The trash button on a row, and *Move to Trash* in the bar of a selection, open t
 
 Bazarr tells Tabularr about each subtitle it downloads through a trigger, which [Triggers](../settings/triggers.md) sets up. The subtitle joins the page as soon as Bazarr calls, whatever task the trigger runs, so a trigger whose task works on the video, such as *Clean Embedded Subtitles*, brings it to the page too. Bazarr 1.5 names only the video's folder when it calls, so the subtitle joins the page a little later, when the scan that the trigger runs finds it, and the message below comes once that scan ends. Each subtitle that waits for a check then raises a message at the corner of every open Tabularr page, such as "Bazarr downloaded English subtitles for Copper Valley (2019), Season 2, Episode 3.", and its *Review* opens *Edit Subtitles* on that subtitle. The message stays at least 10 seconds, and longer while the pointer rests on it, so you have time to reach *Review*. Nothing opens by itself, so a form you are filling in stays as it is.
 
-With a Bazarr connection on {page:Settings.Connections}, the row of a subtitle Bazarr downloaded shows the provider and Bazarr's score, such as "opensubtitlescom · 91.67%", under *From Bazarr*, and the line's tooltip says what the subtitle matched and missed, such as "It matched the series and episode, and not the release group." Tabularr reads them from Bazarr's history shortly after the download and keeps them, so the row still shows them while Bazarr is down. Tabularr reads Bazarr's history in the background, so the page never waits for Bazarr. A row whose subtitle Tabularr has not looked up yet shows an hourglass and "Bazarr" after the time it was listed, and the tooltip of that word says that Tabularr has not read Bazarr's history for the subtitle yet. The row stays as high as it is once the read arrives, so the rows below it do not move, and the line changes by itself, without a reload, when the read arrives, which takes a few seconds for the rows you are looking at. When Bazarr does not answer, or answers with an error, the hourglass gives way to a warning sign before "Bazarr", and the tooltip of that word says that Tabularr could not read Bazarr's history and when it asks again, which is five minutes later. A row on {page:Settings.Events} says what went wrong. Tabularr reads Bazarr's history that way, once, for two kinds of subtitle:
+With a Bazarr connection on {page:Settings.Connections}, the row of a subtitle Bazarr downloaded shows the provider and Bazarr's score, such as "opensubtitlescom · 91.67%", under *From Bazarr*, and the line's tooltip says what the subtitle matched and missed, such as "It matched the series and episode, and not the release group." Tabularr reads them from Bazarr's history shortly after the download and keeps them, so the row still shows them while Bazarr is down.
+
+Tabularr reads Bazarr's history in the background, so the page never waits for Bazarr. A row whose subtitle Tabularr has not looked up yet shows an hourglass and "Bazarr" after the time it was listed, and the tooltip of that word says that Tabularr has not read Bazarr's history for the subtitle yet. The line changes by itself, without a reload, when the read arrives, which takes a few seconds for the rows you are looking at.
+
+When Bazarr does not answer, or answers with an error, the hourglass gives way to a warning sign before "Bazarr", and the tooltip of that word says that Tabularr could not read Bazarr's history and when it asks again, which is five minutes later. A row on {page:Settings.Events} says what went wrong.
+
+Tabularr reads Bazarr's history that way, once, for two kinds of subtitle:
 
 - A subtitle that arrived before the connection existed.
 - A subtitle file that a scan found, because Bazarr sends Tabularr no call after someone uploads a subtitle in Bazarr, and a Bazarr without a trigger sends none after a download either.
@@ -269,26 +293,3 @@ A check is kept when you rename or move the subtitle or its video, because the f
 | The subtitle file is replaced from outside Tabularr, such as a better one from Bazarr | The subtitle waits again: "The subtitle file was replaced since you checked it." |
 
 A video from another release can have another intro or another frame rate at the same length, so a replaced video puts every checked subtitle of it back on the list. Its rows offer *Still Fits the Video* in place of *Checked*: play the subtitle with the new video, and choose *Still Fits the Video* when it still fits.
-
-## Which subtitles are listed
-
-*New Subtitles Settings* on the page opens the *New Subtitles* section of {page:Settings.Scanning}, which decides what reaches the page:
-
-| Setting | Does |
-|---|---|
-| {setting:new_subtitles.enabled} | Lists each subtitle that arrives. It is on unless you turn it off, on {page:Settings.Scanning} or on the Features step of {page:Setup}. While it is off, nothing new is listed and the top bar shows no link to the page, but the page keeps every row and every check |
-| {setting:new_subtitles.languages} | Lists only the subtitles in these languages, English unless you choose others, so a subtitle in a language you never watch never reaches the page |
-| {setting:new_subtitles.list_no_language} | Lists a subtitle when neither its file name nor its track says a language, because Tabularr cannot tell its language until someone looks |
-| {setting:new_subtitles.list_embedded} | Lists the subtitle tracks inside the videos as well as the subtitle files. It is off unless you turn it on, because a track inside a downloaded video was nearly always checked by its uploader or comes from the streaming service the video came from |
-
-Taking a language out of {setting:new_subtitles.languages} hides its subtitles from the page, and putting it back shows them again with their checks. Turning {setting:new_subtitles.list_embedded} off stops listing new tracks, and the tracks the page already lists keep their rows.
-
-A subtitle file's language is the language its name gives before the extension. The name can carry labels after the language, such as `forced`, `sdh`, `hi`, `cc`, `default`, `commentary`, `full`, `signs`, or `songs`, and Tabularr reads the language behind them, so `Movie (2019).en.commentary.srt` is English. *Edit Subtitles* and every subtitle task read the language of a name the same way.
-
-The tracks of a video are listed once MediaInfo has read the video. When the read fails, such as for a file that is still being copied, a later scan reads the video again and lists its tracks then. It reads only the videos whose MediaInfo is still missing, so it does not read again anything an earlier scan filled in.
-
-## An existing library
-
-The page starts with only the subtitles that arrive after the feature was enabled, so it does not open with every subtitle a library already holds. A library's first scan lists none of its subtitles either.
-
-*List Existing Subtitles* under {setting:new_subtitles.list_existing} lists every subtitle of the library you choose beside it that the page does not list yet, or of every library when you choose *All Libraries*, as the settings above decide. The menu starts with no choice, and the button waits until you make one. It adds them under *Waiting* in one step, however many there are, and choosing it again adds only the subtitles that arrived since. It reads the settings as they were last saved, so after you change one of them, choose *Save* first. Until you do, the button lists nothing and the line under it asks you to save. The line under the button says what it listed and what the settings left out, and *Save* clears it, because a listing after the save may leave out other subtitles.

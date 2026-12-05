@@ -1,6 +1,6 @@
 ---
 title: Filters
-description: A filter narrows the Media Table to the files its rules match, on anything in the file, its tracks, or a connected service. Save the rules as a filter preset and they are one click away, or apply them for the moment as a temporary filter.
+description: A filter narrows the Media Table to the files its rules match, on anything in the file, its tracks, or a connected service. Save the rules as a filter preset and they are one click away, or apply them for the moment as a temporary filter. The search box in the top bar finds files and titles by their names.
 order: 3
 where:
   - Media Table, Filters
@@ -76,15 +76,15 @@ The table opens on the preset you used last. {setting:ui.default_filter_preset} 
 
 On a field that holds a list, such as genres, tags, or people, `≠` and *does not contain* leave out every file whose list includes the value, whatever else is in it.
 
-### Capital letters and spaces
-
-`=` and `≠` compare the text exactly, so "Alpha" does not find "ALPHA". The spaces before and after the value you type are left out, and the spaces in the stored value count. *contains*, *starts with*, and *ends with* make no difference between a capital and a small letter from A to Z. An accented letter, or a letter of another alphabet, finds only itself in the case you typed, so "é" does not find "É". A [style](styles.md) reads a value the same way.
-
 A file a source knows nothing about has no value in any of that source's fields. So *Edition Title* *is empty* on Plex's file finds the files Plex doesn't have as well as those with no edition, and *Name* *is empty* under *Episode / Track* finds the movies too. To leave them out, add a second rule on a field that is always filled in, such as *Library Title* *is not empty* on Plex's file. A file with several episodes, or in several libraries of a media server, matches *is empty* when one of them has no value.
 
 A rule on a numbered track, on *Last*, or on *Same* is about that track, so a file without the track doesn't match. *is empty* on any track looks for a track with no value, so a file with no such track doesn't match either. A rule on *No Track* is the other way round, because it asks for a track the file doesn't have, so a file without tracks of that kind matches. So does `≠` or *does not contain* on *Any* track. Each of them needs a file that MediaInfo has read, because only then does Tabularr know which tracks the file has. A file MediaInfo hasn't read yet, such as a cover image or one added since the last scan, matches neither the rule nor its opposite.
 
 A field whose values are *Yes* and *No*, such as *Forced* or *Default* on a track, takes `≠` as well as `=`. *Forced* `≠` *Yes* finds a track that says *No* and a track that doesn't say, where *Forced* `=` *No* finds only the first.
+
+### Capital letters and spaces
+
+`=` and `≠` compare the text exactly, so "Alpha" does not find "ALPHA". The spaces before and after the value you type are left out, and the spaces in the stored value count. *contains*, *starts with*, and *ends with* make no difference between a capital and a small letter from A to Z. An accented letter, or a letter of another alphabet, finds only itself in the case you typed, so "é" does not find "É". A [style](styles.md) reads a value the same way.
 
 ### Edit the rules
 
@@ -102,7 +102,11 @@ The message names the rule. *Apply*, on a filter that isn't a preset, skips any 
 
 *Hide Preset* takes the preset off the *Filters* menu without deleting it. A table that uses a hidden preset keeps its filter, and lists the preset until you pick another. An API search that names it still works. The builder's *Preset* list still has it, at the end under a *Hidden* heading, and *Show Preset* puts it back. [Hide a preset](columns.md#hide-a-preset) covers the rest, which works the same for columns, filters, and styles.
 
-A new install starts with three filter templates saved as presets, Video Files, Audio Files, and Subtitle Files, and each finds the files whose extension is in one group of *Extension Groups* on {page:Settings.Scanning}, the `@video`, `@audio`, or `@subtitle` group, so a change to the group changes what the filter finds. *Templates* has Image Files and Text Files too, and the rest, such as Movies, Series, 4K Video, and Duplicate Files. Delete one and it stays deleted, and *Templates* can add it again. Each keeps the description of its template and follows the template until you change it, as [the column presets a new install starts with](columns.md#the-presets-a-new-install-starts-with) do. *Add to Preset* in *Templates* adds the template's conditions to the end of the filter in the builder, as a separate group joined with *OR*. It doesn't copy the template's *Also Show* choice. Nothing is saved until you save the preset. *Templates* is [the preset browser](columns.md#browse-presets), where *Preview* counts what a filter finds in your own library, and *Online* there shows [presets from the website](columns.md#presets-from-the-website).
+A new install starts with three filter templates saved as presets, Video Files, Audio Files, and Subtitle Files, and each finds the files whose extension is in one group of *Extension Groups* on {page:Settings.Scanning}, the `@video`, `@audio`, or `@subtitle` group, so a change to the group changes what the filter finds.
+
+*Templates* has Image Files and Text Files too, and the rest, such as Movies, Series, 4K Video, and Duplicate Files. Delete one and it stays deleted, and *Templates* can add it again. Each keeps the description of its template and follows the template until you change it, as [the column presets a new install starts with](columns.md#the-presets-a-new-install-starts-with) do. *Templates* is [the preset browser](columns.md#browse-presets), where *Preview* counts what a filter finds in your own library, and *Online* there shows [presets from the website](columns.md#presets-from-the-website).
+
+*Add to Preset* in *Templates* adds the template's conditions to the end of the filter in the builder, as a separate group joined with *OR*. It doesn't copy the template's *Also Show* choice. Nothing is saved until you save the preset.
 
 ### Templates for common checks
 
@@ -130,7 +134,7 @@ The *Operator* list depends on the field. [Filter conditions](../reference/filte
 
 A value that takes a unit, such as a *File Size*, a *Duration*, or a *Bit Rate*, shows how to write it in a panel over the builder when you click or tab into the value: a size in bytes or with a unit such as `700MB` or `1.5 GiB`, a length in seconds or as `90m` or `1h 30m`, and a bit rate in bits per second or as `2.5Mbps`. Typing in the value closes the panel and lists values to choose from, as the arrow keys do.
 
-A track count on the *General* source, such as *Text Count*, is 0 when a file has no track of that kind, and empty when the file hasn't been analyzed. *Text Count* `=` 0 with *Video Count* `≥` 1 finds the videos without subtitles, which is what the No Subtitles template does. A count on a *Calculated* source is empty for a file that hasn't been analyzed, and a season's count is empty for a film.
+A track count on the *Container* source, such as *Text Count*, is 0 when a file has no track of that kind, and empty when the file hasn't been analyzed. *Text Count* `=` 0 with *Video Count* `≥` 1 finds the videos without subtitles, which is what the No Subtitles template does. A count on a *Calculated* source is empty for a file that hasn't been analyzed, and a season's count is empty for a film.
 
 ### Dates
 
@@ -158,11 +162,13 @@ Give the rule a value it can read, or remove it.
 
 A rule with several values keeps the ones that can be read. With `≠` or *does not contain* it matches nothing instead, because dropping a value would find more files. A rule you turned off is skipped. *is empty*, *is not empty*, *is tagged*, *is untagged*, and a comparison of two fields take no value, so this never happens to them.
 
+### Rules on connections and MediaInfo
+
 A rule on a media manager's tags or custom formats matches them by name, so the same tag in Sonarr and Radarr matches in both.
 
 A rule on a Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby field reads only the connections that are turned on, so what a [connection you turned off](../settings/connections.md#a-connection-that-is-turned-off) holds matches nothing until you turn it on again. A title that only such a connection has counts as *Missing* from that app.
 
-A rule on the *General* source's *MediaInfo* field asks whether a file has been analyzed. *Missing* and not analyzed are different things.
+A rule on the *Container* source's *MediaInfo* field asks whether a file has been analyzed. *Missing* and not analyzed are different things.
 
 | Rule | Matches |
 |---|---|
@@ -173,7 +179,7 @@ A rule on a media server title's *Linked* field asks whether Plex, Jellyfin, or 
 
 A rule on a server's *Library* field matches a title or file through any library that has it. A documentary series that Plex has in both TV Shows and Documentary Shows matches *Library* `=` "TV Shows" and *Library* `=` "Documentary Shows". *Library* `≠` "TV Shows" leaves it out, because one of its libraries is TV Shows, and keeps a title or file the server doesn't have. So counting files per library can add up to more than the files in the table.
 
-[MediaInfo fields](../reference/mediainfo-fields.md) lists every field of the *General*, *Video*, *Audio*, and *Subtitle* sources, and the MediaInfo fields that have no column, which a rule on *Misc (JSON)* can find by name.
+[MediaInfo fields](../reference/mediainfo-fields.md) lists every field of the *Container*, *Video*, *Audio*, and *Subtitle* sources, and the MediaInfo fields that have no column, which a rule on *Misc (JSON)* can find by name.
 
 ## Rules on tracks
 
@@ -322,5 +328,5 @@ A filter never changes the view, the column preset, the styles, or the sort.
 |---|---|
 | The folder, the search, the temporary filter, a task's results, and a work folder | The view |
 | The filter preset, back to *No Preset* | The column preset and the style presets |
-| The library choice, back to *All Libraries* | The sort and the rows per load |
+| The library choice, back to *All Libraries* | The sort |
 | *Also Show*, back to *Only Matching Files* | The media panel, shown or hidden |
