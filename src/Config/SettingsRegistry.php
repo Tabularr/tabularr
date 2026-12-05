@@ -3751,6 +3751,14 @@ final class SettingsRegistry
     public const int SCAN_NEW_FILES_PER_WRITE = 100;
 
     /**
+     * New files a library scan's walk writes before it sets the index of the file names aside and
+     * builds it once when the walk ends. Each new file cost the index about 1 ms, and building the
+     * index of a million files takes about 20 s, so a walk that adds fewer files keeps the index's
+     * triggers. See {@see \App\Library\Scanner\FileNameIndexPause}.
+     */
+    public const int SCAN_FILE_NAME_INDEX_ASIDE_FILES = 20_000;
+
+    /**
      * The most files a library's affinity recompute writes in one statement, so a person's write
      * waits behind one chunk rather than behind every file of a moved path. See
      * {@see \App\Library\Libraries\LibraryRepository} `recomputeAffinity()`.
