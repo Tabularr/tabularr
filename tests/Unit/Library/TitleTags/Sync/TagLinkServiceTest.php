@@ -142,10 +142,10 @@ final class TagLinkServiceTest extends TestCase
 
         $again = $this->service->link(1, 1, 'ANIME', 'inbound');
         self::assertTrue($again->isFailure());
-        self::assertSame('This app tag is already linked. Unlink it from its tag first.', $again->getMessage());
-        self::assertSame('Restore the tag before linking it to an app.', $this->service->link(2, 2, 'keep-forever', 'inbound')->getMessage());
+        self::assertSame('This connection tag is already linked. Unlink it from its tag first.', $again->getMessage());
+        self::assertSame('Restore the tag before linking it to a connection.', $this->service->link(2, 2, 'keep-forever', 'inbound')->getMessage());
         self::assertSame('Choose Pull or Both Ways.', $this->service->link(1, 2, 'keep-forever', 'outbound')->getMessage());
-        self::assertSame('Name the app tag to link.', $this->service->link(1, 2, '  ', 'inbound')->getMessage());
+        self::assertSame('Name the connection tag to link.', $this->service->link(1, 2, '  ', 'inbound')->getMessage());
         self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_mappings'));
     }
 
@@ -193,7 +193,7 @@ final class TagLinkServiceTest extends TestCase
 
         $duplicate = $this->service->link(1, 1, 'RENAMED', 'inbound');
         self::assertTrue($duplicate->isFailure());
-        self::assertSame('This app tag is already linked. Unlink it from its tag first.', $duplicate->getMessage());
+        self::assertSame('This connection tag is already linked. Unlink it from its tag first.', $duplicate->getMessage());
         self::assertSame([['1', '7', 'anime', 'bidirectional']], $this->rows('SELECT connection_id, remote_key, remote_name, direction FROM tag_mappings'));
     }
 

@@ -212,7 +212,7 @@ final class TitleTagPushDrainerTest extends TestCase
         $warnings = $logger->messagesAt(LogLevel::Warning);
         self::assertCount(1, $warnings);
         self::assertSame(
-            'The dont-encode link to Sonarr stopped sending and pulling, because Sonarr now names tag 208 “decoy” instead of “dont-encode”. Keep the link under the new name or link another app tag in the tag editor.',
+            'The dont-encode link to Sonarr stopped sending and pulling, because Sonarr now names tag 208 “decoy” instead of “dont-encode”. Keep the link under the new name or link another connection tag in the tag editor.',
             $warnings[0],
         );
     }
@@ -234,7 +234,7 @@ final class TitleTagPushDrainerTest extends TestCase
         $rows = $this->owedPushRows();
         self::assertSame(0, $rows[0]['attempts']);
         self::assertSame(
-            'The dont-encode link to Sonarr stopped sending and pulling, because Sonarr no longer has tag 208 “dont-encode”. Link another app tag in the tag editor, or unlink it there.',
+            'The dont-encode link to Sonarr stopped sending and pulling, because Sonarr no longer has tag 208 “dont-encode”. Link another connection tag in the tag editor, or unlink it there.',
             $rows[0]['last_error'],
         );
     }
@@ -251,7 +251,7 @@ final class TitleTagPushDrainerTest extends TestCase
 
         $tried = $this->drainer->drainAll();
         self::assertTrue($tried->isSuccess(), $tried->getMessage());
-        self::assertNotSame([], $this->gateway->ensured, 'After one empty answer the push still asks the app.');
+        self::assertNotSame([], $this->gateway->ensured, 'After one empty answer the push still asks the connection.');
 
         $this->owe(11, 'add');
         $this->gateway->ensured = [];
@@ -261,10 +261,10 @@ final class TitleTagPushDrainerTest extends TestCase
         $held = $this->drainer->drainAll();
 
         self::assertTrue($held->isSuccess(), $held->getMessage());
-        self::assertSame([], $this->gateway->ensured, 'After the second the app is not asked.');
+        self::assertSame([], $this->gateway->ensured, 'After the second the connection is not asked.');
         foreach ($this->owedPushRows() as $row) {
             self::assertSame(
-                'The dont-encode link to Sonarr stopped sending, because Sonarr answered two tag refreshes in a row with no tags at all, so it no longer has tag 208 “dont-encode”. Link another app tag in the tag editor once Sonarr has its tags again, or unlink it there.',
+                'The dont-encode link to Sonarr stopped sending, because Sonarr answered two tag refreshes in a row with no tags at all, so it no longer has tag 208 “dont-encode”. Link another connection tag in the tag editor once Sonarr has its tags again, or unlink it there.',
                 $row['last_error'],
             );
         }
@@ -293,7 +293,7 @@ final class TitleTagPushDrainerTest extends TestCase
         $this->owe(11, 'add');
         $held = $this->drainer->drainAll();
         self::assertTrue($held->isSuccess(), $held->getMessage());
-        self::assertSame(['sent' => 0, 'failed' => 0, 'held' => 1], $held->getValue(), 'A rename in the app now holds the link.');
+        self::assertSame(['sent' => 0, 'failed' => 0, 'held' => 1], $held->getValue(), 'A rename in the connection now holds the link.');
     }
 
     /** A name of digits alone is sent as a name to find or make, and its number is stored after. */

@@ -204,13 +204,13 @@ final class TitleTagPageControllerTest extends TestCase
     /** @return iterable<string, array{string, array<string, mixed>, string}> */
     public static function invalidSkipActions(): iterable
     {
-        yield 'restore missing' => ['restoreSkip', [], 'Choose an app tag.'];
-        yield 'unblock missing' => ['unblockSkip', [], 'Choose an app tag to unblock.'];
-        yield 'unblock stale' => ['unblockSkip', ['connection_id' => '1', 'remote_key' => '7'], 'This app tag is no longer unlinked.'];
+        yield 'restore missing' => ['restoreSkip', [], 'Choose a connection tag.'];
+        yield 'unblock missing' => ['unblockSkip', [], 'Choose a connection tag to unblock.'];
+        yield 'unblock stale' => ['unblockSkip', ['connection_id' => '1', 'remote_key' => '7'], 'This connection tag is no longer unlinked.'];
         foreach (['restoreSkip', 'unblockSkip'] as $method) {
             foreach (['malformed' => 'bad', 'unknown' => '999'] as $kind => $id) {
                 yield $method . ' ' . $kind => [$method, ['connection_id' => $id, 'remote_key' => '7'],
-                    $id === 'bad' && $method === 'restoreSkip' ? 'Choose an app tag.'
+                    $id === 'bad' && $method === 'restoreSkip' ? 'Choose a connection tag.'
                         : 'Connection ' . ($id === '999' ? '999' : '0') . ' is not an enabled Sonarr, Radarr, Lidarr, or Plex connection.'];
             }
         }
@@ -224,7 +224,7 @@ final class TitleTagPageControllerTest extends TestCase
         $before = $this->databaseRows($this->db);
         $response = $this->controller->unlink(new Request('POST', '/tags', body: ['connection_id' => '1', 'remote_key' => '7']));
 
-        self::assertSame([200, ['This app tag is not linked.'], null], [
+        self::assertSame([200, ['This connection tag is not linked.'], null], [
             $response->getStatusCode(), $this->responseErrors($response),
             $response->getHeaders()['HX-Retarget'] ?? null,
         ]);
@@ -239,7 +239,7 @@ final class TitleTagPageControllerTest extends TestCase
         /** @var Response $response */
         $response = $this->controller->{$method}(new Request('POST', '/tags', body: ['connection_id' => $id, 'remote_key' => '7']));
 
-        $message = $method === 'reviewLinkDialog' ? 'This app tag no longer waits for review.'
+        $message = $method === 'reviewLinkDialog' ? 'This connection tag no longer waits for review.'
             : 'Connection ' . ($id === '999' ? '999' : '0') . ' is not an enabled Sonarr, Radarr, Lidarr, or Plex connection.';
         self::assertSame([$method === 'unlinkPreview' ? 404 : 200, [$message]], [
             $response->getStatusCode(), $this->responseErrors($response),
@@ -358,7 +358,7 @@ final class TitleTagPageControllerTest extends TestCase
     public static function invalidReviews(): iterable
     {
         foreach ([null, 'bad', ['0:7', '1:', 'bad', []]] as $i => $rows) {
-            yield 'rows ' . $i => [['rows' => $rows, 'action' => 'import'], 'No app tag waits for review here.'];
+            yield 'rows ' . $i => [['rows' => $rows, 'action' => 'import'], 'No connection tag waits for review here.'];
         }
         yield 'action' => [['rows' => ['2:7'], 'action' => 'bad'], 'Choose Import or Skip.'];
         yield 'connection' => [['rows' => ['999:7'], 'action' => 'import'], 'Connection 999 is not an enabled Sonarr, Radarr, Lidarr, or Plex connection.'];
@@ -392,7 +392,7 @@ final class TitleTagPageControllerTest extends TestCase
         $html = $response->getBody();
         self::assertStringContainsString('id="ttag-apps"', $html);
         self::assertStringContainsString('id="ttag-nav"', $html);
-        self::assertStringContainsString('id="ttag-header-sub" class="settings-header-sub">2 tags · no app looking for new tags', $html);
+        self::assertStringContainsString('id="ttag-header-sub" class="settings-header-sub">2 tags · no connection looking for new tags', $html);
         self::assertMatchesRegularExpression('/class="section-nav-item ttag-nav-item is-off is-active"[^>]*data-view="app:2" aria-current="page"/', $html);
         self::assertSame(1, preg_match_all('/ is-active"/', $html));
         self::assertStringContainsString('id="ttag-pane" class="ttag-pane" data-view="app:2"', $html);
@@ -526,7 +526,7 @@ final class TitleTagPageControllerTest extends TestCase
         $pane = $this->controller->view(new Request('GET', '/partials/tags/view', ['view' => 'all']))->getBody();
 
         self::assertStringContainsString('ttag-cell-links-list is-long', $pane);
-        self::assertMatchesRegularExpression('~data-ttag-more-links aria-expanded="false"\s+aria-label="Show \d+ more linked app tags of [^"]+">\d+ More</button>~', $pane);
+        self::assertMatchesRegularExpression('~data-ttag-more-links aria-expanded="false"\s+aria-label="Show \d+ more linked connection tags of [^"]+">\d+ More</button>~', $pane);
         self::assertStringContainsString('many-8', $pane, 'Every link is on the page, so opening the rest asks the server for nothing.');
     }
 
@@ -835,7 +835,7 @@ final class TitleTagPageControllerTest extends TestCase
         $gone = $this->controller->unlinkPreview(new Request('GET', '/ui/tags/unlink-preview', [
             'connection_id' => '2', 'remote_key' => '7',
         ]));
-        self::assertSame([404, ['This app tag is not linked.']], [$gone->getStatusCode(), $this->responseErrors($gone)]);
+        self::assertSame([404, ['This connection tag is not linked.']], [$gone->getStatusCode(), $this->responseErrors($gone)]);
     }
 
     /** A link that gave no title the tag, or one, says so in words rather than as a count. */
@@ -873,7 +873,7 @@ final class TitleTagPageControllerTest extends TestCase
 
         $html = $response->getBody();
         self::assertArrayNotHasKey('HX-Retarget', $response->getHeaders());
-        self::assertMatchesRegularExpression('/callout--success[^"]* ttag-pane-notice" role="status">.*?<span>App tag unlinked\.<\/span>/s', $html);
+        self::assertMatchesRegularExpression('/callout--success[^"]* ttag-pane-notice" role="status">.*?<span>Connection tag unlinked\.<\/span>/s', $html);
         self::assertStringContainsString('id="ttag-pane" class="ttag-pane" data-view="app:1"', $html);
         self::assertStringContainsString('Unlinked by you', $html);
         self::assertMatchesRegularExpression('/data-view="unlinked"[^>]*>.*?Unlinked<\/span><span class="ttag-nav-count">1<\/span>/s', $html);
@@ -895,7 +895,7 @@ final class TitleTagPageControllerTest extends TestCase
         ]));
 
         self::assertArrayNotHasKey('HX-Retarget', $response->getHeaders());
-        self::assertSame(['Only a link that pushes to the linked app can clear its remote tags.'], $this->responseErrors($response));
+        self::assertSame(['Only a link that pushes to the linked connection can clear its remote tags.'], $this->responseErrors($response));
         self::assertStringContainsString('id="ttag-pane" class="ttag-pane" data-view="app:1"', $response->getBody());
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tag_mappings'));
         self::assertSame([], $this->published);
@@ -911,12 +911,12 @@ final class TitleTagPageControllerTest extends TestCase
         self::assertStringContainsString('>2 waiting</a>', $imported);
 
         $skipped = $this->reviewPost(['action' => 'skip', 'rows' => ['2:8'], 'view' => 'review']);
-        self::assertStringContainsString('1&nbsp;app tag skipped. The&nbsp;sync leaves it out until you restore it.', $skipped);
+        self::assertStringContainsString('1&nbsp;connection tag skipped. The&nbsp;sync leaves it out until you restore it.', $skipped);
         self::assertSame(1, $this->scalarInt("SELECT COUNT(*) FROM tag_remote_skips WHERE skip_kind = 'skipped'"));
 
         $all = $this->reviewPost(['action' => 'import', 'all' => '1', 'view' => 'review']);
         self::assertStringContainsString('hdr is linked to the new tag hdr.', $all);
-        self::assertStringContainsString('No app tag waits for review.', $all);
+        self::assertStringContainsString('No connection tag waits for review.', $all);
         self::assertSame(['7', '9'], $this->column("SELECT remote_key FROM tag_mappings WHERE connection_id = 2 ORDER BY remote_key"));
         self::assertCount(2, $this->published);
     }
@@ -933,7 +933,7 @@ final class TitleTagPageControllerTest extends TestCase
 
         $html = $this->reviewPost(['action' => 'import', 'all' => '1', 'view' => 'review', 'app' => '2', 'q' => 'd']);
 
-        self::assertStringContainsString('2&nbsp;app tags imported, 2&nbsp;as new tags.', $html);
+        self::assertStringContainsString('2&nbsp;connection tags imported, 2&nbsp;as new tags.', $html);
         self::assertSame(['8', '9'], $this->column('SELECT remote_key FROM tag_mappings WHERE connection_id = 2 ORDER BY remote_key'));
         self::assertSame(['7'], $this->column('SELECT remote_key FROM tag_mappings WHERE connection_id = 1'));
         self::assertStringContainsString('data-view="review"', $html);
@@ -980,7 +980,7 @@ final class TitleTagPageControllerTest extends TestCase
         $again = $this->controller->restoreSkip(new Request('POST', '/ui/tags/skips/restore', body: [
             'connection_id' => '1', 'remote_key' => '8', 'view' => 'app:1', 'state' => 'skipped',
         ]))->getBody();
-        self::assertMatchesRegularExpression('/callout--danger[^"]* ttag-pane-notice".*?<span>The app tag &quot;8&quot; is already linked\.<\/span>/s', $again);
+        self::assertMatchesRegularExpression('/callout--danger[^"]* ttag-pane-notice".*?<span>The connection tag &quot;8&quot; is already linked\.<\/span>/s', $again);
         self::assertStringNotContainsString('hx-swap-oob', $again);
     }
 
@@ -1000,7 +1000,7 @@ final class TitleTagPageControllerTest extends TestCase
             'connection_id' => '2', 'remote_key' => '7', 'view' => 'unlinked',
         ]));
         self::assertStringContainsString('Import block removed.', $response->getBody());
-        self::assertStringContainsString('No app tags are unlinked.', $response->getBody());
+        self::assertStringContainsString('No connection tags are unlinked.', $response->getBody());
         self::assertStringContainsString('data-view="unlinked"', $response->getBody());
         self::assertMatchesRegularExpression('/data-view="unlinked"[^>]*>.*?Unlinked<\/span><span class="ttag-nav-count">0<\/span>/s', $response->getBody());
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_remote_skips'));
@@ -1010,14 +1010,14 @@ final class TitleTagPageControllerTest extends TestCase
         $again = $this->controller->unblockSkip(new Request('POST', '/ui/tags/skips/unblock', body: [
             'connection_id' => '2', 'remote_key' => '7', 'view' => 'unlinked',
         ]));
-        self::assertStringContainsString('This app tag is no longer unlinked.', $again->getBody());
+        self::assertStringContainsString('This connection tag is no longer unlinked.', $again->getBody());
 
         $this->write("INSERT INTO tag_remote_skips (connection_id, remote_key, skip_kind, created_at)
             VALUES (2, '7', 'skipped', '" . self::NOW . "')");
         $notUnlinked = $this->controller->unblockSkip(new Request('POST', '/ui/tags/skips/unblock', body: [
             'connection_id' => '2', 'remote_key' => '7', 'view' => 'unlinked',
         ]));
-        self::assertStringContainsString('This app tag is no longer unlinked.', $notUnlinked->getBody());
+        self::assertStringContainsString('This connection tag is no longer unlinked.', $notUnlinked->getBody());
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tag_remote_skips'));
     }
 
@@ -1033,7 +1033,7 @@ final class TitleTagPageControllerTest extends TestCase
         ]);
 
         self::assertMatchesRegularExpression('/<tr class="ttag-row--error">.*Plex Main.*role="alert">Could not list its tags\. The label catalog could not be read\./s', $html);
-        self::assertStringNotContainsString('No app tag waits for review.', $html);
+        self::assertStringNotContainsString('No connection tag waits for review.', $html);
     }
 
     /** Leaves Sonarr A's tags that start with a dash out, and syncs the rest automatically. */

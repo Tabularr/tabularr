@@ -180,7 +180,7 @@ final class TitleTagEditorControllerTest extends TestCase
         $before = $this->databaseRows($this->db);
         $response = $this->controller->unlink($this->routed('POST', '/tags', 1, ['mapping_id' => '30', 'clear_remote' => '1']));
 
-        self::assertSame([200, ['Only a link that pushes to the linked app can clear its remote tags.'], null], [
+        self::assertSame([200, ['Only a link that pushes to the linked connection can clear its remote tags.'], null], [
             $response->getStatusCode(), $this->responseErrors($response), $response->getHeaders()['HX-Trigger'] ?? null,
         ]);
         self::assertSame([$before, []], [$this->databaseRows($this->db), $this->published]);
@@ -344,7 +344,7 @@ final class TitleTagEditorControllerTest extends TestCase
         yield 'direction' => [['mapping_id' => '30', 'direction' => 'bad'], 'Choose Pull or Both Ways.'];
         yield 'foreign link' => [['mapping_id' => '999', 'direction' => 'inbound'], 'This link changed. Open the tag again.'];
         yield 'new direction' => [['connection_id' => '2', 'remote_name' => 'kids', 'direction' => 'bad'], 'Choose Pull or Both Ways.'];
-        yield 'blank name' => [['connection_id' => '2', 'remote_name' => '', 'direction' => 'inbound'], 'Name the app tag to link.'];
+        yield 'blank name' => [['connection_id' => '2', 'remote_name' => '', 'direction' => 'inbound'], 'Name the connection tag to link.'];
         foreach (['missing' => null, 'malformed' => 'bad', 'unknown' => '999'] as $kind => $id) {
             yield 'connection ' . $kind => [['connection_id' => $id, 'remote_name' => 'kids', 'direction' => 'inbound'],
                 'Connection ' . ($id === '999' ? '999' : '0') . ' is not an enabled Sonarr, Radarr, Lidarr, or Plex connection.'];
@@ -377,7 +377,7 @@ final class TitleTagEditorControllerTest extends TestCase
 
         self::assertStringContainsString('New Tag', $html);
         self::assertStringContainsString('Create Tag', $html);
-        self::assertStringNotContainsString('Linked app tags', $html);
+        self::assertStringNotContainsString('Linked connection tags', $html);
         self::assertStringNotContainsString('/archive', $html);
         self::assertStringContainsString('&quot;value&quot;:&quot;1&quot;', $html);
         self::assertStringContainsString('data-color="style-violet"></button>', $html);
@@ -508,7 +508,7 @@ final class TitleTagEditorControllerTest extends TestCase
         $linked = $this->controller->saveLink($this->routed('POST', '/ui/tags/editor/1/links', 1, [
             'connection_id' => '2', 'remote_name' => 'Anime Shows', 'direction' => 'bidirectional',
         ]))->getBody();
-        self::assertStringContainsString('Linked. anime-shows is created in the linked app with the first title that has it here.', $linked);
+        self::assertStringContainsString('Linked. anime-shows is created in the linked connection with the first title that has it here.', $linked);
     }
 
     /**
@@ -534,7 +534,7 @@ final class TitleTagEditorControllerTest extends TestCase
         self::assertStringEndsWith('restore it from Sonarr A → Skipped.', RowCast::string($confirm['detail'] ?? null));
 
         $direction = $this->controller->saveLink($this->routed('POST', '/ui/tags/editor/1/links', 1, ['mapping_id' => '30', 'direction' => 'inbound']));
-        self::assertStringContainsString('Pull only. The link writes nothing to the linked app.', $direction->getBody());
+        self::assertStringContainsString('Pull only. The link writes nothing to the linked connection.', $direction->getBody());
         self::assertSame([['inbound']], $this->rows('SELECT direction FROM tag_mappings WHERE id = 30'));
         self::assertNull($this->unlinkConfirm()['checkbox'] ?? null);
 
@@ -545,7 +545,7 @@ final class TitleTagEditorControllerTest extends TestCase
         self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_mappings'));
 
         $unlinked = $this->controller->unlink($this->routed('POST', '/ui/tags/editor/1/unlink', 1, ['mapping_id' => '30']));
-        self::assertStringContainsString('App tag unlinked.', $unlinked->getBody());
+        self::assertStringContainsString('Connection tag unlinked.', $unlinked->getBody());
         self::assertSame([], $this->rows('SELECT id FROM tag_mappings'));
         self::assertSame([['1', '7', 'unlinked']], $this->rows('SELECT connection_id, remote_key, skip_kind FROM tag_remote_skips'));
         self::assertCount(2, $this->published);
@@ -564,7 +564,7 @@ final class TitleTagEditorControllerTest extends TestCase
         $confirm = $this->unlinkConfirm();
         $another = $this->controller->links($this->routed('GET', '/partials/tags/editor/1/links', 1, [], ['connection' => '1', 'replace' => '30']))->getBody();
 
-        self::assertStringContainsString('Sonarr A now names tag 7 “decoy” instead of “anime”. This link sends and pulls nothing until you keep it under the new name or link another app tag.', $held);
+        self::assertStringContainsString('Sonarr A now names tag 7 “decoy” instead of “anime”. This link sends and pulls nothing until you keep it under the new name or link another connection tag.', $held);
         self::assertStringContainsString('<code class="code-token code-token--clip">anime</code>', $held);
         self::assertMatchesRegularExpression('/hx-post="\/ui\/tags\/editor\/1\/links\/keep"\s+hx-vals="[^"]*decoy[^"]*"[^>]*>.*Keep New Name</s', $held);
         self::assertStringContainsString('Link Another Tag', $held);
@@ -612,12 +612,12 @@ final class TitleTagEditorControllerTest extends TestCase
         $confirm = $this->unlinkConfirm();
         $kept = $this->controller->keepLink($this->routed('POST', '/ui/tags/editor/1/links/keep', 1, ['mapping_id' => '30', 'name' => '']))->getBody();
 
-        self::assertStringContainsString('Sonarr A no longer has tag 7 “anime”. This link sends and pulls nothing until you link another app tag or unlink it.', $held);
+        self::assertStringContainsString('Sonarr A no longer has tag 7 “anime”. This link sends and pulls nothing until you link another connection tag or unlink it.', $held);
         self::assertStringContainsString('ttag-link-row--held', $held);
         self::assertStringContainsString('Link Another Tag', $held);
         self::assertStringNotContainsString('Keep New Name', $held);
         self::assertNull($confirm['checkbox'] ?? null);
-        self::assertStringContainsString('Sonarr A no longer has tag 7, so there is no new name to keep. Link another app tag instead.', $kept);
+        self::assertStringContainsString('Sonarr A no longer has tag 7, so there is no new name to keep. Link another connection tag instead.', $kept);
         self::assertSame([['7', 'anime']], $this->rows('SELECT remote_key, remote_name FROM tag_mappings WHERE id = 30'));
     }
 
@@ -637,7 +637,7 @@ final class TitleTagEditorControllerTest extends TestCase
 
         self::assertStringContainsString('ttag-link-row--held', $held);
         self::assertStringContainsString(
-            'Sonarr A answered two tag refreshes in a row with no tags at all, so it no longer has tag 7 “anime”, as happens when it was set up again. This link sends nothing until you link another app tag once Sonarr A has its tags again, or unlink it. The titles that had this tag here only from Sonarr A no longer have it. 2 titles wait for this tag to change in Sonarr A until then.',
+            'Sonarr A answered two tag refreshes in a row with no tags at all, so it no longer has tag 7 “anime”, as happens when it was set up again. This link sends nothing until you link another connection tag once Sonarr A has its tags again, or unlink it. The titles that had this tag here only from Sonarr A no longer have it. 2 titles wait for this tag to change in Sonarr A until then.',
             $held,
         );
         self::assertStringNotContainsString('Keep New Name', $held);

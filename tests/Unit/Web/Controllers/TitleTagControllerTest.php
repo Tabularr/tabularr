@@ -332,8 +332,8 @@ final class TitleTagControllerTest extends TestCase
             foreach (['missing' => null, 'malformed' => 'bad', 'negative' => '-1'] as $kind => $id) {
                 yield 'save ' . $kind . (int) $json => ['saveTitleTags', $id, $json, 'Choose a media title.'];
                 yield 'exclude ' . $kind . (int) $json => ['excludeRuleForTitle', $id, $json, 'Choose a title and an Auto Tagging rule.'];
-                yield 'hide ' . $kind . (int) $json => ['hideAppTagForTitle', $id, $json, 'Choose a title and app tag link.'];
-                yield 'show ' . $kind . (int) $json => ['showAppTagForTitle', $id, $json, 'Choose a title and app tag link.'];
+                yield 'hide ' . $kind . (int) $json => ['hideAppTagForTitle', $id, $json, 'Choose a title and connection tag link.'];
+                yield 'show ' . $kind . (int) $json => ['showAppTagForTitle', $id, $json, 'Choose a title and connection tag link.'];
             }
         }
     }
@@ -683,7 +683,7 @@ final class TitleTagControllerTest extends TestCase
         $saved = $this->controller->saveRule($this->paneRequest('/ui/tags/rules/save', $body + ['sends' => [$tag['id'] . ':32']], 'rules'));
 
         self::assertSame(200, $saved->getStatusCode());
-        self::assertStringEndsWith('Its tags reach the apps you checked at the same run.', Cast::toString($this->paneData()['notice']));
+        self::assertStringEndsWith('Its tags reach the connections you checked at the same run.', Cast::toString($this->paneData()['notice']));
         self::assertSame('32|anime|bidirectional', $this->db->querySingle("SELECT connection_id || '|' || remote_key || '|' || direction FROM tag_mappings"));
     }
 
@@ -903,7 +903,7 @@ final class TitleTagControllerTest extends TestCase
         self::assertSame('Every rule that matches “anime e” is on already.', $summary('anime e'));
 
         self::assertTrue($this->db->exec("INSERT INTO mediamanager_auto_tag_rules (connection_id, remote_rule_id, name, remove_automatically, tag_ids_json) VALUES (31, 1, 'Sonarr movies', 0, '[7]')"));
-        self::assertSame('This turns on 4 rules that match “anime”. 1 of them sends its tags to Radarr. The next Sync Title Tags run applies them, and Run Now applies one at once.', $summary('anime'), 'a send an app rule stops is never made');
+        self::assertSame('This turns on 4 rules that match “anime”. 1 of them sends its tags to Radarr. The next Sync Title Tags run applies them, and Run Now applies one at once.', $summary('anime'), 'a send a connection rule stops is never made');
 
         self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (30, 'lid', 'Albums', 'lidarr')"));
         self::assertTrue($this->db->exec("INSERT INTO tag_mappings (id, connection_id, remote_key, remote_name, direction, tag_id, enabled, created_at, updated_at)
@@ -1575,8 +1575,8 @@ final class TitleTagControllerTest extends TestCase
     /** @return iterable<string, array{string, string}> */
     public static function refusedAppTagChanges(): iterable
     {
-        yield 'malformed JSON' => ['[{', 'App tag changes must be a JSON list.'];
-        yield 'an object' => ['{"connection_id":1}', 'App tag changes must be a list.'];
+        yield 'malformed JSON' => ['[{', 'Connection tag changes must be a JSON list.'];
+        yield 'an object' => ['{"connection_id":1}', 'Connection tag changes must be a list.'];
         yield 'an unknown connection' => ['[{"connection_id":9,"add":["1"]}]', 'Connection 9 no longer exists.'];
     }
 
