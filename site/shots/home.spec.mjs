@@ -214,7 +214,8 @@ shot("edit-tracks", {viewport: {width: 1600, height: 1100}}, async (page) => {
 // Edit Subtitles for the first two episodes of Batman: The Brave and the Bold, each with its
 // embedded English, Spanish, and Portuguese subtitles and two external ones beside it, an English
 // subtitle for the deaf and hard of hearing and a French one, which guest_files.sh in the private
-// showcase folder writes beside each.
+// showcase folder writes beside each. It also makes a short video of the first episode's still, so
+// the preview's player shows the video the subtitle belongs to.
 shot("subtitles", {viewport: {width: 1600, height: 1000}}, async (page) => {
     const file = await selectTwoVideos(page, "Batman - The Brave and the Bold (2008) - S01E0", "S01E01", "S01E02");
     await (await contextMenu(page, file, "edit-subtitles")).click();

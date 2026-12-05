@@ -212,7 +212,7 @@ $releases = $view->releases;
         </div>
         <div class="row-pair">
             <div class="feat"><?= $shots->frameHtml('edit-tracks', 'The Edit Tracks dialog') ?><h3>Edit Tracks</h3><p>Reorder, rename, flag, and remove audio and subtitle tracks across a whole season, with presets for the rules you repeat.</p></div>
-            <div class="feat"><?= $shots->frameHtml('subtitles', 'The Edit Subtitles dialog with embedded and external subtitles in four languages') ?><h3>Edit Subtitles</h3><p>See every embedded and external subtitle beside its video, then label, clean, or fix them. Nothing is written until you apply an action.</p></div>
+            <div class="feat"><?= $shots->frameHtml('subtitles', 'The Edit Subtitles dialog with embedded and external subtitles in four languages, and the preview of one subtitle beside its video in the player') ?><h3>Edit Subtitles</h3><p>See every embedded and external subtitle beside its video, then label, clean, or fix them. Nothing is written until you apply an action.</p></div>
         </div>
         <div class="row-pair">
             <div class="feat"><?= $shots->frameHtml('task-presets', 'The Task Presets settings page') ?><h3>Presets, schedules, and triggers</h3><p>Save a task's options as a preset and run it on a schedule or when Sonarr or Radarr imports a file.</p></div>
