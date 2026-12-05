@@ -9,6 +9,7 @@ use App\Config\Model\MountMap;
 use App\Core\Files\WritePolicy;
 use App\Core\Files\WriteRefusal;
 use App\Core\Files\WriteVerdict;
+use App\Core\Http\InputNulByteRefusals;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
@@ -292,6 +293,8 @@ final class MediaGridRowsTest extends TestCase
         self::assertSame('bytes:%2Flibrary%2FCaf%E9', $grid[0]['id']);
         self::assertSame($folder, MediaGridRows::listedPath(Cast::toString($grid[0]['id'])));
         self::assertSame('/library/Café', MediaGridRows::listedPath('/library/Café'));
+        self::assertSame('', MediaGridRows::listedPath('bytes:%2Flibrary%00'), 'A NUL byte in the decoded id names no folder.');
+        self::assertCount(1, InputNulByteRefusals::take());
         self::assertSame('', $grid[0]['attrs']['path']);
         self::assertTrue(mb_check_encoding(Cast::toString($grid[0]['attrs']['label']), 'UTF-8'));
         self::assertStringContainsString("Caf\u{FFFD}", strip_tags($grid[0]['cells'][0]));

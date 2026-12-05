@@ -321,6 +321,9 @@ Folder view, the first blocks of both views and the second block of the Folder v
 two parts, the Metadata Matches overview and its menu, the page of the first title the table lists,
 and a search, each six times by default. The first time of each is its cold time and the median of
 the rest its warm time. It then runs a plain library scan with the command it is given and times it.
+A page is asked for as a browser opens it, with no JSON in its Accept header, and a block, a search,
+and a top bar part as the page's scripts ask, because the app takes a request that accepts JSON for
+the grid's own and counts a Folder view before it answers, where a page shows its folders first.
 
 It saves the figures as `speed-run-<UTC time>.json` in the folder it is given, compares them with
 the newest run already saved there, and names each request whose cold or warm time got more than a

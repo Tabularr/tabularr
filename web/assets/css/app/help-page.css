@@ -161,10 +161,6 @@
     margin: 0 0 var(--help-gap-text);
 }
 
-.help-body :is(ul, ol):not(.help-steps) {
-    padding-left: var(--space-10);
-}
-
 .help-body li + li {
     margin-top: var(--space-5);
 }

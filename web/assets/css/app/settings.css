@@ -226,7 +226,6 @@
 
 .report-notes {
     margin: 0;
-    padding-left: var(--space-6);
     color: var(--text);
     font-size: var(--text-label);
     display: flex;

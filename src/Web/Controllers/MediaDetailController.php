@@ -608,7 +608,7 @@ class MediaDetailController
 
     public function folderHistory(Request $request): Response
     {
-        $path = PathNormalizer::normalize(rawurldecode($request->getStringQuery('path', '')));
+        $path = PathNormalizer::normalize($request->getDecodedStringQuery('path'));
         if ($path === '') {
             return Response::html($this->mediaHistoryPresenter->renderHistoryError('Folder path is required.'), 400);
         }
@@ -653,7 +653,7 @@ class MediaDetailController
 
     public function folderHistoryJson(Request $request): Response
     {
-        $path = PathNormalizer::normalize(rawurldecode($request->getStringQuery('path', '')));
+        $path = PathNormalizer::normalize($request->getDecodedStringQuery('path'));
         if ($path === '') {
             $this->logger->notice('folderHistoryJson folder path is required', LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'Folder path is required.'], 400);

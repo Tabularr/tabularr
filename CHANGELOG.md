@@ -56,6 +56,33 @@ All notable changes to this project are documented here. The format follows
   bulleted list in which each choice is said once, and the path of `config.json` and the command to
   run each stand on a line of their own in a monospace font. The same message reads in paragraphs in
   the startup problem dialog of the Windows tray, in Setup, and in the log.
+- **Performance — A Flat View that the table's indexes cannot page scrolls in milliseconds after its
+  first 200 rows.** Tabularr keeps the order of such a view, such as one filtered to series or sorted
+  by Audio Bit Depth, from its first block, and brings it up to date from the change journal, so each
+  later block reads 200 files by their place in it instead of sorting the view again. On a library of
+  a million files a later block of the series took 0.8 to 1.9 seconds and now takes about 2 ms, and
+  one sorted by Audio Bit Depth took 1.2 to 11 seconds and now takes 2 to 5 ms. The first block
+  builds the order: 1.3 seconds for the series, against 0.8 before, and 2.4 seconds by Audio Bit
+  Depth, against 8.4 before.
+
+- **Performance — A folder of a Folder View sorted by Path opens in milliseconds.** Its files were read
+  through the index of every path in the library, 1 to 6 seconds for a folder on a library of a million
+  files, and now come from the folder's own place in an index, in about 4 ms. A sort by a column
+  Tabularr no longer knows, which falls back to Path, reads the same index.
+
+- **Performance — A Folder View filtered on a file's video, audio, or subtitle tracks stays fast while a
+  library scan reads MediaInfo.** Each new file's tracks are now recorded in the change journal, as
+  its general MediaInfo is, so such a view, such as 4K Video or HDR Metadata, is kept up to date
+  from the files that changed instead of being counted again for each batch of the scan. A view
+  whose filter Tabularr reads into a set first, as it does for a narrow rule on a file's tracks, is
+  kept too. During a scan's writes on a library of a million files, the slowest first block of
+  those two views went from 4.3 and 5.8 seconds to under a second.
+
+- **UI — Every list with bullets or numbers stands at the same indent.** The gate pages, dialogs, help
+  pages, confirmations, and notes in Settings each set their own room before a list's markers, from
+  10 to 24 pixels, so the bullets of one page stood elsewhere than another's. Every such list now
+  stands two characters in from its text.
+
 - **UI — The Episode Matching area of Metadata Matches names the order a series follows through its
   Plex library.** A series that sets no order of its own in Plex follows its library's default, and
   its card now says which one, such as *Plex: the library's default, The Movie Database (Aired)*, as *Set
@@ -364,6 +391,12 @@ All notable changes to this project are documented here. The format follows
 - **Security — A picture your browser kept keeps its own protections when Tabularr says it has not
   changed.** That answer carried the policy of a page, which the browser then kept with the picture
   in place of the stricter policy the picture was served with.
+- **Security — A folder path with a NUL byte encoded twice is refused.** The folder events, the
+  detail panel's folder reads, and a tree row's folder decode the path they are given once more,
+  after the check every request goes through, so a NUL byte encoded twice reached them as a real
+  NUL. Each now checks the text it decodes, refuses it, and writes a line to the log, as the
+  request's own check does.
+
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
   When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`

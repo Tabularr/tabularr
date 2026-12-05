@@ -1041,6 +1041,23 @@ The layout constants are:
 - Standard control height `34px`, for a dropdown trigger and the view-toggle buttons. Keep the controls on a row aligned to it.
 - Gaps of `6–10px` between related controls, and `8px` as the default flex `gap`.
 
+### List indent
+
+Every list that shows bullets or numbers stands at one indent, `--list-indent: 2em` in
+`tokens.css`, so the markers of a gate page, a dialog, a help page, and a settings note line up
+the same way beside their text. base.css gives it to every `ul` and `ol` with
+`:where(ul, ol) { padding-inline-start: var(--list-indent); }`, which has no specificity, so a
+class still wins over it.
+
+- A list with markers sets no `padding`, `padding-left`, `padding-inline`, or
+  `padding-inline-start` of its own, whether its rule names its class or a bare `ul` or `ol`. Its
+  margin, gap, and the padding of its items stay its own.
+- A list drawn without markers, such as a list of rows, steps drawn as cards, or a picker, sets
+  `list-style: none` and keeps the padding its class gives it.
+
+`ListsWithMarkersShareOneIndentTest` reads every list class in the views, presenters, and
+scripts, and fails when a stylesheet sets the start padding of one that shows its markers.
+
 ---
 
 ## 7. Components

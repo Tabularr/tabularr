@@ -10,7 +10,6 @@ App\Connections\Registry\ConnectionDataClearRepository
 App\Connections\Registry\ConnectionRepository
 App\Connections\Registry\MissingConnections
 App\Core\Cache\CacheVersionRepository
-App\Core\Database\Changes\ConnectionChangeProbe
 App\Core\Database\Changes\SharedCounts
 App\Core\Events\EventRepository
 App\Core\Files\TempFileRegistry
@@ -76,13 +75,9 @@ App\Tasks\Staging\StagedOutputRepository
 App\Tasks\TrackEdit\TrackRevertRepository
 App\Tasks\Triggers\TriggerReceiptRepository
 App\Tasks\Triggers\TriggerRepository
-App\Web\Query\AdditionalFilesMaterializer
 App\Web\Query\AppTagWarningQuery
-App\Web\Query\CalculatedRollupMaterializer
-App\Web\Query\FilterSetMaterializer
 App\Web\Query\FolderSetMaterializer
 App\Web\Query\FolderStructureKeeper
-App\Web\Query\KeptFolderViews
 App\Web\Query\TitleAppTagEditorQuery
 App\Web\Query\TitleSetMaterializer
 App\Web\Query\TitleSortValues
@@ -97,7 +92,6 @@ App\Web\Repositories\GeneralSearchFileScan
 App\Web\Repositories\MediaComparisonRepository
 App\Web\Repositories\MediaManagerLookupRepository
 App\Web\Repositories\MediaRowEnrichmentRepository
-App\Web\Repositories\MediaTableRepository
 App\Web\Repositories\MediaTitleCommandsRepository
 App\Web\Repositories\MetadataChoiceTitleRepository
 App\Web\Repositories\NewSubtitleDetailsRepository

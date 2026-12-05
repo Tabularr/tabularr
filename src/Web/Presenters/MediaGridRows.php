@@ -15,6 +15,7 @@ use App\Library\Extensions\FileTypeService;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaTable\Presets\AdditionalFiles;
 use App\Web\Config\Icon;
+use App\Web\Http\Request;
 use App\Web\Models\TitleCard;
 use App\Web\Repositories\RunRemovedFileCounts;
 use App\Web\Services\StyleEvaluator;
@@ -285,10 +286,16 @@ class MediaGridRows
         return $row;
     }
 
-    /** The path of the folder a tree row's id names, which is the id but for a path that is not UTF-8. */
+    /**
+     * The path of the folder a tree row's id names, which is the id but for a path that is not
+     * UTF-8, or an empty text when the decoded path of such an id holds a NUL byte, whose refusal
+     * is logged as {@see Request::decodedOnceMore()} says.
+     */
     public static function listedPath(string $id): string
     {
-        return str_starts_with($id, self::ENCODED_ID) ? rawurldecode(substr($id, strlen(self::ENCODED_ID))) : $id;
+        return str_starts_with($id, self::ENCODED_ID)
+            ? Request::decodedOnceMore(substr($id, strlen(self::ENCODED_ID)), 'The decoded folder a tree row names')
+            : $id;
     }
 
     /**

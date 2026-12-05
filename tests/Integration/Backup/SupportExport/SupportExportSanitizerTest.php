@@ -71,6 +71,7 @@ final class SupportExportSanitizerTest extends TestCase
         // against the copy it keeps, so it authenticates nothing.
         'media_change_marks.token' => 'A random mark of the change journal, not a credential.',
         'cache_folder_views.journal_token' => 'The change journal mark a kept Folder view was built under, not a credential.',
+        'cache_flat_orders.journal_token' => 'The change journal mark a kept Flat view order was built under, not a credential.',
         // The FTS5 shadow tables use `key`/`value`-shaped storage internally.
         'fts5_search_entries_config.k' => 'FTS5 internal.',
         'fts5_search_people_config.k'  => 'FTS5 internal.',
