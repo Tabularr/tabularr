@@ -6,10 +6,12 @@ use App\Config\Model\MetadataSource;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Library\Merge\MetadataSourceCounts;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Support\MediaServerCalendarDay;
 use App\MetadataProvider\MetadataProviderGoneMatches;
 use App\MetadataProvider\Models\MetadataProviderAnchor;
+use App\MetadataProvider\Support\MetadataProviderTitlePage;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EpisodeFitText;
 use App\Web\Presenters\MediaDetailTitlePanel;
@@ -203,12 +205,13 @@ $rowValueHtml = static fn(array $row): string => isset($row['valueHtml'])
  * A value with its copy button's slot after it.
  *
  * @param string $innerHtml the value's own markup, which the caller has already escaped
+ * @param string $slotClass a class the slot adds to its own, such as the title's
  */
-$copySlot = static function (string $innerHtml, string $copyText, string $label): string {
+$copySlot = static function (string $innerHtml, string $copyText, string $label, string $slotClass = ''): string {
     if ($copyText === '') {
         return $innerHtml;
     }
-    return '<span class="copy-slot">' . $innerHtml
+    return '<span class="copy-slot' . ($slotClass === '' ? '' : ' ' . ViewEscape::escape($slotClass)) . '">' . $innerHtml
         . '<button type="button" class="copy-slot__button" data-action="clipboard.copy"'
         . ' data-copy-text="' . ViewEscape::escape($copyText) . '"'
         . ' data-tooltip="' . ViewEscape::escape($label) . '" aria-label="' . ViewEscape::escape($label) . '">'
@@ -224,9 +227,8 @@ $sourceDot = static fn(string $key): string => StateDot::html(
 $poster = trim(Cast::toString($detail['poster'] ?? ''));
 // A season's or an episode's poster falls back to the title's when it fails to load.
 $posterFallback = trim(Cast::toString($detail['poster_fallback'] ?? ''));
-// Each metadata provider whose terms ask for a link wherever its data shows is credited on the
-// facts line.
-$metadataCredits = array_values(array_map(Cast::toString(...), is_array($detail['metadata_credits'] ?? null) ? $detail['metadata_credits'] : []));
+// The sources the title's details came from, which the band's Metadata line names.
+$metadataSources = MetadataSourceCounts::decode($detail['metadata_sources_json'] ?? null);
 // The media manager's other names for the title, which the band lists behind an icon after its name.
 $alternateTitles = $detailTextLists['media_manager']['alternate_titles'] ?? [];
 $mediaId = Cast::toInt($detail['id'] ?? 0);
@@ -648,6 +650,44 @@ $ratings = TitleSources::ratings($sources);
 // The sites. TVDB, TMDB, IMDb and MusicBrainz are chips on the band, and every site is a row in Links.
 $sites = TitleSources::sites($detail);
 $idChips = array_values(array_filter($sites, static fn(array $site): bool => $site['chip']));
+
+// The title's page in each source the Metadata line names, where the app knows one: the media manager's,
+// each media server's, each provider's record, else the provider's page of the title's ID, and MusicBrainz's.
+$metadataPages = [];
+if ($mediaManagerSource !== null) {
+    $metadataPages[$mediaManagerSource['key']] = $mediaManagerSource['url'];
+}
+foreach ($mediaServerPanels as $panel) {
+    $metadataPages[$panel['key']] = $panel['url'];
+}
+foreach (is_array($detail['metadata_providers'] ?? null) ? $detail['metadata_providers'] : [] as $provider) {
+    if (is_array($provider) && Cast::toString($provider['url'] ?? '') !== '') {
+        $metadataPages[Cast::toString($provider['type'] ?? '')] ??= Cast::toString($provider['url']);
+    }
+}
+// A title with no row of a metadata provider still has its page there when an ID chip links to the
+// page the provider's own descriptor builds from that ID. A provider's ID that a person marked the
+// title as not on is the media manager's, and no page of the title.
+foreach (is_array($detail['external_links'] ?? null) ? $detail['external_links'] : [] as $externalLink) {
+    if (!is_array($externalLink) || Cast::toString($externalLink['named_by'] ?? '') !== '' || Cast::toString($externalLink['url'] ?? '') === '') {
+        continue;
+    }
+    foreach (ConnectionRole::MetadataProvider->types() as $providerType) {
+        if (MetadataProviderTitlePage::url($providerType, $kind?->titleKind() ?? '', Cast::toString($externalLink['id'] ?? '')) === Cast::toString($externalLink['url'])) {
+            $metadataPages[$providerType] ??= Cast::toString($externalLink['url']);
+        }
+    }
+}
+$musicBrainzPages = [];
+foreach (is_array($detail['musicbrainz_links'] ?? null) ? $detail['musicbrainz_links'] : [] as $musicBrainzLink) {
+    if (is_array($musicBrainzLink) && Cast::toString($musicBrainzLink['url'] ?? '') !== '') {
+        $musicBrainzPages[Cast::toString($musicBrainzLink['entity'] ?? '')] = Cast::toString($musicBrainzLink['url']);
+    }
+}
+$musicBrainzPage = $musicBrainzPages['release_group'] ?? $musicBrainzPages['release'] ?? $musicBrainzPages['artist'] ?? '';
+if ($musicBrainzPage !== '') {
+    $metadataPages['musicbrainz'] = $musicBrainzPage;
+}
 
 // The tabs, in their fixed order. A file shows File and its Tracks, then its title's Episodes or
 // Tracklist. A folder shows Files and the Totals of its Tracks under the same two tabs, then

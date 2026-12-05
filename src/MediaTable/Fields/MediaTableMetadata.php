@@ -506,6 +506,7 @@ class MediaTableMetadata
                     'summary'           => $t('Summary'),
                     'first_source'      => $e('First Source'),
                     'metadata_choices'  => $te('Metadata Choices'),
+                    'metadata_sources'  => $e('Metadata Sources'),
                     'rating_imdb'       => $dc('Rating IMDb'),
                     'rating_tmdb'       => $dc('Rating TMDB'),
                     'rating_rt_critic'  => $n('Rotten Tomatoes Critics'),

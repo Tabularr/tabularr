@@ -1512,6 +1512,8 @@ final class CurrentSchema
         $this->db->exec(self::POSTERS_MATCH_INDEX);
         // The episode order each media server library follows. See V296LibraryEpisodeOrder.
         $this->ddl->addColumnIfMissing('mediaserver_libraries', 'episode_order', self::MEDIASERVER_LIBRARY_EPISODE_ORDER);
+        // How many of a title's details each source gave. See V298MetadataSourceCounts.
+        $this->ddl->addColumnIfMissing('media_title_details', 'metadata_sources_json', self::METADATA_SOURCES_COLUMN);
     }
 
     /**
@@ -3356,6 +3358,12 @@ SQL;
         'first_source'          => 'TEXT',
         'metadata_choices_json' => 'TEXT',
     ];
+
+    /**
+     * How many of a title's descriptive fields each source won in its last merge, as a JSON object
+     * of counts in rank order, which `MetadataSourceCounts` writes and reads.
+     */
+    public const string METADATA_SOURCES_COLUMN = 'TEXT';
 
     /** Where a saved preset came from, as `PresetSource` writes it, or an empty text. */
     /**

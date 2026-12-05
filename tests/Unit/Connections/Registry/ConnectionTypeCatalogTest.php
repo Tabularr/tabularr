@@ -196,6 +196,12 @@ final class ConnectionTypeCatalogTest extends TestCase
         self::assertNotContains('tdarr', ConnectionTypeCatalog::keylessTypes());
     }
 
+    /** Each media manager names where its own details come from, which the band's Metadata line names beside it. */
+    public function testEachMediaManagerNamesTheSourceOfItsDetails(): void
+    {
+        self::assertSame(['radarr' => 'themoviedb', 'sonarr' => 'thetvdb', 'lidarr' => 'musicbrainz'], ConnectionTypeCatalog::detailsSources());
+    }
+
     /**
      * `defaultPorts()` is the map the browser fills the field from once a type is picked,
      * and it must key exactly the types the combo can produce.

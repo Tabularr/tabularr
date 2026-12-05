@@ -295,6 +295,11 @@ final class MediaTableOrdering
         // so a 0 is a value of its own rather than a stand-in for none.
         $value = "NULLIF({$quotedRowKey}, '')";
         $text = "NULLIF(CAST({$quotedRowKey} AS TEXT), '')";
+        // An object whose keys are codes, such as the sources of a title's details, sorts by its first
+        // key, the source that gave the most, which the cell shows first.
+        if (MediaColumnReferenceCatalog::holdsJsonNameKeys(Cast::toString($sortMeta['group'] ?? ''), Cast::toString($sortMeta['field'] ?? ''))) {
+            $text = "(SELECT _sk.key FROM json_each(CASE WHEN json_valid({$quotedRowKey}) THEN {$quotedRowKey} END) _sk LIMIT 1)";
+        }
         // A coded column, such as Series Type, sorts by the names its cells show.
         $named = FieldValueNames::sortSql(Cast::toString($sortMeta['key'] ?? ''), $text);
         if ($named !== null) {

@@ -8,6 +8,29 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — The detail band names every source a title's details came from.** The bottom right of the
+  band on the Media page says, for example, *Metadata from Radarr, TMDB, and Plex*, the source that
+  gave the most details first, where it said *Metadata from TheTVDB* alone for any title TheTVDB
+  answered for. Each name links to the title's page in that source where Tabularr knows one, and its
+  tooltip says how many of the title's details it gave. NFO files and File tags are named without a
+  link. A title whose sources gave nothing shows no line. In a window narrower than 960 pixels, the
+  line has a row of its own above the tabs, and the band is one line taller.
+
+- **UI — The Metadata line names the source a media manager's details come from.** A title from
+  Sonarr also names TheTVDB, a title from Radarr names TMDB, and an album from Lidarr names
+  MusicBrainz, even where that source gave no detail of its own, and its tooltip says, for example,
+  *Sonarr's details come from TheTVDB.* TheTVDB's name always links to thetvdb.com.
+
+- **Library — Each title keeps how many of its details each source gave.** The merge that picks a
+  title's name, year, genres, and other details from its sources now also records how many each
+  source won, which the detail band and the Media Table read. After the update, the next library
+  scan or *Rebuild Title Metadata* fills it in for every title from what the sources already sent,
+  with no request to any of them.
+
+- **UI — The Media Table has a Metadata Sources column and filter.** *Metadata Sources*, under
+  *Title*, lists the sources a title's details came from, the source that gave the most first, and
+  its filter finds the titles a source gave anything to, such as every title TMDB gave details to.
+
 - **UI — The Templates view of the preset builders links to the page where you share a preset.**
   *Share a Preset on presets.tabularr.com*, beside *Back* at the bottom of *Templates* in the
   column, filter, and style builders, opens presets.tabularr.com's form for sending a preset in a
@@ -362,6 +385,17 @@ All notable changes to this project are documented here. The format follows
   or another one, allows no address but Tabularr's own, as before.
 
 ### Fixed
+
+- **UI — The button that copies a title shows wherever the pointer is beside the title.** On the
+  detail band of the Media page, the copy button showed only while the pointer was on the title's
+  words, so moving the pointer to the empty space where the button appears hid it again. The whole
+  space from the title to its alternate titles icon, or to the end of the title's line when it has
+  none, now shows the button, and focusing the button with the keyboard shows it as before.
+
+- **UI — A provider's credit stays readable under the pointer.** The link in a *Candidates from
+  TheTVDB* or *Metadata from TheTVDB* line, on Metadata Matches, Compare Providers, and the detail
+  panel, took the accent color under the pointer and disappeared into the band over artwork. It now
+  keeps the text color and is underlined.
 
 - **Settings — The files of a path moved to another library are moved with it after a restart.**
   Move to Library on Settings, Libraries answers first and then points the files under the path at

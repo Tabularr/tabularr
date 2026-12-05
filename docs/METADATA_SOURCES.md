@@ -208,6 +208,39 @@ Every media server is joined on every merge. Joining only the servers that had s
 silently drop a server whose library registry row was pruned, and an unused join costs one
 empty index seek per title.
 
+## The sources a title's details came from
+
+Where the merge picks the winner of each title field, it counts how many of the title's fields each
+source won, and writes them to `media_title_details.metadata_sources_json` as a JSON object such as
+`{"radarr":14,"themoviedb":6,"plex":2}`. `MetadataSourceCounts` writes and reads it. The detail
+band's Metadata line and the Media Table's Metadata Sources column and filter read it, as
+[METADATA_PROVIDERS.md "Provider artwork and credits"](METADATA_PROVIDERS.md#provider-artwork-and-credits)
+describes.
+
+- The source that won the most fields comes first. Sources that won as many stand in the order the
+  title merged with, its first source ahead of `metadata.source_precedence`.
+- A media manager is stored under its own connection type, `radarr`, `sonarr`, or `lidarr`, never
+  `servarr`, because another manager of movies or series is a source of its own to a reader. Every
+  other source is stored under its value: `nfo`, `plex`, `jellyfin`, `emby`, `themoviedb`, `thetvdb`,
+  and `mediainfo`.
+- The count covers the descriptive fields the merge writes to `media_titles` and
+  `media_title_details`. The IDs, `first_source`, `metadata_choices_json`, and the column itself are
+  not counted, and neither are a title's seasons and episodes, which merge in a step of their own
+  where counting would cost reads. Artwork is not a merged field.
+- A field counts for the source whose value the title holds: a manager's Original Language that
+  outranks a provider's English counts for the manager, and the title a person's Use Original Title
+  takes counts for the source of the original title. A value a field keeps because no source gives
+  one, the path's value after a source's data went, and a value only a file Tabularr wrote gives
+  count for no source.
+- A title no source gave a counted field stores nothing, so the band shows no line.
+- The count rides on the picks the merge makes anyway, and the value is written by the statement
+  that writes the title's other details, so it adds no read and no statement. A merge of a library
+  of 69,529 titles with every kind of source ran 188,524 statements before and after it. The first
+  merge after V298 writes every title once, because each title's stored value changes then.
+
+V298 adds the column and owes a merge of the library, which the next scan or Rebuild Title Metadata
+repays from the rows the sources already wrote, with no request to any of them.
+
 ## Metadata providers
 
 A metadata provider, TMDB or TheTVDB, is a source of its own in the merge, with its rows in
