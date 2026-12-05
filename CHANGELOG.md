@@ -331,6 +331,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Backups — The Posters view shows the restored files right after a restore.** A Posters view, a
+  Folder view, or a sort that was open when a backup was restored could show the titles of the
+  replaced database for up to five minutes, when the restored files happened to give the same
+  stamp. A restore now moves every library's stamp past any the replaced database reached, so the
+  next page reads the restored files.
+
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
   When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`
