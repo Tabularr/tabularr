@@ -279,9 +279,9 @@ so a set either worker built is warm on both:
 
 A set is a row of `cache_query_sets` with its kind, its key, the change counts of
 `app_table_changes` it was built at, and the change journal's token, and its rows are in
-`cache_query_set_keys`, `cache_query_set_groups`, or `cache_query_set_folders` under the set's id.
+`cache_query_set_keys`, `cache_query_set_groups`, or `cache_query_set_folders` under the set's ID.
 A rollup is a table of its own in `runtime.db`, because each rollup has its own columns. A request
-reads a set through a TEMP view on its own connection, named with the set's id, so the statements
+reads a set through a TEMP view on its own connection, named with the set's ID, so the statements
 that read a set are the ones that read a TEMP table, and `ConnectionChangeProbe` counts a
 read through the view as a read of the counts the set was built at. A rollup's view keeps the
 rollup's own name, because the columns of the calculated fields name it.

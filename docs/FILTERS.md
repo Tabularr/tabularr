@@ -747,7 +747,7 @@ whether a page walks the sort index.
 
 Up to `SettingsRegistry::ADDITIONAL_FILES_KEPT_MATCH_SETS`, 4, match sets are stored in
 `runtime.db` for both web workers, and a request reads one through TEMP views named from
-`AdditionalFilesMaterializer::TABLE_PREFIX` and the set's id. A request reuses a set with the same
+`AdditionalFilesMaterializer::TABLE_PREFIX` and the set's ID. A request reuses a set with the same
 mode, the same match state `cacheKey()` and the same compiled statement and bindings, and the set
 read longest ago makes room once nobody read it for two minutes, as CACHING.md "Shared Media
 table sets" describes.

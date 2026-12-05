@@ -212,6 +212,45 @@ final class SharedQuerySetsTest extends TestCase
     }
 
     /**
+     * A worker reads a set the other stored on every request that finds it, so each statement that
+     * finds a set and reads its rows searches the set tables by their indexes, and none reads every
+     * set the store holds.
+     */
+    public function testAWorkerReadsAStoredSetWithoutScanningTheSetTables(): void
+    {
+        [$first] = $this->worker($this->db, folders: true);
+        [$second] = $this->worker($this->other, folders: true);
+        $this->ids($first, self::shortFiles());
+        $this->ids($first, self::folders(self::shortFiles(), 'file.file_size'));
+
+        [, $statements] = $this->other->recordingStatements(function () use ($second): void {
+            $this->ids($second, self::shortFiles());
+            $this->ids($second, self::folders(self::shortFiles(), 'file.file_size'));
+        });
+
+        $read = 0;
+        $scans = [];
+        foreach ($statements as $sql) {
+            if (preg_match('/^\s*(SELECT|WITH)\b/i', $sql) !== 1) {
+                continue;
+            }
+            $plan = $this->other->query('EXPLAIN QUERY PLAN ' . $sql);
+            self::assertNotFalse($plan, $sql);
+            while (is_array($line = $plan->fetchArray(SQLITE3_ASSOC))) {
+                $detail = RowCast::string($line['detail'] ?? null);
+                if (preg_match('/^(SCAN|SEARCH) runtime\.cache_query_set/', $detail) === 1) {
+                    $read++;
+                }
+                if (preg_match('/^SCAN runtime\.cache_query_set/', $detail) === 1) {
+                    $scans[] = $detail . ' in ' . $sql;
+                }
+            }
+        }
+        self::assertGreaterThan(0, $read, 'No statement of the second worker read the set tables.');
+        self::assertSame([], $scans, 'A read of a stored set scanned a set table.');
+    }
+
+    /**
      * The browser asks for a view's first two blocks at once, one on each worker. A count of a
      * filtered Flat view that one worker runs while the other waits for its lock is read by the
      * other from `cache_folder_counts`, which never counts it too.

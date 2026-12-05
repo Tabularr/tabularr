@@ -69,8 +69,6 @@ App\Tasks\TrackEdit\TrackRevertRepository
 App\Tasks\Triggers\TriggerReceiptRepository
 App\Tasks\Triggers\TriggerRepository
 App\Web\Query\AppTagWarningQuery
-App\Web\Query\FolderSetMaterializer
-App\Web\Query\FolderStructureKeeper
 App\Web\Query\TitleAppTagEditorQuery
 App\Web\Query\TitleSetMaterializer
 App\Web\Query\TitleSortValues
