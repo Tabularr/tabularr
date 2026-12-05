@@ -30,7 +30,7 @@ final class SiteHomeFieldCountTest extends TestCase
     public function testTheHomePageNamesAsManyFieldsAsTheCatalogHas(): void
     {
         $text = (string) file_get_contents(self::HOME);
-        $found = preg_match('/Pick from more than ([\d,]+) fields/', $text, $match);
+        $found = preg_match('/Pick from more than ([\d,]+) distinct fields/', $text, $match);
         if ($found !== 1 || !isset($match[1])) {
             self::fail('The home page names no number of fields.');
         }

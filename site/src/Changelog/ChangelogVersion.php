@@ -13,6 +13,12 @@ namespace Site\Changelog;
 final readonly class ChangelogVersion
 {
     /**
+     * The kind of entry a reader acts on before updating. Its entries show on the highlights page
+     * whether or not the highlights file names them, and the full list opens them.
+     */
+    public const string BEFORE_YOU_UPDATE = 'Before You Update';
+
+    /**
      * @param string $slug The URL segment: `next` for the Unreleased block, else the version.
      * @param ?string $date The release date as `Y-m-d`, or null while the version is in progress.
      * @param list<int> $highlights Indexes into `$entries`, in the order the highlights file lists them.
@@ -64,13 +70,20 @@ final readonly class ChangelogVersion
     }
 
     /**
-     * The highlighted entries grouped by kind, kinds in the order the changelog writes them.
+     * The highlighted entries and every Before You Update entry, grouped by kind, kinds in the
+     * order the changelog writes them, which puts Before You Update first.
      *
      * @return array<string, list<ChangelogEntry>>
      */
     public function highlightsByKind(): array
     {
-        $entries = array_map(fn(int $index): ChangelogEntry => $this->entries[$index], $this->highlights);
+        $indexes = $this->highlights;
+        foreach ($this->entries as $index => $entry) {
+            if ($entry->kind === self::BEFORE_YOU_UPDATE && !in_array($index, $indexes, true)) {
+                $indexes[] = $index;
+            }
+        }
+        $entries = array_map(fn(int $index): ChangelogEntry => $this->entries[$index], $indexes);
 
         return self::byKind($this->kindOrder(), $entries);
     }

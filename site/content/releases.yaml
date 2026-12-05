@@ -13,7 +13,7 @@
 # set, because the website, the preset website, and the feedback website go live at the same time.
 
 version: '0.1.0-beta'
-label: '0.1 beta'
+label: '0.1.0 beta'
 checksums: https://github.com/tabularr/tabularr/releases/download/v0.1.0-beta/SHA256SUMS
 repository: https://packages.tabularr.com
 presets: https://presets.tabularr.com
@@ -37,7 +37,7 @@ platforms:
     steps: |
       1. Run the installer. Its last page opens Tabularr.
       2. Open *Tabularr* from the Start menu, or go to `http://localhost:7676` in any browser.
-    note: "As a Windows Service, another computer on your network reaches it at this computer's address on port 7676. In My Windows Account, set a password first, then open it to your network."
+    note: "As a Windows Service, another computer on your network reaches it at this computer's address on port 7676. *In My Windows Account* answers this computer alone until you set a password and choose *Any Device on the Network*, as [Sign in and secure it](/guides/getting-started/sign-in-and-secure-it) shows."
 
   - id: macos
     name: macOS
@@ -63,7 +63,7 @@ platforms:
          ```
 
          Then open Tabularr's menu bar icon and choose *Stop Server*, then *Start Server*, so the server finds the new tools.
-    note: A Mac with an Intel processor runs the Docker image in Docker Desktop instead.
+    note: "Homebrew can install the same server without the app, with the media tools, for use in a browser, as [Homebrew on a Mac](/guides/getting-started/homebrew-on-a-mac) shows. A Mac with an Intel processor runs the Docker image in Docker Desktop instead."
 
   - id: deb
     name: Debian and Ubuntu
@@ -210,29 +210,38 @@ platforms:
     band: An image for any Linux host
     title: Docker image
     summary: One container, with the data in a volume and your media mounted beside it.
-    tested: ''
+    tested: Debian 13, Ubuntu 24.04, OpenMediaVault 8, TrueNAS SCALE 25.10, and CasaOS 0.4
     guide: guides/getting-started/install-with-docker
     files: []
     image: ghcr.io/tabularr/tabularr:latest
     steps: |
-      1. Save this as `compose.yaml`, with your own media folder.
+      1. Save this as `compose.yaml` in a folder of its own. Put your own media folder in place of `/srv/media`, and the user and group that own it in place of `1000`.
 
          ```yaml title="compose.yaml"
          services:
            tabularr:
              image: {image}
+             container_name: tabularr
              ports:
                - "0.0.0.0:7676:7676"
-             environment:
-               PUID: 1000
-               PGID: 1000
              volumes:
-               - ./data:/data
-               - /srv/media:/media
+               - tabularr-data:/data
+               - [[/srv/media]]:/media
+             stop_grace_period: 45s
+             restart: unless-stopped
+             environment:
+               TABULARR_STAY_DOWN: "1"
+               PUID: "[[1000]]"
+               PGID: "[[1000]]"
+             init: false
+
+         volumes:
+           tabularr-data:
          ```
-      2. Start it, then open port 7676 on the host.
+      2. Start it in that folder.
 
          ```console title="Terminal"
          $ docker compose up -d
          ```
+      3. Open `http://localhost:7676`, or the host's address on port 7676 from another computer.
     note: PUID and PGID follow the linuxserver.io convention, so an Unraid or Synology template already has a field for them.
