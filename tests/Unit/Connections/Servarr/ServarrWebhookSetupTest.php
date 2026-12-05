@@ -13,6 +13,8 @@ use App\Core\Utils\Cast;
 use App\MediaManager\Models\MediaManagerWebhook;
 use App\MediaManager\Models\MediaManagerWebhookReach;
 use App\MediaManager\Models\MediaManagerWebhookSaveFailure;
+use App\Web\Setup\SetupTriggers;
+use App\Web\Setup\SetupWebhookJobs;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 
@@ -22,7 +24,7 @@ use Tests\Support\Logging\SpyLogger;
  */
 final class ServarrWebhookSetupTest extends TestCase
 {
-    /** @var list<array{method: string, url: string, body: mixed, headers: array<mixed>}> */
+    /** @var list<array{method: string, url: string, body: mixed, headers: array<mixed>, options: array<mixed>}> */
     private array $sent = [];
 
     /** @var array<string, array{ok: bool, status: int, body: string, error: ?string, errno: int, content_type: string}> method and path suffix => answer */
@@ -134,6 +136,32 @@ final class ServarrWebhookSetupTest extends TestCase
         $body = $this->bodyOf('PUT', '/notification/9');
         self::assertSame(9, $body['id']);
         self::assertSame([3], $body['tags']);
+    }
+
+    /**
+     * Moving a webhook to a new port asks the app for the most of any Setup step, so its waits added
+     * up fit in {@see SetupTriggers::APP_STEP_SECONDS}, and a job that starts in time ends before
+     * {@see SetupWebhookJobs::STALE_SECONDS} reads it as stopped. The move reads the webhook the app
+     * holds, then sets the webhook up again, which reads it once more, checks the address, and writes.
+     */
+    public function testThePortMoveOfOneAppFitsInTheSetupStepAndEndsBeforeTheStalePoint(): void
+    {
+        $this->answer('GET', '/notification/schema', 200, $this->schema());
+        $this->answer('GET', '/notification', 200, '[{"id":9,"name":"Tabularr","implementation":"Webhook","fields":[{"name":"url","value":"http://192.168.1.10:7676/hooks/triggers/2/sonarr-library-scan"}]}]');
+        $this->answer('POST', '/notification/test', 200, '{}');
+        $this->answer('PUT', '/notification/9', 202, '{"id":9}');
+        $setup = $this->webhookSetup();
+
+        $setup->installedUrl($this->sonarr(), 'Tabularr');
+        $setup->installedUrl($this->sonarr(), 'Tabularr');
+        $setup->check($this->sonarr(), new MediaManagerWebhook('Tabularr Address Check', 'http://192.168.1.10:7677/hooks/check', 'code'));
+        $setup->install($this->sonarr(), new MediaManagerWebhook('Tabularr', 'http://192.168.1.10:7677/hooks/triggers/2/sonarr-library-scan', 'token'));
+
+        $waits = array_sum(array_map(static fn(array $request): int => Cast::toInt($request['options']['timeout'] ?? 0), $this->sent));
+        self::assertSame(['GET', 'GET', 'GET', 'POST', 'GET', 'GET', 'PUT'], array_column($this->sent, 'method'), 'five reads and two tests');
+        self::assertSame(105, $waits);
+        self::assertGreaterThanOrEqual($waits + 15, SetupTriggers::APP_STEP_SECONDS, 'the step keeps 15 seconds for the work of Tabularr itself');
+        self::assertGreaterThanOrEqual(SetupWebhookJobs::START_SECONDS + $waits + 15, SetupWebhookJobs::STALE_SECONDS);
     }
 
     /** An event the user checked in the app, such as a file delete event, is theirs to uncheck. */
@@ -351,8 +379,8 @@ final class ServarrWebhookSetupTest extends TestCase
         $registry = self::createStub(ConnectionRegistry::class);
         $registry->method('buildConnectionBaseUrl')->willReturn('http://sonarr.test:8989');
         $http = self::createStub(HttpClient::class);
-        $http->method('request')->willReturnCallback(function (string $method, string $url, array $headers = [], mixed $body = null): array {
-            $this->sent[] = ['method' => $method, 'url' => $url, 'body' => $body, 'headers' => $headers];
+        $http->method('request')->willReturnCallback(function (string $method, string $url, array $headers = [], mixed $body = null, array $options = []): array {
+            $this->sent[] = ['method' => $method, 'url' => $url, 'body' => $body, 'headers' => $headers, 'options' => $options];
             foreach ($this->answers as $key => $answer) {
                 [$answerMethod, $suffix] = explode(' ', $key, 2);
                 if ($answerMethod === $method && str_ends_with($url, '/api/v3' . $suffix)) {
