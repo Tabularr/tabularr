@@ -81,7 +81,7 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
         self::assertSame(['last_used', 'flat', 'folder', 'tree', 'posters'], $this->attributes($xpath, $group . '/input[@type="radio"][@name="default_view"]', 'value'));
         self::assertSame(['Last Used', 'Flat', 'Folder', 'Tree', 'Posters'], $this->texts($xpath, $group . '/label[contains(@class, "segmented-control__item")]'));
         self::assertSame(
-            [MediaViewIcon::classes('last_used'), MediaViewIcon::classes('flat'), MediaViewIcon::classes('folder'), MediaViewIcon::classes('tree'), MediaViewIcon::classes('posters')],
+            [MediaViewIcon::classNames('last_used'), MediaViewIcon::classNames('flat'), MediaViewIcon::classNames('folder'), MediaViewIcon::classNames('tree'), MediaViewIcon::classNames('posters')],
             $this->attributes($xpath, $group . '/label/i', 'class'),
         );
         self::assertSame(['last_used'], $this->attributes($xpath, $group . '/input[@checked]', 'value'), 'A new library starts on Last Used.');

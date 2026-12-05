@@ -14,7 +14,7 @@ use App\Web\Config\Icon;
 final class MediaViewIcon
 {
     /** The icon classes of the view `$view`, a key of `MediaControlRegistry::VIEWS` or `last_used`. */
-    public static function classes(string $view): string
+    public static function classNames(string $view): string
     {
         return match ($view) {
             'flat'    => 'fa-solid fa-list',
@@ -28,6 +28,6 @@ final class MediaViewIcon
     /** The `<i>` of the view `$view`, hidden from a screen reader, which reads the name beside it. */
     public static function html(string $view): string
     {
-        return '<i class="' . ViewEscape::escape(self::classes($view)) . '" aria-hidden="true"></i>';
+        return '<i class="' . ViewEscape::escape(self::classNames($view)) . '" aria-hidden="true"></i>';
     }
 }

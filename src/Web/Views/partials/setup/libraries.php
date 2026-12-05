@@ -106,7 +106,7 @@ $kindCombo = [
                 <div class="field modal-form-row">
                     <div class="modal-form-key">
                         <label class="modal-form-label" for="setup-library-kind-input">Media Type</label>
-                        <p class="modal-form-desc">What the folder holds, which decides how Tabularr reads its folders into titles. The Media page shows a movie library in Flat view and a TV library in Folder view.</p>
+                        <p class="modal-form-desc">What the folder holds, which decides how Tabularr reads its folders into titles. The Media page shows a movie library in <?= OptionName::html('Flat View') ?> and a TV library in <?= OptionName::html('Folder View') ?>.</p>
                     </div>
                     <div class="modal-form-control"><div id="setup-library-kind" data-combo="<?= ViewEscape::jsonAttribute($kindCombo) ?>"></div></div>
                 </div>
