@@ -475,6 +475,9 @@
        draws the icon at the icon lightness. The fills are balanced to one chroma, so no hue
        reads louder than another. */
     --title-tag-neutral-fill: color-mix(in oklch, var(--text-emphasis) 7%, var(--bg-elevated));
+    /* The quiet fill is the ground of a chip in a long list, such as the Title Tags page's, where
+       a light theme's neutral fill makes a column of tags read as buttons. */
+    --title-tag-quiet-fill: color-mix(in oklch, var(--text-emphasis) 3%, var(--bg-elevated));
     --title-tag-fill-l: 0.88;
     --title-tag-fill-c: 0.09;
     --title-tag-icon-l: 0.45;
@@ -596,8 +599,9 @@
  *   Task scope:         --task-system, --task-user
  *   Progress:           --gradient-progress-start, --gradient-progress-end
  *   Style palette:      the twenty --style-<color> tokens users pick for their styles
- *   Tag chips:          --title-tag-neutral-fill, --title-tag-fill-l, --title-tag-fill-c,
- *                       --title-tag-icon-l, and the twenty --style-<color>-fill tokens
+ *   Tag chips:          --title-tag-neutral-fill, --title-tag-quiet-fill, --title-tag-fill-l,
+ *                       --title-tag-fill-c, --title-tag-icon-l, and the twenty
+ *                       --style-<color>-fill tokens
  *
  * The role overrides, each optional, which THEME_OVERRIDE_TOKENS in the token contract
  * lists in full:

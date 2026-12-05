@@ -703,6 +703,24 @@ final class TitleTagEditorControllerTest extends TestCase
         self::assertSame([['Big', 'style-red', '[{"field":"titles","operator":"more_than","value":500}]']], $this->rows("SELECT name, color, join_filters_json FROM tag_groups WHERE name = 'Big'"));
     }
 
+    /**
+     * New Group starts with no color, as New Tag does, so a group gets a color only when a person
+     * chooses one. No Color is in the dialog and shows once a color is chosen.
+     */
+    public function testNewGroupStartsWithNoColorAndSavesNone(): void
+    {
+        $dialog = $this->controller->groupEditor(new Request('GET', '/partials/tags/group-editor'))->getBody();
+
+        self::assertStringContainsString('<input type="hidden" name="color" value="" data-ttag-editor-color>', $dialog);
+        self::assertStringNotContainsString('ttag-swatch is-selected', $dialog);
+        self::assertMatchesRegularExpression('/<button[^>]*data-ttag-editor-no-color[^>]*hidden>/', $dialog);
+
+        $saved = $this->controller->saveGroup(new Request('POST', '/ui/tags/groups/save', [], [], ['id' => '', 'name' => 'Plain', 'color' => '']));
+
+        self::assertSame('', $saved->getBody());
+        self::assertSame([['Plain', '1']], $this->rows("SELECT name, color IS NULL FROM tag_groups WHERE name = 'Plain'"));
+    }
+
     public function testNewGroupAssignsTheSelectedTags(): void
     {
         $dialog = $this->controller->groupEditor(new Request('GET', '/partials/tags/group-editor', ['tag_ids' => ['1', '2']]))->getBody();

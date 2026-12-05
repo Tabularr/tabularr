@@ -51,7 +51,7 @@
     "shared-builder.css": {"kind": "component", "owns": ["shared-builder"], "inputs": ["--shared-builder-columns", "--shared-builder-align", "--shared-builder-row-gap", "--shared-builder-label", "--shared-builder-label-room"]},
     "preset-review.css": {"kind": "component", "owns": ["preset-review", "preset-newer", "preset-share"]},
     "token-field.css": {"kind": "component", "owns": ["token-field"]},
-    "tag-chip.css": {"kind": "component", "owns": ["title-tag-chip", "title-tag-count-chip", "title-tag-overflow", "title-tag-source-chip", "title-tag-source-count", "title-tag-lane", "title-tag-tooltip-chips", "title-tag-column-chips"]},
+    "tag-chip.css": {"kind": "component", "inputs": ["--title-tag-chip-ground"], "owns": ["title-tag-chip", "title-tag-count-chip", "title-tag-overflow", "title-tag-source-chip", "title-tag-source-count", "title-tag-lane", "title-tag-tooltip-chips", "title-tag-column-chips"]},
     "combobox.css": {"kind": "component", "owns": ["combobox", "combobox--viewport-menu"]},
     "color-picker.css": {"kind": "component", "owns": ["color"]},
     "icon-picker.css": {"kind": "component", "owns": ["icon-picker", "icon-search", "utf-symbol", "utf-flag"]},

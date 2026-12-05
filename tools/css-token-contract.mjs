@@ -100,6 +100,7 @@ const PRIMITIVE_TOKENS = [
     "--title-tag-fill-l",
     "--title-tag-icon-l",
     "--title-tag-neutral-fill",
+    "--title-tag-quiet-fill",
     "--warning",
     "--white",
 ];

@@ -33,8 +33,10 @@ use App\Library\Services\LibraryWriteOrigin;
  * added in one save, under the rules every library save follows. A save refused after that puts
  * the path mappings back, so it leaves nothing behind. Title Folders, Access, and Monitoring
  * take the path dialog's defaults, and NFO reading takes Read NFO Files from the Connections step.
- * A library the step's Add Library dialog adds takes the Default View of its folder's media type. Nothing is scanned: the First Scan
- * step or the Start First Scan button scans the new libraries, and no schedule does before that.
+ * Each library takes the Default View its plan posts, which the dialog's and each suggestion's
+ * Default View control show, or else the view of its folders' media type. Nothing is scanned:
+ * the First Scan step or the Start First Scan button scans the new libraries, and no schedule
+ * does before that.
  *
  * Every folder is asked about through {@see UnreachableRootGuard} first, so a share that is
  * asleep refuses the save after the patience rather than holding it.
@@ -125,8 +127,8 @@ class SetupLibraryCreation
      * The config.json entry of one posted library, and the path mapping each of its missing
      * folders asks for, added to `$mappings` by connection id.
      *
-     * A posted library is `{name, paths: [{key, folder, local, media_type, manager, servers,
-     * mapping}]}`, where `mapping` names the connection of a missing folder and `$chosen`
+     * A posted library is `{name, default_view, paths: [{key, folder, local, media_type, manager,
+     * servers, mapping}]}`, where `mapping` names the connection of a missing folder and `$chosen`
      * holds the folder chosen for it under `key`. The one folder of a library the dialog adds
      * has the key {@see self::DIALOG_PATH_KEY}.
      *
@@ -194,11 +196,11 @@ class SetupLibraryCreation
         $id = LibraryIds::fromName($name, $takenIds);
         $takenIds[] = $id;
 
-        // The Add Library dialog adds a library with its first folder, so that folder's media type
-        // names the view the Media page switches to for it. A library the apps reported keeps
-        // Last Used, and so does every library Settings adds, which has no folder yet.
-        $fromDialog = count($rawPaths) === 1 && Cast::toString(is_array($rawPaths[0]) ? $rawPaths[0]['key'] ?? '' : '') === self::DIALOG_PATH_KEY;
-        $defaultView = $fromDialog ? LibraryDefaultView::forMediaKind(MediaKind::tryFrom($paths[0]['media_type'])) : LibraryDefaultView::LastUsed;
+        // The Default View control of the dialog and of each suggestion posts the view the card
+        // shows. A plan that names none takes the view of its folders' media type.
+        $kinds = array_values(array_unique(array_column($paths, 'media_type')));
+        $defaultView = LibraryDefaultView::tryFrom(Cast::toString($plan['default_view'] ?? ''))
+            ?? LibraryDefaultView::forMediaKind(count($kinds) === 1 ? MediaKind::tryFrom($kinds[0]) : null);
 
         return Result::successWithArray(['id' => $id, 'name' => $name, 'description' => '', 'default_view' => $defaultView->value, 'paths' => $paths], '', LogLevel::Debug);
     }

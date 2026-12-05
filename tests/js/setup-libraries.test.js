@@ -95,12 +95,17 @@ function renderWithDialog() {
                 <label class="setup-lib__head"><span data-setup-added-icon></span><span data-setup-added-name></span><span data-setup-added-kind></span></label>
                 <span><button type="button" data-action="setup.remove-added-library">Remove</button></span>
                 <ul><li><span data-setup-added-folder></span><span data-setup-added-check></span></li></ul>
+                <div class="setup-lib__view" data-action-change="setup.library-view">
+                    <span class="setup-lib__view-label" id="setup-added-view-label">Default View</span>
+                    <div role="radiogroup" aria-labelledby="setup-added-view-label">${views('setup-added-view', 'last_used', 'data-setup-view')}</div>
+                </div>
             </div>
         </template>
         <div id="setup-library-modal" class="modal-backdrop" hidden>
             <form id="setup-library-form" data-setup-library-form>
                 <input type="text" id="setup-library-name" name="name">
-                <input type="hidden" name="media_type" value="series">
+                <div data-action-change="setup.library-kind"><input type="hidden" name="media_type" value="series"></div>
+                <div data-setup-library-views data-views-by-kind='{"movie":"flat","series":"folder","music":"last_used","unknown":"last_used"}'>${views('setup-library-view', 'folder', '', 'default_view')}</div>
                 <input type="text" id="setup-library-folder" name="path">
             </form>
             <span id="setup-library-check"></span>
@@ -112,6 +117,15 @@ function renderWithDialog() {
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/**
+ * A Default View control of three of its choices, as LibraryDefaultViewControl draws it.
+ *
+ * @param {string} prefix @param {string} checked @param {string} attribute @param {string} [name]
+ */
+function views(prefix, checked, attribute, name = prefix) {
+    return ['last_used', 'flat', 'folder'].map((view) => `<input type="radio" id="${prefix}-${view}" name="${name}" value="${view}"${view === checked ? ' checked' : ''} ${attribute}><label for="${prefix}-${view}">${view}</label>`).join('');
+}
 
 /** @param {string} id @param {string} value */
 function type(id, value) {
@@ -189,9 +203,11 @@ describe("the Libraries step's Add Library dialog", () => {
         const card = document.querySelector('[data-setup-added-list] [data-setup-added-library]');
         const box = /** @type {HTMLInputElement} */ (card.querySelector('input[name="library[]"]'));
         expect(box.checked).toBe(true);
-        expect(JSON.parse(box.value)).toEqual({name: 'Films', paths: [{
+        expect(JSON.parse(box.value)).toEqual({name: 'Films', default_view: 'folder', paths: [{
             key: 'new', folder: '', local: '/srv/films', media_type: 'series', manager: '', servers: [], mapping: '',
         }]});
+        const view = /** @type {HTMLInputElement} */ (card.querySelector('input[data-setup-view]:checked'));
+        expect([view.value, view.name, view.nextElementSibling.getAttribute('for')]).toEqual(['folder', box.id + '-view', box.id + '-view-folder']);
         expect(card.querySelector('label').getAttribute('for')).toBe(box.id);
         expect([card.querySelector('[data-setup-added-name]').textContent, card.querySelector('[data-setup-added-kind]').textContent, card.querySelector('[data-setup-added-folder]').textContent])
             .toEqual(['Films', 'Series', '/srv/films']);
@@ -223,5 +239,49 @@ describe("the Libraries step's Add Library dialog", () => {
         expect(document.getElementById('setup-library-modal').hidden).toBe(false);
         expect(document.getElementById('setup-library-message').textContent).toBe('This folder overlaps /srv, which the library Media holds.');
         expect(document.querySelector('[data-setup-added-library]')).toBeNull();
+    });
+});
+
+describe("the Libraries step's Default View", () => {
+    beforeEach(() => {
+        postForm.mockReset();
+    });
+
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    it('chooses the view of the media type the dialog holds, which the person can change before adding', async () => {
+        renderWithDialog();
+        document.getElementById('add').click();
+        const kind = /** @type {HTMLInputElement} */ (document.querySelector('#setup-library-form [name="media_type"]'));
+        const chosen = () => /** @type {HTMLInputElement} */ (document.querySelector('#setup-library-form [name="default_view"]:checked'))?.value;
+
+        kind.value = 'unknown';
+        kind.dispatchEvent(new Event('change', {bubbles: true}));
+        expect(chosen()).toBe('last_used');
+
+        kind.value = 'movie';
+        kind.dispatchEvent(new Event('change', {bubbles: true}));
+        expect(chosen()).toBe('flat');
+
+        /** @type {HTMLInputElement} */ (document.getElementById('setup-library-view-folder')).checked = true;
+        await addFilms(counted);
+
+        const box = /** @type {HTMLInputElement} */ (document.querySelector('[data-setup-added-library] input[name="library[]"]'));
+        expect(JSON.parse(box.value).default_view).toBe('folder');
+    });
+
+    it("writes the view a person chooses on a card into the plan the card's checkbox posts", async () => {
+        renderWithDialog();
+        await addFilms(counted);
+        const card = document.querySelector('[data-setup-added-library]');
+        const flat = /** @type {HTMLInputElement} */ (card.querySelector('input[data-setup-view][value="flat"]'));
+
+        flat.checked = true;
+        flat.dispatchEvent(new Event('change', {bubbles: true}));
+
+        const box = /** @type {HTMLInputElement} */ (card.querySelector('input[name="library[]"]'));
+        expect(JSON.parse(box.value).default_view).toBe('flat');
     });
 });

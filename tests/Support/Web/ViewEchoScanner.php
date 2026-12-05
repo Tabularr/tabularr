@@ -269,6 +269,9 @@ final class ViewEchoScanner
         // kind and carries its options in the JSON that ViewEscape::jsonAttribute() escapes.
         'TagRowMenu::attributeHtml' => \App\Web\Presenters\TagRowMenu::class,
         'TagRowMenu::html' => \App\Web\Presenters\TagRowMenu::class,
+        // A library's Default View escapes each id, name, value, and label, and draws each
+        // view's icon through MediaViewIcon.
+        'LibraryDefaultViewControl::html' => \App\Web\Presenters\LibraryDefaultViewControl::class,
         // A sentence of Metadata Matches escapes the whole sentence, then links each escaped area
         // name after "under" through the area's own link, which escapes its address and name.
         'MatchesArea::sentenceHtml' => \App\Web\Presenters\MatchesArea::class,

@@ -299,6 +299,12 @@ a.ttag-sync-app-when--review:hover {
     font-size: var(--text-caption);
 }
 
+/* The tags of the page's lists sit on the theme's quiet fill, which in a light theme is fainter
+   than a chip's fill elsewhere, so a column of tags reads as tags rather than as buttons. */
+.ttag-list {
+    --title-tag-chip-ground: var(--title-tag-quiet-fill);
+}
+
 /* The linked tags column keeps room for its heading and a chip. Without a floor the fill
    column gives up all its width in a narrow pane. */
 .settings-page .ttag-list .data-table__fill {

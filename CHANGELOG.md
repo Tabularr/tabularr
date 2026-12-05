@@ -52,6 +52,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — Setup shows each new library's *Default View*, which you can change before it is
+  added.** Setup's *Add Library* dialog has the *Default View* of *Settings*, *Libraries* under
+  *Media Type*, and choosing a media type chooses its view: *Flat* for a movie library, *Folder*
+  for a TV library, and *Last Used* for any other. Each library Setup suggests from Sonarr, Radarr,
+  Lidarr, or a media server shows its *Default View* too, chosen the same way, and the step adds
+  each library with the view its card shows.
+
+- **Settings — *New Group* on the Title Tags page starts with no color, as *New Tag* does.** A group
+  gets a color only when you choose one, and *No Color* takes a chosen color away again.
+
+- **Settings — The tags in the lists of the Title Tags page sit on a fainter gray in the light
+  theme.** A column of tags reads as tags rather than as buttons, and its names are easier to read.
+  The dark theme keeps its gray.
+
 - **Settings — Every list of tags on the Title Tags page has the same menu for a tag.** The menu
   of a tag in *All tags* is now the menu of a tag in every list of the page, and a row of a
   connection's *Imported* list holds it too, with *Direction* and *Unlink…* for the link in place of
