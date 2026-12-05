@@ -870,7 +870,10 @@ The probe authenticates with a token the app mints for itself through
 `SystemApiTokenProvider`, scoped to `system:memory` alone. The scope is internal, so it never
 appears in Settings → Security and no user token can carry it. A deployment without workers is
 skipped before any network call, and so is an install that waits for its claim code, whose web
-tier answers the probe with a redirect to the claim page.
+tier answers the probe with a redirect to the claim page. The probes go to the port the data
+root's rendered Caddyfile names, which `ServedPort::rendered()` reads, and a data root without one,
+such as a development data root, is skipped too, because its `server.port` holds only the default,
+7676, the port of a Tabularr installed on the same computer, whose workers are not its own.
 
 The releaser runs in `bin/background-runner.php`, which keeps the code it started with until
 it recycles. After a file-copy deploy, end the runner and the supervisor relaunches it from a
