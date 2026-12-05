@@ -46,7 +46,6 @@ App\MediaServer\EpisodeOrders\OrderTargetRepository
 App\MediaServer\Repositories\MediaServerAnotherWorkRepository
 App\MediaServer\Repositories\MediaServerFileRepository
 App\MediaServer\Repositories\MediaServerLibraryFillRepository
-App\MediaTable\Presets\UiPresetRepository
 App\MetadataProvider\EpisodeMap\EpisodeMapRepository
 App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupStore
 App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository
@@ -85,9 +84,6 @@ App\Web\Repositories\FolderValueRepository
 App\Web\Repositories\GeneralSearchFileScan
 App\Web\Repositories\MediaManagerLookupRepository
 App\Web\Repositories\MediaRowEnrichmentRepository
-App\Web\Repositories\MetadataChoiceTitleRepository
 App\Web\Repositories\NewSubtitleDetailsRepository
-App\Web\Repositories\NfoDetailRepository
 App\Web\Repositories\RunRemovedFileCounts
-App\Web\Repositories\TitleCardRepository
 App\Web\Services\MediaRowEnricher

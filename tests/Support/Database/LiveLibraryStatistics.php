@@ -11,7 +11,8 @@ use PHPUnit\Framework\Assert;
  * The planner statistics of a large library, as `sqlite_stat1` held them on a copy of a production
  * database at schema 291, so a plan test weighs each table and index as SQLite does there. A table
  * or index with no row here has none there either, and SQLite plans it from its defaults in both.
- * An index added after that copy has no row until a later copy is taken.
+ * An index added after that copy has no row until a later copy is taken. The three indexes V301 made
+ * again carry the statistics a copy of that database at schema 296 gave them, scaled to its row counts.
  */
 final class LiveLibraryStatistics
 {
@@ -87,6 +88,7 @@ final class LiveLibraryStatistics
         ['media_file_trash_entries', null, '2'],
         ['media_files', 'idx_media_files_deleted_at', '574 9'],
         ['media_files', 'idx_media_files_edge_live', '1076035 1 1'],
+        ['media_files', 'idx_media_files_fast_live', '1076035 1 1 1'],
         ['media_files', 'idx_media_files_group_dir_by_library', '1076035 63297 13'],
         ['media_files', 'idx_media_files_group_dir_sorted', '1076035 13'],
         ['media_files', 'idx_media_files_library_live', '1076035 63297 48 1'],
@@ -138,6 +140,7 @@ final class LiveLibraryStatistics
         ['mediainfo_audio_tracks', 'idx_mediainfo_audio_tracks_format', '715658 44729'],
         ['mediainfo_audio_tracks', 'idx_mediainfo_audio_tracks_language_norm', '715658 8520'],
         ['mediainfo_audio_tracks', 'idx_mediainfo_audio_tracks_media_file_format', '715658 1 1'],
+        ['mediainfo_audio_tracks', 'idx_mediainfo_audio_tracks_media_file_id', '715658 1'],
         ['mediainfo_audio_tracks', 'idx_mediainfo_audio_tracks_media_file_stream_order', '715658 1 1 1'],
         ['mediainfo_general_tracks', 'idx_mediainfo_general_tracks_format', '670616 55885'],
         ['mediainfo_general_tracks', 'idx_mediainfo_general_tracks_media_file_id', '670616 1'],
@@ -233,6 +236,7 @@ final class LiveLibraryStatistics
         ['trigger_task_presets', 'sqlite_autoindex_trigger_task_presets_2', '2 1 1'],
         ['triggers', 'idx_triggers_name', '12 1'],
         ['triggers', 'idx_triggers_uid', '12 1'],
+        ['ui_presets', 'idx_ui_presets_kind_hidden', '21 6 5'],
         ['ui_presets', 'idx_ui_presets_kind_system', '21 6 6'],
         ['ui_presets', 'idx_ui_presets_uid', '21 1'],
         ['users', 'idx_users_username', '1 1'],

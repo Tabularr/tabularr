@@ -532,6 +532,17 @@ listed in `tests/Unit/Meta/fixtures/hot-queries-without-plan-tests.txt`, which o
 class newly reached carries its plan test from the start. A new query in a class already named is
 not caught by the guard, so its author adds its plan to the class's plan test.
 
+Every index a fresh database holds is named by a plan test that holds it in the plan of the
+statement it serves, and `EveryIndexIsNamedByAPlanTestTest` fails for one that is not. SQLite picks
+an index by itself, so a search of the code for an index's name finds nothing, and an index can look
+unused while a statement of a large library reads it. A new index therefore carries its plan test,
+and removing an index fails the plan test that proves it is used. A unique index is kept for the rows
+it refuses, and any other index kept with no plan test stands on the guard's `KEPT_WITHOUT_PLAN_TEST` with
+its reason. The indexes that had no plan test when the guard came are listed in
+`tests/Unit/Meta/fixtures/indexes-without-plan-tests.txt`, which only shrinks, so removing one of them
+fails the guard until the list changes too. No index is removed without a decision that names it,
+and one that looks unneeded is kept and shown with its plans on a large library to whoever decides.
+
 Before each release, `tools/speed-run.php` times the same requests and a plain library scan on a
 large library and names any that got more than a fifth slower than the release before, as
 [VERSIONING.md](VERSIONING.md#release-procedure) and
@@ -819,6 +830,13 @@ step. `MediaPageRequestBudgetTest` holds the files a page fetches before it runs
   HTML swap, is on the rule's function allowlist with its reason.
   Enforced: `tabularr/no-response-json`, with RuleTester cases in
   `tests/js/eslint-no-response-json.test.js`.
+- A read of Tabularr's own data goes past the browser's HTTP cache, because Chrome lets tabs that
+  ask for one address at the same moment ask one after another, each waiting for the tab before it
+  to have its answer headers, and Tabularr never lets a browser keep these answers anyway.
+  `requestJson()` reads with the cache mode `no-store` unless its caller names a mode, and every
+  GET HTMX sends carries the `Cache-Control: no-cache` request header, both from
+  `app/fresh-requests`. A read of media, artwork, or icons keeps the default mode, because those
+  answers are kept on purpose. Held by `tests/js/fresh-requests.test.js`.
 - DOM IDs and selectors come from the `dom.js` registry, and Mercure event and topic names
   from `window.mediaUiBootstrap.mercure`, and neither is re-declared in JS.
 - Page identity is `<body data-page="...">` from `$activeNav`. A module registers its init

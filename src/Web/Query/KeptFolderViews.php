@@ -124,20 +124,25 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
      * say which filter the kept view holds, so a view whose filter or hidden libraries changed is
      * built again rather than read.
      *
-     * The page's read is also written down once an hour at most, with both queries, so a run that
-     * starts within a day builds the view before its writes, see {@see buildBeforeRun()}.
+     * A page's read, `$pageRead` true, is also written down once an hour at most, with both
+     * queries, so a run that starts within a day builds the view before its writes, see
+     * {@see buildBeforeRun()}. The count a task run makes as it ends passes false, because nobody
+     * opened the view then, and a read it wrote would keep the run building the view before every
+     * later run long after the last person opened it.
      *
      * @param \Closure(bool): BuiltQuery $membership
      * @return array{total_files: int, total_dirs: int}|null
      */
-    public function totals(string $key, \Closure $membership, bool $build = false): ?array
+    public function totals(string $key, \Closure $membership, bool $build = false, bool $pageRead = true): ?array
     {
         $full = $membership(false);
         $hash = self::hashOf($full);
         if (isset($this->refused[$hash])) {
             return null;
         }
-        $this->noteRead($key, $hash, $full, $membership);
+        if ($pageRead) {
+            $this->noteRead($key, $hash, $full, $membership);
+        }
 
         return $this->keptTotals($key, $hash, $full, $membership, $build);
     }

@@ -66,6 +66,10 @@ class FolderSetMaterializer
 
     private ?int $totalChanges = null;
 
+    /**
+     * @param (\Closure(): int)|null $wallClock the Unix time at which the dates of a filter that name
+     *     a time from now are read, which a test holds still, or null for `time()`
+     */
     public function __construct(
         private readonly MonotonicClock $monotonicClock,
         MainDatabase $mainDatabase,
@@ -76,6 +80,7 @@ class FolderSetMaterializer
         private readonly ConnectionChangeProbe $connectionChangeProbe,
         private readonly FolderGroupCountCacheRepository $fileStamps,
         private readonly PreparedSortFiles $preparedSorts,
+        private readonly ?\Closure $wallClock = null,
     ) {
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner(
             $mainDatabase->getDb(),
@@ -90,7 +95,7 @@ class FolderSetMaterializer
      */
     public function find(MediaQueryState $state): bool
     {
-        $state->folderSetKey = self::valuesKey($state);
+        $state->folderSetKey = $this->valuesKey($state);
         $marks = $this->connectionChangeProbe->read(self::TABLE_PREFIX);
         if ($this->kept === null || $marks === null || $marks->tables < 2) {
             // Nothing is kept, or the connection was reopened and its TEMP tables are gone.
@@ -98,7 +103,7 @@ class FolderSetMaterializer
 
             return false;
         }
-        $held = $this->kept['values'] === self::valuesKey($state);
+        $held = $this->kept['values'] === $this->valuesKey($state);
         $ordered = $held && $this->kept['order'] === self::orderKey($state);
         if ($marks->changedSince($this->dataVersion, $this->totalChanges, 2) && !$this->stillHolds($held, $ordered, $state) && !$this->connectionChangeProbe->stillCounted($this->kept['watched'])) {
             $this->drop();
@@ -118,7 +123,7 @@ class FolderSetMaterializer
     public function fill(MediaQueryState $state): Result
     {
         $startedAt = $this->monotonicClock->now();
-        if ($this->kept === null || $this->kept['values'] !== self::valuesKey($state)) {
+        if ($this->kept === null || $this->kept['values'] !== $this->valuesKey($state)) {
             $this->drop();
             // Read before the files are, so one that arrives meanwhile moves it.
             $stamp = $this->stampOf($state);
@@ -128,7 +133,7 @@ class FolderSetMaterializer
 
                 return $this->failed($filled);
             }
-            $this->kept = ['values' => self::valuesKey($state), 'order' => '', 'filled_at' => $this->monotonicClock->now(), 'folders' => 0, 'files' => 0, 'stamp' => $stamp, 'watched' => $this->valued];
+            $this->kept = ['values' => $this->valuesKey($state), 'order' => '', 'filled_at' => $this->monotonicClock->now(), 'folders' => 0, 'files' => 0, 'stamp' => $stamp, 'watched' => $this->valued];
         }
         $order = self::quoted(self::ORDER);
         $ordered = $this->run([
@@ -200,7 +205,7 @@ class FolderSetMaterializer
     /** Whether a sort has to be prepared first, see {@see PreparedSortFiles::holds()}. */
     public function hasToBePrepared(MediaQueryState $state, bool $ofOpenView): bool
     {
-        return FolderColumnValues::isSlow($state->folderSort) && !$this->preparedSorts->holds(self::valuesKey($state), $ofOpenView);
+        return FolderColumnValues::isSlow($state->folderSort) && !$this->preparedSorts->holds($this->valuesKey($state), $ofOpenView);
     }
 
     /**
@@ -211,7 +216,7 @@ class FolderSetMaterializer
     public function prepare(MediaQueryState $state, string $ticket): Result
     {
         return FolderColumnValues::isSlow($state->folderSort)
-            ? $this->preparedSorts->prepare(self::valuesKey($state), $ticket, function () use ($state): \Generator {
+            ? $this->preparedSorts->prepare($this->valuesKey($state), $ticket, function () use ($state): \Generator {
                 return $this->steps($state);
             })
             : Result::successWithString('ready', '', LogLevel::Debug);
@@ -286,7 +291,7 @@ class FolderSetMaterializer
                 return Result::runtimeFailure('Another sort is being worked out.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
             }
         }
-        $held = $this->preparedSorts->held(self::valuesKey($state));
+        $held = $this->preparedSorts->held($this->valuesKey($state));
         if ($held === null) {
             return Result::fileNotFoundFailure('The values of ' . $state->folderSort . ' are not held.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
@@ -386,13 +391,14 @@ class FolderSetMaterializer
      * {@see MediaQueryState::keptKey()}. The change counts that {@see find()} reads cover
      * everything else the values read.
      */
-    private static function valuesKey(MediaQueryState $state): string
+    private function valuesKey(MediaQueryState $state): string
     {
         if ($state->folderSetKey !== '') {
             return $state->folderSetKey;
         }
+        $now = $this->wallClock === null ? time() : ($this->wallClock)();
 
-        return 'folders ' . $state->additionalFiles->value . ' ' . $state->folderSort . ' ' . $state->keptKey(time());
+        return 'folders ' . $state->additionalFiles->value . ' ' . $state->folderSort . ' ' . $state->keptKey($now);
     }
 
     private static function orderKey(MediaQueryState $state): string
