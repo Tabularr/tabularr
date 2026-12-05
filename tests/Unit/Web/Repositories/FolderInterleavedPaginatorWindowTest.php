@@ -80,6 +80,7 @@ final class FolderInterleavedPaginatorWindowTest extends TestCase
             $cache,
             $handler,
             new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($database, new SqliteRunnerFactory(), $logger, new ResultHandler($logger))),
+            self::createStub(\App\Web\Repositories\SearchFileEstimate::class),
             // Two of a list's files at a time, so the sort values of one take several statements.
             2,
         );

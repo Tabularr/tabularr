@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\PresetBrowser;
 
+use App\Core\Database\Changes\SharedCounts;
+use App\Core\Database\Changes\SharedCountSource;
 use App\Core\Database\MainConnection;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -24,6 +26,7 @@ use App\Web\Repositories\MediaTableRepository;
 use App\Web\Services\MediaFilterRuleResolver;
 use App\Web\Services\MediaRowColumnResolver;
 use App\Web\Services\StyleEvaluator;
+use Override;
 
 /**
  * A preset drawn over the person's own library, the Preview tab of its details: how many files a
@@ -37,6 +40,10 @@ use App\Web\Services\StyleEvaluator;
  * style on them, which costs what the Media page's first page costs. A style that marks fewer
  * files draws the files it marks.
  *
+ * The library's total, which every drawing shows, is stored once for every process, and the
+ * process that changed the files counts it again, as the counts of the top bar are, because
+ * counting every file took 120 ms warm on a library of a million files.
+ *
  * It reads the library through the table's own query and cell classes, writes nothing, and sends
  * nothing anywhere. A filter with a rule this version cannot apply is refused, as an import is. One
  * drawing runs at a time, {@see LibraryDrawTurn}, and a drawing its page dropped stops before its next
@@ -44,7 +51,7 @@ use App\Web\Services\StyleEvaluator;
  *
  * @phpstan-type Yours array{found: int, total: int, table_html: string, milliseconds: int, more: bool}
  */
-final readonly class LibraryPresetPreview
+final readonly class LibraryPresetPreview implements SharedCountSource
 {
     /** The files drawn, about a screen of the table, enough to judge a preset by. */
     public const int ROWS = 100;
@@ -64,10 +71,11 @@ final readonly class LibraryPresetPreview
         MediaRowEnrichmentRepository $enrichment,
         MediaRowColumnResolver $columnResolver,
         MediaFilterRuleResolver $ruleResolver,
-        ResultHandler $resultHandler,
+        private ResultHandler $resultHandler,
         private LibraryDrawTurn $turn,
         CalculatedRollupMaterializer $rollups,
         MediaTableRepository $table,
+        private SharedCounts $kept,
     ) {
         $this->preview = PresetPreviewFactory::overLibrary(
             $runners->createStatementRunner($main->getDb(), $logger, SqliteRetryPolicy::defaultWrite()),
@@ -93,6 +101,24 @@ final readonly class LibraryPresetPreview
     }
 
     /**
+     * How many files the library holds as the Media table shows it, the files of work folders left
+     * out, stored for every process.
+     *
+     * @return Result<int>
+     */
+    public function total(): Result
+    {
+        return $this->kept->remember('preview-library-total', fn(): Result => $this->preview->count([]));
+    }
+
+    /** Counts the library's total again when a write left it stale. */
+    #[Override]
+    public function refreshSharedCounts(): void
+    {
+        $this->total()->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
      * @param array<int|string, mixed> $config
      * @param string $drawId The drawing's ID, whose drop {@see LibraryDrawTurn::isDropped()} answers before each step.
      * @return Result<Yours>
@@ -100,7 +126,7 @@ final readonly class LibraryPresetPreview
     private function drawn(string $kind, array $config, string $drawId, ?StyleEvaluator $pageStyles): Result
     {
         $started = hrtime(true);
-        $total = $this->preview->count([]);
+        $total = $this->total();
         if ($total->isFailure() || $this->turn->isDropped($drawId)) {
             return $total->isFailure() ? $total : LibraryDrawTurn::droppedAnswer();
         }

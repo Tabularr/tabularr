@@ -37,6 +37,7 @@ final class RestoreNulByteColumnsTest extends TestCase
      */
     private const array NOT_A_FILE_PATH = [
         'cache_folder_counts.total_dirs' => 'A count of folders.',
+        'fts5_search_file_names.filename' => 'The index of media_files.filename, which reads the name from media_files and keeps no copy of its own.',
         'library_path_media_servers.library_path_id' => 'The ID of a library path.',
         'media_title_people.provider_photo_path' => 'Part of a provider\'s image URL, and the image is cached under a hash.',
         'metadataprovider_entries.still_path' => 'Part of a provider\'s image URL, and the image is cached under a hash.',

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Support\Database;
 
+use App\Core\Database\SqliteConnection;
+use PHPUnit\Framework\Assert;
+
 /**
  * The planner statistics of a large library, as `sqlite_stat1` held them on a copy of a production
  * database at schema 291, so a plan test weighs each table and index as SQLite does there. A table
@@ -234,4 +237,38 @@ final class LiveLibraryStatistics
         ['ui_presets', 'idx_ui_presets_uid', '21 1'],
         ['users', 'idx_users_username', '1 1'],
     ];
+
+    /**
+     * Replaces the statistics of the database `$db` opens with these, and loads them into its
+     * planner, so every statement it plans from then on is weighed as on the large library.
+     */
+    public static function installOn(SqliteConnection $db): void
+    {
+        Assert::assertTrue($db->exec('ANALYZE'), $db->lastErrorMsg());
+        Assert::assertTrue($db->exec('DELETE FROM sqlite_stat1'), $db->lastErrorMsg());
+        $insert = $db->prepare('INSERT INTO sqlite_stat1 (tbl, idx, stat) VALUES (:tbl, :idx, :stat)');
+        Assert::assertNotFalse($insert, $db->lastErrorMsg());
+        foreach (self::ROWS as [$table, $index, $stat]) {
+            $insert->bindValue(':tbl', $table, SQLITE3_TEXT);
+            $insert->bindValue(':idx', $index, $index === null ? SQLITE3_NULL : SQLITE3_TEXT);
+            $insert->bindValue(':stat', $stat, SQLITE3_TEXT);
+            Assert::assertNotFalse($insert->execute(), $db->lastErrorMsg());
+        }
+        Assert::assertTrue($db->exec('ANALYZE sqlite_schema'), $db->lastErrorMsg());
+    }
+
+    /**
+     * How many rows each table holds on the large library, the most any of its statistics names.
+     *
+     * @return array<string, int>
+     */
+    public static function tableRows(): array
+    {
+        $rows = [];
+        foreach (self::ROWS as [$table, , $stat]) {
+            $rows[$table] = max($rows[$table] ?? 0, (int) explode(' ', $stat)[0]);
+        }
+
+        return $rows;
+    }
 }

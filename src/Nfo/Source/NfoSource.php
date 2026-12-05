@@ -43,15 +43,28 @@ class NfoSource
      * Whether the database records that Tabularr wrote a file, or filled tags into one, which tells the
      * merge whether NFO values join it. It reads and writes no file. A read that fails answers yes,
      * because the merge then asks of each title.
+     *
+     * Each half reads the partial index of its own files, `idx_nfo_files_written` and
+     * `idx_nfo_files_filled`, so the check reads no row when Tabularr wrote and filled none. One
+     * condition joined by OR read every row of `nfo_files`, because SQLite answers an OR of two
+     * partial indexes by reading the table.
      */
     public function isWritten(): bool
     {
-        $any = $this->runner->exists('SELECT 1 FROM nfo_files WHERE written_hash IS NOT NULL OR filled_json IS NOT NULL', [], 'nfoWrittenOrFilledCheck', LogCategory::forClass(self::class));
+        $any = $this->runner->exists(
+            'SELECT 1 FROM nfo_files WHERE written_hash IS NOT NULL UNION ALL SELECT 1 FROM nfo_files WHERE filled_json IS NOT NULL',
+            [],
+            'nfoWrittenOrFilledCheck',
+            LogCategory::forClass(self::class),
+        );
 
         return $this->answered($any, 'Checked whether Tabularr wrote or filled any NFO file');
     }
 
-    /** Whether the database records that Tabularr filled tags into a file somebody else wrote. A read that fails answers yes. */
+    /**
+     * Whether the database records that Tabularr filled tags into a file somebody else wrote. It reads
+     * the partial index of the filled files, `idx_nfo_files_filled`. A read that fails answers yes.
+     */
     public function isFilled(): bool
     {
         $any = $this->runner->exists('SELECT 1 FROM nfo_files WHERE filled_json IS NOT NULL', [], 'nfoFilledCheck', LogCategory::forClass(self::class));

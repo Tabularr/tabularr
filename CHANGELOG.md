@@ -81,6 +81,33 @@ All notable changes to this project are documented here. The format follows
   the Sync Now icon in place of the word Synced.** A card that syncs reads *50 minutes ago* after
   the icon, and its tooltip and a screen reader still say *Synced 50 minutes ago*. A card's footer
   stays on one line at every supported window width.
+- **Performance — A click on a row and the title page no longer read every NFO file.** Each click
+  on a row of the Media page and each title page asked whether any NFO file had been filled by
+  reading every NFO file Tabularr lists, two or three times. A new index of the filled files answers
+  that at once, so the panel of a file took 0.07 s warm on a library of 1,072,115 files instead of
+  0.31 to 0.37 s, and 0.22 s instead of 2.1 s the first time, and the title page 0.11 s instead of
+  0.34 to 0.46 s.
+- **UI — The Active Now cards on the Task Dashboard show after 2 seconds and go oldest first.** A
+  run's card shows once the run has existed for 2 seconds instead of 5, and stays 3 seconds after
+  the run ends instead of 10. The cards now go in the order the runs were queued, so the run that
+  has been going longest has the first card on the left, a new run's card is added at the end, and
+  when a card goes, the cards after it move left. A burst of short runs, such as several updates of
+  the library statistics, still shows no card.
+- **Performance — The file count on the Scanning page, the Preview of a style or filter, and the
+  list of extensions in the filter builder no longer count the library each time.** Each kept a
+  count of the whole library that Tabularr counted again on every load. They now read stored counts,
+  which every change to the library brings up to date, as the top bar's counts do, so the list of
+  extensions took 8 ms the first time instead of 0.87 s on a library of 1,072,115 files.
+- **Performance — The Search box of the Media page finds files without reading every file.** A
+  search tested each file's name and title in turn, so `batman` took 0.65 to 0.77 s to show its
+  rows on a library of 1,072,115 files, *the office* 1.1 s, and *dark knight* 1.5 s, and the first
+  search after a while took several seconds. Tabularr now keeps an index of the parts of every
+  file's name and looks a word up there and in the index of the titles' names, so those searches
+  took 0.10 s. A word most files hold, such as `x265`, still walks the table in its order, which
+  fills a page of them at once. The index takes about 240 bytes for each file, 254 MB for that
+  library, and the update builds it in about 20 seconds there. A scan that adds a file writes
+  about 14 more pages to the database's journal for it, and a scan of files Tabularr already
+  knows writes nothing more.
 - **Settings — The paths card on *Settings*, *Libraries* has no *Paths* title in its head.**
   *Select Multiple* stands at the left of the head and *Add Path* at the right, both for one
   library and for *All Libraries*.
@@ -424,6 +451,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Moving the webhooks to a new port waits long enough for a slow Sonarr, Radarr, or
+  Lidarr.** Moving a webhook reads the app five times and sends two tests, which can take up to
+  105 seconds, but the step's time limit allowed for four reads, so a slow app could have the
+  step ended before it answered. The limit now allows for all five reads.
 - **Settings — The tag dialogs show no color or icon that nobody chose.** The sync settings of a
   connection on *Settings*, *Title Tags* showed violet and the tag icon as selected while *New Tag
   Color* and *New Tag Icon* said *None*, *Random*, or *Follow Group*, and a color or an icon you

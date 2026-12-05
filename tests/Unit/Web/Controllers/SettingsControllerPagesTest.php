@@ -192,11 +192,11 @@ final class SettingsControllerPagesTest extends TestCase
         return $checks;
     }
 
-    /** The file count reader, answering with {@see $libraryFiles}. */
-    private function fileCounts(): \App\Library\Files\MediaFileScopeRepository
+    /** The stored file counts, answering with {@see $libraryFiles}. */
+    private function fileCounts(): \App\Library\Files\LibraryFileCount
     {
-        $files = self::createStub(\App\Library\Files\MediaFileScopeRepository::class);
-        $files->method('countLiveFiles')->willReturn(\App\Core\Models\Result::successWithInt($this->libraryFiles));
+        $files = self::createStub(\App\Library\Files\LibraryFileCount::class);
+        $files->method('live')->willReturn(\App\Core\Models\Result::successWithInt($this->libraryFiles));
 
         return $files;
     }

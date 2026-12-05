@@ -130,6 +130,7 @@ final class MediaTreeServiceDatabaseTest extends TestCase
             $countCache,
             $handler,
             new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($main, new SqliteRunnerFactory(), $logger, new ResultHandler($logger))),
+            self::createStub(\App\Web\Repositories\SearchFileEstimate::class),
         );
         // The resolver reads the temporary filter from the table context, as the real one does.
         $filters = self::createStub(MediaFilterRuleResolver::class);
