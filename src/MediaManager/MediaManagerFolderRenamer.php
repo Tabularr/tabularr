@@ -32,7 +32,7 @@ interface MediaManagerFolderRenamer extends ConnectionPort
     /**
      * Asks the media manager to move the title's folder to `$folderName` in the same parent
      * folder, a name Tabularr chose rather than the one its folder format gives, and answers as
-     * {@see renameTitleFolder()} does. A dry run sends nothing. The answer carries the id the media
+     * {@see renameTitleFolder()} does. A dry run sends nothing. The answer carries the ID the media
      * manager holds the title under, as `tvdb-81189`.
      *
      * @return Result<MediaManagerFolderRename>

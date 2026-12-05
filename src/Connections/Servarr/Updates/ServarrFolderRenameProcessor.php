@@ -98,7 +98,7 @@ class ServarrFolderRenameProcessor
     /**
      * Asks the media manager to move the item's folder to `$targetFolder` in the same parent
      * folder, a name Tabularr chose for Shorten Long Paths for Windows, with the media manager
-     * moving the files. The answer carries the id the media manager holds the title under, so the
+     * moving the files. The answer carries the ID the media manager holds the title under, so the
      * name can be kept on purpose against it.
      *
      * @param array<string, mixed> $item

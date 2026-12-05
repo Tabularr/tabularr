@@ -50,7 +50,7 @@ use App\Tasks\User\Manage\MovedAlong;
  * name is kept on purpose before the request is sent, so a run stopped at any point leaves the
  * folder either moved with its name kept or not moved at all, and Rename Title Folders to Match
  * Media Manager never gives the long name back. The run then waits until this host sees the folder
- * at its new path, moves the stored paths of the title and its files to it, so each keeps its id
+ * at its new path, moves the stored paths of the title and its files to it, so each keeps its ID
  * and its history, and tells the media servers, which keep each file's watch state and added date.
  */
 class TitleFolderShortening
@@ -249,7 +249,7 @@ class TitleFolderShortening
     /**
      * Moves every stored path at or under the old title folder to the new one in one transaction,
      * as a media location move does, so the title, its files, their kept names and their history
-     * keep their ids. It runs before the media servers are told, because a media server's answer
+     * keep their IDs. It runs before the media servers are told, because a media server's answer
      * about a folder the library does not hold yet would add a second title there. A title that
      * already stands at the new folder, which a scan the folder watcher started can add, keeps the
      * rows where they are, because two titles cannot share one folder, and a warning says so.

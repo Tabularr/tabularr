@@ -501,7 +501,7 @@ final class ServarrFolderRenameProcessorTest extends TestCase
 
     /**
      * A move to a name Tabularr chose, for Shorten Long Paths for Windows, asks no lookup, sends
-     * the item's mapped path with moveFiles, and names the id the media manager holds the title
+     * the item's mapped path with moveFiles, and names the ID the media manager holds the title
      * under, so the name can be kept on purpose against it.
      */
     public function testAMoveToAChosenNamePutsItsMappedPathWithMoveFiles(): void

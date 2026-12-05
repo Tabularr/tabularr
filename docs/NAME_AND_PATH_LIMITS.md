@@ -212,7 +212,7 @@ another folder, nothing moved, so the title gets back the mark it had before, or
 it accepted keeps the mark even when the run stops waiting, because the media manager can still
 finish the move. The run then waits for the move and moves every stored path
 under the old folder to the new one with `MediaLocationMoveRepository::rewrite()` in one
-transaction, so the title and its files keep their ids, their history, and the kept mark. It does
+transaction, so the title and its files keep their IDs, their history, and the kept mark. It does
 that before it tells the media servers, because a media server's answer about a folder the library
 does not hold yet would add a second title there. A run stopped between the move and that write
 leaves the rows at the old folder, and the next library scan moves the title and its shortened

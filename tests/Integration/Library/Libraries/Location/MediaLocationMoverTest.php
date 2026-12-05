@@ -129,7 +129,7 @@ final class MediaLocationMoverTest extends TestCase
      */
     /**
      * A move of one title folder, as Shorten the Title Folder makes when Sonarr or Radarr renamed it,
-     * keeps the title's id and its files' ids at the new folder and carries the names the task kept,
+     * keeps the title's ID and its files' IDs at the new folder and carries the names the task kept,
      * and a title whose folder only starts with the same name stays where it is.
      */
     public function testATitleFolderMoveKeepsTheTitleAndItsFilesAndLeavesALookAlikeFolder(): void
