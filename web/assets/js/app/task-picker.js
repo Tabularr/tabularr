@@ -1888,7 +1888,9 @@ async function launchBulkTask(taskKey, options, monitor = false) {
     });
     queueAffectedRowsForTask(taskKey, ids, folderPaths, jobId ? String(jobId) : "");
     markJobLaunchedFromSelection(jobId ? String(jobId) : "");
-    setActionsStatus(`Task queued${jobId ? " (#" + jobId + ")" : ""}.${removalSentence(payload?.data?.removed_tracks)}`, "success");
+    // The picker hides the Run button pressed and the task monitor may open over the page, so a
+    // toast placed by that press had no place, and the monitor already names the task and its number.
+    setActionsStatus(`Task queued${jobId ? " (#" + jobId + ")" : ""}.${removalSentence(payload?.data?.removed_tracks)}`, "success", {placement: "stack"});
 
     // Open the task monitor modal where the caller asked for it.
     if (monitor && jobId) {
@@ -1995,7 +1997,7 @@ async function launchViewTask(taskKey, options, monitor) {
         return;
     }
     const jobId = payload?.data?.job_id;
-    setActionsStatus(`Task queued${jobId ? " (#" + jobId + ")" : ""}.`, "success");
+    setActionsStatus(`Task queued${jobId ? " (#" + jobId + ")" : ""}.`, "success", {placement: "stack"});
     const anchor = document.getElementById("task-log-modal-anchor");
     if (monitor && jobId && anchor && typeof window.htmx !== "undefined") {
         window.htmx.ajax("GET", "/partials/task-monitor/" + jobId, {target: "#task-log-modal-anchor", swap: "innerHTML"});
@@ -2053,8 +2055,10 @@ let actionsToast = null;
  * @param {string} html The message, as markup the caller escaped.
  * @param {"" | "error" | "success" | "warning" | "busy"} [tone] The tone, or a spinner while
  *     the action runs.
+ * @param {import("app/toast").ToastOptions} [toastOptions] Where the toast goes, such as the
+ *     corner stack for a message the task monitor repeats.
  */
-function setActionsStatus(html, tone = "") {
+function setActionsStatus(html, tone = "", toastOptions = undefined) {
     if (setActionsLine(html, tone) || html === "") {
         return;
     }
@@ -2065,7 +2069,7 @@ function setActionsStatus(html, tone = "") {
         return;
     }
     const say = {error: toast.error, success: toast.success, warning: toast.warning}[tone] || toast.info;
-    actionsToast = say(text);
+    actionsToast = toastOptions ? say(text, toastOptions) : say(text);
 }
 
 /**
