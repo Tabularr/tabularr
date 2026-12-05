@@ -6,6 +6,7 @@ namespace Tests\Unit\Deployment;
 
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * The Windows install harness's row "runtime validates a real TLS certificate" says it was
@@ -20,6 +21,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class VerifyInstallTlsProbeTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private const string HARNESS = 'deploy/windows/installer/verify-install.ps1';
 
     private const string PROBE_ADDRESS = 'https://mediaarea.net/';
@@ -71,18 +74,13 @@ final class VerifyInstallTlsProbeTest extends TestCase
     {
         $probe = $this->probe();
         self::assertSame(1, substr_count($probe, "'" . self::PROBE_ADDRESS . "'"), 'The probe asks another address than this test replaces.');
-        $file = tempnam(sys_get_temp_dir(), 'tls-probe-');
-        self::assertIsString($file);
-        try {
-            file_put_contents($file, str_replace("'" . self::PROBE_ADDRESS . "'", var_export($address, true), $probe));
-            $command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file);
-            $output = [];
-            exec($command, $output, $exitCode);
+        $file = $this->createTemporaryDirectory('tls-probe') . '/probe.php';
+        file_put_contents($file, str_replace("'" . self::PROBE_ADDRESS . "'", var_export($address, true), $probe));
+        $command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file);
+        $output = [];
+        exec($command, $output, $exitCode);
 
-            return [$exitCode, trim(implode("\n", $output))];
-        } finally {
-            @unlink($file);
-        }
+        return [$exitCode, trim(implode("\n", $output))];
     }
 
     /** The PHP text the harness writes to its probe file. */

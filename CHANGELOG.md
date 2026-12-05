@@ -316,7 +316,7 @@ All notable changes to this project are documented here. The format follows
   writes it again.** Windows PowerShell removed the old file before it moved the new one into its
   place, so a request or a live page update that started in that moment failed its secure
   connection. The new file now replaces the old one in a single step.
-- **Web — A picture your browser kept keeps its own protections when Tabularr says it has not
+- **Security — A picture your browser kept keeps its own protections when Tabularr says it has not
   changed.** That answer carried the policy of a page, which the browser then kept with the picture
   in place of the stricter policy the picture was served with.
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
