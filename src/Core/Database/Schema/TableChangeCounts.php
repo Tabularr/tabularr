@@ -26,10 +26,19 @@ namespace App\Core\Database\Schema;
  * value, because a sync writes every column of each row it reads again, most of them with the
  * value the row already holds. The memo keeps a value only while every column it read is
  * counted. A row starts at a random count, so a runtime.db made again holds counts no worker kept
- * a value under.
+ * a value under. A restored backup holds the counts of the day it was made, which the writes after
+ * the restore would climb back through, so `App\Backup\RestoreSettlement` moves every count of the
+ * restored file past any the replaced database could have reached with {@see JUMP_AFTER_RESTORE}.
  */
 final class TableChangeCounts
 {
+    /**
+     * Moves every count up by at least a million million and a random amount below another, which
+     * no database reaches by its own writes, so a count the restored file reaches is one that no
+     * stored count of the replaced database or of an earlier restore of the same backup names.
+     */
+    public const string JUMP_AFTER_RESTORE = 'UPDATE app_table_changes SET changes = changes + 1000000000000 + abs(random() % 1000000000000)';
+
     /**
      * The watched tables of the main database: for each, the columns an update must set to move
      * its count, or null for every column, whether its inserts need a trigger because the table

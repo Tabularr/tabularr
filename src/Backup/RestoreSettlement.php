@@ -7,6 +7,7 @@ namespace App\Backup;
 use App\Core\Database\IdSequenceFloor;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\MediaChangeJournal;
+use App\Core\Database\Schema\TableChangeCounts;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteFileSwap;
 use App\Core\Logging\LogCategory;
@@ -28,7 +29,9 @@ use App\Tasks\Execution\Models\JobLifecycle;
  *
  * The file's change journal gets a new token, because the files it brings back differ from the
  * replaced database's with no journal row for any of them, so every Folder view runtime.db keeps
- * of the replaced database is built again rather than read, see {@see MediaChangeJournal}.
+ * of the replaced database is built again rather than read, see {@see MediaChangeJournal}. Its
+ * change counts move past every count the replaced database reached, so no count runtime.db stored
+ * of the replaced database is read as current, see {@see TableChangeCounts::JUMP_AFTER_RESTORE}.
  *
  * It works on the file and takes no service, because the start that lands a parked restore runs
  * it before the app has opened its database. Every way a backup lands calls it: Settings →
@@ -78,6 +81,15 @@ final class RestoreSettlement
             // update creates it.
             if (isset(self::columns($db, 'media_change_marks')['token']) && !$db->exec(MediaChangeJournal::RENEW_TOKEN)) {
                 $failure = self::failure($db, 'Could not give the change journal of the restored database a new token');
+                $db->exec('ROLLBACK');
+
+                return $failure;
+            }
+            // A stored count names the change counts it was read at, and the backup's counts are
+            // ones the replaced database already passed. A backup from before the counts has none,
+            // and gets counts of their own when the update creates them.
+            if (isset(self::columns($db, 'app_table_changes')['changes']) && !$db->exec(TableChangeCounts::JUMP_AFTER_RESTORE)) {
+                $failure = self::failure($db, 'Could not move the change counts of the restored database');
                 $db->exec('ROLLBACK');
 
                 return $failure;

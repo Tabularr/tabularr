@@ -36,9 +36,12 @@ final class SchemaDdlOperationsTest extends TestCase
 
     private SchemaDdlOperations $helper;
 
+    private string $databasePath;
+
     protected function setUp(): void
     {
-        $this->db = new SqliteConnection($this->createTemporaryFile('schema-ddl', 'schema.db'));
+        $this->databasePath = $this->createTemporaryFile('schema-ddl', 'schema.db');
+        $this->db = new SqliteConnection($this->databasePath);
         $this->helper = $this->helperWith(self::createStub(LoggerInterface::class));
     }
 
@@ -426,5 +429,81 @@ final class SchemaDdlOperationsTest extends TestCase
     {
         self::assertSame(0, $this->helper->forgetEmptyStatistics());
         self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE name = 'sqlite_stat1'"));
+    }
+
+    /**
+     * A web worker keeps its connection open through an upgrade, and it read the schema while the
+     * walk ran, after the steps added their indexes and before the walk analyzed them. `ANALYZE`
+     * moves no schema cookie, so that connection went on planning from no statistics for the new
+     * indexes: on a 6.6 GB library upgraded from 0.1.0-beta, a file's detail panel read every
+     * Plex episode by `idx_mediaserver_entries_added (service=?)` and took 7 to 25 seconds until
+     * Tabularr restarted. The walk ends with {@see SchemaDdlOperations::forgetEmptyStatistics()},
+     * which must leave every open connection planning from the statistics the walk wrote.
+     */
+    public function testAConnectionOpenDuringTheWalkPlansFromTheStatisticsTheWalkWrote(): void
+    {
+        $this->db->exec('CREATE TABLE served (id INTEGER PRIMARY KEY, entry INTEGER, connection INTEGER, service TEXT, added TEXT, echoes INTEGER NOT NULL DEFAULT 0, shown INTEGER, hidden TEXT)');
+        $this->db->exec('CREATE INDEX idx_served_service ON served (service)');
+        $this->db->exec('BEGIN');
+        for ($row = 0; $row < 3000; $row++) {
+            $this->db->exec(sprintf(
+                "INSERT INTO served (entry, connection, service, added) VALUES (%d, %d, '%s', '2026-01-%02d')",
+                intdiv($row, 3),
+                $row % 3 + 1,
+                ['plex', 'jellyfin', 'emby'][$row % 3],
+                $row % 28 + 1,
+            ));
+        }
+        $this->db->exec('COMMIT');
+        $this->db->exec('ANALYZE');
+        $worker = new SqliteConnection($this->databasePath);
+        try {
+            // The steps add an index of the entry and one that leads with the service, and the
+            // worker reads the schema before the walk analyzes them.
+            $this->db->exec('CREATE INDEX idx_served_entry ON served (entry, connection, shown, hidden)');
+            $this->db->exec('CREATE INDEX idx_served_added ON served (service, added)');
+            self::assertStringContainsString('idx_served_added (service=?)', $this->planOf($worker), 'fixture precondition: without statistics the worker reads a whole service');
+
+            self::assertSame(['served'], $this->helper->analyzeTablesWithoutStatistics());
+            $this->helper->forgetEmptyStatistics();
+
+            self::assertStringContainsString('idx_served_entry (entry=?)', $this->planOf($this->db), 'the connection that ran the walk');
+            self::assertStringContainsString('idx_served_entry (entry=?)', $this->planOf($worker), 'a connection that stayed open through the walk');
+        } finally {
+            $worker->close();
+        }
+    }
+
+    /** The fresh build calls it inside its own transaction, which the reload must neither end nor fail. */
+    public function testForgettingInsideATransactionLeavesTheTransactionOpen(): void
+    {
+        $this->db->exec('CREATE TABLE filled (id INTEGER PRIMARY KEY, name TEXT)');
+        $this->db->exec('CREATE INDEX idx_filled_name ON filled (name)');
+        $this->db->exec("INSERT INTO filled (name) VALUES ('a')");
+        $this->db->exec('ANALYZE');
+        self::assertTrue($this->db->exec('BEGIN IMMEDIATE'));
+
+        $this->helper->forgetEmptyStatistics();
+
+        self::assertTrue($this->db->inTransaction());
+        self::assertTrue($this->db->exec('COMMIT'));
+        self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE name LIKE '%stats_bump%'"));
+    }
+
+    /**
+     * The plan of the read a media server's row of one entry makes, after a read that begins a
+     * transaction, as a worker's next request does, because only that notices a moved cookie.
+     */
+    private function planOf(SqliteConnection $connection): string
+    {
+        $connection->querySingle('SELECT COUNT(*) FROM served WHERE id = 1');
+        $result = $connection->query("EXPLAIN QUERY PLAN SELECT id FROM served WHERE entry = 7 AND service = 'plex' AND echoes = 0");
+        self::assertNotFalse($result);
+        $details = [];
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $details[] = RowCast::string($row['detail'] ?? null);
+        }
+
+        return implode(' | ', $details);
     }
 }
