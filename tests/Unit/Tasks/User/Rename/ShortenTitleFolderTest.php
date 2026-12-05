@@ -232,6 +232,61 @@ final class ShortenTitleFolderTest extends TestCase
         return $batch->getOutcome($file)?->report?->toLogLine() ?? '';
     }
 
+    /** An episode whose whole name fits in the shorter folder and does not fit in the long one, however far its title is cut. */
+    private const string FITS_WHOLE = 'Show - S01E03 - Alpha Beta Gamma Delt [WEBDL-1080p]-ZR.mkv';
+
+    /** @return array{TaskRunFile, BatchContext} The episode that fits whole in the shorter folder, after the two that need their titles cut there too. */
+    private function episodeThatFitsWholeInTheShorterFolder(): array
+    {
+        [$one, $two] = $this->twoEpisodes();
+        $three = new TaskRunFile($this->root . '/' . self::FOLDER . '/Season 01/' . self::FITS_WHOLE);
+        file_put_contents($three->getRealPath(), 'video 3');
+
+        return [$three, new BatchContext([$one, $two, $three])];
+    }
+
+    /**
+     * A file that fits only because its title folder would be cut counts as one that would
+     * change, because its path would change, with the folder's sentence as its reason, so the
+     * banner, the Would Change tab, and the closing line count it.
+     */
+    public function testADryRunCountsAFileThatFitsOnlyInTheShorterFolderAsOneThatWouldChange(): void
+    {
+        [$three, $batch] = $this->episodeThatFitsWholeInTheShorterFolder();
+
+        $this->runTask($batch, true, ['shorten_title_folder' => true]);
+
+        $outcome = $batch->getOutcome($three);
+        self::assertTrue($outcome?->wouldChange, $this->text($batch, $three));
+        self::assertFalse($outcome->isFailed());
+        self::assertStringStartsWith('The path would be ', $outcome->report?->summary ?? '');
+        self::assertStringContainsString(' in the shorter title folder, within the limit of ' . $this->limit() . '.', $outcome->report->summary);
+        self::assertStringContainsString('The title folder "' . self::FOLDER . '" would be renamed to "' . self::SHORTER . '" through Main, which would let the file fit.', $this->text($batch, $three));
+        self::assertSame([], $outcome->outputs, 'a dry run moves nothing');
+        self::assertStringEndsWith('which would let 3 files of this run fit.', $this->task?->closingNote() ?? '');
+    }
+
+    /**
+     * In a real run the same file counts as renamed, with its new path as the run's output,
+     * because Sonarr or Radarr moved it with its folder, though its own name stays.
+     */
+    public function testARealRunCountsAFileThatFitsOnlyInTheShorterFolderAsRenamed(): void
+    {
+        [$three, $batch] = $this->episodeThatFitsWholeInTheShorterFolder();
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true]);
+
+        $outcome = $batch->getOutcome($three);
+        $moved = $this->root . '/' . self::SHORTER . '/Season 01/' . self::FITS_WHOLE;
+        self::assertTrue($outcome?->changed, $this->text($batch, $three));
+        self::assertFileExists($moved);
+        self::assertSame([PathNormalizer::normalize($moved)], array_map(static fn($output): string => PathNormalizer::normalize($output->path), $outcome->outputs));
+        self::assertStringStartsWith('The path is ', $outcome->report?->summary ?? '');
+        self::assertStringContainsString('was renamed to "' . self::SHORTER . '" through Main, which let the file fit.', $this->text($batch, $three));
+        self::assertNotContains([PathNormalizer::normalize($moved), self::FITS_WHOLE], $this->recorded, 'the file keeps its own name, so no shortened name is recorded');
+        self::assertStringEndsWith('which let 3 files of this run fit.', $this->task?->closingNote() ?? '');
+    }
+
     public function testWhileTheOptionIsOffTheFileFailsAndTheFolderStays(): void
     {
         [$one, , $batch] = $this->twoEpisodes();
@@ -374,7 +429,7 @@ final class ShortenTitleFolderTest extends TestCase
         $this->runTask($batch, true, ['shorten_title_folder' => true, 'fewest_folder_title_characters' => 40]);
 
         self::assertTrue($batch->getOutcome($one)?->isFailed());
-        self::assertStringContainsString('its files need it to lose 17 characters, and its title would then keep fewer characters than the 40 of Fewest Characters Kept in the Folder\'s Title.', $this->text($batch, $one));
+        self::assertStringContainsString('its files need it to lose 11 characters, and its title would then keep fewer characters than the 40 of Fewest Characters Kept in the Folder\'s Title.', $this->text($batch, $one));
         self::assertSame([], $this->asked);
     }
 }

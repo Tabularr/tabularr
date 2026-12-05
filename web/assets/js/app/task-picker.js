@@ -848,13 +848,19 @@ function showTaskPickerFolders() {
 }
 
 /**
- * Loads the folder-picker panel into the folder-selection step once, and lazily. Most
- * dashboard visits never open Run Task, so walking the filesystem on every page load buys
- * nothing.
+ * Loads the folder-picker panel into the folder-selection step once, and lazily, and lists the
+ * folder it shows again each later time the step opens. Most dashboard visits never open Run
+ * Task, so walking the filesystem on every page load buys nothing, and a run since the last
+ * opening may have moved a folder the listing named, as Shorten the Title Folder moves a title
+ * folder.
  */
 function ensureFoldersPickerLoaded() {
     const container = document.getElementById("task-picker-folders-picker");
-    if (!container || container.querySelector("[data-folder-picker]") || container.dataset.folderPickerLoading === "1") {
+    if (!container || container.dataset.folderPickerLoading === "1") {
+        return;
+    }
+    if (container.querySelector("[data-folder-picker]")) {
+        getFolderPicker("task-picker-folders-picker")?.refresh();
         return;
     }
 

@@ -18,6 +18,11 @@ use App\MediaServer\Support\MediaServerSyncStats;
  * pass to {@see MediaServerSyncPipeline}, which has the rules for the scope, the sweep and the
  * watermark.
  *
+ * A sync outside a library scan, through {@see syncAll()}, {@see syncScopedForPaths()}, or
+ * {@see syncConnection()}, then hands what it wrote to {@see MediaServerSyncStatistics}, which
+ * refreshes the planner statistics of the tables it grew, as a scan does after its own media
+ * server pass. A scan's pass, {@see syncForScan()}, leaves that to the scan.
+ *
  * @phpstan-import-type MediaServerLibraryMark from MediaServerSyncPipeline
  */
 // Not final: the sync task tests double it.
@@ -27,6 +32,7 @@ class MediaServerSync
         private readonly MediaServerSyncPipeline $pipeline,
         private readonly MediaServerAdapters     $adapters,
         private readonly LoggerInterface         $logger,
+        private readonly ?MediaServerSyncStatistics $statistics = null,
     ) {}
 
     /**
@@ -42,7 +48,10 @@ class MediaServerSync
             return [];
         }
 
-        return $this->pipeline->syncAll($adapter, $service, $adapter->optionsFor($request), $request->sweep, $request->respectWatermark, $request->progress, $request->musicSections);
+        $stats = $this->pipeline->syncAll($adapter, $service, $adapter->optionsFor($request), $request->sweep, $request->respectWatermark, $request->progress, $request->musicSections);
+        $this->statistics?->afterSync($stats);
+
+        return $stats;
     }
 
     /**
@@ -61,7 +70,7 @@ class MediaServerSync
             return [];
         }
 
-        return $this->pipeline->syncScopedForPaths(
+        $stats = $this->pipeline->syncScopedForPaths(
             $adapter,
             $service,
             $adapter->optionsFor($request),
@@ -76,6 +85,9 @@ class MediaServerSync
             $request->feedTitles,
             $request->walkCovers,
         );
+        $this->statistics?->afterSync($stats);
+
+        return $stats;
     }
 
     /**
@@ -177,7 +189,7 @@ class MediaServerSync
             return $stats;
         }
 
-        return $this->pipeline->syncConnection(
+        $stats = $this->pipeline->syncConnection(
             $adapter,
             $connection,
             $adapter->optionsFor($request),
@@ -190,6 +202,9 @@ class MediaServerSync
             $request->mayGoOn,
             cover: $request->walkCovers[$connection->id] ?? null,
         );
+        $this->statistics?->afterSync([$stats]);
+
+        return $stats;
     }
 
     /**

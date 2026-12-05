@@ -128,9 +128,6 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
     #[SkipReason(when: 'The full path, counted as the media server sees it, is no longer than *Maximum Path Length*.')]
     private const string WITHIN_TARGET = 'The path is {length}, within the limit of {target}';
 
-    #[SkipReason(when: '*Shorten the Title Folder* shortened the title folder, or in a dry run would, and the path then fits with the file\'s whole name.')]
-    private const string FITS_IN_SHORTER_FOLDER = 'The path is {length} in the shorter title folder, within the limit of {target}';
-
     /** What a file that cannot fit says under its name, which groups such files in the task monitor. */
     public const string TOO_LONG = 'The path is too long, and the name cannot be shortened enough';
 
@@ -159,7 +156,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
 
     public const string OPTION_FEWEST_SHOW_TITLE_CHARACTERS = 'fewest_show_title_characters';
 
-    public const int DEFAULT_FEWEST_TITLE_CHARACTERS = 20;
+    public const int DEFAULT_FEWEST_TITLE_CHARACTERS = 12;
 
     public const bool DEFAULT_SHORTEN_SHOW_TITLE = false;
 
@@ -289,11 +286,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         if (!$fit->shortened()) {
             $length = $this->mountMapResolver->clientPathLength($realPath);
             if ($helped) {
-                return ItemResult::unchanged(TaskSkip::of(
-                    self::FITS_IN_SHORTER_FOLDER,
-                    length: CountFormatter::withNoun($length, 'character', 'characters'),
-                    target: $targetLength,
-                )->withDetail(FileReportDetail::text($this->folderSentence($plan))));
+                return $this->fitsInShorterFolderOutcome($realPath, $length, $targetLength, $plan);
             }
             return ItemResult::unchanged(TaskSkip::of(
                 self::WITHIN_TARGET,
@@ -499,6 +492,33 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         }
 
         return [$plan, $moved, $this->renamedNameFitter->shorten($moved, $targetLength, $rules)];
+    }
+
+    /**
+     * The outcome of a file that fits with its whole name only because Shorten the Title Folder
+     * shortened its title folder, or in a dry run would. Its path changes with the folder, so it
+     * counts as a file that would change, or as renamed with its new path as the run's output,
+     * though its own name stays, and its row says which folder made the room.
+     *
+     * @return Result<ProcessOutcome>
+     */
+    private function fitsInShorterFolderOutcome(string $realPath, int $length, int $targetLength, TitleFolderPlan $plan): Result
+    {
+        $dryRun = $this->runOptions->isDryRun();
+        $report = FileReport::summary(sprintf(
+            'The path %s %s in the shorter title folder, within the limit of %d.',
+            $dryRun ? 'would be' : 'is',
+            CountFormatter::withNoun($length, 'character', 'characters'),
+            $targetLength,
+        ))->withDetail(FileReportDetail::text($this->folderSentence($plan)));
+        $outcome = new ProcessOutcomeBuilder();
+        if ($dryRun) {
+            return Result::successWithObject($outcome->markWouldChange()->report($report)->build(), 'Dry run: the title folder would be shortened.', LogLevel::Verbose);
+        }
+
+        return Result::successWithObject(
+            $outcome->markChanged()->markNeedsUpdate()->withOutputs([new OutputFile($realPath, OutputKind::Move)])->report($report)->build(),
+        );
     }
 
     /** The sentence a file's row adds about the title folder the plan shortened, or in a dry run would. */

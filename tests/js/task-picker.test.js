@@ -869,6 +869,24 @@ describe('dashboard folder-selection step', () => {
         expect(document.getElementById('task-picker-notices').textContent).toBe('Every file keeps audio.');
     });
 
+    /**
+     * A run can move a folder the picker listed, as Shorten the Title Folder moves a title folder,
+     * so the folder step lists the folder it opens on again each time it opens, rather than
+     * showing the listing it drew before.
+     */
+    it('lists the folder it opens on again each time the folder step opens', async () => {
+        await openAndChoose();
+        const children = () => globalThis.fetch.mock.calls.filter(([url]) => String(url).startsWith('/partials/folder-picker/children'));
+        expect(children()).toHaveLength(0);
+
+        closeTaskPicker();
+        await openAndChoose();
+
+        await vi.waitFor(() => expect(children()).toHaveLength(1));
+        expect(new URL(children()[0][0], 'http://x').searchParams.get('path')).toBe('/media/Movies');
+        expect(globalThis.fetch.mock.calls.filter(([url]) => String(url).startsWith('/partials/folder-picker?'))).toHaveLength(1);
+    });
+
     it('closeTaskPicker() resets the folder selection', async () => {
         await openAndChoose();
         modalRoot.querySelector('[data-fp-folder][data-path="/media/Movies/Alpha"] [data-fp-checkbox]').click();

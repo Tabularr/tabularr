@@ -80,7 +80,7 @@ This limit belongs to this task alone. Every other renaming task follows {settin
 
 ### Fewest Characters Kept in the Title
 
-A title of 20 characters, such as `Let's Face the Music`, still says which episode a file is, and fewer often does not. The cut still ends after a whole word, so a title keeps its first whole words that reach this many characters, which is often a few more. Raise it when your episode titles start alike, such as a show whose every title begins with "The Adventure of", and lower it when you would rather keep a short title than rename a folder. Characters are counted rather than words, so a title of long words and a title of short ones keep about the same room.
+The first 12 characters of a title, such as `Someday in the` of `Someday in the Catskills`, usually still say which episode or movie a file is, and fewer often do not. The cut still ends after a whole word, so a title keeps its first whole words that reach this many characters, which is often a few more, as `Someday in the` keeps 14. Raise it when your episode titles start alike, such as a show whose every title begins with "The Adventure of", and lower it when you would rather keep a short title than rename a folder. Characters are counted rather than words, so a title of long words and a title of short ones keep about the same room.
 
 ### Fewest Characters Kept in the Show's Title
 
@@ -160,14 +160,14 @@ The task renames the video first and its subtitles, NFO file, and pictures after
 
 ## Examples
 
-Each example is the name the task gives a file in a folder 52 characters long, `/tv/Shows/The Marvelous Mrs. Maisel (2017)/Season 02`, with *Maximum Path Length* at 185 and *Fewest Characters Kept in the Title* at its default of 20. The task keeps free the 10 characters a `.en.forced.srt` subtitle needs beyond `.mkv`, so the new path is at most 175 characters. A test holds these examples to the task.
+Each example is the name the task gives a file in a folder 52 characters long, `/tv/Shows/The Marvelous Mrs. Maisel (2017)/Season 02`, with *Maximum Path Length* at 185 and *Fewest Characters Kept in the Title* at its default of 12. The task keeps free the 10 characters a `.en.forced.srt` subtitle needs beyond `.mkv`, so the new path is at most 175 characters. A test holds these examples to the task.
 
 | Before | Options | After |
 |---|---|---|
 | `The Marvelous Mrs. Maisel (2017) - S02E05 - Midway to Midtown and the Long Way Back Through the Catskills in the Rain [AMZN WEBDL-1080p][EAC3 5.1][h264]-GRP.mkv` | The defaults | `The Marvelous Mrs. Maisel (2017) - S02E05 - Midway to Midtown and the Long... [AMZN WEBDL-1080p][EAC3 5.1][h264]-GRP.mkv` |
 | `The Marvelous Mrs. Maisel (2017) - S02E06 - Let's Face the Music and Dance [AMZN WEBDL-1080p][EAC3 5.1 Atmos][h264][EN]-GRP.mkv` | The defaults | `The Marvelous Mrs. Maisel (2017) - S02E06 - Let's Face the Music... [AMZN WEBDL-1080p][EAC3 5.1 Atmos][h264][EN]-GRP.mkv` |
-| `The Marvelous Mrs. Maisel (2017) - S02E09 - Someday in the Catskills When All of This Is Over [AMZN WEBDL-1080p][EAC3 5.1 Atmos][h264][EN+DE+FR+ES+IT+PT]-GRP.mkv` | The defaults | Fails: Shorten the name of the folder "The Marvelous Mrs. Maisel (2017)", whose name is 32 characters long. To keep the first 24 characters of the episode title, it would have to lose 17 characters. |
-| `The Marvelous Mrs. Maisel (2017) - S02E08 - Vote for Kennedy, Vote for Kennedy [AMZN WEBDL-1080p][EAC3 5.1 Atmos][h264][EN+DE+FR+ES]-GRP.mkv` | *Shorten the Show's Title* on, *Fewest Characters Kept in the Show's Title* at 10 | `The Marvelous... (2017) - S02E08 - Vote for Kennedy, Vote... [AMZN WEBDL-1080p][EAC3 5.1 Atmos][h264][EN+DE+FR+ES]-GRP.mkv` |
+| `The Marvelous Mrs. Maisel (2017) - S02E09 - Someday in the Catskills When All of This Is Over [AMZN WEBDL-1080p][EAC3 5.1 Atmos][h264][EN+DE+FR+ES+IT+PT]-GRP.mkv` | The defaults | Fails: Shorten the name of the folder "The Marvelous Mrs. Maisel (2017)", whose name is 32 characters long. To keep the first 14 characters of the episode title, it would have to lose 7 characters. |
+| `The Marvelous Mrs. Maisel (2017) - S02E08 - Vote for Kennedy, Vote for Kennedy [AMZN WEBDL-1080p][EAC3 5.1 Atmos][h264][EN+DE+FR+ES]-GRP.mkv` | *Shorten the Show's Title* on, *Fewest Characters Kept in the Show's Title* at 10 | `The Marvelous Mrs... (2017) - S02E08 - Vote for Kennedy... [AMZN WEBDL-1080p][EAC3 5.1 Atmos][h264][EN+DE+FR+ES]-GRP.mkv` |
 | `The Marvelous Mrs. Maisel (2017) - S02E07 - Look [AMZN WEBDL-1080p].mkv` | The defaults | Unchanged: The path is 124 characters, within the limit of 185 |
 | `The Marvelous Mrs. Maisel (2017) - S02E01 - Simone and the Long Drive Back to the Catskills After the Summer WEBDL-1080p Proper.mkv` | The defaults | `The Marvelous Mrs. Maisel (2017) - S02E01 - Simone and the Long Drive Back to the Catskills... WEBDL-1080p Proper.mkv` |
 | `The.Marvelous.Mrs.Maisel.S02E02.Mid-way.to.Midtown.and.the.Long.Drive.Back.Through.the.Catskills.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb.mkv` | The defaults | `The.Marvelous.Mrs.Maisel.S02E02.Mid-way.to.Midtown.and.the.Long.Drive.Back...1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb.mkv` |

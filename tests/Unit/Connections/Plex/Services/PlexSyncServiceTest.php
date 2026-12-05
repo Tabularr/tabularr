@@ -47,6 +47,8 @@ use App\MediaServer\Sync\MediaServerSatelliteWriter;
 use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncPipeline;
 use App\MediaServer\Sync\MediaServerSyncRequest;
+use App\MediaServer\Sync\MediaServerSyncStatistics;
+use App\Core\Database\PlannerStatisticsRefresher;
 use App\MediaServer\ValueObjects\MediaServerLibraryState;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
@@ -215,6 +217,49 @@ final class PlexSyncServiceTest extends TestCase
         self::assertSame(['/first', '/second'], $libraries[0]->locations);
         self::assertSame([], $libraries[1]->locations);
         self::assertSame(['Movie', 'Series', 'Music'], array_map(static fn($library): ?string => $library->kind?->name, $libraries));
+    }
+
+    /**
+     * A sync outside a library scan that writes many rows refreshes the planner statistics of
+     * the tables it grew, as a scan does after its media server pass, so a media server connected
+     * after the first scan gets statistics before the night's maintenance. One that writes fewer
+     * rows leaves them, because every table it could have grown is still under the minimum.
+     *
+     * @return iterable<string, array{int, int}>
+     */
+    public static function rowsBeforeARefresh(): iterable
+    {
+        yield 'as many rows as the sync wrote' => [4, 1];
+        yield 'one more than it wrote' => [5, 0];
+    }
+
+    #[DataProvider('rowsBeforeARefresh')]
+    public function testASyncThatWritesManyRowsRefreshesThePlannerStatistics(int $manyRows, int $refreshes): void
+    {
+        $file = '/media/Show300/S01/pilot.mkv';
+        $this->seedEpisodeChain(300, '/media/Show300', $file, 1, 1);
+        $api = self::createStub(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([
+            ['key' => '7', 'type' => 'show', 'title' => 'Shows', 'Location' => [['path' => '/media']]],
+        ]));
+        $api->method('getSectionItems')->willReturnCallback(static fn(string $base, string $token, string $section, int $type): Result => match ($type) {
+            4 => Result::successWithArray(['items' => [[
+                'ratingKey' => 1, 'parentRatingKey' => 70, 'grandparentRatingKey' => 60, 'parentIndex' => 1, 'index' => 1,
+                'Media' => [['id' => 2, 'Part' => [['id' => 3, 'file' => $file]]]],
+            ]], 'total' => 1]),
+            3 => Result::successWithArray(['items' => [['ratingKey' => 70, 'title' => 'First season']], 'total' => 1]),
+            2 => Result::successWithArray(['items' => [['ratingKey' => 60, 'type' => 'show', 'title' => 'Show']], 'total' => 1]),
+            default => Result::successWithArray(['items' => [], 'total' => 0]),
+        });
+        $api->method('getMetadataBatch')->willReturn(Result::successWithArray([]));
+        $refresher = $this->createMock(PlannerStatisticsRefresher::class);
+        $refresher->expects(self::exactly($refreshes))->method('refreshOutgrown')
+            ->with(SettingsRegistry::SCAN_STATISTICS_MINIMUM_ROWS, SettingsRegistry::SCAN_STATISTICS_GROWTH_FACTOR)
+            ->willReturn(Result::successWithArray([]));
+
+        $stats = $this->syncConnection($this->service($api), $this->plexConnection(), statistics: new MediaServerSyncStatistics($refresher, new ResultHandler(self::createStub(LoggerInterface::class)), $manyRows));
+
+        self::assertSame([1, 1, 1, 1], [$stats->getTitles(), $stats->getGroups(), $stats->getMembers(), $stats->getFiles()], 'the sync wrote four rows');
     }
 
     /**
@@ -4607,11 +4652,13 @@ final class PlexSyncServiceTest extends TestCase
         ?WorkProgressListener $progress = null,
         bool                  $enrichLeaves = false,
         MusicSectionMode      $musicSections = MusicSectionMode::Include,
+        ?MediaServerSyncStatistics $statistics = null,
     ): MediaServerSyncStats {
         $sync = new MediaServerSync(
             $this->pipelines[$service],
             new MediaServerAdapters(['plex' => $service]),
             self::createStub(LoggerInterface::class),
+            $statistics,
         );
 
         return $sync->syncConnection($connection, new MediaServerSyncRequest(
