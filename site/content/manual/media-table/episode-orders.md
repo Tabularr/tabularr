@@ -1,7 +1,8 @@
 ---
 title: Episode orders
-description: See which TMDB order fits the files of each series before Plex leaves TVDB, compare episodes side by side, and find the files a media server shows as the wrong episode.
-order: 8
+description: See which TMDB order fits the files of each series now that Plex no longer offers TVDB's orders, compare episodes side by side, and find the files a media server shows as the wrong episode.
+order: 9
+parent: metadata-matches
 where:
   - Metadata Matches
   - Media Table
@@ -66,7 +67,7 @@ Each series with files is in one group, and each group shows how many series it 
 | *Hidden* | The series you hid. *Unhide* puts a series back in its group |
 | *Changed in Plex* | Tabularr set the series' order in Plex. *Undo…* puts back the order it had before |
 
-![The Ready to Switch group of Episodes, with Slam Dunk, an anime that one TMDB order fits](shot:episode-orders "Ready to Switch. For each order the series shows how many of its files are at their own numbers, whether Plex offers it, how many episodes it holds in each season, and the ways out in the order to try them.")
+![The Ready to Switch group of Episode Matching, with Slam Dunk, an anime that one TMDB order fits](shot:episode-orders "Ready to Switch. For each order the series shows how many of its files are at their own numbers, whether Plex offers it, how many episodes it holds in each season, and the ways out in the order to try them.")
 
 *Waiting for Title Matching*, *Not Fetched Yet*, *Hidden*, and *Changed in Plex* only show when they have a series in them.
 
@@ -149,7 +150,7 @@ The table lists every order of the series, each with a bar beside the sentence t
 | Blue | *Needs Review*: the match is for you to decide |
 | Red | *Not in This Order*: the order does not list it |
 
-Once Tabularr has two or more of TMDB's orders, the one that fits the most of your files is marked Best TMDB fit. TVDB's order isn't part of that comparison, because Tabularr only has one TVDB order and Plex is dropping it. Its own line shows how well it fits.
+Once Tabularr has two or more of TMDB's orders, the one that fits the most of your files is marked Best TMDB fit. TVDB's order isn't part of that comparison, because Tabularr only has one TVDB order, and Plex no longer offers TVDB's orders. Its own line shows how well it fits.
 
 *Compare* opens the order beside your files, and *Use* makes Tabularr follow it. *Use* also makes the order's provider the series' first source, and *Undo First Source* in the note takes that back. *Set in Plex…* sets the series' order in Plex.
 
@@ -195,7 +196,7 @@ A file counts as *Shows Another Episode* only when the server's ID, name, and da
 
 *Show Files* on a series' *Order* tab opens the list with just that series, named in the filter above the list. The count beside the view's name stays the count of the whole view, as in the list of views, while *All*, *Shows Another Episode*, and *Not Matched* count the files of that series. Clear the filter to see every series' files again. The search field above the list keeps the files of the series whose name, year, or folder name holds the text you type, and *Export Table as CSV* saves the files the search keeps.
 
-The list groups the files under their series. Each series starts with a heading row that names it, links to its title page, and says how many of its files the view holds, across every page of the view, with *Hide All* at the right. Under it, each file is one row. *Episode* gives the episode's season and number, such as S01E02. *On Disk* names the episode the file holds, as Tabularr matched it on TMDB or TVDB, over the file's name in smaller type. *The Media Server Shows* gives the server's logo and the episode the server shows, in orange, or “No episode” in gray when the server has not matched the file. Pointing at it says which server shows it and when Tabularr found the file shown so. Emby names an episode it could not match after its file, so when a row is *Not Matched* and the name the server shows is the file's own name, the row says “No episode”, and pointing at it says that the server shows the file's name. A row of *Shows Another Episode* always names the episode the server shows, even when its title is the file's name. The file's name stays on one line, and when it is too long for its column, Tabularr shortens it in the middle and keeps its end, where a quality or a release group tells two files apart, so point at it to read the whole name. Two files of one episode, such as two copies in two libraries, differ only by their names. At the end of each row, *Open* and *Hide* are icon buttons, and pointing at one names it.
+The list groups the files under their series. Each series starts with a heading row that names it, links to its title page, and says how many of its files the view holds, across every page of the view, with *Hide All* at the right. Under it, each file is one row. *Episode* gives the episode's season and number, such as S01E02. *On Disk* names the episode the file holds, as Tabularr matched it on TMDB or TVDB, over the file's name. *The Media Server Shows* gives the server's logo and the episode the server shows, or “No episode” when the server has not matched the file. Pointing at it says which server shows it and when Tabularr found the file shown so. Emby names an episode it could not match after its file, so when a row is *Not Matched* and the name the server shows is the file's own name, the row says “No episode”, and pointing at it says that the server shows the file's name. A row of *Shows Another Episode* always names the episode the server shows, even when its title is the file's name. A file name too long for its column is shortened in the middle, so its end, where a quality or a release group tells two files apart, stays in view, and pointing at it shows the whole name. Two files of one episode, such as two copies in two libraries, differ only by their names.
 
 A media server that is turned off is left out of the list, its counts, and notifications. When you turn it back on, its files are listed after the next sync or scan reads it, and a file you were already told about isn't announced again.
 

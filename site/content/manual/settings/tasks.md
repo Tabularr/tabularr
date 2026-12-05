@@ -45,24 +45,26 @@ help:
   - subject:file-use-checks#file-use-checks
 ---
 
-These settings apply to every task at once, and a task's own options in [Run Task](../tasks/run-task.md), a preset, or a schedule still override them.
+Come here to change how every task runs at once: which files it skips, where it writes while it works, how many tasks run together, and how long their history stays. A task's own options in [Run Task](../tasks/run-task.md), a preset, or a schedule still override these settings.
 
 ## Default Run Options
 
 These are the defaults a run starts with. A task with its own default keeps it whatever the setting says, and every other task follows the setting. The list under {setting:tasks.default_check_file_use}, {setting:tasks.default_skip_processed}, and {setting:tasks.default_auto_accept} shows every task that has the option, the value it runs with, and whether the switch or the task sets it, and the line above the list says how many tasks follow the switch and what the switch is set to.
 
-Every task that writes, moves, or deletes a file follows {setting:tasks.default_check_file_use} or skips files in use by itself, unless it has a reason not to, such as *Write NFO Files*, which writes only NFO files. A task that writes no file, such as a *Find* task, reads a file in use without harm, so it has its own *Off*. A task that only reports also has *Off* for {setting:tasks.default_skip_processed}, so each run lists every file that matches, and *Check Video Integrity* is the one exception, because decoding a whole file takes about as long as playing it.
-
 | Setting | What it does |
 |---|---|
-| {setting:tasks.default_check_file_use} | A file still being written, encoded, or played is skipped and picked up by a later run, using the checks under *File Use Checks*. |
-| {setting:tasks.default_skip_processed} | A file the task already processed is skipped. A file that failed, or whose new version you rejected, is tried again. |
+| {setting:tasks.default_check_file_use} | A file still being written, encoded, or played is skipped and picked up by a later run, using the checks under *File Use Checks*. On unless you turn it off. |
+| {setting:tasks.default_skip_processed} | A file the task already processed is skipped. A file that failed, or whose new version you rejected, is tried again. On unless you turn it off. |
 | {setting:tasks.default_rename_in_media_manager} | After the rescan, the files a task changed are renamed to the names Sonarr or Radarr choose. The renaming happens only when *Ask Connections to Rescan* is on for the run. |
 | {setting:tasks.default_auto_accept} | A verified new file replaces the original at once. When this setting is off, the new file waits in [Staged Files](../tasks/staged-files.md) for you to accept or reject it. |
-| {setting:tasks.default_delay_seconds} | A pause between files, to spare a busy machine. Advanced. |
-| {setting:tasks.default_file_time_limit_seconds} | Work on a file still going after this long is stopped, and the run moves on to the next file. 0 means no limit, and the field then reads *No Limit*. Advanced. |
+| {setting:tasks.default_delay_seconds} | A pause between files, to spare a busy machine. The default is 0 seconds, and the field takes 0 to 3,600. Advanced. |
+| {setting:tasks.default_file_time_limit_seconds} | Work on a file still going after this long is stopped, and the run moves on to the next file. 0 means no limit, and the field then reads *No Limit*. The default is 3,600 seconds, and the field takes 0 to 604,800. Advanced. |
 | {setting:tasks.default_run_time_limit_seconds} | A run still going after this long stops, and the files it didn't reach wait for the next run. 0, the default, means no limit, and the field then reads *No Limit*. Advanced. |
 | {setting:tasks.hard_link_policy} | What a task does with a file that has other names on the same disk, such as the copy a download client seeds. *Edit a Copy* gives the file its own copy first, so the other names keep the original. *Skip* leaves it alone, and *Edit in Place* changes every name at once. |
+
+Every task that writes, moves, or deletes a file follows {setting:tasks.default_check_file_use} or skips files in use by itself, unless it has a reason not to, such as {task:7587aec0}, which writes only NFO files. A task that writes no file, such as a *Find* task, reads a file in use without harm, so it has its own *Off*.
+
+A task that only reports also has *Off* for {setting:tasks.default_skip_processed}, so each run lists every file that matches. {task:0c099b81} is the one exception, because decoding a whole file takes about as long as playing it.
 
 ## File Use Checks
 
@@ -70,12 +72,12 @@ These decide how {setting:tasks.default_check_file_use} tells that a file is in 
 
 | Setting | What it does |
 |---|---|
-| {setting:tasks.file_use.mtime_enabled} | A recently modified file is skipped, unless Tabularr can tell the write has already finished. |
-| {setting:tasks.file_use.completeness_enabled} | FFmpeg reads the last second of a recently modified video or audio file to tell a copy still in progress from a finished file, and any other file stays skipped while it is recent. It needs {setting:tasks.file_use.mtime_enabled}. |
+| {setting:tasks.file_use.mtime_enabled} | A recently modified file is skipped, unless Tabularr can tell the write has already finished. On unless you turn it off. |
+| {setting:tasks.file_use.completeness_enabled} | FFmpeg reads the last second of a recently modified video or audio file to tell a copy still in progress from a finished file, and any other file stays skipped while it is recent. It needs {setting:tasks.file_use.mtime_enabled}. On unless you turn it off. |
 | {setting:tasks.file_use.encoder_sibling_enabled} | A file is skipped while an encoder's output, named after it with a character in front, is next to it. It is off by default. |
 | {setting:tasks.file_use.encoder_sibling_prefix} | The character the encoder puts in front of the name, such as a dot. |
 | {setting:tasks.file_use.processing_scope} | Files your Tdarr, Unmanic, or FileFlows connection is working on are skipped, and with *In Progress and Queued*, so are the files in its queue. *Off* doesn't ask any encoder. A queued file is safe to change, because the encoder will work on the changed file later. |
-| {setting:tasks.file_use.playback_enabled} | A file playing in Plex, Jellyfin, or Emby, even paused, is skipped until playback ends. A server that doesn't answer counts as playing nothing. |
+| {setting:tasks.file_use.playback_enabled} | A file playing in Plex, Jellyfin, or Emby, even paused, is skipped until playback ends. A server that doesn't answer counts as playing nothing. On unless you turn it off. |
 
 ## Working Folder
 
@@ -91,7 +93,7 @@ These decide how {setting:tasks.default_check_file_use} tells that a file is in 
 
 | Setting | What it does |
 |---|---|
-| {setting:tasks.alert_on_failure} | A task that fails or finishes with errors raises a warning in the top bar and on {page:Settings.Status}. A run you marked reviewed doesn't, and a dismissed warning stays away until another task fails. |
+| {setting:tasks.alert_on_failure} | A task that fails or finishes with errors raises a warning in the top bar and on {page:Settings.Status}. A run you marked reviewed doesn't, and a dismissed warning stays away until another task fails. On unless you turn it off. |
 | {setting:tasks.health_dismiss_review} | What dismissing that warning does: *Mark Reviewed* marks the runs it counts as reviewed, *Dismiss Only* leaves them as they are, and *Ask* offers both each time. |
 | {setting:tasks.staged.size_warning_gb} | A warning shows on {page:Settings.Status} and in the top bar once the files waiting in [Staged Files](../tasks/staged-files.md) pass this size. 0, the default, turns it off. |
 
@@ -111,23 +113,21 @@ Every setting here is advanced.
 | Setting | What it does |
 |---|---|
 | {setting:tasks.max_parallel_workers} | How many tasks of any kind can run at once. A task over the limit waits in the queue. *Automatic* runs one per CPU core, from 2 up to 4, and fewer on a machine short of memory, so a 2-core NAS runs two at once. |
-| {setting:tasks.file_lock_timeout_seconds} | How long a task that changes files waits for another task to finish with a file before it records the file as failed. |
+| {setting:tasks.file_lock_timeout_seconds} | How long a task that changes files waits for another task to finish with a file before it records the file as failed. The default is 900 seconds, and the field takes 30 to 86,400. |
 
 ## Task History
 
-The [Task Dashboard](../tasks/task-dashboard.md#how-long-a-run-stays) lists the runs, and says what is left of a run after these settings clear it.
+The [Task Dashboard](../tasks/task-dashboard.md#how-long-a-run-stays) lists the runs, and says what is left of a run after these settings clear it. {task:748b6b6d} does the clearing on its daily run.
 
 | Setting | What it does |
 |---|---|
 | {setting:task_log_level} | The lowest level kept in a task's saved log. It is separate from the log files' level on {page:Settings.Logs}. Advanced. |
-| {setting:tasks.prune.enabled} | Clears old task results on a schedule. Your files are never touched. |
-| {setting:tasks.prune.age_days} | A finished task's results, log, and file list are cleared after this many days. |
-| {setting:tasks.prune.noop_age_days} | A finished task's list of the files it skipped or left unchanged is cleared after this many days. |
-| {setting:jobs.prune.enabled} | Removes the record of a task that finished long ago. A running task is never touched. |
-| {setting:jobs.prune.age_days} | A task record that finished more than this many days ago is removed, unless its output is waiting in *Staged Files* or can still return there. It can't be shorter than the result retention above. |
+| {setting:tasks.prune.enabled} | Clears old task results on a schedule. Your files are never touched. On unless you turn it off. |
+| {setting:tasks.prune.age_days} | A finished task's results, log, and file list are cleared after this many days. The default is 30 days, and the field takes 1 to 365. |
+| {setting:tasks.prune.noop_age_days} | A finished task's list of the files it skipped or left unchanged is cleared after this many days. The default is 30 days, and the field takes 1 to 365. |
+| {setting:jobs.prune.enabled} | Removes the record of a task that finished long ago. A running task is never touched. On unless you turn it off. |
+| {setting:jobs.prune.age_days} | A task record that finished more than this many days ago is removed, unless its output is waiting in *Staged Files* or can still return there. It can't be shorter than the result retention above. The default is 90 days, and the field takes 1 to 3,650. |
 | {setting:history.mediainfo_retention_days} | How many days a replaced version keeps its tracks and key fields, so the two versions can still be compared once the original has left the trash. 90 by default. 0 keeps none, unlike {setting:tasks.trash.retention_days}, where 0 keeps forever. {task:748b6b6d} deletes the older ones, and {page:Settings.Database} shows what they take. |
-
-{task:748b6b6d} clears them on its daily run.
 
 ## Pitfalls
 

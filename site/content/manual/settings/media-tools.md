@@ -33,7 +33,7 @@ Each tool shows whether the copy Tabularr found works, and whether it is the sys
 | MediaInfo | Reads every codec, track, and duration the table shows. |
 | MKVToolNix | Edits MKV tracks, flags, titles, and languages, and extracts tracks without re-encoding. |
 
-On Windows, *Install Own Copy* runs {task:34c8eda0}, which downloads the exact version Tabularr is built for and uses it instead of the system's copy. A link beside it opens the tool's website. Each tool's line names the copy that actually runs, so a custom path shows *Ready, your own copy* even when Tabularr's own copy is installed too. When a Tabularr update calls for a newer version, {page:Settings.Status} says so and the tool's button here says *Update*. Nothing is downloaded until you press it. On Linux and in Docker the package manager provides the tools.
+On Windows, *Install Own Copy* runs {task:34c8eda0}, which downloads the exact version Tabularr is built for and uses it instead of the system's copy. A link beside it opens the tool's website. Each tool's line names the copy that actually runs, so a custom path shows *Ready, your own copy* even when Tabularr's own copy is installed too. When a Tabularr update calls for a newer version, {page:Settings.Status} says so and the tool's button here says *Update*. Nothing is downloaded until you press it. On Linux and in Docker the package manager provides the tools. On a Mac, Homebrew provides them for the Mac app and for Homebrew's own Tabularr, and [Install the media tools](../../guides/getting-started/mac-app.md#install-the-media-tools) gives the command.
 
 ## Custom Executable Paths
 
@@ -56,7 +56,7 @@ Tabularr only starts a program named here when it can tell an administrator chos
 | Windows | `C:\Program Files`, `C:\Program Files (x86)`, or Chocolatey's folder |
 | Any | Directly in a folder on the system's PATH |
 
-For anywhere else, or a program with a different name, add its folder to `config.json` on the server as shown below, with your folder instead of `D:/Tools`, and restart Tabularr. Any program in a listed folder can run, whatever its name, so keep the folder out of your libraries. A script that starts the tool is treated as the tool, so it must pass on every argument it gets. Tabularr refuses a library that contains a listed folder.
+For anywhere else, or a program with a different name, add its folder to `config.json` on the server as shown below, with your folder instead of `D:/Tools`, and restart Tabularr. [If you are locked out](../../guides/getting-started/sign-in-and-secure-it.md#if-you-are-locked-out) gives the file's place and the way to restart Tabularr for each install. Any program in a listed folder can run, whatever its name, so keep the folder out of your libraries. A script that starts the tool is treated as the tool, so it must pass on every argument it gets. Tabularr refuses a library that contains a listed folder.
 
 ```json
 "global_config": { "tools.trusted_folders": ["[[D:/Tools]]"] }
