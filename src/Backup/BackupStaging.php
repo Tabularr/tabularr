@@ -6,6 +6,7 @@ namespace App\Backup;
 
 use App\Config\SettingsRegistry;
 use App\Core\Database\Migration\SchemaMigrator;
+use App\Core\Database\SqlIdentifier;
 use App\Core\Database\SqliteConnection;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Files\PrivateDataFile;
@@ -33,6 +34,39 @@ final readonly class BackupStaging
      * every version of the schema.
      */
     public const array OWN_TABLES = ['media_files', 'app_settings'];
+
+    /**
+     * The columns of tabularr.db that hold a path or a file name beyond
+     * {@see MediaLocationMoveRepository::PATH_COLUMNS}, which a library move does not rewrite,
+     * because they name no file under a library or name one by its name alone. A restore reads
+     * them for the NUL byte too, because a path in any of them reaches the disk or a script.
+     */
+    public const array OTHER_PATH_COLUMNS = [
+        ['media_files', 'filename'],
+        ['media_file_trash_entries', 'filename'],
+        ['job_path_locks', 'path'],
+        ['mediamanager_owed_paths', 'from_path'],
+        ['media_title_folder_choices', 'folder_name'],
+        ['metadataprovider_title_choices', 'not_on_provider_folder'],
+        ['nfo_files', 'root_name'],
+        ['nfo_entries', 'original_file_name'],
+        ['nfo_titles', 'original_file_name'],
+        ['script_tasks', 'file_name'],
+        ['system_backups', 'backup_path'],
+        ['system_backups', 'config_source_path'],
+    ];
+
+    /**
+     * The JSON columns of tabularr.db that hold paths beyond
+     * {@see MediaLocationMoveRepository::JSON_COLUMNS}, read for the byte as JSON writes it. The
+     * settings snapshot of a backup is one, because a restore writes its libraries into config.json.
+     */
+    public const array OTHER_JSON_PATH_COLUMNS = [
+        ['jobs', 'target_paths_json'],
+        ['api_tokens', 'path_mappings_json'],
+        ['notification_targets', 'path_mappings_json'],
+        ['system_backups', 'config_json'],
+    ];
 
     public function __construct(
         private LoggerInterface $logger,
@@ -239,6 +273,31 @@ final readonly class BackupStaging
     }
 
     /**
+     * Every column of tabularr.db a restore reads for a NUL byte, with whether it holds JSON, which
+     * is read for the byte as JSON writes it. `app_settings` holds raw texts beside JSON, and no
+     * path setting is stored there, so it is read for the escape alone.
+     *
+     * @return list<array{string, string, bool}>
+     */
+    public static function nulByteColumns(): array
+    {
+        $columns = [];
+        foreach ([...MediaLocationMoveRepository::PATH_COLUMNS, ...self::OTHER_PATH_COLUMNS] as [$table, $column]) {
+            if (!str_contains($table, '.')) {
+                $columns[] = [$table, $column, false];
+            }
+        }
+        foreach (MediaLocationMoveRepository::JSON_COLUMNS as [$table, , $column]) {
+            $columns[] = [$table, $column, true];
+        }
+        foreach ([...self::OTHER_JSON_PATH_COLUMNS, ['app_settings', 'setting_value']] as [$table, $column]) {
+            $columns[] = [$table, $column, true];
+        }
+
+        return $columns;
+    }
+
+    /**
      * The refusal of a backup that holds a path with a NUL byte, or null when it holds none.
      *
      * No file name can hold the byte, and Tabularr refuses such a path wherever it takes one in,
@@ -246,38 +305,41 @@ final readonly class BackupStaging
      * "Names with a NUL byte" says. A restore takes in a whole database, and it cannot leave one
      * row out, because the identity chain keeps every row, so a backup that holds such a path is
      * refused whole. It is a backup written by hand, by another program, or before those checks.
-     * The plain path columns of {@see MediaLocationMoveRepository::PATH_COLUMNS} in tabularr.db are
-     * read as bytes, and its JSON columns and the settings for the byte as JSON writes it,
-     * `\u0000`. On a copy of 1,076,730 files this read took about 10.5 seconds, beside the
+     * The plain path columns of {@see nulByteColumns()} are read as bytes, and its JSON columns for
+     * the byte as JSON writes it, `\u0000`. On a copy of 1,076,730 files the read of
+     * `media_files.file_path` and `nfo_files.file_path`, the two largest, took about 10.5 seconds, beside the
      * tens of seconds of `quick_check`. A table or a column an older backup lacks is passed by.
      *
      * @return Result<never>|null
      */
     private function nulByteRefusal(string $backupPath, string $stagingPath): ?Result
     {
-        $columns = [];
-        foreach (MediaLocationMoveRepository::PATH_COLUMNS as [$table, $column]) {
-            if (!str_contains($table, '.')) {
-                $columns[] = [$table, $column, "instr(CAST(\"{$column}\" AS BLOB), x'00') > 0"];
-            }
-        }
-        foreach ([...MediaLocationMoveRepository::JSON_COLUMNS, ['app_settings', 'setting_key', 'setting_value']] as [$table, , $column]) {
-            $columns[] = [$table, $column, 'instr("' . $column . '", \'\u0000\') > 0'];
-        }
-
         $staged = null;
         $found = [];
         $total = 0;
+        /** @var array<string, list<string>> $tableColumns */
+        $tableColumns = [];
 
         try {
             $staged = new SqliteConnection($stagingPath, SQLITE3_OPEN_READONLY);
             $staged->enableExceptions(true);
-            foreach ($columns as [$table, $column, $holdsTheByte]) {
-                $present = $staged->querySingle("SELECT COUNT(*) FROM pragma_table_info('{$table}') WHERE name = '{$column}'");
-                if (Cast::toInt($present) === 0) {
+            foreach (self::nulByteColumns() as [$table, $column, $json]) {
+                $quotedTable = SqlIdentifier::quote($table);
+                if (!isset($tableColumns[$table])) {
+                    $tableColumns[$table] = [];
+                    $info = $staged->query('PRAGMA table_info(' . $quotedTable . ')');
+                    while ($info !== false && is_array($row = $info->fetchArray(SQLITE3_ASSOC))) {
+                        $tableColumns[$table][] = Cast::toString($row['name'] ?? '');
+                    }
+                }
+                if (!in_array($column, $tableColumns[$table], true)) {
                     continue;
                 }
-                $count = Cast::toInt($staged->querySingle("SELECT COUNT(*) FROM \"{$table}\" WHERE {$holdsTheByte}"));
+                $quotedColumn = SqlIdentifier::quote($column);
+                // A JSON column holds the byte as the escape \u0000, and any other column holds the byte itself.
+                $count = Cast::toInt($json
+                    ? $staged->querySingle('SELECT COUNT(*) FROM ' . $quotedTable . ' WHERE instr(' . $quotedColumn . ", '\\u0000') > 0")
+                    : $staged->querySingle('SELECT COUNT(*) FROM ' . $quotedTable . ' WHERE instr(CAST(' . $quotedColumn . " AS BLOB), x'00') > 0"));
                 if ($count > 0) {
                     $found[] = number_format($count) . ' in ' . $table . '.' . $column;
                     $total += $count;
