@@ -989,7 +989,7 @@ final class AppStartSurfaceDeploymentTest extends TestCase
             . 'plugin window procedure, so the callback has to hand it to another thread first.',
         );
         self::assertStringContainsString('.run_on_main_thread(move || {', $callback);
-        self::assertStringContainsString('answer_a_second_launch(&handle, front_first)', $callback);
+        self::assertStringContainsString('answer_a_second_launch(&handle, front_first, Asker::LaterLaunch(token))', $callback);
 
         foreach (['open_window(', 'open_window_at(', 'build_window('] as $builds) {
             self::assertStringNotContainsString(

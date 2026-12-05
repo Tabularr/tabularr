@@ -656,6 +656,12 @@ main.page-media-table .content-header {
     white-space: nowrap;
 }
 
+/* 8. The desktop app's Back, Forward, and Reload leave the bar, as they do below 960px, because
+   Alt+Left, Alt+Right, and F5 still do what they do, and the search field takes their room. */
+.is-desktop-shell .topbar[data-fit-steps~="history-keys"] .topbar-history {
+    display: none;
+}
+
 /* Compact: tighten the brand so the search field keeps its usable width. The logo then fills
    the brand, so the desktop app's Back button keeps its own space from it. */
 @media (width < 1200px) {

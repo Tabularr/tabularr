@@ -4673,11 +4673,12 @@ through the `topbar-pages-changed` body event its answer names, which the alerts
 When the bar is short of room, it gives way in this order: the alerts where nothing waits fold
 into the three-dot More Pages button, the alerts where something waits drop their names, the
 marks drop their words, every alert folds into More Pages, Tasks and Settings drop their names,
-the brand shows only its mark, and the memory widget shows only its icon. What waits stays in the
-bar longest, Tasks and Settings never fold, and each control keeps its name as its tooltip and its
-accessible name. The More Pages button shows only while an alert has folded into it, and its menu
-lists the folded pages, each row with the page's icon, its full name, and its count or None
-waiting.
+the brand shows only its mark, the memory widget shows only its icon, and in the desktop app Back,
+Forward, and Reload leave the bar, as they do below 960 pixels, because Alt+Left, Alt+Right, and F5
+still do what they do. What waits stays in the bar longest, Tasks and Settings never fold, and each
+control keeps its name as its tooltip and its accessible name. The More Pages button shows only
+while an alert has folded into it, and its menu lists the folded pages, each row with the page's
+icon, its full name, and its count or None waiting.
 
 The bar takes the first of those steps that leaves the search box 340 pixels, or 280 in the desktop
 app, whose window buttons and Back, Forward, and Reload take room a browser does not spend. An

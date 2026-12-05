@@ -3651,6 +3651,7 @@ name = "tabularr-shell"
 version = "0.1.0"
 dependencies = [
  "block2",
+ "gdkx11",
  "gtk",
  "libc",
  "notify-rust",
