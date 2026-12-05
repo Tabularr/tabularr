@@ -39,8 +39,8 @@ final class SiteIdLinkTest extends TestCase
     {
         $html = SiteIdLink::withCopy('TVDB', '475044', 'https://thetvdb.com/dereferrer/series/475044');
 
-        self::assertStringStartsWith('<span class="copy-slot copy-slot--room"><a class="pm-link" href="https://thetvdb.com/dereferrer/series/475044"', $html);
-        self::assertStringContainsString('</a> 475044<button type="button" class="copy-slot__button" data-action="clipboard.copy" data-copy-text="475044" data-tooltip="Copy the TVDB ID" aria-label="Copy the TVDB ID">', $html);
+        self::assertStringStartsWith('<span class="copy-slot copy-slot--room"><span><a class="pm-link" href="https://thetvdb.com/dereferrer/series/475044"', $html);
+        self::assertStringContainsString('</a> 475044</span><button type="button" class="copy-slot__button" data-action="clipboard.copy" data-copy-text="475044" data-tooltip="Copy the TVDB ID" aria-label="Copy the TVDB ID">', $html);
         self::assertStringNotContainsString('No longer exists', $html);
     }
 
@@ -49,7 +49,7 @@ final class SiteIdLinkTest extends TestCase
     {
         $html = SiteIdLink::withCopy('TMDB', '139579', 'https://www.themoviedb.org/movie/139579', gone: true);
 
-        self::assertStringContainsString('</a> 139579 <span class="pm-id-gone" data-tooltip="TMDB deleted this record or merged it into the record of another title">No longer exists</span><button type="button" class="copy-slot__button"', $html);
+        self::assertStringContainsString('</a> 139579 <span class="pm-id-gone" data-tooltip="TMDB deleted this record or merged it into the record of another title">No longer exists</span></span><button type="button" class="copy-slot__button"', $html);
     }
 
     public function testTheTextIsEscaped(): void
@@ -71,8 +71,8 @@ final class SiteIdLinkTest extends TestCase
             'idText' => '',
         ]);
 
-        self::assertStringContainsString('<span class="pm-id-line"><span class="copy-slot copy-slot--room copy-slot--line"><a class="pm-link" href="https://thetvdb.com/dereferrer/series/73244" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 73244" data-tooltip="Opens TVDB 73244 in a new tab">TVDB</a> 73244<button', $html);
-        self::assertStringContainsString('<span class="pm-id-line"><span class="copy-slot copy-slot--room copy-slot--line">IMDb tt0386676<button', $html);
+        self::assertStringContainsString('<span class="pm-id-line"><span class="copy-slot copy-slot--room copy-slot--line"><span><a class="pm-link" href="https://thetvdb.com/dereferrer/series/73244" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 73244" data-tooltip="Opens TVDB 73244 in a new tab">TVDB</a> 73244</span><button', $html);
+        self::assertStringContainsString('<span class="pm-id-line"><span class="copy-slot copy-slot--room copy-slot--line"><span>IMDb tt0386676</span><button', $html);
     }
 
     /**

@@ -7,7 +7,7 @@
 
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 
-const {REFILL_EVENT, refillPage} = await import("app/review-matches-refill");
+const {REFILL_EVENT, refillPage, scrollerOf} = await import("app/review-matches-refill");
 
 /**
  * @param {string} refill The address that draws the page again.
@@ -76,15 +76,27 @@ describe("review-matches-refill", () => {
         expect(history.length).toBe(length);
     });
 
-    it("keeps the window where it was", async () => {
-        page("/partials/metadata-matches/refresh?view=review", "/metadata-matches/media-server-episodes?view=wrong&page=3");
-        const htmx = fakeHtmx(`<article>Two</article>`);
-        vi.spyOn(window, "scrollY", "get").mockReturnValueOnce(640).mockReturnValue(0);
-        const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    it("keeps the box that scrolls the page where it was", async () => {
+        document.body.innerHTML = `
+            <div class="app-layout" style="overflow-y: auto">
+                <div class="pm-view" id="review-matches">
+                    <div id="review-matches-params" hidden data-refill-url="/partials/metadata-matches/refresh?view=review" data-page-url="/metadata-matches/media-server-episodes?view=wrong&amp;page=3"></div>
+                </div>
+            </div>`;
+        const layout = /** @type {HTMLElement} */ (document.querySelector(".app-layout"));
+        expect(scrollerOf(/** @type {HTMLElement} */ (document.getElementById("review-matches")))).toBe(layout);
+        layout.scrollTop = 640;
+        const htmx = {
+            ajax(verb, url, options) {
+                options.target.innerHTML = "<article>Two</article>";
+                layout.scrollTop = 0;
+                return Promise.resolve();
+            },
+        };
 
         await refillPage(htmx);
 
-        expect(scroll).toHaveBeenCalledWith({top: 640, behavior: "instant"});
+        expect(layout.scrollTop).toBe(640);
     });
 
     it("draws nothing where no view of the page is shown", () => {

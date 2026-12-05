@@ -640,8 +640,8 @@ final class ReviewMatchesContentViewTest extends TestCase
         $html = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [$row], 1);
 
         self::assertSame(1, preg_match('~<p class="pm-row-facts">(.*?)</p>~s', $html, $facts));
-        self::assertSame(2, preg_match_all('~<span><span class="copy-slot copy-slot--room"><a class="pm-link" href="[^"]+" target="_blank" rel="noreferrer noopener" aria-label="Open [^"]+" data-tooltip="Opens [^"]+">[^<]+</a> ([^< ]+)(?: <span class="pm-id-gone"[^>]*>No longer exists</span>)?<button type="button" class="copy-slot__button" data-action="clipboard.copy" data-copy-text="\1"~', $facts[1] ?? ''), 'Each link sits in a span of its own, which takes the dot, with the copy slot of its ID.');
-        self::assertSame(0, preg_match('~(?<!<span class="copy-slot copy-slot--room">)<a ~', $facts[1] ?? ''), 'No link is itself an item of the row, because the dot would be part of it.');
+        self::assertSame(2, preg_match_all('~<span><span class="copy-slot copy-slot--room"><span><a class="pm-link" href="[^"]+" target="_blank" rel="noreferrer noopener" aria-label="Open [^"]+" data-tooltip="Opens [^"]+">[^<]+</a> ([^< ]+)(?: <span class="pm-id-gone"[^>]*>No longer exists</span>)?</span><button type="button" class="copy-slot__button" data-action="clipboard.copy" data-copy-text="\1"~', $facts[1] ?? ''), 'Each link sits in a span of its own, which takes the dot, with the copy slot of its ID.');
+        self::assertSame(0, preg_match('~(?<!<span class="copy-slot copy-slot--room"><span>)<a ~', $facts[1] ?? ''), 'No link is itself an item of the row, because the dot would be part of it.');
         self::assertSame(1, substr_count($facts[1] ?? '', '>No longer exists</span>'), 'Only the TVDB ID that TheTVDB no longer holds says so.');
     }
 

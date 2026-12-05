@@ -7,8 +7,9 @@
  * draws the page before it when the page is now past the last, and the address bar then takes that
  * page's address, `data-page-url`, in place of the one it had, so Back still leaves the view.
  *
- * The window keeps its scroll position through the redraw, because the rows a person reads stay
- * where they were and only the later ones move up.
+ * The box that scrolls the page, the app's layout rather than the window, keeps its scroll
+ * position through the redraw, because the rows a person reads stay where they were and only the
+ * later ones move up.
  */
 
 /** The body event a Hide, a Hide All, or an Unhide that took rows off the page raises. */
@@ -28,7 +29,22 @@ function param(name) {
 }
 
 /**
- * Fetches the page shown again into its box, holding the window where it was.
+ * The nearest box around an element that scrolls, or the document's own scroller when none does.
+ *
+ * @param {HTMLElement} element
+ * @returns {Element}
+ */
+export function scrollerOf(element) {
+    for (let node = element.parentElement; node !== null; node = node.parentElement) {
+        if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) {
+            return node;
+        }
+    }
+    return document.scrollingElement ?? document.documentElement;
+}
+
+/**
+ * Fetches the page shown again into its box, holding the box that scrolls it where it was.
  *
  * @param {HtmxAjax} htmx
  * @returns {Promise<void>|null} The redraw, or null when there is no page to draw.
@@ -39,14 +55,15 @@ export function refillPage(htmx) {
     if (url === "" || !(box instanceof HTMLElement)) {
         return null;
     }
-    const top = window.scrollY;
+    const scroller = scrollerOf(box);
+    const top = scroller.scrollTop;
     return Promise.resolve(htmx.ajax("GET", url, {target: box, swap: "innerHTML show:none", source: box})).then(() => {
         const address = param("pageUrl");
         if (address !== "" && address !== window.location.pathname + window.location.search) {
             history.replaceState(history.state, "", address);
         }
-        if (window.scrollY !== top) {
-            window.scrollTo({top, behavior: "instant"});
+        if (scroller.scrollTop !== top) {
+            scroller.scrollTop = top;
         }
     });
 }
