@@ -96,7 +96,15 @@ A long title folder takes room from every file inside it, so a file can fail how
 
 The folder moves only through Sonarr or Radarr: Tabularr gives it the new path and has it move the files, waits until the move is done, and keeps the library's own record of each file. A title that no Sonarr or Radarr holds keeps its folder, and its files fail as they do with the option off. When Sonarr or Radarr cannot be reached or does not move the folder, the folder keeps its name, its files fail, and the result names Sonarr or Radarr with its answer. A run that stops while Sonarr or Radarr moves the folder leaves the folder either at its new name, kept on purpose, or at its old one, and the next library scan finds the title at whichever it is. A dry run lists each folder it would rename, once for the title, with the files that the shorter folder lets fit. A file that fits only because its folder is shorter keeps its own name, and it counts as a file that would change, or in a real run as one that was renamed, because its path changes.
 
-A folder is cut only when its name holds an ID tag that each media server showing the library reads, such as `{tmdb-603}` or `{tvdb-81189}` for Plex, `[tmdbid-603]` for Jellyfin, or `[tmdbid=603]` for Emby. A media server finds a show or a movie by that tag, and without one it goes by the folder's name and year, so a shorter name could match another show or movie. A folder without such a tag keeps its name, its files fail as they do with the option off, and the result says how to add the tag: in Sonarr or Radarr, open Settings, then Media Management, add the ID to the Series Folder Format or the Movie Folder Format, such as `{Series TitleYear} {tvdb-{TvdbId}}`, and give the folder its new name with {task:79c42c09}. A library that no media server shows needs a tag in any of these spellings.
+A folder is cut only when its name holds an ID tag that each media server showing the library reads. A media server finds a show or a movie by that tag, and without one it goes by the folder's name and year, so a shorter name could match another show or movie. The servers read these tags:
+
+| Media server | A show's folder | A movie's folder |
+|---|---|---|
+| Plex | `{tvdb-81189}`, `{tmdb-1396}`, or `{imdb-tt0903747}` | `{tmdb-603}` or `{imdb-tt0133093}` |
+| Jellyfin | `[tvdbid-81189]`, `[tmdbid-1396]`, or `[imdbid-tt0903747]` | `[tmdbid-603]` or `[imdbid-tt0133093]` |
+| Emby | `{tvdb-81189}` or `[tvdbid-81189]`, because Emby finds a show only by its TheTVDB ID | any of the tags above |
+
+A folder without such a tag keeps its name, its files fail as they do with the option off, and the result says how to add the tag: on the Media Management page of Sonarr's or Radarr's own settings, add the ID to the Series Folder Format or the Movie Folder Format, such as `{Series TitleYear} {tvdb-{TvdbId}}`, and give the folder its new name with {task:79c42c09}. A library that no media server shows needs a tag in any of these spellings.
 
 ### Fewest Characters Kept in the Folder's Title
 

@@ -35,6 +35,23 @@ final class TaskMonitorFilesViewTest extends TestCase
         self::assertMatchesRegularExpression('/class="callout callout--danger[^"]*" id="task-monitor-state"[^>]*>\s*<i class="[^"]*fa-circle-exclamation/', $html);
     }
 
+    /**
+     * A run that finished with errors, or finished and still needs attention, shows its whole
+     * sentence above its files, because the Task Dashboard row shows that sentence in at most two
+     * lines and sends a person here for the rest. A run that finished with nothing to say shows
+     * no state.
+     */
+    public function testAFinishedRunShowsItsWholeSentence(): void
+    {
+        $sentence = '210 of 210 files failed. ' . trim(str_repeat('Shorten the names of 90 folders, such as "A Long Title (2019)" by at least 77 characters. ', 20));
+        $withErrors = self::assertSucceeded(TaskJob::fromRow(['id' => 42, 'task_key' => 'convert-mp4', 'status' => 'completed_with_errors', 'error_message' => $sentence]));
+        $attention = self::assertSucceeded(TaskJob::fromRow(['id' => 43, 'task_key' => 'convert-mp4', 'status' => 'completed', 'error_message' => 'Completed, but 1 directory could not be read.']));
+
+        self::assertMatchesRegularExpression('/class="callout callout--warning[^"]*" id="task-monitor-state"[^>]*>.*<strong>Finished with errors<\/strong> ' . preg_quote(htmlspecialchars($sentence, ENT_QUOTES), '/') . '/s', str_replace('&nbsp;', ' ', $this->render($withErrors)));
+        self::assertStringContainsString('<strong>Finished</strong> Completed, but 1&nbsp;directory could not be read.', $this->render($attention));
+        self::assertMatchesRegularExpression('/id="task-monitor-state"[^>]*hidden/', $this->render($this->createJob(scopeFileCount: 1, total: 1, evaluated: 1)));
+    }
+
     public function testAQueuedNoticeKeepsTheInfoIcon(): void
     {
         $html = $this->render($this->createJob(scopeFileCount: 0, total: 0, status: 'queued'));
