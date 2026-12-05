@@ -12,6 +12,7 @@ use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Identity\MediaTitleMovePairRepository;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\FolderGroupQueryBuilder;
+use App\Web\Query\SharedTitleSets;
 use App\Web\Repositories\CompareProvidersRepository;
 use App\Web\Repositories\CompareSites;
 use PHPUnit\Framework\TestCase;
@@ -127,6 +128,22 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $plan = $this->naming($plans, 'media_title_move_pairs');
         self::assertStringContainsString('p USING INDEX idx_media_title_move_pairs_open', $plan);
         self::assertStringNotContainsString('SCAN o', $plan);
+    }
+
+    /**
+     * POSTERS-FIRST-CLICK: the Posters view's set is stored once for every worker, and a worker
+     * that did not build it finds the newest set of its key through the key's index and reads a
+     * block of its titles by the set and position, so finding and reading a stored set reads
+     * only that set's rows, however many sets runtime.db keeps.
+     */
+    public function testAStoredPostersSetIsFoundAndReadThroughItsKeys(): void
+    {
+        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(SharedTitleSets::class)->find('posters') === null);
+        self::assertStringContainsString('SEARCH runtime.cache_title_sets USING INDEX idx_cache_title_sets_key (set_key=?)', $this->naming($plans, 'cache_title_sets'));
+
+        $block = $this->explain($this->appDb(), 'SELECT id, matches FROM ' . SharedTitleSets::table(7) . ' ORDER BY position LIMIT 200 OFFSET 200');
+        self::assertStringContainsString('USING PRIMARY KEY (set_id=?)', $block);
+        self::assertStringNotContainsString('TEMP B-TREE', $block);
     }
 
     private function folderState(): MediaQueryState
