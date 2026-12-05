@@ -26,6 +26,7 @@ covers:
   - setting:tasks.prune.age_days
   - setting:tasks.prune.noop_age_days
   - setting:jobs.prune.age_days
+  - setting:jobs.prune.enabled
   - setting:library_read_only
 help:
   - page:Tasks
@@ -69,7 +70,7 @@ The *Active Now* switch at the top right, beside *Run Task*, turns the cards off
 | *Cancel* | Stops the run, after asking. Files it already changed stay changed. A run that has ended has no *Cancel* button. |
 
 <!-- fold Is a run that says nothing for minutes stuck? -->
-Usually not. A single large file can take an hour to convert, and a scan of a network share can wait on one slow folder, and the card's *Note* row then says that the run is still working. The row says that the run may be stuck only when its worker program has ended or is stopped, or has written nothing at all for 15 minutes. That is more than twice the longest quiet stretch measured in a working run, which was a database vacuum of six minutes, so a run that is only slow does not reach it. A run that may be stuck can be ended with the *Cancel* button on its card, and a run whose program has ended is marked failed by Tabularr itself, which moves its card from *Active Now* to *History* within a few seconds, also when Tabularr has just started again.
+Usually not. A single large file can take an hour to convert, and a scan of a network share can wait on one slow folder, and the card's *Note* row then says that the run is still working. The row says that the run may be stuck only when its worker program has ended or is stopped, or has written nothing at all for 15 minutes. A working run, even a long database vacuum, writes something well within that time, so a run that is only slow does not reach it. A run that may be stuck can be ended with the *Cancel* button on its card, and a run whose program has ended is marked failed by Tabularr itself, which moves its card from *Active Now* to *History* within a few seconds, also when Tabularr has started again a moment ago.
 <!-- /fold -->
 
 ## Read the list
@@ -93,7 +94,7 @@ Some runs carry a badge. *Dry run* changed no file, *Catch-up* is a scheduled ru
 | *Run Again* | A failed run | Runs the whole task again, on the same folders and files with the same options |
 | *Retry failed files* | A run that completed with errors | Runs the task again on the files that failed |
 | *Retry deferred files* | A finished run that passed over files another program had open | Runs the task again on those files |
-| *Read Detailed MediaInfo and Run Again* | A finished run that left files out because their *Detailed MediaInfo* was not read yet | Runs the task again on those files, and the new run reads the *Detailed MediaInfo* of each file just before it works on it |
+| *Read Detailed MediaInfo and Run Again* | A finished run that left files out because their *Detailed MediaInfo* was not read yet | Runs the task again on those files, and the new run reads the *Detailed MediaInfo* of each file right before it works on it |
 | *Undo Rename* | A run that renamed files | Gives every file its previous name back, after asking |
 | *Undo Lock* | A run of {task:20c92dd9} | Unlocks what that run locked, after asking |
 | *Mark Reviewed* | A run with errors, while the list shows *Failed* or *With errors* | Takes the run off the review list. Choosing it again puts the run back. |
@@ -152,12 +153,14 @@ Check rows, and a bar at the bottom offers what you can do with them. *Select Al
 
 ## How long a run stays
 
-While {setting:tasks.prune.enabled} is on, a finished run is cleared in steps. [Task History](../settings/tasks.md#task-history) on {page:Settings.Tasks} sets the days.
+A finished run is cleared in steps, which [Task History](../settings/tasks.md#task-history) on {page:Settings.Tasks} sets. Two switches there turn the steps on: {setting:tasks.prune.enabled} for the run's file list and log, and {setting:jobs.prune.enabled} for the run's row. Both start on.
 
-| After | Unless you change it | What goes |
-|---|---|---|
-| {setting:tasks.prune.noop_age_days} | 30 days | The files the run skipped or left unchanged |
-| {setting:tasks.prune.age_days} | 30 days | The whole file list and the log, and *Undo Rename* with them |
-| {setting:jobs.prune.age_days} | 90 days | The run's row on the {page:Tasks} |
+| After | Unless you change it | What goes | Switch |
+|---|---|---|---|
+| {setting:tasks.prune.noop_age_days} | 30 days | The files the run skipped or left unchanged | {setting:tasks.prune.enabled} |
+| {setting:tasks.prune.age_days} | 30 days | The whole file list and the log, and *Undo Rename* with them | {setting:tasks.prune.enabled} |
+| {setting:jobs.prune.age_days} | 90 days | The run's row on the {page:Tasks} | {setting:jobs.prune.enabled} |
+
+{setting:jobs.prune.age_days} cannot be shorter than {setting:tasks.prune.age_days}. A run whose output waits in [Staged Files](staged-files.md), or can return there from the trash, keeps its row until that output is decided.
 
 A cleared run keeps its counts, and its monitor says the list was cleared. [File History](file-history.md) keeps every change for good, with the task's one-line note about it.

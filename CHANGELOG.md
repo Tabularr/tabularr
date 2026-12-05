@@ -708,6 +708,27 @@ All notable changes to this project are documented here. The format follows
   package updated from a checkout, and the reasons behind running it on a NAS moved to
   `docs/PACKAGING.md`, and the README points a NAS owner to the Install with Docker guide.
 
+- **Docs — The manual's scan pages say once what every scan shares.** *Include All Libraries*,
+  *Libraries to Cover*, and *Worker Memory Limit*, and the two pitfalls every Get Latest task
+  shares, are on How the scan tasks work, and the twelve scan pages link there. That page names a
+  scan's steps as the task monitor does, and the System group lists its pages by what they do:
+  scans, connections, metadata, MediaInfo, watch history, the trash and restores, maintenance,
+  exports, and updates.
+- **Docs — The manual's task pages are shorter where they explained Tabularr's inner workings.**
+  Library Scan, Get Recent Changes from Managers and Servers, Set Episode Order in Plex, Get Latest
+  from TMDB and from TVDB, and Prune History and Logs keep what a person needs, and long
+  paragraphs on Accept Staged Output, Split Multi-Episode Files, Join Video Parts, Library Scan,
+  and Back Up Database are lists. Pitfalls that several Manage pages repeated are written once on
+  Move Files, and the right-click menu once on the Task Dashboard, and the other pages link there.
+- **Docs — The manual's task pages say what to press instead of a command to run.** The pages of
+  the system tasks that Run Task does not offer point to *Run Now* on the Schedules or System
+  Schedules page, and the descriptions of thirteen system tasks lead with what the task does for
+  you.
+- **Docs — The manual's task pages no longer report what somebody once tried.** Timings and
+  results read as facts of the task rather than as a test, the pages say run instead of job,
+  links between manual pages are written so the site checks them, and the pages drop the history
+  of upgrades that no installation of the released version went through.
+
 ### Fixed
 
 - **UI — The button that copies a title shows wherever the pointer is beside the title.** On the
@@ -1253,6 +1274,14 @@ All notable changes to this project are documented here. The format follows
   with.** It asks `xcrun` for the version of the macOS SDK by name, and reads the SDK's
   `SDKSettings.json` when `xcrun` names none. On macOS 27.2, whose `xcrun` names no version unless
   it is asked for an SDK by name, the record held no version.
+- **Docs — The manual's task pages say what Tabularr does today.** How the scan tasks work counts
+  twelve scan tasks and names the steps the task monitor shows. Install Update says how the Mac
+  app updates and names its button, Clean Up Tabularr Data names the files its second step
+  deletes, Find Unrecorded Trash Files names the Trash Folder setting on the Trash page, and the
+  Get Latest from Jellyfin and Emby pages say tags where they said labels. Export Support Database
+  says where the `support` folder is on each kind of install and how to copy a file out of it,
+  Set Episode Order in Plex says what changed for Plex on December 3, 2026, and Matcher
+  Calibration names the option behind each level and explains each name style.
 
 ## [0.1.0-beta] - 2026-12-03
 

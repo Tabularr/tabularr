@@ -1,5 +1,5 @@
 ---
-title: The task monitor
+title: The Task Monitor
 description: The task monitor follows one run from the queue to its end and says what happened to each file. Every run on the Task Dashboard opens one, finished runs included.
 order: 3
 where:
@@ -144,7 +144,7 @@ The status bar on the left shows the run's state and how long it has been runnin
 | *Cancel Task* | While the run waits or works | Stops it after asking. Files it already changed stay changed, files the run did not reach are listed as skipped, its progress stays at the percent it reached, and its log keeps every line written until then. |
 | *Retry Failed* | After a run with failed files | Starts a new run of the task on the failed files, offers to open it, and marks this run reviewed |
 | *Retry Deferred* | After a finished run that skipped files another program had open | Starts a new run on those files, and marks this run reviewed |
-| *Read Detailed MediaInfo and Run Again* | After a finished run that left files out because their *Detailed MediaInfo* was not read yet | Starts a new run on those files that reads the *Detailed MediaInfo* of each file just before it works on it, and marks this run reviewed |
+| *Read Detailed MediaInfo and Run Again* | After a finished run that left files out because their *Detailed MediaInfo* was not read yet | Starts a new run on those files that reads the *Detailed MediaInfo* of each file right before it works on it, and marks this run reviewed |
 | The button that opens a retry, such as "Open Task #31" | After a later run retried this one, in place of every retry button | Opens the newest retry, where any file still left can be retried again |
 | *Run for Real* | After a dry run finished | Starts the same task on the same files with the dry run off, after asking. [Dry runs](../../guides/tasks/dry-runs.md) covers it. |
 | *View Staged Files* | After a run that staged files | Opens {page:Staged} on this run's files |
@@ -156,11 +156,11 @@ While {setting:library_read_only} is *Read Only*, *Retry Failed* and *Retry Defe
 
 A run of {task:3b3ffe32} has a line above each series' files that says what the run does with the series, or why it skips it. *Compare Episodes* on that line opens the matches it went by. A card for Plex in the *Run Info* panel says how many episodes get another place there.
 
-A dry run of a rename highlights what changes in each name, just as a real run does.
+A dry run of a rename highlights what changes in each name, as a real run does.
 
 A run that renamed files offers *Undo Rename* in its *Run Info* panel and on its row of the {page:Tasks}, also when the run was canceled or failed. It starts a {task:ee3206ea} run that gives each file its previous name back. It stays available as long as the run's file list is kept.
 
-A run that locked titles or summaries in Plex offers *Undo Lock* in the same places, which unlocks what that run locked. [Lock Titles and Summaries in Plex](/manual/metadata-tasks/lock-titles-and-summaries-in-plex) says what it leaves.
+A run that locked titles or summaries in Plex offers *Undo Lock* in the same places, which unlocks what that run locked. {task:20c92dd9} says what it leaves.
 
 ## The task log
 

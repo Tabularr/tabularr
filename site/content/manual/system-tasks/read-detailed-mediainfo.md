@@ -1,7 +1,7 @@
 ---
 title: Read Detailed MediaInfo
 description: Read Detailed MediaInfo reads in detail the files a fast library scan read only the start of, several at once, in the background.
-order: 49
+order: 26
 covers:
   - task:344efb6d
   - src/Tasks/System/ReadDetailedMediaInfoSystemTask.php
@@ -62,7 +62,7 @@ A file that was already read in detail is left as it is, and so is a file that l
 
 Its schedule asks every 15 minutes and starts nothing while {setting:scan.detailed_mediainfo} is *Fast Scan Only*, while no file waits, and while a library scan runs or waits. It also starts nothing while every file that waits is on a network share that stopped answering in an earlier run and has not answered since, such as a NAS that is switched off, so the share does not cost a run of 2 minutes and a warning every 15 minutes. Once the share answers again, the next run reads its files. A skipped run reads nothing and leaves no run behind.
 
-A task you started that leaves files out because their *Detailed MediaInfo* was not read yet offers *Read Detailed MediaInfo and Run Again* on the {page:Tasks}, in the run's menu and in its task monitor. It runs the task again on those files and reads each one in detail just before the task works on it.
+A task you started that leaves files out because their *Detailed MediaInfo* was not read yet offers *Read Detailed MediaInfo and Run Again* on the {page:Tasks}, in the run's menu and in its task monitor. It runs the task again on those files and reads each one in detail right before the task works on it.
 
 ## Pitfalls and quirks
 

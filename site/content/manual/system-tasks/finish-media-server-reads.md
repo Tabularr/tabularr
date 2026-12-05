@@ -1,7 +1,7 @@
 ---
 title: Finish Media Server Reads
 description: Finish Media Server Reads reads a changed title from a media server again once the server has had time to find the new file.
-order: 19
+order: 12
 covers:
   - task:aaae34bd
   - src/Tasks/System/FinishMediaServerReadsSystemTask.php
@@ -48,7 +48,7 @@ Its one option is the time limit.
 
 <!-- task:skips aaae34bd -->
 
-A connection held back by the no-match check records no wait. A title that is not in any library path naming the server ends its wait without a read. A server that neither watches its folders nor gets *Scan Requests* is never read on a timer, because it finds a new file only at its own library scan, and {task:bb3ab062} reads the title after that scan.
+A media server whose last full read matched no file at all records no wait, because it most likely sees your libraries at other paths than Tabularr does, and {page:Settings.Status} warns about it until a path mapping or the library paths fix it. A title that is not in any library path naming the server ends its wait without a read. A server that neither watches its folders nor gets *Scan Requests* is never read on a timer, because it finds a new file only at its own library scan, and {task:bb3ab062} reads the title after that scan.
 
 ## What overrides it
 

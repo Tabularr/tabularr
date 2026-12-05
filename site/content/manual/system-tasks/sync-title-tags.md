@@ -1,7 +1,7 @@
 ---
 title: Sync Title Tags
-description: Sync Title Tags applies queued Auto Tagging rules, then pushes and pulls every tag link against the media managers and Plex.
-order: 14
+description: Sync Title Tags gives titles the tags your Auto Tagging rules owe them, and sends tag changes to Sonarr, Radarr, Lidarr, and Plex and takes theirs in.
+order: 24
 covers:
   - task:15411cb5
   - src/Tasks/System/SyncTitleTagsSystemTask.php

@@ -31,12 +31,12 @@ A move made here keeps the file's library record. Its history, its tags, and its
 1. The dialog lists the files and the destination, and refuses to start a run in which a file would land on a name already taken.
 2. The run skips a file it can no longer find, a file that is already in the destination folder, and a file whose name the destination already has. Nothing is overwritten. A file whose name the destination has with the same size, date, and bytes is the copy of a move that was stopped before it removed the original, so the run finishes that move. A move to another disk that was stopped during its copy left a partial copy in a hidden `.tmp` folder in the destination, and the run removes that partial copy before it copies the file again.
 3. It shortens a name that is too long for the destination, following {setting:library.long_names}.
-4. It moves the file. On the same disk a move is just a rename and takes a moment. To another disk it copies the file, checks the copy, and then removes the original. A video's subtitles and other sidecars move with it and are named to match.
+4. It moves the file. On the same disk a move is a rename and takes a moment. To another disk it copies the file, checks the copy, and then removes the original. A video's subtitles and other sidecars move with it and are named to match.
 5. When the run ends it updates the title folder the library records. If you checked *Ask Connections to Rescan* in the dialog, it also tells Sonarr or Radarr the title's new path and asks your media servers to rescan.
 
 ### Undo
 
-A move keeps no copy, so nothing goes to [the trash](/manual/tasks/trash). Move the files back with *Move to Folder…*. Each file's [File History](/manual/tasks/file-history) shows it as *Moved*, with the old path on the version before.
+A move keeps no copy, so nothing goes to [the trash](../tasks/trash.md). Move the files back with *Move to Folder…*. Each file's [File History](../tasks/file-history.md) shows it as *Moved*, with the old path on the version before.
 
 ## What it needs
 
@@ -84,13 +84,13 @@ On Windows, a file with the read-only attribute cannot be deleted by a program, 
 
 ### Sidecars go with their video
 
-A video's subtitles, images, and other sidecars move with it, as they do when Sonarr and Radarr move files, and are renamed to match when the video's name is shortened. A sidecar you also selected moves only once. One whose name the destination already has stays where it is, and the run log names it. A move that is stopped after the video moved and before its sidecars followed, because Tabularr or the computer stopped, leaves them in the old folder only until the next run of any task that changes files, which moves them beside the video before it starts on its own files, because Tabularr writes them down before the video moves.
+A video's subtitles, images, and other sidecars move with it, as they do when Sonarr and Radarr move files, and are renamed to match when the video's name is shortened. A sidecar you also selected moves only once. One whose name the destination already has stays where it is, and the run log names it. A move that stopped before its sidecars followed is covered under [A run stopped between a video and its subtitles](#a-run-stopped-between-a-video-and-its-subtitles).
 
 While a video moves, no other task can change one of its sidecars. When another task, such as {task:dca621c0}, is already changing a subtitle of the video, the move waits until it is done, up to {setting:tasks.file_lock_timeout_seconds}. The same holds for every file below a folder link the move renames.
 
 ### A .plexmatch goes with a whole series
 
-When every episode of a series moves to the same new folder, the `.plexmatch` that [Write .plexmatch Files](/manual/metadata-tasks/write-plexmatch-files) wrote goes along, and arrives in the new folder before the first episode. If it cannot be written there, no file of the series moves. A `.plexmatch` another program wrote stays in the old folder, like every file the library does not track. If the new folder already has one that Tabularr did not write, both `.plexmatch` files stay where they are and the episodes move.
+When every episode of a series moves to the same new folder, the `.plexmatch` that {task:1708a5da} wrote goes along, and arrives in the new folder before the first episode. If it cannot be written there, no file of the series moves. A `.plexmatch` another program wrote stays in the old folder, like every file the library does not track. If the new folder already has one that Tabularr did not write, both `.plexmatch` files stay where they are and the episodes move.
 
 ### Folders beside a video
 

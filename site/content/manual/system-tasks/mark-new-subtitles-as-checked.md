@@ -1,7 +1,7 @@
 ---
 title: Mark New Subtitles as Checked
 description: Mark New Subtitles as Checked marks every subtitle that waits on the New Subtitles page and matches its filters as checked, for a selection too large to mark at once.
-order: 57
+order: 30
 covers:
   - task:d6082dac
   - src/Tasks/System/MarkNewSubtitlesCheckedSystemTask.php
@@ -12,7 +12,7 @@ help:
 
 ## When to use it
 
-It is the task behind *Mark as Checked* on the [New Subtitles](/manual/media-table/new-subtitles) page when *Select All Shown* takes more than 2,000 subtitles. Up to 2,000, the page marks them itself and answers at once. Above that, marking them inside the page's own request would keep the page waiting for many seconds, so the page starts this task instead and answers straight away.
+It is the task behind *Mark as Checked* on the [New Subtitles](../media-table/new-subtitles.md) page when *Select All Shown* takes more than 2,000 subtitles. Up to 2,000, the page marks them itself and answers at once. Above that, marking them inside the page's own request would keep the page waiting for many seconds, so the page starts this task instead and answers straight away.
 
 ## What it does
 

@@ -1,7 +1,7 @@
 ---
 title: Delete Provider Details
 description: Delete Provider Details deletes the keywords, companies, releases, and the other details a TMDB or TVDB connection kept, after you set its Details to Keep to Standard.
-order: 48
+order: 20
 covers:
   - task:5e7bdd12
   - src/Tasks/System/DeleteProviderDetailsSystemTask.php

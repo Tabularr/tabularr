@@ -1,7 +1,7 @@
 ---
 title: Read Missing MediaInfo
-description: Read Missing MediaInfo reads MediaInfo for the live files that have none, with no disk walk.
-order: 20
+description: Read Missing MediaInfo reads the tracks of each library file that has no MediaInfo yet, without walking the folders.
+order: 27
 covers:
   - task:a3596770
   - src/Tasks/System/MediaInfoSyncSystemTask.php
@@ -39,7 +39,7 @@ It changes no file, so there is nothing to undo.
 
 <!-- task:needs a3596770 -->
 
-*Run Task* does not offer it. While {setting:scan.read_mediainfo} is off, the notice on {page:Settings.Libraries} has a *Read Missing MediaInfo* button that starts it. Otherwise add it as a schedule on {page:Settings.Schedules} and use *Run Now*, or run `bin/run.php --run read-missing-mediainfo` on the command line. It refuses to start, from Tabularr, the API, or the command line, when MediaInfo is not installed.
+*Run Task* does not offer it. While {setting:scan.read_mediainfo} is off, the notice on {page:Settings.Libraries} has a *Read Missing MediaInfo* button that starts it. Otherwise add it as a schedule on {page:Settings.Schedules} and use *Run Now* on its row there. It refuses to start, from Tabularr or from the API, when MediaInfo is not installed.
 
 ## Options
 
