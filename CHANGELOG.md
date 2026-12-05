@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Desktop — A launch that asks for another port says which port the open Tabularr keeps.**
+  Opening Tabularr with `--port=N` while it is already open opens a new window on the server the
+  open Tabularr shows, as every launch on Windows does, and a dialog in that window names the port
+  it keeps and the one you asked for. It says to close every Tabularr window, or on Linux and macOS
+  to quit Tabularr from its icon in the tray or the menu bar, and then to open Tabularr again with
+  `--port=N`.
+
 - **UI — The Templates view of the preset builders links to the page where you share a preset.**
   *Share a Preset on presets.tabularr.com*, beside *Back* at the bottom of *Templates* in the
   column, filter, and style builders, opens presets.tabularr.com's form for sending a preset in a
@@ -44,6 +51,27 @@ All notable changes to this project are documented here. The format follows
   leaves your own view as it was.
 
 ### Changed
+
+- **Security — The Mac app opens a Server only when it carries Tabularr's own signature.** The
+  window checks the program on Tabularr's port against the Developer ID signature of Tabularr's
+  team, which it reads from its own signature, rather than against the folder the program runs from.
+  A program that Tabularr did not sign, even one put in the folder of a stopped Server, gets no
+  request, and the start screen names it and the file it runs and says why the window does not open
+  it.
+
+- **Desktop — The startup problem on Windows names each program that holds the port on a line of its
+  own.** The report under *Show Startup Problem* in the tray icon's menu, on the start screen, and in
+  the notification starts with the sentence that says the port is taken, and then the program's full
+  path and its process ID on a line of its own, where the sentence went on with "It is" before. More
+  than one program is each named on a line of its own. The tray icon shows it, and every other message
+  of the tray icon, in its own dialog, like its questions, wide enough that a program's path stays on
+  one line and with no paragraph ending in one word alone. The start screen's message is wider too,
+  so a typical program path and its process ID stand on one line.
+
+- **UI — The notices inside the Media table are tinted strips with no border.** The notice of a
+  filter that was refused, of a column preset, of a filter, and of the styles each spans the
+  table's card under the path bar with its tint and text and no border or rounded corners, so two
+  of them read as one strip.
 
 - **Settings — The paths card on *Settings*, *Libraries* has no *Paths* title in its head.**
   *Select Multiple* stands at the left of the head and *Add Path* at the right, both for one
@@ -387,6 +415,21 @@ All notable changes to this project are documented here. The format follows
   or another one, allows no address but Tabularr's own, as before.
 
 ### Fixed
+
+- **Desktop — The Linux start screen calls a program another copy of Tabularr only when it is.**
+  When a program of your own account holds Tabularr's port, the start screen says another copy of
+  Tabularr holds it only when that program is the package's own FrankenPHP, and calls any other
+  program another program, even one that is also named frankenphp. Each program stands on a line of
+  its own.
+
+- **Desktop — On Windows a later launch reaches the open Tabularr whole.** An argument that holds a
+  `|` arrives as one argument, where it arrived as two, and a launch made while Tabularr was still
+  opening waits for it and opens its window there, rather than exiting with nothing opened.
+
+- **Settings — Below 960 pixels a section's buttons stand under its description.** On a window
+  narrower than 960 pixels, the buttons in the header of a section, such as *Measure Now* under
+  *Storage* on *Settings*, *Status*, stood in the middle of the header. They now stand on a line of
+  their own under the description, lined up with its text.
 
 - **Settings — The tag dialogs show no color or icon that nobody chose.** The sync settings of a
   connection on *Settings*, *Title Tags* showed violet and the tag icon as selected while *New Tag
