@@ -59,7 +59,7 @@ A repository is an online collection of packages that your system trusts and che
 $ sudo dnf install tabularr
 ```
 
-Rocky, AlmaLinux, and RHEL ask whether to import the key, once for the list of versions and once for the package. Compare the fingerprint with the one at `https://packages.tabularr.com` and answer `y`. Fedora takes the key you saved without asking once its `dnf` is up to date, and asks the same before that. GNOME Software lists Tabularr on Fedora as well, so you can install it there instead. `dnf` fetches the media tools its own repositories carry and starts the service.
+Rocky, AlmaLinux, and RHEL ask whether to import the key, once for the list of versions and once for the package. Compare the fingerprint with the one at `https://packages.tabularr.com` and answer `y`. Fedora takes the key you saved without asking once its `dnf` is up to date, and asks the same before that. Fedora's `dnf` first prints `repomd.xml GPG signature verification error: Signing key not found`, which is expected, because it has not imported the key yet, and the next lines import it. GNOME Software lists Tabularr on Fedora as well, so you can install it there instead. `dnf` fetches the media tools its own repositories carry and starts the service.
 
 <!-- until then -->
 
@@ -124,7 +124,7 @@ When a firewall turns other computers away from Tabularr's port, the report says
 
 ## Add the media tools
 
-FFmpeg, MediaInfo, and MKVToolNix do the work on your files, and `inotify-tools` lets Tabularr watch folders. Some of them come from repositories your system does not have yet, and the install report ends with the commands that add what is missing, in order. They differ by system:
+FFmpeg, MediaInfo, and MKVToolNix do the work on your files, and `inotify-tools` lets Tabularr watch folders. Some of them come from repositories your system does not have yet, and the install report gives the commands that add what is missing, in order, above the lines that say where to open Tabularr. They differ by system:
 
 <!-- tabs -->
 <!-- tab Fedora -->
@@ -223,7 +223,7 @@ $ sudo usermod -aG [[media]] tabularr
 $ sudo systemctl restart tabularr
 ```
 
-The fourth word, `media` here, is the group. Use your own folder and its group in place of `/srv/media` and `media`. A file Tabularr writes into a library then takes the group of the folder it lands in, so Sonarr, Radarr, Plex, and you can still change it.
+The fourth word, `media` here, is the group. Use your own folder and its group in place of `/srv/media` and `media`. When `ls -ld` shows two numbers, such as `1500 1500`, in place of the owner and the group, the folder is on an NFS share whose accounts live on another computer, such as a NAS. Give that number a group name here first with `sudo groupadd -g 1500 media`, then add `tabularr` to it as above. A file Tabularr writes into a library then takes the group of the folder it lands in, so Sonarr, Radarr, Plex, and you can still change it.
 
 <!-- fold What are owners and groups? -->
 
@@ -254,7 +254,7 @@ When the computer's network sits in a firewalld zone other than the default one,
 
 The install does not open the port itself, because letting other computers in is your choice. When the report says nothing about a firewall, it found none in the way. It also says nothing when rules it does not read could let other computers in, so when another computer still cannot open the address, check the firewall yourself. `sudo firewall-cmd --state` prints `running` when firewalld is on, and a report printed before you turned it on did not check it.
 
-Another program in a container reaches Tabularr at a different address, which [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists.
+When Sonarr, Radarr, or Bazarr runs in a container, it reaches Tabularr at a different address, which [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists.
 
 The Tabularr entry in the applications menu opens Tabularr in its own window when WebKitGTK 4.1 is installed, which `dnf` adds on Fedora. Versions 8 and 9 of the Red Hat family have no WebKitGTK 4.1, so the entry opens your browser there. Its tray icon shows whether the server is running and starts or stops it, asking for your password to do so. KDE Plasma shows the icon, and GNOME shows it with the AppIndicator extension.
 
@@ -301,14 +301,15 @@ To upgrade, download the newer package and install it the same way. It restarts 
 
 ## If it does not start
 
-Another program may be using port 7676. The install then names that program, and the service waits and starts by itself once the port is free, so close that program. To give Tabularr another port instead, open the settings file with the first command, set `server.port` in `global_config` to another port, and save. Save with Ctrl+O and Enter, and leave with Ctrl+X. The service that waits for the port starts on the new port within a second of the save. When {page:Setup}'s *Automation* step added webhooks to Sonarr, Radarr, or Bazarr, {page:Settings.Status} then offers *Update Webhooks*, which moves those webhooks to the new port.
+Another program may be using port 7676. The install then names that program, and the service waits and starts by itself once the port is free, so close that program. To give Tabularr another port instead, install the `nano` editor with the first command, which Fedora has already, and open the settings file in it with the second. Set `server.port` in `global_config` to another port, save with Ctrl+O and Enter, and leave with Ctrl+X. The service that waits for the port starts on the new port within a few seconds of the save, and the third command is needed only when the service was not waiting, such as after you stopped it. When {page:Setup}'s *Automation* step added webhooks to Sonarr, Radarr, or Bazarr, {page:Settings.Status} then offers *Update Webhooks*, which moves those webhooks to the new port.
 
 ```console title="Terminal"
-$ sudoedit /var/lib/tabularr/config.json
+$ sudo dnf install nano
+$ EDITOR=nano sudoedit /var/lib/tabularr/config.json
 $ sudo systemctl restart tabularr
 ```
 
-On versions 8 and 9 of the Red Hat family `sudoedit` opens `vi`. Run `sudo dnf install nano` once, and write `EDITOR=nano sudoedit` in place of `sudoedit`.
+Rocky Linux, AlmaLinux, and RHEL open `vi` without `EDITOR=nano`, which is why the second command names it.
 
 For any other failure, `sudo journalctl -u tabularr -n 50 --no-pager` shows what Tabularr said last.
 

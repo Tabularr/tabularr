@@ -74,7 +74,7 @@ The install ends with a report. It gives the command that starts the service, be
 
 ## Add the media tools
 
-FFmpeg, MediaInfo, and MKVToolNix do the work on your files, and `inotify-tools` lets Tabularr watch folders. They are optional dependencies, which `pacman` never installs on its own, so a new install has none of them. The install report ends with one command that adds them all:
+FFmpeg, MediaInfo, and MKVToolNix do the work on your files, and `inotify-tools` lets Tabularr watch folders. They are optional dependencies, which `pacman` never installs on its own, so a new install has none of them. The install report gives one command that adds them all, above the command that starts the service:
 
 ```console title="Terminal"
 $ sudo pacman -Syu --needed ffmpeg mediainfo mkvtoolnix-cli inotify-tools
@@ -93,7 +93,7 @@ $ sudo usermod -aG [[media]] tabularr
 $ sudo systemctl restart tabularr
 ```
 
-The fourth word, `media` here, is the group. Use your own folder and its group in place of `/srv/media` and `media`. A file Tabularr writes into a library then takes the group of the folder it lands in, so Sonarr, Radarr, Plex, and you can still change it.
+The fourth word, `media` here, is the group. Use your own folder and its group in place of `/srv/media` and `media`. When `ls -ld` shows two numbers, such as `1500 1500`, in place of the owner and the group, the folder is on an NFS share whose accounts live on another computer, such as a NAS. Give that number a group name here first with `sudo groupadd -g 1500 media`, then add `tabularr` to it as above. A file Tabularr writes into a library then takes the group of the folder it lands in, so Sonarr, Radarr, Plex, and you can still change it.
 
 <!-- fold What are owners and groups? -->
 
@@ -115,12 +115,12 @@ Open `http://localhost:7676` in a browser on the computer itself. From another c
 
 Arch runs no firewall until you add one. The install report checks none, because it runs before the service starts. With ufw on, `sudo ufw allow 7676/tcp` lets other computers in. With firewalld, `sudo firewall-cmd --add-port=7676/tcp` opens the port now, and the same command with `--permanent` after `firewall-cmd` keeps it open after a restart.
 
-Another program in a container reaches Tabularr at a different address, which [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists.
+When Sonarr, Radarr, or Bazarr runs in a container, it reaches Tabularr at a different address, which [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists.
 
-The Tabularr entry in the applications menu opens Tabularr in its own window once `webkit2gtk-4.1` is installed, and your browser until then. `libayatana-appindicator` adds the window's tray icon, which shows whether the server is running and starts or stops it. KDE Plasma shows the icon, and GNOME shows it with the AppIndicator extension:
+The Tabularr entry in the applications menu opens Tabularr in its own window once `webkit2gtk-4.1` is installed, and your browser until then. `libayatana-appindicator` adds the window's tray icon, which shows whether the server is running and starts or stops it, and `polkit` lets the icon ask for your password to do so. KDE Plasma shows the icon, and GNOME shows it with the AppIndicator extension:
 
 ```console title="Terminal"
-$ sudo pacman -S --needed webkit2gtk-4.1 libayatana-appindicator
+$ sudo pacman -S --needed webkit2gtk-4.1 libayatana-appindicator polkit
 ```
 
 > [!NOTE]
@@ -150,7 +150,7 @@ To upgrade, update the system with `sudo pacman -Syu`, download the newer packag
 
 ## If it does not start
 
-Another program may be using port 7676. The install then names that program. A service you start anyway waits and starts by itself once the port is free, so close that program. To give Tabularr another port instead, change its settings file. A new Arch install has no text editor, so the first command adds one. The second opens the settings file. Set `server.port` in `global_config` to another port and save. Save with Ctrl+O and Enter, and leave with Ctrl+X. A service that waits for the port starts on the new port within a second of the save. When {page:Setup}'s *Automation* step added webhooks to Sonarr, Radarr, or Bazarr, {page:Settings.Status} then offers *Update Webhooks*, which moves those webhooks to the new port.
+Another program may be using port 7676. The install then names that program. A service you start anyway waits and starts by itself once the port is free, so close that program. To give Tabularr another port instead, change its settings file. A new Arch install has no text editor, so the first command adds one. The second opens the settings file. Set `server.port` in `global_config` to another port and save. Save with Ctrl+O and Enter, and leave with Ctrl+X. A service that waits for the port starts on the new port within a few seconds of the save, and the third command is needed only when the service was not waiting, such as after you stopped it. When {page:Setup}'s *Automation* step added webhooks to Sonarr, Radarr, or Bazarr, {page:Settings.Status} then offers *Update Webhooks*, which moves those webhooks to the new port.
 
 ```console title="Terminal"
 $ sudo pacman -S --needed nano

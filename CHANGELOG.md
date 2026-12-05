@@ -21,6 +21,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Docs — Install with Docker says how to run Tabularr day to day and how to remove it.** Run It Day
+  to Day gives the commands that stop it, start it, and show its log, and Remove It says that
+  `docker compose down` keeps the data volume and which command deletes it as well.
+
+- **Docs — Install on Linux names the systems no package fits.** Gentoo, NixOS, and the rest run
+  Tabularr with Docker or rootless Podman, and the four package guides say what to do when an NFS
+  share's folders belong to a group number this computer has no name for.
+
 - **Library — Shorten Long Paths for Windows can shorten the title folder too.** With the new
   *Shorten the Title Folder* option, off by default, a file that still cannot fit once its own name
   is cut gets a shorter title folder: the title part of the folder's name is cut after a whole word
@@ -126,6 +134,33 @@ All notable changes to this project are documented here. The format follows
   leaves your own view as it was.
 
 ### Changed
+
+- **Docs — The getting-started guides state facts rather than test reports.** The Docker Desktop
+  pages name the versions their steps are for, the rootless Podman table gives the version each
+  system installs, and More Web Workers gives its figures as facts. Both Docker Desktop pages word
+  Docker's terms the same way, and the Mac page's commands show their `$` prompt as every other
+  page's do.
+
+- **Docs — Your First Hour is easier to follow.** Its install step has a tab for the Mac, what
+  Setup does when you leave a step or come back later is in a fold, the Add Library paragraph is
+  shorter, and the Automation step names *Back Up Database* and *Check for Updates*, says that a
+  network share does not report changes made by another computer, and the scan step says what
+  *Fast Scan Only* does.
+
+- **Docs — The Windows installer guide moves Windows Firewall's details into a fold,** and its
+  extras table uses the labels Setup shows. The optional claim code page says how to open
+  PowerShell in a folder on Windows 10 too, has a one-sentence description, and its table says that
+  the Mac app's own window enters the code itself.
+
+- **Docs — The Mac guides say where Shut Down is,** in the menu under the power button at the top
+  right of Tabularr, and mark *Open in the Menu Bar When I Sign In* as the name the app shows.
+
+- **Docs — The rootless Podman guide explains its `Network` line in a fold below the table,** and
+  Sign In and Secure It says that only Podman's slirp4netns network, not the pasta network the
+  guide sets, hides who a visitor is.
+
+- **Docs — Install with Docker says why a rollback needs `.local` and `.config` deleted,** because
+  the container can otherwise restart over and over on the web server's certificate store.
 
 - **Library — Shorten Long Filenames is now Shorten Long Paths for Windows.** Its key stays
   `180674e4`, so saved runs, schedules, triggers, and the API keep working, and the system schedule,
@@ -693,6 +728,42 @@ All notable changes to this project are documented here. The format follows
   or another one, allows no address but Tabularr's own, as before.
 
 ### Fixed
+
+- **Docs — The getting-started guides no longer describe installs from before the first release.**
+  The Windows installer guide, Sign In and Secure It, the rootless Podman guide, and the optional
+  claim code page dropped the steps for older installs, which no released version needs.
+
+- **Docs — The Linux guides match what the packages do.** The install report puts the command that
+  adds the missing media tools above the lines that say where to open Tabularr, a service waiting
+  for its port moves to a new one within seconds of the save without a restart, and the commands
+  that edit the settings file name `EDITOR=nano`, because Rocky and RHEL otherwise open it in `vi`.
+  Fedora's guide says that `dnf` prints a signature error before it imports the key, and Arch's
+  window command installs `polkit`, which the tray icon needs to start and stop the server.
+
+- **Docs — Your First Hour counts nine steps,** shows the lines `systemctl status tabularr` prints
+  today, and names the switch *List New Subtitles* as Setup shows it.
+
+- **Docs — Every page that sends a container's Sonarr, Radarr, or Bazarr to another address links
+  to Choose the Address,** which lists the address for each kind of install.
+
+- **Docs — macOS settings are named by the path System Settings shows,** such as System Settings →
+  General → Login Items & Extensions, and Windows share paths show their two backslashes.
+
+- **Docs — The Docker Desktop guides say what `127.0.0.1:7676:7676` allows.** This computer and
+  other containers reach Tabularr, nothing reaches it at the computer's network address, and the
+  caution under Reach It from Another Computer says why a password comes first.
+
+- **Docs — Install with Docker matches the image.** The last start line names the volume, the
+  paragraph about publishing on IPv6 is gone, the `stop_grace_period` row says that the 45 seconds
+  cover Tabularr's 30-second wait for tasks and its shutdown, and the sample `stat` output matches
+  the compose file's account.
+
+- **Docs — Sign In and Secure It edits a Docker install's settings inside its volume,** which the
+  Docker guide makes, by copying `config.json` out and back with `docker cp`, and says that *Local
+  Network Only* needs a password on *In My Windows Account* and in the Mac app as well.
+
+- **Docs — Behind a Reverse Proxy tells Arch Linux's nginx to read its `conf.d` folder,** with the
+  `include` line its `nginx.conf` lacks.
 
 - **UI — The button that copies a title shows wherever the pointer is beside the title.** On the
   detail band of the Media page, the copy button showed only while the pointer was on the title's
