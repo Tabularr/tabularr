@@ -6,6 +6,7 @@ namespace Tests\Unit\Deployment;
 
 use App\Core\Process\ProcessEnvironment;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -14,6 +15,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * directory. The scratch repository's checker starts this checkout's checker, so the rules
  * and postcss are the real ones and only the fixture tree is small.
  */
+#[ReadsFolders('deploy/git-hooks')]
 final class CssOwnershipGuardHookTest extends TestCase
 {
     use CreatesTemporaryDirectories;

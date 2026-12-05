@@ -54,7 +54,8 @@ one a test file raises included, so a fixture write that does not land fails at 
 
 `.github/workflows/checks.yml` runs the sign-off check, PHPUnit through ParaTest, PHPStan, the code
 style, Vitest, ESLint, and Stylelint on a pull request and on a push of `develop` or `master`.
-`window.yml` runs the desktop window's Rust tests when `desktop/` changed. They decide nothing. A
+`window.yml` runs the desktop window's Rust tests when `desktop/` changed, or a file outside it that
+the tests compile in, which `GithubChecksTest` keeps listed in the workflow. They decide nothing. A
 landing does, and it also runs the tests that need Windows, which are skipped on Linux.
 
 - A pull request is a stranger's code. Each workflow runs on `pull_request`, with a token that reads,

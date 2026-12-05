@@ -831,7 +831,8 @@ final class AppStartSurfaceDeploymentTest extends TestCase
         self::assertStringContainsString('drop_in::register_again(&window)', $finished, 'Each page load registers the drop targets again.');
         self::assertStringContainsString('let fallback: IDropTarget = DropTarget::fallback(parent, owner.clone()).into();', $dropIn);
         self::assertStringContainsString('super::registration_note("after the page loaded", &windows)', $dropIn);
-        self::assertStringContainsString('crate::note_drag_in(&self.window, &super::drag_note(paths.len(), self.fallback));', $dropIn);
+        self::assertStringContainsString('if let Some(line) = super::drag_note(paths.len(), entry) {', $dropIn);
+        self::assertStringContainsString('super::fallback_entry((!under.0.is_null()).then_some(under.0 as isize), self.hwnd.0 as isize)', $dropIn);
         self::assertStringContainsString('fn note_drag_in(', $main);
     }
 
@@ -2825,6 +2826,22 @@ final class AppStartSurfaceDeploymentTest extends TestCase
                 $identifier,
             ),
         );
+
+        // Windows names a notification's sender from the shortcut that declares its app ID only
+        // once its Start menu has read the new shortcut. Until then it shows the ID itself, which
+        // the tray's held-port notification did on guest 821 on 2026-12-03, and a probe with no
+        // shortcut did on guest 923 on 2026-12-04, where the registration below named it Tabularr.
+        $registration = 'Software\Classes\AppUserModelId\\' . $identifier;
+        self::assertStringContainsString(
+            'Root: HKA; Subkey: "' . $registration . '"; ValueType: string; ValueName: "DisplayName"; ValueData: "{#AppName}"; Flags: uninsdeletekey',
+            $installer,
+            'The app ID has no registered display name, so a notification raised before Windows reads the Start menu shortcut names its sender ' . $identifier . '.',
+        );
+        self::assertStringContainsString(
+            'Root: HKA; Subkey: "' . $registration . '"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\web\assets\img\brand\tabularr-favicon-32x32.png"',
+            $installer,
+        );
+        self::assertFileExists(dirname(__DIR__, 3) . '/web/assets/img/brand/tabularr-favicon-32x32.png');
 
         // And it has to be on the APP-MODE entry. A desktop shortcut does not register an
         // AUMID, and a server-mode entry points at a URL rather than at the shell.

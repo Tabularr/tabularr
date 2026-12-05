@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Web\ViewInlineHandlerScanner;
 
@@ -24,6 +25,7 @@ use Tests\Support\Web\ViewInlineHandlerScanner;
  * reports an inline handler when it fires and not when it parses, so nobody would see one
  * until a control was clicked under an enforced policy and did nothing.
  */
+#[ReadsFolders('src/Web/Views')]
 final class ViewsCarryTheCspNonceTest extends TestCase
 {
     use CreatesTemporaryDirectories;

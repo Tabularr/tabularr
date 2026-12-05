@@ -789,6 +789,9 @@ services:
                 # A body past the limit runs the real kernel, because its claim is that it is
                 # refused after the network gate and before the session and sign-in.
                 - Tests\Integration\Web\KernelOversizedBodyTest
+                # The desktop shell's policy runs the real kernel, because its claim is that the
+                # address the kernel reads the request from decides which policy a page gets.
+                - Tests\Integration\Web\KernelDesktopShellPolicyTest
         tags:
             - phpstan.rules.rule
     -

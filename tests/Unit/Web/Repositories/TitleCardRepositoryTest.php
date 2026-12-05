@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Repositories;
 use App\Config\SettingsRegistry;
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\Schema\CacheSchema;
+use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\FolderGroupCountCacheRepository;
@@ -16,6 +17,7 @@ use App\Web\Models\TitleCard;
 use App\Web\Models\TitleCardPage;
 use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Query\PreparedSortFiles;
+use App\Web\Query\SharedTitleSets;
 use App\Web\Query\TitleSetMaterializer;
 use App\Web\Query\TitleSortValues;
 use App\Web\Repositories\MediaTableRepository;
@@ -59,6 +61,10 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
         $this->exec('UPDATE media_files SET library_id = CASE WHEN id = 600 THEN 2 ELSE 1 END, file_size = id');
         $this->exec("INSERT INTO media_files (id, file_path, filename, file_extension, file_size, file_mtime, created_at, library_id) VALUES (700, '/m/loose.txt', 'loose.txt', 'txt', 1, 1, '2026-01-01', 1)");
 
+        self::assertTrue($this->db->exec("ATTACH DATABASE ':memory:' AS runtime"), $this->db->lastErrorMsg());
+        foreach (RuntimeSchema::sharedTitleSetStatements() as $sql) {
+            self::assertTrue($this->db->exec($sql), $this->db->lastErrorMsg());
+        }
         $results = new ResultHandler($this->logger);
         $clock = self::createStub(MonotonicClock::class);
         $clock->method('now')->willReturnCallback(fn(): float => $this->now);
@@ -72,6 +78,7 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
             new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results),
             new FolderGroupCountCacheRepository($this->main, $this->logger, $this->factory),
             new TitleSortValues(new PreparedSortFiles($this->sortsFolder = TemporaryDirectory::create('title-sorts'), $this->logger, new FolderGroupCountCacheRepository($this->main, $this->logger, $this->factory), $clock), new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results), $this->main, $this->factory, $this->logger),
+            new SharedTitleSets($this->main, $this->factory, $this->logger, $results, fn(): int => (int) $this->now),
         );
         $table = self::createStub(MediaTableRepository::class);
         $table->method('inFilterRequest')->willReturnCallback(function (MediaQueryState $state, \Closure $read): mixed {
@@ -276,6 +283,7 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
         $another = $this->state();
         $another->postersSort = 'audio.channels';
         $this->page($another);
+        $this->forgetStoredSets();
         $this->page($turned);
         self::assertSame(6, $this->page($turned)->cards[0]->id, 'Another column\'s values took their place, so these are read again.');
     }
@@ -294,6 +302,7 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
 
         self::assertNotSame(1, $this->page($another)->cards[0]->id, 'Two channels of one file of 99 are no value.');
         $this->sets->dropKeptSets();
+        $this->forgetStoredSets();
         self::assertSame(1, $this->page($another)->cards[0]->id);
     }
 
@@ -423,7 +432,10 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
         self::assertSame(2, $this->fills);
     }
 
-    /** A worker keeps two sets, and a third takes the place of the one used longest ago. */
+    /**
+     * A worker keeps two sets of its own, and a third takes the place of the one used longest ago,
+     * which the worker then reads from runtime.db rather than building it again.
+     */
     public function testAThirdSetTakesTheOldestOnesPlace(): void
     {
         foreach (['', '/m', '/m4k', '/m4k', ''] as $path) {
@@ -432,7 +444,7 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
             $this->page($state);
         }
 
-        self::assertSame(4, $this->fills);
+        self::assertSame(3, $this->fills, 'The set the worker gave up is read from the sets runtime.db keeps for every worker.');
         self::assertSame(6, $this->db->querySingle("SELECT COUNT(*) FROM temp.sqlite_master WHERE name LIKE 'tbr_titles_%'"));
         $this->sets->dropKeptSets();
         self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM temp.sqlite_master WHERE name LIKE 'tbr_titles_%'"));
@@ -459,6 +471,13 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
     public function testFilesNameTheirTitlesFolders(): void
     {
         self::assertSame([200 => '/m/alpha', 600 => '/music/Artist/Cover'], $this->successValue($this->cards->titleFoldersOfFiles([200, 600, 700, 999])));
+    }
+
+    /** Deletes the sets stored for every worker, so a page reads this worker's own set or builds one. */
+    private function forgetStoredSets(): void
+    {
+        $this->exec('DELETE FROM runtime.cache_title_set_positions');
+        $this->exec('DELETE FROM runtime.cache_title_sets');
     }
 
     private function state(int $perPage = 200, int $page = 1): MediaQueryState

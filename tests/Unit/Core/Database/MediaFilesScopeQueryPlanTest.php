@@ -37,6 +37,7 @@ use App\Tasks\User\Convert\ConvertToMp4;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationStates;
+use Tests\Support\ReadsFolders;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -63,6 +64,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * normalized) before being EXPLAINed, so the tested SQL cannot drift from what
  * production runs.
  */
+#[ReadsFolders('src/Tasks/User')]
 final class MediaFilesScopeQueryPlanTest extends TestCase
 {
     use CreatesTemporaryDirectories;

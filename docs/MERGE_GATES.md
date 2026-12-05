@@ -175,18 +175,39 @@ it is. These are refused.
   version or a schema. The message names each file and line.
 - Step files that are not one for each number from the merge base's version to the branch's.
 - A step that `tools/released-schemas.json` names, because a released step keeps its number.
-- A merge that also conflicts in another file. Both branches usually add their table after the newest
-  one in `CurrentSchema`, `RuntimeSchema`, `IdSequenceFloor`, and DATABASE.md, so a clash often
-  conflicts there too, and the message names `php tools/gate.php renumber`.
+- A merge that also conflicts in a file the landing does not join, as the next paragraphs describe.
+  The message names each such file with the reason and names `php tools/gate.php renumber`.
+
+Both branches usually add their table right after the newest one in `CurrentSchema`, `RuntimeSchema`,
+`IdSequenceFloor`, and docs/DATABASE.md, so a clash conflicts in those files too, though neither
+branch changed a line the other wrote. The landing joins those four files, which `GateSchemaJoin::FILES`
+in `tools/gate/renumber.php` lists, and no other. It takes each side's edits as its own diff against
+the merge base gives them, and where both sides add lines after the same line of the merge base, it
+puts the trunk's whole addition first and then the branch's. Git's conflict cuts the two additions
+differently: it shares the lines both start or end with, such as the closing `$main->exec($sql); }` of
+a loop or the `/**` of a docblock, and keeping both of its halves loses that line and breaks the PHP.
+The merge message gains a line such as `Joined: src/Core/Database/IdSequenceFloor.php` for each joined
+file, and the landing's summary names each one. A joined PHP file must pass `php -l` before the
+merge's tests start, so a bad join rejects the branch at once rather than after a full run.
+
+The landing does not join these, and rejects the branch as above with the reason.
+
+- A place where one side changes or deletes a line of the merge base and the other adds lines beside it
+  or changes it too. The message names the line of the merge base.
+- A place where both sides add the same lines after the same line, which a person settles.
+- A joined PHP file that `php -l` refuses, such as two constants of the same name. The message gives
+  what PHP said.
+- A conflict in any other file.
 
 `php tools/gate.php renumber` does the same in a session's worktree, for a branch that wants its final
 numbers before it lands. Run it in place of `git merge develop` when `develop` holds a number of the
-branch's steps. It writes the renumbering commit on the branch, merges the trunk, and moves the branch
-to the merge. When another file conflicts, it moves the branch to the renumbering commit, starts the
-merge in the worktree with the migrators written and staged, names the files that are left, and exits
-1, so the session settles only those and runs `git commit`. It refuses a worktree with changes that
-are not committed or with a merge in progress, and it changes nothing when the trunk holds none of the
-branch's numbers.
+branch's steps. It writes the renumbering commit on the branch, merges the trunk with the four schema
+files joined as a landing joins them, and moves the branch to the merge, so a session has nothing to
+settle by hand in those files. When another file conflicts, it moves the branch to the renumbering
+commit, starts the merge in the worktree with the migrators and the joined files written and staged,
+names each file that is left with the reason, and exits 1, so the session settles only those and runs
+`git commit`. It refuses a worktree with changes that are not committed or with a merge in progress,
+and it changes nothing when the trunk holds none of the branch's numbers.
 
 A development data root that applied a step under its old number no longer matches `develop` once the
 step is renumbered, because its `user_version` names a number that now means another step. Throw it
@@ -229,10 +250,22 @@ Git does not ignore counts too. It then runs these.
 - The test files the change adds or edits.
 - The fast guards, as "What starts first" describes, and the repository-wide tests.
 - The test files that name a changed class by its full name, or a changed file by its file name.
-- The test files that read a folder holding a changed file. Such a test names the folder as a path in
-  quotes, such as `src/Web/Views`, at the second level of the tree or below, and walks folders itself or
-  through a class of `tests/Support` it names, as `FormsWithSecretsPostTest` reads every view through
-  `SecretFormScanner`. They run with the guards, so the limit below never leaves them out.
+- The test files that declare a folder holding a changed file, at any depth below it. A test that
+  reads a folder of the repository whole declares it with the `ReadsFolders` attribute of
+  `tests/Support/ReadsFolders.php`, such as `#[ReadsFolders('src/Web/Views')]` on
+  `FormsWithSecretsPostTest`, which reads every view. The check reads the attribute as text, so it
+  loads no test. A test that renders one view, makes a temporary folder of the same name, or names a
+  path in a message reads no folder of the repository and declares none. These tests run with the
+  guards, so the limit below never leaves them out, and `GateDeclaredFoldersTest` checks that every
+  declared folder exists. A new test that reads a whole folder declares it, or a check misses it for a
+  change in that folder and only the landing runs it.
+- The test files that read a constant a changed PHP file declares. A test that reads the constants of
+  some names from every class of a folder declares the folder and the names with the `ReadsConstants`
+  attribute of `tests/Support/ReadsConstants.php`, such as
+  `#[ReadsConstants('src', 'FILE_NAME', 'DEFAULT_FILE_NAME', 'DB_FILE_NAME', 'KEY_FILE')]` on
+  `WindowsDataDeletionTest`, which checks that deleting all data knows every file a class keeps in
+  the data root. The check runs such a test with the guards when a changed PHP file in that folder
+  declares a constant of one of those names, because the class need not name the test.
 - The test files that list every table of a database, when a changed file is under
   `src/Core/Database/Schema` or `src/Core/Database/Migration`. Such a test queries `sqlite_master`
   for every table rather than one by its name, and checks a rule against the whole schema, as

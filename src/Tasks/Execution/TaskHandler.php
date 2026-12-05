@@ -40,6 +40,7 @@ use App\Tasks\Plans\PlanInterface;
 use App\Tasks\Plans\TrackEditPlan;
 use App\Tasks\Plans\WritesIntoFolder;
 use App\Tasks\TrackEdit\TrackEditLaunchPlanner;
+use App\Tasks\TrackEdit\TrackEditPlanAtStart;
 use App\Tasks\TrackEdit\TrackPresetChain;
 use App\Tasks\User\Convert\EditTracks;
 
@@ -403,25 +404,37 @@ class TaskHandler
             // person and no schedule started, such as a trigger's.
             $fileSource = FileSource::normalize(Cast::toString($jobOptions['file_source'] ?? '')) ?? FileSource::AUTOMATIC;
             $walksFolders = $fileSource === FileSource::DISK || ($fileSource === FileSource::AUTOMATIC && !TaskExecutionContext::isPersonOrScheduleSource($origin));
-            $compiled = $this->trackEditLaunchPlanner->compile($presets, $launchFileIds, $targetPaths, TaskExecutionContext::runsAgainOverTheSameFiles($origin), $walksFolders);
-            if ($compiled->isFailure()) {
-                return $this->refusedLaunch($compiled);
+            // A delayed launch, such as a Bazarr trigger's, waits for its files to settle, so its
+            // run plans them when it starts, and a video that lands in a named folder during the
+            // wait is planned too. The call is answered with the checks that need no plan, and a
+            // refusal only the plan finds goes in the run's task log and on the Tasks page.
+            if ($this->notBefore !== null) {
+                $presetsRefused = $this->trackEditLaunchPlanner->refusedPresets($presets);
+                if ($presetsRefused->isFailure()) {
+                    return $this->refusedLaunch($presetsRefused);
+                }
+                $jobOptions[TrackEditPlanAtStart::OPTION] = (new TrackEditPlanAtStart($presets, $launchFileIds, $walksFolders))->toOption();
+            } else {
+                $compiled = $this->trackEditLaunchPlanner->compile($presets, $launchFileIds, $targetPaths, TaskExecutionContext::runsAgainOverTheSameFiles($origin), $walksFolders);
+                if ($compiled->isFailure()) {
+                    return $this->refusedLaunch($compiled);
+                }
+                $compiled->log($this->resultHandler, __METHOD__);
+                $validatedPlan = $compiled->getValue()->plan;
+                $skippedFiles = $compiled->getValue()->skipped;
+                $leftFiles = $compiled->getValue()->left;
+                $compileSummary = $compiled->getValue()->summary();
+                if ($compiled->getValue()->removedTracks > 0) {
+                    $removedTracks = ['tracks' => $compiled->getValue()->removedTracks, 'files' => $compiled->getValue()->filesLosingTracks];
+                }
+                $compiledPlan = TrackEditPlan::fromArray($validatedPlan);
+                if ($compiledPlan->isFailure()) {
+                    return $this->refusedLaunch($compiledPlan);
+                }
+                $compiledPlan->log($this->resultHandler, __METHOD__);
+                $planTargetPaths = $compiledPlan->getValue()->targetPaths();
+                $targetPaths = array_values(array_unique($planTargetPaths));
             }
-            $compiled->log($this->resultHandler, __METHOD__);
-            $validatedPlan = $compiled->getValue()->plan;
-            $skippedFiles = $compiled->getValue()->skipped;
-            $leftFiles = $compiled->getValue()->left;
-            $compileSummary = $compiled->getValue()->summary();
-            if ($compiled->getValue()->removedTracks > 0) {
-                $removedTracks = ['tracks' => $compiled->getValue()->removedTracks, 'files' => $compiled->getValue()->filesLosingTracks];
-            }
-            $compiledPlan = TrackEditPlan::fromArray($validatedPlan);
-            if ($compiledPlan->isFailure()) {
-                return $this->refusedLaunch($compiledPlan);
-            }
-            $compiledPlan->log($this->resultHandler, __METHOD__);
-            $planTargetPaths = $compiledPlan->getValue()->targetPaths();
-            $targetPaths = array_values(array_unique($planTargetPaths));
         }
 
         // Every target this launch will touch is known by now: the request's own

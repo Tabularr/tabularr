@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views;
 
 use App\Config\SettingsRegistry;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 
 /**
  * Holds the one rule every Settings page follows, which docs/SETTINGS_UI.md "Two kinds of page"
@@ -19,6 +20,7 @@ use PHPUnit\Framework\TestCase;
  * A new setting placed on a page of things a person adds, or saved by its own row on a page of
  * settings, therefore fails here until it moves or its reason is written down.
  */
+#[ReadsFolders('src/Web/Views')]
 final class SettingsPagesSaveRuleTest extends TestCase
 {
     private const string VIEWS_DIR = __DIR__ . '/../../../../src/Web/Views';

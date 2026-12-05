@@ -10,6 +10,7 @@ use RecursiveCallbackFilterIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use Tests\Support\ReadsFolders;
 
 /**
  * Fails on a settings path a person reads that joins its steps with anything but an arrow.
@@ -18,6 +19,14 @@ use SplFileInfo;
  * rules ask. Other languages have no tokenizer here, so a line that opens with a comment is
  * skipped and a comment trailing code counts as text. SiteNavigationPathsTest reads the site.
  */
+#[ReadsFolders(
+    'site/src',
+    'site/templates',
+    'bin/windows',
+    'deploy/windows/installer',
+    'desktop/src',
+    'web/assets/js/app',
+)]
 final class SettingsPathArrowsTest extends TestCase
 {
     private const string ROOT = __DIR__ . '/../../..';

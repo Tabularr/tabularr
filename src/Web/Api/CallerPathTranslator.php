@@ -110,13 +110,10 @@ final class CallerPathTranslator
         return $named !== [] ? $named : null;
     }
 
-    /**
-     * A path as its caller sent it, and '' for a blank one. A name may end in a space, so only
-     * space before the path and the line break a script leaves after it are dropped.
-     */
+    /** A path as its caller sent it, read as {@see PathNormalizer::asGiven()} reads it. */
     public static function sentPath(string $raw): string
     {
-        return PathNormalizer::isBlank($raw) ? '' : rtrim(ltrim($raw), "\r\n");
+        return PathNormalizer::asGiven($raw);
     }
 
     /**

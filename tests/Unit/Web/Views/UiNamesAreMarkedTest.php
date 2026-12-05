@@ -13,6 +13,7 @@ use Tests\Support\Prose\MarkupText;
 use Tests\Support\Prose\MarkupTexts;
 use Tests\Support\Prose\UiNameList;
 use Tests\Support\Prose\UnmarkedNames;
+use Tests\Support\ReadsFolders;
 
 /**
  * Every short text a person reads that can show markup sets each name of `UiNameList` in
@@ -24,6 +25,7 @@ use Tests\Support\Prose\UnmarkedNames;
  * `UnmarkedNames` finds a name without its mark. A name that is a plain word in one sentence
  * is allowed by an entry of `data/ui-name-exceptions.php`, which gives the sentence and why.
  */
+#[ReadsFolders('src/Web', 'src/Web/Views', 'web/assets/js/app')]
 final class UiNamesAreMarkedTest extends TestCase
 {
     private const string REPOSITORY = __DIR__ . '/../../../..';

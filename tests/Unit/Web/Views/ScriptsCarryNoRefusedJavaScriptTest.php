@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Web\ScriptInlineHandlerScanner;
 
 /**
@@ -21,6 +22,7 @@ use Tests\Support\Web\ScriptInlineHandlerScanner;
  * fires rather than when it parses, and a refused compile is an exception the caller
  * swallowed. A static scan is the instrument.
  */
+#[ReadsFolders('web/assets/js')]
 final class ScriptsCarryNoRefusedJavaScriptTest extends TestCase
 {
     /**

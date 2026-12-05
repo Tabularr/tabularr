@@ -193,6 +193,65 @@ final class MacosRuntimeTest extends TestCase
         self::assertStringContainsString('it is not a thin 64-bit Mach-O file', $this->check('')['text']);
     }
 
+    /**
+     * The toolchain record names the SDK's version. On macOS 27.2 `xcrun --show-sdk-version` alone
+     * answered "unable to lookup item 'SDKVersion'", so the version is asked of the macOS SDK by
+     * name, and read from the SDK's SDKSettings.json when xcrun gives none, at the path xcrun names
+     * or in the command line tools' folder.
+     */
+    public function testTheToolchainRecordReadsTheSdkVersion(): void
+    {
+        $bash = ContainerEntrypointRefusalTest::bash();
+        if ($bash === null) {
+            self::markTestSkipped('No bash on this host to run the build script\'s function with.');
+        }
+        $script = (string) file_get_contents(dirname(__DIR__, 3) . '/' . self::BUILD);
+        if (preg_match('/^sdk_version\(\) \{\n.*?\n\}\n/ms', $script, $function) !== 1) {
+            self::fail('build-frankenphp.sh has no sdk_version function');
+        }
+        self::assertStringContainsString('echo "SDK $(sdk_version)"', $script);
+
+        $bin = $this->dir . '/bin';
+        $tools = $this->dir . '/tools';
+        $sdk = $this->dir . '/sdk';
+        foreach ([$bin, $tools . '/SDKs/MacOSX.sdk', $sdk] as $folder) {
+            mkdir($folder, 0o777, true);
+        }
+        file_put_contents($sdk . '/SDKSettings.json', '{"DisplayName": "macOS 27.2", "Version": "27.2"}');
+        file_put_contents($tools . '/SDKs/MacOSX.sdk/SDKSettings.json', '{"Version": "26.1"}');
+        $php = ContainerEntrypointRefusalTest::posixPath(PHP_BINARY);
+        file_put_contents($bin . '/php', "#!/bin/bash\nexec '{$php}' \"\$@\"\n");
+        file_put_contents($bin . '/xcode-select', "#!/bin/bash\n[ \"\$*\" = -p ] && echo \"\$TOOLS\"\n");
+        file_put_contents($bin . '/xcrun', <<<'SH'
+            #!/bin/bash
+            case "$MODE $*" in
+                "answers --sdk macosx --show-sdk-version") echo 15.2 ;;
+                "path --sdk macosx --show-sdk-path") echo "$SDK" ;;
+                *) echo "xcrun: error: unable to lookup item 'SDKVersion'" >&2; exit 1 ;;
+            esac
+
+            SH);
+        $read = function (string $mode) use ($bash, $function, $bin, $tools, $sdk): string {
+            $process = new Process(
+                [$bash, '-c', 'PATH="$FAKE_BIN:$PATH"; ' . $function[0] . 'echo "SDK $(sdk_version)"'],
+                null,
+                [
+                    'FAKE_BIN' => ContainerEntrypointRefusalTest::posixPath($bin),
+                    'TOOLS' => ContainerEntrypointRefusalTest::posixPath($tools),
+                    'SDK' => ContainerEntrypointRefusalTest::posixPath($sdk),
+                    'MODE' => $mode,
+                ],
+            );
+            $process->run();
+
+            return trim($process->getOutput());
+        };
+
+        self::assertSame('SDK 15.2', $read('answers'), 'xcrun named the version');
+        self::assertSame('SDK 27.2', $read('path'), 'the SDK at the path xcrun names');
+        self::assertSame('SDK 26.1', $read('neither'), 'the SDK in the command line tools');
+    }
+
     /** Two builds are the same bytes, or differ where a signature may, or differ. */
     public function testTwoBuildsAreCompared(): void
     {

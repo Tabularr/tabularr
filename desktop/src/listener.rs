@@ -259,6 +259,12 @@ fn mac_serves(stream: &TcpStream, trusted: &dyn Fn(i32) -> bool) -> bool {
     true
 }
 
+/// The folders Homebrew keeps Tabularr's versions in, under its prefix on Apple silicon and its
+/// prefix on Intel. A folder of the same shape anywhere else, such as in the home folder, is one any
+/// program of the account can make, so the Server is never trusted from one.
+#[cfg(any(target_os = "macos", test))]
+const HOMEBREW_CELLARS: [&str; 2] = ["/opt/homebrew/Cellar/tabularr", "/usr/local/Cellar/tabularr"];
+
 /// The places the Mac Server's own program runs from, each resolved through its links, because
 /// the kernel names a process's program by its real path.
 ///
@@ -266,7 +272,7 @@ fn mac_serves(stream: &TcpStream, trusted: &dyn Fn(i32) -> bool) -> bool {
 /// `runtime/frankenphp/<key>.noindex/Tabularr.app/Contents/MacOS/frankenphp`, and from the
 /// program's own `runtime/frankenphp/frankenphp` when that build fails. The program is a copy of
 /// the Mac app's Server under its servers folder, the folder the launchd agent's plist names, or a
-/// version in Homebrew's cellar.
+/// version in Homebrew's cellar under one of Homebrew's two prefixes, [`HOMEBREW_CELLARS`].
 #[cfg(any(target_os = "macos", test))]
 #[derive(Debug, Default)]
 struct MacServerPlaces {
@@ -311,10 +317,11 @@ impl MacServerPlaces {
             return false;
         }
         let Some(program) = path.ancestors().nth(3) else { return false };
-        let in_the_cellar = {
-            let parts = names(program);
-            parts.len() >= 4 && parts[parts.len() - 4..parts.len() - 2] == ["Cellar", "tabularr"] && parts[parts.len() - 1] == "libexec"
-        };
+        let in_the_cellar = program.file_name().is_some_and(|name| name == "libexec")
+            && program
+                .ancestors()
+                .nth(2)
+                .is_some_and(|formula| HOMEBREW_CELLARS.iter().any(|cellar| formula == std::path::Path::new(cellar)));
 
         in_the_cellar
             || self.servers.as_deref().is_some_and(|servers| program.parent() == Some(servers))
@@ -1181,6 +1188,10 @@ mod tests {
             "/Users/a/Library/Application Support/com.tabularr.tabularr.shell/server/x/y/runtime/frankenphp/frankenphp",
             "/opt/homebrew/Cellar/other/1/libexec/runtime/frankenphp/frankenphp",
             "/Users/a/src/tabularr/runtime/frankenphp/frankenphp",
+            "/Users/a/x/Cellar/tabularr/1/libexec/runtime/frankenphp/frankenphp",
+            "/Users/a/homebrew/Cellar/tabularr/1/libexec/runtime/frankenphp/frankenphp",
+            "/opt/homebrew/x/Cellar/tabularr/1/libexec/runtime/frankenphp/frankenphp",
+            "/tmp/usr/local/Cellar/tabularr/1/libexec/runtime/frankenphp/frankenphp",
         ] {
             assert!(!places.hold(Path::new(refused)), "{refused} was trusted");
         }
