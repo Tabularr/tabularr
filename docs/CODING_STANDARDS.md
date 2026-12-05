@@ -957,6 +957,15 @@ A browser below the floor gets a message on every full page, drawn by
 `partials/old-browser.php` from its `User-Agent`. The message is a `<details>` in the system's
 colors, because such a browser may read no stylesheet and run no script.
 
+Far below that floor Tabularr arrives unstyled. The stylesheets are
+pulled in as `@import url(…) layer(name)` rather than `<link>`, because `<link>` has no
+layer attribute in any shipping browser and an unlayered sheet would outrank every layered
+one. A browser that does not understand `layer()` treats every one of those imports as an
+invalid at-rule and discards the lot, so the failure is total rather than partial and looks
+like a broken asset path. Measured on Edge 92: raw HTML, no CSS at all, while a current
+browser on the same machine and the same server rendered it correctly. Check the browser
+version before investigating the server.
+
 Chrome's number is the newest first version, in MDN's browser compatibility data, of any
 feature the CSS uses. Firefox's and Safari's are the highest of a feature whose absence breaks
 the UI.

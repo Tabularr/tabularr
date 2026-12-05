@@ -359,7 +359,7 @@ RUN set -eu; \
 # run as, and a NAS whose convention is a different uid, such as TrueNAS SCALE's 568, then
 # gets a container that dies before anything the operator can see. The rendered Caddyfile
 # goes to /data/runtime/Caddyfile, at App\Config\AppDataRoot::caddyfilePath(), so nothing
-# writes into /app at run time and `user: 568:568` starts clean. See README.md "Run the
+# writes into /app at run time and `user: 568:568` starts clean. See docs/PACKAGING.md "Run the
 # container as whoever owns the data".
 #
 # /app stays root-owned and world-readable, which is what a program directory should be.

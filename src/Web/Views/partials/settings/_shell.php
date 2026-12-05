@@ -17,7 +17,7 @@ use App\Web\Presenters\ViewEscape;
  *
  * The page sets `$shellSections` before the require: an ordered map of section id to
  * `['title' => …, 'icon' => Icon::Case or 'fa-…', 'description' => …, 'tag' => …,
- * 'experimental' => bool, 'dev' => bool, 'advanced' => bool, 'group' => …, 'help' => …]`, with the last six optional.
+ * 'experimental' => bool, 'advanced' => bool, 'group' => …, 'help' => …]`, with the last five optional.
  * `experimental` draws the Experimental badge after the title and its tag. `shellTag`
  * and `shellGroup` are what the desktop app shows in place of `tag` and `group`. One list feeds
  * both the section headers and the rail, so a section cannot be on the page and missing from
@@ -36,7 +36,7 @@ use App\Web\Presenters\ViewEscape;
  * advanced switch sits in the page header, from `_advanced.php`.
  */
 
-/** @var array<string, array{title: string, icon: \App\Web\Config\Icon|string, description: string, tag?: string, shellTag?: string, experimental?: bool, dev?: bool, advanced?: bool, group?: string, shellGroup?: string, help?: string}> $shellSections */
+/** @var array<string, array{title: string, icon: \App\Web\Config\Icon|string, description: string, tag?: string, shellTag?: string, experimental?: bool, advanced?: bool, group?: string, shellGroup?: string, help?: string}> $shellSections */
 $shellSections = $shellSections ?? [];
 
 
@@ -54,11 +54,10 @@ $sectionHead = static function (string $id, string $actionsHtml = '') use ($shel
         : 'fa-solid ' . $section['icon']);
     $tag = '';
     if (($section['tag'] ?? '') !== '') {
-        $tone = ($section['dev'] ?? false) ? BadgeTone::Info : BadgeTone::Neutral;
-        $tag = ' ' . Badge::html($section['tag'], $tone, small: true);
+        $tag = ' ' . Badge::html($section['tag'], BadgeTone::Neutral, small: true);
         if (isset($section['shellTag'])) {
-            $tag = ' <span class="settings-in-browser">' . Badge::html($section['tag'], $tone, small: true) . '</span>'
-                . '<span class="settings-in-desktop">' . Badge::html($section['shellTag'], $tone, small: true) . '</span>';
+            $tag = ' <span class="settings-in-browser">' . Badge::html($section['tag'], BadgeTone::Neutral, small: true) . '</span>'
+                . '<span class="settings-in-desktop">' . Badge::html($section['shellTag'], BadgeTone::Neutral, small: true) . '</span>';
         }
     }
     if ($section['experimental'] ?? false) {
@@ -71,7 +70,7 @@ $sectionHead = static function (string $id, string $actionsHtml = '') use ($shel
     $actions = $actionsHtml !== '' ? '<div class="settings-section-actions">' . $actionsHtml . '</div>' : '';
 
     return '<header class="settings-section-head">'
-        . '<span class="icon-tile icon-tile--sm' . (($section['dev'] ?? false) ? ' icon-tile--info' : '') . '"><i class="' . $iconClasses . '" aria-hidden="true"></i></span>'
+        . '<span class="icon-tile icon-tile--sm"><i class="' . $iconClasses . '" aria-hidden="true"></i></span>'
         . '<div class="settings-section-text"><h2>' . ViewEscape::escape($section['title']) . $tag . '</h2>' . $description . '</div>'
         . $actions
         . '</header>';
@@ -95,9 +94,8 @@ $shellRail = static function () use ($shellSections): string {
                 : '<div class="section-nav-sep" role="presentation"></div>';
             $group = $sectionGroup;
         }
-        $dev = ($section['dev'] ?? false) ? ' ' . Badge::html('Dev', BadgeTone::Info, small: true) : '';
         $advanced = ($section['advanced'] ?? false) ? ' data-advanced' : '';
-        $links .= '<a class="section-nav-item section-nav-item--sm section-nav-item--strip-narrow settings-rail-link" href="#' . ViewEscape::escape($id) . '"' . $advanced . '>' . ViewEscape::escape($section['title']) . $dev . '</a>';
+        $links .= '<a class="section-nav-item section-nav-item--sm section-nav-item--strip-narrow settings-rail-link" href="#' . ViewEscape::escape($id) . '"' . $advanced . '>' . ViewEscape::escape($section['title']) . '</a>';
     }
     return '<nav class="settings-rail" aria-label="On this page" data-settings-rail>'
         . '<div class="settings-rail-title">On this page</div>'

@@ -14,6 +14,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Progress\ChangeCountListener;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\LanguageUtils;
@@ -469,6 +470,9 @@ class MetadataProviderTitleSync
             $this->workChunk($context, $titles, $chunk);
             $done += count($chunk);
             $progress->advance($done, $total);
+            if ($progress instanceof ChangeCountListener) {
+                $progress->countChanged($context->stats->changed(), $done);
+            }
         }
         // A title an earlier chunk anchored to a record a stronger anchor now holds is worked once
         // more, so it is not left on another title's record until the next scan.

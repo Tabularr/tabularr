@@ -200,6 +200,7 @@ class ScannedFilePipeline
         private readonly ?SubtitleChecks $subtitleChecks = null,
         private readonly ?EmbeddedTrackChecks $embeddedTrackChecks = null,
         private readonly ?OwedHandoverRepository $owedHandovers = null,
+        private readonly ?FileNameIndexPause $fileNameIndexPause = null,
     ) {
         $this->volumeSettleWait = $volumeSettleWait ?? VolumeSettleWait::system();
         $this->rowUpdatePublisher = new NullRowUpdatePublisher();
@@ -254,6 +255,33 @@ class ScannedFilePipeline
         bool                 $reparseAbsoluteNumbers = false,
         ScanStart            $start = ScanStart::Automatic,
         ?string              $scanStartedAt = null,
+    ): array {
+        // A walk that adds many files sets the index of the file names aside and builds it once
+        // when it ends, here, however it ends. One that died left it set aside, and this one
+        // builds it first. See FileNameIndexPause.
+        $this->fileNameIndexPause?->beginWalk()->log($this->resultHandler, __METHOD__);
+        try {
+            return $this->walkAndReconcile($rowUpdatePublisher, $progress, $scope, $reparseAbsoluteNumbers, $start, $scanStartedAt);
+        } finally {
+            if ($this->fileNameIndexPause?->isSetAside() === true) {
+                $progress->note('building the index of the file names');
+            }
+            $this->fileNameIndexPause?->endWalk()->log($this->resultHandler, __METHOD__);
+        }
+    }
+
+    /**
+     * The walk and comparison of {@see reconcile()}.
+     *
+     * @return array{ScanState, array<int, string>, array<int, string>} [state, cleanupDirs, cleanupFiles]
+     */
+    private function walkAndReconcile(
+        RowUpdatePublisher   $rowUpdatePublisher,
+        ScanProgressReporter $progress,
+        ScanScope            $scope,
+        bool                 $reparseAbsoluteNumbers,
+        ScanStart            $start,
+        ?string              $scanStartedAt,
     ): array {
         $walkBegan = DbClock::now();
         $this->rowUpdatePublisher = $rowUpdatePublisher;
@@ -1974,6 +2002,7 @@ class ScannedFilePipeline
             return;
         }
 
+        $this->fileNameIndexPause?->beforeNewFiles($state->stats()->getNewFiles(), count($batch));
         $registered = [];
         $written = count($batch) === 1 ? null : $this->mediaWriteTransaction->run(function () use ($batch, $state, &$registered): Result {
             // A retry after a busy database runs this again from the first file.

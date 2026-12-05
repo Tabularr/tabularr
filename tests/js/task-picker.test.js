@@ -628,6 +628,25 @@ describe('dashboard folder-selection step', () => {
         expect(folderRequest[0]).toContain('library_level=1');
     });
 
+    /**
+     * The folder step opens on Library Paths each time it is shown, wherever its picker was left,
+     * and the picker keeps the folders checked there.
+     */
+    it('opens the folder step on Library Paths again each time it is shown, with every check kept', async () => {
+        await openAndChoose();
+        modalRoot.querySelector('[data-fp-folder][data-path="/media/Movies/Alpha"] [data-fp-checkbox]').click();
+        const childrenRequests = () => globalThis.fetch.mock.calls.filter(([url]) => String(url).startsWith('/partials/folder-picker/children'));
+        expect(childrenRequests()).toHaveLength(0);
+
+        modalRoot.querySelector('[data-action="task-picker.folders-back"]').click();
+        selectPickerTask('convert');
+        await vi.waitFor(() => expect(childrenRequests()).toHaveLength(1));
+
+        const url = new URL(String(childrenRequests()[0][0]), 'http://x');
+        expect(url.searchParams.get('path')).toBe('');
+        await vi.waitFor(() => expect(modalRoot.querySelector('[data-fp-folder][data-path="/media/Movies/Alpha"]')?.classList.contains('is-selected')).toBe(true));
+    });
+
     it('opens the media header action on the tasks, and the folders it chooses are the target', async () => {
         document.body.dataset.page = 'media-table';
         window.appState.selectedRowIds = new Set(['41']);
@@ -710,6 +729,30 @@ describe('dashboard folder-selection step', () => {
 
             expect(shown).toHaveBeenCalledWith('Task queued (#5).', {placement: 'stack'});
             shown.mockRestore();
+        });
+
+        /**
+         * Run & Monitor opens the task monitor, which names the task, its number, and that it is
+         * queued, so a queued toast would say it twice and cover the monitor's buttons.
+         */
+        it('says nothing in a toast when Run & Monitor opens the task monitor', async () => {
+            const shown = vi.spyOn(toast, 'success').mockImplementation(() => document.createElement('div'));
+            const ajax = vi.fn();
+            vi.stubGlobal('htmx', {ajax});
+            const anchor = document.createElement('div');
+            anchor.id = 'task-log-modal-anchor';
+            document.body.append(anchor);
+            globalThis.fetch.mockResolvedValueOnce({ok: true, status: 200, json: async () => ({ok: true, data: {job_id: 5}})});
+
+            try {
+                await launchBulkTask('find-unrecorded', {found_files: 'list'}, true);
+
+                expect(shown).not.toHaveBeenCalled();
+                expect(ajax).toHaveBeenCalledWith('GET', '/partials/task-monitor/5', {target: '#task-log-modal-anchor', swap: 'innerHTML'});
+            } finally {
+                anchor.remove();
+                shown.mockRestore();
+            }
         });
     });
 

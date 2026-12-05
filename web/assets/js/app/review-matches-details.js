@@ -4,10 +4,13 @@
  * chevron at the right edge of its summary. None asks the server, because every candidate's
  * Details is drawn with the page and only hidden.
  *
- * The page's choice is remembered in this browser and kept on the page's box, whose inside a
- * view, a type or a page replaces, so it outlasts each swap. A title's own choice is kept on its
- * row and holds until the switch is used again, and a candidate's own choice is kept on the
- * candidate and holds until its title's button or the switch is used again.
+ * The switch's choice is remembered in this browser for each view alone, whichever kind or page
+ * it shows, and kept on the page's box with the view it is for, so it outlasts a swap of the kind
+ * or the page. The page draws each view with its own default, on for a Matched view and off for
+ * every other, so the script applies only a remembered choice that differs and a view never opens
+ * a moment after it shows. A title's own choice is kept on its row and holds until the switch is
+ * used again, and a candidate's own choice is kept on the candidate and holds until its title's
+ * button or the switch is used again.
  *
  * On a Matched view, Details opens a title's comparison with each provider's record, and Rematch
  * opens what a person needs to choose another match, which stays closed below it until then,
@@ -15,21 +18,37 @@
  */
 import {registerActions} from "app/actions";
 
-const STORAGE_KEY = "review_matches_details";
+const STORAGE_PREFIX = "review_matches_details:";
 
-/** @returns {boolean} Whether this browser last turned Details on for the page. */
-export function rememberedDetails() {
+/** The one choice every view shared before each view kept its own, which nothing reads. */
+const SHARED_KEY = "review_matches_details";
+
+try {
+    localStorage.removeItem(SHARED_KEY);
+} catch {
+    // A browser that refuses storage holds nothing to remove.
+}
+
+/**
+ * @param {string} view
+ * @returns {boolean|null} Whether this browser last turned Details on for the view, or null when it never chose.
+ */
+export function rememberedDetails(view) {
     try {
-        return localStorage.getItem(STORAGE_KEY) === "1";
+        const held = localStorage.getItem(STORAGE_PREFIX + view);
+        return held === "1" || held === "0" ? held === "1" : null;
     } catch {
-        return false;
+        return null;
     }
 }
 
-/** @param {boolean} on */
-function rememberDetails(on) {
+/**
+ * @param {string} view
+ * @param {boolean} on
+ */
+function rememberDetails(view, on) {
     try {
-        localStorage.setItem(STORAGE_KEY, on ? "1" : "0");
+        localStorage.setItem(STORAGE_PREFIX + view, on ? "1" : "0");
     } catch {
         // A browser that refuses storage still opens Details for this visit.
     }
@@ -110,16 +129,30 @@ export function setPageDetails(scope, on) {
 }
 
 /**
- * The page's choice a swapped-in view, type or page draws with: the one the page's box holds
- * from this visit, else the one this browser remembered. The box answers first because a
- * browser that refuses storage remembers nothing, and Details would close on every swap.
+ * The choice a swapped-in kind or page of a view draws with: the one the page's box holds for the
+ * view from this visit, else the one this browser remembered for it, else the view's default. The
+ * box answers first because a browser that refuses storage remembers nothing, and Details would
+ * go back to the default on every swap.
  *
  * @param {HTMLElement|null} scope
+ * @param {string} view
+ * @param {boolean} fallback The view's default, which the page drew.
  * @returns {boolean}
  */
-export function pageDetails(scope) {
+export function pageDetails(scope, view, fallback) {
     const held = scope?.dataset.details;
-    return held === "on" || held === "off" ? held === "on" : rememberedDetails();
+    if (scope?.dataset.detailsView === view && (held === "on" || held === "off")) {
+        return held === "on";
+    }
+    return rememberedDetails(view) ?? fallback;
+}
+
+/**
+ * @param {HTMLElement} input
+ * @returns {{view: string, fallback: boolean}} The view the switch is for and its default.
+ */
+function switchView(input) {
+    return {view: input.dataset.detailsView ?? "", fallback: input.dataset.detailsDefault === "on"};
 }
 
 /**
@@ -170,21 +203,31 @@ registerActions({
     },
     "review-matches.details": (input) => {
         const on = input instanceof HTMLInputElement && input.checked;
-        rememberDetails(on);
+        const {view} = switchView(input);
+        rememberDetails(view, on);
         const scope = scopeOf(input);
         if (scope) {
+            scope.dataset.detailsView = view;
             setPageDetails(scope, on);
         }
     },
     "review-matches.details-mount": (input) => {
         const scope = scopeOf(input);
-        const on = pageDetails(scope);
+        const {view, fallback} = switchView(input);
+        const on = pageDetails(scope, view, fallback);
+        if (!scope) {
+            return;
+        }
+        scope.dataset.detailsView = view;
+        if (on === fallback) {
+            // The page drew the view's default, so nothing moves.
+            scope.dataset.details = on ? "on" : "off";
+            return;
+        }
         if (input instanceof HTMLInputElement) {
             input.checked = on;
         }
-        if (scope) {
-            setPageDetails(scope, on);
-        }
+        setPageDetails(scope, on);
     },
     "review-matches.title-details": (button) => {
         const row = rowOf(button);

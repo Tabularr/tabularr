@@ -86,6 +86,9 @@ final class TmdbModule implements ConnectionModule
                 // TMDB has no page of its own for a new episode group, which the Episode Groups
                 // section of a series' edit page holds.
                 seasonsPage: 'https://www.themoviedb.org/tv/{id}/edit?active_nav_item=episode_groups',
+                // The External IDs section of TMDB's edit page has a TheTVDB ID field for a show
+                // and none for a movie, as TMDB's API reference lists them, checked 2026-12-05.
+                takesIds: ['movie' => ['imdb'], 'series' => ['tvdb', 'imdb']],
             ),
         ];
     }

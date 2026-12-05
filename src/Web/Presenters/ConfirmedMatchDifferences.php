@@ -18,14 +18,16 @@ final readonly class ConfirmedMatchDifferences
     /**
      * @param string $service The provider type, such as `themoviedb`.
      * @param string $label The provider's name, such as TMDB.
-     * @param list<array{what: string, title: string, candidate: string, match: string, fix: string}> $rows
+     * @param list<array{what: string, title: string, candidate: string, match: string, fix: string, note: string, titleLinks: list<array{label: string, id: string, url: string, gone: bool}>, candidateLinks: list<array{label: string, id: string, url: string, gone: bool}>}> $rows
      * @param string $unread The line shown in place of the table when the record could not be compared, or ''.
+     * @param string $record The confirmed record's name with its year, such as "Severance (2022)", which the line that says the match was confirmed names, or '' when the record could not be read.
      */
     public function __construct(
         public string $service,
         public string $label,
         public array $rows,
         public string $unread = '',
+        public string $record = '',
     ) {}
 
     /**
