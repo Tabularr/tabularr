@@ -829,6 +829,11 @@ All notable changes to this project are documented here. The format follows
   search box shrank below 280 pixels once every other control had given way. Back, Forward, and
   Reload now leave the top bar last, as they do in a window under 960 pixels, and Alt+Left,
   Alt+Right, and F5 still go back, go forward, and reload.
+- **UI — A group of Episode Matching lists the series it counts while Tabularr regroups many
+  series.** Just after a connection was turned on or off, or during a first scan, a group counted
+  the series it held before while its list left out each series that had moved, so Ready to Switch
+  could count 135 series and say that no series was in the group. The list now holds the series
+  the count counts until the background runner has stored the new groups.
 - **Connections — A card names the order a Plex library follows right after a first scan.**
   Tabularr read a library's default order only when it read every library of the Plex server, which
   a first scan and a scan of selected folders don't do, so a card said only *the library's default

@@ -1294,7 +1294,8 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   page, and its search read an index and never sort the library. A page reads the rows of its own
   25 series alone, and Export Table as CSV reads the rows of its group 500 series at a time. A page
   leaves out a series that a write moved to another group between the two reads, so it never lists
-  a series under a group it left. The counts of Title Matching, which the overview and the top bar read,
+  a series under a group it left, except while more series are owed than a read works out, as
+  [Stored groups](#stored-groups) says. The counts of Title Matching, which the overview and the top bar read,
   are stored by `ProviderMatchReview::titleFigures()` once for every worker in `SharedCounts`, which
   FILTERS.md describes, until a table they read changes, keyed by the settings and the connections
   they follow. The count of Moved Titles beside them is stored the same way, and reads the
@@ -1339,7 +1340,9 @@ reads them through an index.
 - While more than 50 series are owed, as after a connection was turned on or off or during the
   first scan of new series, a read shows the groups stored last for the series it does not work
   out. A count then trails the database until the background runner has stored the owed series,
-  which took 2 to 3.5 seconds for all 10,873 series of a large library on a Linux server.
+  which took 2 to 3.5 seconds for all 10,873 series of a large library on a Linux server, and a
+  page lists the series its count counts, each card drawn from what the series holds now, so a
+  group never counts series its page leaves out.
 - The top bar reads only what can wait, which is the few counts of Title Matching, the stored groups, and
   Media Server Episodes. A Metadata Matches page reads its figures once and gives them to its own top
   bar, so one request reads them once.

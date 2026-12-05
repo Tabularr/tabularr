@@ -223,8 +223,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
     /**
      * While more series are owed than a read works out, as after a connection was turned off, a
-     * read shows the groups stored last, and once the background runner stored them it shows the
-     * new ones. A Plex that is turned off leaves an ended series nothing to rest on.
+     * read counts and lists the groups stored last, and once the background runner stored them it
+     * shows the new ones. A Plex that is turned off leaves an ended series nothing to rest on.
      */
     public function testWhileMoreSeriesAreOwedThanAReadWorksOutItShowsTheStoredGroups(): void
     {
@@ -240,6 +240,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         self::assertFalse($this->store()->snapshot()->getValue()->complete);
         self::assertSame($before, $this->review()->counts()->getValue(), 'The read shows the groups stored last.');
+        self::assertCount($before['ended'], $this->review()->page(EpisodeOrderGroup::Ended, -1, 0)->getValue(), 'The list of a group holds the series its count counts.');
+        self::assertCount(0, $this->review()->page(EpisodeOrderGroup::Needs, -1, 0)->getValue(), 'A group the stored groups name no series in lists none.');
         $duty = new EpisodeOrderGroupDuty($this->store(), new class implements MonotonicClock {
             public function now(): float
             {
