@@ -13,7 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v294 to v295: each media server library stores the episode order its series follow when they
+ * v295 to v296: each media server library stores the episode order its series follow when they
  * set none, in `mediaserver_libraries.episode_order`, so the Episode Matching area of Metadata
  * Matches can name the order a series in Plex follows by its library's default, as the Set Episode
  * Order in Plex dialog does, without asking Plex.
@@ -22,11 +22,11 @@ use App\Core\Models\Result;
  * fills it. The step changes no row. One transaction covers it, so a failure changes nothing, and a
  * second run finds the column and adds nothing.
  */
-final class V295LibraryEpisodeOrder implements MigrationStep
+final class V296LibraryEpisodeOrder implements MigrationStep
 {
     public function targetVersion(): int
     {
-        return 295;
+        return 296;
     }
 
     public function describe(): string

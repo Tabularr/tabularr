@@ -1510,7 +1510,7 @@ final class CurrentSchema
         $this->db->exec(self::MATCHES_FETCHED_INDEX);
         // The live files by media item, which the Posters view's set reads. See V294PostersMatchIndex.
         $this->db->exec(self::POSTERS_MATCH_INDEX);
-        // The episode order each media server library follows. See V295LibraryEpisodeOrder.
+        // The episode order each media server library follows. See V296LibraryEpisodeOrder.
         $this->ddl->addColumnIfMissing('mediaserver_libraries', 'episode_order', self::MEDIASERVER_LIBRARY_EPISODE_ORDER);
     }
 
