@@ -24,6 +24,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — A click on a row and the title page no longer read every NFO file.** Each click
+  on a row of the Media page and each title page asked whether any NFO file had been filled by
+  reading every NFO file Tabularr lists, two or three times. A new index of the filled files answers
+  that at once, so the panel of a file took 0.07 s warm on a library of 1,072,115 files instead of
+  0.31 to 0.37 s, and 0.22 s instead of 2.1 s the first time, and the title page 0.11 s instead of
+  0.34 to 0.46 s.
 - **UI — The Active Now cards on the Task Dashboard show after 2 seconds and go oldest first.** A
   run's card shows once the run has existed for 2 seconds instead of 5, and stays 3 seconds after
   the run ends instead of 10. The cards now go in the order the runs were queued, so the run that
