@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
-use App\Connections\Registry\ConnectionTypeCatalog;
-
 /**
  * The credit a metadata provider's terms ask for where its data shows: what came from it, then
  * its name or mark, linked to the provider's site when its terms ask for a direct link. See
@@ -32,31 +30,24 @@ final readonly class ProviderCredit
             ? '<span class="provider-credit-name">' . ViewEscape::escape($label) . '</span>'
             : '<img class="provider-credit-logo" src="/assets/img/' . ViewEscape::escape($logo) . '" alt="' . ViewEscape::escape($label) . '">';
         if ($url !== '') {
-            $mark = '<a class="provider-credit-link" href="' . ViewEscape::escape($url) . '" target="_blank" rel="noopener noreferrer">' . $mark . '</a>';
+            $mark = self::anchor($mark, $url, '');
         }
 
         return '<span class="' . ViewEscape::escape('provider-credit' . ($extra === '' ? '' : ' ' . $extra)) . '">'
             . ViewEscape::escape($what) . ' from ' . $mark . '</span>';
     }
 
-    /**
-     * One credit for each provider type, with its name, its mark and the link its terms ask for.
-     *
-     * @param list<string> $types Connection types, such as `themoviedb` or `thetvdb`.
-     */
-    public static function forTypes(string $what, array $types, string $extra = ''): string
+    /** A source's name linked to its page, opened in a new tab, with the app's tooltip where one is given. */
+    public static function link(string $name, string $url, string $tooltip = ''): string
     {
-        $credits = [];
-        foreach (array_unique($types) as $type) {
-            $credits[] = self::html(
-                $what,
-                ConnectionTypeCatalog::attributionName($type) ?? '',
-                ConnectionTypeCatalog::attributionLogo($type) ?? '',
-                $extra,
-                ConnectionTypeCatalog::attributionUrl($type) ?? '',
-            );
-        }
+        return self::anchor(ViewEscape::escape($name), $url, $tooltip);
+    }
 
-        return implode('', $credits);
+    /** The link around markup the caller has already escaped. */
+    private static function anchor(string $innerHtml, string $url, string $tooltip): string
+    {
+        return '<a class="provider-credit-link" href="' . ViewEscape::escape($url) . '" target="_blank" rel="noopener noreferrer"'
+            . ($tooltip === '' ? '' : ' data-tooltip="' . ViewEscape::escape($tooltip) . '"') . '>'
+            . $innerHtml . '</a>';
     }
 }

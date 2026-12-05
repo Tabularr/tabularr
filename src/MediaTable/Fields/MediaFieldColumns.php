@@ -45,6 +45,7 @@ final class MediaFieldColumns
             'countries' => 'countries_json',
             'summary'   => 'summary_id',
             'metadata_choices' => 'metadata_choices_json',
+            'metadata_sources' => 'metadata_sources_json',
         ],
         'media_volumes' => [
             'summary' => 'summary_id',
@@ -175,6 +176,17 @@ final class MediaFieldColumns
     ];
 
     /**
+     * The fields whose column holds a JSON object whose keys are the names, in the order they are
+     * shown, such as the counts of `media_title_details.metadata_sources_json`. The cell shows the
+     * keys as a list and a filter matches a key, and the values say nothing a person picks by.
+     *
+     * @var array<string, list<string>>
+     */
+    private const array JSON_NAME_KEYS = [
+        'media_title_details' => ['metadata_sources'],
+    ];
+
+    /**
      * The fields whose column holds a JSON object of leftover tags, shown as the document.
      *
      * @var array<string, list<string>>
@@ -190,6 +202,12 @@ final class MediaFieldColumns
     public static function holdsJsonNameList(string $table, string $field): bool
     {
         return in_array($field, self::JSON_NAME_LISTS[$table] ?? [], true);
+    }
+
+    /** Whether `$field` of `$table` holds a JSON object whose keys are names. */
+    public static function holdsJsonNameKeys(string $table, string $field): bool
+    {
+        return in_array($field, self::JSON_NAME_KEYS[$table] ?? [], true);
     }
 
     /** Whether `$field` of `$table` holds a JSON array of remote ids. */

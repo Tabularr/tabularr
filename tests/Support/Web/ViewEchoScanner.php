@@ -366,9 +366,9 @@ final class ViewEchoScanner
         // started and ended through `Callout::open()` and `Callout::close()` with fixed classes.
         'ExperimentalNotice::badge' => \App\Web\Presenters\ExperimentalNotice::class,
         // A metadata provider's credit escapes its words, its label, its mark's file and its
-        // classes, and the credits by type join those credits.
+        // classes, and a source's link escapes its name, its web address and its tooltip.
         'ProviderCredit::html' => \App\Web\Presenters\ProviderCredit::class,
-        'ProviderCredit::forTypes' => \App\Web\Presenters\ProviderCredit::class,
+        'ProviderCredit::link' => \App\Web\Presenters\ProviderCredit::class,
         // A provider's mark in a table heading escapes the provider's name and its logo's file.
         'ProviderMark::html' => \App\Web\Presenters\ProviderMark::class,
         // An ID with its site escapes the site's name, the ID, and the web address, and the rest

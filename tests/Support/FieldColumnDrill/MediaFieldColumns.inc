@@ -43,6 +43,12 @@ final class MediaFieldColumns
         return LiveMediaFieldColumns::holdsJsonNameList($table, $field);
     }
 
+    /** Whether `$field` holds a JSON object keyed by names. A rename leaves the answer as it is. */
+    public static function holdsJsonNameKeys(string $table, string $field): bool
+    {
+        return LiveMediaFieldColumns::holdsJsonNameKeys($table, $field);
+    }
+
     /** Whether `$field` holds a JSON list of ids. A rename leaves the answer as it is. */
     public static function holdsJsonIdList(string $table, string $field): bool
     {

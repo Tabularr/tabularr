@@ -803,7 +803,6 @@ final class MediaTableServiceFolderFetchTest extends TestCase
             $config ?? self::createStub(Config::class),
             \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
             \Tests\Support\Web\TitleArtworkUrlsFactory::withoutProviders(self::createStub(\App\Core\Database\MainDatabase::class), self::createStub(\App\Connections\Registry\ConnectionRegistry::class)),
-            \Tests\Support\Web\TitleProviderCreditsFactory::withoutProviders(self::createStub(\App\Core\Database\MainDatabase::class)),
             self::createStub(\App\Connections\Registry\ConnectionRegistry::class),
             \Tests\Support\MetadataProvider\FixedNfoIds::none(),
             self::createStub(\App\Web\Services\FolderValues::class),

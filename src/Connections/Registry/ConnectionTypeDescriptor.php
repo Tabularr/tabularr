@@ -65,6 +65,7 @@ final readonly class ConnectionTypeDescriptor
      * @param array<string, string> $searchPages A metadata provider's search page, keyed as `$titlePages`, with `{query}` for the name searched for.
      * @param array<string, string> $addPages A metadata provider's page for adding a title, keyed as `$titlePages`, which may pass through its sign-in page first.
      * @param string|null $seasonsPage A metadata provider's page where a person changes how a series is split in seasons, with `{id}` for the provider's id, or null.
+     * @param string|null $detailsSource Where a media manager's own details come from, as the key a title's stored metadata sources name it by, such as `thetvdb` for Sonarr, which the detail band's Metadata line names beside the manager, or null for every other type.
      * @param string|null $slugSeasonsPage A metadata provider's series page opened on its seasons, with `{slug}` for the word the provider names the series by in its addresses, which a series whose slug is kept opens in place of `$seasonsPage`, or null when the provider has none.
      */
     public function __construct(
@@ -121,6 +122,7 @@ final readonly class ConnectionTypeDescriptor
         public ?string $slugSeasonsPage = null,
         public array $followsKinds = [],
         public array $ownGroupFields = [],
+        public ?string $detailsSource = null,
     ) {}
 
     /** The name a scan lane of this type goes by: its short name, or its label when it has none. */

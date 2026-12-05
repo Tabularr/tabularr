@@ -8,6 +8,7 @@ use App\Config\Model\MetadataSource;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Utils\Cast;
+use App\Library\Merge\MetadataSourceCounts;
 use App\Library\MetadataChoices\MetadataChoicePart;
 use App\Library\Release\ReleaseFactsParser;
 use App\MediaInfo\Display\ServiceKind;
@@ -117,6 +118,7 @@ final class FieldValueNames
             'title.kind'                       => self::KINDS,
             'title.first_source'               => self::metadataSources(),
             'title.metadata_choices'           => MetadataChoicePart::labels(),
+            'title.metadata_sources'           => MetadataSourceCounts::names(),
             'nfo_file.state'                   => NfoColumnGroups::stateLabels(),
             'title.next_episode_fit'           => NextEpisodeFit::labels(),
             'title.status',

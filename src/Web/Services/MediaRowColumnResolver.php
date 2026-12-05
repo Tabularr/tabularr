@@ -374,7 +374,7 @@ class MediaRowColumnResolver
     }
 
     /**
-     * The visible columns that hold a JSON array of names, keyed by row key, with the table
+     * The visible columns that hold a JSON array of names, or an object whose keys are names, keyed by row key, with the table
      * and column a decode warning names.
      *
      * @param string[] $visibleColumnKeys
@@ -391,7 +391,7 @@ class MediaRowColumnResolver
             }
             $group = Cast::toString($column['group'] ?? '');
             $field = Cast::toString($column['field'] ?? '');
-            if (!MediaColumnReferenceCatalog::holdsJsonNameList($group, $field)) {
+            if (!MediaColumnReferenceCatalog::holdsJsonNameList($group, $field) && !MediaColumnReferenceCatalog::holdsJsonNameKeys($group, $field)) {
                 continue;
             }
             $lists[Cast::toString($column['row_key'] ?? '')] = [
@@ -455,7 +455,8 @@ class MediaRowColumnResolver
         }
 
         $labels = [];
-        foreach ($values as $value) {
+        // An object's names are its keys, such as the sources of `{"radarr":14,"plex":2}`.
+        foreach (array_is_list($values) ? $values : array_keys($values) as $value) {
             $name = mb_trim(Cast::toString($value));
             if ($name !== '') {
                 $labels[] = $name;

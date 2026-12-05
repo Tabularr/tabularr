@@ -409,6 +409,7 @@ class MetadataMergeService
         'collection'         => SQLITE3_TEXT,
         'first_source'          => SQLITE3_TEXT,
         'metadata_choices_json' => SQLITE3_TEXT,
+        'metadata_sources_json' => SQLITE3_TEXT,
     ];
 
     /** The fields that keep their stored value where no source gives one. */
@@ -1929,11 +1930,15 @@ class MetadataMergeService
     private function computeMergedTitleFields(array $row, array $precedence, array $fieldPrecedence = [], ?array $fallback = null, ?string $firstSource = null, array $chosenParts = [], bool $originalTitle = false): ?array
     {
         $fields = [];
+        // The source that won each field, which the stored counts read. It rides on the picks the
+        // merge makes anyway, so counting adds no read and no statement.
+        $winners = [];
         foreach (self::titleFieldMap() as $canonicalField => $sourceColumns) {
-            $fields[$canonicalField] = self::withoutZeroDuration(
-                $canonicalField,
-                $this->pickValue($row, $sourceColumns, $fieldPrecedence[$canonicalField] ?? $precedence, in_array($canonicalField, self::JSON_LIST_FIELDS, true)),
-            );
+            $picked = $this->pickFrom($row, $sourceColumns, $fieldPrecedence[$canonicalField] ?? $precedence, in_array($canonicalField, self::JSON_LIST_FIELDS, true));
+            $fields[$canonicalField] = self::withoutZeroDuration($canonicalField, $picked['value'] ?? null);
+            if ($picked !== null && $fields[$canonicalField] !== null) {
+                $winners[$canonicalField] = $picked['source'];
+            }
         }
         // A value whose last source is a file Tabularr wrote stays, under every source that answers.
         foreach (array_diff(array_keys(NfoOwnRow::TITLE), self::KEPT_FIELDS) as $ownField) {
@@ -1943,6 +1948,7 @@ class MetadataMergeService
         }
         if ($originalTitle && self::usesOriginalTitle($row, $fields['original_title'] ?? null)) {
             $fields['title'] = $fields['original_title'];
+            $winners['title'] = $winners['original_title'] ?? null;
         }
         // A non-destructive field keeps its current canonical value when no participating
         // source provides one. That protects the external ids and, for a music title whose
@@ -1955,22 +1961,40 @@ class MetadataMergeService
                     ? $own ?? $fallback[$nonDestructiveField]
                     : self::keptValue($row, $nonDestructiveField);
                 $fields[$nonDestructiveField] = $kept === null || $kept === '' ? $own ?? $kept : $kept;
+                // A stored value, the path's, or a file Tabularr wrote is no source's.
+                unset($winners[$nonDestructiveField]);
             }
         }
-        $fields['title'] = self::keptName($row, $fields['title'] ?? null);
+        $picked = $fields['title'] ?? null;
+        $fields['title'] = self::keptName($row, $picked);
+        if ($fields['title'] !== $picked) {
+            unset($winners['title']);
+        }
 
         // A language the person's first source answers stands as that source answers it.
         $firstLanguage = self::titleFieldMap()['original_language'][$firstSource ?? ''] ?? null;
         if ($firstLanguage === null || ($row[$firstLanguage] ?? '') === '') {
-            $fields['original_language'] = $this->originalLanguage($fields['original_language'] ?? null, $row['s_lang'] ?? null);
+            $merged = $fields['original_language'] ?? null;
+            $fields['original_language'] = $this->originalLanguage($merged, $row['s_lang'] ?? null);
+            if ($fields['original_language'] !== $merged) {
+                $winners['original_language'] = MetadataSource::SERVARR;
+            }
         }
 
         // Lidarr and the tags both feed release_kind, so the merged value is closed to one
         // vocabulary whichever source won.
         $fields['release_kind'] = ReleaseKindVocabulary::canonical(is_string($fields['release_kind'] ?? null) ? $fields['release_kind'] : null);
+        if ($fields['release_kind'] === null) {
+            unset($winners['release_kind']);
+        }
 
         $fields['first_source'] = $firstSource ?? $precedence[0] ?? null;
         $fields['metadata_choices_json'] = $chosenParts === [] ? null : Json::encodeValue($chosenParts);
+        $fields['metadata_sources_json'] = MetadataSourceCounts::json(
+            array_filter($winners, static fn(?string $source): bool => $source !== null && $source !== NfoOwnRow::SOURCE),
+            array_values(array_filter([$firstSource, ...$precedence], is_string(...))),
+            RowCast::string($row['s_service'] ?? null),
+        );
 
         $mergedTitle = is_string($fields['title'] ?? null) ? (string) $fields['title'] : '';
         $normalized = $mergedTitle !== '' ? TitleNormalizer::normalize($mergedTitle) : '';

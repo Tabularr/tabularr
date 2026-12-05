@@ -45,6 +45,7 @@ final class TitleDetailFields
         'summary',
         'first_source',
         'metadata_choices',
+        'metadata_sources',
         'next_episode',
         'next_episode_fit',
     ];

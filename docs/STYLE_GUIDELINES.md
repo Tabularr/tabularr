@@ -2784,17 +2784,25 @@ shows: a muted noun phrase, then the provider's name or mark, linked to its site
 ask for a link. A provider's images carry no credit of their own. One markup source:
 `App\Web\Presenters\ProviderCredit::html()`, given what came from the provider, the name its
 connection type declares as `attributionName` or else its label, and the mark it declares as
-`attributionLogo`. `ProviderCredit::forTypes()` writes one
-credit per connection type.
+`attributionLogo`. `ProviderCredit::link()` writes a source's name linked to its page, which the
+detail band's Metadata line uses for each source it names.
 
 - The mark is 10px tall and keeps its own colors and proportions, below the app's own marks, as
   TMDB's terms require. A provider with no mark is named in text.
-- A placement hook on the credit sets its color where the ground needs it, as the detail panel's
-  band does over artwork.
+- A link under the pointer or the keyboard takes the text color and an underline, never the
+  accent, which disappears into a band over artwork. A ground whose text is not `--text` names its
+  own in `--provider-credit-link-hover`, as the detail band does with `--header-text`.
 
 ```php
-<?= ProviderCredit::forTypes('Metadata', $metadataCredits, 'media-detail__metadata-credit') ?>
+<?= ProviderCredit::html('Candidates', ConnectionTypeCatalog::attributionName($type) ?? '', ConnectionTypeCatalog::attributionLogo($type) ?? '', '', $url) ?>
 ```
+
+The detail band's Metadata line, "Metadata from Radarr, TMDB, and Plex", sits at the band's
+bottom right in the band's own text color and at the caption size, and
+`App\Web\Presenters\MetadataSourcesLine` draws it. Each name is a part that never wraps inside, the
+first holding "Metadata from", so a narrow band breaks the line only between names and every line
+ends at the right edge. The word Metadata and each name carry the app's tooltip, with no underline
+until a link is under the pointer.
 
 ### Chip
 
@@ -3276,8 +3284,9 @@ take their widths from `breakdown-num` and `breakdown-pct` under `--fixed`.
 Stylesheet `media-panel.css`. The band above the media table, which shows one view at a time:
 `media-panel-view--idle` for the library band, `media-panel-view--details` for a loaded title
 or file, and `media-panel-view--selection` for the selection band. `app/panel-layout` writes the
-view onto the frame as `data-view`. The frame's height is the band's, Full at 122px or Slim at
-44px as the panel shell's `data-band` says, the same for all three views, so the table stays
+view onto the frame as `data-view`. The frame's height is the band's, Full at 122px, or 140px
+below the Narrow breakpoint, where a title band puts its line of sources over its tabs, or Slim
+at 44px as the panel shell's `data-band` says, the same for all three views, so the table stays
 where it is when the selection changes, and the slim library band is one line with the
 library's name, its figures, its recent count, and Explore Library. The 220px sheet adds to it
 while the shell's `data-sheet` is `open`: the tabs' panes under the detail and selection bands
@@ -3336,7 +3345,10 @@ The detail view itself is `media-detail-panel.css`, the `media-detail` feature:
   and the library are marked by a `--header-mark-border` edge with no fill, in the band's font
   with even digits, and the code takes no copy button, since a double click selects it. A title
   with alternate titles ends its line in `media-detail__aka`, a `chip-tooltip-host` that lists
-  them on hover and pins them on a click or Enter. The artwork sits in `media-detail__clip`, drawn at the band plus
+  them on hover and pins them on a click or Enter. The title's copy slot is
+  `media-detail__title-slot`, whose hover area runs from the title to that icon, or to the
+  artist's name of an album, or across the room its hidden button keeps at the end of the line,
+  so the pointer on the empty space where the button appears shows it. The artwork sits in `media-detail__clip`, drawn at the band plus
   the sheet's height, so opening the sheet uncovers more of the same picture.
 - `media-detail__backdrop` draws the artwork, and `App\Web\Presenters\TitleBackdrop` orders the
   images it tries. An episode's still comes first, then the wide artwork the setting prefers and

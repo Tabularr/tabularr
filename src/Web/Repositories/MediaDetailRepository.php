@@ -66,7 +66,7 @@ use App\MetadataProvider\Support\MetadataProviderWinningRow;
  *     music_album?: string|null, music_album_performer?: string|null, music_track_title?: string|null,
  *     music_track_position?: int|null, music_track_total?: int|null, music_disc_position?: int|null,
  *     music_label?: string|null, music_genre?: string|null, album_disc_count?: int|null,
- *     library_name?: string|null, title_certification?: string|null
+ *     library_name?: string|null, title_certification?: string|null, metadata_sources_json?: string|null
  * }
  * @phpstan-type TitleRow = array{
  *     id: int, title: string, title_path: string, file_count: int, season_count: int, episode_count: int,
@@ -80,7 +80,8 @@ use App\MetadataProvider\Support\MetadataProviderWinningRow;
  *     artist?: string|null, release_kind?: string|null,
  *     musicbrainz_artist_id?: string|null, musicbrainz_release_group_id?: string|null,
  *     musicbrainz_release_id?: string|null, album_disc_count?: int|null,
- *     library_name?: string|null, library_id?: int|null, title_certification?: string|null
+ *     library_name?: string|null, library_id?: int|null, title_certification?: string|null,
+ *     metadata_sources_json?: string|null
  * }
  */
 class MediaDetailRepository
@@ -177,6 +178,7 @@ class MediaDetailRepository
                       AND mm.part_position IS NOT NULL AND mm.part_position > 0
                 ) AS album_disc_count,
                 mtd.certification AS title_certification,
+                mtd.metadata_sources_json,
                 (SELECT lib.name FROM media_items mil
                     INNER JOIN media_files mfl ON mfl.media_item_id = mil.id AND mfl.deleted_at IS NULL
                     INNER JOIN libraries lib ON lib.id = mfl.library_id
@@ -267,6 +269,7 @@ class MediaDetailRepository
             'summary'           => RowCast::string($row['title_summary'] ?? null),
             'library_name'      => RowCast::string($row['library_name'] ?? null),
             'certification'     => RowCast::string($row['title_certification'] ?? null),
+            'metadata_sources_json' => RowCast::string($row['metadata_sources_json'] ?? null),
         ] + self::mediaServerDetailKeys($row), 'Title detail query complete for id=' . $titleId, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -704,6 +707,7 @@ class MediaDetailRepository
                 mm.musicbrainz_recording_id,
                 mm.musicbrainz_work_id,
                 mtd.certification AS title_certification,
+                mtd.metadata_sources_json,
                 lib.name AS library_name,
                 mf.library_id,
                 {$mediaServers['select']},
@@ -821,6 +825,7 @@ class MediaDetailRepository
             'library_name'     => RowCast::string($row['library_name'] ?? null),
             'library_id'       => RowCast::int($row['library_id'] ?? 0),
             'certification'    => RowCast::string($row['title_certification'] ?? null),
+            'metadata_sources_json' => RowCast::string($row['metadata_sources_json'] ?? null),
             'summary'          => RowCast::string($row['title_summary'] ?? null),
             'entries'          => $entries,
         ] + self::mediaServerDetailKeys($row), 'Detail query complete for id=' . $mediaFileId, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
