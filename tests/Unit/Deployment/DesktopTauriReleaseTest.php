@@ -65,8 +65,11 @@ final class DesktopTauriReleaseTest extends TestCase
         self::assertSame(1, preg_match('/^\[package\].*?^version = "([^"]+)"/ms', $manifest, $own), 'The copy names no version.');
         self::assertSame(1, preg_match('/^\[dependencies\.tauri\]\nversion = "([0-9]+\.[0-9]+)/m', $manifest, $wants), 'The copy names no tauri requirement.');
 
-        self::assertSame([$own[1]], self::locked()['tauri-plugin-single-instance'] ?? [], 'desktop/Cargo.lock should resolve the copy in desktop/crates/ and no other release of the plugin.');
-        self::assertStringStartsWith($wants[1] . '.', self::locked()['tauri'][0] ?? '', 'The copy of the single-instance plugin is a release made for another Tauri minor than the one the window resolves.');
-        self::assertStringContainsString("tauri-plugin-single-instance {$own[1]}", self::read('desktop/crates/tauri-plugin-single-instance/README.md'), 'The copy\'s README names another release than its manifest.');
+        $version = $own[1] ?? '';
+        $minor = $wants[1] ?? '';
+
+        self::assertSame([$version], self::locked()['tauri-plugin-single-instance'] ?? [], 'desktop/Cargo.lock should resolve the copy in desktop/crates/ and no other release of the plugin.');
+        self::assertStringStartsWith($minor . '.', self::locked()['tauri'][0] ?? '', 'The copy of the single-instance plugin is a release made for another Tauri minor than the one the window resolves.');
+        self::assertStringContainsString("tauri-plugin-single-instance {$version}", self::read('desktop/crates/tauri-plugin-single-instance/README.md'), "The copy's README names another release than its manifest.");
     }
 }
