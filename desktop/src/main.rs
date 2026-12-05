@@ -2520,11 +2520,11 @@ fn service_down() -> (&'static str, bool) {
     }
 }
 
-/// The first line of [`held_port_report`] when every holder is a FrankenPHP, with `%s` standing
-/// for Tabularr and `%d` for the port. It is the text `PortConflictReport.php` writes for another
+/// The first sentence of [`held_port_report`] when every holder is a Tabularr runtime's FrankenPHP,
+/// with `%s` standing for Tabularr and `%d` for the port, which ends with a colon and the holders. It is the text `PortConflictReport.php` writes for another
 /// copy of Tabularr on Windows and macOS, and a test holds the two the same.
 #[cfg(any(target_os = "linux", test))]
-const HELD_BY_A_COPY: &str = "Another copy of %s is using port %d, so this one cannot start.";
+const HELD_BY_A_COPY: &str = "Another copy of %s is using port %d, so this one cannot start";
 
 /// The first way out [`held_port_report`] lists when every holder is a FrankenPHP, the same text
 /// as `PortConflictReport.php`'s.
@@ -2555,12 +2555,6 @@ fn held_port_report(port: u16, holders: &[listener::PortHolder], config: &std::p
             named.push(&holder.named);
         }
     }
-    let who = match named.as_slice() {
-        [] => String::new(),
-        [one] => format!(" It is {one}."),
-        [first, second] => format!(" They are {first} and {second}."),
-        [rest @ .., last] => format!(" They are {}, and {last}.", rest.join(", ")),
-    };
     let config = config.display();
     let a_copy = !holders.is_empty() && holders.iter().all(|holder| holder.tabularr);
     // Each way out is one item of one list, so a choice is said once.
@@ -2569,9 +2563,17 @@ fn held_port_report(port: u16, holders: &[listener::PortHolder], config: &std::p
             HELD_BY_A_COPY.replace("%s", "Tabularr").replace("%d", &port.to_string()),
             format!("To start this one, do one of these:\n{OPEN_THAT_COPY}\n{STOP_THAT_COPY}"),
         )
+    } else if named.len() > 1 {
+        (format!("Other programs are using port {port}, so Tabularr cannot start"), "To start Tabularr, do one of these:\n- Close those programs.".to_string())
     } else {
-        let close = if named.len() > 1 { "- Close those programs." } else { "- Close that program." };
-        (format!("Another program is using port {port}, so Tabularr cannot start."), format!("To start Tabularr, do one of these:\n{close}"))
+        (format!("Another program is using port {port}, so Tabularr cannot start"), "To start Tabularr, do one of these:\n- Close that program.".to_string())
+    };
+    // Each program stands on a line of its own, as in the Server's own report, so a name is never
+    // broken inside a sentence.
+    let who = if named.is_empty() {
+        ".".to_string()
+    } else {
+        named.iter().fold(":".to_string(), |lines, one| format!("{lines}\n    {one}"))
     };
 
     format!(
@@ -3721,12 +3723,17 @@ fn agreed_to_stop").nth(1).expect("the macOS question");
         let one = held_port_report(7676, &[program("python3 (pid 2829)"), program("python3 (pid 2829)")], config);
         assert_eq!(
             one,
-            "Another program is using port 7676, so Tabularr cannot start. It is python3 (pid 2829).\n\nTo start Tabularr, do one of these:\n- Close that program.\n- Give Tabularr another port. Set \"server.port\" to a free one, such as 7677, in this file, which you open as root, and then start Tabularr again:\n    /var/lib/tabularr/config.json\n\nFor example, this command opens the file as root:\n    sudoedit /var/lib/tabularr/config.json"
+            "Another program is using port 7676, so Tabularr cannot start:\n    python3 (pid 2829)\n\nTo start Tabularr, do one of these:\n- Close that program.\n- Give Tabularr another port. Set \"server.port\" to a free one, such as 7677, in this file, which you open as root, and then start Tabularr again:\n    /var/lib/tabularr/config.json\n\nFor example, this command opens the file as root:\n    sudoedit /var/lib/tabularr/config.json"
         );
         let two = held_port_report(7676, &[program("python3 (pid 1)"), program("node (pid 2)")], config);
-        assert!(two.contains(" They are python3 (pid 1) and node (pid 2).\n") && two.contains("\n- Close those programs.\n"), "{two}");
+        assert!(
+            two.starts_with("Other programs are using port 7676, so Tabularr cannot start:\n    python3 (pid 1)\n    node (pid 2)\n\n") && two.contains("\n- Close those programs.\n"),
+            "{two}"
+        );
         let three = held_port_report(65535, &[program("a (pid 1)"), program("b (pid 2)"), program("c (pid 3)")], config);
-        assert!(three.contains("They are a (pid 1), b (pid 2), and c (pid 3).") && three.contains("such as 65534"));
+        assert!(three.contains(":\n    a (pid 1)\n    b (pid 2)\n    c (pid 3)\n\n") && three.contains("such as 65534"), "{three}");
+        let none = held_port_report(7676, &[], config);
+        assert!(none.starts_with("Another program is using port 7676, so Tabularr cannot start.\n\n"), "{none}");
         for line in one.lines().chain(two.lines()) {
             assert!(line.is_empty() || line.starts_with("    ") || line.ends_with('.') || line.ends_with(':'), "a sentence broken by hand: {line}");
         }
@@ -3748,16 +3755,17 @@ fn agreed_to_stop").nth(1).expect("the macOS question");
         let runtime = |named: &str| listener::PortHolder { named: named.into(), tabularr: true };
         let copy = held_port_report(7676, &[runtime("frankenphp (pid 3788)")], config);
         assert!(
-            copy.starts_with("Another copy of Tabularr is using port 7676, so this one cannot start. It is frankenphp (pid 3788).\n\nTo start this one, do one of these:\n- Open that copy instead of this one.\n- Stop that copy.\n- Give Tabularr another port."),
+            copy.starts_with("Another copy of Tabularr is using port 7676, so this one cannot start:\n    frankenphp (pid 3788)\n\nTo start this one, do one of these:\n- Open that copy instead of this one.\n- Stop that copy.\n- Give Tabularr another port."),
             "{copy}"
         );
         assert!(!copy.contains("Close"), "{copy}");
         let shared = held_port_report(7676, &[runtime("frankenphp (pid 1)"), program("python3 (pid 2)")], config);
-        assert!(shared.starts_with("Another program is using port 7676, so Tabularr cannot start. "), "{shared}");
+        assert!(shared.starts_with("Other programs are using port 7676, so Tabularr cannot start:\n"), "{shared}");
         assert!(!shared.contains("Open that copy"), "{shared}");
         let named_alike = held_port_report(7676, &[program("frankenphp (pid 4120)")], config);
         assert!(
-            named_alike.starts_with("Another program is using port 7676, so Tabularr cannot start. It is frankenphp (pid 4120).
+            named_alike.starts_with("Another program is using port 7676, so Tabularr cannot start:
+    frankenphp (pid 4120)
 
 To start Tabularr, do one of these:
 - Close that program.

@@ -8,7 +8,8 @@ import {blocksOf, render} from '../../desktop/assets/splash-message.js';
 // shows each paragraph as text that wraps at the width of the block, the ways out as a bulleted
 // list, and a path or a command on a line of its own in a monospace font.
 const report = [
-    'Another program is using port 7676, so Tabularr cannot start. It is powershell.exe (pid 12256).',
+    'Another program is using port 7676, so Tabularr cannot start:',
+    '    C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe (pid 12256)',
     '',
     'To start Tabularr, do one of these:',
     '- Close that program.',
@@ -24,7 +25,8 @@ const report = [
 describe('the start screen message', () => {
     it('reads paragraphs, a list whose item holds its path, and a command', () => {
         expect(blocksOf(report)).toEqual([
-            {kind: 'text', lines: ['Another program is using port 7676, so Tabularr cannot start. It is powershell.exe (pid 12256).']},
+            {kind: 'text', lines: ['Another program is using port 7676, so Tabularr cannot start:']},
+            {kind: 'code', lines: ['C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe (pid 12256)']},
             {kind: 'text', lines: ['To start Tabularr, do one of these:']},
             {
                 kind: 'list',
@@ -52,6 +54,7 @@ describe('the start screen message', () => {
             'Give Tabularr another port. Set "server.port" to a free one, such as 7677, in this file, and then start Tabularr again:',
         ]);
         expect([...box.querySelectorAll('code')].map((code) => code.textContent)).toEqual([
+            'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe (pid 12256)',
             'C:\\ProgramData\\Tabularr\\config.json',
             'Set-NetFirewallRule -DisplayName Tabularr -LocalPort 7677',
         ]);
