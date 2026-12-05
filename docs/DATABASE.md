@@ -351,6 +351,12 @@ of 12 in every preset, schedule, and waiting run that held the old default of 20
 a waiting run kept. A number a person chose stays, and a run that started or finished keeps the 20
 it ran with.
 
+V305 takes `und` out of Subtitle Languages to Keep of Remove Subtitles in Other Languages in every
+preset, schedule, and waiting run that held the old default of `en`, `und`, and `mul`, and in the
+preset a waiting run kept, because Remove Undetermined Subtitles decides a track tagged `und` before
+the list is read. A list a person chose stays, and a run that started or finished keeps the list it
+ran with.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write
