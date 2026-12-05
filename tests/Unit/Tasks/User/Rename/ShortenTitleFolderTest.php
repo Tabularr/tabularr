@@ -151,8 +151,8 @@ final class ShortenTitleFolderTest extends TestCase
             return Result::successWithInt(1);
         });
         $names = self::createStub(ShortenedFileNameRepository::class);
-        $names->method('record')->willReturnCallback(function (string $path, string $from): Result {
-            $this->recorded[] = [PathNormalizer::normalize($path), $from];
+        $names->method('record')->willReturnCallback(function (string $path, string $previous): Result {
+            $this->recorded[] = [PathNormalizer::normalize($path), basename($previous)];
 
             return Result::successWithInt(1);
         });

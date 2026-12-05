@@ -357,7 +357,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
                 return Result::fileSystemFailure('Could not rename the file')->withCause($renamed);
             }
             $this->shortenedTo[PathNormalizer::onDiskKey($newFile)] = basename($realPath);
-            $this->titleFolders->recordShortened($newFile, basename($realPath))->log($this->resultHandler, __METHOD__);
+            $this->titleFolders->recordShortened($newFile, $realPath)->log($this->resultHandler, __METHOD__);
 
             $this->logger->verbose('The task succeeds.');
 

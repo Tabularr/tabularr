@@ -374,13 +374,13 @@ class TitleFolderShortening
     }
 
     /**
-     * Records that the file now at `$path` got its name from the task, so Rename Files in Media
-     * Manager does not give it the long name back.
+     * Records that the file now at `$path`, which was at `$previousPath`, got its name from the
+     * task, so Rename Files in Media Manager does not give it the long name back.
      *
      * @return Result<int>
      */
-    public function recordShortened(string $path, string $shortenedFrom): Result
+    public function recordShortened(string $path, string $previousPath): Result
     {
-        return $this->shortenedNames->record($path, $shortenedFrom, DbClock::now());
+        return $this->shortenedNames->record($path, $previousPath, DbClock::now());
     }
 }

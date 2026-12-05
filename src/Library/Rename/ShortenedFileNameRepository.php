@@ -34,24 +34,39 @@ class ShortenedFileNameRepository
 
     /**
      * Records that the file now at `$path` got its name from Shorten Long Paths for Windows, and
-     * had the name `$shortenedFrom` before.
+     * was at `$previousPath` before. A file the task shortens again keeps the name it had before
+     * the first cut, and its record moves to the new path, so no record stays at a path no file
+     * has.
      *
      * @return Result<int>
      */
-    public function record(string $path, string $shortenedFrom, string $now): Result
+    public function record(string $path, string $previousPath, string $now): Result
     {
-        return $this->runner->execute(
+        $new = PathNormalizer::normalize($path);
+        $previous = PathNormalizer::normalize($previousPath);
+        $recorded = $this->runner->execute(
             'INSERT INTO media_file_shortened_names (file_path, shortened_from, shortened_at)
-             VALUES (:path, :from, :now)
+             VALUES (:path, COALESCE((SELECT shortened_from FROM media_file_shortened_names WHERE file_path = :previous), :from), :now)
              ON CONFLICT(file_path) DO UPDATE SET
                  shortened_from = excluded.shortened_from,
                  shortened_at = excluded.shortened_at',
             [
-                ':path' => [PathNormalizer::normalize($path), SQLITE3_TEXT],
-                ':from' => [$shortenedFrom, SQLITE3_TEXT],
-                ':now'  => [$now, SQLITE3_TEXT],
+                ':path'     => [$new, SQLITE3_TEXT],
+                ':previous' => [$previous, SQLITE3_TEXT],
+                ':from'     => [basename($previous), SQLITE3_TEXT],
+                ':now'      => [$now, SQLITE3_TEXT],
             ],
             'record',
+            LogCategory::forClass(self::class),
+        );
+        if ($recorded->isFailure() || $previous === $new) {
+            return $recorded;
+        }
+
+        return $this->runner->execute(
+            'DELETE FROM media_file_shortened_names WHERE file_path = :previous',
+            [':previous' => [$previous, SQLITE3_TEXT]],
+            'recordForget',
             LogCategory::forClass(self::class),
         );
     }

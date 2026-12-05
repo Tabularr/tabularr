@@ -41,14 +41,33 @@ final class ShortenedFileNameRepositoryTest extends TestCase
 
     public function testAShortenedFileIsFoundByItsPathAndALaterShorteningReplacesItsRecord(): void
     {
-        self::assertSucceeded($this->repository->record('/media/Show (2024)/S01/Show - S01E01 - A Lo....mkv', 'Show - S01E01 - A Long Title.mkv', '2026-12-05 10:00:00'));
-        self::assertSucceeded($this->repository->record('/media/Show (2024)/S01/Show - S01E01 - A Lo....mkv', 'Show - S01E01 - A Longer Title.mkv', '2026-12-05 11:00:00'));
+        $short = '/media/Show (2024)/S01/Show - S01E01 - A Lo....mkv';
+        self::assertSucceeded($this->repository->record($short, '/media/Show (2024)/S01/Show - S01E01 - A Long Title.mkv', '2026-12-05 10:00:00'));
+        self::assertSucceeded($this->repository->record($short, '/media/Show (2024)/S01/Show - S01E01 - A Longer Title.mkv', '2026-12-05 11:00:00'));
 
         self::assertSame(
-            ['/media/Show (2024)/S01/Show - S01E01 - A Lo....mkv' => 'Show - S01E01 - A Longer Title.mkv'],
-            self::assertSucceeded($this->repository->shortenedAmong(['/media/Show (2024)/S01/Show - S01E01 - A Lo....mkv', '/media/Show (2024)/S01/Show - S01E02.mkv'])),
+            [$short => 'Show - S01E01 - A Longer Title.mkv'],
+            self::assertSucceeded($this->repository->shortenedAmong([$short, '/media/Show (2024)/S01/Show - S01E02.mkv'])),
         );
         self::assertSame([], self::assertSucceeded($this->repository->shortenedAmong([])));
+        self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_file_shortened_names'));
+    }
+
+    /**
+     * A file the task shortens again, after a lower limit or a shorter folder, keeps the name it
+     * had before the first cut, and its record moves to the new name rather than staying behind
+     * at a path no file has.
+     */
+    public function testAFileShortenedAgainKeepsItsFirstNameAndLeavesNoRecordBehind(): void
+    {
+        $long = '/media/Film (2025)/Film The Room in the Tower (2025).mkv';
+        $first = '/media/Film (2025)/Film The... (2025).mkv';
+        $second = '/media/Film (2025)/Film... (2025).mkv';
+        self::assertSucceeded($this->repository->record($first, $long, '2026-12-05 10:00:00'));
+
+        self::assertSucceeded($this->repository->record($second, $first, '2026-12-05 11:00:00'));
+
+        self::assertSame([$second => 'Film The Room in the Tower (2025).mkv'], self::assertSucceeded($this->repository->shortenedAmong([$first, $second])));
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_file_shortened_names'));
     }
 }
