@@ -6,6 +6,7 @@ namespace App\Web\Repositories;
 
 use App\Config\SettingsRegistry;
 use App\Core\Database\BuiltQuery;
+use App\Core\Database\Changes\ConnectionChangeMarks;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteConnection;
@@ -31,6 +32,7 @@ use App\Web\Query\CalculatedRollupMaterializer;
 use App\Web\Query\FilterSetMaterializer;
 use App\Web\Query\FlatSortPlan;
 use App\Web\Query\FlatSortPlanBuilder;
+use App\Web\Query\FolderCountLock;
 use App\Web\Query\KeptFlatOrders;
 use App\Web\Query\MediaTableIndexHints;
 use App\Web\Query\MediaTableJoins;
@@ -75,6 +77,7 @@ class MediaTableRepository
         private readonly SearchFileEstimate $searchFileEstimate,
         private readonly int $rowListKeyRows = self::ROW_LIST_KEY_ROWS,
         private readonly ?KeptFlatOrders $keptFlatOrders = null,
+        private readonly ?FolderCountLock $countLock = null,
     ) {
         $this->db = $mainDatabase->getDb();
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
@@ -109,7 +112,9 @@ class MediaTableRepository
         }
 
         return $this->inMaterializedRequest($state, $visibleColumnKeys, function (MediaQueryState $tableState) use ($state, $visibleColumnKeys): Result {
-            $result = $this->fetchRowsInner($tableState, $visibleColumnKeys);
+            // A view whose own query cannot be kept may keep an order that reads the sets just read.
+            $kept = $state->additionalFilesApplies() ? null : $this->keptFlatBlock($tableState, $visibleColumnKeys, true);
+            $result = $kept ?? $this->fetchRowsInner($tableState, $visibleColumnKeys);
             if ($result->isFailure()) {
                 return $result;
             }
@@ -634,14 +639,14 @@ class MediaTableRepository
      * @param string[] $visibleColumnKeys
      * @return Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int}>|null
      */
-    private function keptFlatBlock(MediaQueryState $state, array $visibleColumnKeys): ?Result
+    private function keptFlatBlock(MediaQueryState $state, array $visibleColumnKeys, bool $materialized = false): ?Result
     {
         if ($this->keptFlatOrders === null || !self::keepsFlatOrder($state)) {
             return null;
         }
         $startedAt = $this->monotonicClock->now();
-        $plain = $state->withoutTempTables();
-        if ($this->mediaTableQueryBuilder->buildKeptOrderQuery($plain) === null) {
+        $plain = $this->keptOrderSource($state, $materialized);
+        if ($plain === null) {
             return null;
         }
         $key = sha1(implode(' ', [$state->cacheKey(), $state->sort, $state->dir, $state->naturalSort ? 'natural' : 'binary']));
@@ -683,6 +688,31 @@ class MediaTableRepository
             'Table query complete.',
             LogLevel::Verbose,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The state whose order {@see KeptFlatOrders} keeps, or null when none can be kept. Before the
+     * request's sets are read it is the view's own query, which reads the database's tables, so the
+     * change journal keeps the order across a scan's writes. When that query cannot be kept, because
+     * it reads a calculated field or this worker found that the journal does not cover what it
+     * reads, the order of a request whose sets are `$materialized` reads the filter sets and rollups
+     * it read, which {@see SharedQuerySets} stores at change counts, and is kept while none of those
+     * counts moved. It is a copy, because the request stops naming its sets when it ends, and the
+     * order is built after that.
+     */
+    private function keptOrderSource(MediaQueryState $state, bool $materialized): ?MediaQueryState
+    {
+        $plain = $state->withoutTempTables();
+        $plainOrder = $this->mediaTableQueryBuilder->buildKeptOrderQuery($plain);
+        $keepsPlain = $plainOrder !== null && ($this->keptFlatOrders === null || !$this->keptFlatOrders->refuses($plainOrder));
+        if (!$materialized) {
+            return $keepsPlain ? $plain : null;
+        }
+        if ($keepsPlain || ($state->materializedFilterSets === [] && !$state->useMaterializedCalcRollups)) {
+            return null;
+        }
+
+        return $this->mediaTableQueryBuilder->buildKeptOrderQuery($state) === null ? null : clone $state;
     }
 
     /** Whether a page of the Flat view `$state` is read from the order {@see KeptFlatOrders} keeps, see {@see keptFlatBlock()}. */
@@ -1001,14 +1031,29 @@ class MediaTableRepository
 
         $countQuery = $this->mediaTableQueryBuilder->buildCountQuery($state, $visibleColumnKeys);
         if (!$state->isPersistable()) {
-            $stamp = $this->transientCountMemo->sharedStamp($keptKey, [$countQuery->sql]);
-            $found = $stamp === null ? null : $this->countCache->find($state->cacheKey(), $stamp)->log($this->resultHandler, __METHOD__);
-            $shared = $found !== null && $found->isSuccess() ? $found->getValue() : null;
+            $shared = $this->sharedCount($state, $keptKey, $marks, $countQuery->sql);
             if ($shared !== null) {
-                $this->transientCountMemo->storeUnlessChanged($keptKey, $marks, $shared['total_files'], null, [$countQuery->sql]);
-
-                return Result::successWithInt($shared['total_files'], 'Count kept by another worker.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+                return $shared;
             }
+            // The browser asks for a view's first two blocks at once, and each web worker may
+            // take one. A count kept on change counts holds for both, so one of them counts and
+            // the other reads what it stored, see FolderCountLock.
+            if ($this->countLock !== null && $this->transientCountMemo->sharedStamp($keptKey, [$countQuery->sql]) !== null) {
+                $startedAt = $this->monotonicClock->now();
+
+                return $this->countLock->run('flat count ' . $state->cacheKey(), function () use ($state, $keptKey, $marks, $countQuery, $startedAt): Result {
+                    $stored = $this->sharedCount($state, $keptKey, $marks, $countQuery->sql);
+                    if ($stored !== null) {
+                        $this->logger->debug(sprintf('Flat count read in %.2fms after another request counted it.', ($this->monotonicClock->now() - $startedAt) * 1000), LogCategory::forClass(self::class));
+
+                        return $stored;
+                    }
+
+                    return $this->countTransient($state, $keptKey, $marks, $countQuery);
+                });
+            }
+
+            return $this->countTransient($state, $keptKey, $marks, $countQuery);
         }
         $countResult = $this->sqliteStatementRunner->fetchScalarInt(
             $countQuery->sql,
@@ -1016,12 +1061,6 @@ class MediaTableRepository
             'fetchRows count',
             LogCategory::forClass(self::class),
         );
-        if ($countResult->isSuccess() && !$state->isPersistable()) {
-            $kept = $this->transientCountMemo->storeUnlessChanged($keptKey, $marks, $countResult->getValue(), null, [$countQuery->sql]);
-            if ($kept !== null) {
-                $this->countCache->store($state->cacheKey(), $kept, $countResult->getValue(), 0)->log($this->resultHandler, __METHOD__);
-            }
-        }
         if ($countResult->isFailure() || $cacheKey === null || $stamp === null) {
             return $countResult;
         }
@@ -1029,6 +1068,49 @@ class MediaTableRepository
         $this->countCache
             ->store($cacheKey, $stamp, $countResult->getValue(), 0)
             ->log($this->resultHandler, __METHOD__);
+
+        return $countResult;
+    }
+
+    /**
+     * The count of a view `cache_folder_counts` refuses that another worker stored while nothing
+     * it reads has changed since, which this worker's memo then keeps as well, or null.
+     *
+     * @return Result<int>|null
+     */
+    private function sharedCount(MediaQueryState $state, string $keptKey, ?ConnectionChangeMarks $marks, string $countSql): ?Result
+    {
+        $stamp = $this->transientCountMemo->sharedStamp($keptKey, [$countSql]);
+        $found = $stamp === null ? null : $this->countCache->find($state->cacheKey(), $stamp)->log($this->resultHandler, __METHOD__);
+        $shared = $found !== null && $found->isSuccess() ? $found->getValue() : null;
+        if ($shared === null) {
+            return null;
+        }
+        $this->transientCountMemo->storeUnlessChanged($keptKey, $marks, $shared['total_files'], null, [$countSql]);
+
+        return Result::successWithInt($shared['total_files'], 'Count kept by another worker.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Counts a view `cache_folder_counts` refuses, keeps the count in this worker's memo, and
+     * stores one kept on change counts in `cache_folder_counts` for the other worker.
+     *
+     * @return Result<int>
+     */
+    private function countTransient(MediaQueryState $state, string $keptKey, ?ConnectionChangeMarks $marks, BuiltQuery $countQuery): Result
+    {
+        $countResult = $this->sqliteStatementRunner->fetchScalarInt(
+            $countQuery->sql,
+            $countQuery->bindings,
+            'fetchRows count',
+            LogCategory::forClass(self::class),
+        );
+        if ($countResult->isSuccess()) {
+            $kept = $this->transientCountMemo->storeUnlessChanged($keptKey, $marks, $countResult->getValue(), null, [$countQuery->sql]);
+            if ($kept !== null) {
+                $this->countCache->store($state->cacheKey(), $kept, $countResult->getValue(), 0)->log($this->resultHandler, __METHOD__);
+            }
+        }
 
         return $countResult;
     }

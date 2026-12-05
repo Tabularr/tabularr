@@ -614,6 +614,7 @@ final class CalculatedFieldExecutionTest extends TestCase
             self::createStub(ResultHandler::class),
             new MediaTableQueryBuilder(),
             new \App\Core\Database\Changes\ConnectionChangeProbe($libraryDb, new SqliteRunnerFactory(), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class)),
+            \Tests\Support\Web\SharedQuerySetsFixture::store($libraryDb, self::createStub(LoggerInterface::class)),
         );
     }
 

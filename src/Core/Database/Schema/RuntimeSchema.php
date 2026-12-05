@@ -536,6 +536,11 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
+        foreach (self::sharedQuerySetStatements() as $sql) {
+            /* sql-identifier: sharedQuerySetStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
         // After every table it watches, because a trigger needs its table. See R85TableChangeCounts
         // and R86OwedReadCountsWithoutOldPlexRequests.
         foreach (TableChangeCounts::statements(TableChangeCounts::RUNTIME, 'runtime') as $sql) {
@@ -1705,6 +1710,59 @@ final class RuntimeSchema
                 PRIMARY KEY (order_id, position)
             ) WITHOUT ROWID',
             'CREATE INDEX IF NOT EXISTS "runtime"."cache_flat_order_files_file" ON "cache_flat_order_files" (order_id, file_id)',
+        ];
+    }
+
+    /**
+     * The sets, rollups, and folder structures the Media table builds for a request, stored once
+     * for every web worker, see {@see \App\Web\Query\SharedQuerySets}. A row of `cache_query_sets`
+     * is one build of one kind under one key, with the change journal's token and the change count
+     * of each table its statements read, which say whether it still holds, and what the kind keeps
+     * beside its rows in `meta_json`. The keys of a filter set or of the titles Additional Files
+     * reads are rows of `cache_query_set_keys`, the folder and title groups of Additional Files
+     * rows of `cache_query_set_groups`, and the folders of a Folder view rows of
+     * `cache_query_set_folders`, each under the build's id. A rollup is a table of its own,
+     * named in `meta_json`, because each rollup has its own columns. Tabularr can lose every row,
+     * because the next request that misses one builds it.
+     *
+     * @return list<string>
+     */
+    public static function sharedQuerySetStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_query_sets" (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind          TEXT    NOT NULL,
+                set_key       TEXT    NOT NULL,
+                journal_token TEXT    NOT NULL,
+                watched_json  TEXT    NOT NULL,
+                meta_json     TEXT    NOT NULL,
+                built_at      INTEGER NOT NULL,
+                read_at       INTEGER NOT NULL
+            )',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_query_sets_key" ON "cache_query_sets" (kind, set_key, id)',
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_query_set_keys" (
+                set_id INTEGER NOT NULL,
+                id     INTEGER
+            )',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_query_set_keys" ON "cache_query_set_keys" (set_id, id)',
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_query_set_groups" (
+                set_id         INTEGER NOT NULL,
+                directory      TEXT    NOT NULL,
+                media_title_id INTEGER,
+                match_count    INTEGER NOT NULL
+            )',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_query_set_groups" ON "cache_query_set_groups" (set_id, directory, media_title_id)',
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_query_set_folders" (
+                set_id      INTEGER NOT NULL,
+                n           INTEGER NOT NULL,
+                group_label TEXT    NOT NULL,
+                cnt         INTEGER NOT NULL,
+                spellings   INTEGER NOT NULL,
+                ends        INTEGER NOT NULL,
+                PRIMARY KEY (set_id, n)
+            ) WITHOUT ROWID',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_cache_query_set_folders_ends" ON "cache_query_set_folders" (set_id, ends)',
         ];
     }
 

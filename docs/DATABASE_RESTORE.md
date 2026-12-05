@@ -165,7 +165,10 @@ The settling also gives the staged file's change journal a new token. runtime.db
 counts of Folder views and the file orders of Flat views, and brings them up to date from the
 journal's rows, but the files a backup brings back differ from the replaced database's with no row
 for any of them, so a kept view or order whose token differs is built again rather than read, as
-CACHING.md "Kept Folder views" and "Kept Flat view orders" say. A backup
+CACHING.md "Kept Folder views" and "Kept Flat view orders" say. The Media table's shared sets,
+the filter sets, rollups, folder structures, and folder orders both web workers read, carry the
+token they were built under as well, so a restore has each of them built again, as CACHING.md
+"Shared Media table sets" says. A backup
 from before the journal has no token to renew, and gets a new one when the update creates the
 journal, as a new database does.
 
