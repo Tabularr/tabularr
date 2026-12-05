@@ -39,19 +39,7 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
     protected function setUp(): void
     {
         $this->bootTheApp('hot-plans');
-        $db = $this->appDb();
-        self::assertTrue($db->exec('ANALYZE'), $db->lastErrorMsg());
-        self::assertTrue($db->exec('DELETE FROM sqlite_stat1'), $db->lastErrorMsg());
-        $insert = $db->prepare('INSERT INTO sqlite_stat1 (tbl, idx, stat) VALUES (:tbl, :idx, :stat)');
-        self::assertNotFalse($insert, $db->lastErrorMsg());
-        foreach (LiveLibraryStatistics::ROWS as [$table, $index, $stat]) {
-            $insert->bindValue(':tbl', $table, SQLITE3_TEXT);
-            $insert->bindValue(':idx', $index, $index === null ? SQLITE3_NULL : SQLITE3_TEXT);
-            $insert->bindValue(':stat', $stat, SQLITE3_TEXT);
-            self::assertNotFalse($insert->execute(), $db->lastErrorMsg());
-        }
-        // Loads the statistics into this connection's planner.
-        self::assertTrue($db->exec('ANALYZE sqlite_schema'), $db->lastErrorMsg());
+        LiveLibraryStatistics::installOn($this->appDb());
     }
 
     protected function tearDown(): void
