@@ -24,6 +24,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Backup — The page that offers the backup from before an update is wider.** When this version
+  of Tabularr finds data that a newer version changed, the page that offers to restore the backup
+  from before the update showed the backup's file name and its folder broken over two lines. The
+  page is wider now, so a usual name and folder fit on one line each, and a longer one wraps inside
+  the page with the backup's size kept whole.
+
 - **UI — The Episode Matching area of Metadata Matches names the order a series follows through its
   Plex library.** A series that sets no order of its own in Plex follows its library's default, and
   its card now says which one, such as *Plex: the library's default, The Movie Database (Aired)*, as *Set
