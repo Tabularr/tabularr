@@ -20,17 +20,17 @@ final class LibraryDefaultViewControl
      * `$name`, and `$attributes` go on each input, such as the data attribute a script finds them
      * by.
      *
-     * @param string $labelledBy the id of the element that names the control
+     * @param string $labelId the id of the element that names the control
      * @param array<string, true> $attributes boolean attributes for each input
      * @return string HTML
      */
-    public static function html(string $idPrefix, string $name, LibraryDefaultView $selected, string $labelledBy, array $attributes = []): string
+    public static function html(string $idPrefix, string $name, LibraryDefaultView $selected, string $labelId, array $attributes = []): string
     {
         $extra = '';
         foreach (array_keys($attributes) as $attribute) {
             $extra .= ' ' . ViewEscape::escape($attribute);
         }
-        $html = '<div class="segmented-control" role="radiogroup" aria-labelledby="' . ViewEscape::escape($labelledBy) . '">';
+        $html = '<div class="segmented-control" role="radiogroup" aria-labelledby="' . ViewEscape::escape($labelId) . '">';
         foreach (LibraryDefaultView::cases() as $option) {
             $id = $idPrefix . '-' . $option->value;
             $html .= '<input type="radio" class="segmented-control__input" id="' . ViewEscape::escape($id) . '" name="' . ViewEscape::escape($name) . '"'

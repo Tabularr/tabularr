@@ -193,9 +193,9 @@ final class PresetDrawerTest extends TestCase
     /** @return iterable<string, array{string, string}> */
     public static function refusedTagSets(): iterable
     {
-        yield 'a link to an app' => [SamplePresets::tagSet(tag: ['links' => [['remote_key' => '7']]]), 'Tag 1 holds “links”. A tag set never carries a link to an app.'];
+        yield 'a link to a connection' => [SamplePresets::tagSet(tag: ['links' => [['remote_key' => '7']]]), 'Tag 1 holds “links”. A tag set never carries a link to a connection.'];
         yield 'a connection' => [SamplePresets::tagSet(config: ['connections' => [['config_key' => 'sonarr']]]), 'The set holds “connections”. A tag set never carries a connection.'];
-        yield 'a send' => [SamplePresets::tagSet(rule: ['sends' => [['connection' => 2]]]), 'Rule 1 holds “sends”. A tag set never sends to an app.'];
+        yield 'a send' => [SamplePresets::tagSet(rule: ['sends' => [['connection' => 2]]]), 'Rule 1 holds “sends”. A tag set never sends to a connection.'];
         yield 'a safety policy' => [SamplePresets::tagSet(config: ['policies' => [['name' => 'Keep']]]), 'The set holds “policies”. A tag set never carries a safety policy.'];
         yield 'a rule that is on' => [SamplePresets::tagSet(rule: ['enabled' => true]), 'Rule 1 holds “enabled”. Every rule of a tag set arrives turned off.'];
         yield 'a library' => [SamplePresets::tagSet(rule: ['conditions' => [['source' => 'file', 'field' => 'library_id', 'operator' => 'eq', 'values' => ['Movies'], 'by' => 'name']]]), 'Rule 1, condition 1 reads Library. A tag set never names a library.'];
