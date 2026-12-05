@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Web\SecretFormScanner;
 
 /**
@@ -16,6 +17,7 @@ use Tests\Support\Web\SecretFormScanner;
  * shape, and so did a found row of Setup's Connections step. {@see SecretFormScanner} says how a
  * view is read.
  */
+#[ReadsFolders('src/Web/Views')]
 final class FormsWithSecretsPostTest extends TestCase
 {
     private const string VIEWS_DIR = __DIR__ . '/../../../../src/Web/Views';

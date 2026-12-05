@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 
 /**
  * No `<img>` that a view, a presenter or a script writes can show the browser's broken picture
@@ -19,6 +20,7 @@ use PHPUnit\Framework\TestCase;
  * text. Or a stylesheet makes a picture visible with `!important`, which beats the rule from an
  * earlier layer.
  */
+#[ReadsFolders('src/Web/Presenters', 'src/Web/Views')]
 final class PicturesFailQuietlyTest extends TestCase
 {
     private static function root(): string

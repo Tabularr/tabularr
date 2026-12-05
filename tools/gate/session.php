@@ -57,7 +57,7 @@ final class GateSession
 
             return 0;
         }
-        $lines = GateRenumber::lines($renumbered['renamed']);
+        $lines = GateRenumber::lines($renumbered['renamed'], $renumbered['joined']);
         $message = "Merge branch '" . $repository->target . "' into " . $branch . "\n\n" . implode("\n", $lines) . "\n";
         $stale = "A development data root that applied a step under its old number no longer matches the branch. Throw it away and start a new one.\n";
         if ($renumbered['tree'] === null) {
@@ -76,9 +76,10 @@ final class GateSession
 
     /**
      * Moves the branch to the renumbering and merges the trunk in the worktree, with the migrators
-     * written as the renumbering has them, and leaves the other conflicts for the session to settle.
+     * and the joined schema files written as the gate has them, and leaves the other conflicts for
+     * the session to settle.
      *
-     * @param array{commit: string, tree: string|null, renamed: array<string,string>, conflicts: list<string>, migrators: array<string,string>} $renumbered
+     * @param array{commit: string, tree: string|null, renamed: array<string,string>, joined: list<string>, conflicts: array<string,string>, written: array<string,string>} $renumbered
      * @param list<string> $lines
      */
     private static function leaveConflicts(GateRepository $repository, string $tree, string $branch, string $head, array $renumbered, string $message, array $lines): void
@@ -88,13 +89,16 @@ final class GateSession
         if (GateGit::run($tree, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'])['exit'] !== 0) {
             throw new GateRefusal($branch . ' has its steps renumbered by ' . substr($renumbered['commit'], 0, 9) . ', but git could not start the merge of ' . $repository->target . ': ' . trim($merged['err'] . ' ' . $merged['out']));
         }
-        foreach ($renumbered['migrators'] as $path => $text) {
+        foreach ($renumbered['written'] as $path => $text) {
             GateFile::put($tree . '/' . $path, $text);
             GateGit::out($tree, ['add', '--', $path]);
         }
         echo $branch, ' is now ', substr($renumbered['commit'], 0, 9), ', which renumbers its steps:', "\n  ", implode("\n  ", $lines), "\n";
-        echo 'The merge of ', $repository->target, ' ', substr($head, 0, 9), " is under way in the worktree, with the steps and SCHEMA_VERSION settled. These files conflict for you to settle:\n";
-        echo '  ', implode("\n  ", $renumbered['conflicts']), "\nSettle them, `git add` them, and `git commit` finishes the merge.\n";
+        echo 'The merge of ', $repository->target, ' ', substr($head, 0, 9), " is under way in the worktree, with the steps, SCHEMA_VERSION, and the joined files settled. These files conflict for you to settle:\n";
+        foreach ($renumbered['conflicts'] as $path => $why) {
+            echo '  ', $path, $why === '' ? '' : ', because ' . $why, "\n";
+        }
+        echo "Settle them, `git add` them, and `git commit` finishes the merge.\n";
     }
 
     private static function moveTo(string $tree, string $branch, string $commit): void
@@ -291,7 +295,12 @@ final class GateSession
         $wide = array_fill_keys(GateCheck::repositoryWide(), true);
         $paths = array_map(strval(...), array_keys($changes));
         $names = self::names($paths);
-        $folders = self::folders($paths);
+        $sources = [];
+        foreach ($paths as $path) {
+            if (str_ends_with($path, '.php') && is_file($tree . '/' . $path)) {
+                $sources[$path] = (string) file_get_contents($tree . '/' . $path);
+            }
+        }
         $counts = ['changed' => [], 'guard' => [], 'named' => []];
         foreach ($tests->files() as $file) {
             $seconds = $tests->seconds($file);
@@ -299,7 +308,8 @@ final class GateSession
             $kind = match (true) {
                 isset($changes[$file]) => 'changed',
                 isset($wide[$file]), $tests->isGuard($file) && ($seconds === null || $seconds < GateTests::SLOW_SECONDS) => 'guard',
-                self::readsAChangedFolder($folders, $text) && $tests->walksFolders($file, $text) => 'guard',
+                self::readsAChangedFolder(self::declaredFolders($text), $paths) => 'guard',
+                self::readsAChangedConstant(self::declaredConstants($text), $sources) => 'guard',
                 self::listsEveryTable($paths, $text) => 'guard',
                 self::isNamed($names, $file, $text) => 'named',
                 default => null,
@@ -346,38 +356,75 @@ final class GateSession
     }
 
     /**
-     * The folders that hold a changed path, as a test that reads a whole folder names it: a path
-     * in quotes, such as FormsWithSecretsPostTest's `__DIR__ . '/../../../../src/Web/Views'`. They
-     * go down to the second level, because a folder at the top is too wide to choose by.
+     * The folders a test class declares it reads whole, with `#[ReadsFolders('src/Web/Views', ...)]`
+     * of tests/Support/ReadsFolders.php, read from its text so that the check loads no test.
      *
-     * @param list<string> $paths
-     * @return list<string> patterns
+     * @return list<string> each folder from the repository's root, without a slash at either end
      */
-    public static function folders(array $paths): array
+    public static function declaredFolders(string $text): array
     {
-        $folders = [];
-        foreach ($paths as $path) {
-            for ($folder = dirname($path); substr_count($folder, '/') >= 1; $folder = dirname($folder)) {
-                $folders[$folder] = '(?<![\w.-])' . preg_quote($folder, '/') . '\/?[\'"]';
-            }
+        if (preg_match('/#\[\s*(?:\\\\?Tests\\\\Support\\\\)?ReadsFolders\s*\(([^)]*)\)\s*\]/', $text, $attribute) !== 1) {
+            return [];
         }
+        preg_match_all('/\'([^\']+)\'|"([^"]+)"/', $attribute[1], $quoted, PREG_SET_ORDER);
 
-        return array_values($folders);
+        return array_values(array_map(static fn(array $match): string => trim($match[2] ?? $match[1], '/'), $quoted));
     }
 
     /**
-     * Whether a test's text names a folder that holds a changed path. A test that also walks
-     * folders reads that folder, so a check runs it with the guards, whatever the count of tests
-     * that name what changed. FormsWithSecretsPostTest reads every view that way, and a check that
-     * did not choose it for a changed view passed a form the landing then refused.
+     * Whether a changed path is in a folder the test declares it reads, or below one. Such a test
+     * can fail on a file that does not name it, so a check runs it with the guards, whatever the
+     * count of tests that name what changed. FormsWithSecretsPostTest reads every view that way, and
+     * a check that did not choose it for a changed view passed a form the landing then refused.
      *
-     * @param list<string> $folders patterns from {@see self::folders()}
+     * @param list<string> $declared folders from {@see self::declaredFolders()}
+     * @param list<string> $paths the changed paths
      */
-    public static function readsAChangedFolder(array $folders, string $text): bool
+    public static function readsAChangedFolder(array $declared, array $paths): bool
     {
+        return array_any($declared, static fn(string $folder): bool => array_any($paths, static fn(string $path): bool => str_starts_with($path, $folder . '/')));
+    }
+
+    /**
+     * The folder and the names of the constants a test class declares it reads from every PHP file
+     * of that folder, with `#[ReadsConstants('src', 'FILE_NAME', ...)]` of tests/Support/ReadsConstants.php,
+     * read from its text so that the check loads no test.
+     *
+     * @return array{folder: string, names: list<string>}|null
+     */
+    public static function declaredConstants(string $text): ?array
+    {
+        if (preg_match('/#\[\s*[\w\x5c]*?ReadsConstants\s*\(([^)]*)\)\s*\]/', $text, $attribute) !== 1) {
+            return null;
+        }
+        preg_match_all('/\'([^\']+)\'|"([^"]+)"/', $attribute[1], $quoted, PREG_SET_ORDER);
+        $values = array_map(static fn(array $match): string => $match[2] ?? $match[1], $quoted);
+        if (count($values) < 2) {
+            return null;
+        }
+
+        return ['folder' => trim(array_shift($values), '/'), 'names' => array_values($values)];
+    }
+
+    /**
+     * Whether a changed PHP file in the declared folder, or below it, declares a constant of one of
+     * the declared names. Such a test reads that constant from a class that need not name the test,
+     * so a check runs it with the guards. WindowsDataDeletionTest reads every `FILE_NAME` under src,
+     * and a check that did not choose it passed a branch that added one the landing then refused.
+     *
+     * @param array{folder: string, names: list<string>}|null $declared from {@see self::declaredConstants()}
+     * @param array<string,string> $sources the text of each changed PHP file that is still there
+     */
+    public static function readsAChangedConstant(?array $declared, array $sources): bool
+    {
+        if ($declared === null) {
+            return false;
+        }
+        $pattern = '/\bconst\s+(?:[\w\x5c|?]+\s+)?(?:' . implode('|', array_map(static fn(string $name): string => preg_quote($name, '/'), $declared['names'])) . ')\s*=/';
+
         return array_any(
-            array_chunk($folders, 60),
-            static fn(array $chunk): bool => preg_match('/' . implode('|', $chunk) . '/', $text) === 1,
+            $sources,
+            static fn(string $text, int|string $path): bool => str_starts_with((string) $path, $declared['folder'] . '/') && preg_match($pattern, $text) === 1,
         );
     }
 
