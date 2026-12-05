@@ -359,8 +359,14 @@ final class MediaInfoReadPace
         $bestRate = $this->work($this->bestStep);
         $clear = SettingsRegistry::MEDIAINFO_READS_AUTO_CLEAR_GAIN;
         // A gain counts at once only where bytes are measured. Counted in files, a step can
-        // gain from cheaper files alone, so the old number is always measured again.
-        $plain = $this->measuresBytes ? SettingsRegistry::MEDIAINFO_READS_AUTO_PLAIN_GAIN : INF;
+        // gain from cheaper files alone, so the old number is always measured again. A short
+        // step of the first climb holds too few files for their sizes to even out, so there
+        // only a gain in files and bytes alike counts at once, and any other gain is measured
+        // again in long steps. On a share held to 20 MB a second, a step of one second at 4 reads
+        // met small files, finished 86 files a second against 15, and passed for a gain.
+        $plain = $this->measuresBytes && $this->stepSeconds() >= SettingsRegistry::MEDIAINFO_READS_AUTO_STEP_SECONDS
+            ? SettingsRegistry::MEDIAINFO_READS_AUTO_PLAIN_GAIN
+            : INF;
 
         switch ($this->state) {
             case self::MEASURING:
