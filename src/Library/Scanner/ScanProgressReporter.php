@@ -1535,9 +1535,34 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
         if ($quietFor < self::LIVENESS_AFTER_SECONDS) {
             return $note;
         }
-        $clause = '(still working, ' . $this->elapsed($quietFor) . ' since the last change)';
+        $clause = self::stillWorking($this->elapsed($quietFor));
 
-        return $note === '' ? $clause : $note . ' ' . $clause;
+        return $note === '' ? $clause : self::ended(self::capitalized($note)) . ' ' . $clause;
+    }
+
+    /** The sentence a row whose count has sat still for `$elapsed` adds to its note. */
+    private static function stillWorking(string $elapsed): string
+    {
+        return 'It is still working, and its count last changed ' . $elapsed . ' ago.';
+    }
+
+    /**
+     * A row's note starting with a capital. The media server and media manager reads write their
+     * notes as phrases in lower case, such as "reading full metadata for matched titles", because
+     * the live line joins them to other text, and the row shows each one on a line of its own
+     * under the step's name.
+     */
+    private static function capitalized(string $note): string
+    {
+        $note = trim($note);
+
+        return $note === '' ? '' : mb_strtoupper(mb_substr($note, 0, 1)) . mb_substr($note, 1);
+    }
+
+    /** The note with a period at its end, so a sentence can follow it. */
+    private static function ended(string $note): string
+    {
+        return $note === '' || in_array(substr($note, -1), ['.', '!', '?'], true) ? $note : $note . '.';
     }
 
     /**
@@ -1712,12 +1737,12 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
             return null;
         }
         if ($row['elapsed'] !== null) {
-            return new Stage(self::CHANGED_FOLDERS_KEY, self::CHANGED_FOLDERS_LABEL, StageState::Done, null, null, $row['note'], (int) round($row['elapsed'] * 1000), $row['figure']);
+            return new Stage(self::CHANGED_FOLDERS_KEY, self::CHANGED_FOLDERS_LABEL, StageState::Done, null, null, self::capitalized($row['note']), (int) round($row['elapsed'] * 1000), $row['figure']);
         }
         $quietFor = $this->clock->now() - $row['changedAt'];
         $note = $quietFor < self::LIVENESS_AFTER_SECONDS
-            ? $row['note']
-            : $row['note'] . ' (still working, ' . $this->elapsed($quietFor) . ' since the last change)';
+            ? self::capitalized($row['note'])
+            : self::ended(self::capitalized($row['note'])) . ' ' . self::stillWorking($this->elapsed($quietFor));
         $counted = $row['total'] > 0;
 
         return new Stage(
@@ -1864,7 +1889,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
      */
     private static function stageFor(ScanPhase $phase, StageState $state, ?int $done = null, ?int $total = null, string $note = '', string $figure = ''): Stage
     {
-        return new Stage($phase->value, $phase->laneLabel(), $state, $done, $total, $note, null, $figure);
+        return new Stage($phase->value, $phase->laneLabel(), $state, $done, $total, self::capitalized($note), null, $figure);
     }
 
     private function stateOf(ScanPhase $phase): StageState

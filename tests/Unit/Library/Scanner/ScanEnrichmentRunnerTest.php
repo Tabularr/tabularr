@@ -4172,7 +4172,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
             progress: $progress,
         );
 
-        self::assertSame(['pass 2 of 3: music · TV', 'pass 3 of 3: titles read during the scan · TV'], $notes);
+        self::assertSame(['Pass 2 of 3: music · TV', 'Pass 3 of 3: titles read during the scan · TV'], $notes);
     }
 
     /** A force shape whose wave 2 syncs 10 deferred albums for Lidarr, then runs each owed read pass. */

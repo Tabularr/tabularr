@@ -57,9 +57,9 @@ The monitor updates as the run works. Closing it, with the close button at the t
 
 ## Files or stages
 
-A run that works file by file lists its files. A run that works in steps, such as a library scan, lists its steps instead. Each is marked done, skipped, or nothing to do, with what it counted, such as the files a scan added, renamed, or found missing.
+A run that works file by file lists its files. A run that works in steps, such as a library scan, lists its steps instead. Each step's row shows its name, its state, its count, and how long it took. The state is one of *waiting*, *running*, *done*, *nothing to do*, *stopped*, or *failed*. The count holds only the step's own numbers, such as the titles the merge step has merged of the titles it has to merge, and stays empty until the step starts. When a step waits for another, or has more to say about what it did, a sentence in a lighter color under its name says so, as in "TheTVDB waits for Sonarr to answer first."
 
-While a scan reads a library of Plex, Jellyfin, or Emby, the count at the right end of that step's row says how far the read has come, as in "149,000 of 296,000 tracks", and the text beside the step's name says which pass and which library it reads. When the step ends, the count says what it read in all.
+While a scan reads a library of Plex, Jellyfin, or Emby, the count of that step says how far the read has come, as in "149,000 of 296,000 tracks", and the sentence under the step's name says which pass and which library it reads. When the step ends, the count says what it read in all.
 
 A task that is a single step, such as a database backup, has no list. Its monitor shows what it is doing, and when it ends, what it did. A step that reads many items says how far it has come and updates as it goes, as in "Reading 3,494 titles again from Jellyfin (Movies: 1,000 of 3,347 movies)."
 

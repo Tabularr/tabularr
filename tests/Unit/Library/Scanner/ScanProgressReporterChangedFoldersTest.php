@@ -26,6 +26,9 @@ final class ScanProgressReporterChangedFoldersTest extends TestCase
 {
     private const string WALKING = 'walking 3 folders that changed during the scan';
 
+    /** The walk's note as its row shows it, starting with a capital. */
+    private const string WALKING_ROW = 'Walking 3 folders that changed during the scan';
+
     private RecordingScanProgressListener $listener;
     private SettableMonotonicClock $clock;
 
@@ -92,11 +95,11 @@ final class ScanProgressReporterChangedFoldersTest extends TestCase
         $row = self::stage($reporter, 'changed_folders');
         self::assertSame('Changed Folders', $row->label);
         self::assertSame(StageState::Active, $row->state);
-        self::assertSame([40, 120, self::WALKING], [$row->done, $row->total, $row->note]);
+        self::assertSame([40, 120, self::WALKING_ROW], [$row->done, $row->total, $row->note]);
 
         $this->clock->advance(5.0);
         $reporter->advanceChangedFolders(2, 4, 'reading NFO files in the folders that changed');
-        self::assertSame([2, 4, 'reading NFO files in the folders that changed'], [
+        self::assertSame([2, 4, 'Reading NFO files in the folders that changed'], [
             self::stage($reporter, 'changed_folders')->done,
             self::stage($reporter, 'changed_folders')->total,
             self::stage($reporter, 'changed_folders')->note,
@@ -161,7 +164,7 @@ final class ScanProgressReporterChangedFoldersTest extends TestCase
         self::assertSame('Radarr reads the rest of its titles once Tabularr has looked through the folders that changed during the scan.', self::stage($reporter, 'radarr')->note);
         self::assertSame('MediaInfo waits for Tabularr to look through the folders that changed during the scan.', self::stage($reporter, 'mediainfo')->note);
         self::assertSame([StageState::Pending, StageState::Pending], [self::stage($reporter, 'radarr')->state, self::stage($reporter, 'mediainfo')->state]);
-        self::assertSame(self::WALKING, self::stage($reporter, 'changed_folders')->note);
+        self::assertSame(self::WALKING_ROW, self::stage($reporter, 'changed_folders')->note);
 
         $reporter->endChangedFolders('3 folders, 9 files');
         self::assertSame('Radarr reads the rest of its titles once MediaInfo has read the new files.', self::stage($reporter, 'radarr')->note);
@@ -194,6 +197,15 @@ final class ScanProgressReporterChangedFoldersTest extends TestCase
         $reporter->beginChangedFolders(self::WALKING);
         $this->clock->advance(25.0);
 
-        self::assertSame(self::WALKING . ' (still working, 25 seconds since the last change)', self::stage($reporter, 'changed_folders')->note);
+        self::assertSame('Walking 3 folders that changed during the scan. It is still working, and its count last changed 25 seconds ago.', self::stage($reporter, 'changed_folders')->note);
+    }
+
+    /** The row's note starts with a capital, as the row shows it on a line of its own. */
+    public function testTheWalksNoteStartsWithACapital(): void
+    {
+        $reporter = $this->atTheEndOfMediaInfo();
+        $reporter->beginChangedFolders(self::WALKING);
+
+        self::assertSame('Walking 3 folders that changed during the scan', self::stage($reporter, 'changed_folders')->note);
     }
 }

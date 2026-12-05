@@ -364,13 +364,13 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->setParentLane(ScanPhases::of('lidarr'), 'held albums', 2);
         $reporter->advance(0, 4);
         self::assertStringContainsString('Lidarr 0/4', $this->listener->last()[2], 'the pass takes the lane over');
-        self::assertSame('pass 2 of 3: held albums', $this->stage($reporter, 'lidarr')->note);
+        self::assertSame('Pass 2 of 3: held albums', $this->stage($reporter, 'lidarr')->note);
         $reporter->advance(4, 4);
         $reporter->setParentLane(ScanPhases::of('lidarr'), 'never matched titles');
         $reporter->advance(0, 2);
         $reporter->advance(1, 2, 'Some Album');
         $lidarr = $this->stage($reporter, 'lidarr');
-        self::assertSame([1, 2, 'pass 3 of 3: never matched titles · Some Album'], [$lidarr->done, $lidarr->total, $lidarr->note]);
+        self::assertSame([1, 2, 'Pass 3 of 3: never matched titles · Some Album'], [$lidarr->done, $lidarr->total, $lidarr->note]);
         $reporter->advance(2, 2);
         $reporter->endLane(ScanPhases::of('lidarr'));
         $reporter->endConcurrentGroup();
@@ -477,7 +477,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->advanceLane(ScanPhase::mediaInfo(), 5, 10);
 
         self::assertSame(
-            ['', 'Some Show (still working, 1 minute 5 seconds since the last change)'],
+            ['', 'Some Show. It is still working, and its count last changed 1 minute 5 seconds ago.'],
             [$this->stage($reporter, 'mediainfo')->note, $this->stage($reporter, 'sonarr')->note],
         );
 
@@ -534,7 +534,7 @@ final class ScanProgressReporterTest extends TestCase
         }
 
         self::assertSame(
-            ['pass 1: all but the held albums', 'pass 1: titles found by the file scan', 'pass 1: all but music'],
+            ['Pass 1: all but the held albums', 'Pass 1: titles found by the file scan', 'Pass 1: all but music'],
             [$this->stage($reporter, 'lidarr')->note, $this->stage($reporter, 'sonarr')->note, $this->stage($reporter, 'plex')->note],
         );
     }
@@ -729,15 +729,15 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->endLane($radarr);
         $reporter->setParentLane($lidarr, 'held albums and new titles', 2);
         $reporter->advance(0, 141);
-        self::assertSame('pass 2 of 3: held albums and new titles', $this->stage($reporter, 'lidarr')->note);
+        self::assertSame('Pass 2 of 3: held albums and new titles', $this->stage($reporter, 'lidarr')->note);
         $reporter->advance(141, 141);
         $reporter->setParentLane($lidarr, 'never matched titles');
         $reporter->endLane($lidarr);
 
         $radarrRow = $this->stage($reporter, 'radarr');
-        self::assertSame([1058, 1058, 'titles found by the file scan'], [$radarrRow->done, $radarrRow->total, $radarrRow->note]);
+        self::assertSame([1058, 1058, 'Titles found by the file scan'], [$radarrRow->done, $radarrRow->total, $radarrRow->note]);
         $lidarrRow = $this->stage($reporter, 'lidarr');
-        self::assertSame([141, 141, 'held albums and new titles'], [$lidarrRow->done, $lidarrRow->total, $lidarrRow->note]);
+        self::assertSame([141, 141, 'Held albums and new titles'], [$lidarrRow->done, $lidarrRow->total, $lidarrRow->note]);
     }
 
     public function testARowWhosePassesAllWorkedNamesTheLastOfThem(): void
@@ -755,7 +755,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->note('Series: reading full metadata for matched titles');
         $reporter->endLane($plex);
 
-        self::assertSame('pass 3 of 3: titles read during the scan · Series: reading full metadata for matched titles', $this->stage($reporter, 'plex')->note);
+        self::assertSame('Pass 3 of 3: titles read during the scan · Series: reading full metadata for matched titles', $this->stage($reporter, 'plex')->note);
     }
 
     /**
@@ -778,7 +778,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->endLane($plex);
 
         $closed = $this->stage($reporter, 'plex');
-        self::assertSame(['pass 2 of 2: music', '1,341 titles, 4,950 files'], [$closed->note, $closed->figure]);
+        self::assertSame(['Pass 2 of 2: music', '1,341 titles, 4,950 files'], [$closed->note, $closed->figure]);
         $reporter->endConcurrentGroup();
         $row = $this->stage($reporter, 'plex');
         self::assertSame([null, null, '', '1,341 titles, 4,950 files'], [$row->done, $row->total, $row->note, $row->figure]);
@@ -910,13 +910,13 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->setParentLane($emby, 'music', 2);
         $reporter->note('Music: 500 of 1,850 tracks', 0.27, new ProgressCount('Music', 500, 1850, 'tracks'));
         $row = $this->stage($reporter, 'emby');
-        self::assertSame(['pass 2 of 3: music · Music', '500 of 1,850 tracks'], [$row->note, $row->figure]);
+        self::assertSame(['Pass 2 of 3: music · Music', '500 of 1,850 tracks'], [$row->note, $row->figure]);
 
         $reporter->setParentLane($emby, 'titles read during the scan');
         $reporter->advance(0, 40, 'titles');
         $reporter->advance(10, 40, 'titles');
         $row = $this->stage($reporter, 'emby');
-        self::assertSame([null, null, 'pass 3 of 3: titles read during the scan', '10 of 40 titles'], [$row->done, $row->total, $row->note, $row->figure]);
+        self::assertSame([null, null, 'Pass 3 of 3: titles read during the scan', '10 of 40 titles'], [$row->done, $row->total, $row->note, $row->figure]);
     }
 
     /** A sequential media server phase shows its walk's count in the count cell too. */

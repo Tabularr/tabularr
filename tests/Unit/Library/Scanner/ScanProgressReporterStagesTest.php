@@ -218,6 +218,19 @@ final class ScanProgressReporterStagesTest extends TestCase
         }
     }
 
+    /**
+     * A lane's note, which the media server and media manager reads write as a phrase in lower case,
+     * starts with a capital on the step's row, where it has a line of its own under the step's name.
+     */
+    public function testALanesNoteStartsWithACapitalOnItsRow(): void
+    {
+        $reporter = $this->reporter($this->fullGates());
+        $reporter->beginConcurrentGroup([ScanPhase::mediaInfo(), ScanPhases::of('plex')], ScanPhase::mediaInfo(), 'starting');
+        $reporter->noteLane(ScanPhases::of('plex'), 'reading full metadata: 3 of 10 matched titles');
+
+        self::assertSame('Reading full metadata: 3 of 10 matched titles', $this->byKey($reporter->snapshot())['plex']->note);
+    }
+
     public function testTheRunningPhaseIsActiveAndCarriesItsCounter(): void
     {
         $reporter = $this->reporter($this->fullGates());
@@ -229,7 +242,7 @@ final class ScanProgressReporterStagesTest extends TestCase
         self::assertSame(StageState::Active, $stages['reconcile']->state);
         self::assertSame(120, $stages['reconcile']->done);
         self::assertSame(4000, $stages['reconcile']->total);
-        self::assertSame('comparing against the database', $stages['reconcile']->note);
+        self::assertSame('Comparing against the database', $stages['reconcile']->note);
         self::assertSame(StageState::Pending, $stages['mediainfo']->state, 'a later phase must not be credited early');
     }
 
