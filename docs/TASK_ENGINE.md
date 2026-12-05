@@ -244,7 +244,7 @@ never hold half.
 | Task | Files that move along |
 |---|---|
 | [Move Files](../site/content/manual/manage-tasks/move-files.md) | The video's sidecars, every file of a sidecar folder, and every file below a folder link it renames |
-| [Rename Files](../site/content/manual/manage-tasks/rename-files.md), [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md), and [Rename to Episode Order](../site/content/manual/rename-tasks/rename-to-episode-order.md) | The video's sidecars and every file of a sidecar folder |
+| [Rename Files](../site/content/manual/manage-tasks/rename-files.md), [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md), and [Rename Files to Episode Order](../site/content/manual/rename-tasks/rename-files-to-episode-order.md) | The video's sidecars and every file of a sidecar folder |
 | [Shorten Long Filenames](../site/content/manual/rename-tasks/shorten-long-filenames.md) | The video's sidecars and every file of a sidecar folder, and each sidecar the run lists claims itself again when its own item reports the rename, which `relocatedSource()` finds at its new path |
 | [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) | The later parts and every part's subtitles, which go to the trash |
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | The archived files of a join, which leave with the original |
@@ -1582,12 +1582,12 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Remux](../site/content/manual/convert-tasks/remux.md) | `remux` | `48523bc2` | `Remux` |
 | [Rename Files](../site/content/manual/manage-tasks/rename-files.md) | `rename-files` | `ee3206ea` | `RenameFiles` |
 | [Rename Files in Media Manager](../site/content/manual/rename-tasks/rename-files-in-media-manager.md) | `rename-files-in-media-manager` | `cff71ed8` | `RenameFilesInMediaManager` |
+| [Rename Files to Episode Order](../site/content/manual/rename-tasks/rename-files-to-episode-order.md) | `rename-files-to-episode-order` | `3b3ffe32` | `RenameToEpisodeOrder` |
 | [Rename from MediaInfo](../site/content/manual/rename-tasks/rename-from-mediainfo.md) | `rename-from-mediainfo` | `fa5b0d84` | `RenameFromMediaInfo` |
 | [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md) | `rename-from-template` | `edf12298` | `RenameFromTemplate` |
 | [Rename Subtitle Files](../site/content/manual/subtitle-tasks/rename-subtitle-files.md) | `rename-subtitle-files` | `007417ad` | `RenameSubtitles` |
 | [Rename Temporary Episode Names](../site/content/manual/rename-tasks/rename-temporary-episode-names.md) | `rename-temporary-episode-names` | `b5c1ca5e` | `RenameTemporaryEpisodeNames` |
 | [Rename Title Folders to Match Media Manager](../site/content/manual/rename-tasks/rename-title-folders-to-match-media-manager.md) | `rename-title-folders-to-match-media-manager` | `79c42c09` | `SyncTitleFolderName` |
-| [Rename to Episode Order](../site/content/manual/rename-tasks/rename-to-episode-order.md) | `rename-to-episode-order` | `3b3ffe32` | `RenameToEpisodeOrder` |
 | [Repair Duration Mismatch](../site/content/manual/fix-tasks/repair-duration-mismatch.md) | `repair-duration-mismatch` | `8721b91f` | `RepairDurationMismatch` |
 | [Repair Files Missing Audio or Video](../site/content/manual/fix-tasks/repair-files-missing-audio-or-video.md) | `repair-files-missing-audio-or-video` | `0714303e` | `RepairUnreadableContainers` |
 | [Replace Special Characters in Filenames](../site/content/manual/rename-tasks/replace-special-characters-in-filenames.md) | `replace-special-characters-in-filenames` | `d40f1014` | `StripSpecialCharacters` |

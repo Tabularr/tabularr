@@ -1150,7 +1150,7 @@ one of them is matched again, and two files with the same answer are both that e
   first episode keeps a second one the provider dropped, and it joins again when the provider lists
   it again. The row keeps the first in `provider_id` and all of them in `provider_ids_json`, as an
   automatic match of two episodes does, so the merge, the purges, the rematches, a title fold, and
-  Rename to Episode Order keep and read every one of them alike.
+  Rename Files to Episode Order keep and read every one of them alike.
 
 - An answer belongs to its entry, the season and number, and not to the file. A file Sonarr renumbers
   keeps no answer, and the file that takes the old number takes the answer with it. The manual sends a
@@ -1328,7 +1328,7 @@ reads them through an index.
 
 ## Renaming to an order
 
-Rename to Episode Order gives a series' files the numbers of a TMDB order, through the episode map
+Rename Files to Episode Order gives a series' files the numbers of a TMDB order, through the episode map
 and the order's places alone. `EpisodeRenamePlanner` decides what each file is called and changes
 nothing, and the task renames in its order.
 

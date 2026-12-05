@@ -113,7 +113,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     {
         $ways = self::hours()->ways();
 
-        self::assertSame(['Use a TMDB order that fits', 'Write .plexmatch Files', 'Add an order on TMDB', 'Rename to Episode Order'], array_map(static fn(EpisodeOrderWay $way): string => $way->name, $ways));
+        self::assertSame(['Use a TMDB order that fits', 'Write .plexmatch Files', 'Add an order on TMDB', 'Rename Files to Episode Order'], array_map(static fn(EpisodeOrderWay $way): string => $way->name, $ways));
         self::assertSame([EpisodeOrderWayState::Out, EpisodeOrderWayState::Best, EpisodeOrderWayState::Open, EpisodeOrderWayState::Out], array_map(static fn(EpisodeOrderWay $way): EpisodeOrderWayState => $way->state, $ways));
         self::assertSame('No TMDB order fits this series. TMDB Aired, the only TMDB order, holds 153 of the 187 files at their own numbers.', $ways[0]->why());
         self::assertSame('Tabularr is sure of the episode in 185 of the 187 files, and the hints cover only those. The hints tell Plex the right episode, whatever order Plex uses. Jellyfin does not read these hints. The Remove button beside the .plexmatch line on the series\' Order tab takes them out again.', $ways[1]->why());

@@ -1098,7 +1098,7 @@ rename, and Restore Watch History After Renames makes each file's marks those of
 
 ### One writer for a series
 
-Set Episode Order in Plex, the two .plexmatch tasks, Rename to Episode Order, and its undo all save marks, change
+Set Episode Order in Plex, the two .plexmatch tasks, Rename Files to Episode Order, and its undo all save marks, change
 the numbers a server shows, and put the marks back by file. `App\MediaServer\SeriesWriters` keeps two of them
 from one series at a time. The second one leaves the series and says which task has it.
 

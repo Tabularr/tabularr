@@ -94,6 +94,7 @@ use App\Core\Database\Migration\RuntimeSteps\R96SubtitleDownloadAway;
 use App\Core\Database\Migration\RuntimeSteps\R97KeptFolderViewReads;
 use App\Core\Database\Migration\RuntimeSteps\R98KeptFlatOrders;
 use App\Core\Database\Migration\RuntimeSteps\R99MediaManagerReadPaces;
+use App\Core\Database\Migration\RuntimeSteps\R100RenameFilesTaskHandle;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\Schema\RuntimeSchema;
@@ -120,7 +121,7 @@ use App\Core\Models\Result;
 final class RuntimeSchemaMigrator
 {
     /** The runtime schema version, stamped in `PRAGMA runtime.user_version`. */
-    public const int SCHEMA_VERSION = 99;
+    public const int SCHEMA_VERSION = 100;
 
     /**
      * The oldest runtime schema version that can be brought current. It is the runtime version
@@ -226,6 +227,7 @@ final class RuntimeSchemaMigrator
             new R97KeptFolderViewReads(),
             new R98KeptFlatOrders(),
             new R99MediaManagerReadPaces(),
+            new R100RenameFilesTaskHandle(),
         ];
     }
 

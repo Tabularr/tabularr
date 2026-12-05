@@ -107,7 +107,7 @@ Under *Ready to Switch*, when every Plex server still shows every file as the ri
 | *Use* the order that fits in Tabularr and in Plex | *Use* numbers TMDB's episodes by that order in Tabularr, and *Set in Plex…* sets the same order on the series in Plex, after which Plex shows every file as the right episode. It can't help when no TMDB order fits, or when Plex doesn't offer the order |
 | *Write .plexmatch Files* | Starts [Write .plexmatch Files](/manual/metadata-tasks/write-plexmatch-files) on the series. The hints in those files tell Plex the right episode of each file, whatever order Plex uses. Only Plex reads them, and the way isn't needed once Plex can use an order that fits. *Remove*, beside the .plexmatch line on the series' *Order* tab, takes the files out again |
 | Add an episode group on TMDB | *TMDB's Episode Groups* opens the series' episode groups on TMDB, where you can add an order with the seasons of TVDB. The next scan offers it here as an order. When the seasons already agree, the way names the episodes to correct on TMDB instead |
-| *Rename to Episode Order…* | Starts {task:3b3ffe32} on the series once you confirm. It can't help while Sonarr or another media manager manages the series, because the manager would rename the files back |
+| *Rename Files to Episode Order…* | Starts {task:3b3ffe32} on the series once you confirm. It can't help while Sonarr or another media manager manages the series, because the manager would rename the files back |
 
 A line under the button says whether the task was started.
 

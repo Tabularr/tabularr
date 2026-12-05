@@ -70,7 +70,7 @@ use App\Tasks\User\Manage\MovedAlong;
  */
 #[Task(
     key          : '3b3ffe32',
-    label        : 'Rename to Episode Order',
+    label        : 'Rename Files to Episode Order',
     writesFiles  : true,
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,

@@ -258,7 +258,7 @@ CODING_STANDARDS "Task options — three tiers, one owner".
 
 | Task | Long Name Handling |
 |---|---|
-| [Rename Files](../site/content/manual/manage-tasks/rename-files.md), [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md), [Rename from MediaInfo](../site/content/manual/rename-tasks/rename-from-mediainfo.md), [Rename to Episode Order](../site/content/manual/rename-tasks/rename-to-episode-order.md), [Replace Special Characters in Filenames](../site/content/manual/rename-tasks/replace-special-characters-in-filenames.md) | Declares the option |
+| [Rename Files](../site/content/manual/manage-tasks/rename-files.md), [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md), [Rename from MediaInfo](../site/content/manual/rename-tasks/rename-from-mediainfo.md), [Rename Files to Episode Order](../site/content/manual/rename-tasks/rename-files-to-episode-order.md), [Replace Special Characters in Filenames](../site/content/manual/rename-tasks/replace-special-characters-in-filenames.md) | Declares the option |
 | [Rename Temporary Episode Names](../site/content/manual/rename-tasks/rename-temporary-episode-names.md), [Rename Files in Media Manager](../site/content/manual/rename-tasks/rename-files-in-media-manager.md) | Declares the option, and a shortened suggestion is written by the app |
 | Bulk Rename dialog | The same choice, neither saved with a preset nor remembered |
 | [Rename Subtitle Files](../site/content/manual/subtitle-tasks/rename-subtitle-files.md) | Follows the setting and refuses rather than cuts, because it writes sidecars |

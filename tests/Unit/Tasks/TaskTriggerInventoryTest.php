@@ -141,7 +141,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Rename Subtitle Files'                         => null,
         'Rename Temporary Episode Names'                => Triggerable::Yes,
         'Rename Title Folders to Match Media Manager'   => Triggerable::Yes,
-        'Rename to Episode Order'                       => Triggerable::Yes,
+        'Rename Files to Episode Order'                       => Triggerable::Yes,
         'Repair Duration Mismatch'                      => Triggerable::Yes,
         'Repair Files Missing Audio or Video'           => Triggerable::Yes,
         'Replace Special Characters in Filenames'       => Triggerable::Yes,
