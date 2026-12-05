@@ -13,7 +13,8 @@ in two ways:
   made yet. If the running process ends meanwhile, the launch takes the mutex and is the first, and if
   it keeps the mutex without the window, the launch ends.
 
-The rest of this file is the crate's own README.
+The crate's own CHANGELOG.md is left out, because the repository keeps that title for Tabularr's own
+changelog. The rest of this file is the crate's own README.
 
 ![tauri-plugin-single-instance](https://github.com/tauri-apps/plugins-workspace/raw/v2/plugins/single-instance/banner.png)
 
