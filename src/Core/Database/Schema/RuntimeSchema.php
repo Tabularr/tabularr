@@ -531,6 +531,11 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
+        foreach (self::mediaManagerReadPaceStatements() as $sql) {
+            /* sql-identifier: mediaManagerReadPaceStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
         // After every table it watches, because a trigger needs its table. See R85TableChangeCounts
         // and R86OwedReadCountsWithoutOldPlexRequests.
         foreach (TableChangeCounts::statements(TableChangeCounts::RUNTIME, 'runtime') as $sql) {
@@ -1700,6 +1705,29 @@ final class RuntimeSchema
                 PRIMARY KEY (order_id, position)
             ) WITHOUT ROWID',
             'CREATE INDEX IF NOT EXISTS "runtime"."cache_flat_order_files_file" ON "cache_flat_order_files" (order_id, file_id)',
+        ];
+    }
+
+    /**
+     * `runtime.mediamanager_read_paces`, one row per Lidarr connection with the pace its last pass
+     * that walked artists measured, in microseconds an artist, an album, and the artist list,
+     * which a scan's bar prices that connection's owed reads by.
+     * {@see \App\MediaManager\Repositories\MediaManagerReadPaceRepository} owns it. A connection
+     * with no row is priced at its type's constants, and the table starts empty, so a pass after
+     * the update measures the first pace.
+     *
+     * @return list<string>
+     */
+    public static function mediaManagerReadPaceStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."mediamanager_read_paces" (
+                connection_id            INTEGER NOT NULL PRIMARY KEY,
+                artist_microseconds      INTEGER NOT NULL,
+                album_microseconds       INTEGER NOT NULL,
+                artist_list_microseconds INTEGER NOT NULL,
+                measured_at              INTEGER NOT NULL
+            ) WITHOUT ROWID',
         ];
     }
 }

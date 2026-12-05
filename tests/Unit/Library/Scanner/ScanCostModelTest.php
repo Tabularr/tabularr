@@ -10,6 +10,7 @@ use App\Library\ValueObjects\ScanPhase;
 use App\Library\ValueObjects\ScanPlan;
 use App\Library\ValueObjects\ScanWorkload;
 use App\MediaInfo\MediaInfoParseSpeed;
+use App\MediaManager\MediaManagerReadPace;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Scanner\ScanPhases;
 
@@ -119,6 +120,38 @@ final class ScanCostModelTest extends TestCase
         self::assertEqualsWithDelta(138_327 * 0.000056 + 3.7, $estimates[ScanPhase::unlisted()->value], 1e-9);
         self::assertEqualsWithDelta(13_928 * 0.00113, $estimates[ScanPhase::merge()->value], 1e-6);
         self::assertEqualsWithDelta(13_928 * 0.000018, $estimates[ScanPhase::companions()->value], 1e-9);
+    }
+
+    /**
+     * Guest 949's scan found 46 new albums of 4 artists none had stored, and its Lidarr read
+     * them in 0.45 s, where Lidarr's constant priced the 46 albums at 3.31 s. The pace its first
+     * scan measured, about 17 ms an artist, 8 ms an album, and 24 ms for the artist list, prices
+     * the step at its own time, and a media manager with no pace keeps its constant.
+     */
+    public function testANewAlbumIsPricedAtItsConnectionsOwnPace(): void
+    {
+        $plan = ScanPlan::fromGates(ScanGates::scan(), ['lidarr', 'plex']);
+        $workload = new ScanWorkload(knownAudioFiles: 1_315, newAudioFiles: 629, newOtherFiles: 46, newMusicTitles: 46, newMusicArtists: 4);
+        $paces = [ScanPhases::of('lidarr')->value => new MediaManagerReadPace(16_636, 8_204, 24_256)];
+
+        $paced = (new ScanCostModel(4))->estimates($plan, $workload, [], $paces);
+        $constant = (new ScanCostModel(4))->estimates($plan, $workload);
+
+        self::assertEqualsWithDelta(4 * 0.016636 + 46 * 0.008204 + 0.024256, $paced[ScanPhases::of('lidarr')->value], 1e-6);
+        self::assertEqualsWithDelta(46 * 0.072, $constant[ScanPhases::of('lidarr')->value], 1e-6);
+        self::assertEqualsWithDelta($constant[ScanPhases::of('plex')->value], $paced[ScanPhases::of('plex')->value], 1e-9, 'A media server keeps its held album cost.');
+    }
+
+    /** A pace that never read the artist list prices the list at the type's constant. */
+    public function testANewAlbumsPaceWithNoListKeepsTheListsConstant(): void
+    {
+        $plan = ScanPlan::fromGates(ScanGates::scan(), ['lidarr']);
+        $workload = new ScanWorkload(newAudioFiles: 13, newMusicTitles: 1, newMusicArtists: 1);
+        $paces = [ScanPhases::of('lidarr')->value => new MediaManagerReadPace(20_000, 10_000, 0)];
+
+        $estimates = (new ScanCostModel(4))->estimates($plan, $workload, [], $paces);
+
+        self::assertEqualsWithDelta(0.02 + 0.01 + 1.45, $estimates[ScanPhases::of('lidarr')->value], 1e-6);
     }
 
     /**

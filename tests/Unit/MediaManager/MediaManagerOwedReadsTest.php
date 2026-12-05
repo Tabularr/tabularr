@@ -8,6 +8,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\MediaManagerOwedReads;
+use App\MediaManager\MediaManagerReadPaces;
 use App\MediaManager\Models\MediaManagerOwedReadSettlement;
 use App\MediaManager\Repositories\MediaManagerOwedReadRepository;
 use PHPUnit\Framework\TestCase;
@@ -28,7 +29,7 @@ final class MediaManagerOwedReadsTest extends TestCase
             $lines[] = $message;
         });
 
-        (new MediaManagerOwedReads($repository, new ResultHandler($logger), $logger))->settle([1, 2]);
+        (new MediaManagerOwedReads($repository, new ResultHandler($logger), $logger, self::createStub(MediaManagerReadPaces::class)))->settle([1, 2]);
 
         self::assertCount(2, $lines);
         self::assertSame(
@@ -44,6 +45,6 @@ final class MediaManagerOwedReadsTest extends TestCase
         $repository->expects(self::never())->method('settleReads');
         $logger = self::createStub(LoggerInterface::class);
 
-        (new MediaManagerOwedReads($repository, new ResultHandler($logger), $logger))->settle([]);
+        (new MediaManagerOwedReads($repository, new ResultHandler($logger), $logger, self::createStub(MediaManagerReadPaces::class)))->settle([]);
     }
 }

@@ -512,6 +512,27 @@ final class MigrationGateTest extends TestCase
         self::assertStringContainsString('with the backup Tabularr made before the update, <code>pre_update_v0.1.0_from_v50_20261128_101500.db.gz</code>', $there);
     }
 
+    /**
+     * An update on throwaway data makes no backup, and both the progress page and the failure
+     * page say so plainly rather than offering a backup that does not exist.
+     */
+    public function testThePagesSayWhenTheUpdateMadeNoBackup(): void
+    {
+        $sentence = "No backup was made before this update, because skip_update_backup and development_mode are both on in this data root's config.json.";
+        self::assertSucceeded($this->state()->markRunning(50, 55, 'a step', '', false, true));
+        $running = $this->visibleText((string) $this->gate()->blockingResponse($this->pageRequest('/'), 'test-nonce')?->getBody());
+        self::assertSucceeded($this->state()->markFailed(50, 52, 55, 'a step', 'an error', '', false, true));
+        $failed = $this->visibleText((string) $this->gate()->blockingResponse($this->pageRequest('/'), 'test-nonce')?->getBody());
+        self::assertSucceeded($this->state()->markFailed(50, 52, 55, 'a step', 'an error'));
+        $backedUp = $this->visibleText((string) $this->gate()->blockingResponse($this->pageRequest('/'), 'test-nonce')?->getBody());
+
+        self::assertStringContainsString($sentence, $running);
+        self::assertStringContainsString($sentence, $failed);
+        self::assertStringNotContainsString('with the backup Tabularr made before the update', $failed);
+        self::assertStringNotContainsString($sentence, $backedUp);
+        self::assertTrue($this->state()->read()->toArray()['backupSkipped'] === false);
+    }
+
     public function testStatusResponseReportsTheSnapshot(): void
     {
         self::assertSucceeded($this->state()->markStepComplete(50, 53, 55, 'Something'));

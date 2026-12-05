@@ -70,8 +70,10 @@ final readonly class WaitingCopy
      *
      * @param bool $intoTheFolder Whether a copy whose backup folder is on the same disk moves into
      *                            it at once, by a rename that cannot leave part of it there.
+     * @param bool $compressLater Whether the copy stays uncompressed for its caller to compress
+     *                            after the work it was made for, as {@see PreUpdateBackup} does.
      */
-    public function make(SqliteConnection $db, string $dbPath, string $stem, bool $intoTheFolder = false): WaitingCopyOutcome
+    public function make(SqliteConnection $db, string $dbPath, string $stem, bool $intoTheFolder = false, bool $compressLater = false): WaitingCopyOutcome
     {
         $directory = rtrim(BackupService::backupDirFor($this->config), '/\\');
         $waiting = BackupWorkingFolder::besideDatabase($dbPath);
@@ -88,7 +90,7 @@ final readonly class WaitingCopy
             return WaitingCopyOutcome::notTaken('the working folder ' . $waiting . ' could not be created');
         }
         try {
-            $made = $this->copyIn($db, $dbPath, $run . '/' . $name, $directory . '/' . $name, $waiting . '/' . $name);
+            $made = $this->copyIn($db, $dbPath, $run . '/' . $name, $directory . '/' . $name, $waiting . '/' . $name, !$compressLater && $this->isOn($db, 'backups.compress'));
         } finally {
             BackupWorkingFolder::removeRun($run);
         }
@@ -127,9 +129,11 @@ final readonly class WaitingCopy
      *
      * @param string $path Where the copy lands in the backup folder, which its own row names.
      * @param string $waiting Where it waits beside the database until then.
+     * @param bool $compress Whether the copy is compressed before it takes its waiting name.
      */
-    private function copyIn(SqliteConnection $db, string $dbPath, string $working, string $path, string $waiting): WaitingCopyOutcome
+    private function copyIn(SqliteConnection $db, string $dbPath, string $working, string $path, string $waiting, bool $compress): WaitingCopyOutcome
     {
+        $startedAt = hrtime(true);
         $vacuum = $db->prepare('VACUUM INTO :target');
         if ($vacuum === false) {
             $this->logger->verbose('VACUUM INTO could not be prepared: ' . $db->lastErrorMsg(), LogCategory::forClass(self::class));
@@ -146,6 +150,7 @@ final readonly class WaitingCopy
 
             return $outcome;
         }
+        $copiedAt = hrtime(true);
         // A check that cannot run is not a finding, as in every other backup.
         $found = $this->integrityCheck->findDamageInFile($working);
         if ($found->isSuccess() && $found->getValue() !== []) {
@@ -153,10 +158,18 @@ final readonly class WaitingCopy
 
             return WaitingCopyOutcome::damaged('The copy of the database failed its integrity check: ' . implode('; ', $found->getValue()));
         }
+        $checkedAt = hrtime(true);
         $this->writeRow($working, $path, $dbPath);
         // The copy takes its waiting name once it is whole and compressed, so a start that dies
         // leaves no half backup where the app looks for one.
-        $whole = $this->isOn($db, 'backups.compress') ? BackupArchive::compress($working, $this->logger) : $working;
+        $whole = $compress ? BackupArchive::compress($working, $this->logger) : $working;
+        $this->logger->verbose(sprintf(
+            'Backed up %s: copied in %.1f s, checked in %.1f s, %s.',
+            basename($dbPath),
+            ($copiedAt - $startedAt) / 1e9,
+            ($checkedAt - $copiedAt) / 1e9,
+            $compress ? sprintf('compressed in %.1f s', (hrtime(true) - $checkedAt) / 1e9) : 'not compressed yet',
+        ), LogCategory::forClass(self::class));
         $kept = $waiting . substr($whole, strlen($working));
         if (!BackupArchive::finish($whole, $kept)) {
             return WaitingCopyOutcome::notTaken('the copy could not be named ' . $kept);

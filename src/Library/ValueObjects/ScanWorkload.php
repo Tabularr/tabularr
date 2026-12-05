@@ -13,7 +13,9 @@ use App\Config\SettingsRegistry;
  *
  * `$unwalkedFiles` is the planner's count of the files in slices not walked yet, which the
  * database already holds. `$newSeriesTitles` are the series among the new titles that are not
- * music, which a metadata provider reads at a series' cost.
+ * music, which a metadata provider reads at a series' cost. `$newMusicArtists` are the folders
+ * that hold the new music titles, one an artist, which a media manager that walks artists reads
+ * once each.
  */
 final readonly class ScanWorkload
 {
@@ -27,6 +29,7 @@ final readonly class ScanWorkload
         public int $newOtherTitles = 0,
         public int $unwalkedFiles = 0,
         public int $newSeriesTitles = 0,
+        public int $newMusicArtists = 0,
     ) {}
 
     public function newFiles(): int
@@ -72,6 +75,7 @@ final readonly class ScanWorkload
             $this->newOtherTitles + (int) round($otherTitles),
             $this->unwalkedFiles,
             $this->newSeriesTitles + ($this->newOtherTitles > 0 ? (int) round($otherTitles * $this->newSeriesTitles / $this->newOtherTitles) : 0),
+            $this->newMusicArtists + ($this->newMusicTitles > 0 ? (int) round($musicTitles * $this->newMusicArtists / $this->newMusicTitles) : 0),
         );
     }
 
@@ -88,6 +92,7 @@ final readonly class ScanWorkload
             $this->newOtherTitles + $slice->newOtherTitles,
             $slice->unwalkedFiles,
             $this->newSeriesTitles + $slice->newSeriesTitles,
+            $this->newMusicArtists + $slice->newMusicArtists,
         );
     }
 }

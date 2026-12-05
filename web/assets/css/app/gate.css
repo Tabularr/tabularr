@@ -12,6 +12,12 @@
     max-width: 640px;
 }
 
+/* The restore offer names a backup by its file name, about 57 characters with its size beside it,
+   and its folder, which fit on one line of the fact beside their label at this width. */
+.gate-shell--wide {
+    max-width: 780px;
+}
+
 .gate-title {
     margin: 0 0 var(--space-5);
     font-size: var(--text-lg);
@@ -73,9 +79,17 @@
     min-width: 9rem;
 }
 
+/* A value longer than its line, such as a backup's file name or folder, wraps at any character
+   inside the box, and a size stays whole beside it. */
 .gate-fact dd {
     margin: 0;
+    min-width: 0;
     color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.gate-fact-size {
+    white-space: nowrap;
 }
 
 .gate-error-label {

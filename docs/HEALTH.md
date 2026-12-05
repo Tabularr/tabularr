@@ -344,7 +344,10 @@ and starts nothing while either says a runner is up.
 records `updateBackup`, the backup `SchemaMigrator` made before the first step through the
 `UpdateBackup` port, so a retry of a failed step makes no second backup and the failure page
 names the one to go back to, while a run that has changed nothing yet and finds that file gone
-makes the backup again, and `backupStep`, which says the update made that backup itself.
+makes the backup again, and `backupStep`, which says the update made that backup itself. It
+records `backupSkipped` when the update made no backup because `skip_update_backup` and
+`development_mode` are both on in `config.json`, so the update page and its failure page say
+that no backup was made.
 `MigrationSnapshot::stepLine()` then counts the backup as step 1, so the progress line, the
 status endpoint's `stepLine`, and the failure page name each step by the same number, and a
 retry that reuses the backup keeps the count. `not_backed_up` says that backup could not be made, so no step

@@ -89,16 +89,18 @@ final class MigrationState
             oldestVersion: Cast::toInt($decoded['oldestVersion'] ?? 0),
             updateBackup: Cast::toString($decoded['updateBackup'] ?? ''),
             backupStep: Cast::toBool($decoded['backupStep'] ?? false),
+            backupSkipped: Cast::toBool($decoded['backupSkipped'] ?? false),
         );
     }
 
     /**
      * A migration has begun, so normal traffic is held. `$backupStep` says the run makes its
-     * own backup first, which {@see MigrationSnapshot::$backupStep} counts as a step.
+     * own backup first, which {@see MigrationSnapshot::$backupStep} counts as a step, and
+     * `$backupSkipped` that it makes none because the data root holds throwaway data.
      *
      * @return Result<null>
      */
-    public function markRunning(int $fromVersion, int $targetVersion, string $stepLabel = '', string $updateBackup = '', bool $backupStep = false): Result
+    public function markRunning(int $fromVersion, int $targetVersion, string $stepLabel = '', string $updateBackup = '', bool $backupStep = false, bool $backupSkipped = false): Result
     {
         return $this->write(new MigrationSnapshot(
             status: MigrationStatus::Running,
@@ -108,6 +110,7 @@ final class MigrationState
             stepLabel: $stepLabel,
             updateBackup: $updateBackup,
             backupStep: $backupStep,
+            backupSkipped: $backupSkipped,
         ));
     }
 
@@ -115,7 +118,7 @@ final class MigrationState
      * One step succeeded, so the header is stamped to $currentVersion.
      * @return Result<null>
      */
-    public function markStepComplete(int $fromVersion, int $currentVersion, int $targetVersion, string $nextLabel = '', string $updateBackup = '', bool $backupStep = false): Result
+    public function markStepComplete(int $fromVersion, int $currentVersion, int $targetVersion, string $nextLabel = '', string $updateBackup = '', bool $backupStep = false, bool $backupSkipped = false): Result
     {
         return $this->write(new MigrationSnapshot(
             status: MigrationStatus::Running,
@@ -125,6 +128,7 @@ final class MigrationState
             stepLabel: $nextLabel,
             updateBackup: $updateBackup,
             backupStep: $backupStep,
+            backupSkipped: $backupSkipped,
         ));
     }
 
@@ -149,7 +153,7 @@ final class MigrationState
      * A step failed, so the database is part-migrated and the app does not serve normally.
      * @return Result<null>
      */
-    public function markFailed(int $fromVersion, int $currentVersion, int $targetVersion, string $stepLabel, string $error, string $updateBackup = '', bool $backupStep = false): Result
+    public function markFailed(int $fromVersion, int $currentVersion, int $targetVersion, string $stepLabel, string $error, string $updateBackup = '', bool $backupStep = false, bool $backupSkipped = false): Result
     {
         return $this->write(new MigrationSnapshot(
             status: MigrationStatus::Failed,
@@ -160,6 +164,7 @@ final class MigrationState
             error: $error,
             updateBackup: $updateBackup,
             backupStep: $backupStep,
+            backupSkipped: $backupSkipped,
         ));
     }
 

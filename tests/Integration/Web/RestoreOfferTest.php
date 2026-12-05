@@ -88,6 +88,9 @@ final class RestoreOfferTest extends TestCase
         self::assertStringContainsString('recorded since then is lost', $text);
         self::assertStringContainsString('Your media files are not touched', $text);
         self::assertStringNotContainsString('from_v' . (SchemaMigrator::SCHEMA_VERSION + 1), $text);
+        // The box is wide enough for the backup's file name on one line, and its size stays whole.
+        self::assertStringContainsString('<main class="gate-shell gate-shell--wide">', $page->getBody());
+        self::assertMatchesRegularExpression('~<span class="gate-fact-size">[^<]+</span>~', $page->getBody());
     }
 
     /**

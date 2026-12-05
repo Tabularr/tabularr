@@ -188,7 +188,11 @@ back, because an older version offers the newest one when it finds this database
 reads. A backup that cannot be made runs no step and records
 `not_backed_up`, and a retry of a failed step or an upgrade that follows a restore makes no
 second one. An update that stopped before its first step and whose backup is gone since makes
-the backup again. HEALTH.md "The migration gate" covers who runs a pending migration and what the user
+the backup again. A data root of throwaway data, whose `config.json` turns on both
+`skip_update_backup` and `development_mode`, makes no backup. The port's `skippedBecause()`
+gives the reason, which the migrator writes to the log, and the migrator records
+`backupSkipped` in the state the Updating the Database page reads. RUNNING_LOCALLY.md "Skipping
+the backup before an update" lists the roots that set it. HEALTH.md "The migration gate" covers who runs a pending migration and what the user
 sees meanwhile.
 
 `SchemaConvergenceTest` compares a fresh database with a migrated one, and
@@ -272,6 +276,11 @@ the count when a title is fetched for the first time or its fetch is forgotten, 
 fetch writes a new time. A read that asks only whether a row was fetched reads them, and a read of
 a fetch time itself is never kept, because the fetch times are not counted, so a media table view
 filtered or sorted on a provider's Last Fetched reads its set again after every commit.
+
+A restore moves every change count of the restored database past any count the replaced database
+could have reached, with `TableChangeCounts::JUMP_AFTER_RESTORE`, because the backup holds the
+counts of the day it was made and a value kept under one of those counts would otherwise be read
+as current once the writes after the restore climbed back to it.
 
 V279 and R85 count the tables the warnings on every page and the provider filters read, and V280
 and R86 add the tables the media table's filters, sorts, and page totals read, the MediaInfo

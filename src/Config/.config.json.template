@@ -46,6 +46,7 @@
     "plex_provider.host": "",
     "server.worker_watch": false,
     "development_mode": false,
+    "skip_update_backup": false,
     "updates.feed_url": "",
     "tools.ffmpeg_path": "",
     "tools.ffprobe_path": "",

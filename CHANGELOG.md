@@ -127,6 +127,25 @@ All notable changes to this project are documented here. The format follows
   pages, confirmations, and notes in Settings each set their own room before a list's markers, from
   10 to 24 pixels, so the bullets of one page stood elsewhere than another's. Every such list now
   stands two characters in from its text.
+- **Backup — A data root of throwaway data can skip the backup before an update.** The new
+  `skip_update_backup` key in `config.json` makes an update skip the backup it takes before it
+  changes the database, which saves minutes on a large test database. It counts only while
+  `development_mode` is on too, so an ordinary install always backs up, and only a person editing
+  `config.json` can set it. An update that skips the backup writes the reason to the log, and the
+  Updating the Database page says that no backup was made. The development tools' scratch data
+  roots and a preview's new private data root turn it on.
+- **Backup — The page that offers the backup from before an update is wider.** When this version
+  of Tabularr finds data that a newer version changed, the page that offers to restore the backup
+  from before the update showed the backup's file name and its folder broken over two lines. The
+  page is wider now, so a usual name and folder fit on one line each, and a longer one wraps inside
+  the page with the backup's size kept whole.
+- **Performance — The first scan of a large library takes about half as long.** A library scan
+  wrote each new file it found in a write of its own, so the first scan of a large library spent
+  most of its time saving. It now writes the new files of a folder together, up to 100 at once,
+  and a group that fails to save is written again one file at a time, so one bad file costs only
+  itself. On a large test library the first scan took half the time it did. While such a scan
+  runs, a setting saved or another change can wait up to about a second and a half for the
+  group being written.
 
 - **UI — The Episode Matching area of Metadata Matches names the order a series follows through its
   Plex library.** A series that sets no order of its own in Plex follows its library's default, and
@@ -455,6 +474,41 @@ All notable changes to this project are documented here. The format follows
   NUL. Each now checks the text it decodes, refuses it, and writes a line to the log, as the
   request's own check does.
 
+- **Backup — A backup whose settings or jobs hold a backslash followed by the text u0000 can be
+  restored.** A restore refuses a backup that holds a path with a NUL byte, which JSON writes as
+  `\u0000`, and it also refused a backup whose path held a backslash followed by the letters u0000,
+  which holds no such byte. It now counts the backslashes before each match and refuses only the
+  real byte.
+- **Library — Deep Scan & Update leaves an unchanged NFO file alone where its values are not
+  read.** In a library path that does not read NFO files, Tabularr still notes a file it wrote that
+  somebody changed, and every Deep Scan & Update wrote that file's record again and counted it as
+  corrected, thousands of files on a large library in each run. Such a file is now written and counted
+  only when its content changed. The first Deep Scan & Update after the update writes each one
+  once more.
+- **Performance — An update that changes the database opens Tabularr again sooner.** Before it
+  changes the database, an update copies it and checks the copy, and it then compressed the copy
+  too while Tabularr showed its update page, which took minutes for a large database. Tabularr now
+  compresses that backup once the update has finished and its pages are open again. The backup is
+  still made and checked before the update changes anything.
+- **Performance — Moving a large library path to another library no longer holds up other
+  changes.** After *Move to Library…* answers, Tabularr points every file under the path at its
+  new library, and it did that in one write, so another change made meanwhile, such as a setting
+  saved or a task started, waited for the whole write, which takes seconds for a path that holds a
+  large share of a library. It now writes the files in parts of at most 500 folders, and such a
+  change waits at most about 0.3 seconds.
+- **Library — The progress bar times the Lidarr step by how fast that Lidarr answers.** A scan
+  that found new albums, or had albums to read again from Lidarr, priced that step at the pace
+  of a Lidarr with thousands of artists, so on a small Lidarr the bar ran far behind the time
+  and then jumped to the end: 46 new albums were priced at 3.3 seconds and took half a second.
+  Each scan that reads a Lidarr connection's artists now measures that connection's own pace,
+  per artist, per album, and for its artist list, and the next scan's bar uses it. A connection
+  that has no earlier scan keeps the old estimate.
+- **Library — The progress bar of Deep Scan & Update keeps to the time while TMDB and TheTVDB are
+  asked again.** Deep Scan & Update asks TMDB and TheTVDB about every movie and series in its
+  scope, but its bar priced those steps by the new titles the file scan found, which in a library
+  with nothing new is none. Over a large library of movies the bar read about half when the file
+  scan ended and then crept to 98% for the rest of the run, most of its time. The bar now prices
+  each of those steps by every title in scope and the requests each title takes.
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
   When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`

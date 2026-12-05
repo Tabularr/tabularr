@@ -24,7 +24,14 @@ class MediaManagerOwedReads
         private readonly MediaManagerOwedReadRepository $repository,
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
+        private readonly MediaManagerReadPaces $paces,
     ) {}
+
+    /** Each Lidarr connection's own pace, which an owed read pass measures and the scan's bar prices it by. */
+    public function paces(): MediaManagerReadPaces
+    {
+        return $this->paces;
+    }
 
     /**
      * Owes a read of each title folder whose file set is about to change.

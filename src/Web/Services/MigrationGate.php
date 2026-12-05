@@ -147,6 +147,7 @@ final class MigrationGate
             'targetVersion' => $snapshot->targetVersion,
             'oldestVersion' => $snapshot->oldestVersion,
             'updateBackup'  => $snapshot->updateBackup,
+            'backupSkipped' => $snapshot->backupSkipped,
             // A partly updated database goes on without a new backup, so the failure page says
             // when the one it names is no longer where the update left it.
             'updateBackupGone' => $snapshot->status === MigrationStatus::Failed && $snapshot->updateBackup !== ''

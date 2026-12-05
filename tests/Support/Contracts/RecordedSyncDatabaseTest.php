@@ -17,8 +17,11 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SystemMonotonicClock;
 use App\MediaManager\MediaManagerOwedReads;
+use App\MediaManager\MediaManagerReadPaces;
 use App\MediaManager\Repositories\MediaManagerOwedReadRepository;
+use App\MediaManager\Repositories\MediaManagerReadPaceRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -119,11 +122,12 @@ abstract class RecordedSyncDatabaseTest extends TestCase
         if ($this->db->querySingle('SELECT count(*) FROM pragma_database_list WHERE name = \'runtime\'') === 0) {
             $this->db->exec('ATTACH DATABASE \':memory:\' AS runtime');
         }
-        foreach (RuntimeSchema::mediaManagerOwedReadStatements() as $statement) {
+        foreach ([...RuntimeSchema::mediaManagerOwedReadStatements(), ...RuntimeSchema::mediaManagerReadPaceStatements()] as $statement) {
             $this->db->exec($statement);
         }
+        $paces = new MediaManagerReadPaces(new MediaManagerReadPaceRepository($this->main, $this->logger, $factory), new SystemMonotonicClock(), new ResultHandler($this->logger), $this->logger);
 
-        return new MediaManagerOwedReads(new MediaManagerOwedReadRepository($this->main, $this->logger, $factory), new ResultHandler($this->logger), $this->logger);
+        return new MediaManagerOwedReads(new MediaManagerOwedReadRepository($this->main, $this->logger, $factory), new ResultHandler($this->logger), $this->logger, $paces);
     }
 
     /**

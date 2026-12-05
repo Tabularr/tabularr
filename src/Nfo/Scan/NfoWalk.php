@@ -118,7 +118,7 @@ final class NfoWalk
             if ($target === null) {
                 continue;
             }
-            if ($row === null || self::differs($row, $role, $stat) || ($row->contentHash === NfoReading::unreadHash() && $this->paths->reads($path))) {
+            if ($row === null || self::differs($row, $role, $stat) || (NfoReading::isUnreadHash($row->contentHash) && $this->paths->reads($path))) {
                 $owed[] = new NfoCandidate($path, $role, $stat['size'], $stat['mtime']);
             }
             if (count($owed) === SettingsRegistry::NFO_WALK_WRITE_CHUNK) {
