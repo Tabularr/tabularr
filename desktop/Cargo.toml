@@ -2,7 +2,7 @@
 name = "tabularr-shell"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.77.2"
+rust-version = "1.90"
 description = "Tabularr's desktop shell"
 authors = ["Christian Malazarte"]
 license = "AGPL-3.0-or-later"
@@ -15,11 +15,11 @@ name = "TabularrShell"
 path = "src/main.rs"
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "~2.7", features = [] }
 
 [dependencies]
-tauri = { version = "2" }
-tauri-plugin-dialog = "2"
+tauri = { version = "~2.12" }
+tauri-plugin-dialog = "~2.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # One timestamp, which is line 2 of the power-intent file. It is already in the graph via
@@ -28,13 +28,13 @@ time = { version = "0.3", features = ["formatting"] }
 
 # Where the window was last time. See docs/DESKTOP.md "Windows".
 #
-# 2.4.1 is what raised `rust-version` above from 1.77 to 1.77.2. Cargo's resolver is
-# MSRV-aware, so with 1.77 declared it picked `tauri-plugin-window-state` 0.1.1, a
-# pre-Tauri-2 crate that would have compiled into something unrelated, and said so only in a
-# warning. The declared MSRV is the crate's own claim rather than the installed toolchain, so
-# this corrects a claim rather than raising a requirement.
-tauri-plugin-window-state = "2.4.1"
-tauri-plugin-notification = "2.3.3"
+# The Tauri crates name 2.12 and the plugin releases made for it. Cargo's resolver is MSRV-aware,
+# so `rust-version` above is 1.90, the version Tauri 2.12 and those plugins declare, and with an
+# older one declared it would pick older releases, as it once picked `tauri-plugin-window-state`
+# 0.1.1, a pre-Tauri-2 crate, and said so only in a warning. The declared MSRV is the crate's own
+# claim rather than the installed toolchain, which rust-toolchain.toml pins.
+tauri-plugin-window-state = "~2.5.0"
+tauri-plugin-notification = "~2.8"
 
 # `tauri-plugin-drag` is not a dependency here, and adding it back reopens a crash.
 #
@@ -48,7 +48,7 @@ tauri-plugin-notification = "2.3.3"
 # One window process for each account. macOS uses src/single_instance.rs instead, because the
 # plugin's socket there sits in /tmp, which every account on a Mac shares.
 [target.'cfg(not(target_os = "macos"))'.dependencies]
-tauri-plugin-single-instance = "2"
+tauri-plugin-single-instance = "~2.5"
 
 # The Linux "Open with". The desktop portal takes the file as a descriptor, which GIO can pass
 # and `dbus-send` cannot, and the fallback is GTK's app chooser dialog. See src/open_with.rs.
@@ -62,7 +62,7 @@ webkit2gtk = "2.0"
 # The Linux tray icon, which Tauri draws through libayatana-appindicator3, loaded when the
 # icon is first built. The features are asked for here rather than on the `tauri` line above,
 # so the Windows build stays trayless and decodes no PNG. See src/tray.rs.
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri = { version = "~2.12", features = ["tray-icon", "image-png"] }
 # One `dlopen`, which asks whether the indicator library is installed before Tauri loads it
 # and panics when it is not. It is already in the graph through GTK.
 libc = "0.2"
@@ -74,7 +74,7 @@ notify-rust = "4"
 # reveal, through the objc2 crates Tauri already links, so they add no crate to the build. The
 # tray is Tauri's, drawn as an NSStatusItem. See docs/DESKTOP.md "macOS".
 [target.'cfg(target_os = "macos")'.dependencies]
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri = { version = "~2.12", features = ["tray-icon", "image-png"] }
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", features = ["NSArray", "NSBundle", "NSData", "NSDictionary", "NSEnumerator", "NSError", "NSGeometry", "NSProcessInfo", "NSString", "NSURL", "NSValue"] }
 objc2-app-kit = { version = "0.3", features = ["block2", "NSAlert", "NSApplication", "NSBitmapImageRep", "NSButton", "NSControl", "NSDragging", "NSDraggingItem", "NSDraggingSession", "NSEvent", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSMenu", "NSMenuItem", "NSPasteboard", "NSPasteboardItem", "NSResponder", "NSRunningApplication", "NSView", "NSWindow", "NSWorkspace"] }
@@ -124,17 +124,18 @@ windows-sys = { version = "0.61", features = [
 # IDataObject, IDropSource and the drag-source helper. The two crates coexist, because
 # windows-sys is a thinner binding and every other Win32 call here is happy with it.
 #
-# The version is 0.61 to match what tauri, tao and wry already pull in, so this adds no
+# The version is 0.62 to match what tauri, tao and wry already pull in, so this adds no
 # second copy of the metadata to the build.
 [target.'cfg(windows)'.dependencies.windows]
-version = "0.61"
-# There is no "implement" feature, because 0.61 has none and asking for it fails resolution
+version = "0.62"
+# There is no "implement" feature, because 0.62 has none and asking for it fails resolution
 # with a 400-line list of the features the crate does have. `windows::core::implement` is
 # available unconditionally there, and wry uses it the same way.
 features = [
     # The still-running notification, raised from toast XML with a protocol button. The
-    # notification plugin's own toast crate links both, so they add no code to the build.
-    # See src/notice.rs.
+    # notification plugin's own toast crate links both through windows 0.61, because
+    # tauri-winrt-notification 0.7 is the release notify-rust 4.18 takes, and the notify-rust
+    # release on 0.62 brings a second zbus into the Linux build. See src/notice.rs.
     "Data_Xml_Dom",
     "UI_Notifications",
     "Win32_Foundation",
@@ -173,17 +174,17 @@ features = [
 # the page its HTML5 drag and drop. WebView2 then keeps its own drop target and takes every
 # drag before this one sees it. See src/drop_in.rs.
 #
-# It is already in the graph via tauri and wry, pinned to the same windows 0.61 they use, so
+# It is already in the graph via tauri and wry, pinned to the same windows 0.62 they use, so
 # this is a re-export rather than a second copy of the WebView2 metadata.
 [target.'cfg(windows)'.dependencies.webview2-com]
-version = "0.38"
+version = "0.39"
 
 # This is needed even though nothing here writes `windows_core::` by hand. The
 # `#[implement]` macro expands to that crate path, so without it the only error is
 # "could not find `windows_core` in the list of imported crates", pointing at the attribute.
 # wry carries the same pair for the same reason.
 [target.'cfg(windows)'.dependencies.windows-core]
-version = "0.61"
+version = "0.62"
 
 # A desktop shell is not a hot loop, and a smaller binary is worth more than the last few
 # percent of speed, because this ships inside setup.exe beside a 40 MB payload.
@@ -219,7 +220,7 @@ strip = true
 # off-thread case above.
 panic = "unwind"
 
-# tauri-plugin-single-instance 2.4.3 with two Windows fixes: a later launch's working folder and
+# tauri-plugin-single-instance 2.5.5 with two Windows fixes: a later launch's working folder and
 # arguments travel with their lengths rather than joined by "|", which an argument such as a URL can
 # hold, and a later launch that finds the plugin's mutex waits for the running process's hidden
 # window rather than going on as a second full instance. See

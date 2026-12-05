@@ -1,17 +1,19 @@
-# Tabularr's copy of tauri-plugin-single-instance 2.4.3
+# Tabularr's copy of tauri-plugin-single-instance 2.5.5
 
-This folder is tauri-plugin-single-instance 2.4.3 from crates.io, which `desktop/Cargo.toml` uses in
-place of the published crate through `[patch.crates-io]`. Only `src/platform_impl/windows.rs` differs,
-in two ways:
+This folder is tauri-plugin-single-instance 2.5.5 from crates.io, the release made for Tauri 2.12,
+which `desktop/Cargo.toml` uses in place of the published crate through `[patch.crates-io]`. Only
+`src/platform_impl/windows.rs` differs, in two ways:
 
 - A later launch sends its working folder and its arguments as fields, each its length in bytes
   followed by its UTF-8 text, under the message tag 1543, and the running process reads the message's
-  own byte count. 2.4.3 joined them with "|" into one text, so an argument that holds "|", as a URL
-  can, arrived split.
+  own byte count. The published 2.5.5 sends them split by NUL under the same tag, which this copy does
+  not read, because every launch it answers is a Tabularr build. It still reads the "|"-joined text of
+  tag 1542 that 2.4.3 and older builds send, where an argument that holds "|", as a URL can, arrives
+  split.
 - A later launch that finds the plugin's mutex waits up to 10 seconds for the running process's hidden
-  window before it hands its launch on. 2.4.3 went on as a second full instance when the window was not
-  made yet. If the running process ends meanwhile, the launch takes the mutex and is the first, and if
-  it keeps the mutex without the window, the launch ends.
+  window before it hands its launch on. The published 2.5.5 waits 1 second and then ends with the
+  launch lost. If the running process ends meanwhile, the launch takes the mutex and is the first, and
+  if it keeps the mutex without the window, the launch ends.
 
 The crate's own CHANGELOG.md is left out, because the repository keeps that title for Tabularr's own
 changelog. The rest of this file is the crate's own README.
@@ -30,7 +32,7 @@ Ensure a single instance of your tauri app is running.
 
 ## Install
 
-_This plugin requires a Rust version of at least **1.77.2**_
+_This plugin requires a Rust version of at least **1.90**_
 
 There are three general methods of installation that we can recommend.
 
