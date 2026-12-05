@@ -87,6 +87,12 @@ final readonly class StyleMarkedSets
     /** The sources of a file's own rows whose rules {@see fileRowSet()} reads from the Media table's set of the rule. */
     private const array FILE_ROW_SOURCES = ['general', 'release', 'mediamanager_file', 'mediamanager_volume', 'mediamanager_entry'];
 
+    /** The start of the key of a set of a file's tracks, which {@see trackSet()} reads. */
+    private const string TRACK_SET_PREFIX = 'track.';
+
+    /** The start of the key of a set of a file's general track, one row for each file, which {@see fileRowSet()} reads. */
+    private const string GENERAL_SET_PREFIX = 'rule.general.';
+
     /** The field of the Servarr and media server tables an index reads, which V290 made. */
     private const string REMOTE_ADDED = 'remote_added_at';
 
@@ -119,6 +125,15 @@ final readonly class StyleMarkedSets
                 $sources[$key]['groups'][] = $group;
             }
         }
+        // The sets of a file's MediaInfo tracks are read last, because their tables hold a row or
+        // more for each file and a rule no index reads, such as a search of the general track's
+        // extra fields, reads all of them, while another set often holds more files than the cap
+        // and ends the read before them.
+        $readsTracks = static fn(string $key): bool => str_starts_with($key, self::TRACK_SET_PREFIX) || str_starts_with($key, self::GENERAL_SET_PREFIX);
+        $sources = array_merge(
+            array_filter($sources, static fn(string $key): bool => !$readsTracks($key), ARRAY_FILTER_USE_KEY),
+            array_filter($sources, $readsTracks, ARRAY_FILTER_USE_KEY),
+        );
         $builder = new MediaTableQueryBuilder();
         $marked = [];
         foreach ($sources as $key => $source) {
@@ -345,7 +360,7 @@ final readonly class StyleMarkedSets
         $values = array_values(array_filter(array_map(Cast::toString(...), (array) ($rule['values'] ?? [])), static fn(string $value): bool => $value !== ''));
         $track = TrackFilterConditions::anyTrackCondition($source, $field, Cast::toString($rule['operator'] ?? ''), $values, $alloc);
 
-        return $track === null ? null : ['track.' . $source => [
+        return $track === null ? null : [self::TRACK_SET_PREFIX . $source => [
             'from' => 'SELECT ' . $track['alias'] . '.media_file_id AS id FROM ' . $track['table'] . ' ' . $track['alias'] . ' WHERE %s',
             'condition' => $track['condition'],
             'exact' => false,

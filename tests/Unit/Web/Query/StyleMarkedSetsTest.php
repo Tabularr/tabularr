@@ -272,6 +272,27 @@ final class StyleMarkedSetsTest extends TestCase
         }
     }
 
+    /**
+     * The sets of a file's MediaInfo tracks are read after the others, because their tables hold a
+     * row or more for each file and a rule such as Problem Marks' search of the general track's
+     * extra fields reads every row, 230 ms on a library of a million files, while its media manager's
+     * set holds more files than the cap in 30 ms and ends the read.
+     */
+    public function testTheSetsOfAFilesTracksAreReadAfterTheOthers(): void
+    {
+        $plan = StyleMarkedSets::plan($this->state(self::shipped('problem-marks')), 1_000);
+        self::assertNotNull($plan);
+
+        $readsTracks = array_map(static function (BuiltQuery $query): bool {
+            self::assertSame(1, preg_match('/FROM \(SELECT DISTINCT id FROM \((.*?)\)\) _candidate/s', $query->sql, $driver), 'A set had no driver.');
+
+            return str_contains($driver[1], 'mediainfo_');
+        }, $plan->statements());
+
+        self::assertContains(false, $readsTracks, 'Problem Marks has no set off its tracks, so the test proves nothing.');
+        self::assertSame(array_merge(array_filter($readsTracks, static fn(bool $one): bool => !$one), array_filter($readsTracks)), $readsTracks, 'A set of the tracks is read before another set.');
+    }
+
     public function testTheSetsStopOneFilePastTheCap(): void
     {
         [, $table] = $this->both(self::shipped('recently-added'));
