@@ -678,7 +678,7 @@ adopt_ids_and_drop_privileges() {
     # Everything `--group-add` put this container in is carried across the drop, minus
     # root's own gid 0. setpriv replaces the supplementary set wholesale, so without this
     # the documented answer for media owned by a third account, `--group-add <its gid>` from
-    # the README section "Running it on a NAS", would be discarded here. The symptom would
+    # docs/PACKAGING.md "Running it on a NAS", would be discarded here. The symptom would
     # be a container that can read the media as root during the prologue and cannot a moment
     # later.
     supplementary=""

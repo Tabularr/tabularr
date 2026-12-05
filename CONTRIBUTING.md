@@ -217,7 +217,7 @@ bash .github/ci/run.sh php vendor/bin/phpunit path/to/Test.php
 bash .github/ci/run.sh php vendor/bin/paratest --processes=4
 ```
 
-[README.md](README.md) "Building the packages" has the commands. The Windows
+[Building the packages](docs/PACKAGING.md#building-the-packages) in docs/PACKAGING.md has the commands. The Windows
 and macOS builds download their pinned runtime from FrankenPHP, or from this project's release when
 FrankenPHP replaced it. A change that moves a pin in `deploy/frankenphp.json` also lists the runtime's
 sources, and one of the Linux recipe changes the macOS runtime too, as [docs/PACKAGING.md](docs/PACKAGING.md#the-windows-and-macos-runtime-files) describes.
