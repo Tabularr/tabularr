@@ -1,12 +1,12 @@
 ---
 title: Plex after TVDB
-description: Plex stops getting new data from TVDB on December 3, 2026. Find out which of your shows that touches, what each way forward costs, and how to try one before you change your library.
+description: Since December 3, 2026, Plex gets no new data from TVDB. Find out which of your shows that touches, what each way forward costs, and how to try one before you change your library.
 order: 6
 covers:
   - src/Connections/Plex/Support/PlexItemMapper.php
 ---
 
-What Plex already has stays: your libraries, your settings, and the names, summaries, and pictures of the episodes you own. The change is about what comes after, which is new seasons and new episodes. This page says nothing about the days after December 3 that Plex or its staff have not said.
+What Plex already has stays: your libraries, your settings, and the names, summaries, and pictures of the episodes you own. The change is about what comes after, which is new seasons and new episodes. This page says only what Plex or its staff have said about the time since December 3.
 
 ## Who is affected
 
@@ -26,7 +26,7 @@ To see which order a show has, look in two places.
 |---|---|
 | The library is on "Alternate" or "TheTVDB" and the show on Library default | The show is affected |
 | The show has an order that starts with "TheTVDB" | The show is affected, whatever the library says |
-| Both are on "The Movie Database", and your files come from Sonarr | Nothing changes on December 3. Some episodes may already be wrong, so look at the next two rows |
+| Both are on "The Movie Database", and your files come from Sonarr | Nothing changed on December 3. Some episodes may already be wrong, so look at the next two rows |
 | An episode is called Episode 5, with no summary | Plex has no episode with that number in the order it uses |
 | An episode has the name and summary of another one | The number exists in both orders and belongs to another episode. Plex shows no warning |
 
@@ -52,7 +52,7 @@ To see which one a library has, open *Edit Library* as above and look at *Agent*
 
 Plex says in [its announcement](https://forums.plex.tv/t/upcoming-change-thetvdb-metadata-support-ending-on-december-3rd/946215) and on its support pages what happens to such a library:
 
-- The old agent no longer works from December 3.
+- The old agent no longer works since December 3.
 - What Plex already has for your shows does not change.
 - New shows and new episodes are not matched. To match is to find out which show and episode a file is.
 
@@ -68,7 +68,7 @@ What Plex shows for them can look different afterward. Fields you locked stay, a
 
 Plex says that you can go back to the old agent at any time, and that the library then needs another refresh. A library that goes back to the old agent keeps the names and summaries that *Plex Series* gave it. Since Plex 1.43.0, Plex Web offers the old agents only when Show legacy agents during library setup is on, which is an advanced setting in the server's *Library* settings.
 
-For the newer agents, a Plex developer [answered on Plex's forum](https://forums.plex.tv/t/tvdb-metadata-being-removed-issues/946220/53) that the TVDB data a show already has does not go away. The order TVDB (DVD order) is to be called something like Alternate (DVD order), and a new episode of a show that is still on a TVDB order gets the data of the TMDB episode with the same season and episode number.
+For the newer agents, a Plex developer [answered on Plex's forum](https://forums.plex.tv/t/tvdb-metadata-being-removed-issues/946220/53) that the TVDB data a show already has does not go away. The developer also wrote that the order TVDB (DVD order) would be called something like Alternate (DVD order), and a new episode of a show that is still on a TVDB order gets the data of the TMDB episode with the same season and episode number.
 
 ## The choices
 
@@ -92,7 +92,7 @@ You can choose for each show, apart from NFO files and Tabularr as a second prov
 
 ## Back up Plex's database first
 
-Do this before December 3 and before you change anything. A copy is the one way back that also undoes watched marks that ran together, which the later sections explain.
+Do this before you change anything. A copy is the one way back that also undoes watched marks that ran together, which the later sections explain.
 
 <!-- fold What is Plex's database? -->
 

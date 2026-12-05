@@ -872,6 +872,18 @@ All notable changes to this project are documented here. The format follows
   name tasks, pages, and settings as links, the Edit Subtitles page links to Checking a subtitle
   rather than repeat it, and the history of changes made before the first release is gone.
 
+- **Docs — The guides on connections, your library, tasks, and scripts are easier to follow.**
+  Triggers from Sonarr and Radarr is now Triggers from other apps, because Lidarr, Bazarr, and
+  scripts call triggers too, and Names and Episode Numbers in Each App is now Names and episode
+  numbers in each app, with the same addresses as before, and the Connections step of Setup names
+  the guide by its new title. On the triggers page, Let Setup add it for you follows the steps for
+  a script or another app. The rules for which changes ask Sonarr
+  to rescan are told once, on the Sonarr page, and Scan and update links to them. Long paragraphs
+  on Tabularr Metadata Provider and Libraries on network storage became lists, the Sonarr page
+  says that Metadata Priority needs Show advanced, and the Bazarr page asks for the API key after
+  the step that opens the connection dialog. The guides name tasks and the Media Table as links,
+  and the history of changes made before the first release is gone.
+
 ### Fixed
 
 - **Docs — The getting-started guides no longer describe installs from before the first release.**
@@ -909,6 +921,19 @@ All notable changes to this project are documented here. The format follows
 
 - **Docs — Behind a Reverse Proxy tells Arch Linux's nginx to read its `conf.d` folder,** with the
   `include` line its `nginx.conf` lacks.
+- **Docs — The guides on connections, your library, tasks, and scripts say what the app does.**
+  The field tables for Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby now list *Enabled* and
+  *Use SSL*, the Plex permissions are listed in the dialog's order, and the Sonarr page gains the
+  address for a container on host networking. The Sonarr page gave the wrong reason why the
+  rename tasks skip music: Lidarr has file names to offer, and the tasks work on Sonarr and Radarr
+  titles only. TVDB and TMDB said where the credits are, which is Settings, About, and gave an old
+  time for a full refetch. The triggers page now names the wizard's third choice, for a script or
+  another app, and says that a new Webhook in Sonarr starts with every event checked. Libraries on
+  network storage wrote a Windows share with one backslash, Add a library mentions the optional
+  *Description* and *Move to Library…*, and Scan and update lists *Inactive*, the fourth value of
+  the *Watch* column. Dry runs names the *Deferred* and *All* tabs, Schedules names *Monitor for
+  Changes*, Notifications marks each event's name, and Your first API call shows all three tasks
+  the search for `release` finds, under a tab named Linux and macOS.
 - **Docs — The manual's Media Table and Settings pages say what the app does.** Schedules said the
   scheduler rules were on System Schedules, which are on Settings, Tasks. Filters and Title Tags
   named a General source the column picker calls Container. The media panel page said Settings,
