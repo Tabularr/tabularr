@@ -26,6 +26,7 @@ use App\Library\Libraries\LibraryRepository;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\TitleNames\TitleNameRepository;
 use App\Library\ValueObjects\ScanGates;
+use App\MediaServer\ProviderSetup\ProviderTextServers;
 use App\MetadataProvider\Matching\MetadataProviderMatcher;
 use App\MetadataProvider\MetadataProviderArtworkRegistry;
 use App\MetadataProvider\MetadataProviderGoneMatches;
@@ -90,6 +91,9 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
 
     /** @var list<string> The provider types with a usable connection, which a test narrows to turn one off. */
     private array $usable = [self::TMDB, self::TVDB];
+
+    /** The media servers that take the provider's text, which a test sets to say a server does. */
+    private ?ProviderTextServers $providerText = null;
 
     /** @var list<int> The series with a file shown wrong that wait under Episode Matching. */
     private array $waitingSeries = [];
@@ -448,6 +452,91 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         self::assertSame('You confirmed TMDB ID 949.', $tmdb['text']);
     }
 
+    /**
+     * The notice after Confirm names the record confirmed and the title as Tabularr knows it, with
+     * their years, so a person who confirmed several reads which title each is about. A record
+     * whose name was not read is named by its ID.
+     */
+    public function testTheConfirmNoticeNamesTheRecordAndTheTitle(): void
+    {
+        $this->exec("UPDATE media_titles SET title = 'Sunday Best', release_year = 2025 WHERE id = 3");
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturn(Result::successWithArray(['job_id' => 7, 'deduplicated' => false, 'queued_only' => false]));
+        $review = $this->review($this->scans($handler));
+
+        self::assertSame(
+            "Confirmed TMDB's Sunday Best: The Untold Story of Ed Sullivan (2023) for Sunday Best (2025). TMDB fetches this title in the background.",
+            $review->confirm(3, self::TMDB, '1140848', 'Sunday Best: The Untold Story of Ed Sullivan (2023)')->getValue(),
+        );
+        self::assertSame('Confirmed TMDB 1140848 for Sunday Best (2025). TMDB fetches this title in the background.', $review->confirm(3, self::TMDB, '1140848')->getValue());
+    }
+
+    /**
+     * Where a media server takes the title's text from the Tabularr Metadata Provider, the notice
+     * says that it refreshes the title after the fetch, and the fetch is queued with the title so
+     * its scan asks for that refresh. A server whose IDs name another record of the provider is
+     * said to have matched another movie, which its Fix Match changes.
+     */
+    public function testAConfirmSaysThatPlexRefreshesTheTitleAndWhenPlexMatchedAnother(): void
+    {
+        $this->exec("UPDATE media_titles SET title = 'Heat', release_year = 1995 WHERE id = 3");
+        $plex = new Connection(id: 'plex', name: 'Plex', type: 'plex', enabled: true, address: 'plex', port: 32400, ssl: false, baseUrl: '', apiKey: 'token', webUrl: '');
+        $servers = [['connection' => $plex, 'tmdbIds' => ['949'], 'tvdbIds' => []]];
+        $providerText = self::createStub(ProviderTextServers::class);
+        $providerText->method('servers')->willReturnCallback(static function () use (&$servers): array {
+            return $servers;
+        });
+        $this->providerText = $providerText;
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $payload) use (&$launched): Result {
+            $launched[] = $payload;
+
+            return Result::successWithArray(['job_id' => 7, 'deduplicated' => false, 'queued_only' => false]);
+        });
+        $review = $this->review($this->scans($handler));
+
+        self::assertSame(
+            "Confirmed TMDB's Heat (1995) for Heat (1995). TMDB fetches this title in the background. Then Plex refreshes the title to take the new text.",
+            $review->confirm(3, self::TMDB, '949', 'Heat (1995)')->getValue(),
+        );
+        self::assertSame([[3, '/media/Title 3']], $launched[0]['decided_titles'] ?? null, 'The fetch carries the title, so its scan asks Plex to refresh it.');
+
+        $servers = [['connection' => $plex, 'tmdbIds' => ['5000'], 'tvdbIds' => []]];
+        self::assertSame(
+            "Confirmed TMDB's Heat (1995) for Heat (1995). TMDB fetches this title in the background. Then Plex refreshes the title to take the new text. Plex matched another movie to this title, and Fix Match in Plex changes it.",
+            $review->confirm(3, self::TMDB, '949', 'Heat (1995)')->getValue(),
+        );
+        $servers = [];
+        self::assertSame("Confirmed TMDB's Heat (1995) for Heat (1995). TMDB fetches this title in the background.", $review->confirm(3, self::TMDB, '949', 'Heat (1995)')->getValue(), 'Without the provider in a library that holds it, Plex is not named.');
+    }
+
+    /**
+     * A title's card marks each ID whose own provider answered it no longer holds the record,
+     * from the answers a fetch recorded. A TMDB connection's answer about a TheTVDB ID says only
+     * that TMDB links no record to it, so it marks nothing.
+     */
+    public function testAnIdItsOwnProviderNoLongerHoldsIsMarkedOnTheCard(): void
+    {
+        $this->exec('UPDATE media_titles SET tmdb_id = 139579, tvdb_id = 5555 WHERE id = 1');
+        $this->exec("INSERT INTO runtime.metadataprovider_conversion_absences (connection_id, conversion_key, asked_at) VALUES (3, 'movie:tmdb:139579', 'now'), (3, 'movie:tvdb:5555', 'now')");
+        $marks = function (): array {
+            $marks = [];
+            foreach ($this->review()->page(new ReviewMatchesQuery('review', 'movie', 1, 20, [self::TMDB, self::TVDB]))->getValue()['rows'] as $row) {
+                self::assertInstanceOf(ReviewMatchRow::class, $row);
+                foreach ($row->idLinks() as $link) {
+                    $marks[$row->titleId . ' ' . $link['label'] . ' ' . $link['id']] = $link['gone'];
+                }
+            }
+
+            return $marks;
+        };
+
+        self::assertSame(['1 TMDB 139579' => true, '1 TVDB 5555' => false], $marks());
+        $this->exec("INSERT INTO runtime.metadataprovider_conversion_absences (connection_id, conversion_key, asked_at) VALUES (4, 'movie:tvdb:5555', 'now')");
+        self::assertSame(['1 TMDB 139579' => true, '1 TVDB 5555' => true], $marks(), "TheTVDB's own answer marks its ID.");
+    }
+
     public function testSearchMissingQueuesTheProvidersMissingPassOverEveryLibrary(): void
     {
         $handler = $this->createMock(TaskHandler::class);
@@ -567,6 +656,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
                 new ResultHandler($this->logger),
             ),
             $counts ?? $this->sharedCounts($this->main, $this->logger),
+            $this->providerText ?? self::createStub(ProviderTextServers::class),
         );
     }
 

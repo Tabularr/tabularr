@@ -12,7 +12,7 @@ use App\MediaServer\Support\MediaServerCalendarDay;
 use App\MetadataProvider\MetadataProviderGoneMatches;
 use App\MetadataProvider\Models\MetadataProviderAnchor;
 use App\MetadataProvider\Support\MetadataProviderTitlePage;
-use App\Web\Config\Icon;
+use App\Web\Presenters\CopySlot;
 use App\Web\Presenters\EpisodeFitText;
 use App\Web\Presenters\MediaDetailTitlePanel;
 use App\Web\Presenters\StateDot;
@@ -202,21 +202,12 @@ $rowValueHtml = static fn(array $row): string => isset($row['valueHtml'])
     : ViewEscape::escape(Cast::toString($row['value'] ?? ''));
 
 /**
- * A value with its copy button's slot after it.
+ * A value with its copy button's slot after it, drawn by {@see CopySlot}.
  *
  * @param string $innerHtml the value's own markup, which the caller has already escaped
  * @param string $slotClass a class the slot adds to its own, such as the title's
  */
-$copySlot = static function (string $innerHtml, string $copyText, string $label, string $slotClass = ''): string {
-    if ($copyText === '') {
-        return $innerHtml;
-    }
-    return '<span class="copy-slot' . ($slotClass === '' ? '' : ' ' . ViewEscape::escape($slotClass)) . '">' . $innerHtml
-        . '<button type="button" class="copy-slot__button" data-action="clipboard.copy"'
-        . ' data-copy-text="' . ViewEscape::escape($copyText) . '"'
-        . ' data-tooltip="' . ViewEscape::escape($label) . '" aria-label="' . ViewEscape::escape($label) . '">'
-        . Icon::CopyOutline->html() . '</button></span>';
-};
+$copySlot = static fn(string $innerHtml, string $copyText, string $label, string $slotClass = ''): string => CopySlot::html($innerHtml, $copyText, $label, $slotClass);
 
 /** A source's dot, in the connection type's own color. */
 $sourceDot = static fn(string $key): string => StateDot::html(

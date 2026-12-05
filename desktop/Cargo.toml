@@ -57,6 +57,9 @@ tauri-plugin-single-instance = "~2.5"
 # build.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
+# The X server's time, which raises the window for a later launch that carried no activation
+# token. wry already links it. See src/gtk_window.rs.
+gdkx11 = "0.18"
 raw-window-handle = "0.6"
 webkit2gtk = "2.0"
 # The Linux tray icon, which Tauri draws through libayatana-appindicator3, loaded when the

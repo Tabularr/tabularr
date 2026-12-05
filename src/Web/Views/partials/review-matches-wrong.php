@@ -38,6 +38,10 @@ use App\Web\Presenters\ViewEscape;
  * icon buttons with their names in their hovers, so every row is the same height. Every hover is
  * the app's tooltip, `data-tooltip`, and each sentence in one is short.
  *
+ * Hide, Hide All, and Unhide swap nothing. Their answer asks `app/review-matches-refill` to draw the
+ * same page again in place, so the later rows move up into the place of the rows they took off,
+ * and the page before it is drawn when the page shown is now past the last.
+ *
  * @var array{wrong: list<array{row: ShownEpisodeRow, link: string}>, seriesFiles?: array<int, int>, groups: array<string, int>, series: string} $review
  * @var ReviewMatchesQuery $query
  * @var \App\Core\Utils\DateFormatter|null $dateFormatter

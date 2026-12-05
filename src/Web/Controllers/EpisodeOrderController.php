@@ -242,7 +242,7 @@ final class EpisodeOrderController
 
         return $done->isFailure()
             ? Response::html('<tr><td colspan="4">' . self::errorLine(ReaderMessage::of($done)) . '</td></tr>', 500)
-            : $this->matchesChanged->answer(Response::html(''));
+            : $this->matchesChanged->refill(Response::html(''));
     }
 
     /** POST /ui/wrong-episodes/{id}/unhide, listing one hidden file under Media Server Episodes again. */
@@ -256,15 +256,15 @@ final class EpisodeOrderController
 
         return $done->isFailure()
             ? Response::html('<tr><td colspan="4">' . self::errorLine(ReaderMessage::of($done)) . '</td></tr>', 500)
-            : $this->matchesChanged->answer(Response::html(''));
+            : $this->matchesChanged->refill(Response::html(''));
     }
 
     /**
      * POST /ui/title/{id}/wrong-episodes/hide, hiding every wrong file of a series. From the
      * series' Order tab it hides every kind that is on and answers with the tab. From the table of
      * Media Server Episodes, `from=review`, it hides the files of the kind the view lists, `group`,
-     * or of every kind that is on when that is '', and answers with nothing, which takes the
-     * series' rows off the table.
+     * or of every kind that is on when that is '', and answers with nothing, after which the view
+     * draws its page again in place, so the later rows move up into the series' place.
      */
     public function hideTitle(Request $request): Response
     {
@@ -277,7 +277,7 @@ final class EpisodeOrderController
 
             return $done->isFailure()
                 ? Response::html('<tr><td colspan="4">' . self::errorLine(ReaderMessage::of($done)) . '</td></tr>', 500)
-                : $this->matchesChanged->answer(Response::html(''));
+                : $this->matchesChanged->refill(Response::html(''));
         }
         $done = $this->wrong->hide(null, $titleId)->log($this->resultHandler, __METHOD__);
 

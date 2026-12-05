@@ -73,6 +73,9 @@ final class LibraryScanSystemTaskTest extends TestCase
 
     private ?\App\Library\Artwork\RefreshedTitlePictures $pictures = null;
 
+    /** The media servers that take the provider's text, which a test sets to see what a scan asks of them. */
+    private ?\App\MediaServer\ProviderSetup\ProviderTextRefresh $providerText = null;
+
     /** @return iterable<string, array{array{run_all?: bool, target_paths?: list<string>}, bool}> */
     public static function narrowedRuns(): iterable
     {
@@ -193,6 +196,36 @@ final class LibraryScanSystemTaskTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([$expected, 'scan', NewSubtitleSource::Scan], $calls);
+    }
+
+    /**
+     * A scan a person's decision on Metadata Matches queued asks the media servers that take the
+     * Tabularr Metadata Provider's text to refresh each decided title once the scan's fetch is
+     * done, and a scan that carries no decided title asks nothing.
+     */
+    public function testTheScanOfADecisionRefreshesTheTitleInTheServersThatTakeTheProvidersText(): void
+    {
+        $scanner = self::createStub(LibraryScanner::class);
+        $scanner->method('stageSnapshot')->willReturn(StageSnapshot::empty());
+        $scanner->method('scan')->willReturn(Result::successWithObject(new ScanStats()));
+        $refresh = $this->createMock(\App\MediaServer\ProviderSetup\ProviderTextRefresh::class);
+        $refresh->expects(self::once())->method('refresh')->with(4, '/media/Movies/Heat (1995)')->willReturn(['Plex']);
+        $this->providerText = $refresh;
+
+        $decided = $this->createTask(scanner: $scanner)->execute(
+            new TaskExecutionContext(0, TaskKeys::scan('force-populate-themoviedb'), [
+                'target_paths'                 => ['/media/Movies/Heat (1995)'],
+                TaskJob::DECIDED_TITLES_OPTION => [[4, '/media/Movies/Heat (1995)']],
+            ], [], null),
+            self::createStub(TaskProgressReporter::class),
+        );
+        $plain = $this->createTask(scanner: $scanner)->execute(
+            new TaskExecutionContext(0, TaskKeys::scan('force-populate-themoviedb'), ['target_paths' => ['/media/Movies/Heat (1995)']], [], null),
+            self::createStub(TaskProgressReporter::class),
+        );
+
+        self::assertTrue($decided->isSuccess(), $decided->getMessage());
+        self::assertTrue($plain->isSuccess(), $plain->getMessage());
     }
 
     /**
@@ -431,6 +464,7 @@ final class LibraryScanSystemTaskTest extends TestCase
             $this->pictures ?? self::createStub(\App\Library\Artwork\RefreshedTitlePictures::class),
             $newSubtitles ?? self::createStub(NewSubtitlesNotifier::class),
             new \App\Library\Scanner\ScanMediaInfoSwitch(self::createConfiguredStub(\App\Config\Config::class, ['settingBool' => true])),
+            $this->providerText ?? self::createStub(\App\MediaServer\ProviderSetup\ProviderTextRefresh::class),
         );
     }
 
@@ -1092,6 +1126,7 @@ final class LibraryScanSystemTaskTest extends TestCase
             $this->pictures ?? self::createStub(\App\Library\Artwork\RefreshedTitlePictures::class),
             self::createStub(NewSubtitlesNotifier::class),
             new \App\Library\Scanner\ScanMediaInfoSwitch(self::createConfiguredStub(\App\Config\Config::class, ['settingBool' => $readsMediaInfo])),
+            self::createStub(\App\MediaServer\ProviderSetup\ProviderTextRefresh::class),
         );
 
         $result = $task->execute(
