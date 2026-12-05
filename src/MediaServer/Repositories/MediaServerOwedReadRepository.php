@@ -38,6 +38,9 @@ use App\Library\Extensions\FileTypeService;
  */
 class MediaServerOwedReadRepository
 {
+    /** How many rows {@see record()} and {@see recordLibraryWaits()} write in one transaction. */
+    private const int ROWS_PER_TRANSACTION = 500;
+
     private readonly SqliteStatementRunner $sqliteStatementRunner;
 
     private readonly SqliteTransactionRunner $sqliteTransactionRunner;
@@ -221,39 +224,77 @@ class MediaServerOwedReadRepository
 
     /**
      * Records files a connection has not listed, first read due at `$firstReadAt`. A file
-     * already recorded keeps its row and its count of reads.
+     * already recorded keeps its row and its count of reads. The rows are written
+     * {@see self::ROWS_PER_TRANSACTION} to a transaction, see {@see writeInBatches()}.
      *
      * @param list<array{media_file_id: int, title_path: string}> $files
      * @return Result<int> the rows written
      */
     public function record(int $connectionId, array $files, string $now, string $firstReadAt, bool $appChange): Result
     {
+        return $this->writeInBatches($files, fn(array $file): Result => $this->sqliteStatementRunner->execute(
+            'INSERT INTO "runtime"."mediaserver_owed_reads"
+                    (connection_id, media_file_id, title_path, owed_at, reads, next_read_at, app_change)
+             VALUES (:cid, :fid, :title_path, :now, 0, :next, :app_change)
+             ON CONFLICT(connection_id, media_file_id) DO UPDATE SET app_change = 1
+                WHERE excluded.app_change = 1 AND app_change = 0',
+            [
+                ':cid'        => [$connectionId, SQLITE3_INTEGER],
+                ':fid'        => [$file['media_file_id'], SQLITE3_INTEGER],
+                ':title_path' => [$file['title_path'], SQLITE3_TEXT],
+                ':now'        => [$now, SQLITE3_TEXT],
+                ':next'       => [$firstReadAt, SQLITE3_TEXT],
+                ':app_change' => [$appChange ? 1 : 0, SQLITE3_INTEGER],
+            ],
+            'record',
+            LogCategory::forClass(self::class),
+        ), 'record', 'pending media-server read(s)');
+    }
+
+    /**
+     * Writes one row for each of `$rows` through `$write`, which returns the rows it changed,
+     * {@see self::ROWS_PER_TRANSACTION} rows to a transaction that takes runtime.db's write lock
+     * alone, and returns how many rows changed in all.
+     *
+     * A scan records a row for each changed file and media server, about 31,800 for 10,600
+     * changed files and three servers, and one commit for each row cost 1.55 s on this
+     * computer against 0.12 s in one transaction. A transaction of every row would hold
+     * runtime.db's lock for the whole write, which the task's own progress waits on, so the rows
+     * go in batches.
+     *
+     * @template T
+     * @param list<T> $rows
+     * @param \Closure(T): Result<int> $write
+     * @return Result<int>
+     */
+    private function writeInBatches(array $rows, \Closure $write, string $context, string $noun): Result
+    {
         $written = 0;
-        foreach ($files as $file) {
-            $result = $this->sqliteStatementRunner->execute(
-                'INSERT INTO "runtime"."mediaserver_owed_reads"
-                        (connection_id, media_file_id, title_path, owed_at, reads, next_read_at, app_change)
-                 VALUES (:cid, :fid, :title_path, :now, 0, :next, :app_change)
-                 ON CONFLICT(connection_id, media_file_id) DO UPDATE SET app_change = 1
-                    WHERE excluded.app_change = 1 AND app_change = 0',
-                [
-                    ':cid'        => [$connectionId, SQLITE3_INTEGER],
-                    ':fid'        => [$file['media_file_id'], SQLITE3_INTEGER],
-                    ':title_path' => [$file['title_path'], SQLITE3_TEXT],
-                    ':now'        => [$now, SQLITE3_TEXT],
-                    ':next'       => [$firstReadAt, SQLITE3_TEXT],
-                    ':app_change' => [$appChange ? 1 : 0, SQLITE3_INTEGER],
-                ],
-                'record',
-                LogCategory::forClass(self::class),
-            );
-            if ($result->isFailure()) {
-                return $result;
+        foreach (array_chunk($rows, self::ROWS_PER_TRANSACTION) as $batch) {
+            $failed = null;
+            $applied = $this->sqliteTransactionRunner->runImmediateOnKey(RuntimeDatabase::SCHEMA_ALIAS, 'mediaserver_owed_reads', 'media_file_id', function () use ($batch, $write, &$failed): int|false {
+                $changed = 0;
+                foreach ($batch as $row) {
+                    $result = $write($row);
+                    if ($result->isFailure()) {
+                        $failed = $result;
+                        return false;
+                    }
+                    $changed += $result->getValue();
+                }
+
+                return $changed;
+            }, 'MediaServerOwedReadRepository::' . $context);
+            if ($failed instanceof Result) {
+                return $failed;
             }
-            $written += $result->getValue();
+            if (!is_int($applied)) {
+                return Result::databaseFailure('Could not record ' . count($batch) . ' ' . $noun . '.');
+            }
+            $written += $applied;
         }
 
-        return Result::successWithInt($written, 'Recorded ' . $written . ' pending media-server read(s).', LogLevel::Debug);
+        return Result::successWithInt($written, 'Recorded ' . $written . ' ' . $noun . '.', LogLevel::Debug);
     }
 
     /**
@@ -706,41 +747,32 @@ class MediaServerOwedReadRepository
     /**
      * Records files a connection has not listed, each waiting on the scan of the library that
      * holds it. An empty library id is a library the server could not name yet. A file already
-     * recorded keeps its row.
+     * recorded keeps its row. The rows are written in batches, see {@see writeInBatches()}.
      *
      * @param list<LibraryWaitFile> $files
      * @return Result<int> the rows written
      */
     public function recordLibraryWaits(int $connectionId, array $files, string $now, bool $appChange): Result
     {
-        $written = 0;
-        foreach ($files as $file) {
-            $result = $this->sqliteStatementRunner->execute(
-                'INSERT INTO "runtime"."mediaserver_owed_reads"
-                        (connection_id, media_file_id, title_path, owed_at, reads, next_read_at, app_change, remote_library_id, library_mark, scan_mark, first_fill)
-                 VALUES (:cid, :fid, :title_path, :now, 0, :now, :app_change, :library, :mark, :scan, :first_fill)
-                 ON CONFLICT(connection_id, media_file_id) DO NOTHING',
-                [
-                    ':cid'        => [$connectionId, SQLITE3_INTEGER],
-                    ':fid'        => [$file['media_file_id'], SQLITE3_INTEGER],
-                    ':title_path' => [$file['title_path'], SQLITE3_TEXT],
-                    ':now'        => [$now, SQLITE3_TEXT],
-                    ':app_change' => [$appChange ? 1 : 0, SQLITE3_INTEGER],
-                    ':library'    => [$file['remote_library_id'], SQLITE3_TEXT],
-                    ':mark'       => [$file['library_mark'], SQLITE3_TEXT],
-                    ':scan'       => [$file['scan_mark'], SQLITE3_TEXT],
-                    ':first_fill' => [$file['first_fill'] ? 1 : 0, SQLITE3_INTEGER],
-                ],
-                'recordLibraryWaits',
-                LogCategory::forClass(self::class),
-            );
-            if ($result->isFailure()) {
-                return $result;
-            }
-            $written += $result->getValue();
-        }
-
-        return Result::successWithInt($written, 'Recorded ' . $written . ' media-server read(s) waiting on a library scan.', LogLevel::Debug);
+        return $this->writeInBatches($files, fn(array $file): Result => $this->sqliteStatementRunner->execute(
+            'INSERT INTO "runtime"."mediaserver_owed_reads"
+                    (connection_id, media_file_id, title_path, owed_at, reads, next_read_at, app_change, remote_library_id, library_mark, scan_mark, first_fill)
+             VALUES (:cid, :fid, :title_path, :now, 0, :now, :app_change, :library, :mark, :scan, :first_fill)
+             ON CONFLICT(connection_id, media_file_id) DO NOTHING',
+            [
+                ':cid'        => [$connectionId, SQLITE3_INTEGER],
+                ':fid'        => [$file['media_file_id'], SQLITE3_INTEGER],
+                ':title_path' => [$file['title_path'], SQLITE3_TEXT],
+                ':now'        => [$now, SQLITE3_TEXT],
+                ':app_change' => [$appChange ? 1 : 0, SQLITE3_INTEGER],
+                ':library'    => [$file['remote_library_id'], SQLITE3_TEXT],
+                ':mark'       => [$file['library_mark'], SQLITE3_TEXT],
+                ':scan'       => [$file['scan_mark'], SQLITE3_TEXT],
+                ':first_fill' => [$file['first_fill'] ? 1 : 0, SQLITE3_INTEGER],
+            ],
+            'recordLibraryWaits',
+            LogCategory::forClass(self::class),
+        ), 'recordLibraryWaits', 'media-server read(s) waiting on a library scan');
     }
 
     /**
