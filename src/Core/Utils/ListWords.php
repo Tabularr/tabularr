@@ -32,6 +32,18 @@ final class ListWords
         };
     }
 
+    /**
+     * Every item of a short list, as {@see joined()} words it, and the first {@see LISTED} and a
+     * count of the rest of a longer one, as in "A, B, C, and 497 more", so a sentence that names
+     * what a run found stays the same length however much it found.
+     *
+     * @param list<string> $items
+     */
+    public static function bounded(array $items): string
+    {
+        return count($items) > self::LISTED ? self::firstAndMore($items) : self::joined($items);
+    }
+
     /** @param list<string> $items */
     public static function firstAndMore(array $items, int $listed = self::LISTED): string
     {

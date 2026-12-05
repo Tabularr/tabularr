@@ -12,6 +12,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationWords;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\RunSentence;
 use App\Core\Utils\TitleYear;
 
 /**
@@ -285,7 +286,7 @@ final class ChatNotificationFacts
             'duration'   => self::duration($job),
             'files'      => $files,
             'target'     => self::firstPath($paths !== [] ? $paths : Cast::toStringList($job['targetPaths'] ?? null)),
-            'error'      => $error !== trim($message) ? $error : '',
+            'error'      => $error !== trim($message) ? RunSentence::shown($error) : '',
         ];
     }
 

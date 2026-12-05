@@ -79,6 +79,10 @@ final class TunableConstOwnershipTest extends TestCase
  */
     private const array ALLOWLIST = [
         // STAYS (permanent)
+        'Core/Database/Migration/Steps/V304ShortenTitleFloor.php::OLD_DEFAULT'
+            => 'STAY: the default a saved run held before schema step 304, a fact about databases written before it that the step reads, not a value anyone tunes.',
+        'Core/Database/Migration/Steps/V304ShortenTitleFloor.php::NEW_DEFAULT'
+            => 'STAY: the default schema step 304 writes in place of the old one, which stays as it was when the step shipped, whatever default the task has later, so it is not a value anyone tunes.',
         'Web/Setup/SetupWebhookJobs.php::STALE_SECONDS'
             => 'STAY: how long a webhook job may run before its record reads it as ended without a result, which follows from SetupTriggers::APP_STEP_SECONDS, the longest one app takes to answer, and is not a value anyone tunes.',
         'Web/Query/FolderCountLock.php::RETRY_MICROSECONDS'
@@ -97,8 +101,6 @@ final class TunableConstOwnershipTest extends TestCase
             => 'STAY: the bytes at each end of a file that a library scan hashes into media_files.edge_hash, so another value would make every stored hash differ, not a value anyone tunes.',
         'Tasks/Execution/TaskLifecycleService.php::READ_DETAILED_AND_RETRY'
             => 'STAY: the origin that a run of Read Detailed MediaInfo and Run Again stores in jobs.origin, a name, not a value anyone tunes.',
-        'Web/Presenters/TaskDashboardRowPresenter.php::ERROR_LINE_LIMIT'
-            => 'STAY: how long a failed run\'s message on a Task Dashboard row may be before the row cuts it, a bound on the row\'s height that no one tunes, with the whole message under Copy.',
         'Web/Services/SelectionTrashDialog.php::TITLE_PREVIEW_LIMIT'
             => 'STAY: how many titles the Delete dialog lists before it counts the rest, a bound on its height that no one tunes.',
         'Web/Api/BazarrWebhookCall.php::LANGUAGE_NAME_LIMIT'

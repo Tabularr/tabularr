@@ -89,4 +89,18 @@ final class FolderIdParserTest extends TestCase
         self::assertFalse(FolderIdParser::carriesId('/media/TV {tvdb-1}/Kids'));
         self::assertFalse(FolderIdParser::carriesId('Title {tvdb-0000}'));
     }
+
+    /**
+     * Each ID tag of a folder's name, as the text before its number in lowercase, so a media
+     * server's own spellings can be matched against it. A tag whose number is no ID, as a
+     * stand-in TheTVDB number is, gives none, because no media server matches by it.
+     */
+    public function testTagPrefixesNameEachSpellingOfAnIdTheNameHolds(): void
+    {
+        self::assertSame(['{tvdb-', '[tmdbid=', '[imdbid-'], FolderIdParser::tagPrefixes('/media/TV/Show (2020) {TVDB-81189} [tmdbid=603] [imdbid-tt0133093]'));
+        self::assertSame(['{tmdb-', '{tmdb-'], FolderIdParser::tagPrefixes('Film {tmdb-603} {tmdb-604}'), 'every tag counts, the second of a provider included');
+        self::assertSame(['{tmdb-'], FolderIdParser::tagPrefixes('Title (2020) {tvdb-1000012345} {tmdb-12345}'), 'a stand-in TheTVDB number is no ID');
+        self::assertSame([], FolderIdParser::tagPrefixes('Title (2020)'));
+        self::assertSame([], FolderIdParser::tagPrefixes('/media/TV {tvdb-1}/Kids'), 'only the final component counts');
+    }
 }

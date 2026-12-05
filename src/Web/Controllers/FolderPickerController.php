@@ -191,7 +191,7 @@ final class FolderPickerController
         // The path is read against the roots before the disk is asked to resolve it, so a
         // request never makes the server reach a path, or a share on another computer, that
         // lies outside them. Every row the picker renders names a resolved path inside a root.
-        $realPath = $this->spelledWithin($path, $roots, $scope) ? ($this->rootGuard->realpath($path) ?? false) : false;
+        $realPath = $this->spelledWithin($path, $roots, $scope) ? ($this->nearestThere($path, $roots, $scope) ?? false) : false;
         if ($realPath === false || !$this->guard->isWithin($realPath, $roots) || !$this->allowedDestination($realPath, $scope)) {
             $this->logger->notice('childrenPartial: path outside roots: ' . $path, LogCategory::forClass(self::class));
             return Response::html(EmptyState::line('That folder is outside the allowed paths.', Icon::ErrorAlert, error: true));
@@ -492,6 +492,30 @@ final class FolderPickerController
             default => $this->serverFilesystemRoots->roots(),
         };
         return array_values(array_filter($roots, fn(string $root): bool => $this->allowedDestination($root, $scope)));
+    }
+
+    /**
+     * The resolved path of `$path`, or of the nearest folder above it that is still there when a
+     * run moved or removed it since the picker listed it, as Shorten the Title Folder moves a
+     * title folder. The climb stops at the first folder spelled outside `$roots`, so it never
+     * asks the disk about a path the roots do not hold, and at a disk that gives no answer, which
+     * says nothing about whether the folder is there. Null means none is there to list.
+     *
+     * @param list<string> $roots
+     */
+    private function nearestThere(string $path, array $roots, string $scope): ?string
+    {
+        while (true) {
+            $real = $this->rootGuard->realpath($path);
+            if ($real !== false) {
+                return $real;
+            }
+            $parent = dirname($path);
+            if ($parent === $path || !$this->spelledWithin($parent, $roots, $scope)) {
+                return null;
+            }
+            $path = $parent;
+        }
     }
 
     /**
