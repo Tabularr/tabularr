@@ -7,6 +7,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\ServiceMark;
+use App\Web\Presenters\TagRemoteName;
 use App\Web\Presenters\TitleTagChip;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Query\TagViewPage;
@@ -114,7 +115,7 @@ $headHtml = $sortHeader('New connection tag', 'remote', 'asc', 'data-table__fit'
                 $actionsHtml = $actions($row);
                 ?>
                 <tr>
-                    <td class="data-table__fit data-table__main"><span class="ttag-app-link" data-tooltip="<?= ViewEscape::escape($row->connectionName) ?>"><?= ServiceMark::html($row->connectionType, 'sm') ?><code class="code-token"><?= ViewEscape::escape($row->remoteName) ?></code></span></td>
+                    <td class="data-table__fit data-table__main"><span class="ttag-app-link" data-tooltip="<?= ViewEscape::escape($row->connectionName) ?>"><?= ServiceMark::html($row->connectionType, 'sm') ?><?= TagRemoteName::html($row->remoteName) ?></span></td>
                     <td class="data-table__num" data-label="Titles"><?= ViewEscape::escape(CountFormatter::format($row->titleCount)) ?></td>
                     <td class="data-table__fill" data-label="Becomes"><span class="ttag-becomes"><?= $becomesHtml ?></span></td>
                     <td class="data-table__fit data-table__end ttag-row-actions"><?= $actionsHtml ?></td>
