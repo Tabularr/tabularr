@@ -1,4 +1,5 @@
 import {holdPersistedValue, writeControlValue} from "app/control-registry";
+import {countNoun} from "app/count-formatter";
 import {joinedList} from "app/list-words";
 
 /**
@@ -118,7 +119,7 @@ function renderIndicator() {
         const view = button.dataset.view || "";
         const name = VIEW_NAMES[view] || view;
         const label = shown !== null && shown.view === view
-            ? `${name}, set by the ${joinedList(shown.libraries)} ${shown.libraries.length === 1 ? "library" : "libraries"}.`
+            ? `${name}, set by the ${joinedList(shown.libraries)} ${countNoun(shown.libraries.length, "library", "libraries")}.`
             : name;
         button.dataset.tooltip = label;
         button.setAttribute("aria-label", label);

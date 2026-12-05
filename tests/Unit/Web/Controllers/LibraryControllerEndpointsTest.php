@@ -555,7 +555,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         ]));
         $saved = [];
         $this->syncService->method('saveLibraries')->willReturnCallback(static function (array $libraries) use (&$saved): Result {
-            $saved[] = $libraries;
+            $saved[] = array_map(static fn(mixed $library): mixed => is_array($library) ? ($library['default_view'] ?? null) : null, $libraries);
             return Result::success();
         });
         $this->viewRenderer->method('render')->willReturn('<div>Saved</div>');
@@ -564,9 +564,9 @@ final class LibraryControllerEndpointsTest extends TestCase
         $this->controller->upsertLibrary($this->mockRequest(['name' => 'TV Shows', 'default_view' => 'folder']));
         $this->controller->upsertLibrary($this->mockRequest(['name' => 'Music', 'default_view' => 'titles']));
 
-        self::assertSame('flat', $saved[0][0]['default_view'] ?? null);
-        self::assertSame('folder', $saved[1][1]['default_view'] ?? null);
-        self::assertSame('last_used', $saved[2][1]['default_view'] ?? null);
+        self::assertSame('flat', $saved[0][0] ?? null);
+        self::assertSame('folder', $saved[1][1] ?? null);
+        self::assertSame('last_used', $saved[2][1] ?? null);
     }
 
     /** No table holds a library's Default View, so a save that starts from the tables takes it from config.json. */
@@ -589,7 +589,11 @@ final class LibraryControllerEndpointsTest extends TestCase
 
         $this->controller->upsertLibrary($this->mockRequest(['_prev_id' => 'series', 'name' => 'TV Shows']));
 
-        self::assertSame(['tree', 'last_used'], array_map(static fn(array $library): ?string => $library['default_view'] ?? null, $saved));
+        $views = [];
+        foreach ($saved as $library) {
+            $views[] = is_array($library) ? ($library['default_view'] ?? null) : null;
+        }
+        self::assertSame(['tree', 'last_used'], $views);
     }
 
     public function testUpsertLibraryTakesItsIdFromTheNameWithANumberWhileTheIdIsTaken(): void

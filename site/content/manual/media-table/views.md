@@ -79,7 +79,7 @@ A library can name the view the table switches to when you pick it, with *Defaul
 - When you pick several libraries and every one of them names the same view, the table shows that view too.
 - Otherwise the table shows your own view, which is the view {setting:ui.default_view_mode} names, or the view you picked last when it is *Last Used*.
 
-While a library's view shows, the view buttons have the colored edge the *Filters* button has while a filter narrows the table, and the chosen button's tooltip names the view and the library, such as "Flat View, set by the Movies library." You can still pick another view. It stays until you pick another library, and the edge goes away as soon as you pick it. A view a library shows, or one you pick while it shows, never becomes your own view, so going from TV Shows in *Folder View* to Movies in *Flat View* and back shows *Folder View* again, and picking All Libraries brings back your own view.
+While a library's view shows, the view buttons have the colored edge the *Filters* button has while a filter narrows the table, and the chosen button's tooltip names the view and the library, such as "Flat View, set by the Movies library." You can still pick another view. It stays until you pick another library, and the edge goes away as soon as you pick it. A view a library shows, or one you pick while it shows, never becomes your own view, so going from TV Shows in *Folder View* to Movies in *Flat View* and back shows *Folder View* again, and picking *All Libraries* brings back your own view.
 
 {setting:ui.folder_row_style} sets folder rows apart from the files in every view that has them:
 
