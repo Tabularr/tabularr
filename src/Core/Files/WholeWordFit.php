@@ -20,15 +20,17 @@ final readonly class WholeWordFit
      *        fits, or null when no cut the rules allow fits
      * @param bool $neverCut the name is never cut, because it is a sidecar that must keep
      *        pairing with its video or it is not UTF-8 text
-     * @param int $titleWordsKept the words the title keeps in the fitted name, or at its
-     *        fewest when nothing fits
+     * @param int $titleCharacters the characters of the title, a character being what a reader
+     *        sees as one
+     * @param int $titleCharactersKept the characters the title keeps in the fitted name, without
+     *        the three dots of a cut, or at its fewest when nothing fits
      * @param int $fewestPathUnits the client path of the name with each title the rules let
-     *        be cut at its fewest words
+     *        be cut at its fewest characters
      * @param int $fewestNameLength that name with the room for its longest sidecar, in the
      *        unit `$unit` names
-     * @param bool $titleInCharacters the title has no word ends, so its words are its characters
-     * @param bool $fewestWouldNotBeShorter the title has more words than the fewest, but a cut
-     *        to the fewest would not make the name shorter, so it keeps every word
+     * @param bool $titleInCharacters the title has no word ends, so it is cut after a character
+     * @param bool $fewestWouldNotBeShorter the title is longer than its floor, but a cut to the
+     *        fewest would not make the name shorter, so it keeps every word
      * @param NameLengthUnit $unit the unit the folder the name is written to counts a name in
      */
     public function __construct(
@@ -37,10 +39,10 @@ final readonly class WholeWordFit
         public bool $neverCut,
         public bool $notUtf8,
         public FileNameTitleKind $titleKind,
-        public int $titleWords,
-        public int $titleWordsKept,
-        public int $showWords,
-        public int $showWordsKept,
+        public int $titleCharacters,
+        public int $titleCharactersKept,
+        public int $showCharacters,
+        public int $showCharactersKept,
         public int $pathLimit,
         public int $reserveUnits,
         public string $reserveSuffix,
@@ -78,33 +80,27 @@ final readonly class WholeWordFit
         return $this->pathUnits - $this->allowedPathUnits();
     }
 
-    /** How many characters the folders must lose for the name at its fewest words to fit. */
-    public function lossForFewestWords(): int
+    /** How many characters the folders must lose for the name at its fewest characters to fit. */
+    public function lossAtFloors(): int
     {
         return $this->fewestPathUnits - $this->allowedPathUnits();
     }
 
-    /** Whether the name at its fewest words is still longer than a file name can hold, which no folder fixes. */
+    /** Whether the name at its fewest characters is still longer than a file name can hold, which no folder fixes. */
     public function pastNameLimit(): bool
     {
         return $this->fewestNameLength > FittedFileName::MAX_LENGTH;
     }
 
-    /** Whether the rules let the title lose any word, which a title of no more words than the fewest never does. */
+    /** Whether the rules let the title lose any word, which a title no longer than its floor never does. */
     public function titleCanBeCut(): bool
     {
-        return !$this->neverCut && $this->titleWordsKept < $this->titleWords;
+        return !$this->neverCut && $this->titleCharactersKept < $this->titleCharacters;
     }
 
-    /** "word" or "character", what the title's count of words counts. */
-    public function titleUnit(): string
+    /** Whether the show's title loses any word in the fitted name, or at its fewest when nothing fits. */
+    public function showTitleCut(): bool
     {
-        return $this->titleInCharacters ? 'character' : 'word';
-    }
-
-    /** "word" or "character", what the show's title's count of words counts. */
-    public function showUnit(): string
-    {
-        return $this->showInCharacters ? 'character' : 'word';
+        return $this->showCharactersKept < $this->showCharacters;
     }
 }

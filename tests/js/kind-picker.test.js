@@ -182,14 +182,14 @@ function renderRows() {
                 <div data-kind-picker-results data-noun-one="task" data-noun-many="tasks" hidden>
                     <p data-kind-picker-found></p>
                     ${row('rename-files', 'Rename Files', 'manage')}${row('move-files', 'Move Files', 'manage')}
-                    ${row('from-template', 'Rename from Template', 'rename')}${row('shorten', 'Shorten Long Filenames', 'rename')}
+                    ${row('from-template', 'Rename from Template', 'rename')}${row('shorten', 'Shorten Long Paths for Windows', 'rename')}
                 </div>
             </div>
             <div data-kind-picker-page="manage" data-kind-title="Add Schedule" data-kind-label="Manage" hidden>
                 ${row('rename-files', 'Rename Files')}${row('move-files', 'Move Files')}
             </div>
             <div data-kind-picker-page="rename" data-kind-title="Add Schedule" data-kind-label="Rename" hidden>
-                ${row('from-template', 'Rename from Template')}${row('shorten', 'Shorten Long Filenames')}
+                ${row('from-template', 'Rename from Template')}${row('shorten', 'Shorten Long Paths for Windows')}
             </div>
         </div>`;
     return /** @type {HTMLElement} */ (document.getElementById('picker'));
@@ -227,7 +227,7 @@ describe('a picker drawn with rows', () => {
         click('[data-kind-picker-page="rename"] [data-service="shorten"]');
 
         const choice = onChoose.mock.calls[0][0];
-        expect([choice.service, choice.label, choice.kind, choice.kindLabel]).toEqual(['shorten', 'Shorten Long Filenames', 'rename', 'Rename']);
+        expect([choice.service, choice.label, choice.kind, choice.kindLabel]).toEqual(['shorten', 'Shorten Long Paths for Windows', 'rename', 'Rename']);
     });
 
     it('swaps the cards for the rows of every type that match, and counts them', () => {

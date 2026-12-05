@@ -22,6 +22,7 @@ use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MovedTitleClaims;
 use App\Library\Identity\TitleFolderName;
+use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Scanner\FolderIdParser;
 use App\Library\Scanner\TitleMetadataParser;
 use App\Library\ValueObjects\TitleMetadata;
@@ -85,6 +86,32 @@ final class MovedTitleClaimsTest extends TestCase
         self::assertSame([$new => $oldId], $moved);
         self::assertSame([[$old, $new]], $this->asked);
         self::assertSame([$new], $this->titlePaths());
+    }
+
+    /**
+     * A file that keeps the name Shorten Long Paths for Windows gave it stays marked as shortened
+     * at the new folder, and a file in a folder whose name only starts the same stays where it is.
+     */
+    public function testAMovedTitleTakesItsShortenedFileNamesAlong(): void
+    {
+        $old = $this->root . '/Series/ANIME/11eyes (2009) {tvdb-117851}';
+        $new = $this->root . '/Series/ANIME-DUB/11eyes... (2009) {tvdb-117851}';
+        $this->heldTitle($old, MediaKind::Series);
+        $lookAlike = $this->root . '/Series/ANIME/11eyes (2009) {tvdb-117851} Extras/b.mkv';
+        foreach ([$old . '/Season 01/a.mkv', $lookAlike] as $path) {
+            $this->db()->exec(sprintf("INSERT INTO media_file_shortened_names (file_path, shortened_from, shortened_at) VALUES ('%s', 'long.mkv', '%s')", $path, self::NOW));
+        }
+
+        $this->claims(listed: true)->claim([$new => $new . '/file.mkv'], self::NOW);
+
+        $paths = [];
+        $rows = $this->db()->query('SELECT file_path FROM media_file_shortened_names ORDER BY file_path');
+        self::assertNotFalse($rows);
+        while ($row = $rows->fetchArray(SQLITE3_ASSOC)) {
+            $paths[] = RowCast::string($row['file_path'] ?? null);
+        }
+        $rows->finalize();
+        self::assertEqualsCanonicalizing([$new . '/Season 01/a.mkv', $lookAlike], $paths);
     }
 
     /** A folder with no id in its name finds the title by its folder name. */
@@ -254,6 +281,7 @@ final class MovedTitleClaimsTest extends TestCase
                 new LibraryPath($this->root . '/Albums-A', 'music', 1, null, false),
                 new LibraryPath($this->root . '/Albums-B', 'music', 1, null, false),
             ])),
+            new ShortenedFileNameRepository($this->main(), $logger, new SqliteRunnerFactory()),
         );
     }
 

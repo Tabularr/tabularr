@@ -114,7 +114,7 @@ which has already completed on disk and in the database.
 ## Media managers after a file-changing task
 
 A batch task that renames or replaces a file in place, such as [Replace Special Characters in Filenames](../site/content/manual/rename-tasks/replace-special-characters-in-filenames.md),
-[Shorten Long Filenames](../site/content/manual/rename-tasks/shorten-long-filenames.md) or [Convert to MKV](../site/content/manual/convert-tasks/convert-to-mkv.md), rides on the `needsUpdate` disposition instead.
+[Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) or [Convert to MKV](../site/content/manual/convert-tasks/convert-to-mkv.md), rides on the `needsUpdate` disposition instead.
 
 1. The task returns a `ProcessOutcome` built with `markNeedsUpdate()`, beside a `Move` or
    `Replace` output or a recorded `FileReplacement`.

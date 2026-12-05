@@ -848,6 +848,27 @@ final class MediaInfoReadPoolTest extends TestCase
         self::assertSame([1, 2, 3], $ids);
     }
 
+    /**
+     * The pool starts the next read before it hands over the answers that came back, because the
+     * caller writes each answer and a write waits while a lane writes. With one read at a time the
+     * hand-over of the first file finds the second file's read running, so the read slot does not
+     * stand empty for the write.
+     */
+    public function testTheNextReadStartsBeforeTheAnswersAreHandedOver(): void
+    {
+        $items = [$this->item(1, '/films/1.mkv'), $this->item(2, '/films/2.mkv')];
+        $runningAtHandOver = [];
+
+        $result = $this->pool($this->standInCommands())->run($items, 1, static function (array $batch, int $running) use (&$runningAtHandOver): void {
+            foreach ($batch as $payload) {
+                $runningAtHandOver[Cast::toInt($payload['mediaFileId'] ?? 0)] = $running;
+            }
+        });
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([1 => 1, 2 => 0], $runningAtHandOver);
+    }
+
     /** @return iterable<string, array{array<int, string>, list<string>, bool}> */
     public static function windowsEndings(): iterable
     {

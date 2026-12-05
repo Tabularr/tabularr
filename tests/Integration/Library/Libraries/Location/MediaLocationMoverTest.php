@@ -127,6 +127,26 @@ final class MediaLocationMoverTest extends TestCase
      * rewritten JSON value keeps the parts the move does not touch: an empty object, a zero
      * fraction, and the backslash and trailing slash of a regular expression.
      */
+    /**
+     * A move of one title folder, as Shorten the Title Folder makes when Sonarr or Radarr renamed it,
+     * keeps the title's ID and its files' IDs at the new folder and carries the names the task kept,
+     * and a title whose folder only starts with the same name stays where it is.
+     */
+    public function testATitleFolderMoveKeepsTheTitleAndItsFilesAndLeavesALookAlikeFolder(): void
+    {
+        $this->db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (3, '" . self::OLD . "/Music/Artist Two', '2026-10-27 00:00:00', '2026-10-27 00:00:00')");
+        $this->insertFile(self::OLD . '/Music/Artist Two/01.mp3', 1, 1, false);
+        $this->db->exec("INSERT INTO media_file_shortened_names (file_path, shortened_from, shortened_at) VALUES ('" . self::OLD . "/Music/Artist/01.mp3', 'One.mp3', '2026-12-05 10:00:00')");
+        $idsBefore = $this->column("SELECT id FROM media_files WHERE file_path LIKE '%/Artist/%' ORDER BY id");
+
+        self::assertSucceeded($this->repository()->rewrite($this->move(self::OLD . '/Music/Artist', self::OLD . '/Music/Art...')));
+
+        self::assertSame([self::OLD . '/Music/Art...', self::OLD . '/Music/Artist Two'], $this->column('SELECT title_path FROM media_titles WHERE id IN (1, 3) ORDER BY id'));
+        self::assertSame($idsBefore, $this->column("SELECT id FROM media_files WHERE file_path LIKE '%/Art.../%' ORDER BY id"), 'every file keeps its id at the new folder');
+        self::assertSame([self::OLD . '/Music/Artist Two/01.mp3'], $this->column("SELECT file_path FROM media_files WHERE file_path LIKE '%/Artist%'"));
+        self::assertSame([self::OLD . '/Music/Art.../01.mp3'], $this->column('SELECT file_path FROM media_file_shortened_names'));
+    }
+
     public function testJsonValuesMoveWithTheirOtherPartsKept(): void
     {
         $old = self::OLD;

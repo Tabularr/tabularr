@@ -115,6 +115,9 @@ class TitleFolderReport extends AbstractBatchProcessor
     /** The Kept column's value for a folder whose name is kept on purpose. */
     public const string KEPT_VALUE = 'Kept';
 
+    /** The Kept column's value for a folder whose name Shorten Long Paths for Windows gave it, which is kept on purpose for that reason. */
+    public const string SHORTENED_VALUE = 'Kept, Shortened for Windows';
+
     #[SkipReason(when: 'The file sits directly in a library root, or outside every library, so it has no title folder to compare.', blocked: true)]
     private const string NO_TITLE_FOLDER = 'The file is not inside a title folder';
 
@@ -132,6 +135,9 @@ class TitleFolderReport extends AbstractBatchProcessor
 
     #[SkipReason(when: 'The folder\'s name is kept on purpose, its ID is unchanged, and *Include Kept Folder Names* is off.')]
     private const string KEPT = 'The folder name is kept on purpose';
+
+    #[SkipReason(when: 'The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, its ID is unchanged, and *Include Kept Folder Names* is off.')]
+    private const string SHORTENED = 'Shorten Long Paths for Windows shortened the folder name, which is kept on purpose';
 
     #[SkipReason(when: 'Another file of the title carries the title\'s row, so this file adds nothing to the report.')]
     private const string SAME_TITLE = 'The title is listed on the row of its first file';
@@ -244,7 +250,7 @@ class TitleFolderReport extends AbstractBatchProcessor
     {
         $keep = $this->keepFor($titlePath);
         if ($keep !== null && $keep->hides($comparison) && !$this->includesKept()) {
-            return ProcessOutcome::unchanged(TaskSkip::of(self::KEPT));
+            return ProcessOutcome::unchanged($keep->isShortened() ? TaskSkip::of(self::SHORTENED) : TaskSkip::of(self::KEPT));
         }
         $this->logger->info('Title folder: ' . $titlePath);
         $this->logger->info('Differences: ' . $comparison->labels() . '. Suggested folder: ' . ($comparison->suggestedFolder ?? 'none') . '.');
@@ -256,7 +262,7 @@ class TitleFolderReport extends AbstractBatchProcessor
             self::RESULT_SUGGESTED   => $comparison->suggestedFolder ?? '',
             self::RESULT_FOLDER_ID   => $comparison->folderId,
             self::RESULT_MANAGER_ID  => $comparison->managerId,
-            self::RESULT_KEPT        => $keep !== null && $keep->folderName === $comparison->currentFolder ? self::KEPT_VALUE : '',
+            self::RESULT_KEPT        => $keep !== null && $keep->folderName === $comparison->currentFolder ? ($keep->isShortened() ? self::SHORTENED_VALUE : self::KEPT_VALUE) : '',
         ]);
 
         $report = FileReport::summary($summary)->withDetail(FileReportDetail::tags(

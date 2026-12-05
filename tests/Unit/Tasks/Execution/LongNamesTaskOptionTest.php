@@ -31,7 +31,7 @@ use Tests\Support\Tasks\TaskKeys;
 final class LongNamesTaskOptionTest extends TestCase
 {
     /**
-     * The rename tasks that do not offer it, each with its reason. Shorten Long Filenames always
+     * The rename tasks that do not offer it, each with its reason. Shorten Long Paths for Windows always
      * fits Windows paths to its own target, Rename Title Folders to Match Media Manager renames folders, which the
      * policy never shortens, and Find Renamed Title Folders renames nothing.
      *

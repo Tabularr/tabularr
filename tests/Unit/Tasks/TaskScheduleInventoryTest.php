@@ -157,7 +157,7 @@ final class TaskScheduleInventoryTest extends TestCase
         'Scan & Update'                                => Schedulable::Yes,
         'Set Audio Languages in Media Manager'         => Schedulable::Yes,
         'Set Episode Order in Plex'                    => Schedulable::NeedsItsDialog,
-        'Shorten Long Filenames'                       => Schedulable::Yes,
+        'Shorten Long Paths for Windows'                       => Schedulable::Yes,
         'Show Custom Format Score'                     => Schedulable::Yes,
         'Split Multi-Episode Files'                    => Schedulable::NeedsAJudgment,
         'Sync Title Tags'                              => Schedulable::Yes,

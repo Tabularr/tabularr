@@ -18,8 +18,9 @@ use App\Core\Utils\TitleNormalizer;
  * library, 0.7 s to its first rows warm and 7.2 s on a first load. This condition stands beside
  * that one, `mf.id IN (...)`, and holds at least every file it finds: the files whose name the
  * trigram index of the file names finds for each spelling of a word, and the files of the titles
- * whose main title, other name, or id matches the word. SQLite reads those files by their ids
- * and tests each with the search's own condition, so the search finds exactly what it found.
+ * whose main title, other name, or id matches the word, and the files the index does not hold yet.
+ * SQLite reads those files by their ids and tests each with the search's own condition, so the
+ * search finds exactly what it found.
  *
  * A word whose spelling has no part of three characters has no condition here, because the
  * trigram index cannot look it up and most names hold such a word, so reading every file is no
@@ -29,6 +30,16 @@ use App\Core\Utils\TitleNormalizer;
  */
 final class MediaTableSearchCandidates
 {
+    /**
+     * The files the index of the file names does not hold yet: those whose id is above the largest
+     * it holds, read from the index's own table of row sizes by its key. A library scan that adds
+     * many files sets the index aside and builds it when its walk ends, see
+     * {@see \App\Library\Scanner\FileNameIndexPause}, so meanwhile a search reads those files and
+     * tests each by its name, and finds every file. While the index is in step it holds every
+     * file, so this finds none and costs one seek.
+     */
+    private const string FILES_NOT_INDEXED = 'SELECT id FROM media_files WHERE id > (SELECT IFNULL(MAX(id), 0) FROM fts5_search_file_names_docsize)';
+
     private function __construct() {}
 
     /**
@@ -128,7 +139,7 @@ final class MediaTableSearchCandidates
         }
         $files = self::filesOf($titles);
 
-        return new SqlFragment('mf.id IN (' . implode(' UNION ', [...$named, $files->sql]) . ')', $bindings + $files->bindings);
+        return new SqlFragment('mf.id IN (' . implode(' UNION ', [...$named, self::FILES_NOT_INDEXED, $files->sql]) . ')', $bindings + $files->bindings);
     }
 
     /** The files a year may find: the titles of that year, and the names that hold its digits. */
@@ -139,7 +150,7 @@ final class MediaTableSearchCandidates
         $files = self::filesOf([new SqlFragment("SELECT id FROM media_titles WHERE release_year = {$titleYear}", [$titleYear => [$year, SQLITE3_INTEGER]])]);
 
         return new SqlFragment(
-            'mf.id IN (SELECT rowid FROM fts5_search_file_names WHERE fts5_search_file_names MATCH ' . $match . ' UNION ' . $files->sql . ')',
+            'mf.id IN (SELECT rowid FROM fts5_search_file_names WHERE fts5_search_file_names MATCH ' . $match . ' UNION ' . self::FILES_NOT_INDEXED . ' UNION ' . $files->sql . ')',
             [$match => ['"' . $year . '"', SQLITE3_TEXT]] + $files->bindings,
         );
     }

@@ -415,6 +415,24 @@ final class SyncTitleFolderNameTest extends TestCase
         self::assertSame('The folder name is kept on purpose', $outcome->report?->summary);
     }
 
+    /**
+     * A folder Shorten Long Paths for Windows shortened keeps its shorter name, and its skip says
+     * that task shortened it, so the long name never comes back while *Rename Kept Folder Names* is off.
+     */
+    public function testAFolderShortenLongPathsForWindowsShortenedIsNotRenamedBack(): void
+    {
+        $this->titlePathResolver->method('getTitlePath')->willReturn('/media/Series/Show... (2024)');
+        $this->servarrProcessor->expects(self::never())->method('renameTitleDirectory');
+        $file = new TaskRunFile('/media/Series/Show... (2024)/S01/e01.mkv');
+        $batch = new BatchContext([$file]);
+
+        $this->processor(keep: 'Show... (2024)', reason: MediaTitleFolderChoice::REASON_SHORTENED)->processBatch($batch);
+
+        $outcome = $batch->getOutcome($file);
+        self::assertFalse($outcome?->changed);
+        self::assertSame('Shorten Long Paths for Windows shortened the folder name, which is kept on purpose', $outcome->report?->summary);
+    }
+
     /** With *Rename Kept Folder Names* on, a kept name is renamed like any other. */
     public function testRenameKeptFolderNamesRenamesAKeptFolder(): void
     {
@@ -484,6 +502,7 @@ final class SyncTitleFolderNameTest extends TestCase
         ?string $type = 'sonarr',
         ?string $keep = null,
         bool $renameKept = false,
+        string $reason = '',
     ): SyncTitleFolderName {
         // A real RunOptions rather than a mock: the task reads the flag through the same
         // setScriptDefaults() path a live run uses, so an override key this codebase does
@@ -494,7 +513,7 @@ final class SyncTitleFolderNameTest extends TestCase
         );
         $keeps = self::createStub(MediaTitleFolderChoiceRepository::class);
         $keeps->method('findForTitlePath')->willReturn(Result::successWithNullableObject(
-            $keep === null ? null : new MediaTitleFolderChoice(7, $keep, 'tvdb-1', '2026-11-30 00:00:00'),
+            $keep === null ? null : new MediaTitleFolderChoice(7, $keep, 'tvdb-1', '2026-11-30 00:00:00', $reason),
             MediaTitleFolderChoice::class,
         ));
         $options = new TaskRunOptions();

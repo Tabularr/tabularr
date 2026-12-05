@@ -700,7 +700,7 @@
     white-space: pre;
 }
 
-/* A name the result is about, such as one Shorten Long Filenames shortened, is shown whole
+/* A name the result is about, such as one Shorten Long Paths for Windows shortened, is shown whole
    and wraps, so the words it kept, the release group, and the extension can be read. */
 .tmr-name--whole {
     display: block;

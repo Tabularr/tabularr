@@ -106,10 +106,10 @@ the library is read.
   counts the rest. The video counts whether or not the run holds it, because a run that left the video
   out must not rename the sidecar away from it either, and a folder that cannot be listed keeps
   its files. `SidecarCarryingTaskInventoryTest` holds every task that takes sidecars along to the
-  interface, except [Shorten Long Filenames](../site/content/manual/rename-tasks/shorten-long-filenames.md),
+  interface, except [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md),
   which lists them on purpose, as the next case says.
 - A task implementing `OrdersFoundFilesInterface` takes the files that were found in an order of
-  its own, and the batches follow that order. [Shorten Long Filenames](../site/content/manual/rename-tasks/shorten-long-filenames.md)
+  its own, and the batches follow that order. [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md)
   uses it to reach each video before the subtitles and other sidecars that are renamed with it, so
   that a sidecar the run lists too reports that rename.
 - A task implementing `RelocatesSourcesInterface` is asked about each named file that is not at

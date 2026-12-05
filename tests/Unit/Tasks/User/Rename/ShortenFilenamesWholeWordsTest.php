@@ -25,14 +25,16 @@ use Tests\Support\FileTransferFactory;
 use Tests\Support\LibraryPathGuardFactory;
 
 /**
- * Shorten Long Filenames over a show with a long title, whose folder name is 93 characters long and
- * whose client path is a Windows share. The task cuts the episode title at whole words, keeps
- * at least Fewest Words Kept in the Title of it, leaves the show's title whole unless Shorten
+ * Shorten Long Paths for Windows over a show with a long title, whose folder name is 93 characters
+ * long and whose client path is a Windows share. The task cuts the episode title at whole words,
+ * keeps at least Fewest Characters Kept in the Title of it, leaves the show's title whole unless Shorten
  * the Show's Title is on, and fails a file that cannot fit, with a recommendation that names
  * the show's folder.
  */
 final class ShortenFilenamesWholeWordsTest extends TestCase
 {
+    use \Tests\Support\Tasks\StubsTitleFolderShortening;
+
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
 
     public const string SHOW = 'The Laid-Off Cheat-Granting Mage Enjoys a Leisurely Life of Adventure in Another World (2026)';
@@ -97,6 +99,7 @@ final class ShortenFilenamesWholeWordsTest extends TestCase
             $runOptions,
             $transfer,
             LibraryPathGuardFactory::withRoots([self::ROOT]),
+            self::inertTitleFolders(),
         );
 
         return $task->processItem(new TaskRunFile($path));
@@ -144,52 +147,56 @@ final class ShortenFilenamesWholeWordsTest extends TestCase
         self::assertStringContainsString('The folders take 119 of its characters', $text);
         self::assertStringContainsString('it has to be 249 or fewer', $text);
         self::assertStringContainsString('"' . self::SHOW . '", whose name is 93 characters long', $text);
-        self::assertStringContainsString('To keep the first 3 words of the episode title, it would have to lose 66 characters.', $text);
+        // "Everyone Knows What" has 19 characters, so the floor of 20 keeps "Everyone Knows What Its".
+        self::assertStringContainsString('To keep the first 23 characters of the episode title, it would have to lose 70 characters.', $text);
         self::assertStringContainsString('To keep the whole episode title, it would have to lose 113 characters, which is more than its name has.', $text);
-        self::assertStringContainsString('With Shorten the Show\'s Title turned on, the show\'s title could lose words too, and the folder would then have to lose only 10 characters.', $text);
+        self::assertStringContainsString('With Shorten the Show\'s Title turned on, the show\'s title could lose words too, and the folder would then have to lose only 14 characters.', $text);
     }
 
-    /** With the show's title allowed to keep two words, turning its option on would make the name fit, and the failure says so. */
+    /**
+     * With the show's title allowed to keep the 12 characters of "The Laid-Off", turning its option
+     * on would make the name fit, and the failure says so in characters.
+     */
     public function testAFailureSaysWhenShorteningTheShowTitleWouldFit(): void
     {
-        $outcome = self::outcome($this->runTask(self::episodePath(), ['fewest_show_title_words' => 2]));
+        $outcome = self::outcome($this->runTask(self::episodePath(), ['fewest_title_characters' => 19, 'fewest_show_title_characters' => 12]));
 
         self::assertTrue($outcome->isFailed());
         self::assertNotNull($outcome->report);
-        self::assertStringContainsString('With Shorten the Show\'s Title turned on, the name would fit, because the show\'s title would keep 2 of its 13 words.', self::text($outcome->report));
+        self::assertStringContainsString('With Shorten the Show\'s Title turned on, the name would fit, because the show\'s title would keep 12 of its 86 characters.', self::text($outcome->report));
     }
 
     /** Once the show's folder is short, the episode title is cut after a whole word. */
     public function testAShortFolderKeepsWholeWordsOfTheEpisodeTitle(): void
     {
-        $outcome = self::outcome($this->runTask(self::episodePath('The Laid-Off Mage (2026)')));
+        $outcome = self::outcome($this->runTask(self::episodePath('Laid-Off Mage (2026)')));
 
         self::assertTrue($outcome->wouldChange, $outcome->report?->toLogLine() ?? '');
         $kept = self::keptTitle(self::newName($outcome));
         self::assertStringEndsWith('...', $kept);
         $words = explode(' ', substr($kept, 0, -3));
-        self::assertGreaterThanOrEqual(3, count($words));
+        self::assertGreaterThanOrEqual(20, strlen(implode(' ', $words)), 'the title keeps at least 20 characters');
         self::assertStringStartsWith(implode(' ', $words) . ' ', self::TITLE, 'the cut ends after a whole word');
         self::assertStringStartsWith(self::SHOW . ' - S01E01 - 001 - ' . self::TAGS . ' - ', self::newName($outcome), 'the show title is whole');
-        self::assertMatchesRegularExpression('/^The episode title would keep \d+ of its 13 words, and the path would be \d+ characters, within the limit of 259.$/', $outcome->report->summary ?? '');
+        self::assertMatchesRegularExpression('/^The episode title would keep \d+ of its 69 characters, and the path would be \d+ characters, within the limit of 259.$/', $outcome->report->summary ?? '');
     }
 
     /** With Shorten the Show's Title on, the show's title is cut at whole words too, after the episode title. */
     public function testTheShowTitleIsCutAtWholeWordsWhenItsOptionIsOn(): void
     {
-        $outcome = self::outcome($this->runTask(self::episodePath(), ['shorten_show_title' => true, 'fewest_show_title_words' => 2]));
+        $outcome = self::outcome($this->runTask(self::episodePath(), ['shorten_show_title' => true, 'fewest_title_characters' => 19, 'fewest_show_title_characters' => 12]));
 
         self::assertTrue($outcome->wouldChange, $outcome->report?->toLogLine() ?? '');
         $name = self::newName($outcome);
-        self::assertSame('Everyone Knows What...', self::keptTitle($name), 'the episode title keeps its fewest words first');
+        self::assertSame('Everyone Knows What...', self::keptTitle($name), 'the episode title keeps its fewest characters first');
         $show = substr($name, 0, (int) strpos($name, ' (2026)'));
         self::assertStringEndsWith('...', $show);
         self::assertStringStartsWith(substr($show, 0, -3) . ' ', self::SHOW, 'the show title is cut after a whole word');
-        self::assertMatchesRegularExpression('/^The episode title would keep 3 of its 13 words, the show\'s title would keep \d+ of its 13 words, and the path would be \d+ characters, within the limit of 259.$/', $outcome->report->summary ?? '');
+        self::assertMatchesRegularExpression('/^The episode title would keep 19 of its 69 characters, the show\'s title would keep \d+ of its 86 characters, and the path would be \d+ characters, within the limit of 259.$/', $outcome->report->summary ?? '');
     }
 
-    /** A title of fewer words than Fewest Words Kept in the Title is never cut. */
-    public function testATitleWithFewerWordsThanTheFewestIsNeverCut(): void
+    /** A title no longer than Fewest Characters Kept in the Title is never cut. */
+    public function testATitleNoLongerThanItsFloorIsNeverCut(): void
     {
         $outcome = self::outcome($this->runTask(self::episodePath('The Laid-Off Mage (2026)', 'Everyone - Knows'), ['target_path_length' => 200]));
 
