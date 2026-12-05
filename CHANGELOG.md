@@ -24,6 +24,33 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — After an update, a browser fetches only the files of the Media page that changed.**
+  Each stylesheet and script address now carries a hash of the file's own contents instead of the
+  time the file was written, so the files an update leaves as they were keep their addresses and
+  stay in the browser's cache. Over a local network, the first Media page after an update fetched
+  573 of its 580 files again, 2.6 MB, and now fetches only the files that changed.
+
+- **Performance — The Posters view after a file changes takes a tenth of a second on a library of a
+  million files.** The Posters view's titles are now brought up to date from the files that changed
+  since the last scan rather than matched again from every file, which takes 0.06 s instead of
+  0.23 s on a Linux server and 0.1 s instead of 0.35 to 0.57 s on Windows. A filter on a title's
+  own fields, such as its kind, still matches every file.
+
+- **Performance — The Preview of a style on duplicates, genres, or another field of a title takes a
+  fraction of a second.** On a library of a million files, the Preview of *Duplicate Marks* now
+  finds its files in 0.1 to 0.2 s instead of 1.6 to 9 s, and the Preview of *Genre Mood Dots* in
+  0.03 to 0.06 s instead of 2.3 to 4 s, because each now reads the copies of a file from their own
+  index and the titles of a genre from the table of titles instead of testing every file. Styles
+  such as *Bitrate Bars*, *Country Flags*, and *Release Year Scale* gain the same way.
+
+- **UI — The notices above the Media table have square corners, and a media manager that cannot be
+  used is named once.** A notice that sits flush against the edges of the table, such as the notice
+  that a filter or the styles read a media manager that cannot be used, no longer leaves gaps at
+  its rounded corners. When both the filter's notice and the styles' notice about the same media
+  manager apply, they become one notice on one line, such as *Not connected: Sonarr Main. The
+  filter's conditions on the media manager columns match none of its files, and the styles on those
+  columns mark none of them.*
+
 - **UI — The Episode Matching area of Metadata Matches names the order a series follows through its
   Plex library.** A series that sets no order of its own in Plex follows its library's default, and
   its card now says which one, such as *Plex: the library's default, The Movie Database (Aired)*, as *Set
