@@ -1,0 +1,119 @@
+/**
+ * Tests for review-matches-refill.js, which draws the page of Metadata Matches again in place after
+ * a Hide, a Hide All, or an Unhide took rows off it.
+ *
+ * Mirrors: web/assets/js/app/review-matches-refill.js
+ */
+
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+
+const {REFILL_EVENT, refillPage, scrollerOf} = await import("app/review-matches-refill");
+
+/**
+ * @param {string} refill The address that draws the page again.
+ * @param {string} page The page's own address.
+ */
+function page(refill, page) {
+    document.body.innerHTML = `
+        <div class="pm-view" id="review-matches">
+            <div id="review-matches-params" hidden data-refill-url="${refill}" data-page-url="${page}"></div>
+            <article>One</article>
+        </div>`;
+}
+
+/**
+ * A stand-in for htmx's `ajax` that records each call and draws `html` into the target.
+ *
+ * @param {string} html
+ */
+function fakeHtmx(html) {
+    /** @type {Array<{verb: string, url: string, options: {target: HTMLElement, swap: string, source: HTMLElement}}>} */
+    const calls = [];
+    return {
+        calls,
+        ajax(verb, url, options) {
+            calls.push({verb, url, options});
+            options.target.innerHTML = html;
+            return Promise.resolve();
+        },
+    };
+}
+
+describe("review-matches-refill", () => {
+    beforeEach(() => {
+        history.replaceState(null, "", "/metadata-matches/media-server-episodes?view=wrong&page=3");
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        delete /** @type {{htmx?: unknown}} */ (/** @type {unknown} */ (window)).htmx;
+    });
+
+    it("draws the same page again into its box from the address that leaves the address bar alone", async () => {
+        page("/partials/metadata-matches/refresh?view=wrong&page=3", "/metadata-matches/media-server-episodes?view=wrong&page=3");
+        const htmx = fakeHtmx(`<div id="review-matches-params" hidden data-refill-url="/partials/metadata-matches/refresh?view=wrong&amp;page=3" data-page-url="/metadata-matches/media-server-episodes?view=wrong&amp;page=3"></div><article>Two</article>`);
+        const replace = vi.spyOn(history, "replaceState");
+
+        await refillPage(htmx);
+
+        expect(htmx.calls).toHaveLength(1);
+        expect(htmx.calls[0].verb).toBe("GET");
+        expect(htmx.calls[0].url).toBe("/partials/metadata-matches/refresh?view=wrong&page=3");
+        expect(htmx.calls[0].options.target.id).toBe("review-matches");
+        expect(htmx.calls[0].options.swap).toBe("innerHTML show:none");
+        expect(document.querySelector("article")?.textContent).toBe("Two");
+        expect(replace).not.toHaveBeenCalled();
+    });
+
+    it("puts the page before in the address bar when the page shown was past the last", async () => {
+        page("/partials/metadata-matches/refresh?view=wrong&page=3", "/metadata-matches/media-server-episodes?view=wrong&page=3");
+        const htmx = fakeHtmx(`<div id="review-matches-params" hidden data-refill-url="/partials/metadata-matches/refresh?view=wrong&amp;page=2" data-page-url="/metadata-matches/media-server-episodes?view=wrong&amp;page=2"></div><article>Last</article>`);
+        const length = history.length;
+
+        await refillPage(htmx);
+
+        expect(window.location.search).toBe("?view=wrong&page=2");
+        expect(history.length).toBe(length);
+    });
+
+    it("keeps the box that scrolls the page where it was", async () => {
+        document.body.innerHTML = `
+            <div class="app-layout" style="overflow-y: auto">
+                <div class="pm-view" id="review-matches">
+                    <div id="review-matches-params" hidden data-refill-url="/partials/metadata-matches/refresh?view=review" data-page-url="/metadata-matches/media-server-episodes?view=wrong&amp;page=3"></div>
+                </div>
+            </div>`;
+        const layout = /** @type {HTMLElement} */ (document.querySelector(".app-layout"));
+        expect(scrollerOf(/** @type {HTMLElement} */ (document.getElementById("review-matches")))).toBe(layout);
+        layout.scrollTop = 640;
+        const htmx = {
+            ajax(verb, url, options) {
+                options.target.innerHTML = "<article>Two</article>";
+                layout.scrollTop = 0;
+                return Promise.resolve();
+            },
+        };
+
+        await refillPage(htmx);
+
+        expect(layout.scrollTop).toBe(640);
+    });
+
+    it("draws nothing where no view of the page is shown", () => {
+        document.body.innerHTML = `<main id="review-matches"></main>`;
+        const htmx = fakeHtmx("");
+
+        expect(refillPage(htmx)).toBeNull();
+        expect(htmx.calls).toHaveLength(0);
+    });
+
+    it("draws the page again on the event an action's answer raises", () => {
+        page("/partials/metadata-matches/refresh?view=hidden", "/metadata-matches/hidden?view=hidden");
+        const htmx = fakeHtmx(`<article>Two</article>`);
+        /** @type {{htmx?: unknown}} */ (/** @type {unknown} */ (window)).htmx = htmx;
+
+        document.body.dispatchEvent(new CustomEvent(REFILL_EVENT, {bubbles: true}));
+
+        expect(htmx.calls.map((call) => call.url)).toEqual(["/partials/metadata-matches/refresh?view=hidden"]);
+    });
+});

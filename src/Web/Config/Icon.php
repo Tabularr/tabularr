@@ -332,6 +332,9 @@ enum Icon: string
     /** A library on the folder picker's Libraries level, whose check box checks every path it holds. */
     case FolderPickerLibrary = 'folder-picker-library';
 
+    /** The row at the top of the folder picker's Libraries level that leads back to Library Paths, the list of every library's paths. */
+    case FolderPickerAllPaths = 'folder-picker-all-paths';
+
     /** An unselected favorite control, drawn with an outline. */
     case Favorite = 'favorite';
 
@@ -1515,6 +1518,7 @@ enum Icon: string
             self::StyleIconOnly     => 'fa-text-slash',
             self::LibraryPreset     => 'fa-book',
             self::FolderPickerLibrary => 'fa-book',
+            self::FolderPickerAllPaths => 'fa-folder-open',
             self::Favorite          => 'fa-star',
             self::FavoriteSelected  => 'fa-star',
             self::DefaultTrack      => 'fa-star',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Config\Model\MediaKind;
+use App\Connections\Registry\ConnectionTypes;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\MetadataProvider\Matching\MatchCandidate;
@@ -45,6 +46,7 @@ final readonly class ReviewMatchDetails
      * @param array<string, string> $ids The ids the title holds, keyed by column, such as `tvdb_id`.
      * @param array<string, string> $idLabels The provider whose id each column holds, such as `tvdb_id` => TheTVDB.
      * @param string $idColumn The column of this provider's own id, such as `tmdb_id`.
+     * @param array<string, string> $goneIds The title's IDs whose own provider answered it no longer holds them, keyed by column, which each link of such an ID marks.
      */
     public function __construct(
         public string $service,
@@ -54,6 +56,7 @@ final readonly class ReviewMatchDetails
         public array $ids,
         public array $idLabels,
         public string $idColumn,
+        public array $goneIds = [],
     ) {}
 
     /**
@@ -62,9 +65,11 @@ final readonly class ReviewMatchDetails
      * `differs` when they do not, and '' when a side is missing or was not read.
      *
      * The last row, {@see self::IDS}, also lists each side's IDs as links to their sites, one ID on
-     * each line, in `titleLinks` and `candidateLinks`, which every other row leaves empty.
+     * each line, in `titleLinks` and `candidateLinks`, which every other row leaves empty. The
+     * Seasons row of a series says in `candidateNote` how many of the episodes on disk the record
+     * holds, which is what its score measures, and every other row leaves it empty.
      *
-     * @return list<array{signal: string, title: string, candidate: string, match: string, state: string, titleLinks?: list<array{label: string, id: string, url: string}>, candidateLinks?: list<array{label: string, id: string, url: string}>}>|null
+     * @return list<array{signal: string, title: string, candidate: string, match: string, state: string, candidateNote?: string, titleLinks?: list<array{label: string, id: string, url: string, gone: bool}>, candidateLinks?: list<array{label: string, id: string, url: string, gone: bool}>}>|null
      */
     public function rows(MatchCandidate $candidate): ?array
     {
@@ -89,7 +94,7 @@ final readonly class ReviewMatchDetails
                 $ourSeasons ?? 'None',
                 $facts->detailsRead ? $theirSeasons ?? 'None' : $notRead,
                 $ourSeasons !== null && $theirSeasons !== null,
-            );
+            ) + ['candidateNote' => $ourSeasons !== null && $theirSeasons !== null ? self::heldLine($this->evidence->seasonEpisodes, $facts->seasonEpisodes) : ''];
         }
         $rows[] = self::row(
             MatchSignal::Runtime,
@@ -112,7 +117,7 @@ final readonly class ReviewMatchDetails
             'title'     => $this->links($this->ids),
             'candidate' => $facts->detailsRead ? $this->links($theirIds) : $notRead,
             'match'     => '',
-            'state'     => $facts->detailsRead ? $this->linksAgree($theirIds) : '',
+            'state'     => $facts->detailsRead ? $this->linksAgree($theirIds, $this->service) : '',
             'titleLinks'     => $this->idLinks($this->ids),
             'candidateLinks' => $facts->detailsRead ? $this->idLinks($theirIds) : [],
         ];
@@ -129,7 +134,7 @@ final readonly class ReviewMatchDetails
      * cells. The last row lists each side's IDs on other sites as links, one on each line.
      *
      * @param array<string, ?ProviderRecordFacts> $records Each provider's record, or null when it has not matched the title, keyed by service in the order of the columns.
-     * @return list<array{what: string, cells: list<array{text: string, links: list<array{label: string, id: string, url: string}>, state: string}>}>
+     * @return list<array{what: string, cells: list<array{text: string, links: list<array{label: string, id: string, url: string, gone: bool}>, state: string}>}>
      */
     public function comparison(array $records, string $title, ?int $year): array
     {
@@ -175,10 +180,10 @@ final readonly class ReviewMatchDetails
             $out[] = ['what' => $what, 'cells' => $cells];
         }
         $cells = [['text' => $this->links($this->ids), 'links' => $this->idLinks($this->ids), 'state' => '']];
-        foreach ($records as $record) {
+        foreach ($records as $service => $record) {
             $cells[] = $record === null
                 ? ['text' => $none, 'links' => [], 'state' => '']
-                : ['text' => $this->links($record->ids), 'links' => $this->idLinks($record->ids), 'state' => $this->linksAgree($record->ids)];
+                : ['text' => $this->links($record->ids), 'links' => $this->idLinks($record->ids), 'state' => $this->linksAgree($record->ids, $service)];
         }
         $out[] = ['what' => self::IDS, 'cells' => $cells];
 
@@ -195,10 +200,16 @@ final readonly class ReviewMatchDetails
      * signal whose sides both hold a value and differ, the episodes and the seasons of a series,
      * and each id of another site that the title holds and the record does not hold or holds
      * another of, each on a row of its own. A record whose details were not read holds no other
-     * names, seasons, or ids, so none of those is compared.
+     * names, seasons, or ids, so none of those is compared. An id of a site that a record of the
+     * title's kind can never hold, which the provider's descriptor says in `takesIds`, is not
+     * compared either, because None is no disagreement there, as a TMDB movie has no TheTVDB ID.
+     *
+     * An id row lists each side's id as a link to its site in `titleLinks` and `candidateLinks`,
+     * and the Seasons row says in `note` how many of the episodes on disk the record holds. Every
+     * other row leaves them empty.
      *
      * @param list<string> $otherNames The other names Tabularr has for the title.
-     * @return list<array{what: string, title: string, candidate: string, match: string, fix: string}>|null
+     * @return list<array{what: string, title: string, candidate: string, match: string, fix: string, note: string, titleLinks: list<array{label: string, id: string, url: string, gone: bool}>, candidateLinks: list<array{label: string, id: string, url: string, gone: bool}>}>|null
      */
     public function differences(MatchCandidate $candidate, string $title, ?int $year, array $otherNames): ?array
     {
@@ -237,19 +248,71 @@ final readonly class ReviewMatchDetails
                 $out[] = ['what' => $signal, 'title' => $row['title'], 'candidate' => $row['candidate'], 'match' => $row['match'], 'fix' => $fix(ProviderEditPage::Facts)];
             }
         }
+        $out = array_map(static fn(array $row): array => $row + ['note' => '', 'titleLinks' => [], 'candidateLinks' => []], $out);
         if ($facts->detailsRead) {
             foreach ([DetailPanelLink::Tmdb, DetailPanelLink::Tvdb, DetailPanelLink::Imdb] as $site) {
                 $column = $site->value . '_id';
                 $ours = trim($this->ids[$column] ?? '');
                 $theirs = trim($candidate->externalIds[$site->value] ?? '');
-                if ($column === $this->idColumn || $ours === '' || $ours === '0' || $ours === $theirs) {
+                if ($column === $this->idColumn || $ours === '' || $ours === '0' || $ours === $theirs || !$this->recordTakes($this->service, $site)) {
                     continue;
                 }
-                $out[] = ['what' => $site->label() . ' ID', 'title' => $ours, 'candidate' => $theirs === '' ? 'None' : $theirs, 'match' => '', 'fix' => $fix(ProviderEditPage::Ids)];
+                $out[] = [
+                    'what' => $site->label() . ' ID', 'title' => $ours, 'candidate' => $theirs === '' ? 'None' : $theirs, 'match' => '', 'fix' => $fix(ProviderEditPage::Ids), 'note' => '',
+                    'titleLinks' => $this->idLinks([$column => $ours], [$site]),
+                    'candidateLinks' => $theirs === '' ? [] : $this->idLinks([$column => $theirs], [$site]),
+                ];
             }
         }
 
         return $out;
+    }
+
+    /**
+     * Whether a record of the provider holds an ID of the site for a title of this kind, as its
+     * descriptor's `takesIds` says. A provider whose descriptor names none is taken to hold every
+     * site's ID, so nothing is left out where nothing is known.
+     */
+    private function recordTakes(string $service, DetailPanelLink $site): bool
+    {
+        $takes = ConnectionTypes::find($service)->takesIds ?? [];
+        if ($takes === []) {
+            return true;
+        }
+
+        return in_array($site->value, $takes[$this->kind->value] ?? [], true);
+    }
+
+    /**
+     * The line under the record's side of the Seasons row, which says how many of the episodes on
+     * disk the record holds, counted season by season as {@see MatchScorer::seasons()} scores them,
+     * because two totals beside a full score do not say what was compared.
+     *
+     * @param array<int, int> $onDisk Episodes on disk per season.
+     * @param array<int, int> $record Episodes per season in the record.
+     */
+    public static function heldLine(array $onDisk, array $record): string
+    {
+        $total = 0;
+        $held = 0;
+        foreach ($onDisk as $season => $episodes) {
+            if ($season <= 0 || $episodes <= 0) {
+                continue;
+            }
+            $total += $episodes;
+            $held += min($episodes, max(0, $record[$season] ?? 0));
+        }
+        if ($total === 0) {
+            return '';
+        }
+        $onDiskWords = CountFormatter::withNoun($total, 'episode', 'episodes') . ' on disk';
+
+        return match (true) {
+            $total === 1 => $held === 1 ? 'Holds the 1 episode on disk' : 'Does not hold the 1 episode on disk',
+            $held === $total => 'Holds all ' . $onDiskWords,
+            $held === 0 => 'Holds none of the ' . $onDiskWords,
+            default => 'Holds ' . CountFormatter::format($held) . ' of the ' . $onDiskWords,
+        };
     }
 
     /**
@@ -259,7 +322,7 @@ final readonly class ReviewMatchDetails
      *
      * @param array<int, int> $theirs Episodes per season in the record.
      * @param callable(ProviderEditPage): string $fix
-     * @return list<array{what: string, title: string, candidate: string, match: string, fix: string}>
+     * @return list<array{what: string, title: string, candidate: string, match: string, fix: string, note?: string}>
      */
     private function seasonDifferences(array $theirs, string $match, callable $fix): array
     {
@@ -273,7 +336,7 @@ final readonly class ReviewMatchDetails
             $out[] = ['what' => 'Episodes', 'title' => CountFormatter::withNoun($ourEpisodes, 'episode', 'episodes'), 'candidate' => CountFormatter::withNoun($theirEpisodes, 'episode', 'episodes'), 'match' => '', 'fix' => $fix(ProviderEditPage::Seasons)];
         }
         if ($ourSeasons !== $theirSeasons) {
-            $out[] = ['what' => 'Seasons', 'title' => CountFormatter::withNoun($ourSeasons, 'season', 'seasons'), 'candidate' => CountFormatter::withNoun($theirSeasons, 'season', 'seasons'), 'match' => $match, 'fix' => $fix(ProviderEditPage::EpisodeGroups)];
+            $out[] = ['what' => 'Seasons', 'title' => CountFormatter::withNoun($ourSeasons, 'season', 'seasons'), 'candidate' => CountFormatter::withNoun($theirSeasons, 'season', 'seasons'), 'match' => $match, 'fix' => $fix(ProviderEditPage::EpisodeGroups), 'note' => self::heldLine($this->evidence->seasonEpisodes, $theirs)];
         }
 
         return $out;
@@ -332,13 +395,18 @@ final readonly class ReviewMatchDetails
     /**
      * Whether the ids this title and the candidate both hold a provider for agree: `same` when
      * every shared provider has one id, `differs` when one has two, and '' when none is shared.
+     * A site whose ID a record of the provider and the title's kind can never hold is passed by,
+     * as the differences pass it by.
      *
      * @param array<string, string> $theirs The candidate's ids keyed by column.
      */
-    private function linksAgree(array $theirs): string
+    private function linksAgree(array $theirs, string $service): string
     {
         $shared = 0;
         foreach ([DetailPanelLink::Tmdb, DetailPanelLink::Tvdb, DetailPanelLink::Imdb] as $site) {
+            if (!$this->recordTakes($service, $site)) {
+                continue;
+            }
             $column = $site->value . '_id';
             $ours = trim($this->ids[$column] ?? '');
             $their = trim($theirs[$column] ?? '');
@@ -433,19 +501,27 @@ final readonly class ReviewMatchDetails
     }
 
     /**
-     * Each ID the given ones hold on TMDB, TheTVDB, and IMDb, with the provider's name and the
-     * address of the title's page on that site, which the Details draw as one link on each line.
+     * Each ID the given ones hold on TMDB, TheTVDB, and IMDb, with the provider's name, the
+     * address of the title's page on that site, and whether the ID is one of the title's that its
+     * provider answered it no longer holds, which the Details draw as one link on each line.
      *
      * @param array<string, string> $ids The IDs keyed by column, such as `imdb_id`.
-     * @return list<array{label: string, id: string, url: string}>
+     * @param list<DetailPanelLink> $sites
+     * @return list<array{label: string, id: string, url: string, gone: bool}>
      */
-    private function idLinks(array $ids): array
+    private function idLinks(array $ids, array $sites = [DetailPanelLink::Tmdb, DetailPanelLink::Tvdb, DetailPanelLink::Imdb]): array
     {
         $out = [];
-        foreach ([DetailPanelLink::Tmdb, DetailPanelLink::Tvdb, DetailPanelLink::Imdb] as $site) {
+        foreach ($sites as $site) {
             $id = $site->shownId($ids);
             if ($id !== '' && $id !== '0') {
-                $out[] = ['label' => $this->idLabels[$site->value . '_id'] ?? $site->label(), 'id' => $id, 'url' => $site->url($ids, $this->kind === MediaKind::Movie)];
+                $column = $site->value . '_id';
+                $out[] = [
+                    'label' => $this->idLabels[$column] ?? $site->label(),
+                    'id'    => $id,
+                    'url'   => $site->url($ids, $this->kind === MediaKind::Movie),
+                    'gone'  => ($this->goneIds[$column] ?? null) === trim($ids[$column] ?? ''),
+                ];
             }
         }
 

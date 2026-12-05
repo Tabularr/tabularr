@@ -21,6 +21,7 @@ final class OtherControls
     /** @var array<string, Place> */
     public const array NAMES = [
         'Refresh Metadata' => ['app' => 'Plex', 'where' => 'the menu of a show or a movie'],
+        'Fix Match' => ['app' => 'Plex', 'where' => 'the menu of a show or a movie'],
         'Upgrade Matching' => ['app' => 'Plex', 'where' => 'the Manage Library menu of a library'],
         'Show Legacy Agent during library set up' => ['app' => 'Plex', 'where' => 'the Library page of the server\'s settings'],
         'Add Provider' => ['app' => 'Plex', 'where' => 'the Metadata Agents page of the server\'s settings'],

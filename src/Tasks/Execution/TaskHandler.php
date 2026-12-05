@@ -741,6 +741,13 @@ class TaskHandler
         if ($scanPreset !== null && $feedItemIds !== []) {
             $jobOptions[TaskJob::FEED_ITEM_IDS_OPTION] = TaskJob::feedItemIdsOption($feedItemIds);
         }
+        // The titles a person's decision on Metadata Matches queued the scan for, engine plumbing
+        // as well, whose media servers the scan asks to refresh each title once it ends. It stays
+        // in the kind of the scan, so the scan never folds into one that would not refresh them.
+        $decidedTitles = TaskJob::decidedTitlesOf($input);
+        if ($scanPreset !== null && $decidedTitles !== []) {
+            $jobOptions[TaskJob::DECIDED_TITLES_OPTION] = TaskJob::decidedTitlesOption($decidedTitles);
+        }
         // The libraries a schedule's scan left out, engine plumbing as well, which the scan
         // names in its task log.
         if ($leftOutLibraries !== []) {

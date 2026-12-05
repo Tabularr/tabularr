@@ -89,7 +89,14 @@ fn pump_messages() {}
 
 /// Launches this test binary as a second instance of the app with the given identifier.
 fn launch_second_instance(identifier: &str) -> Output {
-    let mut child = Command::new(env::current_exe().unwrap())
+    launch_second_instance_with(identifier, &[])
+}
+
+/// Launches this test binary as a second instance of the app with the given identifier and
+/// environment, with neither activation variable unless `vars` names it.
+fn launch_second_instance_with(identifier: &str, vars: &[(&str, &str)]) -> Output {
+    let mut command = Command::new(env::current_exe().unwrap());
+    command
         .args([
             "--include-ignored",
             "--exact",
@@ -98,10 +105,14 @@ fn launch_second_instance(identifier: &str) -> Output {
             MARKER,
         ])
         .env(ID_ENV, identifier)
+        .env_remove("XDG_ACTIVATION_TOKEN")
+        .env_remove("DESKTOP_STARTUP_ID")
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
+        .stderr(Stdio::piped());
+    for (name, value) in vars {
+        command.env(name, value);
+    }
+    let mut child = command.spawn().unwrap();
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
         if child.try_wait().unwrap().is_some() {
@@ -215,4 +226,66 @@ fn lock_is_held_during_the_exit_event() {
     assert_forwarded(during_exit, &forwarded);
     // `App::run` cleans up after the exit event.
     assert_started(launch_second_instance(&identifier), &forwarded);
+}
+
+/// A later launch hands the running process the activation token it was started with, so the
+/// window can be raised for it, and a launch that carried none leaves none behind.
+#[test]
+#[cfg(target_os = "linux")]
+#[ignore = "needs a D-Bus session bus"]
+fn a_later_launch_hands_its_activation_token_to_the_first() {
+    let identifier = unique_identifier();
+    let (app, forwarded) = primary(&identifier);
+
+    let launched = launch_second_instance_with(&identifier, &[("DESKTOP_STARTUP_ID", "host;1;0;7_TIME41529871")]);
+    assert_forwarded(launched, &forwarded);
+    assert_eq!(
+        tauri_plugin_single_instance::activation_token(&app).as_deref(),
+        Some("host;1;0;7_TIME41529871")
+    );
+    assert_eq!(tauri_plugin_single_instance::activation_token(&app), None, "the token is taken once");
+
+    let launched = launch_second_instance_with(
+        &identifier,
+        &[("XDG_ACTIVATION_TOKEN", "wayland-token-1"), ("DESKTOP_STARTUP_ID", "host;1;0;8_TIME5")],
+    );
+    assert_forwarded(launched, &forwarded);
+    assert_eq!(tauri_plugin_single_instance::activation_token(&app).as_deref(), Some("wayland-token-1"));
+
+    assert_forwarded(launch_second_instance(&identifier), &forwarded);
+    assert_eq!(tauri_plugin_single_instance::activation_token(&app), None);
+
+    tauri_plugin_single_instance::destroy(&app);
+}
+
+/// The running process of an older build has only `ExecuteCallback`, and a later launch of this
+/// build still hands it the arguments.
+#[test]
+#[cfg(target_os = "linux")]
+#[ignore = "needs a D-Bus session bus"]
+fn a_later_launch_reaches_an_older_build_that_takes_no_token() {
+    struct OlderBuild(mpsc::Sender<(Vec<String>, String)>);
+
+    #[zbus::interface(name = "org.SingleInstance.DBus")]
+    impl OlderBuild {
+        fn execute_callback(&self, argv: Vec<String>, cwd: String) {
+            let _ = self.0.send((argv, cwd));
+        }
+    }
+
+    let identifier = unique_identifier();
+    let name = format!("{identifier}.SingleInstance");
+    let path = format!("/{}", name.replace('.', "/").replace('-', "_"));
+    let (tx, forwarded) = mpsc::channel();
+    let _older = zbus::blocking::connection::Builder::session()
+        .unwrap()
+        .name(name.as_str())
+        .unwrap()
+        .serve_at(path.as_str(), OlderBuild(tx))
+        .unwrap()
+        .build()
+        .unwrap();
+
+    let launched = launch_second_instance_with(&identifier, &[("DESKTOP_STARTUP_ID", "host;1;0;9_TIME6")]);
+    assert_forwarded(launched, &forwarded);
 }
