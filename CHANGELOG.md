@@ -339,12 +339,12 @@ All notable changes to this project are documented here. The format follows
   saved or a task started, waited up to 2.4 seconds for a path of 317,000 files. It now writes the
   files in parts of at most 500 folders, and such a change waits at most about 0.3 seconds.
 - **Library — The progress bar times the Lidarr step by how fast that Lidarr answers.** A scan
-  that had albums to read again from Lidarr priced that step at the pace of a Lidarr with
-  thousands of artists, so on a small Lidarr the bar ran far behind the time and then jumped to
-  the end: 46 albums were priced at about 8 seconds and took half a second. Each scan that reads
-  a Lidarr connection's artists now measures that connection's own pace, per artist, per album,
-  and for its artist list, and the next scan's bar uses it. A connection that has no earlier
-  scan keeps the old estimate.
+  that found new albums, or had albums to read again from Lidarr, priced that step at the pace
+  of a Lidarr with thousands of artists, so on a small Lidarr the bar ran far behind the time
+  and then jumped to the end: 46 new albums were priced at 3.3 seconds and took half a second.
+  Each scan that reads a Lidarr connection's artists now measures that connection's own pace,
+  per artist, per album, and for its artist list, and the next scan's bar uses it. A connection
+  that has no earlier scan keeps the old estimate.
 - **Library — The progress bar of Deep Scan & Update keeps to the time while TMDB and TheTVDB are
   asked again.** Deep Scan & Update asks TMDB and TheTVDB about every movie and series in its
   scope, but its bar priced those steps by the new titles the file scan found, which in a library

@@ -58,6 +58,7 @@ use App\Library\Scanner\ScanFence;
 use App\Library\Scanner\ScanPaths;
 use App\MediaManager\MediaManagerOwedReads;
 use App\MediaManager\MediaManagerPassTiming;
+use App\MediaManager\MediaManagerReadPace;
 use App\MediaManager\MediaManagerScanCoverage;
 use App\MediaManager\MediaManagerScanSync;
 use App\MediaManager\MediaManagerSyncStats;
@@ -592,6 +593,23 @@ class ServarrSyncService implements MediaManagerScanSync
             }
         }
         return $pace->seconds(count($storedArtists) + $withoutArtist, count($mine), $withoutArtist > 0 && $listMicroseconds > 0, $listMicroseconds);
+    }
+
+    public function readPace(string $type): ?MediaManagerReadPace
+    {
+        return self::walksArtists($type) ? $this->owedReads->paces()->slowest($this->servarrContextProcessor->usableConnectionIds($type)) : null;
+    }
+
+    /** Whether `$type` is a media manager whose pass walks artists, which only such a pass times. */
+    private static function walksArtists(string $type): bool
+    {
+        foreach (ServarrModule::descriptors() as $descriptor) {
+            if ($descriptor->type === $type && $descriptor->libraryKind === MediaKind::Music) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param list<string> $libraryPaths */

@@ -20,6 +20,7 @@ use App\Library\Contracts\ScanProgressListener;
 use App\Library\ValueObjects\ScanPhase;
 use App\Library\ValueObjects\ScanPlan;
 use App\Library\ValueObjects\ScanWorkload;
+use App\MediaManager\MediaManagerReadPace;
 use App\MediaServer\Support\MediaServerWalkProgress;
 use Override;
 
@@ -231,6 +232,14 @@ final class ScanProgressReporter implements WorkProgressListener
      * @var array<string, float>
      */
     private array $fillSeconds = [];
+
+    /**
+     * The pace each media manager measured on its last pass, keyed by phase value, which prices
+     * the new albums the walk finds. See {@see ScanWorkloadCounter::readPaces()}.
+     *
+     * @var array<string, MediaManagerReadPace>
+     */
+    private array $readPaces = [];
 
     /** Seconds media info will spend on the files an earlier scan left unread. See {@see expectUnreadMediaInfo()}. */
     private float $unreadMediaInfoSeconds = 0.0;
@@ -719,6 +728,7 @@ final class ScanProgressReporter implements WorkProgressListener
         $this->note('counting the new titles');
         if ($this->workload === null) {
             $this->sizeFill($this->workloadCounter->fillSeconds($this->plan, $this->walkRoots, $this->givenNoPaths));
+            $this->readPaces = $this->workloadCounter->readPaces($this->plan);
             if ($this->readsUnreadMediaInfo && $this->plan->includes(ScanPhase::mediaInfo())) {
                 $this->expectUnreadMediaInfo(...$this->workloadCounter->unreadMediaInfoFiles($this->givenNoPaths ? null : $this->walkRoots));
             }
@@ -762,7 +772,7 @@ final class ScanProgressReporter implements WorkProgressListener
         [$this->reconcileAudioFileSeconds, $this->reconcileOtherFileSeconds] = $this->costs->reconcileFileSeconds($slice);
         [$audioLeft, $otherLeft] = $this->unwalkedNewFiles($this->workload, $slicesLeft, $emptySlicesLeft);
         $whole = $this->workload->withUnwalkedNewFiles($audioLeft, $otherLeft);
-        foreach ($this->costs->estimates($this->plan, $whole, $this->knownTitles) as $phase => $seconds) {
+        foreach ($this->costs->estimates($this->plan, $whole, $this->knownTitles, $this->readPaces) as $phase => $seconds) {
             if (!isset($this->sizedByCount[$phase])) {
                 $unread = $phase === ScanPhase::mediaInfo()->value ? $this->unreadMediaInfoSeconds : 0.0;
                 $this->estimates[$phase] = $seconds + ($this->fillSeconds[$phase] ?? 0.0) + $unread;

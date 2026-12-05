@@ -108,6 +108,15 @@ interface MediaManagerScanSync extends ConnectionPort
     public function owedReadSeconds(string $type, ScanFence $fence): ?float;
 
     /**
+     * The slowest pace this type's usable connections measured on their last pass, or null while
+     * none has one. A scan prices the new albums its walk finds at it. See
+     * {@see MediaManagerReadPaces}.
+     *
+     * @param string $type See {@see syncQuick()}.
+     */
+    public function readPace(string $type): ?MediaManagerReadPace;
+
+    /**
      * Compares every title under these prefixes with the service and refreshes it, in one
      * pass. An empty list covers the whole library.
      *

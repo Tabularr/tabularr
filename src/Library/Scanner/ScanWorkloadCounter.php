@@ -16,6 +16,7 @@ use App\Library\ValueObjects\ScanPhase;
 use App\Library\ValueObjects\ScanPlan;
 use App\Library\ValueObjects\ScanWorkload;
 use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaManager\MediaManagerReadPace;
 use App\MediaManager\MediaManagerScanSyncs;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Sync\MediaServerFillEstimate;
@@ -234,6 +235,27 @@ final readonly class ScanWorkloadCounter
     }
 
     /**
+     * The pace each media manager of the plan measured on its last pass, keyed by phase value,
+     * which prices the new albums a scan's walk finds at that connection's own speed. A media
+     * manager with no pace yet is left out and keeps its constant.
+     *
+     * @return array<string, MediaManagerReadPace>
+     */
+    public function readPaces(ScanPlan $plan): array
+    {
+        $paces = [];
+        foreach (ScanPhase::mediaManagers() as $phase) {
+            $type = $phase->mediaManagerType();
+            $pace = $type === null || !$plan->includes($phase) ? null : $this->mediaManagers->forType($type)?->readPace($type);
+            if ($pace !== null) {
+                $paces[$phase->value] = $pace;
+            }
+        }
+
+        return $paces;
+    }
+
+    /**
      * @param list<string>|null $walkRoots
      * @return array<string, float>
      */
@@ -284,9 +306,14 @@ final readonly class ScanWorkloadCounter
 
         $music = 0;
         $series = 0;
+        /** @var array<string, true> $artists */
+        $artists = [];
         foreach (array_keys($titles) as $title) {
             $kind = $this->libraries->getMediaKindForPath((string) $title);
             $music += $kind === MediaKind::Music ? 1 : 0;
+            if ($kind === MediaKind::Music) {
+                $artists[dirname((string) $title)] = true;
+            }
             $series += $kind === MediaKind::Series ? 1 : 0;
         }
 
@@ -300,6 +327,7 @@ final readonly class ScanWorkloadCounter
             count($titles) - $music,
             $unwalkedFiles,
             $series,
+            count($artists),
         );
     }
 }

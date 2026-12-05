@@ -118,6 +118,29 @@ class ServarrContextProcessor
         return array_map(strval(...), array_keys($paths));
     }
 
+    /**
+     * The database ids of the usable connections of `$type`, which a connection's context
+     * carries as {@see ServarrContext::getDbId()}. A connection the database does not hold yet
+     * has none and is left out.
+     *
+     * @return list<int>
+     */
+    public function usableConnectionIds(string $type): array
+    {
+        $ids = [];
+        foreach ($this->connectionRegistry->getConnections() as $connection) {
+            if (!$connection->isUsable() || strtolower($connection->type) !== $type || $connection->id === '') {
+                continue;
+            }
+            $id = $this->mediaManagerSatelliteRepository->getConnectionIdByConfigKey($connection->id);
+            if ($id->isSuccess() && $id->getValue() > 0) {
+                $ids[] = $id->getValue();
+            }
+        }
+
+        return $ids;
+    }
+
     /** Returns the service's folder id, or its IMDb second choice for Sonarr and Radarr. */
     public function extractExternalId(string $titlePath, string $idType): ?string
     {

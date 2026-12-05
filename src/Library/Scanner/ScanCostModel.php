@@ -12,6 +12,7 @@ use App\Library\ValueObjects\ScanPhase;
 use App\Library\ValueObjects\ScanPlan;
 use App\Library\ValueObjects\ScanWorkload;
 use App\MediaInfo\MediaInfoParseSpeed;
+use App\MediaManager\MediaManagerReadPace;
 use App\MetadataProvider\MetadataProviderRateLimiter;
 
 /**
@@ -353,10 +354,15 @@ final readonly class ScanCostModel
      * scan's does, the database's movies and series in scope too, at its requests a title. The
      * unlisted-file check and each provider add the time their opening reads take.
      *
+     * A media manager with a pace in `$paces`, keyed by phase value, reads the new albums at it:
+     * each new artist folder, each new album, and the artist list once, which a pace that never
+     * read the list prices at the type's constant.
+     *
      * @param array<string, int> $knownTitles The database's titles in scope by {@see MediaKind} value.
+     * @param array<string, MediaManagerReadPace> $paces
      * @return array<string, float>
      */
-    public function estimates(ScanPlan $plan, ScanWorkload $workload, array $knownTitles = []): array
+    public function estimates(ScanPlan $plan, ScanWorkload $workload, array $knownTitles = [], array $paces = []): array
     {
         $serverWindow = self::serverWindow($this->forcedFirstPassSeconds($plan, $workload, $knownTitles));
         $estimates = [];
@@ -375,6 +381,12 @@ final readonly class ScanCostModel
                     : $this->providerFetchSeconds($phase, $workload->newSeriesTitles, $workload->newOtherTitles - $workload->newSeriesTitles),
                 // A walk finds out how many it owes, and the pass counts them before it reads one.
                 $phase === ScanPhase::nfo() => 0.0,
+                $phase->isLaneable() && isset($paces[$phase->value]) => $paces[$phase->value]->seconds(
+                    $workload->newMusicArtists,
+                    $workload->newMusicTitles,
+                    $workload->newMusicTitles > 0,
+                    $phase->scanWeights()->owedArtistListMicroseconds,
+                ),
                 $phase->isLaneable() => self::seconds($workload->newMusicTitles * $phase->scanWeights()->heldAlbumMicroseconds),
                 $phase === ScanPhase::unlisted() => $workload->newFiles() * ($this->unitSeconds($phase) ?? 0.0),
                 default => $workload->newTitles() * ($this->unitSeconds($phase) ?? 0.0),

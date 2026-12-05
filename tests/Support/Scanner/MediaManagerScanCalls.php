@@ -6,6 +6,7 @@ namespace Tests\Support\Scanner;
 
 use App\Core\Progress\WorkProgressListener;
 use App\Library\Merge\DeferredMerge;
+use App\MediaManager\MediaManagerReadPace;
 use App\MediaManager\MediaManagerSyncStats;
 
 /**
@@ -40,6 +41,8 @@ interface MediaManagerScanCalls
     public function owesAnArtistList(string $type): bool;
 
     public function owedReadSeconds(string $type): ?float;
+
+    public function readPace(string $type): ?MediaManagerReadPace;
 
     /**
      * @param array<int, string> $directoryPrefixes

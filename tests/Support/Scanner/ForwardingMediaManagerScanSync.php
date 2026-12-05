@@ -8,6 +8,7 @@ use App\Core\Progress\WorkProgressListener;
 use App\Library\Merge\DeferredMerge;
 use App\Library\Scanner\ScanFence;
 use App\Library\Scanner\ScanPaths;
+use App\MediaManager\MediaManagerReadPace;
 use App\MediaManager\MediaManagerScanSync;
 use App\MediaManager\MediaManagerScanSyncs;
 use App\MediaManager\MediaManagerSyncStats;
@@ -75,6 +76,11 @@ final class ForwardingMediaManagerScanSync implements MediaManagerScanSync
     public function owedReadSeconds(string $type, ScanFence $fence): ?float
     {
         return $this->calls->owedReadSeconds($type);
+    }
+
+    public function readPace(string $type): ?MediaManagerReadPace
+    {
+        return $this->calls->readPace($type);
     }
 
     public function syncForceForDirectories(
