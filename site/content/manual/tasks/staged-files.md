@@ -62,7 +62,7 @@ A split that {task:0dd0c39e} installs straight away records itself here first, a
 
 ## The page
 
-*Staged* in the top bar opens {page:Staged} and shows how many files are waiting. While nothing is waiting, it shows only its icon, and its tooltip says “Staged Files, none waiting.” When the window is too narrow for the top bar, it folds into the button with three dots, whose menu lists {page:Staged} with the number of files waiting or *None waiting*. A run's [task monitor](task-monitor.md) lists its staged files on the *Staged* tab, and *View Staged Files* in its footer opens this page on that run. So does the link under the run's results on the [Task Dashboard](task-dashboard.md).
+*Staged* in the top bar opens {page:Staged} and shows how many files are waiting. While nothing is waiting, it shows only its icon, and its tooltip says “Staged Files, none waiting.” In a window too narrow for the top bar, it folds into the button with three dots, whose menu lists {page:Staged} with the number of files waiting or *None waiting*. A run's [task monitor](task-monitor.md) lists its staged files on the *Staged* tab, and *View Staged Files* in its footer opens this page on that run. So does the link under the run's results on the [Task Dashboard](task-dashboard.md).
 
 ![Staged Files with the outputs of four tasks waiting](shot:staged "Each original with its new file, their sizes, and what the task changed.")
 
