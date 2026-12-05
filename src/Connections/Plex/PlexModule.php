@@ -68,10 +68,13 @@ final class PlexModule implements ConnectionModule
     private const array NFO_GUIDS = ['tv.plex.agents.nfo', 'local://'];
 
     /**
-     * The ID tags Plex reads in a title folder's name, which match a show or a movie by its ID
-     * rather than by its name. See docs/CONNECTIONS.md "Folder IDs".
+     * The ID tags Plex matches a show's or a movie's folder by, rather than by its name, by the
+     * library's kind. See docs/CONNECTIONS.md "Folder IDs".
      */
-    private const array FOLDER_ID_TAGS = ['{tmdb-', '{imdb-', '{tvdb-'];
+    private const array FOLDER_ID_TAGS = [
+        'series' => ['{tvdb-', '{tmdb-', '{imdb-'],
+        'movie'  => ['{tmdb-', '{imdb-'],
+    ];
 
     /**
      * Plex calls its item handle a rating key.

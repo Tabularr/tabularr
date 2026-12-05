@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer;
 
+use App\Config\Model\MediaKind;
 use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRole;
@@ -30,13 +31,13 @@ final readonly class MediaServerFolderIds
     ) {}
 
     /**
-     * Each media server that shows the library holding `$titlePath` and reads none of the ID tags
-     * in the folder's name, by its connection's name, with the tags it would read, in the order
-     * the library lists the servers.
+     * Each media server that shows the library holding `$titlePath` and matches a folder of
+     * `$kind` by none of the ID tags in the folder's name, by its connection's name, with the
+     * tags it would match it by, in the order of the connections.
      *
      * @return list<array{name: string, tags: list<string>}>
      */
-    public function serversWithoutAnId(string $titlePath): array
+    public function serversWithoutAnId(string $titlePath, MediaKind $kind): array
     {
         $libraryPath = $this->libraries->findLibraryPathForPath($titlePath);
         $shown = $libraryPath === null ? [] : $libraryPath->mediaServers;
@@ -50,8 +51,9 @@ final readonly class MediaServerFolderIds
             if ($descriptor?->role !== ConnectionRole::MediaServer || !in_array($connection->id, $shown, true)) {
                 continue;
             }
-            if (array_intersect($held, $descriptor->folderIdTags) === []) {
-                $missing[] = ['name' => ConnectionTypeCatalog::displayName($connection->name, $connection->type), 'tags' => $descriptor->folderIdTags];
+            $tags = $descriptor->folderIdTagsFor($kind);
+            if (array_intersect($held, $tags) === []) {
+                $missing[] = ['name' => ConnectionTypeCatalog::displayName($connection->name, $connection->type), 'tags' => $tags];
             }
         }
 

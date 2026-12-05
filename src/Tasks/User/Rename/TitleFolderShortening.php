@@ -336,7 +336,9 @@ class TitleFolderShortening
      */
     private function withoutAnId(string $titlePath, string $managerType, string $manager): ?string
     {
-        $servers = $this->folderIds->serversWithoutAnId($titlePath);
+        $descriptor = ConnectionTypes::find($managerType);
+        $kind = $descriptor?->libraryKind;
+        $servers = $kind === null ? [] : $this->folderIds->serversWithoutAnId($titlePath, $kind);
         if ($servers === [] && FolderIdParser::carriesId($titlePath)) {
             return null;
         }
@@ -356,7 +358,6 @@ class TitleFolderShortening
                 },
             );
         }
-        $descriptor = ConnectionTypes::find($managerType);
         if ($descriptor?->folderFormatName === null) {
             return $reason;
         }

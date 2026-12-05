@@ -75,13 +75,25 @@ final class JellyfinModule implements ConnectionModule
     private const array CHANGED_FILE_CATEGORIES = [FileTypeService::CATEGORY_VIDEO, FileTypeService::CATEGORY_AUDIO, FileTypeService::CATEGORY_SUBTITLE, FileTypeService::CATEGORY_TEXT, FileTypeService::CATEGORY_IMAGE];
 
     /**
-     * The ID tags Jellyfin reads in a title folder's name, which match a show or a movie by its
-     * ID rather than by its name. See docs/CONNECTIONS.md "Folder IDs".
+     * The ID tags Jellyfin matches a show's or a movie's folder by, rather than by its name, by
+     * the library's kind. It reads the bracketed tags with either separator, and an IMDb ID in
+     * any spelling, braces included, but passes over a TMDB or TheTVDB ID in braces. See
+     * docs/CONNECTIONS.md "Folder IDs".
      */
-    private const array JELLYFIN_FOLDER_ID_TAGS = ['[tmdbid-', '[tmdbid=', '[imdbid-', '[imdbid=', '[tvdbid-', '[tvdbid='];
+    private const array JELLYFIN_FOLDER_ID_TAGS = [
+        'series' => ['[tvdbid-', '[tvdbid=', '[tmdbid-', '[tmdbid=', '[imdbid-', '[imdbid=', '{imdb-'],
+        'movie'  => ['[tmdbid-', '[tmdbid=', '[imdbid-', '[imdbid=', '{imdb-'],
+    ];
 
-    /** The ID tags Emby reads in a title folder's name, as {@see JELLYFIN_FOLDER_ID_TAGS} are Jellyfin's. */
-    private const array EMBY_FOLDER_ID_TAGS = ['[tmdbid=', '[imdbid=', '[tvdbid='];
+    /**
+     * The ID tags Emby matches a folder by, as {@see JELLYFIN_FOLDER_ID_TAGS} are Jellyfin's. A
+     * show's folder is matched only by its TheTVDB ID, in braces or brackets, and a TMDB or IMDb ID
+     * there is passed over, while a movie's folder is matched by its TMDB or IMDb ID in any spelling.
+     */
+    private const array EMBY_FOLDER_ID_TAGS = [
+        'series' => ['{tvdb-', '[tvdbid-', '[tvdbid='],
+        'movie'  => ['{tmdb-', '[tmdbid-', '[tmdbid=', '{imdb-', '[imdbid-', '[imdbid='],
+    ];
 
     /** Both walk from an incremental baseline, which their Get Latest action distrusts. */
     public static function descriptors(): array
