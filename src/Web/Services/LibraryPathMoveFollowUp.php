@@ -18,7 +18,7 @@ use App\Realtime\RowMutation\RowMutationEvent;
  * file under a large path at its new library took 2.7 s for 317,117 files.
  *
  * The files under the path are pointed at the library they moved to first. The statistics of both libraries are marked stale, so a page shows them with its stale state
- * and recalculates them. The open pages are told, so the Media Library panel reads its figures
+ * and recalculates them. The open pages are told, so the library band reads its figures
  * again and a media table reloads the rows it shows under its own filter, and a table filtered
  * by either library shows the files in the library they moved to without a reload. The table
  * event names no file, because a path can hold tens of thousands, and a reload of the visible

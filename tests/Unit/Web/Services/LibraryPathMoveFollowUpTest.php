@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * After a path moves, the files under it are pointed at the library they joined, and then the
- * figures of both libraries go stale, the Media Library panel is told to read them again, and
+ * figures of both libraries go stale, the library band is told to read them again, and
  * every open media table reloads its rows under its own filter.
  */
 final class LibraryPathMoveFollowUpTest extends TestCase

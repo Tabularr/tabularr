@@ -2529,6 +2529,9 @@
         "metadata-matches": {
             "label": "Metadata Matches"
         },
+        "move-library-path": {
+            "label": "Move to Library"
+        },
         "move-to-folder": {
             "label": "Move to Folder…"
         },
@@ -2932,6 +2935,7 @@
         "move-first": "fa-angles-up",
         "move-last": "fa-angles-down",
         "move-to": "fa-scissors",
+        "move-to-library": "fa-arrows-turn-right",
         "move-up": "fa-angle-up",
         "movie-type": "fa-film",
         "music": "fa-music",
@@ -3766,6 +3770,7 @@
         "Manage Path Mappings",
         "Metadata Settings",
         "Move to Folder",
+        "Move to Library",
         "NFO Files",
         "No paths yet",
         "Open Task Log",
