@@ -151,7 +151,7 @@ final class FolderStructureKeeperTest extends TestCase
             RowHydratorFactory::withoutDiskCheck(),
             new TransientCountMemo($probe),
             self::createStub(FolderSetMaterializer::class),
-            $keeps ? new FolderStructureKeeper(new SystemMonotonicClock(), $this->database, $factory, $this->logger, $handler, $probe) : self::createStub(FolderStructureKeeper::class),
+            $keeps ? new FolderStructureKeeper(new SystemMonotonicClock(), $this->database, $factory, $this->logger, $handler, $probe, \Tests\Support\Web\SharedQuerySetsFixture::store($this->database, $this->logger)) : self::createStub(FolderStructureKeeper::class),
             new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
             self::createStub(\App\Web\Query\KeptFolderViews::class),
         );

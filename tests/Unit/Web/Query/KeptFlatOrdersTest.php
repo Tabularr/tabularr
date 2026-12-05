@@ -41,6 +41,8 @@ final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
 
     private const array SERIES = [['source' => 'title', 'field' => 'kind', 'operator' => 'eq', 'values' => ['series'], 'enabled' => true]];
 
+    private const array DUPLICATES = [['source' => 'calc_file', 'field' => 'duplicate_group_size', 'operator' => 'gt', 'values' => ['1'], 'enabled' => true]];
+
     private const array SRT = [['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => ['srt'], 'enabled' => true]];
 
     protected function setUp(): void
@@ -202,6 +204,54 @@ final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
         self::assertNull($second->afterAnswer);
     }
 
+    /**
+     * A filter on a calculated field reads its rollup, which a request stores in runtime.db at the
+     * change counts it read, so the Flat view's order reads the rollup and is kept on those counts,
+     * where an order of the view's own query could not be kept at all. A write to a table the rollup
+     * read moves a count, and the next block reads the view's new order.
+     */
+    public function testAnOrderThatReadsAStoredRollupIsKeptOnItsCounts(): void
+    {
+        $this->exec("UPDATE media_files SET edge_hash = x'aa', file_size = 50 WHERE id IN (100, 102)");
+        $this->exec("UPDATE media_files SET edge_hash = x'bb', file_size = 60 WHERE id IN (103, 200)");
+        $repository = $this->repository(new MediaTableQueryBuilder());
+        $first = $this->state(self::DUPLICATES, 'size', 'asc');
+        $page = $repository->fetchRows($first, ['file.filename']);
+        self::assertTrue($page->isSuccess(), $page->getMessage());
+        self::assertSame(4, $page->getValue()['total_files']);
+        self::assertNotNull($first->afterAnswer, 'The first block left no build of the order for after its answer.');
+        ($first->afterAnswer)();
+        self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_flat_orders'), 'The order that reads the rollup was not kept.');
+
+        $second = $this->state(self::DUPLICATES, 'size', 'asc');
+        $second->page = 2;
+        $second->knownTotalRows = 4;
+        $built = $this->rows('SELECT id, built_at FROM runtime.cache_flat_orders');
+        self::assertSame([200, 103], $this->ids($repository, $second));
+        self::assertSame($built, $this->rows('SELECT id, built_at FROM runtime.cache_flat_orders'), 'The second block built the order again.');
+        // A file the view does not show takes the place of one in the kept order, so a block that
+        // reads the order shows it, because a block reads its rows by id without the filter.
+        $this->exec('UPDATE runtime.cache_flat_order_files SET file_id = 105 WHERE file_id = 200');
+        self::assertSame([105, 103], $this->ids($repository, $second), 'The second block did not read the kept order.');
+
+        $this->exec("UPDATE media_files SET edge_hash = x'aa', file_size = 50 WHERE id = 105");
+        $third = $this->state(self::DUPLICATES, 'size', 'asc');
+        $third->page = 2;
+        $third->knownTotalRows = 5;
+        self::assertSame([100, 200], $this->ids($repository, $third), 'The block read the order kept before the write.');
+        $third->page = 3;
+        self::assertSame([103], $this->ids($repository, $third));
+    }
+
+    /** @return list<int> */
+    private function ids(MediaTableRepository $repository, MediaQueryState $state): array
+    {
+        $result = $repository->fetchRows($state, ['file.filename']);
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+
+        return array_map(static fn($row): int => $row->id, $result->getValue()['rows']);
+    }
+
     /** @param list<array<string, mixed>> $rules */
     private function state(array $rules, string $sort, string $dir): MediaQueryState
     {
@@ -266,10 +316,10 @@ final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
         return $rows;
     }
 
-    private function keptOrders(): KeptFlatOrders
+    private function keptOrders(?ConnectionChangeProbe $probe = null): KeptFlatOrders
     {
         $results = new ResultHandler($this->logger);
-        $probe = new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results);
+        $probe ??= new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results);
         $writers = self::createStub(RunningWriters::class);
         $views = new KeptFolderViews($this->main, $this->factory, $this->logger, $results, $probe, $writers, new SystemMonotonicClock(), new FolderCountLock(sys_get_temp_dir()));
 
@@ -289,14 +339,14 @@ final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
             $this->factory,
             RowHydratorFactory::withoutDiskCheck(),
             self::createStub(FolderInterleavedPaginator::class),
-            new CalculatedRollupMaterializer(new SystemMonotonicClock(), $this->main, $this->factory, $this->logger, $results, $builder, $probe),
+            new CalculatedRollupMaterializer(new SystemMonotonicClock(), $this->main, $this->factory, $this->logger, $results, $builder, $probe, \Tests\Support\Web\SharedQuerySetsFixture::store($this->main, $this->logger)),
             self::createStub(FilterSetMaterializer::class),
             self::createStub(AdditionalFilesMaterializer::class),
             new MissingCountCache(),
             $results,
             new TransientCountMemo($probe),
             self::createStub(\App\Web\Repositories\SearchFileEstimate::class),
-            keptFlatOrders: $this->keptOrders(),
+            keptFlatOrders: $this->keptOrders($probe),
         );
     }
 }

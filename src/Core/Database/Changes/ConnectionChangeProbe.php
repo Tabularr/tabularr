@@ -65,6 +65,12 @@ class ConnectionChangeProbe
     private const int TEXTS_KEPT = 2000;
 
     /**
+     * What the name of a TEMP view over a set stored in runtime.db starts with: a filter set, a
+     * set of Additional Files, and a rollup, whose view keeps the name its TEMP table had.
+     */
+    private const array KEPT_VIEW_PREFIXES = ['tbr_', 'calc_rollup_'];
+
+    /**
      * Tables and table functions a value may read that hold none of the data it counts, among
      * them the store of {@see SharedCounts}, which a value reads when it reads a stored count.
      */
@@ -365,6 +371,21 @@ class ConnectionChangeProbe
     public function countsBefore(): ?array
     {
         return $this->inTransaction() ? null : $this->changeCounts();
+    }
+
+    /**
+     * The change counts of `$reads`, read now, where a read of a TEMP table or view adds the counts
+     * {@see keepTempSet()} was told it was filled at, or null when no count covers one of them, see
+     * {@see watchedCounts()}.
+     *
+     * @param array<string, array<string, true>> $reads
+     * @return array<string, int>|null
+     */
+    public function countsOfReads(array $reads): ?array
+    {
+        $counts = $this->countsBefore();
+
+        return $counts === null ? null : self::watchedCounts($reads, $counts, $this->tempSets);
     }
 
     /**
@@ -791,7 +812,14 @@ class ConnectionChangeProbe
             }
         }
         $tables = [];
-        foreach ($reads as [$schema, $name, $column]) {
+        foreach ($reads as [$schema, $name, $column, $view]) {
+            // A shared set is read through a TEMP view of its own, which keepTempSet() names, so a
+            // read through it is a read of the set, at the counts the set was built at.
+            if ($view !== null && self::keptView($view)) {
+                $tables['temp.' . $view] ??= [];
+
+                continue;
+            }
             if (isset($views[$name]) || str_starts_with($name, 'sqlite_') || str_starts_with($name, 'pragma_') || in_array($name, self::UNCOUNTED_NAMES, true)) {
                 continue;
             }
@@ -810,6 +838,22 @@ class ConnectionChangeProbe
         }
 
         return $tables;
+    }
+
+    /**
+     * Whether `$view` is the TEMP view of a set or a rollup stored for every worker, which the
+     * Media table's materializers name with these prefixes, see
+     * {@see \App\Web\Query\SharedQuerySets::view()}.
+     */
+    private static function keptView(string $view): bool
+    {
+        foreach (self::KEPT_VIEW_PREFIXES as $prefix) {
+            if (str_starts_with($view, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

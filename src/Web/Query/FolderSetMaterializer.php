@@ -26,6 +26,9 @@ use App\Web\Models\MediaQueryState;
 /**
  * Keeps the folders of one Folder view in the order of a column, in TEMP tables of this worker's
  * connection, so a block is a seek of the folders it reaches rather than a value of every folder.
+ * An order whose values were read at change counts is also stored in runtime.db through
+ * {@see SharedQuerySets}, so the other worker reads it while none of those counts moved, and one
+ * worker puts the folders in order while a request on the other waits for it.
  *
  * The values are one table and their order another, so the other direction reads no value again.
  * When {@see ConnectionChangeProbe} reports a database change, a set whose values were read only
@@ -49,6 +52,9 @@ class FolderSetMaterializer
     private const string ORDER = self::TABLE_PREFIX . 'order';
     private const string PARTS = 'tbr_folder_parts';
 
+    /** How many stored orders the workers keep, the ones read longest ago making room. */
+    private const int KEPT_ORDERS = 4;
+
     private readonly SqliteStatementRunner $sqliteStatementRunner;
 
     /** @var array{values: string, order: string, filled_at: float, folders: int, files: int, stamp: int|null, watched: array<string, int>|null}|null */
@@ -67,6 +73,14 @@ class FolderSetMaterializer
     private ?int $totalChanges = null;
 
     /**
+     * The stored order the request reads, which {@see find()} or {@see fill()} found, or null when
+     * the request reads this connection's own tables.
+     *
+     * @var array{id: int, folders: int, files: int}|null
+     */
+    private ?array $shared = null;
+
+    /**
      * @param (\Closure(): int)|null $wallClock the Unix time at which the dates of a filter that name
      *     a time from now are read, which a test holds still, or null for `time()`
      */
@@ -80,6 +94,7 @@ class FolderSetMaterializer
         private readonly ConnectionChangeProbe $connectionChangeProbe,
         private readonly FolderGroupCountCacheRepository $fileStamps,
         private readonly PreparedSortFiles $preparedSorts,
+        private readonly SharedQuerySets $sharedQuerySets,
         private readonly ?\Closure $wallClock = null,
     ) {
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner(
@@ -96,22 +111,23 @@ class FolderSetMaterializer
     public function find(MediaQueryState $state): bool
     {
         $state->folderSetKey = $this->valuesKey($state);
+        $this->shared = null;
         $marks = $this->connectionChangeProbe->read(self::TABLE_PREFIX);
         if ($this->kept === null || $marks === null || $marks->tables < 2) {
             // Nothing is kept, or the connection was reopened and its TEMP tables are gone.
             $this->kept = null;
 
-            return false;
+            return $this->readsStored($state);
         }
         $held = $this->kept['values'] === $this->valuesKey($state);
         $ordered = $held && $this->kept['order'] === self::orderKey($state);
         if ($marks->changedSince($this->dataVersion, $this->totalChanges, 2) && !$this->stillHolds($held, $ordered, $state) && !$this->connectionChangeProbe->stillCounted($this->kept['watched'])) {
             $this->drop();
 
-            return false;
+            return $this->readsStored($state);
         }
 
-        return $ordered;
+        return $ordered || $this->readsStored($state);
     }
 
     /**
@@ -121,6 +137,35 @@ class FolderSetMaterializer
      * @return Result<null>
      */
     public function fill(MediaQueryState $state): Result
+    {
+        $this->shared = null;
+
+        return $this->sharedQuerySets->alone(
+            SharedQuerySets::FOLDER_ORDER,
+            $this->storedKey($state),
+            function () use ($state): Result {
+                if ($this->readsStored($state)) {
+                    $this->logger->debug('Folder order found after waiting for another worker.', LogCategory::forClass(self::class));
+
+                    return Result::success('Folder order found.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+                }
+                $filled = $this->fillHere($state);
+                if ($filled->isSuccess()) {
+                    $this->store($state);
+                }
+
+                return $filled;
+            },
+            fn(): Result => $this->fillHere($state),
+        );
+    }
+
+    /**
+     * Fills or reorders this connection's own tables.
+     *
+     * @return Result<null>
+     */
+    private function fillHere(MediaQueryState $state): Result
     {
         $startedAt = $this->monotonicClock->now();
         if ($this->kept === null || $this->kept['values'] !== $this->valuesKey($state)) {
@@ -172,6 +217,10 @@ class FolderSetMaterializer
     /** @return FolderSet how many folders and files the filled set holds */
     public function totals(): array
     {
+        if ($this->shared !== null) {
+            return ['folders' => $this->shared['folders'], 'files' => $this->shared['files']];
+        }
+
         return ['folders' => $this->kept['folders'] ?? 0, 'files' => $this->kept['files'] ?? 0];
     }
 
@@ -184,13 +233,21 @@ class FolderSetMaterializer
     public function window(int $offset, int $end): Result
     {
         $order = self::quoted('temp.' . self::ORDER);
-        $rows = $this->sqliteStatementRunner->fetchAll(
-            /* sql-identifier: a quoted constant */
-            'SELECT start, d, cnt FROM ' . $order . ' WHERE start >= COALESCE((SELECT MAX(start) FROM ' . $order . ' WHERE start <= :offset), 0) AND start < :end ORDER BY start',
-            [':offset' => [$offset, SQLITE3_INTEGER], ':end' => [$end, SQLITE3_INTEGER]],
-            'folder order window',
-            LogCategory::forClass(self::class),
-        );
+        $rows = $this->shared !== null
+            ? $this->sqliteStatementRunner->fetchAll(
+                'SELECT n AS start, group_label AS d, cnt FROM "runtime"."cache_query_set_folders" WHERE set_id = :id'
+                    . ' AND n >= COALESCE((SELECT MAX(n) FROM "runtime"."cache_query_set_folders" WHERE set_id = :id AND n <= :offset), 0) AND n < :end ORDER BY n',
+                [':id' => [$this->shared['id'], SQLITE3_INTEGER], ':offset' => [$offset, SQLITE3_INTEGER], ':end' => [$end, SQLITE3_INTEGER]],
+                'stored folder order window',
+                LogCategory::forClass(self::class),
+            )
+            : $this->sqliteStatementRunner->fetchAll(
+                /* sql-identifier: a quoted constant */
+                'SELECT start, d, cnt FROM ' . $order . ' WHERE start >= COALESCE((SELECT MAX(start) FROM ' . $order . ' WHERE start <= :offset), 0) AND start < :end ORDER BY start',
+                [':offset' => [$offset, SQLITE3_INTEGER], ':end' => [$end, SQLITE3_INTEGER]],
+                'folder order window',
+                LogCategory::forClass(self::class),
+            );
         if ($rows->isFailure()) {
             return $rows;
         }
@@ -226,9 +283,61 @@ class FolderSetMaterializer
     public function drop(): void
     {
         $this->kept = null;
+        $this->shared = null;
         foreach ([self::VALUES, self::ORDER, self::PARTS] as $table) {
             $this->run([['DROP TABLE IF EXISTS ' . self::quoted('temp.' . $table), []]])->log($this->resultHandler, __METHOD__);
         }
+    }
+
+    /**
+     * Whether runtime.db holds the request's order at the change counts it was read at, which
+     * {@see window()} then reads.
+     */
+    private function readsStored(MediaQueryState $state): bool
+    {
+        $key = $this->storedKey($state);
+        $stored = $this->sharedQuerySets->find(SharedQuerySets::FOLDER_ORDER, [$key])[$key] ?? null;
+        if ($stored === null || !SharedQuerySets::holds($stored['watched'], $this->connectionChangeProbe->changeCounts())) {
+            return false;
+        }
+        $this->sharedQuerySets->touch($stored['id']);
+        $this->shared = ['id' => $stored['id'], 'folders' => RowCast::int($stored['meta']['folders'] ?? null), 'files' => RowCast::int($stored['meta']['files'] ?? null)];
+        $this->logger->debug(sprintf('Folder order of %s folders read from runtime.db.', CountFormatter::format($this->shared['folders'])), LogCategory::forClass(self::class));
+
+        return true;
+    }
+
+    /**
+     * Stores the order this connection filled in runtime.db when its values were read at change
+     * counts, which a write to a table they read moves, so the other worker reads it.
+     */
+    private function store(MediaQueryState $state): void
+    {
+        $kept = $this->kept;
+        if ($kept === null || $kept['watched'] === null) {
+            return;
+        }
+        $order = self::quoted('temp.' . self::ORDER);
+        $this->sharedQuerySets->store(
+            SharedQuerySets::FOLDER_ORDER,
+            $this->storedKey($state),
+            $kept['watched'],
+            ['folders' => $kept['folders'], 'files' => $kept['files']],
+            fn(int $id): bool => $this->sqliteStatementRunner->execute(
+                /* sql-identifier: a quoted constant */
+                'INSERT INTO "runtime"."cache_query_set_folders" (set_id, n, group_label, cnt, spellings, ends) SELECT :id, start, d, cnt, 1, start + cnt FROM ' . $order,
+                [':id' => [$id, SQLITE3_INTEGER]],
+                'store folder order',
+                LogCategory::forClass(self::class),
+            )->log($this->resultHandler, __METHOD__)->isSuccess(),
+            self::KEPT_ORDERS,
+        );
+    }
+
+    /** What a stored order is found by: what its values depend on and the order they are put in. */
+    private function storedKey(MediaQueryState $state): string
+    {
+        return $this->valuesKey($state) . ' ' . self::orderKey($state);
     }
 
     private function stillHolds(bool $held, bool $ordered, MediaQueryState $state): bool

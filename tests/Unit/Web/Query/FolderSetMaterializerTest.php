@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\Temp\TemporaryDirectory;
 use Tests\Support\Web\SeedsMediaTableRows;
+use Tests\Support\Web\SharedQuerySetsFixture;
 
 /** Pins the order of Folder view's folders by a column, where each one's header stands, and when the order is read again. */
 final class FolderSetMaterializerTest extends LibraryMutationDatabaseTest
@@ -59,6 +60,7 @@ final class FolderSetMaterializerTest extends LibraryMutationDatabaseTest
             new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results),
             $stamps,
             new PreparedSortFiles($this->sortsFolder = TemporaryDirectory::create('folder-sorts'), $this->logger, $stamps, $clock),
+            SharedQuerySetsFixture::store($this->main, $this->logger, null, $clock),
             fn(): int => $this->wallNow,
         );
     }
@@ -113,6 +115,9 @@ final class FolderSetMaterializerTest extends LibraryMutationDatabaseTest
 
         self::assertSame('empty', $this->folders($this->state('audio.format', 'desc'))[0]);
         self::assertSame(['Gamma', 'Delta', 'alpha', 'empty', 'Beta'], $this->folders($this->state('file.file_size', 'desc')));
+        // The order runtime.db stored holds the value written above, which no change count
+        // covers, so it goes before this connection's values are read again.
+        $this->exec('DELETE FROM runtime.cache_query_sets');
         self::assertSame('Gamma', $this->folders($this->state('audio.format', 'desc'))[0], 'Another column\'s values took their place.');
     }
 

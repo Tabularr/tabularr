@@ -88,7 +88,7 @@ final class LibraryPresetPreviewTest extends TestCase
             new MediaFilterRuleResolver($lookups, $logger, new ShippedExtensionGroups(), new EverySourceVisible()),
             $results,
             new LibraryDrawTurn($this->lock),
-            new CalculatedRollupMaterializer(new SystemMonotonicClock(), $main, $runners, $logger, $results, new MediaTableQueryBuilder(), new ConnectionChangeProbe($main, $runners, $logger, $results)),
+            new CalculatedRollupMaterializer(new SystemMonotonicClock(), $main, $runners, $logger, $results, new MediaTableQueryBuilder(), new ConnectionChangeProbe($main, $runners, $logger, $results), \Tests\Support\Web\SharedQuerySetsFixture::store($main, $logger)),
             $this->table(),
             $this->sharedCounts($main, $logger),
         );
