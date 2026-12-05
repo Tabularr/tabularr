@@ -131,6 +131,7 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
             'all but some series' => static fn(): bool => $repository->counts(series: ShownEpisodeSeries::except([3, 5, 8]))->isSuccess(),
             'a search'            => static fn(): bool => $repository->counts(search: TitleSearch::of('harbor'))->isSuccess(),
             'one series'          => static fn(): bool => $repository->counts(7)->isSuccess(),
+            default               => self::fail('No count has the shape ' . $shape . '.'),
         };
 
         $plan = $this->naming($this->plansOfWhatRuns($count), 'mediaserver_entries');

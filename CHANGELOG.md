@@ -52,6 +52,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The counts of Media Server Episodes no longer read every media server file on a
+  database that has no statistics of its tables yet.** The counts of the files a media server shows
+  as the wrong episode, which Metadata Matches shows and the task worker and your own hides and
+  unhides count again, read only those files whatever SQLite knows of the tables. Before, a
+  database whose media server files had not been analyzed yet, as on a new install whose media
+  server is read outside a library scan until the night's maintenance, read every file of each
+  media server for each count.
+
+- **Deploy — The Linux runtime build refuses a SQLite that cannot make the index the search of file
+  names reads.** The build's check of the runtime makes a trigram FTS5 table through SQLite3 and
+  through PDO, as the Windows build's check does, so a runtime whose SQLite lacks the trigram
+  tokenizer stops the build rather than failing an install's update to the search index.
+
 - **Library — Setup shows each new library's *Default View*, which you can change before it is
   added.** Setup's *Add Library* dialog has the *Default View* of *Settings*, *Libraries* under
   *Media Type*, and choosing a media type chooses its view: *Flat* for a movie library, *Folder*
