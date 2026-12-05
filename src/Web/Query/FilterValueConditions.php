@@ -895,14 +895,6 @@ final class FilterValueConditions
     }
 
     /**
-     * A condition on a JSON object whose keys are the names, such as the sources a title's details
-     * came from, `{"radarr":14,"plex":2}`. `eq` matches a row whose object holds any of the keys,
-     * and `neq` every other row. A row with no object, or an object that does not decode, holds no
-     * key. A LIKE on the quoted key passes over most rows before `json_each()` reads the few left.
-     *
-     * @param list<mixed> $values
-     */
-    /**
      * The stored keys a Metadata Sources rule matches: each value it names, and each media manager
      * whose upstream a value is, because the column names TheTVDB after Sonarr, TMDB after Radarr,
      * and MusicBrainz after Lidarr wherever a title does not store the upstream itself.
@@ -923,6 +915,14 @@ final class FilterValueConditions
         return array_values(array_unique($keys));
     }
 
+    /**
+     * A condition on a JSON object whose keys are the names, such as the sources a title's details
+     * came from, `{"radarr":14,"plex":2}`. `eq` matches a row whose object holds any of the keys,
+     * and `neq` every other row. A row with no object, or an object that does not decode, holds no
+     * key. A LIKE on the quoted key passes over most rows before `json_each()` reads the few left.
+     *
+     * @param list<mixed> $values
+     */
     public static function buildJsonObjectKeyCondition(string $col, string $operator, array $values, SqlPlaceholderAllocator $alloc): ?SqlFragment
     {
         if ($operator === 'is_null') {
