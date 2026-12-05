@@ -578,6 +578,11 @@ All notable changes to this project are documented here. The format follows
   took many lines, and now takes the dialog's width under its other text, in two lines at most. The
   note under the checks, "Continue opens the website's form in a new tab", keeps the gap the
   dialog's fields keep, where it touched the checks before.
+- **Tasks — "Task queued" after Run on the Run Task dialog shows in the corner of the window.**
+  The message no longer appears at the top left of the window, over the task monitor's header,
+  or moves while the task monitor loads. A message pinned beside a button that is then hidden or
+  replaced moves to the corner too, rather than staying where the button was.
+
 - **Desktop — The Linux start screen calls a program another copy of Tabularr only when it is.**
   When a program of your own account holds Tabularr's port, the start screen says another copy of
   Tabularr holds it only when that program is the package's own FrankenPHP, and calls any other

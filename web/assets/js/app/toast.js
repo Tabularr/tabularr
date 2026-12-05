@@ -191,16 +191,18 @@ function placeInHost(el, host) {
  * Where this toast goes, as the first rung of the chain that applies.
  *
  * An explicit anchor is the caller saying the subject is that element, so it wins over the
- * chain. `placement: "stack"` is the caller saying the toast answers no click, so it skips
- * the chain entirely. Everything else reads the origin: its dialog, then the origin itself
- * while it is still on screen, then the corner.
+ * chain while it is on screen, and an anchor that is hidden or gone sends the toast to the
+ * corner, because its all-zero rect would put the toast at the window's top left.
+ * `placement: "stack"` is the caller saying the toast answers no click, so it skips the chain
+ * entirely. Everything else reads the origin: its dialog, then the origin itself while it is
+ * still on screen, then the corner.
  *
  * @param {ToastOptions} options
  * @returns {{host: HTMLElement | null, anchor: HTMLElement | null}} both null for the stack
  */
 function resolvePlacement(options) {
     if (options.anchor instanceof HTMLElement) {
-        return {host: null, anchor: options.anchor};
+        return {host: null, anchor: isLive(options.anchor) ? options.anchor : null};
     }
     if (options.placement === "stack") {
         return {host: null, anchor: null};
@@ -476,10 +478,26 @@ function positionNearAnchor(el, anchor) {
 }
 
 /**
+ * Moves an anchored toast whose anchor left the screen to the shared stack, where it keeps its
+ * clock and its message.
+ *
+ * @param {HTMLElement} el
+ */
+function moveToStack(el) {
+    el.classList.remove("toast--anchored");
+    el.style.top = "";
+    el.style.left = "";
+    el.style.visibility = "";
+    toastOwners.delete(el);
+    ensureStack().appendChild(el);
+}
+
+/**
  * Keeps an anchored toast beside its anchor while it shows, placing it again whenever the
  * window or the anchor resizes. Tracking stops when the toast starts leaving or is taken
- * out of the document. A resize while the anchor is off screen leaves the toast where it
- * is, because a hidden anchor has no rect to place it by.
+ * out of the document. An anchor that is hidden or replaced while the toast shows sends the
+ * toast to the shared stack, because it has no rect to place it by, and the toast would
+ * otherwise stay where the anchor was or sit at the window's top left.
  *
  * @param {HTMLElement} el
  * @param {HTMLElement} anchor
@@ -492,13 +510,30 @@ function followAnchor(el, anchor) {
         }
         if (isLive(anchor)) {
             positionNearAnchor(el, anchor);
+            return;
+        }
+        stop();
+        if (!el.classList.contains("toast--leaving")) {
+            moveToStack(el);
         }
     };
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(reposition) : null;
+    // A swap that replaces the anchor need not resize anything, so the page is watched for the
+    // anchor leaving it while the toast shows, which is seconds.
+    const removal = typeof MutationObserver === "function"
+        ? new MutationObserver(() => {
+            if (!anchor.isConnected) {
+                reposition();
+            }
+        })
+        : null;
     const stop = () => {
         window.removeEventListener("resize", reposition);
         if (observer) {
             observer.disconnect();
+        }
+        if (removal) {
+            removal.disconnect();
         }
         anchorTrackers.delete(el);
     };
@@ -506,6 +541,9 @@ function followAnchor(el, anchor) {
     window.addEventListener("resize", reposition);
     if (observer) {
         observer.observe(anchor);
+    }
+    if (removal) {
+        removal.observe(document.body, {childList: true, subtree: true});
     }
     anchorTrackers.set(el, stop);
 }

@@ -2473,12 +2473,17 @@ names nothing. It takes the first of these that applies.
 | Place | When | Draws |
 |---|---|---|
 | Dialog strip | The origin is inside `.modal-content` or a `[data-toast-host]` that is visible | `toast--scoped`, full width above the host's footer, replacing an earlier strip there |
-| Trigger anchor | The origin is still in the page | `toast--anchored`, above the trigger, flipped below when there is no room, and held inside the window on every side |
+| Trigger anchor | The origin is still on screen | `toast--anchored`, above the trigger, flipped below when there is no room, and held inside the window on every side |
 | Stack | No origin, or `{placement: "stack"}` | The shared stack in the corner |
 
 - `{anchor: element}` pins a toast to an element, for a message whose subject is a field
-  rather than the button that submitted it.
-- `{placement: "stack"}` is for an event that answers no click, such as a Mercure event.
+  rather than the button that submitted it. An anchor that is hidden or gone sends the toast to
+  the stack, and an anchored toast whose anchor is hidden or replaced while it shows moves to
+  the stack, because an element off screen has an all-zero rect that would put the toast at the
+  window's top left.
+- `{placement: "stack"}` is for an event that answers no click, such as a Mercure event, and
+  for a message a surface opening at the same moment repeats, such as Run Task's "Task queued",
+  which the task monitor names too.
 - `{action: {label, onClick}}` adds one button, such as Undo.
 - `data-toast-host` marks a surface that has an action bar but is not a modal, such as the
   task dashboard's bulk bar and the Tracks Preset Builder. A settings row takes none, because
