@@ -63,7 +63,7 @@ platforms:
          ```
 
          Then open Tabularr's menu bar icon and choose *Stop Server*, then *Start Server*, so the server finds the new tools.
-    note: "Homebrew can install the same server without the app, with the media tools, for use in a browser, as [Homebrew on a Mac](/guides/getting-started/homebrew-on-a-mac) shows. A Mac with an Intel processor runs the Docker image in Docker Desktop instead."
+    note: "Homebrew can install the same server without the menu bar app, with the media tools, for use in a browser, as [Homebrew on a Mac](/guides/getting-started/homebrew-on-a-mac) shows. A Mac with an Intel processor runs the Docker image in Docker Desktop instead."
 
   - id: deb
     name: Debian and Ubuntu
