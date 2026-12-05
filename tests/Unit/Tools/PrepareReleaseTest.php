@@ -54,8 +54,6 @@ final class PrepareReleaseTest extends TestCase
 
     private const string RECIPE = '{"recipe":1}';
 
-    private const string SERVER = "\x1F\x8Bmacos-server";
-
     private const string NOTICES = "Third-party notices for Tabularr\n";
 
     private static ?string $keys = null;
@@ -112,6 +110,7 @@ final class PrepareReleaseTest extends TestCase
                 str_starts_with($kind, 'docker-') => self::imageArchive(substr($kind, 7)),
                 $kind === 'rpm'                   => self::rpm(),
                 $kind === 'windows'               => $this->signedSetup(),
+                $kind === 'macos-server'          => self::serverTarball(),
                 default                           => $magic . $kind,
             };
             $this->package($kind, $content);
@@ -496,12 +495,52 @@ final class PrepareReleaseTest extends TestCase
         self::assertStringContainsString($problem, $problems[0]);
     }
 
+    /** @return iterable<string, array{string, string}> */
+    public static function unsignedServerTarballs(): iterable
+    {
+        $bundle = 'tabularr/deploy/macos/server-bundle/Tabularr.app/Contents/MacOS/frankenphp';
+        yield 'not signed' => [self::serverTarball(frankenphp: self::machO(signature: false)), 'tabularr/runtime/frankenphp/frankenphp is not signed'];
+        yield 'signed ad hoc' => [self::serverTarball(frankenphp: self::machO(certificate: '', team: null, flags: 0x10002)), 'tabularr/runtime/frankenphp/frankenphp is signed ad hoc, with no Developer ID Application certificate'];
+        yield 'no Team ID' => [self::serverTarball(bundle: self::machO(team: null)), $bundle . ' carries no Team ID'];
+        yield 'no hardened runtime' => [self::serverTarball(bundle: self::machO(flags: 0)), $bundle . ' is not signed with the hardened runtime'];
+        yield 'no server bundle' => [self::serverTarball(bundle: ''), 'it carries no ' . $bundle];
+        yield 'an unsealed bundle' => [self::serverTarball(sealed: false), 'its server bundle carries no seal, _CodeSignature/CodeResources'];
+        yield 'two teams' => [self::serverTarball(bundle: self::machO(team: 'ZZZZZ99999')), 'its frankenphp and its server bundle carry two Team IDs'];
+        yield 'not a Mach-O file' => [self::serverTarball(frankenphp: 'a script'), 'tabularr/runtime/frankenphp/frankenphp is not a 64-bit Mach-O file'];
+        yield 'not gzip' => ["\x1F\x8Bmacos-server", 'it carries no tabularr/runtime/frankenphp/frankenphp'];
+    }
+
+    /**
+     * The Mac window opens only a Server signed with Tabularr's Developer ID, so the tarball
+     * Homebrew installs is refused unless its frankenphp and its sealed server bundle carry a
+     * Developer ID signature of one team with the hardened runtime.
+     */
+    #[DataProvider('unsignedServerTarballs')]
+    public function testAMacServerTarballThatIsNotSignedIsRefused(string $tarball, string $reason): void
+    {
+        $this->package('macos-server', $tarball);
+
+        self::assertSame(
+            ["macos-server: macos-server.file cannot be published, because {$reason}. Build it again with TABULARR_SIGNING_IDENTITY naming the signing file, as docs/PACKAGING.md \"Developer ID signing\" describes, and prepare the release again."],
+            new ReleaseInputs($this->facts(), [$this->folder])->problems,
+        );
+    }
+
+    /** A signature past the first 64 KiB of the file is read as well as one inside it. */
+    public function testAMacServerTarballSignedFarIntoTheFilePasses(): void
+    {
+        $this->package('macos-server', self::serverTarball(frankenphp: self::machO(at: 200_000)));
+        file_put_contents($this->folder . '/Tabularr-' . self::VERSION . '.dmg', self::diskImage(server: self::serverTarball(frankenphp: self::machO(at: 200_000))));
+
+        self::assertSame([], new ReleaseInputs($this->facts(), [$this->folder])->problems);
+    }
+
     public function testADiskImagesStampIsReadAcrossItsBlocks(): void
     {
         $file = $this->folder . '/split.dmg';
         file_put_contents($file, self::diskImage(split: true));
 
-        self::assertSame(['build' => '12600', 'commit' => 'abcdef012', 'server' => hash('sha256', self::SERVER)], DiskImage::open($file)?->stamp());
+        self::assertSame(['build' => '12600', 'commit' => 'abcdef012', 'server' => hash('sha256', self::serverTarball())], DiskImage::open($file)?->stamp());
     }
 
     /** The sources that ship must be of the runtime the release pins. */
@@ -948,7 +987,7 @@ final class PrepareReleaseTest extends TestCase
 
         self::assertStringContainsString('url "' . AppVersion::REPOSITORY_URL . '/releases/download/v0.2.0-beta/Tabularr.0.2.0.12600-beta.macos-arm64-server.tar.gz"', $formula);
         self::assertStringContainsString('version "' . self::VERSION . '"', $formula);
-        self::assertStringContainsString('sha256 "' . hash('sha256', "\x1F\x8Bmacos-server") . '"', $formula);
+        self::assertStringContainsString('sha256 "' . hash('sha256', self::serverTarball()) . '"', $formula);
     }
 
     /**
@@ -1371,6 +1410,47 @@ final class PrepareReleaseTest extends TestCase
         ]);
     }
 
+    /**
+     * The macOS server tarball as deploy/macos/sign-app.sh --server leaves it, gzip compressed, with
+     * its frankenphp, the server bundle's executable, and the bundle's seal.
+     */
+    private static function serverTarball(?string $frankenphp = null, ?string $bundle = null, bool $sealed = true): string
+    {
+        $app = 'tabularr/deploy/macos/server-bundle/Tabularr.app/Contents';
+        $entries = [
+            'tabularr/src/a.php'                     => "<?php\n",
+            'tabularr/runtime/frankenphp/frankenphp' => $frankenphp ?? self::machO(),
+            $app . '/Info.plist'                     => '<plist/>',
+        ];
+        if ($bundle !== '') {
+            $entries[$app . '/MacOS/frankenphp'] = $bundle ?? self::machO();
+        }
+        if ($sealed) {
+            $entries[$app . '/_CodeSignature/CodeResources'] = '<plist/>';
+        }
+
+        return (string) gzencode(self::tar($entries));
+    }
+
+    /**
+     * A 64-bit Mach-O file with one load command, LC_CODE_SIGNATURE, whose signature at `$at`
+     * holds a code directory with `$flags` and `$team`, and a CMS blob naming `$certificate`, which
+     * an ad-hoc signature leaves empty.
+     */
+    private static function machO(?string $team = 'ABCDE12345', string $certificate = 'Developer ID Application: A Publisher', int $flags = 0x10000, bool $signature = true, int $at = 4096): string
+    {
+        $identifier = "frankenphp\0";
+        $teamText = $team === null ? '' : $team . "\0";
+        $directory = pack('NNNNNNNNNCCCCNNN', 0xfade0c02, 52 + strlen($identifier . $teamText), 0x20200, $flags, 0, 52, 0, 0, 0, 32, 2, 0, 12, 0, 0, $team === null ? 0 : 52 + strlen($identifier))
+            . $identifier . $teamText;
+        $cms = pack('NN', 0xfade0b01, 8 + strlen($certificate)) . $certificate;
+        $blob = pack('NNN', 0xfade0cc0, 28 + strlen($directory . $cms), 2) . pack('NN', 0, 28) . pack('NN', 0x10000, 28 + strlen($directory)) . $directory . $cms;
+        $commands = $signature ? pack('VVVV', 0x1d, 16, $at, strlen($blob)) : pack('VVVV', 0x19, 16, 0, 0);
+        $head = pack('VVVVVVVV', 0xfeedfacf, 0x0100000c, 0, 2, 1, 16, 0, 0) . $commands;
+
+        return str_pad($head, $at, "\0") . ($signature ? $blob : '');
+    }
+
     /** @param array<string, string> $entries */
     private static function tar(array $entries): string
     {
@@ -1385,9 +1465,9 @@ final class PrepareReleaseTest extends TestCase
     }
 
     /** A disk image of two blocks with an app's stamp, a signature and a notarization ticket. */
-    private static function diskImage(string $build = '12600', string $commit = 'abcdef012', ?string $signature = null, string $certificate = 'Developer ID Application: A Publisher', string $ticket = 'a ticket', bool $split = false, string $server = self::SERVER): string
+    private static function diskImage(string $build = '12600', string $commit = 'abcdef012', ?string $signature = null, string $certificate = 'Developer ID Application: A Publisher', string $ticket = 'a ticket', bool $split = false, ?string $server = null): string
     {
-        $text = "x const string BUILD = '{$build}'; const string COMMIT = '{$commit}'; server-tarball-sha256 = " . hash('sha256', $server) . "\ny";
+        $text = "x const string BUILD = '{$build}'; const string COMMIT = '{$commit}'; server-tarball-sha256 = " . hash('sha256', $server ?? self::serverTarball()) . "\ny";
         $cut = $split ? (int) strpos($text, "'{$build}") + 2 : strlen($text);
         $first = (string) gzcompress(substr($text, 0, $cut));
         $second = substr($text, $cut);

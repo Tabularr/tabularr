@@ -267,6 +267,35 @@ final class MacosPayloadTest extends TestCase
     }
 
     /**
+     * The Mac window opens only a Server signed with Tabularr's Developer ID, so the release signs
+     * the Homebrew tarball on the build rig right after it is packed: its frankenphp, and the server
+     * bundle run-app.sh runs as it is. The formula's test checks both on the user's Mac, and the
+     * Mac app's ad-hoc build leaves the tarball's bundle out, because signing it again would break
+     * its seal.
+     */
+    public function testTheHomebrewTarballIsSignedWithTheReleasesDeveloperId(): void
+    {
+        $build = (string) file_get_contents(self::root() . '/deploy/build.ps1');
+        $macos = substr($build, (int) strpos($build, 'function Invoke-MacosBuild'), 4000);
+        self::assertStringContainsString('deploy/macos/sign-app.sh --server', $macos);
+        self::assertLessThan(
+            (int) strpos($macos, "Write-BuildRecord 'macos-server'"),
+            (int) strpos($macos, 'deploy/macos/sign-app.sh --server'),
+            'The build record describes the signed tarball.',
+        );
+        self::assertStringContainsString('TABULARR_SIGNING_IDENTITY', $macos);
+
+        self::assertStringContainsString('system "codesign", "--verify", "--strict", libexec/"runtime/frankenphp/frankenphp"', $this->formula());
+        self::assertStringContainsString('system "codesign", "--verify", "--strict", libexec/"deploy/macos/server-bundle/Tabularr.app"', $this->formula());
+        self::assertStringNotContainsString('ad-hoc one', $this->formula());
+
+        $app = (string) file_get_contents(self::root() . '/deploy/macos/build-app.sh');
+        $dropped = strpos($app, 'rm -rf "$APP/Contents/Resources/server/deploy/macos/server-bundle/Tabularr.app"');
+        self::assertNotFalse($dropped, "The ad-hoc build drops the tarball's signed bundle.");
+        self::assertLessThan((int) strpos($app, 'log "signing ad hoc"'), $dropped);
+    }
+
+    /**
      * macOS files a launch agent under the Mac app, with its name and icon, only when the agent
      * names the app in AssociatedBundleIdentifiers and its first program carries the app's Team
      * ID. A script cannot, so the app compiles the launcher in its place, and the window's
