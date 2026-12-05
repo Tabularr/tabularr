@@ -215,9 +215,9 @@ under the old folder to the new one with `MediaLocationMoveRepository::rewrite()
 transaction, so the title and its files keep their ids, their history, and the kept mark. It does
 that before it tells the media servers, because a media server's answer about a folder the library
 does not hold yet would add a second title there. A run stopped between the move and that write
-leaves the rows at the old folder, and the next library scan moves the title to the folder its
-media manager lists, as MEDIA_IDENTITY.md "A title folder moved outside the app keeps its title"
-describes. When a title already stands at the new folder the rows stay, and a warning says so.
+leaves the rows at the old folder, and the next library scan moves the title and its shortened
+file names to the folder its media manager lists, as MEDIA_IDENTITY.md "A title folder moved
+outside the app keeps its title" describes. When a title already stands at the new folder the rows stay, and a warning says so.
 The run then follows the files to the new folder and tells the media servers. Each name the task
 gives a file is recorded in `media_file_shortened_names`, by the file's path, so Rename Files in
 Media Manager leaves it alone until something else renames the file.
