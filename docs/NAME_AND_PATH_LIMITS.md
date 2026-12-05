@@ -318,7 +318,8 @@ An undo of a rename is never fitted, because it restores names exactly.
 - Shorten Long Paths for Windows reports what each title kept and the new path length, under the code
   `FileReport::CODE_WHOLE_NAME`, so the task monitor shows the whole name, wrapping, with the cut
   words struck through. A file it cannot fit fails under the same code, with the lengths and the
-  folder to shorten, and the run's closing note names each such folder once. A sidecar of a
+  folder to shorten, and the run's closing note names at most three such folders, the ones that
+  must lose the most, and counts the rest. A sidecar of a
   video is no row of its own, because the task carries sidecars as every renaming task does,
   and the video's row names each one under Sidecars. Two files of one folder whose shorter names
   would be the same both fail before either is renamed, because the folder's shorter names are

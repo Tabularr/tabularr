@@ -432,6 +432,21 @@ final class ShortenTitleFolderTest extends TestCase
         self::assertSame([], $this->asked);
     }
 
+    /**
+     * A library 500 media servers show names three of them where the folder holds no ID they
+     * read, and counts the rest, so the reason and the run's closing sentence stay short.
+     */
+    public function testAFolderNoneOfManyMediaServersCanMatchNamesThreeOfThem(): void
+    {
+        [$one, , $batch] = $this->twoEpisodes();
+        $this->shownBy = array_map(static fn(int $index): array => ['jellyfin', 'Server ' . $index], range(1, 500));
+
+        $this->runTask($batch, true, ['shorten_title_folder' => true]);
+
+        self::assertStringContainsString('holds no ID that Server 1, Server 2, Server 3, and 497 more read, so any of them could match', $this->text($batch, $one));
+        self::assertLessThan(1_000, mb_strlen((string) $this->task?->closingNote()), (string) $this->task?->closingNote());
+    }
+
     /** A folder whose ID tag every media server showing the library reads is cut. */
     public function testAFolderWhoseIdEveryMediaServerReadsIsCut(): void
     {

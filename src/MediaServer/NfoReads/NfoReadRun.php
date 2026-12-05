@@ -47,7 +47,10 @@ class NfoReadRun
         $this->titles[$titlePath] = true;
     }
 
-    /** Hands what the run wrote to the media servers, and says what becomes of it, or '' where it wrote nothing. */
+    /**
+     * Hands what the run wrote to the media servers, and says what becomes of it, or '' where it
+     * wrote nothing. The sentence names at most three media servers and counts the rest.
+     */
     public function end(): string
     {
         $ledger = $this->ledger;
@@ -70,6 +73,6 @@ class NfoReadRun
 
         return $names === []
             ? 'No media server that takes Tabularr\'s changes holds the ' . $titles . ' written for.'
-            : ListWords::joined(array_map(strval(...), array_keys($names))) . ' ' . (count($names) === 1 ? 'is' : 'are') . ' asked to read the files of ' . $titles . ' now that the run is over.';
+            : ListWords::bounded(array_map(strval(...), array_keys($names))) . ' ' . (count($names) === 1 ? 'is' : 'are') . ' asked to read the files of ' . $titles . ' now that the run is over.';
     }
 }

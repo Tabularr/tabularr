@@ -40,6 +40,13 @@ const NOTIFY_COMMAND = "plugin:notification|notify";
 const NOTIFIED_STATUSES = ["completed", "completed_with_errors", "failed"];
 
 /**
+ * The most characters of a run's sentence a notification shows, the bound `RunSentence::SHOWN`
+ * keeps on the Task Dashboard row and in a chat notification. A closing note names at most three
+ * things, so only a tool's output or a long path passes it, and Run Info shows the whole sentence.
+ */
+export const RUN_SENTENCE_SHOWN = 600;
+
+/**
  * The jobs already announced, so a redelivered terminal event does not announce twice.
  *
  * A terminal progress event arrives more than once in normal operation: a reconnecting
@@ -213,8 +220,28 @@ export function notificationFor(payload) {
 
     return {
         title: task + " " + verdict(status),
-        body: message === "" ? APP_NAME : message,
+        body: message === "" ? APP_NAME : shownSentence(message),
     };
+}
+
+/**
+ * The sentence whole, or cut at the last space before {@link RUN_SENTENCE_SHOWN} characters with
+ * an ellipsis.
+ *
+ * @param {string} sentence
+ * @returns {string}
+ */
+function shownSentence(sentence) {
+    if (sentence.length <= RUN_SENTENCE_SHOWN) {
+        return sentence;
+    }
+    let cut = sentence.slice(0, RUN_SENTENCE_SHOWN);
+    const space = cut.lastIndexOf(" ");
+    if (space > RUN_SENTENCE_SHOWN / 2) {
+        cut = cut.slice(0, space);
+    }
+
+    return cut.replace(/[ ,;]+$/u, "") + "…";
 }
 
 /**

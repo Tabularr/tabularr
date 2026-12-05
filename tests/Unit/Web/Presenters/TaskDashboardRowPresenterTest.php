@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Presenters;
 
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\RunSentence;
 use App\Tasks\Execution\History\BlockedFileCounts;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskResultProfile;
@@ -286,9 +287,9 @@ final class TaskDashboardRowPresenterTest extends TestCase
         $dump = str_repeat('mkvmerge reported an error while it read the file header. ', 40);
 
         self::assertSame($scan, $presenter->errorLine($scan));
-        self::assertSame(TaskDashboardRowPresenter::ERROR_LINE_LIMIT + 1, mb_strlen($presenter->errorLine($dump)));
+        self::assertLessThanOrEqual(RunSentence::SHOWN + 1, mb_strlen($presenter->errorLine($dump)));
         self::assertStringEndsWith('…', $presenter->errorLine($dump));
-        self::assertGreaterThan(mb_strlen($scan), TaskDashboardRowPresenter::ERROR_LINE_LIMIT);
+        self::assertGreaterThan(mb_strlen($scan), RunSentence::SHOWN);
     }
 
     public function testRunLinkKeepsItsActionAndIntegerId(): void

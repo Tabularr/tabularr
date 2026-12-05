@@ -327,11 +327,30 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
             $sentences[] = $this->nfoNote();
         }
         if ($this->foreign !== []) {
-            $one = count($this->foreign) === 1;
-            $sentences[] = 'The .plexmatch of ' . ListWords::joined($this->foreign) . ($one ? ' was not written by Tabularr and stays as it is.' : ' were not written by Tabularr and stay as they are.');
+            $sentences[] = self::plexmatchNote($this->foreign);
         }
 
         return implode(' ', $sentences);
+    }
+
+    /**
+     * The sentence about the series whose `.plexmatch` file Tabularr did not write, which names at
+     * most three of them and counts the rest, because Run Info lists each one.
+     *
+     * @param list<string> $foreign The series, by name.
+     */
+    public static function plexmatchNote(array $foreign): string
+    {
+        $count = count($foreign);
+        if ($count > ListWords::LISTED) {
+            return sprintf(
+                'The .plexmatch files of %s series, such as %s, were not written by Tabularr and stay as they are; Run Info lists each one.',
+                CountFormatter::format($count),
+                ListWords::joined(array_slice($foreign, 0, ListWords::LISTED)),
+            );
+        }
+
+        return 'The .plexmatch of ' . ListWords::joined($foreign) . ($count === 1 ? ' was not written by Tabularr and stays as it is.' : ' were not written by Tabularr and stay as they are.');
     }
 
     private function nfoNote(): string
@@ -877,15 +896,9 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
             $words,
             CountFormatter::format(count($moving)),
             $live ? 'moved' : (count($moving) === 1 ? 'moves' : 'move'),
-            self::listed($from),
-            self::listed($to),
+            ListWords::bounded($from),
+            ListWords::bounded($to),
         );
-    }
-
-    /** @param list<string> $names */
-    private static function listed(array $names): string
-    {
-        return count($names) > ListWords::LISTED ? ListWords::firstAndMore($names) : ListWords::joined($names);
     }
 
     private function stopSentence(SeriesRenamePlan $plan): string

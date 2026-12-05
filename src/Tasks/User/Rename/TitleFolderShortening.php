@@ -17,6 +17,7 @@ use App\Core\Models\ResultStatus;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
@@ -349,7 +350,7 @@ class TitleFolderShortening
             $names = array_column($servers, 'name');
             $reason = sprintf(
                 'its name holds no ID that %s %s, so %s could match the shorter name to another work',
-                self::listed($names),
+                ListWords::bounded($names),
                 count($names) === 1 ? 'reads' : 'read',
                 match (count($names)) {
                     1       => $names[0],
@@ -373,7 +374,7 @@ class TitleFolderShortening
         }
         $shown = [];
         foreach ($examples as $example => $names) {
-            $shown[] = count($examples) === 1 || $names === [''] ? $example : $example . ' for ' . self::listed($names);
+            $shown[] = count($examples) === 1 || $names === [''] ? $example : $example . ' for ' . ListWords::bounded($names);
         }
 
         return sprintf(
@@ -381,7 +382,7 @@ class TitleFolderShortening
             $reason,
             $descriptor->folderFormatName,
             $manager,
-            self::listed($shown),
+            ListWords::bounded($shown),
         );
     }
 
@@ -405,21 +406,6 @@ class TitleFolderShortening
         }
 
         return null;
-    }
-
-    /**
-     * The parts joined as a sentence lists them: "a", "a and b", or "a, b, and c".
-     *
-     * @param list<string> $parts
-     */
-    private static function listed(array $parts): string
-    {
-        $last = array_pop($parts);
-        if ($parts === []) {
-            return (string) $last;
-        }
-
-        return implode(', ', $parts) . (count($parts) > 1 ? ',' : '') . ' and ' . $last;
     }
 
     /**

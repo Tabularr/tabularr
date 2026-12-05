@@ -99,8 +99,8 @@ final class TunableConstOwnershipTest extends TestCase
             => 'STAY: the bytes at each end of a file that a library scan hashes into media_files.edge_hash, so another value would make every stored hash differ, not a value anyone tunes.',
         'Tasks/Execution/TaskLifecycleService.php::READ_DETAILED_AND_RETRY'
             => 'STAY: the origin that a run of Read Detailed MediaInfo and Run Again stores in jobs.origin, a name, not a value anyone tunes.',
-        'Web/Presenters/TaskDashboardRowPresenter.php::ERROR_LINE_LIMIT'
-            => 'STAY: how long a failed run\'s message on a Task Dashboard row may be before the row cuts it, a bound on the row\'s height that no one tunes, with the whole message under Copy.',
+        'Core/Utils/RunSentence.php::SHOWN'
+            => 'STAY: how long a run\'s sentence on a Task Dashboard row, in a chat notification, or in the desktop app\'s notification may be before it is cut, a bound on their size that no one tunes, with the whole sentence in Run Info.',
         'Web/Services/SelectionTrashDialog.php::TITLE_PREVIEW_LIMIT'
             => 'STAY: how many titles the Delete dialog lists before it counts the rest, a bound on its height that no one tunes.',
         'Web/Api/BazarrWebhookCall.php::LANGUAGE_NAME_LIMIT'

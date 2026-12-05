@@ -376,64 +376,14 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
     }
 
     /**
-     * The run's closing sentence about the files that could not be shortened enough, naming
-     * each folder to shorten once, or '' when every file fit.
+     * The run's closing sentence: which title folders Shorten the Title Folder renamed or kept, and
+     * which folders to shorten for the files that still did not fit, or '' when every file fit
+     * and no title folder was planned. {@see ShortenClosingNote} keeps each list to three names.
      */
     #[\Override]
     public function closingNote(): string
     {
-        $folders = $this->foldersNote();
-        if ($this->tooLongCount === 0) {
-            return $folders;
-        }
-        $files = CountFormatter::withNoun($this->tooLongCount, 'file', 'files');
-        $sentence = $this->runOptions->isDryRun()
-            ? sprintf('%s would fail, because %s cannot be shortened enough.', $files, $this->tooLongCount === 1 ? 'its name' : 'their names')
-            : sprintf('%s failed, because %s could not be shortened enough.', $files, $this->tooLongCount === 1 ? 'its name' : 'their names');
-
-        $enough = [];
-        $notEnough = [];
-        foreach ($this->foldersToShorten as $folder => $need) {
-            if ($need['enough']) {
-                $enough[] = sprintf('"%s" by at least %s', $folder, CountFormatter::withNoun($need['loss'], 'character', 'characters'));
-            } else {
-                $notEnough[] = '"' . $folder . '"';
-            }
-        }
-        if ($enough !== []) {
-            $sentence .= ' Shorten the name of the folder ' . self::listed($enough) . '.';
-        }
-        if ($notEnough !== []) {
-            $sentence .= sprintf(
-                ' A shorter name for the folder %s does not make enough room on its own, because %s file names are too long even with the fewest characters kept.',
-                self::listed($notEnough),
-                count($notEnough) === 1 ? 'its' : 'their',
-            );
-        }
-
-        return $folders === '' ? $sentence : $folders . ' ' . $sentence;
-    }
-
-    /**
-     * One sentence for each title folder this run shortened, or in a dry run would, with how many
-     * of its files that lets fit, and one for each it left as it was, with why.
-     */
-    private function foldersNote(): string
-    {
-        $dryRun = $this->runOptions->isDryRun();
-        $sentences = [];
-        foreach ($this->titleFolders->plans() as $plan) {
-            if ($plan->changes()) {
-                $files = CountFormatter::withNoun(count($plan->fitted), 'file', 'files');
-                $sentences[] = $dryRun
-                    ? sprintf('The title folder "%s" would be renamed to "%s" through %s, which would let %s of this run fit.', $plan->oldName(), $plan->newName, $plan->manager, $files)
-                    : sprintf('The title folder "%s" was renamed to "%s" through %s, which let %s of this run fit.', $plan->oldName(), $plan->newName, $plan->manager, $files);
-            } else {
-                $sentences[] = sprintf('The title folder "%s" keeps its name, because %s.', $plan->oldName(), $plan->reason);
-            }
-        }
-
-        return implode(' ', $sentences);
+        return ShortenClosingNote::of($this->runOptions->isDryRun(), $this->tooLongCount, $this->foldersToShorten, $this->titleFolders->plans());
     }
 
     /** Whether this run shortens a title folder for a file that cannot fit otherwise. */

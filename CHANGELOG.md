@@ -134,6 +134,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — A run's sentence stays short however many folders, files, or servers it names.** A
+  run of *Shorten Long Paths for Windows* that failed on 212 folders listed every one of them in the
+  sentence on its Task Dashboard row. Now each list in a run's sentence names at most three, the
+  ones that matter most, and says how many there are in all, as in "Shorten the names of 212
+  folders, such as ... by at least 17 characters; Run Info lists each one." The same holds for the
+  `.plexmatch` files *Rename to Episode Order* leaves alone, the media servers *Write NFO Files*
+  asks, and the titles *Ask Connections to Rescan* asks about. A run in which files failed now
+  counts them as the progress column beside it does, as in "3,346 of 65,642 files failed, 62,296
+  were checked, and 3,171 would change." The Task Dashboard row shows a run's sentence in at most
+  two lines, with the whole sentence in its tooltip and in Run Info, and a chat notification and
+  the desktop app's notification cut a sentence longer than 600 characters.
 - **Library — Shorten Long Filenames is now Shorten Long Paths for Windows.** Its key stays
   `180674e4`, so saved runs, schedules, triggers, and the API keep working, and the system schedule,
   presets, and triggers Tabularr named after the old name take the new one, while a name you gave
