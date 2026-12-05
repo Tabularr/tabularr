@@ -67,6 +67,31 @@ final class RequestNulByteTest extends TestCase
         self::assertStringStartsWith('A query parameter of the request GET /ui/folder at `folder_path`, /m\0,', $taken[0]->getMessage());
     }
 
+    /**
+     * A path the page encodes once more passes the request's sweep as the text `%00` and turns
+     * into a NUL byte only when it is decoded again, so that decode is swept too and logged.
+     */
+    public function testAQueryParameterDecodedOnceMoreWithTheByteIsNotSentAndIsLogged(): void
+    {
+        $server = ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/partials/folder-events?path=%2Fm%2500'];
+        $request = Request::fromInputs($server, ['path' => '/m%00'], [], [], static fn(): string => '');
+        self::assertSame([], InputNulByteRefusals::take(), 'The first decode holds no NUL byte.');
+
+        self::assertSame('', $request->getDecodedStringQuery('path'));
+        $taken = InputNulByteRefusals::take();
+        self::assertCount(1, $taken);
+        self::assertStringStartsWith('The query parameter path of the request GET /partials/folder-events, decoded once more, /m\0,', $taken[0]->getMessage());
+    }
+
+    public function testAQueryParameterDecodedOnceMoreWithoutTheByteReadsDecoded(): void
+    {
+        $request = new Request('GET', '/x', ['path' => '/media/Caf%C3%A9 %26 Co']);
+
+        self::assertSame('/media/Café & Co', $request->getDecodedStringQuery('path'));
+        self::assertSame('', (new Request('GET', '/x'))->getDecodedStringQuery('path'));
+        self::assertSame([], InputNulByteRefusals::take());
+    }
+
     public function testAFormFieldWithTheByteIsNotSentToARawReader(): void
     {
         $server = ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/ui/upload/start'];

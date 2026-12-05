@@ -363,6 +363,32 @@ class Request
         return Cast::toString(self::withoutNul($this->getQueryParam($key, $default), $default), $default);
     }
 
+    /**
+     * A query parameter that the page encoded once more itself, such as a folder's path, decoded
+     * with `rawurldecode()`, or an empty text when the decoded text holds a NUL byte.
+     *
+     * The request's own sweep sees the parameter before this second decode, so `%2500` passes it
+     * as the text `%00` and only turns into a NUL byte here. This decode is swept the same way,
+     * so its refusal is logged with the request's other refusals and the path reads as not sent.
+     */
+    public function getDecodedStringQuery(string $key): string
+    {
+        return self::decodedOnceMore($this->getStringQuery($key), 'The query parameter ' . $key . ' of the request ' . $this->method . ' ' . $this->path . ', decoded once more');
+    }
+
+    /**
+     * `$encoded` decoded with `rawurldecode()`, or an empty text when the decoded text holds a NUL
+     * byte, whose refusal {@see InputNulByteRefusals} holds for the kernel to log. `$whose` names
+     * where the text came from, as {@see NulByteSweep::of()} takes it.
+     */
+    public static function decodedOnceMore(string $encoded, string $whose): string
+    {
+        $sweep = NulByteSweep::of(rawurldecode($encoded), $whose);
+        InputNulByteRefusals::hold($sweep);
+
+        return is_string($sweep->value) ? $sweep->value : '';
+    }
+
     public function getIntQuery(string $key, int $default = 0): int
     {
         return Cast::toInt($this->getQueryParam($key, $default), $default);
