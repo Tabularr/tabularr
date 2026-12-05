@@ -268,6 +268,11 @@ fetch writes a new time. A read that asks only whether a row was fetched reads t
 a fetch time itself is never kept, because the fetch times are not counted, so a media table view
 filtered or sorted on a provider's Last Fetched reads its set again after every commit.
 
+A restore moves every change count of the restored database past any count the replaced database
+could have reached, with `TableChangeCounts::JUMP_AFTER_RESTORE`, because the backup holds the
+counts of the day it was made and a value kept under one of those counts would otherwise be read
+as current once the writes after the restore climbed back to it.
+
 V279 and R85 count the tables the warnings on every page and the provider filters read, and V280
 and R86 add the tables the media table's filters, sorts, and page totals read, the MediaInfo
 track tables and `media_volumes` among them, and the Lidarr titles, their absences, and the owed

@@ -432,6 +432,11 @@ the same numbers, so a stale entry would compare equal and be served as fresh. T
 therefore tracks the epoch itself and drops every entry when it changes, inside
 `beginRequest()`, which every boundary already calls. CACHING.md describes the cache.
 
+The change counts in `app_table_changes` came out of the backup too, so `RestoreSettlement` moves
+every count of the restored file past any the replaced database could have reached, with
+`TableChangeCounts::JUMP_AFTER_RESTORE`, as it gives the change journal a new token, and a value
+kept under a count of the replaced database is never read as current.
+
 ## A backup nobody here wrote
 
 Every file in the backup directory that holds this app's tables gets a row, whatever its name,
