@@ -160,6 +160,10 @@ $headHtml = $state === 'imported'
     <?= Callout::close() ?>
 <?php endif; ?>
 <?php if (!$offAndEmpty): ?>
+<?php if ($rows->rows !== [] && $state === 'imported'): ?>
+    <?php $linkConnection = $connection; ?>
+    <?php require __DIR__ . '/_selection-bar.php'; ?>
+<?php endif; ?>
 <div class="ttag-table-wrap" data-table-scroll>
     <?php if ($rows->rows === []): ?>
         <p class="data-table-caption"><?= ViewEscape::escape(match (true) {
@@ -169,10 +173,6 @@ $headHtml = $state === 'imported'
             default => $connection->name . ' has no ' . ConnectionTypeCatalog::tagNoun($connection->type, 0) . '.',
         }) ?></p>
     <?php else: ?>
-        <?php if ($state === 'imported'): ?>
-            <?php $linkConnection = $connection; ?>
-            <?php require __DIR__ . '/_selection-bar.php'; ?>
-        <?php endif; ?>
         <div class="data-table-stack"><table class="data-table data-table--share data-table--lg data-table--inset data-table--stack ttag-list<?= $state === 'imported' ? ' data-table--stack-select ttag-list--select' : '' ?>" data-ttag-selectable="<?= $state === 'imported' ? '1' : '0' ?>">
             <thead>
             <tr>

@@ -64,7 +64,7 @@ require __DIR__ . '/../../partials/settings/tags/_header-sub.php';
             $closeDialog = false;
             include __DIR__ . '/../../partials/settings/tags/apps.php';
             ?>
-            <div class="card card--flush ttag-browser">
+            <div class="card card--flush card--clip ttag-browser">
                 <?php include __DIR__ . '/../../partials/settings/tags/nav.php'; ?>
                 <div class="ttag-main"><?= $paneHtml ?></div>
             </div>

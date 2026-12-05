@@ -84,4 +84,27 @@ final class PinnedListToolbarTest extends TestCase
             }
         }
     }
+
+    /**
+     * The selection bar of the Title Tags page sticks under the bar of Settings at the pinned
+     * toolbars' top, so its actions stay in reach down a long list. It stands before the table's
+     * wrapper, whose sideways scroll would hold a sticky row still, in a card that clips.
+     */
+    public function testTheTitleTagsSelectionBarSticksUnderTheBarOfSettings(): void
+    {
+        $root = dirname(__DIR__, 4);
+        foreach (['pane-tags.php', 'pane-app.php'] as $pane) {
+            $markup = (string) file_get_contents($root . '/src/Web/Views/partials/settings/tags/' . $pane);
+            $bar = strpos($markup, "require __DIR__ . '/_selection-bar.php'");
+            $wrap = strpos($markup, '<div class="ttag-table-wrap"');
+            self::assertNotFalse($bar, $pane);
+            self::assertNotFalse($wrap, $pane);
+            self::assertLessThan($wrap, $bar, $pane . ' draws the selection bar before the table wrapper, outside its sideways scroll.');
+        }
+        $page = (string) file_get_contents($root . '/src/Web/Views/pages/settings/tags.php');
+        self::assertStringContainsString('<div class="card card--flush card--clip ttag-browser">', $page);
+
+        $css = (string) file_get_contents($root . '/web/assets/css/app/settings-title-tags-page.css');
+        self::assertMatchesRegularExpression('/\n\.ttag-bulk \{[^}]*position: sticky;[^}]*top: var\(--list-toolbar-pinned-top, 0\);[^}]*z-index: var\(--z-content-header\);[^}]*background: var\(--bg-elevated\);/s', $css);
+    }
 }

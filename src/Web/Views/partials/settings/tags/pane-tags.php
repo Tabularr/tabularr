@@ -110,6 +110,10 @@ $headerCellsHtml = ($selectable ? '<th class="ttag-col-select data-table__select
     . '<th class="data-table__actions ttag-col-menu"></th>';
 
 ?>
+<?php if ($rows->rows !== [] && $selectable): ?>
+    <?php $linkConnection = null; ?>
+    <?php require __DIR__ . '/_selection-bar.php'; ?>
+<?php endif; ?>
 <div class="ttag-table-wrap" data-table-scroll>
     <?php if ($rows->rows === []): ?>
         <p class="data-table-caption"><?= ViewEscape::escape(match (true) {
@@ -123,10 +127,6 @@ $headerCellsHtml = ($selectable ? '<th class="ttag-col-select data-table__select
             default => 'No title tag yet.',
         }) ?></p>
     <?php else: ?>
-        <?php if ($selectable): ?>
-            <?php $linkConnection = null; ?>
-            <?php require __DIR__ . '/_selection-bar.php'; ?>
-        <?php endif; ?>
         <div class="data-table-stack"><table class="data-table data-table--share data-table--lg data-table--inset <?= $isArchived ? 'data-table--stack' : 'data-table--lines ttag-list--tags' ?> ttag-list<?= $selectable ? ' ttag-list--select' : '' ?>" data-ttag-selectable="<?= $selectable ? '1' : '0' ?>">
             <thead>
             <tr><?= $headerCellsHtml ?></tr>
