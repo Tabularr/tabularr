@@ -91,7 +91,7 @@ final class TaskNameVerbsTest extends TestCase
      * stored under the former name, so a former name names no task and a new name is the
      * task's label. Shorten Filenames became Shorten Long Filenames on its own branch and is
      * in the table too. The two lock tasks were renamed again by schema step 271, and Shorten Long
-     * Filenames became Shorten Long Paths for Windows in schema step 301, whose tables hold their
+     * Filenames became Shorten Long Paths for Windows in schema step 302, whose tables hold their
      * names now, and a task renamed again without a step, such as Export Table as CSV, which became
      * Export Table View as CSV, is in `RENAMED_AGAIN` with the name it has now.
      */

@@ -36,7 +36,7 @@ final class R100ShortenLongPathsHandleTest extends TestCase
         $main->close();
     }
 
-    /** The handles are the ones the task's labels before and after schema step 301 give. */
+    /** The handles are the ones the task's labels before and after schema step 302 give. */
     public function testTheHandlesFollowTheLabels(): void
     {
         foreach (V302ShortenLongPaths::LABELS as [$old, $new]) {

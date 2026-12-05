@@ -1717,7 +1717,7 @@ class SettingsBundleService
     /**
      * The trigger rows of a file written before the tasks were renamed, with each name Tabularr
      * gave under the old name of the row's task now under the task's name, as schema steps 254,
-     * 271, 274 and 301 renamed the stored triggers. Each rename follows the one before it, so a name
+     * 271, 274, and 302 renamed the stored triggers. Each rename follows the one before it, so a name
      * from before them all takes the name the task has now.
      *
      * The trigger wizard names a trigger after its source and its task, such as "Sonarr: Sync
@@ -1771,7 +1771,7 @@ class SettingsBundleService
 
     /**
      * The task preset or schedule rows of a file, without the options of Shorten Long Paths for
-     * Windows that counted words, as schema step 301 removed the stored ones, so each takes the
+     * Windows that counted words, as schema step 302 removed the stored ones, so each takes the
      * default of the options that count characters. The file's format did not change with them,
      * so every file is read this way.
      *
