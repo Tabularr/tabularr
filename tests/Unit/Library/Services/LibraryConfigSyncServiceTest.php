@@ -1029,7 +1029,10 @@ final class LibraryConfigSyncServiceTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
     }
 
-    /** A save that changes a path's text can move files between libraries, so it recomputes. */
+    /**
+     * A save that changes a path's text can move files between libraries, so it recomputes the
+     * files under the old path and the new one, and no others.
+     */
     public function testASaveThatMovesAPathRecomputesTheAffinity(): void
     {
         $this->affinityInputs = [
@@ -1037,7 +1040,9 @@ final class LibraryConfigSyncServiceTest extends TestCase
             Result::successWithArray([['library_id' => 1, 'path' => '/media/Series/TV-SHOWS']]),
         ];
         $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->expects(self::once())->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
+        $this->libraryRepository->expects(self::never())->method('recomputeMediaFileLibraryAffinity');
+        $this->libraryRepository->expects(self::once())->method('recomputeMediaFileLibraryAffinityUnder')
+            ->with(['/media/Series/TV-MAIN', '/media/Series/TV-SHOWS'])->willReturn(Result::success());
 
         $result = $this->service()->saveLibraries([
             'films' => ['name' => 'Films', 'paths' => []],
@@ -1046,7 +1051,7 @@ final class LibraryConfigSyncServiceTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
     }
 
-    /** A path moved to another library changes the answer for its files, so it recomputes. */
+    /** A path moved to another library changes the answer for its files, so it recomputes them alone. */
     public function testASaveThatMovesAPathToAnotherLibraryRecomputesTheAffinity(): void
     {
         $this->affinityInputs = [
@@ -1054,7 +1059,9 @@ final class LibraryConfigSyncServiceTest extends TestCase
             Result::successWithArray([['library_id' => 2, 'path' => '/media/Series/TV-MAIN']]),
         ];
         $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
-        $this->libraryRepository->expects(self::once())->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
+        $this->libraryRepository->expects(self::never())->method('recomputeMediaFileLibraryAffinity');
+        $this->libraryRepository->expects(self::once())->method('recomputeMediaFileLibraryAffinityUnder')
+            ->with(['/media/Series/TV-MAIN'])->willReturn(Result::success());
 
         self::assertTrue($this->service()->saveLibraries([
             'films' => ['name' => 'Films', 'paths' => []],
