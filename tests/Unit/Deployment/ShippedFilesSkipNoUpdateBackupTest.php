@@ -27,15 +27,21 @@ final class ShippedFilesSkipNoUpdateBackupTest extends TestCase
 
     /**
      * The files under {@see SHIPPED} that may name the key: its registry row, its one reader, the
-     * migration page that says no backup was made, and the scratch roots the development tools make
-     * under the system temp, which no install ever writes.
+     * migration page that says no backup was made, the settings bundle that never carries it, and
+     * the scratch roots the development tools make under the system temp, which no install ever
+     * writes. The template a new install's config.json starts from names it too, and only off,
+     * which {@see testTheTemplateTurnsItOff()} reads.
      */
     private const array MAY_NAME_IT = [
         'src/Config/SettingsRegistry.php',
         'src/Backup/PreUpdateBackup.php',
+        'src/Backup/SettingsBundle/MachineBundleSection.php',
         'src/Web/Views/pages/migration.php',
         'src/Config/ScratchDataRoot.php',
+        self::TEMPLATE,
     ];
+
+    private const string TEMPLATE = 'src/Config/.config.json.template';
 
     public function testNoShippedFileSetsTheKey(): void
     {
@@ -56,6 +62,15 @@ final class ShippedFilesSkipNoUpdateBackupTest extends TestCase
         }
 
         self::assertSame([], $naming, 'A shipped file names ' . self::KEY . ', which only a data root of throwaway data sets.');
+    }
+
+    public function testTheTemplateTurnsItOff(): void
+    {
+        $template = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/' . self::TEMPLATE), true);
+
+        self::assertIsArray($template);
+        self::assertIsArray($template['global_config'] ?? null);
+        self::assertFalse($template['global_config'][self::KEY] ?? null);
     }
 
     /** The guard reads what it allows, so an entry that no longer names the key is dropped. */

@@ -3742,6 +3742,23 @@ final class SettingsRegistry
      */
     public const int SCAN_NEW_FILES_PER_WRITE = 100;
 
+    /**
+     * The most files a library's affinity recompute writes in one statement, so a person's write
+     * waits behind one chunk rather than behind every file of a moved path. See
+     * {@see \App\Library\Libraries\LibraryRepository} `recomputeAffinity()`.
+     */
+    public const int LIBRARY_AFFINITY_CHUNK_FILES = 20_000;
+
+    /**
+     * The most directories one affinity write names. Moving the 317,117 files of a music path in
+     * 22,952 folders on a copy of a library with 1,076,730 files, 500 folders a write made 46
+     * writes, took 2.7 s, and kept a write made every 20 ms meanwhile waiting at most 0.29 s, where
+     * one statement kept it waiting 2.4 s. 2,000 folders a write made 16 writes, took 3.2 to 4.8 s,
+     * and let a write wait 1.2 s once, because a statement that names more folders reads more of
+     * the directory index for each.
+     */
+    public const int LIBRARY_AFFINITY_CHUNK_DIRECTORIES = 500;
+
     /** Default seconds a watched folder must be idle before a scan fires. */
     public const int WATCH_DEBOUNCE_SECONDS = 15;
 

@@ -7,6 +7,7 @@ namespace Tests\Unit\Library\Libraries;
 use App\Config\Model\Library;
 use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
+use App\Config\SettingsRegistry;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
@@ -1201,7 +1202,7 @@ final class LibraryRepositoryTest extends TestCase
 
     /**
      * The stale directories are packed into writes of one library each, with at most
-     * AFFINITY_CHUNK_FILES files and AFFINITY_CHUNK_DIRECTORIES directories, and a directory
+     * LIBRARY_AFFINITY_CHUNK_FILES files and LIBRARY_AFFINITY_CHUNK_DIRECTORIES directories, and a directory
      * that holds a whole chunk or more is written alone without closing the chunk it interrupts.
      */
     public function testAffinityChunksPackDirectoriesByLibraryAndFiles(): void
@@ -1224,12 +1225,12 @@ final class LibraryRepositoryTest extends TestCase
         ], LibraryRepository::affinityChunks($rows));
 
         $many = [];
-        for ($index = 0; $index < LibraryRepository::AFFINITY_CHUNK_DIRECTORIES + 1; $index++) {
+        for ($index = 0; $index < SettingsRegistry::LIBRARY_AFFINITY_CHUNK_DIRECTORIES + 1; $index++) {
             $many[] = ['directory' => '/m' . $index, 'library_id' => 3, 'files' => 1];
         }
         $chunks = LibraryRepository::affinityChunks($many);
         self::assertCount(2, $chunks);
-        self::assertCount(LibraryRepository::AFFINITY_CHUNK_DIRECTORIES, $chunks[0][1]);
+        self::assertCount(SettingsRegistry::LIBRARY_AFFINITY_CHUNK_DIRECTORIES, $chunks[0][1]);
     }
 
 }

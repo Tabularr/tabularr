@@ -8,6 +8,7 @@ use App\Config\Model\Library;
 use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
 use App\Config\Model\MetadataSource;
+use App\Config\SettingsRegistry;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
@@ -38,22 +39,6 @@ use App\Core\Utils\RowCast;
  */
 class LibraryRepository
 {
-    /**
-     * The most files an affinity recompute writes in one statement, so a person's write waits
-     * behind one chunk rather than behind every file of a moved path.
-     */
-    public const int AFFINITY_CHUNK_FILES = 20_000;
-
-    /**
-     * The most directories one affinity write names. Moving the 317,117 files of a music path in
-     * 22,952 folders on a copy of a library with 1,076,730 files, 500 folders a write made 46
-     * writes, took 2.7 s, and kept a write made every 20 ms meanwhile waiting at most 0.29 s, where
-     * one statement kept it waiting 2.4 s. 2,000 folders a write made 16 writes, took 3.2 to 4.8 s,
-     * and let a write wait 1.2 s once, because a statement that names more folders reads more of
-     * the directory index for each.
-     */
-    public const int AFFINITY_CHUNK_DIRECTORIES = 500;
-
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $sqliteStatementRunner;
     private readonly SqliteTransactionRunner $sqliteTransactionRunner;
@@ -956,8 +941,8 @@ class LibraryRepository
      *
      * It reads the directories whose files hold another library than the one their directory
      * resolves to, with the number of files each holds, and then writes them in chunks of about
-     * {@see AFFINITY_CHUNK_FILES} files, one statement and so one short write transaction each,
-     * because one statement over every file kept the write lock for as long as it ran: 2.6 s for
+     * {@see SettingsRegistry::LIBRARY_AFFINITY_CHUNK_FILES} files, one statement and so one short
+     * write transaction each, because one statement over every file kept the write lock for as long as it ran: 2.6 s for
      * the 317,117 files of a moved path on a copy of a library with 1,076,730 files, and 10.1 s on
      * a loaded computer, while a person's own write waited. A directory with more files than a
      * chunk is written alone. A recompute stopped between two chunks leaves the rest of its files
@@ -1037,8 +1022,9 @@ class LibraryRepository
 
     /**
      * The stale directories packed into writes: each names one library and directories that
-     * together hold at most {@see AFFINITY_CHUNK_FILES} files and
-     * {@see AFFINITY_CHUNK_DIRECTORIES} directories, or one larger directory alone.
+     * together hold at most {@see SettingsRegistry::LIBRARY_AFFINITY_CHUNK_FILES} files and
+     * {@see SettingsRegistry::LIBRARY_AFFINITY_CHUNK_DIRECTORIES} directories, or one larger
+     * directory alone.
      *
      * @param list<array<string, mixed>> $staleRows
      * @return list<array{0: int|null, 1: non-empty-list<string>}>
@@ -1058,11 +1044,11 @@ class LibraryRepository
             $chunk = [];
             $files = 0;
             foreach ($directories as [$directory, $count]) {
-                if ($count >= self::AFFINITY_CHUNK_FILES) {
+                if ($count >= SettingsRegistry::LIBRARY_AFFINITY_CHUNK_FILES) {
                     $chunks[] = [$libraryId, [$directory]];
                     continue;
                 }
-                if ($chunk !== [] && ($files + $count > self::AFFINITY_CHUNK_FILES || count($chunk) >= self::AFFINITY_CHUNK_DIRECTORIES)) {
+                if ($chunk !== [] && ($files + $count > SettingsRegistry::LIBRARY_AFFINITY_CHUNK_FILES || count($chunk) >= SettingsRegistry::LIBRARY_AFFINITY_CHUNK_DIRECTORIES)) {
                     $chunks[] = [$libraryId, $chunk];
                     $chunk = [];
                     $files = 0;

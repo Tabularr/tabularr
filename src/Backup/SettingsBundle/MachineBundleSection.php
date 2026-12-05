@@ -106,6 +106,7 @@ class MachineBundleSection
         'mercure_subscriber_jwt_key',
         'script_tasks_enabled',
         'development_mode',
+        'skip_update_backup',
         'updates.feed_url',
         'tools.trusted_folders',
         'server.listen',

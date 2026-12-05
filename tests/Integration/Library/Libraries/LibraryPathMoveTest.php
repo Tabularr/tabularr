@@ -6,6 +6,7 @@ namespace Tests\Integration\Library\Libraries;
 
 use App\Config\AppDataRoot;
 use App\Config\Config;
+use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundSupervisor;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
@@ -151,7 +152,7 @@ final class LibraryPathMoveTest extends TestCase
 
     /**
      * The follow-up writes the files of a large moved path in chunks of at most
-     * {@see LibraryRepository::AFFINITY_CHUNK_FILES} files, one write each, so a person's own
+     * {@see SettingsRegistry::LIBRARY_AFFINITY_CHUNK_FILES} files, one write each, so a person's own
      * write waits behind one chunk rather than behind the whole path. A folder that holds more
      * files than a chunk is written alone.
      */
