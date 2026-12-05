@@ -311,6 +311,21 @@ All notable changes to this project are documented here. The format follows
   runner's memory, so a restart within the five minutes asked again straight away and the tooltip
   lost the time. It is now kept in the runtime database until a pass stores an answer.
 
+- **Performance — Pages are fast right after an update, without a restart.** The web workers that
+  showed the "Updating" page kept the database statistics they read before the update, so after an
+  update from 0.1.0-beta on a large library a file's detail panel in the Flat view took 7 to 25
+  seconds, and some reached the 15-second limit, until Tabularr restarted. The update now tells
+  every open connection to read the statistics it wrote, and the panel opens in under a quarter of
+  a second.
+- **Library — A title split by two scans gives its confirmed match to neither part.** When a new
+  library inside a removed one split a title into two, and one scan was stopped or the two halves
+  were scanned apart, the last part a scan relinked took the whole title's TMDB or TheTVDB record,
+  the match a person confirmed, and the media server's row. A part now takes them only when it
+  holds every file of the title, as when one scan relinks them all.
+- **Backup — Counts are right after a restore.** A restored backup could reach again a count of
+  changes that the replaced database had already passed, and a stored count of the replaced
+  database, such as the moved titles that wait for a decision, then showed until a later write.
+  The restore now moves the restored database's counts past every count the replaced one reached.
 - **UI — The feedback website's notice of one message says "Read it in the Inbox:".** It said
   "Read them" for one message too.
 - **Library — A video's `.trickplay` folder and its folder in `Subs` follow it in every task that

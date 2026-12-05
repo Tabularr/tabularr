@@ -114,6 +114,20 @@ A partial index that holds no row records a zero count, which is then forgotten,
 analyzed again at the next walk. A walk is the only time this runs, so that costs nothing on a
 normal start.
 
+The walk then moves `main`'s cookie, as the refresh does, because the web workers stay open
+through an update. A Linux package update migrates in `bin/migrate.php` while the workers that
+show the "Updating" page wait for it, and those workers loaded their statistics before the walk
+analyzed anything. Measured on a copy of a 6.6 GB library updated from 0.1.0-beta, schema 288,
+to schema 293 on Debian 13, 2 cores:
+
+| State | A file's detail panel in the Flat view |
+|---|---|
+| Right after the update, the workers planning from the statistics they loaded before the walk | 7.4 s to 24.9 s |
+| Right after the update, the walk having moved the cookie | 0.06 s to 0.17 s |
+
+`SchemaDdlOperationsTest` holds a connection opened before the walk to the plan of the
+statistics the walk wrote.
+
 ## Cadence
 
 The refresher owns no cadence. The `maintenance` schedule runs it as a step of System
@@ -129,8 +143,8 @@ and keeps doing so after the table fills, until the next `ANALYZE`. A fresh inst
 no row at all the planner assumes a large index and seeks, which is the safer guess.
 
 So nothing keeps a row whose leading count is zero. `SchemaDdlOperations::forgetEmptyStatistics()`
-deletes them after a fresh build and after a forward walk, and `PlannerStatisticsRefresher`
-deletes them after either refresh, before it moves the cookie.
+deletes them after a fresh build and after a forward walk, and moves `main`'s cookie,
+and `PlannerStatisticsRefresher` deletes them after either refresh, before it moves the cookie.
 
 ### Statistics a connection holds
 
