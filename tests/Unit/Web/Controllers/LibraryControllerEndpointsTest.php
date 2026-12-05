@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Controllers;
 
 use App\Config\Config;
 use App\Config\Model\Library;
+use App\Config\Model\LibraryDefaultView;
 use App\Config\Model\LibraryPath;
 use App\Config\Model\TitleFolderException;
 use App\Config\Registry\LibraryRegistry;
@@ -356,6 +357,7 @@ final class LibraryControllerEndpointsTest extends TestCase
             '/media/gone' => new DirectoryWriteProbeRecord('/media/gone', WriteProbeKind::Library, WriteProbeStatus::Missing, 'The folder does not exist.', '', ''),
             '/media/refused' => new DirectoryWriteProbeRecord('/media/refused', WriteProbeKind::Library, WriteProbeStatus::NotWritable, DirectoryWriteProbe::REFUSED_DETAIL, '', ''),
         ]);
+        $libraries[0]['default_view'] = 'last_used';
         $libraries[0]['paths'][0]['episode_notations'] = 'strict';
         $libraries[0]['paths'][0]['inotify_enabled'] = true;
         $libraries[0]['paths'][0]['read_only'] = true;
@@ -543,6 +545,51 @@ final class LibraryControllerEndpointsTest extends TestCase
         self::assertSame([array_replace($library, ['name' => 'Films', 'description' => 'Features'])], $saved);
         self::assertSame([], $previousKeys);
         self::assertSame([200, '<div>Edited</div>', 'movies'], [$response->getStatusCode(), $response->getBody(), $response->getHeaders()[LibraryController::SAVED_KEY_HEADER] ?? '']);
+    }
+
+    /** The dialog's Default View is saved with the library, a new one and an edited one alike. */
+    public function testUpsertLibrarySavesTheDefaultViewTheDialogNames(): void
+    {
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([
+            ['id' => 7, 'config_key' => 'movies', 'name' => 'Movies', 'paths' => []],
+        ]));
+        $saved = [];
+        $this->syncService->method('saveLibraries')->willReturnCallback(static function (array $libraries) use (&$saved): Result {
+            $saved[] = $libraries;
+            return Result::success();
+        });
+        $this->viewRenderer->method('render')->willReturn('<div>Saved</div>');
+
+        $this->controller->upsertLibrary($this->mockRequest(['_prev_id' => 'movies', 'name' => 'Movies', 'default_view' => 'flat']));
+        $this->controller->upsertLibrary($this->mockRequest(['name' => 'TV Shows', 'default_view' => 'folder']));
+        $this->controller->upsertLibrary($this->mockRequest(['name' => 'Music', 'default_view' => 'titles']));
+
+        self::assertSame('flat', $saved[0][0]['default_view'] ?? null);
+        self::assertSame('folder', $saved[1][1]['default_view'] ?? null);
+        self::assertSame('last_used', $saved[2][1]['default_view'] ?? null);
+    }
+
+    /** No table holds a library's Default View, so a save that starts from the tables takes it from config.json. */
+    public function testASaveFromTheTablesKeepsEachLibrarysDefaultView(): void
+    {
+        $this->libraryRegistry->method('getLibraries')->willReturn([
+            new Library('movies', 'Movies', '', [], defaultView: LibraryDefaultView::Tree),
+            new Library('series', 'Series', '', []),
+        ]);
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([
+            ['id' => 7, 'config_key' => 'movies', 'name' => 'Movies', 'paths' => []],
+            ['id' => 8, 'config_key' => 'series', 'name' => 'Series', 'paths' => []],
+        ]));
+        $saved = [];
+        $this->syncService->method('saveLibraries')->willReturnCallback(static function (array $libraries) use (&$saved): Result {
+            $saved = $libraries;
+            return Result::success();
+        });
+        $this->viewRenderer->method('render')->willReturn('<div>Saved</div>');
+
+        $this->controller->upsertLibrary($this->mockRequest(['_prev_id' => 'series', 'name' => 'TV Shows']));
+
+        self::assertSame(['tree', 'last_used'], array_map(static fn(array $library): ?string => $library['default_view'] ?? null, $saved));
     }
 
     public function testUpsertLibraryTakesItsIdFromTheNameWithANumberWhileTheIdIsTaken(): void

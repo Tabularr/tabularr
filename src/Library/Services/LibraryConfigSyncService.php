@@ -937,26 +937,34 @@ class LibraryConfigSyncService implements LibraryProjection
     /**
      * Writes the tables' libraries over config.json's, the work folders included. A path config.json
      * names too keeps the settings only config.json holds. Any other starts with Monitoring off and
-     * Access at Read Only, because the tables do not say what a person chose for it.
+     * Access at Read Only, because the tables do not say what a person chose for it. A library keeps
+     * the settings only config.json holds of the library config.json gives its id, or else of the
+     * one that holds one of its paths, and any other starts on their defaults.
      *
      * @return Result<mixed>
      */
     private function keepHeld(HeldRemoval $held): Result
     {
         $configOnly = [];
+        $libraryConfigOnly = [];
+        $libraryOfPath = [];
         foreach ($held->configured as $library) {
+            $libraryConfigOnly[$library->id] = array_intersect_key($library->toConfigArray(), array_flip(Library::CONFIG_ONLY_KEYS));
             foreach ($library->paths as $path) {
                 $configOnly[PathNormalizer::onDiskKey($path->path)] = array_intersect_key($path->toConfigArray(), array_flip(LibraryPath::CONFIG_ONLY_KEYS));
+                $libraryOfPath[PathNormalizer::onDiskKey($path->path)] ??= $library->id;
             }
         }
         $entries = [];
         foreach ($held->stored as $library) {
             $entry = $library->toConfigArray();
             $paths = [];
+            $namedBy = isset($libraryConfigOnly[$library->id]) ? $library->id : null;
             foreach ($entry['paths'] as $path) {
                 $paths[] = [...$path, ...$configOnly[PathNormalizer::onDiskKey($path['path'])] ?? ['inotify_enabled' => false, 'read_only' => true]];
+                $namedBy ??= $libraryOfPath[PathNormalizer::onDiskKey($path['path'])] ?? null;
             }
-            $entries[] = [...$entry, 'paths' => $paths];
+            $entries[] = [...$entry, ...($namedBy === null ? [] : $libraryConfigOnly[$namedBy]), 'paths' => $paths];
         }
 
         $saved = $this->persistLibraries($entries, requirePathsExist: false, keepUnsubmittedWorkFolders: false, origin: LibraryWriteOrigin::Settled);

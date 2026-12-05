@@ -7,6 +7,7 @@ namespace App\Web\Controllers;
 use App\Config\Config;
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Model\Library;
+use App\Config\Model\LibraryDefaultView;
 use App\Config\Model\LibraryIds;
 use App\Config\Model\LibraryPath;
 use App\Config\Model\MediaKind;
@@ -390,8 +391,8 @@ class LibraryController
     }
 
     /**
-     * Add a library, or change the name and description of one, and return the re-rendered
-     * list partial.
+     * Add a library, or change the name, description, and Default View of one, and return the
+     * re-rendered list partial.
      *
      * The dialog has no field for the library's id. A new library takes its id from its name,
      * with a number added while another library or a work folder has it, and an edited library
@@ -406,6 +407,8 @@ class LibraryController
         $name = trim(Cast::toString($body['name'] ?? ''));
         $description = Cast::toString($body['description'] ?? '');
         $prevId = Cast::toString($body['_prev_id'] ?? '');
+        // The Default View, which a request without it leaves as it is.
+        $defaultView = array_key_exists('default_view', $body) ? ['default_view' => LibraryDefaultView::fromConfig($body['default_view'])->value] : [];
 
         if ($name === '') {
             $this->logger->notice('upsertLibrary missing a name', LogCategory::forClass(self::class));
@@ -439,10 +442,10 @@ class LibraryController
         }
         if ($edited !== null) {
             $id = $prevId;
-            $libraries[$edited] = array_merge((array) $libraries[$edited], ['name' => $name, 'description' => $description]);
+            $libraries[$edited] = array_merge((array) $libraries[$edited], ['name' => $name, 'description' => $description], $defaultView);
         } else {
             $id = LibraryIds::fromName($name, array_values(array_unique($taken)));
-            $libraries[] = ['config_key' => $id, 'name' => $name, 'description' => $description, 'paths' => []];
+            $libraries[] = ['config_key' => $id, 'name' => $name, 'description' => $description, 'paths' => []] + $defaultView;
         }
 
         $servingBefore = $this->connectionFirstFill->beforeSave();
@@ -1423,13 +1426,14 @@ class LibraryController
     }
 
     /**
-     * Add the config-only path keys to the database-backed settings projection.
+     * Add the config-only library and path keys to the database-backed settings projection.
      *
-     * The library tables do not store the keys in {@see LibraryPath::CONFIG_ONLY_KEYS}, and
-     * config.json is the source of truth for each, because the watcher, the scan and
-     * {@see \App\Library\Access\LibraryWriteAccess} read the same registry. Every
-     * library save rebuilds config.json from this projection, so a key missing here resets
-     * to its default on every path of every library.
+     * The library tables do not store the keys in {@see Library::CONFIG_ONLY_KEYS} and
+     * {@see LibraryPath::CONFIG_ONLY_KEYS}, and config.json is the source of truth for each,
+     * because the Media page, the watcher, the scan and
+     * {@see \App\Library\Access\LibraryWriteAccess} read the same registry. Every library
+     * save rebuilds config.json from this projection, so a key missing here resets to its
+     * default on every library or every path.
      *
      * @param array<int, array<string, mixed>> $libraries
      * @return array<int, array<string, mixed>>
@@ -1437,14 +1441,16 @@ class LibraryController
     private function mergeConfigOnlyKeys(array $libraries): array
     {
         $flags = [];
+        $libraryFlags = [];
         foreach ($this->libraryRegistry->getLibraries() as $library) {
+            $libraryFlags[strtolower($library->id)] = array_intersect_key($library->toConfigArray(), array_flip(Library::CONFIG_ONLY_KEYS));
             foreach ($library->paths as $path) {
                 $key = strtolower($library->id) . "\0" . PathNormalizer::onDiskKey($path->path);
                 $flags[$key] = array_intersect_key($path->toConfigArray(), array_flip(LibraryPath::CONFIG_ONLY_KEYS));
             }
         }
 
-        if ($flags === []) {
+        if ($libraryFlags === []) {
             return $libraries;
         }
 
@@ -1453,6 +1459,7 @@ class LibraryController
                 continue;
             }
             $libraryKey = Cast::toString($library['config_key'] ?? Cast::toString($library['id'] ?? ''));
+            $library = array_merge($library, $libraryFlags[strtolower($libraryKey)] ?? []);
             $paths = $library['paths'] ?? [];
             if (!is_array($paths)) {
                 continue;
