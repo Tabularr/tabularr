@@ -54,7 +54,7 @@ final class DesktopTauriReleaseTest extends TestCase
 
     public function testNoUnmaintainedUnicCrateIsLeft(): void
     {
-        $unic = array_values(array_filter(array_keys(self::locked()), static fn (string $name): bool => str_starts_with($name, 'unic-')));
+        $unic = array_values(array_filter(array_keys(self::locked()), static fn(string $name): bool => str_starts_with($name, 'unic-')));
 
         self::assertSame([], $unic, 'desktop/Cargo.lock still names unic crates, which RustSec marks unmaintained and Tauri 2.12 no longer uses.');
     }
