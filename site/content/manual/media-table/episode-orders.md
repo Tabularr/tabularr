@@ -86,13 +86,13 @@ The marks above each table count the seasons that differ, such as “2 of 40 sea
 
 The order Tabularr numbers the series by is tagged *Used in Tabularr*. Beside the seasons, *Files at Their Own Numbers* says how many of your files each order holds at their own number, such as "89 of 89", in teal when it holds all of them, and *In Plex* says whether Plex offers the order for the series:
 
-| In Plex says | Which means |
+| *In Plex* says | Which means |
 |---|---|
 | "Offered (Current)" | The series is set to this order in Plex. |
 | "Offered (Library Default)" | The series follows its library's default, which is this order. |
 | *Offered* | Plex offers the order, and the series is not set to it. |
 | *Not offered* | Plex doesn't list the order for the series. |
-| "Current until December 3" | The series is set to TVDB's order, which Plex offers until that day. "Library Default until December 3" says the same of a series that follows its library's default. |
+| "Current until" and a day | The series is set to TVDB's order, which Plex offers until that day. "Library Default until" and a day say the same of a series that follows its library's default. |
 
 *TVDB Aired* says until when Plex offers TVDB's orders.
 

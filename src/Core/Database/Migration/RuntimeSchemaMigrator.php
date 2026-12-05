@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Database\Migration;
 
-use App\Core\Database\Migration\RuntimeSteps\R101RenameFilesTaskHandle;
 use App\Core\Database\Migration\RuntimeSteps\R100ShortenLongPathsHandle;
+use App\Core\Database\Migration\RuntimeSteps\R101RenameFilesTaskHandle;
 use App\Core\Database\Migration\RuntimeSteps\R10JobFileMatch;
 use App\Core\Database\Migration\RuntimeSteps\R11JobFileEffect;
 use App\Core\Database\Migration\RuntimeSteps\R12JobFileReport;
