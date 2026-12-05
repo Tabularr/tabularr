@@ -58,6 +58,7 @@ use App\Web\Services\ConnectionFirstFill;
 use App\Web\Services\LibraryPathMetadata;
 use App\Web\Services\LibraryPathMetadataFields;
 use App\Web\Services\LibraryPathMetadataSaved;
+use App\Web\Services\LibraryPathMoveFollowUp;
 use App\Web\Services\MediaServerFolderCheck;
 use App\Web\Services\RebuildTitleMetadataTaskLauncher;
 use App\Web\Services\SelectedLibraryPaths;
@@ -126,6 +127,7 @@ class LibraryController
         private readonly LibraryPathMetadata                       $pathMetadata,
         private readonly RebuildTitleMetadataTaskLauncher                 $rebuildTitleMetadataTaskLauncher,
         private readonly MediaInfoWaitingCallout                   $mediaInfoWaiting,
+        private readonly LibraryPathMoveFollowUp                   $libraryPathMoveFollowUp,
     ) {}
 
     public function index(Request $request): Response
@@ -1652,6 +1654,119 @@ class LibraryController
         $html = $this->libraryListHtml($libraries);
 
         return Response::html($html);
+    }
+
+    /**
+     * Moves a path from one library to another and answers with the re-rendered list.
+     *
+     * POST /settings/libraries/path/move
+     *
+     * One save takes the path, with its own settings, out of its library and adds it to the
+     * other, so its files stay where they are and stay live, and keep their MediaInfo and their
+     * media manager and media server rows. The path keeps its row and its first scan, see
+     * {@see LibraryRepository::syncFromConfig()}. The save writes nothing on disk and sends
+     * nothing to a connection, and the bracket around it queues no read of a connection that
+     * served the path before. {@see LibraryPathMoveFollowUp} marks the figures of both libraries
+     * stale and tells the open pages.
+     */
+    public function movePath(Request $request): Response
+    {
+        $body = $request->getBodyParams();
+        $libraryKey = trim(Cast::toString($body['library_config_key'] ?? ''));
+        $origPath = PathNormalizer::normalize(Cast::toString($body['orig_path'] ?? ''));
+        $targetKey = trim(Cast::toString($body['target_library_config_key'] ?? ''));
+
+        if ($libraryKey === '' || $origPath === '') {
+            $this->logger->notice('movePath missing library key or path', LogCategory::forClass(self::class));
+            return Response::json(['ok' => false, 'error' => 'Library and path are required.'], 400);
+        }
+        if ($targetKey === '') {
+            $this->logger->notice('movePath named no library to move to', LogCategory::forClass(self::class));
+            return Response::json(['ok' => false, 'error' => 'Choose the library to move the path to.'], 400);
+        }
+        if ($targetKey === $libraryKey) {
+            $this->logger->notice('movePath named the library the path is in key=' . $libraryKey, LogCategory::forClass(self::class));
+            return Response::json(['ok' => false, 'error' => 'The path is already in that library. Choose another library.'], 400);
+        }
+        $held = $this->refusedWhileHeld();
+        if ($held !== null) {
+            return $held;
+        }
+
+        $libraries = [];
+        $libsResult = $this->libraryRepository->listLibrariesWithPaths();
+        if ($libsResult->isSuccess()) {
+            $libraries = $this->mergeConfigOnlyKeys($libsResult->getValue());
+        }
+
+        $sourceIndex = $this->findLibraryIndexByConfigKey($libraries, $libraryKey);
+        if ($sourceIndex === null) {
+            $this->logger->notice('movePath unknown library key=' . $libraryKey, LogCategory::forClass(self::class));
+            return Response::json(['ok' => false, 'error' => 'Unknown library.'], 400);
+        }
+        // The list holds libraries alone, so a work folder is never a place to move a path to.
+        $targetIndex = $this->findLibraryIndexByConfigKey($libraries, $targetKey);
+        if ($targetIndex === null) {
+            $this->logger->notice('movePath unknown target library key=' . $targetKey, LogCategory::forClass(self::class));
+            return Response::json(['ok' => false, 'error' => 'The library to move the path to was not found, because it was deleted. Reload the page.'], 400);
+        }
+
+        /** @var array{id?: mixed, paths?: list<array<string, mixed>>} $source */
+        $source = &$libraries[$sourceIndex];
+        $sourcePaths = is_array($source['paths'] ?? null) ? array_values($source['paths']) : [];
+        $moved = null;
+        foreach ($sourcePaths as $index => $path) {
+            if (is_array($path) && PathNormalizer::normalize(Cast::toString($path['path'] ?? '')) === $origPath) {
+                $moved = $path;
+                unset($sourcePaths[$index]);
+                break;
+            }
+        }
+        if ($moved === null) {
+            $this->logger->notice('movePath path not found path=' . $origPath, LogCategory::forClass(self::class));
+            return Response::json(['ok' => false, 'error' => 'Path not found.'], 400);
+        }
+        $source['paths'] = array_values($sourcePaths);
+        unset($source);
+        /** @var array{id?: mixed, paths?: list<array<string, mixed>>} $target */
+        $target = &$libraries[$targetIndex];
+        $target['paths'] = [...(is_array($target['paths'] ?? null) ? array_values($target['paths']) : []), $moved];
+        unset($target);
+
+        $servingBefore = $this->connectionFirstFill->beforeSave();
+        $result = $this->libraryConfigSyncService->saveLibraries($libraries, deferAffinity: true)->asAnswer()
+            ->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure()) {
+            $this->logger->notice('movePath saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
+        }
+        $queued = $this->connectionFirstFill->afterSave($servingBefore);
+        $libraryIds = array_values(array_filter([
+            Cast::toInt($libraries[$sourceIndex]['id'] ?? 0),
+            Cast::toInt($libraries[$targetIndex]['id'] ?? 0),
+        ], static fn(int $id): bool => $id > 0));
+        $savedValue = $result->getValue();
+        $affinityPaths = Cast::toStringList(is_array($savedValue) ? $savedValue['affinity_paths'] ?? [] : []);
+        $this->logger->info(sprintf('Moved the library path "%s" from the library "%s" to the library "%s".', $origPath, $libraryKey, $targetKey), LogCategory::forClass(self::class));
+        $targetName = Cast::toString($libraries[$targetIndex]['name'] ?? '');
+        $saved = sprintf('The path "%s" is moved to the library "%s"', Cast::toString($moved['path'] ?? $origPath), $targetName !== '' ? $targetName : $targetKey);
+
+        $libraries = [];
+        $libsResult = $this->libraryRepository->listLibrariesWithPaths();
+        if ($libsResult->isSuccess()) {
+            $libraries = $this->mergeConfigOnlyKeys($libsResult->getValue());
+        }
+
+        // The dialog closes, so the page says what moved, and what was queued when anything was.
+        $events = QueuedReadEvent::of($saved, $queued, QueuedReadEvent::READ_PATH_LIBRARIES);
+
+        // The files under the path are pointed at the library they joined once the answer is
+        // sent, see LibraryPathMoveFollowUp, which then tells the open pages.
+        return JsonResponseHeader::apply(
+            Response::html($this->libraryListHtml($libraries)),
+            $events !== [] ? $events : [QueuedReadEvent::NAME => ['message' => $saved . '.']],
+            $this->logger,
+        )->afterSend(fn() => $this->libraryPathMoveFollowUp->afterMove($libraryIds, $affinityPaths));
     }
 
     /**

@@ -108,6 +108,7 @@ final class LibraryControllerEndpointsTest extends TestCase
 
     private \App\Web\Services\ConnectionFirstFill&\PHPUnit\Framework\MockObject\Stub $firstFill;
     private \App\Web\Services\LibraryPathMetadata&\PHPUnit\Framework\MockObject\Stub $pathMetadata;
+    private \App\Web\Services\LibraryPathMoveFollowUp&MockObject $moveFollowUp;
 
     /** @var Result<array<string, string>>|null What the posted metadata choices read as, or null for what the request posts. */
     private ?Result $postedMetadata = null;
@@ -202,6 +203,7 @@ final class LibraryControllerEndpointsTest extends TestCase
                 new TaskRegistry(),
                 self::createStub(ResultHandler::class),
             ),
+            $this->moveFollowUp = $this->createMock(\App\Web\Services\LibraryPathMoveFollowUp::class),
         );
         $this->pathMetadata->method('posted')->willReturnCallback(fn(array $body): Result => $this->postedMetadata ?? Result::successWithArray(
             array_intersect_key($body, ['metadata_source' => 1, 'episode_order' => 1, 'provider_language' => 1, 'certification_country' => 1]),
@@ -717,6 +719,148 @@ final class LibraryControllerEndpointsTest extends TestCase
         ]));
 
         $this->assertSame(200, $response->getStatusCode());
+    }
+
+    /** The two libraries a move reads, with the moved path's own settings. */
+    private function librariesToMoveBetween(): void
+    {
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([
+            ['id' => 7, 'config_key' => 'movies', 'name' => 'Movies', 'paths' => [
+                ['path' => '/media/4K', 'media_type' => 'movie', 'title_depth' => 2, 'connection_id' => 'radarr', 'media_servers' => ['plex'], 'inotify_enabled' => true, 'read_only' => true],
+                ['path' => '/media/movies', 'media_type' => 'movie'],
+            ]],
+            ['id' => 8, 'config_key' => 'films', 'name' => 'Films', 'paths' => [['path' => '/media/films', 'media_type' => 'movie']]],
+        ]));
+    }
+
+    /**
+     * A move takes the path out of its library and adds it, with every setting it has, to the
+     * other library, in one save, and tells what follows of both libraries.
+     */
+    public function testMovePathMovesThePathWithItsSettingsInOneSave(): void
+    {
+        $this->librariesToMoveBetween();
+        $saved = null;
+        $this->syncService->expects(self::once())->method('saveLibraries')->willReturnCallback(
+            static function (array $libraries) use (&$saved): Result {
+                $saved = $libraries;
+
+                return Result::successWithArray(['affinity_paths' => ['/media/4K']]);
+            },
+        );
+        $this->moveFollowUp->expects(self::once())->method('afterMove')->with([7, 8], ['/media/4K']);
+        $this->viewRenderer->method('render')->willReturn('<div>libraries</div>');
+
+        $response = $this->controller->movePath($this->mockRequest([
+            'library_config_key' => 'movies', 'orig_path' => '/media/4K/', 'target_library_config_key' => 'films',
+        ]));
+        foreach ($response->afterSendWork() as $work) {
+            $work();
+        }
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertIsArray($saved);
+        $pathsByLibrary = [];
+        foreach ($saved as $library) {
+            self::assertIsArray($library);
+            $pathsByLibrary[Cast::toString($library['config_key'] ?? '')] = $library['paths'] ?? null;
+        }
+        self::assertSame([
+            'movies' => [['path' => '/media/movies', 'media_type' => 'movie']],
+            'films'  => [
+                ['path' => '/media/films', 'media_type' => 'movie'],
+                ['path' => '/media/4K', 'media_type' => 'movie', 'title_depth' => 2, 'connection_id' => 'radarr', 'media_servers' => ['plex'], 'inotify_enabled' => true, 'read_only' => true],
+            ],
+        ], $pathsByLibrary);
+    }
+
+    /**
+     * The save leaves the files under the moved path to the follow-up, which runs once the
+     * answer is sent, because pointing 317,117 files at their new library took 2.7 s and the
+     * save itself takes well under a second without it.
+     */
+    public function testMovePathPointsTheFilesAtTheirLibraryOnlyAfterTheAnswer(): void
+    {
+        $this->librariesToMoveBetween();
+        $deferred = null;
+        $this->syncService->expects(self::once())->method('saveLibraries')->willReturnCallback(
+            static function (mixed ...$arguments) use (&$deferred): Result {
+                // The eighth argument is deferAffinity.
+                $deferred = $arguments[7] ?? null;
+
+                return Result::successWithArray(['affinity_paths' => ['/media/4K']]);
+            },
+        );
+        $moved = [];
+        $this->moveFollowUp->method('afterMove')->willReturnCallback(static function (array $libraryIds, array $paths) use (&$moved): void {
+            $moved[] = [$libraryIds, $paths];
+        });
+        $this->viewRenderer->method('render')->willReturn('<div>libraries</div>');
+
+        $response = $this->controller->movePath($this->mockRequest([
+            'library_config_key' => 'movies', 'orig_path' => '/media/4K', 'target_library_config_key' => 'films',
+        ]));
+
+        self::assertTrue($deferred, 'The save is asked to leave the files to the follow-up.');
+        self::assertSame([], $moved, 'Nothing follows the move before the answer is sent.');
+        self::assertCount(1, $response->afterSendWork());
+        $response->afterSendWork()[0]();
+        self::assertSame([[[7, 8], ['/media/4K']]], $moved);
+    }
+
+    /** @return iterable<string, array{array<string, string>, int, string}> */
+    public static function refusedMoves(): iterable
+    {
+        $move = ['library_config_key' => 'movies', 'orig_path' => '/media/4K', 'target_library_config_key' => 'films'];
+        yield 'no path' => [['orig_path' => ''] + $move, 400, 'Library and path are required.'];
+        yield 'no library to move to' => [['target_library_config_key' => ''] + $move, 400, 'Choose the library to move the path to.'];
+        yield 'the library it is in' => [['target_library_config_key' => 'movies'] + $move, 400, 'The path is already in that library. Choose another library.'];
+        yield 'an unknown library' => [['library_config_key' => 'gone'] + $move, 400, 'Unknown library.'];
+        yield 'a library that is gone or a work folder' => [['target_library_config_key' => 'downloads'] + $move, 400, 'The library to move the path to was not found, because it was deleted. Reload the page.'];
+        yield 'a path the library does not hold' => [['orig_path' => '/media/films'] + $move, 400, 'Path not found.'];
+    }
+
+    /**
+     * A move that names nothing to move, the library the path is in already, a library or a path
+     * that is not there is refused before anything is saved.
+     *
+     * @param array<string, string> $body
+     */
+    #[DataProvider('refusedMoves')]
+    public function testMovePathRefusesAMoveItCannotMake(array $body, int $status, string $error): void
+    {
+        $this->librariesToMoveBetween();
+        $this->syncService->expects(self::never())->method('saveLibraries');
+        $this->moveFollowUp->expects(self::never())->method('afterMove');
+
+        self::assertSame([$status, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => $error]], self::jsonSnapshot($this->controller->movePath($this->mockRequest($body))));
+    }
+
+    /** A move is refused while a removal of libraries is held, as every other change of the libraries is. */
+    public function testMovePathIsRefusedWhileARemovalIsHeld(): void
+    {
+        $this->librariesToMoveBetween();
+        $this->syncService->method('heldRefusal')->willReturn(Result::invalidArgumentFailure(\App\Library\Cleanup\HeldLibraries::REFUSAL, \App\Core\Models\LogLevel::Warning));
+        $this->syncService->expects(self::never())->method('saveLibraries');
+
+        self::assertSame(
+            [409, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => \App\Library\Cleanup\HeldLibraries::REFUSAL]],
+            self::jsonSnapshot($this->controller->movePath($this->mockRequest(['library_config_key' => 'movies', 'orig_path' => '/media/4K', 'target_library_config_key' => 'films']))),
+        );
+    }
+
+    /** A save the library rules refuse, as a path that overlaps a path of the other library is, answers with the rule's message and nothing follows. */
+    public function testMovePathAnswersWithTheRefusalOfTheSave(): void
+    {
+        $this->librariesToMoveBetween();
+        $overlap = 'Library path "/media/films" (Films) overlaps with "/media/films/4K" (Films). Paths must be globally unique and cannot be parent/child of another configured path.';
+        $this->syncService->expects(self::once())->method('saveLibraries')->willReturn(Result::invalidArgumentFailure($overlap, \App\Core\Models\LogLevel::Warning));
+        $this->moveFollowUp->expects(self::never())->method('afterMove');
+
+        self::assertSame(
+            [400, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => $overlap]],
+            self::jsonSnapshot($this->controller->movePath($this->mockRequest(['library_config_key' => 'movies', 'orig_path' => '/media/4K', 'target_library_config_key' => 'films']))),
+        );
     }
 
     public function testDeletePathIgnoresAnUnsetPurgeFlag(): void

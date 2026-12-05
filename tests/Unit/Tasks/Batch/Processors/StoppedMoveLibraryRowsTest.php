@@ -13,6 +13,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
+use App\Library\Files\LiveFileSnapshotRepository;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Identity\FilmExtraKeyFollower;
@@ -28,14 +29,16 @@ use App\MediaInfo\History\MediaInfoSnapshotRepository;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaServer\Repositories\MediaServerFileRepository;
 use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * The library row of a file a stopped run moved follows it to its new path when the next run
  * finds it there, keeping its item and its MediaInfo as a rename the library scan finds keeps
- * them, so the next scan counts nothing as missing. A file whose bytes changed, a file the library
- * does not list, and a file the library lists at its new path already are left to the scan.
+ * them, so the next scan counts nothing as missing. A row already at the new path whose file is
+ * gone is set aside as missing first. A file whose bytes changed, a file the library does not
+ * list, and a file the library lists at its new path already are left to the scan.
  */
 final class StoppedMoveLibraryRowsTest extends LibraryMutationDatabaseTest
 {
@@ -98,6 +101,61 @@ final class StoppedMoveLibraryRowsTest extends LibraryMutationDatabaseTest
         self::assertSame(2, (int) $this->db->querySingle('SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL'));
     }
 
+    /** @return iterable<string, array{bool}> */
+    public static function rowsAtTheNewName(): iterable
+    {
+        yield 'the file of the row at the new name is gone' => [true];
+        yield 'the file of the row at the new name is there' => [false];
+    }
+
+    /**
+     * The case of lab/24 in the private verify/sidecar-rename-fixes-2026-12-04: Rename Files in
+     * Media Manager ran a second time on an episode whose files had their old names again, and the
+     * first run had left live rows at the standard names. When the file such a row lists is gone,
+     * because the file at its path now is the moved one, the row is set aside as missing and the
+     * moved sidecar's row follows it there, with no title, volume, entry, or item changed. When the
+     * file at the new name is the one that row lists, both rows stay for the next library scan.
+     */
+    #[DataProvider('rowsAtTheNewName')]
+    public function testARowAlreadyAtTheNewNameIsSetAsideOnlyWhenItsFileIsGone(bool $gone): void
+    {
+        $old = $this->folder . '/Goedam (2020) - S01E01 - Crack.edl';
+        $new = $this->folder . '/Goedam (2020) - S01E01 - [HDTV-1080p][AAC 2.0][x265] - Crack.edl';
+        $oldId = $this->seedFile($old, 'edit list');
+        $staleId = $this->seedFile($new, null);
+        if ($gone) {
+            // The row the first run left lists a file of another time, which is gone.
+            $this->exec('UPDATE media_files SET file_mtime = ' . (self::MTIME - 3600) . ' WHERE id = ' . $staleId);
+        } else {
+            // The row the first run left lists the file at the new name, whose size and time match it.
+            $this->exec('UPDATE media_files SET file_size = 9 WHERE id = ' . $staleId);
+        }
+        $this->moveOnDisk($old, $new);
+        $identity = $this->identityCounts();
+
+        self::assertSame($gone, $this->libraryRows()->follow($old, $new) !== null);
+
+        $rows = array_column($this->rows('SELECT id, deleted_reason FROM media_files ORDER BY id'), 'deleted_reason', 'id');
+        $live = $this->rows("SELECT id, media_item_id FROM media_files WHERE deleted_at IS NULL AND file_path = '" . \SQLite3::escapeString($new) . "'");
+        self::assertCount(1, $live);
+        if ($gone) {
+            self::assertSame('missing', $rows[$staleId], 'the row whose file is gone is set aside as the scan sets aside a missing file');
+            self::assertSame('renamed', $rows[$oldId]);
+            self::assertCount(3, $rows, 'no row is hard deleted');
+            self::assertNotSame($staleId, $live[0]['id']);
+            self::assertSame(10, $live[0]['media_item_id'], 'the moved file keeps its item');
+        } else {
+            self::assertSame([$oldId => null, $staleId => null], $rows, 'nothing is written');
+        }
+        self::assertSame($identity, $this->identityCounts(), 'no title, volume, entry, or item changes');
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function identityCounts(): array
+    {
+        return $this->rows('SELECT (SELECT COUNT(*) FROM media_titles) AS titles, (SELECT COUNT(*) FROM media_volumes) AS volumes, (SELECT COUNT(*) FROM media_entries) AS entries, (SELECT COUNT(*) FROM media_items) AS items');
+    }
+
     private function libraryRows(): StoppedMoveLibraryRows
     {
         $results = new ResultHandler($this->logger);
@@ -123,7 +181,7 @@ final class StoppedMoveLibraryRowsTest extends LibraryMutationDatabaseTest
         $releases = self::createStub(MediaFileReleaseRepository::class);
         $releases->method('carryOverAndMerge')->willReturn(Result::successWithInt(0, '', LogLevel::Debug));
 
-        return new StoppedMoveLibraryRows($files, $lineage, $mediaInfo, $satellites, $releases, $cleaner, $results, $this->logger);
+        return new StoppedMoveLibraryRows($files, $lineage, $mediaInfo, $satellites, $releases, $cleaner, new LiveFileSnapshotRepository($this->main, $this->logger, $this->factory), $results, $this->logger);
     }
 
     /** Writes the file, when `$contents` is not null, and its live row, and gives the row's id. */

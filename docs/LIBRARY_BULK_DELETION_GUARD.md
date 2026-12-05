@@ -103,6 +103,13 @@ not need confirming, and on the reference library the largest single library is 
 line, because it takes 99.85%. The distance between 46 and 99.85 is what makes a fixed
 fraction work, and it is deliberately not tuned finer than that.
 
+For a sync from config.json, the files counted are those under the paths the config stops
+covering, which `LibraryRepository::capturePathsForRemovedLibraries()` lists. A path that a
+library already in the database still configures, itself or through a folder above it, is left
+out, because the sync keeps its files live, and that is a path moved to another library. A path
+only a library the config adds configures still counts, so a config.json that gives every
+library a new ID is held and asked about, and the held removal then says that its files stay.
+
 `App\Library\Cleanup\BulkDeletionAssessment` is the arithmetic, over counts and no database.
 `BulkDeletionGuard` reads the threshold, and is the only thing that does.
 `MissingFilesGuard` asks it about a scan's missing files.

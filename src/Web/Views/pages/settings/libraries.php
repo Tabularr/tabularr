@@ -103,6 +103,7 @@ $mediaLocationSuggestion = MediaLocationMove::sharedFolder(array_values(array_fi
 </div>
 
 <?php include __DIR__ . '/../../partials/settings/libraries/library-modal.php'; ?>
+<?php include __DIR__ . '/../../partials/settings/libraries/move-path-modal.php'; ?>
 <?php include __DIR__ . '/../../partials/settings/libraries/path-modal.php'; ?>
 <?php include __DIR__ . '/../../partials/settings/libraries/media-location-modal.php'; ?>
 

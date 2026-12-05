@@ -1396,6 +1396,9 @@ enum Icon: string
     /** Library Access's Read and Write, under which tasks may change the files in a library. */
     case LibraryReadWrite = 'library-read-write';
 
+    /** Move to Library on a library path's menu, which moves the path to another library. */
+    case MoveToLibrary = 'move-to-library';
+
     /** Tasks Outside Libraries' Refused, which keeps every task inside the libraries. */
     case OutsideLibrariesRefused = 'outside-libraries-refused';
 
@@ -1840,6 +1843,7 @@ enum Icon: string
             self::ReachAnywhere     => 'fa-globe',
             self::LibraryReadOnly   => 'fa-lock',
             self::LibraryReadWrite  => 'fa-pen',
+            self::MoveToLibrary     => 'fa-arrows-turn-right',
             self::OutsideLibrariesRefused => 'fa-circle-xmark',
             self::OutsideLibrariesAllowed => 'fa-folder-open',
             self::SharePreset       => 'fa-share-from-square',

@@ -80,6 +80,7 @@ final class LibraryRoutes
         $router->post('/settings/libraries/reachability', fn(Request $request): Response => $libraryController->pathReachability($request));
         $router->post('/settings/libraries/path/upsert', fn(Request $request): Response => $libraryController->upsertPath($request));
         $router->post('/settings/libraries/path/delete', fn(Request $request): Response => $libraryController->deletePath($request));
+        $router->post('/settings/libraries/path/move', fn(Request $request): Response => $libraryController->movePath($request));
         $router->get('/settings/libraries/work-folders', fn(Request $request): Response => Response::html($workFolderController->sectionHtml()));
         $router->post('/settings/libraries/work-folders/remove', fn(Request $request): Response => $workFolderController->remove($request));
         $router->post('/settings/libraries/media-location/preview', fn(Request $request): Response => $mediaLocationController->preview($request));

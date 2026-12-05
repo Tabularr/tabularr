@@ -61,6 +61,7 @@ enum HelpDialog: string
     case MergeTag = 'merge-tag';
     case MetadataChoices = 'metadata-choices';
     case MetadataMatches = 'metadata-matches';
+    case MoveLibraryPath = 'move-library-path';
     case MoveToFolder = 'move-to-folder';
     case NewTaskPreset = 'task-preset-new';
     case NewTitleTag = 'title-tag-new';
@@ -177,6 +178,7 @@ enum HelpDialog: string
             self::MergeTag => 'Merge Into Another Tag',
             self::MetadataChoices => 'Metadata Choices',
             self::MetadataMatches => 'Metadata Matches',
+            self::MoveLibraryPath => 'Move to Library',
             self::MoveToFolder => 'Move to Folder…',
             self::NewTaskPreset => 'New Preset',
             self::NewTitleTag => 'New Tag',

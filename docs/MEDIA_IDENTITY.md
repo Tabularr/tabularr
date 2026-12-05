@@ -921,10 +921,20 @@ Existing reasons: `missing`, `moved`, `renamed`, `changed`, `rolled_back`, `dupl
 | A scan finds a file missing, `finalizeMissingFiles` | Soft-deleted | Purged, tier 1 | Kept | Kept |
 | A scan finds a file changed at its own path, `applyChange` | Old soft-deleted, new row | Old snapshotted and purged, new read again | Kept | Inherited by the new row |
 | A library or path is removed, `LibraryPathDeletionCleaner` | Soft-deleted | Purged, tier 1 | Kept | Kept |
+| A path moves to another library, Move to Library or one config.json edit | Kept live, `library_id` set to the other library | Kept | Kept | Kept |
 | A task replaces the file, `processed`, `replaceProcessedFile` | Old soft-deleted, new row | Old snapshotted and purged, new repopulated | Kept | Inherited by the new row |
 | Purge Orphaned Files, `LibraryDataPurger::purgeOrphanedFiles` | Hard-deleted | Purged | Kept, except titles with an empty `title_path` | Not applicable, the row is gone |
 | Purge Scanned Data, `LibraryDataPurger::purgeByPath` and `purgeByLibrary` | Hard-deleted | Purged | Deleted, ref-counted | Nulled first |
 | Keep as One Title, `LibraryDataPurger::purgeFoldedTitle` | Kept, moved onto the old title's items | Kept | The new title's deleted, ref-counted | Moved to the old title's item |
+
+A path moved to another library in one save is not removed, because the library it joins still
+configures it. The save gives that library the path's own `library_paths` row, so the path keeps its
+first scan, its media servers, and its row ID, and the affinity recompute sets `library_id` on
+every file under it, reading only the files under the paths the save changed. Settings, Libraries
+offers Move to Library on each path's menu, which answers before that recompute and runs it once
+the answer is sent, because it writes every file under the path. A config.json edited by hand that
+moves a path in one edit does the same at the next start, where the bulk deletion guard counts none
+of the path's files when a library that already exists takes the path.
 
 Only user-confirmed purges remove identity rows: "Purge Scanned Data" for its scope,
 "Purge Orphaned Files" for the titles with an empty `title_path`, and "Keep as One Title" for

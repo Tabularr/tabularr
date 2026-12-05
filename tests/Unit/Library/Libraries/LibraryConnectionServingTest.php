@@ -142,6 +142,52 @@ final class LibraryConnectionServingTest extends TestCase
         self::assertNull(\App\Library\Libraries\ServedConnection::fromArray(['paths' => ['key:movies' => '/m/Movies']] + $withPaths->toArray()));
     }
 
+    /**
+     * A path moved from one library to another, where it names the same media server, carries the
+     * server's record of the library it left to the library it joined, with that library's own
+     * record when the server served it before. A path new to the server alongside it forgets the
+     * record, as any new path does. None starts an Update.
+     *
+     * @param array<int, string> $servedAfter
+     * @param array<int, list<string>> $after
+     * @param list<array{connection_id: int, library_id: int, from: list<int>, own: bool}> $carried
+     * @param array<int, list<int>> $forgotten
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('movedPaths')]
+    public function testAPathMovedToAnotherLibraryCarriesTheServersRecord(array $servedAfter, array $after, array $carried, array $forgotten): void
+    {
+        $servers = $this->createMock(MediaServerLibraryFills::class);
+        $servers->method('served')->willReturnOnConsecutiveCalls(
+            [1 => ['key' => 'plex', 'type' => 'plex', 'libraries' => [7 => 'movies', 8 => 'films']]],
+            [1 => ['key' => 'plex', 'type' => 'plex', 'libraries' => $servedAfter]],
+        );
+        $servers->method('servedPaths')->willReturnOnConsecutiveCalls([1 => [7 => ['/m/4K', '/m/Movies'], 8 => ['/m/Films']]], [1 => $after]);
+        $servers->expects(self::once())->method('forget')->with($forgotten);
+        $servers->expects(self::once())->method('carry')->with($carried);
+        $managers = self::createStub(MediaManagerLibraryFills::class);
+        $managers->method('served')->willReturn([]);
+        $serving = new LibraryConnectionServing($servers, $managers);
+
+        self::assertSame([], $serving->startServing($serving->snapshot()));
+    }
+
+    /** @return iterable<string, array{array<int, string>, array<int, list<string>>, list<array{connection_id: int, library_id: int, from: list<int>, own: bool}>, array<int, list<int>>}> */
+    public static function movedPaths(): iterable
+    {
+        yield 'to a library the server served' => [
+            [7 => 'movies', 8 => 'films'], [7 => ['/m/Movies'], 8 => ['/m/4K', '/m/Films']],
+            [['connection_id' => 1, 'library_id' => 8, 'from' => [7], 'own' => true]], [],
+        ];
+        yield 'the only path, to a library the server did not serve' => [
+            [9 => 'uhd'], [9 => ['/m/4K']],
+            [['connection_id' => 1, 'library_id' => 9, 'from' => [7], 'own' => false]], [],
+        ];
+        yield 'with a path new to the server' => [
+            [7 => 'movies', 8 => 'films'], [7 => ['/m/Movies'], 8 => ['/m/4K', '/m/Films', '/m/New']],
+            [], [1 => [8]],
+        ];
+    }
+
     /** A record that cannot be read before the save forgets nothing and names nobody. */
     public function testAnUnreadableSnapshotChangesNothing(): void
     {

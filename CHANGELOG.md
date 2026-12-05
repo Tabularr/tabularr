@@ -14,6 +14,14 @@ All notable changes to this project are documented here. The format follows
   new tab, where you can paste a preset's text from *Export*. It is there whether Online Presets is
   on or off, because sharing asks nothing of it.
 
+- **Settings — A library path can move to another library while its files stay where they are.**
+  *Move to Library…*, in the menu of each path on *Settings*, *Libraries*, moves the path to the
+  library you choose in its dialog. Its files stay live and keep their MediaInfo and their matches
+  in Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby, the path keeps its own settings and its
+  first scan, and no scan or read starts. Nothing changes on disk or in those apps. A config.json
+  edited by hand that moves a path from one library to another in one edit is applied at the next
+  start too, where the bulk deletion guard held it before.
+
 ### Changed
 
 - **UI — The Episode Matching area of Metadata Matches names the order a series follows through its
@@ -296,6 +304,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
+  When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
+  movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`
+  or a subtitle could land on a name that the library still listed for a file that was no longer
+  there. The library now sets that record aside as missing, as a library scan does, and the
+  sidecar's own record follows it to the new name with its MediaInfo, so the next scan finds
+  nothing missing. When the file at the new name is the one the library lists there, both records
+  stay for the next library scan, as before.
 - **Performance — TMDB and TheTVDB are read at the whole 20 requests a second.** A provider pass
   sends its requests in batches, and two batches of 12 never fit one second under the limit of 20,
   so every pass, those of Scan & Update and Deep Scan & Update included, sent 12 requests a second.

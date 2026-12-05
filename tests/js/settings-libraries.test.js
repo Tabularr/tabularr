@@ -439,6 +439,33 @@ describe('Path-level "edit" action', () => {
     });
 });
 
+// Move to Library
+
+describe('Path-level "move-to-library" action', () => {
+    it('offers each other library once, read from the library heads', () => {
+        document.getElementById('library-list').insertAdjacentHTML('beforeend',
+            '<span class="library-detail-name" data-lib-id="films" data-lib-name="Films"></span>'
+            + '<span class="library-detail-name" data-lib-id="films" data-lib-name="Films"></span>'
+            + '<span class="library-detail-name" data-lib-id="uhd" data-lib-name="4K Movies"></span>');
+
+        expect(mod.moveTargetOptions('lib1')).toEqual([
+            {value: 'films', label: 'Films'},
+            {value: 'uhd', label: '4K Movies'},
+        ]);
+        expect(mod.moveTargetOptions('films').map((option) => option.value)).toEqual(['lib1', 'uhd']);
+    });
+
+    it('opens no dialog when there is no other library', () => {
+        document.body.insertAdjacentHTML('beforeend', '<div id="move-path-modal" hidden></div>');
+        mod.initLibrariesPage();
+
+        getPathOnChange()('move-to-library');
+
+        expect(document.getElementById('move-path-modal').hidden).toBe(true);
+        document.getElementById('move-path-modal').remove();
+    });
+});
+
 // Path modal: media-server cards
 //
 // A path stores the list of servers that serve it, and an empty list is None. The dialog

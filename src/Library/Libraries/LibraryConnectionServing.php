@@ -22,6 +22,13 @@ use App\MediaServer\Sync\MediaServerLibraryFills;
  * that library does, forgets the server's record of the library too. The server holds the titles
  * under that path from before Tabularr tracked them, and only a first fill reads them all,
  * because a plain scan searches for a new title by name and does not walk its library.
+ *
+ * A path the save moved from another library, where it named the same media server, is not new
+ * to the server. The library it moved to takes the server's record of the library it left, and
+ * of its own when the server served it before, so it is filled when every one of them was, and a
+ * first fill when one was not. A media manager compares libraries alone, which a move leaves
+ * cheap, because its first fill asks only about the titles it has not answered, which every plain
+ * scan asks about again anyway.
  */
 class LibraryConnectionServing
 {
@@ -82,6 +89,7 @@ class LibraryConnectionServing
         }
         $serverPairs = [];
         $managerPairs = [];
+        $carried = [];
         $started = [];
         foreach ($after as $connection) {
             $previous = self::same($connection, $before);
@@ -90,6 +98,11 @@ class LibraryConnectionServing
             $unfilled = [];
             foreach ($connection->libraries as $key => $libraryId) {
                 if (!$sameRow || ($served[$key] ?? null) !== $libraryId || self::namedByANewPath($connection, $previous, $key)) {
+                    $from = $sameRow && $previous !== null ? self::movedFrom($connection, $previous, $key) : null;
+                    if ($from !== null) {
+                        $carried[] = ['connection_id' => $connection->id, 'library_id' => $libraryId, 'from' => $from, 'own' => ($served[$key] ?? null) === $libraryId];
+                        continue;
+                    }
                     $unfilled[] = $libraryId;
                 }
             }
@@ -103,9 +116,45 @@ class LibraryConnectionServing
             }
         }
         $this->mediaServerFills->forget($serverPairs);
+        $this->mediaServerFills->carry($carried);
         $this->mediaManagerFills->forget($managerPairs);
 
         return $started;
+    }
+
+    /**
+     * The libraries that held each path newly naming the media server in the library, when the
+     * server served every one of them there before this save, or null when a path is new to the
+     * server or nothing tells. Such a path moved to this library in the save, and the server's
+     * record of its files moves with it, because the server served them all along.
+     *
+     * @return list<int>|null
+     */
+    private static function movedFrom(ServedConnection $now, ServedConnection $before, string $libraryKey): ?array
+    {
+        if (!$now->server || $now->paths === null || $before->paths === null) {
+            return null;
+        }
+        $newPaths = array_diff($now->paths[$libraryKey] ?? [], $before->paths[$libraryKey] ?? []);
+        if ($newPaths === []) {
+            return null;
+        }
+        $from = [];
+        foreach ($newPaths as $path) {
+            $source = null;
+            foreach ($before->paths as $earlierKey => $earlierPaths) {
+                if ($earlierKey !== $libraryKey && in_array($path, $earlierPaths, true) && isset($before->libraries[$earlierKey])) {
+                    $source = $before->libraries[$earlierKey];
+                    break;
+                }
+            }
+            if ($source === null) {
+                return null;
+            }
+            $from[$source] = $source;
+        }
+
+        return array_values($from);
     }
 
     /**

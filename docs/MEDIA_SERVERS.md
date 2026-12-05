@@ -660,7 +660,10 @@ request and no walk.
   holds the rule, where it lists the three read paths of a plain pass.
 - A library path that newly names a server which already serves its library forgets that
   server's fill record of the library, through `LibraryConnectionServing`, so the next plain
-  scan reads the library on that server as a first fill.
+  scan reads the library on that server as a first fill. A path moved from another library where
+  it named the same server is not new to the server, so the library it joins takes the server's
+  record of the library it left, and of its own when the server served it before, through
+  `MediaServerLibraryFills::carry()`. It is a first fill only when one of those had no record.
 - An owed read that waits on a library compares the same stamps, read by
   `MediaServerSyncPipeline::libraryMarks()` through the adapter's `libraryState()` with no walk
   opened. Plex's come with the listing, and the Jellyfin family's cost its probe. The adapter's

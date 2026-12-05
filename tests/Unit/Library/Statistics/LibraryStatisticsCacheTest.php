@@ -122,6 +122,23 @@ final class LibraryStatisticsCacheTest extends TestCase
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM jobs'), 'marking stale starts no run');
     }
 
+    /** A stale mark of some libraries leaves the payloads of the others fresh. */
+    public function testMarkStaleMarksOnlyTheNamedLibraries(): void
+    {
+        $this->exec("INSERT INTO libraries (id, name) VALUES (2, 'Other'), (3, 'Third')");
+        foreach ([1 => 5, 2 => 8, 3 => 13] as $id => $titles) {
+            $this->seedStats($id, '{"_payload_version":10,"title_count":' . $titles . ',"computed_at":"' . $this->at('-1 seconds') . '"}');
+        }
+
+        self::assertSucceeded($this->cache->markStale([1, 3]));
+
+        self::assertNull($this->cache->load(1, 3600));
+        self::assertSame(8, $this->cache->load(2, 3600)['title_count'] ?? null);
+        self::assertNull($this->cache->load(3, 3600));
+        self::assertSame(13, $this->cache->loadRaw(3)['title_count'] ?? null);
+        self::assertSucceeded($this->cache->markStale([]));
+    }
+
     /** The next computation's save writes a payload without the mark, so it is fresh again. */
     public function testASaveAfterTheMarkIsFreshAgain(): void
     {

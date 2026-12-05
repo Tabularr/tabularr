@@ -89,6 +89,21 @@ class MediaServerLibraryFills
     }
 
     /**
+     * Gives each library a path moved to the record the server keeps of the libraries the path
+     * left, and of its own when `own` says the server served it before: settled when every one
+     * of them is, from the earliest settle and still open when one is open, and forgotten when
+     * one is missing, so the next scan reads it as a first fill.
+     *
+     * @param list<array{connection_id: int, library_id: int, from: list<int>, own: bool}> $moves
+     */
+    public function carry(array $moves): void
+    {
+        foreach ($moves as $move) {
+            $this->repository->carry($move['connection_id'], $move['library_id'], $move['from'], $move['own'])->log($this->resultHandler, __METHOD__);
+        }
+    }
+
+    /**
      * The libraries each enabled media server serves, by connection id, with its config key and
      * type, and each library's config key by its id. Null when the record cannot be read.
      *

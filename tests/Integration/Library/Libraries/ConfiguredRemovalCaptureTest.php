@@ -103,6 +103,30 @@ final class ConfiguredRemovalCaptureTest extends TestCase
         self::assertSame(['/media/tv-4k'], $result->getValue());
     }
 
+    /**
+     * A path another library configures now, or configures a folder above, keeps its files, so
+     * it is not captured, and the bulk deletion guard does not hold a move of a large path. One
+     * that only a library the config adds names is still captured, as is one no library
+     * configures, so a config.json that renames every library is still held.
+     */
+    public function testAPathAnotherLibraryConfiguresNowIsNotCaptured(): void
+    {
+        $this->insertLibrary('tv', '/media/tv');
+        $this->insertPath('tv', '/media/tv-4k');
+        $this->insertPath('tv', '/media/archive/tv');
+        $this->insertPath('tv', '/media/old');
+        $this->insertLibrary('uhd', '/media/uhd');
+
+        $result = $this->repository()->capturePathsForRemovedLibraries([
+            $this->library('tv', ['/media/tv']),
+            $this->library('uhd', ['/media/uhd', '/media/tv-4k', '/media/archive']),
+            $this->library('fresh', ['/media/old']),
+        ]);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(['/media/old'], $result->getValue());
+    }
+
     /** An empty config removes everything, which is the shape the guard exists for. */
     public function testAConfigNamingNoLibraryCapturesEveryPath(): void
     {

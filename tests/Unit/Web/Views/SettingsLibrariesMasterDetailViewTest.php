@@ -443,15 +443,18 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
             self::assertContains($action, $pathValues, sprintf('The path menu is missing %s.', $action));
         }
         // The reads of one source and the repairs fold into submenus, and the destructive pair stays in view.
-        self::assertSame(['edit', 'metadata-settings', 'title-folder-exceptions', 'scan', 'scan-and-update', 'get-latest', 'advanced', 'purge', 'delete'], $pathTop);
+        self::assertSame(['edit', 'metadata-settings', 'title-folder-exceptions', 'move-to-library', 'scan', 'scan-and-update', 'get-latest', 'advanced', 'purge', 'delete'], $pathTop);
         self::assertSame(
-            ['Edit', 'Metadata Settings', 'Title Folder Exceptions'],
-            array_slice(array_column($pathConfig['options'], 'label'), 0, 3),
-            'The two sections of the path dialog a person opens most are in the menu, with a rule after them.',
+            ['Edit', 'Metadata Settings', 'Title Folder Exceptions', 'Move to Library…'],
+            array_slice(array_column($pathConfig['options'], 'label'), 0, 4),
+            'The two sections of the path dialog a person opens most are in the menu, then Move to Library, with a rule after them.',
         );
+        $fourth = $pathConfig['options'][3] ?? null;
+        self::assertIsArray($fourth);
+        self::assertTrue(($fourth['separator'] ?? false) === true);
         $third = $pathConfig['options'][2] ?? null;
         self::assertIsArray($third);
-        self::assertTrue(($third['separator'] ?? false) === true);
+        self::assertFalse(($third['separator'] ?? false) === true, 'The rule comes after Move to Library, not before it.');
 
         // The reads of one source are a path's alone, so the library has no card for them.
         self::assertSame(0, $this->nodeCount($xpath, $anime . '//div[contains(@class, "card__head")]/strong[contains(normalize-space(), "sources")]'));
