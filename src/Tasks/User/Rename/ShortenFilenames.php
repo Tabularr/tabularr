@@ -53,15 +53,15 @@ use App\Tasks\User\Manage\MovedAlong;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     renamesOnly  : true,
-    description  : 'A file whose path is longer than Maximum Path Length gets a shorter name, so that a Windows computer without long-path support can open it. Words are cut from the end of the episode title or the movie\'s title, the cut title ends after a whole word, or after a whole character in a title without spaces, with three dots, and the show\'s title is cut only when Shorten the Show\'s Title is on. The episode number, the part number of a video that is split into parts, the year, the quality, the tags in brackets or braces, the release group, the extension, and the folders are never cut. A file that cannot fit with the fewest words kept fails, and its result says how much shorter its folder\'s name would have to be. A file whose shorter name another file in its folder already has, or would get from this run too, keeps its name and fails too, and so does that other file. A subtitle or another file beside a video is renamed with its video.',
+    description  : 'A file whose path is longer than Maximum Path Length gets a shorter name, so that a Windows computer without long-path support can open it. Words are cut from the end of the episode title or the movie\'s title, the cut title ends after a whole word, or after a whole character in a title without spaces, with three dots, and the show\'s title is cut only when Shorten the Show\'s Title is on. The episode number, the part number of a video that is split into parts, the year, the quality, the tags in brackets or braces, the release group, the extension, and the folders are never cut. A file that cannot fit with the fewest characters kept fails, and its result says how much shorter its folder\'s name would have to be. A file whose shorter name another file in its folder already has, or would get from this run too, keeps its name and fails too, and so does that other file. A subtitle or another file beside a video is renamed with its video.',
     changeVerb   : 'renamed',
     icon         : 'fa-scissors',
     category     : 'rename',
     defaults     : [
         'target_path_length'      => self::DEFAULT_TARGET_PATH_LENGTH,
-        'fewest_title_words'      => self::DEFAULT_FEWEST_TITLE_WORDS,
-        'shorten_show_title'      => self::DEFAULT_SHORTEN_SHOW_TITLE,
-        'fewest_show_title_words' => self::DEFAULT_FEWEST_SHOW_TITLE_WORDS,
+        self::OPTION_FEWEST_TITLE_CHARACTERS      => self::DEFAULT_FEWEST_TITLE_CHARACTERS,
+        'shorten_show_title'                      => self::DEFAULT_SHORTEN_SHOW_TITLE,
+        self::OPTION_FEWEST_SHOW_TITLE_CHARACTERS => self::DEFAULT_FEWEST_SHOW_TITLE_CHARACTERS,
     ],
     optionsSchema: [
         [
@@ -74,28 +74,28 @@ use App\Tasks\User\Manage\MovedAlong;
             'unit'        => 'characters',
         ],
         [
-            'key'         => 'fewest_title_words',
+            'key'         => self::OPTION_FEWEST_TITLE_CHARACTERS,
             'type'        => 'number',
-            'label'       => 'Fewest Words Kept in the Title',
-            'description' => 'The episode title, or the movie\'s title, keeps at least this many of its first words, and a title with no more words than this is never cut. A word ends at a space, the wide space of Japanese text, a dot, or an underscore, so a dash on its own is not a word. A title with none of these, as a Japanese or Thai title often has, is cut after a whole character instead, and this number then counts its characters. The quality, the source, the codec, and the release group of a name are no part of its title, so no cut drops them. A file that does not fit with this many words kept fails rather than losing more.',
-            'min'         => TitleCutRules::FEWEST_WORDS_MIN,
-            'max'         => TitleCutRules::FEWEST_WORDS_MAX,
-            'unit'        => 'words',
+            'label'       => 'Fewest Characters Kept in the Title',
+            'description' => 'The episode title, or the movie\'s title, keeps at least this many of its first characters, and a title no longer than this is never cut. A cut still ends after a whole word, so the title keeps its first whole words that reach this many characters, followed by three dots. A word ends at a space, the wide space of Japanese text, a dot, or an underscore, so a dash on its own is not a word. A title with none of these, as a Japanese or Thai title often has, is cut after a whole character instead. The quality, the source, the codec, and the release group of a name are no part of its title, so no cut drops them. A file that does not fit with this many characters kept fails rather than losing more.',
+            'min'         => TitleCutRules::FEWEST_CHARACTERS_MIN,
+            'max'         => TitleCutRules::FEWEST_CHARACTERS_MAX,
+            'unit'        => 'characters',
         ],
         [
             'key'         => 'shorten_show_title',
             'type'        => 'checkbox',
             'label'       => 'Shorten the Show\'s Title',
-            'description' => 'The show\'s title in an episode\'s name also loses words from its end, at whole words, once the episode title is down to its fewest words. When this is off, the show\'s title is never cut, and only the episode title is.',
+            'description' => 'The show\'s title in an episode\'s name also loses words from its end, at whole words, once the episode title is down to its fewest characters. When this is off, the show\'s title is never cut, and only the episode title is.',
         ],
         [
-            'key'         => 'fewest_show_title_words',
+            'key'         => self::OPTION_FEWEST_SHOW_TITLE_CHARACTERS,
             'type'        => 'number',
-            'label'       => 'Fewest Words Kept in the Show\'s Title',
-            'description' => 'The show\'s title keeps at least this many of its first words, and a show\'s title with no more words than this is never cut.',
-            'min'         => TitleCutRules::FEWEST_WORDS_MIN,
-            'max'         => TitleCutRules::FEWEST_WORDS_MAX,
-            'unit'        => 'words',
+            'label'       => 'Fewest Characters Kept in the Show\'s Title',
+            'description' => 'The show\'s title keeps at least this many of its first characters, ending after a whole word, and a show\'s title no longer than this is never cut.',
+            'min'         => TitleCutRules::FEWEST_CHARACTERS_MIN,
+            'max'         => TitleCutRules::FEWEST_CHARACTERS_MAX,
+            'unit'        => 'characters',
             'depends_on'  => 'shorten_show_title',
         ],
     ],
@@ -132,11 +132,15 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
     /** Windows MAX_PATH less its terminating NUL, the target unless a run asks for another. */
     public const int DEFAULT_TARGET_PATH_LENGTH = WindowsLongPath::MAX_USABLE_LENGTH;
 
-    public const int DEFAULT_FEWEST_TITLE_WORDS = 3;
+    public const string OPTION_FEWEST_TITLE_CHARACTERS = 'fewest_title_characters';
+
+    public const string OPTION_FEWEST_SHOW_TITLE_CHARACTERS = 'fewest_show_title_characters';
+
+    public const int DEFAULT_FEWEST_TITLE_CHARACTERS = 20;
 
     public const bool DEFAULT_SHORTEN_SHOW_TITLE = false;
 
-    public const int DEFAULT_FEWEST_SHOW_TITLE_WORDS = 3;
+    public const int DEFAULT_FEWEST_SHOW_TITLE_CHARACTERS = 20;
 
     /**
      * The shorter name each file of a folder would get, by the {@see PathNormalizer::onDiskKey()}
@@ -335,7 +339,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         }
         if ($notEnough !== []) {
             $sentence .= sprintf(
-                ' A shorter name for the folder %s does not make enough room on its own, because %s file names are too long even with the fewest words kept.',
+                ' A shorter name for the folder %s does not make enough room on its own, because %s file names are too long even with the fewest characters kept.',
                 self::listed($notEnough),
                 count($notEnough) === 1 ? 'its' : 'their',
             );
@@ -348,9 +352,9 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
     private function rules(): TitleCutRules
     {
         return new TitleCutRules(
-            Cast::toInt($this->taskRunOptions->get('fewest_title_words', self::DEFAULT_FEWEST_TITLE_WORDS), self::DEFAULT_FEWEST_TITLE_WORDS),
+            Cast::toInt($this->taskRunOptions->get(self::OPTION_FEWEST_TITLE_CHARACTERS, self::DEFAULT_FEWEST_TITLE_CHARACTERS), self::DEFAULT_FEWEST_TITLE_CHARACTERS),
             Cast::toBool($this->taskRunOptions->get('shorten_show_title', self::DEFAULT_SHORTEN_SHOW_TITLE), self::DEFAULT_SHORTEN_SHOW_TITLE),
-            Cast::toInt($this->taskRunOptions->get('fewest_show_title_words', self::DEFAULT_FEWEST_SHOW_TITLE_WORDS), self::DEFAULT_FEWEST_SHOW_TITLE_WORDS),
+            Cast::toInt($this->taskRunOptions->get(self::OPTION_FEWEST_SHOW_TITLE_CHARACTERS, self::DEFAULT_FEWEST_SHOW_TITLE_CHARACTERS), self::DEFAULT_FEWEST_SHOW_TITLE_CHARACTERS),
         );
     }
 
@@ -460,11 +464,11 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
     {
         $keep = $dryRun ? 'would keep' : 'keeps';
         $parts = [];
-        if ($fit->titleWords > 0) {
-            $parts[] = self::keptWords($fit->titleKind->phrase(), $keep, $fit->titleWordsKept, $fit->titleWords, $fit->titleUnit());
+        if ($fit->titleCharacters > 0) {
+            $parts[] = self::keptCharacters($fit->titleKind->phrase(), $keep, $fit->titleCharactersKept, $fit->titleCharacters);
         }
-        if ($fit->showWordsKept < $fit->showWords) {
-            $parts[] = self::keptWords(FileNameTitleKind::Show->phrase(), $keep, $fit->showWordsKept, $fit->showWords, $fit->showUnit());
+        if ($fit->showTitleCut()) {
+            $parts[] = self::keptCharacters(FileNameTitleKind::Show->phrase(), $keep, $fit->showCharactersKept, $fit->showCharacters);
         }
         $parts[] = sprintf('the path %s %s, within the limit of %d', $dryRun ? 'would be' : 'is', CountFormatter::withNoun($fit->fittedPathUnits, 'character', 'characters'), $fit->pathLimit);
         $last = array_pop($parts);
@@ -474,16 +478,16 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
     }
 
     /**
-     * "the episode title keeps 4 of its 15 words", or "keeps all 2 of its words" when nothing was
-     * cut, and "characters" for a title cut after a character.
+     * "the episode title keeps 22 of its 64 characters", or "keeps all 12 of its characters" when
+     * nothing was cut.
      */
-    private static function keptWords(string $title, string $keep, int $kept, int $total, string $unit): string
+    private static function keptCharacters(string $title, string $keep, int $kept, int $total): string
     {
         if ($kept >= $total) {
-            return sprintf('%s %s %s', $title, $keep, $total === 1 ? 'its one ' . $unit : sprintf('all %d of its %ss', $total, $unit));
+            return sprintf('%s %s %s', $title, $keep, $total === 1 ? 'its one character' : sprintf('all %d of its characters', $total));
         }
 
-        return sprintf('%s %s %d of its %s', $title, $keep, $kept, CountFormatter::withNoun($total, $unit, $unit . 's'));
+        return sprintf('%s %s %d of its %s', $title, $keep, $kept, CountFormatter::withNoun($total, 'character', 'characters'));
     }
 
     /**
@@ -512,27 +516,29 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
             $lines[] = 'A subtitle is never shortened on its own, because a shorter name would no longer pair it with its video.';
         } elseif ($fit->fewestWouldNotBeShorter) {
             $lines[] = sprintf(
-                'A cut of %s after its first %s would not make the name shorter, because the three dots that mark it are as long as what it drops, so the title is never cut.',
+                'A cut of %s that keeps at least %s would not make the name shorter, because the three dots that mark it are as long as what it drops, so the title is never cut.',
                 $title,
-                CountFormatter::withNoun($rules->fewestTitleWords, $fit->titleUnit(), $fit->titleUnit() . 's'),
+                CountFormatter::withNoun($rules->fewestTitleCharacters, 'character', 'characters'),
             );
-        } elseif ($fit->titleWords > 0 && !$fit->titleCanBeCut()) {
-            $lines[] = $fit->titleInCharacters
+        } elseif ($fit->titleCharacters > 0 && !$fit->titleCanBeCut()) {
+            $lines[] = $fit->titleCharacters <= $rules->fewestTitleCharacters
                 ? sprintf(
-                    '%s has no space, dot, or underscore between words, so Fewest Words Kept in the Title counts its characters, and its %s are no more than that, so it is never cut.',
+                    '%s has %s, no more than the %d of Fewest Characters Kept in the Title, so it is never cut.',
                     ucfirst($title),
-                    CountFormatter::withNoun($fit->titleWords, 'character', 'characters'),
+                    CountFormatter::withNoun($fit->titleCharacters, 'character', 'characters'),
+                    $rules->fewestTitleCharacters,
                 )
                 : sprintf(
-                    '%s has %s, no more than Fewest Words Kept in the Title, so it is never cut.',
+                    '%s has %s, and a cut after a whole word that keeps the %d of Fewest Characters Kept in the Title would keep every word, so it is never cut.',
                     ucfirst($title),
-                    CountFormatter::withNoun($fit->titleWords, 'word', 'words'),
+                    CountFormatter::withNoun($fit->titleCharacters, 'character', 'characters'),
+                    $rules->fewestTitleCharacters,
                 );
         }
 
         if ($fit->pastNameLimit()) {
             $lines[] = sprintf(
-                'Even with the fewest words kept, the name needs %s, past the %d a file name can hold, so a shorter folder does not help.',
+                'Even with the fewest characters kept, the name needs %s, past the %d a file name can hold, so a shorter folder does not help.',
                 FittedFileName::measure($fit->fewestNameLength, $fit->unit),
                 FittedFileName::MAX_LENGTH,
             );
@@ -540,18 +546,18 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
             $lines = [...$lines, ...$this->folderAdvice($realPath, $fit)];
         }
 
-        if (!$rules->shortenShowTitle && $fit->showWords > $rules->fewestShowTitleWords) {
+        if (!$rules->shortenShowTitle && $fit->showCharacters > $rules->fewestShowTitleCharacters) {
             $withShow = $this->renamedNameFitter->shorten($realPath, $targetLength, $rules->withShowTitleCut());
             if ($withShow->fits()) {
                 $lines[] = sprintf(
                     'With Shorten the Show\'s Title turned on, the name would fit, because the show\'s title would keep %d of its %s.',
-                    $withShow->showWordsKept,
-                    CountFormatter::withNoun($withShow->showWords, 'word', 'words'),
+                    $withShow->showCharactersKept,
+                    CountFormatter::withNoun($withShow->showCharacters, 'character', 'characters'),
                 );
-            } elseif (!$withShow->pastNameLimit() && $withShow->lossForFewestWords() < $fit->lossForFewestWords()) {
+            } elseif (!$withShow->pastNameLimit() && $withShow->lossAtFloors() < $fit->lossAtFloors()) {
                 $lines[] = sprintf(
                     'With Shorten the Show\'s Title turned on, the show\'s title could lose words too, and the folder would then have to lose only %s.',
-                    CountFormatter::withNoun($withShow->lossForFewestWords(), 'character', 'characters'),
+                    CountFormatter::withNoun($withShow->lossAtFloors(), 'character', 'characters'),
                 );
             }
         }
@@ -583,8 +589,8 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         }
         $length = MountMapResolver::utf16Length($folder);
         $title = $fit->titleKind->phrase();
-        $cut = $fit->titleCanBeCut() || $fit->showWordsKept < $fit->showWords;
-        $need = $cut ? $fit->lossForFewestWords() : $fit->lossForWholeName();
+        $cut = $fit->titleCanBeCut() || $fit->showTitleCut();
+        $need = $cut ? $fit->lossAtFloors() : $fit->lossForWholeName();
         $previous = $this->foldersToShorten[$folder] ?? null;
         $this->foldersToShorten[$folder] = [
             'loss'   => max($need, $previous['loss'] ?? 0),
@@ -595,14 +601,14 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         if ($cut) {
             $kept = [];
             if ($fit->titleCanBeCut()) {
-                $kept[] = sprintf('the first %d %ss of %s', $fit->titleWordsKept, $fit->titleUnit(), $title);
+                $kept[] = sprintf('the first %d characters of %s', $fit->titleCharactersKept, $title);
             }
-            if ($fit->showWordsKept < $fit->showWords) {
-                $kept[] = sprintf('the first %d %ss of the show\'s title', $fit->showWordsKept, $fit->showUnit());
+            if ($fit->showTitleCut()) {
+                $kept[] = sprintf('the first %d characters of the show\'s title', $fit->showCharactersKept);
             }
             $lines[] = self::lossSentence('To keep ' . self::listed($kept), $need, $length);
         }
-        $whole = $fit->neverCut || $fit->titleWords === 0 ? 'the whole name' : $fit->titleKind->wholePhrase();
+        $whole = $fit->neverCut || $fit->titleCharacters === 0 ? 'the whole name' : $fit->titleKind->wholePhrase();
         $lines[] = self::lossSentence('To keep ' . $whole, $fit->lossForWholeName(), $length);
 
         return $lines;

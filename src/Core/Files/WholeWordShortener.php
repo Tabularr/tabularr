@@ -11,18 +11,18 @@ use App\Core\Utils\PathNormalizer;
 
 /**
  * Fits a name to a Windows path limit by cutting its titles at whole words, for Shorten Long
- * Filenames. It is pure and never touches the disk.
+ * Paths for Windows. It is pure and never touches the disk.
  *
  * {@see FileNameTitle} finds the title, and everything it protects stays: the episode marker,
  * an absolute number, the year, every tag in brackets or braces, the release group, and the
- * extension. The episode or movie title loses words from its end, one at a time, down to the
- * fewest the {@see TitleCutRules} keep, and a cut title ends after a whole word with `...`.
- * A word ends at a space, the wide space U+3000, a dot, or an underscore, and holds a letter or
- * a digit, so a lone dash is not one. A title with none of these is one word, and it is cut
- * after a whole character instead, so a Japanese or Thai title, which has no spaces, can be
- * shortened, and the fewest the rules keep then counts characters. A title of no more words or
- * characters than the fewest is never cut, and a cut that would not make the name shorter is
- * never made.
+ * extension. The episode or movie title loses words from its end, one at a time, and a cut title
+ * ends after a whole word with `...`. A word ends at a space, the wide space U+3000, a dot, or an
+ * underscore, and holds a letter or a digit, so a lone dash is not one. A title with none of these
+ * is one word, and it is cut after a whole character instead, so a Japanese or Thai title, which
+ * has no spaces, can be shortened. A cut keeps at least the fewest characters the
+ * {@see TitleCutRules} ask for, counted as a reader sees characters and without the three dots,
+ * so a title keeps the first whole words that reach that floor. A title no longer than its floor
+ * is never cut, and a cut that would not make the name shorter is never made.
  *
  * A scene name such as `Show.S01E01.Title.1080p.WEB.x264-GRP.mkv` and a name made by Sonarr's
  * or Radarr's default format, such as `Movie (2019) Bluray-1080p.mkv`, keep their quality,
@@ -96,17 +96,17 @@ final class WholeWordShortener
         $titleCount = count($titleEnds);
         $showCount = count($showEnds);
 
-        // The name with the episode title at its fewest words, and then with the show's title at
-        // its fewest too where the rules allow it. A cut at the fewest that is no shorter than the
-        // name, as when the one word it drops is shorter than the three dots, is never made, so
-        // the title then keeps every word.
+        // The name with the episode title at its fewest characters, and then with the show's title
+        // at its fewest too where the rules allow it. A cut at the fewest that is no shorter than
+        // the name, as when the one word it drops is shorter than the three dots, is never made,
+        // so the title then keeps every word.
         $fewestNotShorter = false;
-        $titleFewest = $titleCount > $rules->fewestTitleWords ? $rules->fewestTitleWords : $titleCount;
+        $titleFewest = self::fewestWords($title->title, $titleEnds, $rules->fewestTitleCharacters);
         $atFewestTitle = $titleFewest < $titleCount ? self::cut($title, $titleEnds, $titleFewest) : $name;
         if (!$shorter($atFewestTitle)) {
             [$fewestNotShorter, $titleFewest, $atFewestTitle] = [$titleFewest < $titleCount, $titleCount, $name];
         }
-        $showFewest = $rules->shortenShowTitle && $showCount > $rules->fewestShowTitleWords ? $rules->fewestShowTitleWords : $showCount;
+        $showFewest = $rules->shortenShowTitle && $show !== null ? self::fewestWords($show->title, $showEnds, $rules->fewestShowTitleCharacters) : $showCount;
         $atFewest = $show !== null && $showFewest < $showCount ? self::cutShow($show, $showEnds, $showFewest, $atFewestTitle) : $atFewestTitle;
         if ($atFewest !== $atFewestTitle && !$shorter($atFewest)) {
             [$showFewest, $atFewest] = [$showCount, $atFewestTitle];
@@ -141,10 +141,10 @@ final class WholeWordShortener
             neverCut: $neverCut,
             notUtf8: $notUtf8,
             titleKind: $title->kind,
-            titleWords: $titleCount,
-            titleWordsKept: $titleKept,
-            showWords: $showCount,
-            showWordsKept: $showKept,
+            titleCharacters: self::characters($title->title),
+            titleCharactersKept: self::keptCharacters($title->title, $titleEnds, $titleKept),
+            showCharacters: $show === null ? 0 : self::characters($show->title),
+            showCharactersKept: $show === null ? 0 : self::keptCharacters($show->title, $showEnds, $showKept),
             pathLimit: $pathLimit,
             reserveUnits: $reserveUnits,
             reserveSuffix: $reserveSuffix,
@@ -189,6 +189,50 @@ final class WholeWordShortener
         }
 
         return [$ends, true];
+    }
+
+    /**
+     * The fewest words of `$title` a cut keeps: the first count of whole words whose text, without
+     * the separators after the last of them, has at least `$floor` characters, or every word when
+     * no cut reaches the floor and drops a word, so a title no longer than its floor is never cut.
+     *
+     * @param list<int> $ends
+     */
+    private static function fewestWords(string $title, array $ends, int $floor): int
+    {
+        $count = count($ends);
+        for ($words = 1; $words < $count; $words++) {
+            if (self::keptCharacters($title, $ends, $words) >= $floor) {
+                return $words;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * How many characters the first `$words` words of `$title` hold without the separators after
+     * the last of them, which is what a cut to that many words keeps before its three dots, or the
+     * whole title's characters when the cut keeps every word.
+     *
+     * @param list<int> $ends
+     */
+    private static function keptCharacters(string $title, array $ends, int $words): int
+    {
+        if ($words >= count($ends)) {
+            return self::characters($title);
+        }
+        if ($words < 1) {
+            return 0;
+        }
+
+        return self::characters(preg_replace(self::TRAILING, '', substr($title, 0, $ends[$words - 1])) ?? '');
+    }
+
+    /** How many characters `$text` holds, a character being what a reader sees as one. */
+    private static function characters(string $text): int
+    {
+        return (int) preg_match_all('/\X/u', $text);
     }
 
     /**
