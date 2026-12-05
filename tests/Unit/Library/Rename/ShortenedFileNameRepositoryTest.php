@@ -14,8 +14,9 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 
 /**
- * A shortened file is found by the path it has now, a later shortening of the same path replaces
- * its record, and a moved title folder carries the records of its files along.
+ * A shortened file is found by the path it has now, and a later shortening of the same path
+ * replaces its record. A moved title folder carries the records along through
+ * {@see \App\Library\Libraries\Location\MediaLocationMoveRepository::rewrite()}.
  */
 final class ShortenedFileNameRepositoryTest extends TestCase
 {
@@ -49,30 +50,5 @@ final class ShortenedFileNameRepositoryTest extends TestCase
         );
         self::assertSame([], self::assertSucceeded($this->repository->shortenedAmong([])));
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_file_shortened_names'));
-    }
-
-    /** The files below a moved folder keep their records under the new folder, and a folder that only starts with the same letters is left alone. */
-    public function testAMovedFolderCarriesItsFilesRecords(): void
-    {
-        self::assertSucceeded($this->repository->record('/media/A Very Long Show (2024)/S01/e01....mkv', 'e01 long.mkv', '2026-12-05 10:00:00'));
-        self::assertSucceeded($this->repository->record('/media/A Very Long Show (2024) Extra/e01....mkv', 'e01 long.mkv', '2026-12-05 10:00:00'));
-
-        self::assertSucceeded($this->repository->moveFolder('/media/A Very Long Show (2024)', '/media/A Very... (2024)'));
-
-        self::assertSame(
-            ['/media/A Very Long Show (2024) Extra/e01....mkv', '/media/A Very... (2024)/S01/e01....mkv'],
-            array_column(self::rows($this->db, 'SELECT file_path FROM media_file_shortened_names ORDER BY file_path'), 'file_path'),
-        );
-    }
-
-    /** @return list<array<string, mixed>> */
-    private static function rows(SqliteConnection $db, string $sql): array
-    {
-        $result = $db->query($sql);
-        self::assertNotFalse($result);
-        $rows = $result->fetchAll(SQLITE3_ASSOC);
-        self::assertNotFalse($rows);
-
-        return $rows;
     }
 }

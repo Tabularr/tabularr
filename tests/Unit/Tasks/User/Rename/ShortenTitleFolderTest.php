@@ -15,6 +15,9 @@ use App\Core\Platform\HostPlatform;
 use App\Core\Utils\MountMapResolver;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Library\Files\MediaWriteTransaction;
+use App\Library\Libraries\Location\MediaLocationMove;
+use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\ShortenedFileNameRepository;
@@ -62,6 +65,9 @@ final class ShortenTitleFolderTest extends TestCase
 
     /** @var list<string> What the media manager and the kept names were asked, in order. */
     private array $asked = [];
+
+    /** How many titles the library already holds at the shorter folder when the run moves the folder there. */
+    private int $titlesAtNewFolder = 0;
 
     /** @var list<array{string, string}> Each shortened name recorded, with the name it had. */
     private array $recorded = [];
@@ -135,7 +141,15 @@ final class ShortenTitleFolderTest extends TestCase
 
             return Result::successWithInt(1);
         });
-        $names->method('moveFolder')->willReturn(Result::successWithInt(0));
+        $locations = self::createStub(MediaLocationMoveRepository::class);
+        $locations->method('conflictsUnder')->willReturnCallback(fn(): Result => Result::successWithArray(['live_files' => 0, 'titles' => $this->titlesAtNewFolder, 'library_paths' => 0]));
+        $locations->method('rewrite')->willReturnCallback(function (MediaLocationMove $move): Result {
+            $this->asked[] = 'library ' . basename($move->oldPrefix) . ' > ' . basename($move->newPrefix);
+
+            return Result::successWithArray([]);
+        });
+        $writes = self::createStub(MediaWriteTransaction::class);
+        $writes->method('run')->willReturnCallback(static fn(callable $operation): mixed => $operation());
 
         $titleFolders = new TitleFolderShortening(
             $titlePaths,
@@ -146,9 +160,12 @@ final class ShortenTitleFolderTest extends TestCase
             self::createStub(LibraryChangeBroadcaster::class),
             $keeps,
             $names,
+            $locations,
+            $writes,
             $fitter,
             $sidecarFiles,
             new ResultHandler($logger),
+            $logger,
         );
         $this->task = new ShortenFilenames(
             $config,
@@ -237,7 +254,11 @@ final class ShortenTitleFolderTest extends TestCase
 
         $this->runTask($batch, false, ['shorten_title_folder' => true]);
 
-        self::assertSame(['keep ' . self::SHORTER . ' ', 'move ' . self::SHORTER, 'keep ' . self::SHORTER . ' tvdb-442839'], $this->asked);
+        self::assertSame(
+            ['keep ' . self::SHORTER . ' ', 'move ' . self::SHORTER, 'keep ' . self::SHORTER . ' tvdb-442839', 'library ' . self::FOLDER . ' > ' . self::SHORTER],
+            $this->asked,
+            'once the folder moved, the title and its files keep their rows at the new folder',
+        );
         self::assertDirectoryDoesNotExist($this->root . '/' . self::FOLDER);
         foreach ([1 => $one, 2 => $two] as $number => $file) {
             self::assertTrue($batch->getOutcome($file)?->changed, $this->text($batch, $file));
@@ -252,6 +273,24 @@ final class ShortenTitleFolderTest extends TestCase
         self::assertSame('The title folder "' . self::FOLDER . '" was renamed to "' . self::SHORTER . '" through Main, which let 2 files of this run fit.', $this->task?->closingNote());
         self::assertSame($this->root . '/' . self::SHORTER . '/Season 01/' . self::episode(2), $this->task->relocatedSource($two->getRealPath()), 'a later file is found in the moved folder');
         self::assertSame($this->root . '/' . self::SHORTER, $this->task->relocatedSource($this->root . '/' . self::FOLDER), 'the run asks for its rescan at the folder the title has now');
+    }
+
+    /**
+     * When the library already holds a title at the shorter folder, which a scan the folder watcher
+     * started may have made, the rows stay where they are, because two titles cannot share one
+     * folder, and a warning says so. The files still get their shorter names.
+     */
+    public function testATitleAlreadyAtTheNewFolderLeavesTheRowsAndWarns(): void
+    {
+        [$one, , $batch] = $this->twoEpisodes();
+        $this->titlesAtNewFolder = 1;
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true]);
+
+        self::assertTrue($batch->getOutcome($one)?->changed, $this->text($batch, $one));
+        self::assertNotContains('library ' . self::FOLDER . ' > ' . self::SHORTER, $this->asked);
+        self::assertCount(1, $this->logger->messagesAt(LogLevel::Warning));
+        self::assertStringContainsString('already holds a title at', $this->logger->messagesAt(LogLevel::Warning)[0]);
     }
 
     public function testATitleNoMediaManagerHoldsKeepsItsFolderAndItsFilesFail(): void

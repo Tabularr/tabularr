@@ -95,29 +95,4 @@ class ShortenedFileNameRepository
 
         return Result::successWithArray($found, 'Read the shortened files.', LogLevel::Debug);
     }
-
-    /**
-     * Moves the rows of the files below `$oldFolder` to `$newFolder`, because Sonarr or Radarr moved
-     * the title folder for Shorten Long Paths for Windows and the files keep the names it gave them.
-     *
-     * @return Result<int>
-     */
-    public function moveFolder(string $oldFolder, string $newFolder): Result
-    {
-        $old = rtrim(PathNormalizer::normalize($oldFolder), '/') . '/';
-        $new = rtrim(PathNormalizer::normalize($newFolder), '/') . '/';
-
-        return $this->runner->execute(
-            'UPDATE media_file_shortened_names SET file_path = :new || substr(file_path, :tail)
-              WHERE substr(file_path, 1, :length) = :old',
-            [
-                ':old'    => [$old, SQLITE3_TEXT],
-                ':new'    => [$new, SQLITE3_TEXT],
-                ':tail'   => [mb_strlen($old) + 1, SQLITE3_INTEGER],
-                ':length' => [mb_strlen($old), SQLITE3_INTEGER],
-            ],
-            'moveFolder',
-            LogCategory::forClass(self::class),
-        );
-    }
 }

@@ -9,6 +9,8 @@ use App\Core\Files\RemoteRenameWait;
 use App\Core\Files\TitleCutRules;
 use App\Core\Files\TitleFolderCut;
 use App\Core\Files\WholeWordFit;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Process\WindowsLongPath;
@@ -16,6 +18,9 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Library\Files\MediaWriteTransaction;
+use App\Library\Libraries\Location\MediaLocationMove;
+use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\ShortenedFileNameRepository;
@@ -44,7 +49,8 @@ use App\Tasks\User\Manage\MovedAlong;
  * name is kept on purpose before the request is sent, so a run stopped at any point leaves the
  * folder either moved with its name kept or not moved at all, and Rename Title Folders to Match
  * Media Manager never gives the long name back. The run then waits until this host sees the folder
- * at its new path, and tells the media servers, which keep each file's watch state and added date.
+ * at its new path, moves the stored paths of the title and its files to it, so each keeps its id
+ * and its history, and tells the media servers, which keep each file's watch state and added date.
  */
 class TitleFolderShortening
 {
@@ -63,9 +69,12 @@ class TitleFolderShortening
         private readonly LibraryChangeBroadcaster $broadcaster,
         private readonly MediaTitleFolderChoiceRepository $folderChoices,
         private readonly ShortenedFileNameRepository $shortenedNames,
+        private readonly MediaLocationMoveRepository $storedPaths,
+        private readonly MediaWriteTransaction $writeTransaction,
         private readonly RenamedNameFitter $fitter,
         private readonly SidecarFiles $sidecarFiles,
         private readonly ResultHandler $resultHandler,
+        private readonly LoggerInterface $logger,
     ) {}
 
     /** Forgets the plans and moves of the last run, because the task object outlives a run. */
@@ -141,9 +150,9 @@ class TitleFolderShortening
     /**
      * Asks the media manager to move the planned folder, or in a dry run asks it only whether it
      * holds the title. In a real run the new name is kept on purpose first, and once the media
-     * manager has moved the folder and this host sees it, the media servers are told when
-     * `$askMediaServers` says so, and the shortened files below it follow it. The plan says
-     * afterwards whether the folder moved, and why not.
+     * manager has moved the folder and this host sees it, the stored paths of the title and its
+     * files follow it, and then the media servers are told when `$askMediaServers` says so. The
+     * plan says afterwards whether the folder moved, and why not.
      */
     public function move(TitleFolderPlan $plan, bool $dryRun, bool $askMediaServers): TitleFolderPlan
     {
@@ -203,12 +212,50 @@ class TitleFolderShortening
         }
         $plan->state = TitleFolderPlan::MOVED;
         $this->moved[$plan->titlePath] = $plan->newTitlePath;
-        $this->shortenedNames->moveFolder($plan->titlePath, $plan->newTitlePath)->log($this->resultHandler, __METHOD__);
+        $this->moveStoredPaths($plan->titlePath, $plan->newTitlePath);
         if ($askMediaServers && $this->broadcaster->mediaServerTakesChanges($plan->titlePath)) {
             $this->broadcaster->afterMediaManagerMovedFolder($plan->titlePath, $plan->newTitlePath);
         }
 
         return $plan;
+    }
+
+    /**
+     * Moves every stored path at or under the old title folder to the new one in one transaction,
+     * as a media location move does, so the title, its files, their kept names and their history
+     * keep their ids. It runs before the media servers are told, because a media server's answer
+     * about a folder the library does not hold yet would add a second title there. A title that
+     * already stands at the new folder, which a scan the folder watcher started can add, keeps the
+     * rows where they are, because two titles cannot share one folder, and a warning says so.
+     */
+    private function moveStoredPaths(string $oldTitlePath, string $newTitlePath): void
+    {
+        $category = LogCategory::forClass(self::class);
+        $move = MediaLocationMove::fromInput($oldTitlePath, $newTitlePath)->log($this->resultHandler, __METHOD__);
+        if ($move->isFailure()) {
+            return;
+        }
+        $conflicts = $this->storedPaths->conflictsUnder($newTitlePath)->log($this->resultHandler, __METHOD__);
+        if ($conflicts->isFailure()) {
+            return;
+        }
+        $standing = $conflicts->getValue();
+        if ($standing['titles'] > 0 || $standing['live_files'] > 0 || $standing['library_paths'] > 0) {
+            $this->logger->warning(sprintf(
+                'The library already holds a title at "%s", so the title at "%s" keeps its stored paths. Scan & Update the library, or merge the two titles, to bring its files and history together.',
+                $newTitlePath,
+                $oldTitlePath,
+            ), $category);
+            return;
+        }
+
+        $location = $move->getValue();
+        $rewritten = $this->writeTransaction->run(fn(): Result => $this->storedPaths->rewrite($location));
+        if (!$rewritten instanceof Result) {
+            $this->logger->error(sprintf('The stored paths under "%s" were not moved to "%s", because the write did not commit.', $oldTitlePath, $newTitlePath), $category);
+            return;
+        }
+        $rewritten->log($this->resultHandler, __METHOD__);
     }
 
     /** The plan of one title, measured over every video below its folder. */
