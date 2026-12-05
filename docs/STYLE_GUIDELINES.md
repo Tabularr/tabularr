@@ -3229,7 +3229,11 @@ task monitor, and the task log.
   from the row's height, which the rail script measures. A list with no column headings, such as
   Trash's stacked blocks in a narrow window, keeps only the row pinned. A page whose list
   scrolls in a box of its own, such as the task dashboard's history, and a dialog leave the row
-  unpinned. `PinnedListToolbarTest` lists the views that pin it.
+  unpinned. `PinnedListToolbarTest` lists the views that pin it. The Title Tags page's selection
+  bar, `.ttag-bulk`, sticks at the same `--list-toolbar-pinned-top` in a `card--clip` card, and
+  stands before the table's wrapper, because the wrapper scrolls sideways and a sticky row inside
+  it would stay still. In a window narrower than 960 pixels it takes the search row's place
+  instead, unpinned.
 - Controls in a dialog header, such as the log viewer's file, level, and search, are the
   header's own row rather than a list toolbar.
 

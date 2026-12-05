@@ -279,6 +279,12 @@ All notable changes to this project are documented here. The format follows
   now reads *Plex lists only TMDB's aired order for this series*. The orders in the menus keep the
   names Plex gives them, such as *The Movie Database (Aired)*.
 
+- **UI — The selection bar of the Title Tags page stays in reach down a long list.** *Set Group*,
+  *Set Appearance…*, *Archive*, *Direction*, *Unlink…*, and *Clear* stay pinned under the page's
+  title while the list of tags or a connection's *Imported* list scrolls, as the toolbars of the
+  Events, Logs, and Trash pages do, where the bar scrolled away with the list and could stop
+  half under the title.
+
 - **UI — The comparison of Episode Matching names its Baseline and Compared choices, and stays in
   sight.** A line under each menu of *Compare* says how its choice shows in the season tables, in
   the color of its tag: the first menu's row is tagged *Baseline*, where it said *Compared Against*,

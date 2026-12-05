@@ -106,5 +106,7 @@ final class PinnedListToolbarTest extends TestCase
 
         $css = (string) file_get_contents($root . '/web/assets/css/app/settings-title-tags-page.css');
         self::assertMatchesRegularExpression('/\n\.ttag-bulk \{[^}]*position: sticky;[^}]*top: var\(--list-toolbar-pinned-top, 0\);[^}]*z-index: var\(--z-content-header\);[^}]*background: var\(--bg-elevated\);/s', $css);
+        // A narrow window places the bar over the search row by its bottom, which the pinned top would override.
+        self::assertMatchesRegularExpression('/\.ttag-pane\.is-selecting \.ttag-bulk \{[^}]*position: absolute;[^}]*top: auto;[^}]*bottom: calc\(100% \+ var\(--space-5\)\);/s', $css);
     }
 }

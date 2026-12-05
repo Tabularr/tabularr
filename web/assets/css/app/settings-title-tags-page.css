@@ -792,6 +792,7 @@ a.ttag-sync-app-when--review:hover {
     .ttag-pane.is-selecting .ttag-bulk {
         position: absolute;
         inset-inline: 0;
+        top: auto;
         bottom: calc(100% + var(--space-5));
         display: flex;
         flex-wrap: nowrap;
