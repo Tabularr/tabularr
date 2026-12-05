@@ -30,6 +30,16 @@ interface MediaManagerFolderRenamer extends ConnectionPort
     public function renameTitleFolder(string $titlePath, array $taskRunFiles): Result;
 
     /**
+     * Asks the media manager to move the title's folder to `$folderName` in the same parent
+     * folder, a name Tabularr chose rather than the one its folder format gives, and answers as
+     * {@see renameTitleFolder()} does. A dry run sends nothing. The answer carries the id the media
+     * manager holds the title under, as `tvdb-81189`.
+     *
+     * @return Result<MediaManagerFolderRename>
+     */
+    public function moveTitleFolder(string $titlePath, string $folderName): Result;
+
+    /**
      * Waits until the media manager says it has done the move of a requested rename. A failure
      * says the move failed, was not found, or did not finish in time, and the folder may be
      * anywhere. A success is the media manager's word, and the disk says whether it moved.

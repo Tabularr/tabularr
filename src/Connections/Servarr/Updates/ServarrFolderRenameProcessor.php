@@ -51,7 +51,6 @@ class ServarrFolderRenameProcessor
         array          $item,
         ?array         $taskRunFiles = null,
     ): Result {
-        $itemId = Cast::toInt($item['id'] ?? 0);
         $currentTitlePath = PathNormalizer::normalize($context->getTitlePath());
 
         $suggested = $this->suggestFolder($context, $item);
@@ -93,6 +92,43 @@ class ServarrFolderRenameProcessor
             return Result::successWithObject(new MediaManagerFolderRename($targetFolder, MediaManagerFolderRenameState::AlreadyMatches));
         }
 
+        return $this->requestMove($context, $item, $currentTitlePath, $targetFolder, '');
+    }
+
+    /**
+     * Asks the media manager to move the item's folder to `$targetFolder` in the same parent
+     * folder, a name Tabularr chose for Shorten Long Paths for Windows, with the media manager
+     * moving the files. The answer carries the id the media manager holds the title under, so the
+     * name can be kept on purpose against it.
+     *
+     * @param array<string, mixed> $item
+     * @return Result<MediaManagerFolderRename>
+     */
+    public function moveTitleDirectory(ServarrContext $context, array $item, string $targetFolder): Result
+    {
+        $currentTitlePath = PathNormalizer::normalize($context->getTitlePath());
+        if (!ServarrRenamePath::isPlainFolderName($targetFolder)) {
+            return Result::invalidArgumentFailure('The new title folder is not one folder name: ' . $targetFolder);
+        }
+        $externalId = Cast::toString($item[$context->getMeta()->externalIdField] ?? '');
+        $managerId = $externalId === '' || $externalId === '0' ? '' : $context->getIdType() . '-' . $externalId;
+        if (basename($currentTitlePath) === $targetFolder) {
+            return Result::successWithObject(new MediaManagerFolderRename($targetFolder, MediaManagerFolderRenameState::AlreadyMatches, managerId: $managerId));
+        }
+
+        return $this->requestMove($context, $item, $currentTitlePath, $targetFolder, $managerId);
+    }
+
+    /**
+     * Sends the item's new path with `moveFiles`, or in a dry run only logs it, and answers the
+     * state of the request.
+     *
+     * @param array<string, mixed> $item
+     * @return Result<MediaManagerFolderRename>
+     */
+    private function requestMove(ServarrContext $context, array $item, string $currentTitlePath, string $targetFolder, string $managerId): Result
+    {
+        $itemId = Cast::toInt($item['id'] ?? 0);
         $newTitlePath = PathNormalizer::normalize(
             rtrim(dirname($currentTitlePath), '/') . '/' . $targetFolder,
         );
@@ -101,7 +137,7 @@ class ServarrFolderRenameProcessor
             $this->logger->info('DRY RUN: would rename title folder:');
             $this->logger->info($currentTitlePath);
             $this->logger->info($newTitlePath);
-            return Result::successWithObject(new MediaManagerFolderRename($targetFolder, MediaManagerFolderRenameState::Requested));
+            return Result::successWithObject(new MediaManagerFolderRename($targetFolder, MediaManagerFolderRenameState::Requested, newTitlePath: $newTitlePath, managerId: $managerId));
         }
 
         $mapper = new PathMapper($context->getPathMappings());
@@ -116,7 +152,7 @@ class ServarrFolderRenameProcessor
         }
 
         if (PathNormalizer::normalize(Cast::toString($item['path'] ?? $context->getTitlePath())) === PathNormalizer::normalize($remotePath)) {
-            return Result::successWithObject(new MediaManagerFolderRename($targetFolder, MediaManagerFolderRenameState::AlreadyRequested));
+            return Result::successWithObject(new MediaManagerFolderRename($targetFolder, MediaManagerFolderRenameState::AlreadyRequested, newTitlePath: $newTitlePath, itemId: $itemId, managerId: $managerId));
         }
 
         $success = $this->putItemPath($context, $itemId, $remotePath, true, $item);
@@ -129,7 +165,7 @@ class ServarrFolderRenameProcessor
         $this->logger->info($currentTitlePath);
         $this->logger->info($newTitlePath);
 
-        return Result::successWithObject(new MediaManagerFolderRename($targetFolder, MediaManagerFolderRenameState::Requested, newTitlePath: $newTitlePath, itemId: $itemId));
+        return Result::successWithObject(new MediaManagerFolderRename($targetFolder, MediaManagerFolderRenameState::Requested, newTitlePath: $newTitlePath, itemId: $itemId, managerId: $managerId));
     }
 
     /**

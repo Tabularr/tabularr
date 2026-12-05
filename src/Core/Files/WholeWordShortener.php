@@ -41,12 +41,6 @@ use App\Core\Utils\PathNormalizer;
  */
 final class WholeWordShortener
 {
-    /** What a cut drops from the end of the words it keeps before it adds `...`. */
-    private const string TRAILING = '/[ ._\-,;:\x{3000}]+$/u';
-
-    /** The characters that end a word: a space, the wide space U+3000, a dot, and an underscore. */
-    private const string SEPARATORS = ' \x{3000}._';
-
     private readonly NetworkShareLookup $shares;
 
     /**
@@ -90,9 +84,9 @@ final class WholeWordShortener
         $notUtf8 = InvalidUtf8::isIn($name);
         $neverCut = $pairedSidecar || $notUtf8;
         $title = FileNameTitle::fromName($name, $namingFormat);
-        [$titleEnds, $titleInCharacters] = $neverCut ? [[], false] : self::wordEnds($title);
+        [$titleEnds, $titleInCharacters] = $neverCut ? [[], false] : WholeWordCut::wordEnds($title->title);
         $show = $neverCut ? null : FileNameTitle::beforeIdentity($name, $title);
-        [$showEnds, $showInCharacters] = $show === null ? [[], false] : self::wordEnds($show);
+        [$showEnds, $showInCharacters] = $show === null ? [[], false] : WholeWordCut::wordEnds($show->title);
         $titleCount = count($titleEnds);
         $showCount = count($showEnds);
 
@@ -101,12 +95,12 @@ final class WholeWordShortener
         // the name, as when the one word it drops is shorter than the three dots, is never made,
         // so the title then keeps every word.
         $fewestNotShorter = false;
-        $titleFewest = self::fewestWords($title->title, $titleEnds, $rules->fewestTitleCharacters);
+        $titleFewest = WholeWordCut::fewestWords($title->title, $titleEnds, $rules->fewestTitleCharacters);
         $atFewestTitle = $titleFewest < $titleCount ? self::cut($title, $titleEnds, $titleFewest) : $name;
         if (!$shorter($atFewestTitle)) {
             [$fewestNotShorter, $titleFewest, $atFewestTitle] = [$titleFewest < $titleCount, $titleCount, $name];
         }
-        $showFewest = $rules->shortenShowTitle && $show !== null ? self::fewestWords($show->title, $showEnds, $rules->fewestShowTitleCharacters) : $showCount;
+        $showFewest = $rules->shortenShowTitle && $show !== null ? WholeWordCut::fewestWords($show->title, $showEnds, $rules->fewestShowTitleCharacters) : $showCount;
         $atFewest = $show !== null && $showFewest < $showCount ? self::cutShow($show, $showEnds, $showFewest, $atFewestTitle) : $atFewestTitle;
         if ($atFewest !== $atFewestTitle && !$shorter($atFewest)) {
             [$showFewest, $atFewest] = [$showCount, $atFewestTitle];
@@ -141,10 +135,10 @@ final class WholeWordShortener
             neverCut: $neverCut,
             notUtf8: $notUtf8,
             titleKind: $title->kind,
-            titleCharacters: self::characters($title->title),
-            titleCharactersKept: self::keptCharacters($title->title, $titleEnds, $titleKept),
-            showCharacters: $show === null ? 0 : self::characters($show->title),
-            showCharactersKept: $show === null ? 0 : self::keptCharacters($show->title, $showEnds, $showKept),
+            titleCharacters: WholeWordCut::characters($title->title),
+            titleCharactersKept: WholeWordCut::keptCharacters($title->title, $titleEnds, $titleKept),
+            showCharacters: $show === null ? 0 : WholeWordCut::characters($show->title),
+            showCharactersKept: $show === null ? 0 : WholeWordCut::keptCharacters($show->title, $showEnds, $showKept),
             pathLimit: $pathLimit,
             reserveUnits: $reserveUnits,
             reserveSuffix: $reserveSuffix,
@@ -160,96 +154,10 @@ final class WholeWordShortener
         );
     }
 
-    /**
-     * The byte offset at which each word of the title ends, and whether those are the ends of
-     * its characters, because the title has no word of its own to end at.
-     *
-     * @return array{list<int>, bool}
-     */
-    private static function wordEnds(FileNameTitle $title): array
-    {
-        $text = $title->title;
-        preg_match_all('/[^' . self::SEPARATORS . ']+/u', $text, $tokens, PREG_OFFSET_CAPTURE);
-        $ends = [];
-        foreach ($tokens[0] as [$token, $offset]) {
-            if (preg_match('/[\pL\pN]/u', $token) === 1) {
-                $ends[] = $offset + strlen($token);
-            }
-        }
-        if (count($ends) !== 1) {
-            return [$ends, false];
-        }
-
-        // One word: it ends after each of its characters instead, a character being what a
-        // reader sees as one, so a Thai vowel mark or a joined emoji stays with the letter it is on.
-        preg_match_all('/\X/u', $text, $characters, PREG_OFFSET_CAPTURE);
-        $ends = [];
-        foreach ($characters[0] as [$character, $offset]) {
-            $ends[] = $offset + strlen($character);
-        }
-
-        return [$ends, true];
-    }
-
-    /**
-     * The fewest words of `$title` a cut keeps: the first count of whole words whose text, without
-     * the separators after the last of them, has at least `$floor` characters, or every word when
-     * no cut reaches the floor and drops a word, so a title no longer than its floor is never cut.
-     *
-     * @param list<int> $ends
-     */
-    private static function fewestWords(string $title, array $ends, int $floor): int
-    {
-        $count = count($ends);
-        for ($words = 1; $words < $count; $words++) {
-            if (self::keptCharacters($title, $ends, $words) >= $floor) {
-                return $words;
-            }
-        }
-
-        return $count;
-    }
-
-    /**
-     * How many characters the first `$words` words of `$title` hold without the separators after
-     * the last of them, which is what a cut to that many words keeps before its three dots, or the
-     * whole title's characters when the cut keeps every word.
-     *
-     * @param list<int> $ends
-     */
-    private static function keptCharacters(string $title, array $ends, int $words): int
-    {
-        if ($words >= count($ends)) {
-            return self::characters($title);
-        }
-        if ($words < 1) {
-            return 0;
-        }
-
-        return self::characters(preg_replace(self::TRAILING, '', substr($title, 0, $ends[$words - 1])) ?? '');
-    }
-
-    /** How many characters `$text` holds, a character being what a reader sees as one. */
-    private static function characters(string $text): int
-    {
-        return (int) preg_match_all('/\X/u', $text);
-    }
-
-    /**
-     * The first `$words` words of `$title`, without the separators that followed the last of
-     * them, and `...`.
-     *
-     * @param list<int> $ends
-     */
-    private static function keep(string $title, array $ends, int $words): string
-    {
-        return (preg_replace(self::TRAILING, '', substr($title, 0, $ends[$words - 1])) ?? '') . '...';
-    }
-
     /** @param list<int> $ends */
     private static function cut(FileNameTitle $title, array $ends, int $words): string
     {
-        return $title->before . self::keep($title->title, $ends, $words) . $title->after;
+        return $title->before . WholeWordCut::keep($title->title, $ends, $words) . $title->after;
     }
 
     /**
@@ -262,6 +170,6 @@ final class WholeWordShortener
      */
     private static function cutShow(FileNameTitle $show, array $ends, int $words, string $name): string
     {
-        return $show->before . self::keep($show->title, $ends, $words) . substr($name, strlen($show->before) + strlen($show->title));
+        return $show->before . WholeWordCut::keep($show->title, $ends, $words) . substr($name, strlen($show->before) + strlen($show->title));
     }
 }
