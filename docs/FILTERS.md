@@ -203,6 +203,19 @@ act on.
 A field comparison with a source that has no connection refuses the whole filter, and matches
 nothing where nobody reads the refusal, as in a tag rule. So does an invalid comparison.
 
+A media manager group stays visible while any one manager can be used, so a manager that is turned
+on but cannot be used, such as a Sonarr with a blank key beside a usable Radarr, is gated per file.
+`MediaServerGroupVisibility::unusableConnections()` names such managers for a group, and
+`MediaFilterRuleResolver` appends one `MediaManagerGate` rule to each AND group that reads a
+media manager column, the `manager_gate` source with the `manager_usable` operator. The gate keeps
+only the files whose winning media manager row, the lowest in-use connection as
+`MediaManagerWinningRow` picks it, belongs to none of those connections, so their files match none
+of the group's conditions and a file with no manager row keeps what its other rules give it.
+`StyleEvaluator` puts the same rule in an Only When group of its own for every style on such a
+column, so a style and a filter read the same values. The resolver returns the managers under
+`unusable_managers`, and the media page names them in the filter notice and in the style notice,
+as "Not connected: Sonarr. The styles on the media manager columns mark none of its files."
+
 ### A rule that cannot be read
 
 A rule that cannot be read matches nothing, in every place and in the way a rule on a service with no

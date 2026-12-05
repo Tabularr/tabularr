@@ -81,7 +81,7 @@ final class MediaTreeExpandDatabaseTest extends ControllerDatabaseTest
     {
         $filters = self::createStub(MediaFilterRuleResolver::class);
         $filters->method('resolveFilterRulesWithErrorsFromContext')->willReturn([
-            'rules' => [['source' => 'file', 'field' => 'filename', 'operator' => 'contains', 'values' => ['e1'], 'enabled' => true]], 'errors' => [], 'missing' => [], 'missing_details' => [], 'unreadable' => [],
+            'rules' => [['source' => 'file', 'field' => 'filename', 'operator' => 'contains', 'values' => ['e1'], 'enabled' => true]], 'errors' => [], 'missing' => [], 'missing_details' => [], 'unreadable' => [], 'unusable_managers' => [],
         ]);
         $this->replaceService(MediaFilterRuleResolver::class, $filters);
 

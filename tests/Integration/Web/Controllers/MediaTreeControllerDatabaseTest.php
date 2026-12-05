@@ -120,7 +120,7 @@ final class MediaTreeControllerDatabaseTest extends ControllerDatabaseTest
         mkdir($this->libraryPath . '/Empty');
         $filters = self::createStub(MediaFilterRuleResolver::class);
         $filters->method('resolveFilterRulesWithErrorsFromContext')->willReturn([
-            'rules' => [['column' => 'file.filename', 'operator' => 'equals', 'value' => 'absent.mkv']], 'errors' => [], 'missing' => [], 'missing_details' => [], 'unreadable' => [],
+            'rules' => [['column' => 'file.filename', 'operator' => 'equals', 'value' => 'absent.mkv']], 'errors' => [], 'missing' => [], 'missing_details' => [], 'unreadable' => [], 'unusable_managers' => [],
         ]);
         $this->replaceService(MediaFilterRuleResolver::class, $filters);
 
@@ -135,7 +135,7 @@ final class MediaTreeControllerDatabaseTest extends ControllerDatabaseTest
     public function testAnInvalidFilterAnswersItsErrors(): void
     {
         $filters = self::createStub(MediaFilterRuleResolver::class);
-        $filters->method('resolveFilterRulesWithErrorsFromContext')->willReturn(['rules' => [], 'missing' => [], 'missing_details' => [], 'unreadable' => [], 'errors' => ['Bad <filter> & retry']]);
+        $filters->method('resolveFilterRulesWithErrorsFromContext')->willReturn(['rules' => [], 'missing' => [], 'missing_details' => [], 'unreadable' => [], 'unusable_managers' => [], 'errors' => ['Bad <filter> & retry']]);
         $this->replaceService(MediaFilterRuleResolver::class, $filters);
 
         $this->assertJsonResponse(

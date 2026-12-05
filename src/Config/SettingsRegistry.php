@@ -3856,13 +3856,16 @@ final class SettingsRegistry
      * {@see self::METADATA_PROVIDER_CONCURRENCY}, because one batch can hold a few records the
      * provider fails every time while it answers the rest.
      */
-    public const int METADATA_PROVIDER_SERVER_ERROR_LIMIT = 24;
+    public const int METADATA_PROVIDER_SERVER_ERROR_LIMIT = 20;
     /**
      * Metadata provider requests sent at once, each batch spaced by the provider's limiter. A
      * batch waits for its slowest answer, so the batch is sized for the limiter's window to outlast
-     * a round trip: 12 at TMDB's 20 a second is 600 ms, and a 375 ms round trip bound 6.
+     * a round trip: 10 at TMDB's 20 a second is 500 ms, and a 375 ms round trip bound 6. It divides
+     * the limiter's 20 a second, because the limiter lets two batches go out within one second only
+     * when together they fit it, so batches of 12 waited a whole second each and a pass sent 12
+     * requests a second.
      */
-    public const int METADATA_PROVIDER_CONCURRENCY = 12;
+    public const int METADATA_PROVIDER_CONCURRENCY = 10;
     /**
      * Days a metadata provider title is held before the daily refresh must have fetched it again.
      * TMDB's API terms forbid keeping its data for more than six months, and this leaves a month
@@ -3912,7 +3915,7 @@ final class SettingsRegistry
      * {@see METADATA_PROVIDER_CONCURRENCY}'s batches, so the requests still go out together, and
      * a lane holds only one slice's lists, because 300 series' lists at once held 800 MB.
      */
-    public const int METADATA_PROVIDER_EPISODE_SLICE = 24;
+    public const int METADATA_PROVIDER_EPISODE_SLICE = 20;
     /**
      * Hours an owed metadata provider fetch waits after the provider answered it with a failure.
      * Each further failure waits four times longer: 1, 4 and 16 hours.

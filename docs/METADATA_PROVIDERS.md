@@ -630,7 +630,11 @@ writes the slot after its own, and lets go before it sleeps, so a process that w
 The file also keeps the times the latest 20 requests go out, because a batch goes out at once at the start
 of its slots, and a batch of 12 followed 0.6 s later by a batch of 20 put 32 requests into one second
 although the average stayed at 20. A batch therefore also waits until the second before it holds room for
-all of its requests, and a batch of more than 20 waits for an empty second.
+all of its requests, and a batch of more than 20 waits for an empty second. A pass sends its requests in
+batches of `SettingsRegistry::METADATA_PROVIDER_CONCURRENCY`, 10, which divides the 20, because two batches
+of 12 never fit one second together, so each batch of 12 waited a whole second and every pass sent 12
+requests a second. On a lab guest a Deep Scan & Update of 35,792 movies sent 12.6 requests a second to
+each provider with batches of 12 and 20 with batches of 10.
 The clock is read once the lock is held, because a time read before a wait for the lock is late by that
 wait, and read again once the file is closed, so the time a slow share took is not slept again. A turn tries
 the lock without blocking every 2 ms, because a blocking lock on an NFS share is retried with NFS's own

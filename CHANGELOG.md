@@ -276,6 +276,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Performance — TMDB and TheTVDB are read at the whole 20 requests a second.** A provider pass
+  sends its requests in batches, and two batches of 12 never fit one second under the limit of 20,
+  so every pass, those of Scan & Update and Deep Scan & Update included, sent 12 requests a second.
+  A pass now sends batches of 10, so a Deep Scan & Update checks a library of 35,000 movies against
+  each provider in about 30 minutes rather than 47.
+
+- **UI — A media manager column in the Media Table is read for each file by the file's own
+  manager.** While one media manager can be used and another one is turned on but cannot be,
+  because its API key or address is blank, the other manager's files take no style marks and match
+  no filter condition from what it stored earlier, and a notice above the table names it, as in
+  "Not connected: Sonarr. The styles on the media manager columns mark none of its files." The
+  files of the manager that can be used keep their marks, and a style and a filter read the same
+  values.
 - **Internal — The container image passes its install check again.** The check's artifact row
   expects the status line sender the image keeps on purpose, and its PUID and PGID rows turn on
   Merge and Split Cues, which Merge Duplicate Cues needs, so the three rows no longer fail an image
