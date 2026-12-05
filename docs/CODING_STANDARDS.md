@@ -532,6 +532,17 @@ listed in `tests/Unit/Meta/fixtures/hot-queries-without-plan-tests.txt`, which o
 class newly reached carries its plan test from the start. A new query in a class already named is
 not caught by the guard, so its author adds its plan to the class's plan test.
 
+Every index a fresh database holds is named by a plan test that holds it in the plan of the
+statement it serves, and `EveryIndexIsNamedByAPlanTestTest` fails for one that is not. SQLite picks
+an index by itself, so a search of the code for an index's name finds nothing, and an index can look
+unused while a statement of a large library reads it. A new index therefore carries its plan test,
+and removing an index fails the plan test that proves it is used. A unique index is kept for the rows
+it refuses, and any other index kept with no plan test stands on the guard's `KEPT_WITHOUT_PLAN` with
+its reason. The indexes that had no plan test when the guard came are listed in
+`tests/Unit/Meta/fixtures/indexes-without-plan-tests.txt`, which only shrinks, so removing one of them
+fails the guard until the list changes too. No index is removed without the owner's yes by name, and
+one that looks unneeded is shown to the owner with its plans on a large library and kept.
+
 Before each release, `tools/speed-run.php` times the same requests and a plain library scan on a
 large library and names any that got more than a fifth slower than the release before, as
 [VERSIONING.md](VERSIONING.md#release-procedure) and

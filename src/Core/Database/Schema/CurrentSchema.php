@@ -1126,6 +1126,7 @@ final class CurrentSchema
         }
 
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_ui_presets_kind_system  ON ui_presets(kind, is_system)');
+        $this->db->exec('CREATE INDEX IF NOT EXISTS idx_ui_presets_kind_hidden ON ui_presets(kind, is_hidden)');
 
         // api_tokens holds the bearer tokens for the external HTTP API under /api/v1.
         $this->db->exec(
@@ -1282,6 +1283,7 @@ final class CurrentSchema
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediainfo_video_tracks_codec_id ON mediainfo_video_tracks(codec_id)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediainfo_video_tracks_language_norm ON mediainfo_video_tracks(language_normalized)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediainfo_audio_tracks_media_file_stream_order ON mediainfo_audio_tracks(media_file_id, stream_order, id)');
+        $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediainfo_audio_tracks_media_file_id ON mediainfo_audio_tracks(media_file_id)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediainfo_audio_tracks_format ON mediainfo_audio_tracks(format)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediainfo_audio_tracks_language_norm ON mediainfo_audio_tracks(language_normalized)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_mediainfo_text_tracks_media_file_id ON mediainfo_text_tracks(media_file_id)');
@@ -2019,12 +2021,14 @@ SQL);
 
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_files_media_item_id ON media_files(media_item_id)');
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_files_edge_live ON media_files(edge_hash, file_size) WHERE deleted_at IS NULL');
-        // Two indexes lead on file_path. idx_media_files_sort_file_path holds the live rows,
+        // Three indexes lead on file_path. idx_media_files_sort_file_path holds the live rows,
         // so a live path range, count or sort reads it without touching the table, at half
         // the time of the full index. idx_media_files_path_range holds every row, for the
-        // reads with no deleted_at term. A live (file_path, file_size, file_mtime) index
-        // would save one row read per scan probe, about 0.2 µs, so there is none.
+        // reads with no deleted_at term. idx_media_files_fast_live holds the live rows with
+        // their size and time, which SQLite picks for a scan's question of whether a live file
+        // of that path, size, and time is known, see V300RestoredIndexes.
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_files_path_range ON media_files(file_path)');
+        $this->db->exec('CREATE INDEX IF NOT EXISTS idx_media_files_fast_live ON media_files(file_path, file_size, file_mtime) WHERE deleted_at IS NULL');
         $this->db->exec(self::MEDIA_FILES_DELETED_AT_INDEX);
     }
 
