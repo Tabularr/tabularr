@@ -8,9 +8,10 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * A list toolbar stays pinned under the top bar while its page scrolls a long list, on Metadata
- * Matches, New Subtitles, and Staged Files. The Task Dashboard's history scrolls in a box of its own, so its page
- * never moves, and each Settings section already pins its own action bar at the top, so neither
- * pins its toolbar. A dialog scrolls inside itself and pins nothing.
+ * Matches, New Subtitles, and Staged Files, and under the bar that holds Save on the Events, Logs,
+ * and Trash pages of Settings, where the list's column headings stay pinned under the toolbar too.
+ * The Task Dashboard's history scrolls in a box of its own, so its page never moves, and a dialog
+ * scrolls inside itself and pins nothing.
  */
 final class PinnedListToolbarTest extends TestCase
 {
@@ -18,7 +19,17 @@ final class PinnedListToolbarTest extends TestCase
         'src/Web/Views/partials/new-subtitles-content.php',
         'src/Web/Views/partials/review-matches-compare.php',
         'src/Web/Views/partials/review-matches-content.php',
+        'src/Web/Views/partials/settings/events/section-history.php',
+        'src/Web/Views/partials/settings/logs/section-log-files.php',
+        'src/Web/Views/partials/settings/trash/section-trashed-files.php',
         'src/Web/Views/partials/staged-files-content.php',
+    ];
+
+    /** The tables under the pinned toolbars of Settings, whose column headings stay pinned under them. */
+    private const array PINNED_HEADINGS = [
+        'src/Web/Views/partials/events-table.php',
+        'src/Web/Views/partials/logs-file-inventory.php',
+        'src/Web/Views/partials/trash-table.php',
     ];
 
     public function testOnlyThePagesThatScrollALongListPinTheirToolbar(): void
@@ -40,6 +51,37 @@ final class PinnedListToolbarTest extends TestCase
     {
         $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/list-toolbar.css');
 
-        self::assertMatchesRegularExpression('/\.list-toolbar--pinned \{[^}]*position: sticky;[^}]*top: 0;[^}]*z-index: var\(--z-content-header\);[^}]*background: var\(--bg-main\);/s', $css);
+        self::assertMatchesRegularExpression('/\.list-toolbar--pinned \{[^}]*position: sticky;[^}]*top: var\(--list-toolbar-pinned-top, 0\);[^}]*z-index: var\(--z-content-header\);[^}]*background: var\(--bg-main\);/s', $css);
+    }
+
+    public function testTheTablesUnderThePinnedToolbarsOfSettingsKeepTheirHeadingsPinned(): void
+    {
+        foreach (self::PINNED_HEADINGS as $view) {
+            self::assertMatchesRegularExpression('/<table[^>]*class="[^"]*data-table--sticky/', (string) file_get_contents(dirname(__DIR__, 4) . '/' . $view), $view);
+        }
+    }
+
+    /**
+     * In Settings a pinned toolbar sticks under the bar that holds Save, and the headings of its
+     * table under the toolbar, at the heights the rail script measures, and a flush card that holds
+     * a pinned toolbar clips without becoming a box that scrolls, which would hold the toolbar still.
+     */
+    public function testInSettingsThePinnedRowsStackUnderTheBarThatHoldsSave(): void
+    {
+        $root = dirname(__DIR__, 4);
+        $shell = (string) file_get_contents($root . '/web/assets/css/app/settings-shell.css');
+        $card = (string) file_get_contents($root . '/web/assets/css/app/card.css');
+        $rail = (string) file_get_contents($root . '/web/assets/js/app/settings-rail.js');
+
+        self::assertStringContainsString('--list-toolbar-pinned-top: var(--settings-header-clearance);', $shell);
+        self::assertStringContainsString('--sticky-top: calc(var(--settings-header-clearance) + var(--pinned-toolbar-height, 0px));', $shell);
+        self::assertMatchesRegularExpression('/\.card--clip \{\s*overflow: clip;/', $card);
+        self::assertStringContainsString('--pinned-toolbar-height', $rail);
+        foreach (self::PINNED as $view) {
+            $markup = (string) file_get_contents($root . '/' . $view);
+            if (str_contains($view, '/settings/')) {
+                self::assertStringContainsString('class="card card--flush card--clip"', $markup, $view . ' holds its pinned toolbar in a card that clips.');
+            }
+        }
     }
 }

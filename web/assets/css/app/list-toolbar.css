@@ -26,13 +26,19 @@
 
 /* A pinned row covers the list that scrolls under it, so it takes the page's background and a
    little room above its controls, and it stands under menus and popovers. Its containing block
-   is the parent it shares with the list, so it stays only while that list is on screen. */
+   is the parent it shares with the list, so it stays only while that list is on screen. A page
+   with a pinned bar of its own above the list sets `--list-toolbar-pinned-top` to that bar's
+   height, as Settings does, and a row inside a card takes the card's background. */
 .list-toolbar--pinned {
     position: sticky;
-    top: 0;
+    top: var(--list-toolbar-pinned-top, 0);
     z-index: var(--z-content-header);
     padding-top: var(--space-5);
     background: var(--bg-main);
+}
+
+.card > .list-toolbar--pinned {
+    background: var(--bg-elevated);
 }
 
 /* The basis is the narrowest a control reads at, because a row wraps by its bases. */

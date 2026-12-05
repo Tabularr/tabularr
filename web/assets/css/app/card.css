@@ -2,7 +2,8 @@
 
    `.card` is the elevated fill, a 1px border and 10px corners, padded 2px by 24px for
    rows that pad themselves, as every settings section does. `--flush` drops the padding
-   and clips the corners for a table or a list edge to edge. `--sm` pads a small card in a
+   and clips the corners for a table or a list edge to edge, and `--clip` clips them without
+   holding still a pinned row inside. `--sm` pads a small card in a
    grid or a side column 12px by 14px, `--xs` pads the sidebar's task activity 6px, and
    `--lg` pads the lone card of the sign-in and migration pages 24px. `--raised` gives that
    lone card its shadow. `--accent` sets a card a page leads with apart from the rest, with a
@@ -37,6 +38,13 @@
 .card--flush {
     padding: 0;
     overflow: hidden;
+}
+
+/* A box that hides its overflow is a box that scrolls, and a sticky row inside it never moves,
+   so a flush card that holds a pinned list toolbar, marked `--clip`, clips its corners without
+   becoming one. */
+.card--clip {
+    overflow: clip;
 }
 
 .card--raised {

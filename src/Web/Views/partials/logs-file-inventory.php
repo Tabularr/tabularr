@@ -37,7 +37,7 @@ $rangeEnd = Cast::toInt($rangeEnd ?? count($fileRows));
 <?php if ($fileRows === []): ?>
     <p class="data-table-caption">No log file matches this filter.</p>
 <?php endif; ?>
-<table id="logs-file-table" class="data-table data-table--share data-table--log data-table--inset data-table--grouped"<?= $fileRows === [] ? ' hidden' : '' ?>>
+<table id="logs-file-table" class="data-table data-table--share data-table--log data-table--inset data-table--grouped data-table--sticky"<?= $fileRows === [] ? ' hidden' : '' ?>>
     <thead>
     <tr>
         <th>Name</th>

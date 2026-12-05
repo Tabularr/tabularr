@@ -115,7 +115,11 @@ export function initSettingsRail() {
             : Math.max(0, scroller.getBoundingClientRect().top);
     }
 
-    /** Writes the sticky header's height onto the page, so the rail and the sections clear it. */
+    /**
+     * Writes the sticky header's height onto the page, so the rail and the sections clear it, and
+     * each pinned list toolbar's height onto its card, so the list's sticky column headings stay
+     * under the toolbar, which wraps onto more lines in a narrow window.
+     */
     function measureHeader() {
         if (!(header instanceof HTMLElement)) {
             return;
@@ -124,6 +128,12 @@ export function initSettingsRail() {
         if (height > 0) {
             page.style.setProperty("--settings-header-clearance", String(height) + "px");
         }
+        page.querySelectorAll(".card > .list-toolbar--pinned").forEach(function (toolbar) {
+            const toolbarHeight = Math.ceil(toolbar.getBoundingClientRect().height);
+            if (toolbarHeight > 0 && toolbar.parentElement instanceof HTMLElement) {
+                toolbar.parentElement.style.setProperty("--pinned-toolbar-height", String(toolbarHeight) + "px");
+            }
+        });
     }
 
     /**
