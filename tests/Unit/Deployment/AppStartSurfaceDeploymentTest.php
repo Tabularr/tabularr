@@ -3322,7 +3322,7 @@ final class AppStartSurfaceDeploymentTest extends TestCase
     {
         $tray = $this->read('deploy/windows/shell/tray/TrayIcon.cs');
 
-        self::assertSame(3, substr_count($tray, '= TrayQuestion.Ask('), 'Restart, Stop and Exit all ask through it.');
+        self::assertSame(3, substr_count($tray, '= TrayDialog.Ask('), 'Restart, Stop and Exit all ask through it.');
         self::assertSame(3, substr_count($tray, ' + RunningTaskNote("'), 'Each stop warns about a running task.');
         self::assertStringContainsString('return probe.IsBusy() ? " A task is running, and "', $tray, 'The warning shows only while a task runs.');
         self::assertStringNotContainsString('MessageBoxButtons.YesNo', $tray);

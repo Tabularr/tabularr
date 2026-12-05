@@ -437,7 +437,8 @@ The installer and the supervisor both check whether the port is already taken be
 tries to bind, and they name what holds it:
 
 ```
-Another program is using port 7676, so Tabularr cannot start. It is C:\Tools\python.exe (pid 4242).
+Another program is using port 7676, so Tabularr cannot start:
+    C:\Tools\python.exe (pid 4242)
 
 To start Tabularr, do one of these:
 - Close that program.
