@@ -6,6 +6,7 @@ namespace App\Web\Query;
 
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
+use App\Core\Database\BuiltQuery;
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\NaturalCollation;
@@ -51,6 +52,9 @@ use App\Web\Models\MediaQueryState;
  */
 class TitleSetMaterializer
 {
+    /** What the key of a Posters view's kept matches starts with, so it is never a Folder view's. */
+    private const string KEPT_VIEW_PREFIX = 'titles ';
+
     /** Table-name prefix shared by every kept set's tables. */
     public const string TABLE_PREFIX = 'tbr_titles_';
 
@@ -97,6 +101,8 @@ class TitleSetMaterializer
         private readonly FolderGroupCountCacheRepository $fileStamps,
         private readonly TitleSortValues $sortValues,
         private readonly SharedTitleSets $sharedSets,
+        private readonly KeptFolderViews $keptViews,
+        private readonly FolderCountLock $folderCountLock,
     ) {
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner(
             $mainDatabase->getDb(),
@@ -405,9 +411,13 @@ class TitleSetMaterializer
         $filled = $this->run([
             ...self::dropStatements($slot),
             ['CREATE TEMP TABLE ' . $table . ' (id INTEGER, matches INTEGER NOT NULL)', []],
-            ['INSERT INTO ' . $table . ' (id, matches) ' . $query->sql, $query->bindings],
-            ['CREATE TEMP TABLE ' . self::quoted('values', $slot) . ' (id INTEGER PRIMARY KEY, v)', []],
         ]);
+        if ($filled->isSuccess() && !$this->filledFromKeptView($state, $table)) {
+            $filled = $this->run([['INSERT INTO ' . $table . ' (id, matches) ' . $query->sql, $query->bindings]]);
+        }
+        if ($filled->isSuccess()) {
+            $filled = $this->run([['CREATE TEMP TABLE ' . self::quoted('values', $slot) . ' (id INTEGER PRIMARY KEY, v)', []]]);
+        }
         if ($filled->isFailure()) {
             $this->dropSlot($slot);
 
@@ -447,6 +457,53 @@ class TitleSetMaterializer
             'valued' => [],
             'watched' => null,
         ], 'Posters view matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Fills the set's matches, `$table`, from the view {@see KeptFolderViews} keeps of the request's
+     * filter, each title a folder of its files, and says whether it did. The kept view is first
+     * brought up to date from the journal of changed files, which reads only the files that
+     * changed since, so after a scan's commit a set is ordered and stored again without matching
+     * every file of the library, which took 1.1 to 1.2 s with the disk cache dropped on a library
+     * of a million files. A view is kept as the Folder views are: built as a task run starts when
+     * a page read it in the last day, or while a run runs, and read by every later page, so a
+     * view a run never built is matched the usual way. The view's lock is held throughout, so one
+     * worker brings it up to date at a time.
+     */
+    private function filledFromKeptView(MediaQueryState $state, string $table): bool
+    {
+        if (!self::keptAcrossWrites($state)) {
+            return false;
+        }
+        $key = self::KEPT_VIEW_PREFIX . $state->cacheKey();
+
+        return $this->folderCountLock->run($key, function () use ($state, $key, $table): bool {
+            $startedAt = $this->monotonicClock->now();
+            $totals = $this->keptViews->totals($key, fn(bool $changedOnly): BuiltQuery => $this->mediaTableQueryBuilder->buildTitleMembershipQuery($state, $changedOnly));
+            $copied = $totals !== null && $this->keptViews->copyFolders($key, $totals['total_files'], $table, 'id', 'matches');
+            if ($copied) {
+                $this->logger->debug(sprintf(
+                    'Posters view matches read from the kept view in %.1fms (files=%s).',
+                    ($this->monotonicClock->now() - $startedAt) * 1000,
+                    CountFormatter::format($totals['total_files']),
+                ), LogCategory::forClass(self::class));
+            }
+
+            return $copied;
+        });
+    }
+
+    /**
+     * Whether {@see KeptFolderViews} may keep the request's matches: a filter with no date that
+     * names a time from now, and no search, folder, path, task results, Also Show mode, filter set
+     * kept in TEMP, or list of removed files, each of which makes a view of its own that a person
+     * opens once, as a Folder view is kept.
+     */
+    private static function keptAcrossWrites(MediaQueryState $state): bool
+    {
+        return $state->q === '' && $state->path === '' && !$state->directChildrenOnly && $state->titleExtentPath === null
+            && $state->taskResultJobId === null && $state->filterMembership === null && $state->materializedFilterSets === []
+            && !$state->listsRemovedFiles() && self::filterKey($state) === $state->cacheKey();
     }
 
     /**
