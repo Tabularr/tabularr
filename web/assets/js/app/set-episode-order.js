@@ -12,6 +12,13 @@
  * Tabularr leaves its series unread, and the reading goes on and says at its end how many series it
  * could not read. The dialog only starts a task, and the task reads every series from Plex again.
  *
+ * The dialog for several goes in two steps. In step one, "choose", a person checks the series and
+ * chooses each one's order, and a series' arrow opens its episodes in place of the list, the step
+ * "detail", where an order tried is that series' new order in the list too. Review moves to step
+ * two, "confirm", which lists only the checked series, each from the template its row carries,
+ * with Dry Run and Set Order. Back returns to the list at the scroll it had, with every check and
+ * choice kept, because the list stays in the dialog, hidden, while another step shows.
+ *
  * Preserve Watch History shows once a series the dialog would send can have its watch marks moved,
  * which its read says with `data-set-order-preserve`, or is not read yet, and the sentence that
  * watch history stays shows once none can. The save covers only those series.
@@ -42,9 +49,56 @@ function dialog() {
     return document.querySelector("#" + MODAL + " [data-set-order]");
 }
 
-/** @param {HTMLElement} root @returns {HTMLElement[]} the parts of the dialog, one a series */
+/**
+ * The series of the dialog, one part each. The view of one series that its arrow opened is not one
+ * of them, because the series' row in the list stands for it.
+ *
+ * @param {HTMLElement} root @returns {HTMLElement[]}
+ */
 function parts(root) {
-    return /** @type {HTMLElement[]} */ ([...root.querySelectorAll("[data-set-order-series]")]);
+    return /** @type {HTMLElement[]} */ ([...root.querySelectorAll("[data-set-order-series]")].filter((part) => part.closest("[data-set-order-detail]") === null));
+}
+
+/** @param {HTMLElement} root @returns {HTMLElement|null} the view of the series whose arrow opened it */
+function detailPart(root) {
+    return root.querySelector("[data-set-order-detail-body] > [data-set-order-series]");
+}
+
+/** @param {HTMLElement} root @param {HTMLElement} part @returns {HTMLElement|null} the row of the list for a series */
+function listPartOf(root, part) {
+    return parts(root).find((one) => one.dataset.setOrderSeries === part.dataset.setOrderSeries) ?? null;
+}
+
+/** @param {HTMLElement} root @returns {string} the step the dialog for several is at */
+function stepOf(root) {
+    return root.dataset.setOrderStep ?? "choose";
+}
+
+/**
+ * Shows the parts of one step and hides the others, each by the steps its `data-set-order-on` names.
+ *
+ * @param {HTMLElement} root @param {string} step "choose", "detail", or "confirm"
+ */
+function showStep(root, step) {
+    root.dataset.setOrderStep = step;
+    for (const part of root.querySelectorAll("[data-set-order-on]")) {
+        if (part instanceof HTMLElement) {
+            part.hidden = !String(part.dataset.setOrderOn).split(" ").includes(step);
+        }
+    }
+}
+
+/** @param {HTMLElement} root @returns {HTMLElement|null} the dialog's body, which scrolls */
+function scroller(root) {
+    return root.querySelector(".modal-body");
+}
+
+/** @param {HTMLElement} root @param {number} top */
+function scrollTo(root, top) {
+    const box = scroller(root);
+    if (box) {
+        box.scrollTop = top;
+    }
 }
 
 /** @param {HTMLElement} part @returns {HTMLElement|null} what is known of a series, its row or what was kept of it, null while it was not read */
@@ -446,6 +500,11 @@ function sync(root) {
     if (dry) {
         dry.disabled = series.length === 0;
     }
+    const review = /** @type {HTMLButtonElement|null} */ (root.querySelector("[data-set-order-review]"));
+    if (review) {
+        review.disabled = series.length === 0;
+        review.textContent = series.length > 0 ? "Review " + countText(series.length, "Series", "Series") : "Review";
+    }
     if (several) {
         showFiltered(root);
         syncCheckAll(root);
@@ -623,12 +682,114 @@ function showLibrary(button) {
     }
 }
 
-/** Opens or closes the episodes of one series. @param {HTMLElement} button */
-function toggleEpisodes(button) {
-    const row = button.closest("tbody")?.querySelector(".so-open");
-    if (row instanceof HTMLElement) {
-        row.hidden = !row.hidden;
-        button.setAttribute("aria-expanded", String(!row.hidden));
+/**
+ * Opens the episodes of one series in place of the list, under a crumb back to it, in the order its
+ * row shows, and keeps the list's scroll for Back.
+ *
+ * @param {HTMLElement} button
+ */
+function openSeries(button) {
+    const root = dialog();
+    const part = button.closest("[data-set-order-series]");
+    const body = root?.querySelector("[data-set-order-detail-body]");
+    if (!root || !(part instanceof HTMLElement) || !(body instanceof HTMLElement)) {
+        return;
+    }
+    root.dataset.setOrderScroll = String(scroller(root)?.scrollTop ?? 0);
+    const one = document.createElement("div");
+    one.dataset.setOrderSeries = String(part.dataset.setOrderSeries);
+    one.innerHTML = "<p class=\"so-detail__waiting\" data-set-order-waiting=\"Reading the series from Plex…\"></p>";
+    body.replaceChildren(one);
+    const crumb = root.querySelector("[data-set-order-crumb]");
+    if (crumb) {
+        crumb.textContent = part.querySelector(".so-name__text")?.textContent?.trim() ?? "";
+    }
+    showStep(root, "detail");
+    scrollTo(root, 0);
+    void readOne(root, one, answer(part)?.dataset.setOrderOrder || String(part.dataset.setOrderWish ?? ""));
+}
+
+/**
+ * Back from the episodes of one series or from step two: the list shows again at the scroll it had,
+ * and a series of its page that was taken out of the drawn ones meanwhile is read again.
+ */
+function back() {
+    const root = dialog();
+    if (!root) {
+        return;
+    }
+    root.querySelector("[data-set-order-detail-body]")?.replaceChildren();
+    showStep(root, "choose");
+    scrollTo(root, Number(root.dataset.setOrderScroll) || 0);
+    sync(root);
+    if (shownParts(root).some((part) => !drawn(part) && !unanswered(part))) {
+        void readPage(root);
+    }
+}
+
+/**
+ * Review: step two, which lists only the checked series. A checked series on another page that
+ * was kept from an earlier read is drawn whole first from what was kept, which asks Plex nothing.
+ *
+ * @param {HTMLElement} button
+ */
+async function review(button) {
+    const root = dialog();
+    if (!root || chosen(root).length === 0) {
+        return;
+    }
+    if (stepOf(root) === "choose") {
+        root.dataset.setOrderScroll = String(scroller(root)?.scrollTop ?? 0);
+    }
+    root.querySelector("[data-set-order-detail-body]")?.replaceChildren();
+    /** @type {HTMLButtonElement} */ (button).disabled = true;
+    const kept = parts(root).filter((part) => isChosen(part) && !drawn(part) && answer(part) !== null);
+    for (let start = 0; start < kept.length; start += 50) {
+        await readRows(root, kept.slice(start, start + 50), true);
+    }
+    if (dialog() !== root) {
+        return;
+    }
+    fillConfirm(root);
+    showStep(root, "confirm");
+    sync(root);
+    scrollTo(root, 0);
+}
+
+/**
+ * Fills step two with the checked series, each from the template its row carries, and a series that
+ * was not read yet with its name and a sentence that says so.
+ *
+ * @param {HTMLElement} root
+ */
+function fillConfirm(root) {
+    const rows = root.querySelector("[data-set-order-confirm-rows]");
+    const sent = parts(root).filter(isChosen);
+    rows?.replaceChildren(...sent.map((part) => {
+        const line = document.createElement("tr");
+        const template = part.querySelector("template[data-set-order-confirm]");
+        if (drawn(part) && template instanceof HTMLTemplateElement) {
+            line.append(template.content.cloneNode(true));
+            return line;
+        }
+        const name = document.createElement("td");
+        name.className = "so-name";
+        name.textContent = part.querySelector(".so-name__text")?.textContent?.trim() ?? "";
+        const note = document.createElement("td");
+        note.colSpan = 3;
+        note.className = "data-table__muted";
+        note.textContent = "Not read from Plex yet. The task reads it before it sets the order.";
+        line.append(name, note);
+        return line;
+    }));
+    const text = root.querySelector("[data-set-order-confirm-text]");
+    if (text) {
+        const these = sent.length === 1 ? "this series" : "these " + formatCount(sent.length) + " series";
+        text.textContent = {
+            pin: "Tabularr pins " + these + " to the TVDB order each follows today.",
+            undo: "Plex sets " + these + " back to the order each had before Tabularr changed it.",
+        }[String(root.dataset.setOrder)] ?? "Plex sets " + these + " to the new order.";
+        text.textContent += " No file on your disks changes.";
     }
 }
 
@@ -705,8 +866,10 @@ async function lookForNewOrders(button) {
     if (!root) {
         return;
     }
-    const several = parts(root).length > 1;
-    const chosenParts = several ? shownParts(root).filter(isChosen) : parts(root);
+    // Among the episodes of one series the button looks for that series' orders.
+    const detail = stepOf(root) === "detail" ? detailPart(root) : null;
+    const several = parts(root).length > 1 && detail === null;
+    const chosenParts = detail ? [detail] : several ? shownParts(root).filter(isChosen) : parts(root);
     if (chosenParts.length === 0) {
         say(root, "Check a series on this page first, and Tabularr looks for new orders of the checked series.", {tone: "warning"});
         return;
@@ -731,6 +894,12 @@ async function lookForNewOrders(button) {
         fetched += response.data?.data?.fetched ? 1 : 0;
         problems.push(...(response.data?.data?.problems ?? []));
         forget(part);
+        if (detail) {
+            const row = listPartOf(root, detail);
+            if (row) {
+                forget(row);
+            }
+        }
     }
     /** @type {HTMLButtonElement} */ (button).disabled = false;
     const sentences = [];
@@ -856,6 +1025,7 @@ function close() {
 
 /**
  * Draws one series again for the order chosen in its list, under a cover with the busy spinner.
+ * Among the episodes of one series opened from the list, the series' row is drawn again too.
  *
  * @param {HTMLElement} element
  */
@@ -870,6 +1040,11 @@ function rowWish(element) {
             uncover();
             element.removeAttribute("disabled");
         });
+        // An order tried among the episodes of one series is that series' new order in the list too.
+        const row = part.closest("[data-set-order-detail]") ? listPartOf(root, part) : null;
+        if (row) {
+            void readOne(root, row, wish);
+        }
     }
 }
 
@@ -934,7 +1109,9 @@ registerActions({
     "set-episode-order.new-orders": (button) => void lookForNewOrders(button),
     "set-episode-order.episodes": filterEpisodes,
     "set-episode-order.library": showLibrary,
-    "set-episode-order.open": toggleEpisodes,
+    "set-episode-order.open-series": openSeries,
+    "set-episode-order.back": back,
+    "set-episode-order.review": (button) => void review(button),
     "set-episode-order.start": (button) => void start(false, button),
     "set-episode-order.dry-run": (button) => void start(true, button),
 });

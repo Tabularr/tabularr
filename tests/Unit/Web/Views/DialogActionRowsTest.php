@@ -97,6 +97,9 @@ final class DialogActionRowsTest extends TestCase
             'two solid buttons: "Move to Trash", "Trash All", "an unlabeled button"' => 'Files and Folders show Move to Trash, or Trash All when the filters hide some of the files, and Titles shows Delete Title, so they replace each other.',
             '"Trash Selected" comes after "Move to Trash"' => 'Move to Trash shows when the filters hide none of the files, and Trash Selected only when they hide some, so the two never show together.',
         ],
+        'src/Web/Views/partials/set-episode-order/dialog.php' => [
+            'two solid buttons: "Review", "set-episode-order.start"' => 'The dialog for several shows Review while a person chooses the orders and Set Order on the step that confirms them, so they replace each other, and the one-series dialog shows only Set Order.',
+        ],
         'src/Web/Views/partials/settings/libraries/media-location-modal.php' => [
             'two solid buttons: "Next", "Update Paths"' => 'The dialog shows Next on Locations and Update Paths on Review, so they replace each other.',
         ],

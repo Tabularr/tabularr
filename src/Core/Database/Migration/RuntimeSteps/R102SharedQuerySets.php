@@ -19,11 +19,11 @@ use App\Core\Models\Result;
  * once for every web worker, see {@see \App\Web\Query\SharedQuerySets}. They start empty, so the
  * first request after the update that needs one builds it.
  */
-final class R101SharedQuerySets implements RuntimeMigrationStep
+final class R102SharedQuerySets implements RuntimeMigrationStep
 {
     public function targetVersion(): int
     {
-        return 101;
+        return 102;
     }
 
     public function describe(): string

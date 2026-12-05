@@ -1163,7 +1163,7 @@ one of them is matched again, and two files with the same answer are both that e
   first episode keeps a second one the provider dropped, and it joins again when the provider lists
   it again. The row keeps the first in `provider_id` and all of them in `provider_ids_json`, as an
   automatic match of two episodes does, so the merge, the purges, the rematches, a title fold, and
-  Rename to Episode Order keep and read every one of them alike.
+  Rename Files to Episode Order keep and read every one of them alike.
 
 - An answer belongs to its entry, the season and number, and not to the file. A file Sonarr renumbers
   keeps no answer, and the file that takes the old number takes the answer with it. The manual sends a
@@ -1283,6 +1283,13 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   lists, because a missing file is no difference in the order. The same module marks a table's box
   `is-scrolled` while it is scrolled sideways, which draws a line beside the row names that stay in
   place, so a number cut at their edge reads as cut.
+- The line under a series' name names the order Plex shows it in and the order Tabularr numbers it by,
+  with where Tabularr's order came from, which `EpisodeOrderReview::tabularrOrder()` reads from
+  `media_titles.episode_order_source`: "your choice" for a person's, and otherwise the media manager
+  that names the files, the media server, the NFO file, or the library path. The row of the order
+  Tabularr uses is tagged Used in Tabularr, and In Plex says Offered (Current) on the order the
+  series is set to in Plex and Offered (Library Default) on its library's order where the series
+  follows its library, which `EpisodeOrderLine::$inPlexNow` carries.
 - The group of each series is stored, as [Stored groups](#stored-groups) says, so the counts, each
   page, and its search read an index and never sort the library. A page reads the rows of its own
   25 series alone, and Export Table as CSV reads the rows of its group 500 series at a time. A page
@@ -1341,7 +1348,7 @@ reads them through an index.
 
 ## Renaming to an order
 
-Rename to Episode Order gives a series' files the numbers of a TMDB order, through the episode map
+Rename Files to Episode Order gives a series' files the numbers of a TMDB order, through the episode map
 and the order's places alone. `EpisodeRenamePlanner` decides what each file is called and changes
 nothing, and the task renames in its order.
 

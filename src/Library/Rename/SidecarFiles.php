@@ -844,7 +844,7 @@ class SidecarFiles
         }
 
         $free = [];
-        // The video's own folders follow it too, as Rename to Episode Order takes them along.
+        // The video's own folders follow it too, as Rename Files to Episode Order takes them along.
         foreach ([...$planned->getValue(), ...$this->folderMoves($oldVideoPath, $newVideoPath)] as $move) {
             if ($this->isTaken($move)) {
                 $this->resultHandler->log(

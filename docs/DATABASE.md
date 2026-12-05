@@ -267,7 +267,7 @@ in `runtime.db` hold the filter sets, the rollups of calculated fields, the fold
 Additional Files matches that the Media table builds for a request, stored once for both web
 workers by `SharedQuerySets`, with the change counts each was built at. A rollup is a table of its
 own, `calc_rollup_shared_<key>_<id>`, because each rollup has its own columns. CACHING.md "Shared
-Media table sets" describes them. `RuntimeSchema` creates them, and R101 adds them to an existing
+Media table sets" describes them. `RuntimeSchema` creates them, and R102 adds them to an existing
 `runtime.db`. They are safe to empty, because a request that finds no set builds it.
 
 ### Change counts
@@ -339,6 +339,11 @@ label the system schedule, the presets, and the triggers Tabularr named after Sh
 Filenames, and removes the task's two options that counted words from every preset, schedule, run,
 and recorded default, so each takes the default of the options that count characters. R100 gives
 the task's events the handle of the new label.
+
+V303 names after the new label Rename Files to Episode Order the presets and triggers Tabularr named
+after Rename to Episode Order, and keeps every name a person gave. R101 gives the task's events the
+handle of the new label, so the Events page's source filter finds the events from before the rename
+beside the new ones.
 
 ### Change journal
 

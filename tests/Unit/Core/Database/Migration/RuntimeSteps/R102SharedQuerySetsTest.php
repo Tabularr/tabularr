@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\RuntimeSteps;
 
-use App\Core\Database\Migration\RuntimeSteps\R101SharedQuerySets;
+use App\Core\Database\Migration\RuntimeSteps\R102SharedQuerySets;
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\SqliteConnection;
@@ -12,12 +12,12 @@ use App\Core\Logging\LoggerInterface;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Mirrors: src/Core/Database/Migration/RuntimeSteps/R101SharedQuerySets.php
+ * Mirrors: src/Core/Database/Migration/RuntimeSteps/R102SharedQuerySets.php
  *
  * The step creates the tables of the shared Media table sets as a fresh runtime.db has them, and a
  * second run changes nothing.
  */
-final class R101SharedQuerySetsTest extends TestCase
+final class R102SharedQuerySetsTest extends TestCase
 {
     public function testTheStepCreatesTheTablesAFreshRuntimeDatabaseHas(): void
     {
@@ -26,8 +26,8 @@ final class R101SharedQuerySetsTest extends TestCase
         (new RuntimeSchema())->ensure($fresh);
         $main = new SqliteConnection(':memory:');
         self::assertTrue($main->exec("ATTACH DATABASE ':memory:' AS runtime"));
-        $step = new R101SharedQuerySets();
-        self::assertSame(101, $step->targetVersion());
+        $step = new R102SharedQuerySets();
+        self::assertSame(102, $step->targetVersion());
 
         foreach ([1, 2] as $run) {
             self::assertTrue($step->apply($main, new RuntimeDdlOperations(), self::createStub(LoggerInterface::class))->isSuccess(), 'Run ' . $run);

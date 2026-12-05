@@ -82,17 +82,17 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (2, 2, 'plex', '777', 'plex://show/ffff', '" . self::NOW . "', '" . self::NOW . "')");
         $html = $this->dialog(['titles' => '1,2']);
 
-        self::assertStringContainsString('<colgroup><col class="so-series__check"><col class="so-series__name"><col class="so-series__now"><col class="so-series__new"><col class="so-series__libraries"><col class="so-series__episodes"><col class="so-series__watch"></colgroup>', $html);
+        self::assertStringContainsString('<colgroup><col class="so-series__check"><col class="so-series__name"><col class="so-series__now"><col class="so-series__new"><col class="so-series__episodes"></colgroup>', $html);
         self::assertMatchesRegularExpression('#<th class="data-table__fit so-check"><input type="checkbox" id="set-episode-order-select-all" aria-label="Check every series the filter shows"[^>]* data-set-order-check-all data-action-change="set-episode-order.check-all"></th>#', $html);
-        self::assertStringContainsString('<th>Watch History</th></tr></thead>', $html);
+        self::assertStringContainsString('<th>New Order</th><th>Result</th></tr></thead>', $html);
         self::assertStringNotContainsString('<input type="checkbox" checked', $html, 'Every series starts unchecked.');
         self::assertStringContainsString('<td class="so-name"><span class="so-name__text" title="Zebra" data-title-value>Zebra</span></td>', $html);
         self::assertStringContainsString('<select class="control control--sm so-wish" aria-label="Order for every series"', $html);
 
         $read = $this->drawRows('1=order:tvdbDvd', kept: false);
         self::assertMatchesRegularExpression('#<span class="so-name__text" title="([^"]+)" data-title-value>\1</span>#', $read);
-        self::assertStringContainsString('<td class="so-now" title="The Movie Database (Aired), the library&#039;s default" data-title-value data-so-label="Order Now">The Movie Database (Aired), the library&#039;s default</td>', $read, 'Order Now gives the name of the order first.');
-        self::assertMatchesRegularExpression('#<td class="so-episodes" data-so-label="Episodes">\s*<span class="badge badge--sm">4 not known</span> <span class="data-table__muted">of 4</span>\s*</td>#', $read);
+        self::assertStringContainsString('<td class="so-now" title="The Movie Database (Aired), the library&#039;s default" data-title-value data-so-label="Order Now"><span class="so-now__text">The Movie Database (Aired), the library&#039;s default</span></td>', $read, 'Order Now gives the name of the order first.');
+        self::assertMatchesRegularExpression('#<td class="so-episodes" data-so-label="Result">\s*<span class="badge badge--sm">4 not known</span> <span class="data-table__muted">of 4</span>\s*</td>#', $read);
     }
 
     /**
@@ -279,14 +279,14 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertMatchesRegularExpression('/\.so-library \+ \.so-library::before \{\s*content: ", ";\s*\}/', $css, 'Where the columns do not fit, the libraries read as a list.');
     }
 
-    /** The button that opens a row's episodes turns its chevron down while the episodes show, as other rows that open do. */
-    public function testTheExpandButtonsChevronTurnsWhenTheRowOpens(): void
+    /** The arrow that opens a row's episodes in place of the list is a bare arrow without a border. */
+    public function testTheArrowThatOpensARowsEpisodesHasNoBorder(): void
     {
         $read = $this->drawRows('1=order:tvdbDvd', kept: false);
 
-        self::assertMatchesRegularExpression('/<button type="button" class="btn btn--ghost btn--sm btn--icon so-expand" aria-expanded="false"[^>]*data-action="set-episode-order\.open">/', $read);
+        self::assertMatchesRegularExpression('/<button type="button" class="so-expand" aria-label="Episodes of [^"]*"[^>]*data-action="set-episode-order\.open-series"><i class="fa-solid fa-arrow-right"/', $read);
         $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/set-episode-order.css');
-        self::assertMatchesRegularExpression('/\.so-expand\[aria-expanded="true"\] > i \{\s*transform: rotate\(90deg\);\s*\}/', $css);
+        self::assertMatchesRegularExpression('/\.so-expand \{[^}]*border: 0;[^}]*background: none;/s', $css);
     }
 
     public function testASeriesInTwoLibrariesSaysWhatThatMeans(): void
