@@ -331,7 +331,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Backups — The Posters view shows the restored files right after a restore.** A Posters view, a
+- **Backup — The Posters view shows the restored files right after a restore.** A Posters view, a
   Folder view, or a sort that was open when a backup was restored could show the titles of the
   replaced database for up to five minutes, when the restored files happened to give the same
   stamp. A restore now moves every library's stamp past any the replaced database reached, so the
