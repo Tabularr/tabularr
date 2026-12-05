@@ -31,12 +31,12 @@ final class PortConflictReportTest extends TestCase
 
         $elsewhere = $report->lines(7676, PortRole::WebServer, [new PortListener('0.0.0.0', 7676, 7, 'frankenphp.exe', 'C:\Tools\frankenphp.exe')], self::CONFIG_PATH, $app);
         self::assertStringNotContainsString('copy of Tabularr', implode("\n", $elsewhere));
-        self::assertSame('Another program is using port 7676, so Tabularr cannot start.', $elsewhere[0]);
-        self::assertSame('  It is C:\Tools\frankenphp.exe (pid 7).', $elsewhere[1]);
+        self::assertSame('Another program is using port 7676, so Tabularr cannot start. It is C:\Tools\frankenphp.exe (pid 7).', $elsewhere[0]);
+        self::assertContains('- Close that program.', $elsewhere);
 
         $unknown = $report->lines(7676, PortRole::WebServer, [new PortListener('0.0.0.0', 7676, 7, 'frankenphp.exe')], self::CONFIG_PATH, $app);
         self::assertStringNotContainsString('copy of Tabularr', implode("\n", $unknown));
-        self::assertSame('  It is frankenphp.exe (pid 7).', $unknown[1]);
+        self::assertStringEndsWith(' It is frankenphp.exe (pid 7).', $unknown[0]);
 
         $prefix = $report->lines(7676, PortRole::WebServer, [new PortListener('0.0.0.0', 7676, 7, 'frankenphp.exe', 'C:\Program Files\Tabularr Old\frankenphp.exe')], self::CONFIG_PATH, $app);
         self::assertStringNotContainsString('copy of Tabularr', implode("\n", $prefix));
@@ -45,12 +45,12 @@ final class PortConflictReportTest extends TestCase
             new PortListener('0.0.0.0', 7676, 7, 'frankenphp.exe', 'c:\program files\tabularr\runtime\frankenphp\frankenphp.exe'),
             new PortListener('::', 7676, 7, 'frankenphp.exe', 'c:\program files\tabularr\runtime\frankenphp\frankenphp.exe'),
         ], self::CONFIG_PATH, $app . '\\');
-        self::assertSame('Another copy of Tabularr is using port 7676, so this one cannot start.', $own[0]);
-        self::assertSame('  It is c:\program files\tabularr\runtime\frankenphp\frankenphp.exe (pid 7).', $own[1], 'One program on two addresses is named once.');
-        self::assertSame('  Open that copy, or stop it before you start this one.', $own[2]);
+        self::assertSame('Another copy of Tabularr is using port 7676, so this one cannot start. It is c:\program files\tabularr\runtime\frankenphp\frankenphp.exe (pid 7).', $own[0], 'One program on two addresses is named once.');
+        self::assertSame(['', 'To start this one, do one of these:', '- Open that copy instead of this one.', '- Stop that copy.'], array_slice($own, 1, 4), 'Each choice is said once, in one list.');
+        self::assertStringStartsWith('- Give Tabularr another port.', $own[5]);
 
         $linux = $report->lines(7676, PortRole::WebServer, [new PortListener('0.0.0.0', 7676, 9, 'frankenphp', '/opt/tabularr/runtime/frankenphp/frankenphp')], '/var/lib/tabularr/config.json', '/opt/tabularr');
-        self::assertSame('Another copy of Tabularr is using port 7676, so this one cannot start.', $linux[0]);
+        self::assertStringStartsWith('Another copy of Tabularr is using port 7676, so this one cannot start.', $linux[0]);
         $otherCase = $report->lines(7676, PortRole::WebServer, [new PortListener('0.0.0.0', 7676, 9, 'frankenphp', '/opt/Tabularr/runtime/frankenphp')], '/var/lib/tabularr/config.json', '/opt/tabularr');
         self::assertStringNotContainsString('copy of Tabularr', implode("\n", $otherCase), 'A Linux path is matched with its letter case.');
     }
@@ -60,45 +60,48 @@ final class PortConflictReportTest extends TestCase
         $windows = (new PortConflictReport())->lines(7676, PortRole::WebServer, [], self::CONFIG_PATH);
         self::assertSame([
             'Another program is using port 7676, so Tabularr cannot start.',
-            '  Close it, or give Tabularr another port:',
-            '  set "server.port" to a free one, such as 7677, in',
-            '  C:\ProgramData\Tabularr\config.json,',
-            '  as an administrator if Windows refuses to open it,',
-            '  then start Tabularr again.',
-            '  If other devices on your network use Tabularr,',
-            '  the Windows Firewall rule named Tabularr has to',
-            '  allow the new port. Running the installer again',
-            '  moves it, or, for port 7677, an administrator',
-            '  runs this command in PowerShell:',
-            '  Set-NetFirewallRule -DisplayName Tabularr -LocalPort 7677',
+            '',
+            'To start Tabularr, do one of these:',
+            '- Close the program that uses the port.',
+            '- Give Tabularr another port. Set "server.port" to a free one, such as 7677, in this file, as an administrator if Windows refuses to open it, and then start Tabularr again:',
+            '    C:\ProgramData\Tabularr\config.json',
+            '',
+            'If other devices on your network use Tabularr, the Windows Firewall rule named Tabularr has to allow the new port. Running the installer again moves it, or an administrator runs this command in PowerShell:',
+            '    Set-NetFirewallRule -DisplayName Tabularr -LocalPort 7677',
         ], $windows);
 
         $linux = (new PortConflictReport())->lines(65535, PortRole::WebServer, [], '/data/config.json');
         self::assertSame([
             'Another program is using port 65535, so Tabularr cannot start.',
-            '  Close it, or give Tabularr another port:',
-            '  set "server.port" to a free one, such as 65534, in',
-            '  /data/config.json,',
-            '  then start Tabularr again.',
+            '',
+            'To start Tabularr, do one of these:',
+            '- Close the program that uses the port.',
+            '- Give Tabularr another port. Set "server.port" to a free one, such as 65534, in this file, and then start Tabularr again:',
+            '    /data/config.json',
         ], $linux);
     }
 
-    /** The setting the report names is one the app declares, and the window wraps a longer line at about 48 letters. */
-    public function testTheReportNamesADeclaredSettingInLinesTheWindowHolds(): void
+    /**
+     * The setting the report names is one the app declares, and no sentence is broken by hand. The
+     * window wraps each line at its own width, so every line that is not a path or a command ends
+     * a sentence, and the path and the command stand on lines of their own, indented by four
+     * spaces, which the window shows in a monospace font and a log keeps whole.
+     */
+    public function testTheReportNamesADeclaredSettingInWholeSentences(): void
     {
         $lines = (new PortConflictReport())->lines(7676, PortRole::WebServer, [new PortListener('0.0.0.0', 7676, 7054, 'python3')], '/var/lib/tabularr/config.json');
 
-        self::assertMatchesRegularExpression('/set "([^"]+)"/', implode("\n", $lines));
-        preg_match('/set "([^"]+)"/', implode("\n", $lines), $named);
+        preg_match('/Set "([^"]+)"/', implode("\n", $lines), $named);
         self::assertSame(7676, SettingsRegistry::defaultInt($named[1] ?? ''));
-        foreach (array_slice($lines, 1) as $line) {
-            self::assertLessThanOrEqual(52, strlen($line), $line);
+        $windows = (new PortConflictReport())->lines(7676, PortRole::WebServer, [new PortListener('0.0.0.0', 7676, 7, 'one.exe')], self::CONFIG_PATH);
+        foreach ([...$lines, ...$windows] as $line) {
+            if ($line === '' || str_starts_with($line, '    ')) {
+                continue;
+            }
+            self::assertMatchesRegularExpression('/[.:]$/', $line, 'A sentence is broken by hand: ' . $line);
         }
-        // On Windows the command stays on one line, so it is copied whole, and the window wraps it.
-        $windows = (new PortConflictReport())->lines(7676, PortRole::WebServer, [], self::CONFIG_PATH);
-        foreach (array_slice($windows, 1, -1) as $line) {
-            self::assertLessThanOrEqual(52, strlen($line), $line);
-        }
+        self::assertContains('    /var/lib/tabularr/config.json', $lines);
+        self::assertContains('    Set-NetFirewallRule -DisplayName Tabularr -LocalPort 7677', $windows);
     }
 
     private const string CONFIG_PATH = 'C:\ProgramData\Tabularr\config.json';
@@ -158,7 +161,8 @@ final class PortConflictReportTest extends TestCase
 
         $text = implode("\n", $lines);
 
-        self::assertStringContainsString('  They are one.exe (pid 11) and two.exe (pid 22).', $text);
+        self::assertStringContainsString(' They are one.exe (pid 11) and two.exe (pid 22).', $text);
+        self::assertContains('- Close those programs.', $lines);
     }
 
     /** An unnamed process degrades to a stated unknown, never to a blank or a wrong name. */

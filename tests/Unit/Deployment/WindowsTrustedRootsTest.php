@@ -197,6 +197,63 @@ final class WindowsTrustedRootsTest extends TestCase
     }
 
     /** What the last run of the writer printed. */
+    /**
+     * A process that opens the file while the writer replaces it reads the old file or the new one
+     * and never finds none, because each handshake of a reused cURL handle reads the file again and
+     * a missing file fails it. Windows PowerShell's Move-Item -Force deletes the target before it
+     * moves the new file in, which a reader found missing 12,938 times in 234,699 reads during 300
+     * replacements on 2026-12-05. A replacement that cannot be made leaves no partial file behind.
+     */
+    public function testAReaderFindsTheFileWhileItIsReplaced(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            self::markTestSkipped('The writer and its rename run on Windows only.');
+        }
+        $dir = $this->createTemporaryDirectory('trusted-roots-swap');
+        file_put_contents($dir . '\cacert.pem', str_repeat("## a line of the shipped bundle\n", 6000));
+        $this->write($dir, "'Cert:\LocalMachine\Disallowed'");
+        $reader = new Process([PHP_BINARY, '-r', <<<'PHP'
+            $file = getenv('PROBE_FILE'); $missing = 0; $reads = 0;
+            fwrite(STDOUT, "ready\n");
+            while (!is_file(getenv('PROBE_DONE'))) {
+                $reads++;
+                $handle = @fopen($file, 'rb');
+                if ($handle === false) { $missing++; continue; }
+                fclose($handle);
+            }
+            fwrite(STDOUT, "reads=$reads missing=$missing\n");
+            PHP], null, ['PROBE_FILE' => $dir . '\out.pem', 'PROBE_DONE' => $dir . '\done']);
+        $reader->setTimeout(180);
+        $reader->start();
+        $reader->waitUntil(static fn(string $type, string $output): bool => str_contains($output, 'ready'));
+
+        try {
+            file_put_contents($dir . '\swap.ps1', implode("
+", [
+                '$ErrorActionPreference = "Stop"',
+                '. (Join-Path $env:PROBE_APP_ROOT "deploy\render-php-ini.ps1")',
+                'for ($i = 0; $i -lt 150; $i++) {',
+                '    Write-TabularrTrustedRoots -CaBundle (Join-Path $env:PROBE_DIR "cacert.pem") -Target (Join-Path $env:PROBE_DIR "out.pem") -Stores @() | Out-Null',
+                '}',
+                '',
+            ]));
+            $swap = new Process(
+                ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $dir . '\swap.ps1'],
+                null,
+                ['PROBE_APP_ROOT' => dirname(__DIR__, 3), 'PROBE_DIR' => $dir],
+            );
+            $swap->setTimeout(150);
+            $swap->run();
+            self::assertSame(0, $swap->getExitCode(), $swap->getOutput() . $swap->getErrorOutput());
+        } finally {
+            file_put_contents($dir . '\done', '');
+            $reader->wait();
+        }
+
+        self::assertMatchesRegularExpression('/reads=\d{3,} missing=0\b/', $reader->getOutput(), 'A reader found no file of trusted roots while it was replaced.');
+        self::assertSame([], glob($dir . '\*.tmp') ?: [], 'A replacement left its partial file behind.');
+    }
+
     private string $lastOutput = '';
 
     /**

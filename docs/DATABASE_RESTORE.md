@@ -168,6 +168,14 @@ token differs is built again rather than read, as CACHING.md "Kept Folder views"
 from before the journal has no token to renew, and gets a new one when the update creates the
 journal, as a new database does.
 
+It moves every library generation of the staged file up by at least a million million as well,
+after it gives each library and the files outside every library a generation of its own. A stored
+set of the Posters view, a Folder view's set, and a prepared sort hold for five minutes while the
+stamp of the files stands, the sum of those generations and the newest file ID, and a backup can
+reach a stamp under which the replaced database stored a set of other files. A library a view
+names after the restore is one of the staged file or a new one, because the ID sequences were
+raised, so every stamp a view reads is new. `TitleSetsAcrossWorkersTest` restores such a backup.
+
 | Landing | Where it settles |
 |---|---|
 | Settings → Backups and the API | `BackupService`, after the backup before the restore, from the live connection and the runtime.db attached to it |

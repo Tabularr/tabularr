@@ -35,6 +35,27 @@ final class DesktopWindowFailedStartTest extends TestCase
         );
     }
 
+    /**
+     * A start screen that names the program holding the port names the one that holds it now,
+     * because the supervisor writes its report again while it waits and names each new holder.
+     * The wait reads the report this start's supervisor wrote and tells the splash each change,
+     * after the first two minutes too, until Start Server is clicked.
+     */
+    public function testAFailedStartReadsTheStartupIssueAgainWhileItWaits(): void
+    {
+        $wait = $this->function('fn wait_after_a_failed_start(');
+        self::assertMatchesRegularExpression(
+            '/if !shell\.start_was_clicked\(window\.label\(\)\) \{\n\s*if let Some\(now\) = failure\.as_it_stands\(shell\.endpoint\.startup_issue_after\(failure\.asked_at\)\) \{\n\s*failure = now;\n\s*failure\.tell\(window\);/',
+            $wait,
+            'The splash keeps naming a program that no longer holds the port.',
+        );
+        self::assertStringContainsString(
+            'let failure = StartFailure { reason, startable, asked_at: launch_requested_at };',
+            $this->function('fn start_the_server('),
+            'A failure must carry the time its start was asked, so only this start\'s report is read.',
+        );
+    }
+
     public function testEveryFailedStartTellsTheSplashWhetherItCanStart(): void
     {
         $start = $this->function('fn start_the_server(');
@@ -61,7 +82,12 @@ final class DesktopWindowFailedStartTest extends TestCase
 
         $splash = (string) file_get_contents(dirname(__DIR__, 3) . '/desktop/assets/index.html');
         self::assertStringContainsString("listen('shell://can-start', (event) => {", $splash);
-        self::assertStringContainsString('if (message.textContent !== text) {', $splash, 'A failure told again is read out again.');
+        self::assertStringContainsString("const say = (text) => {\n        render(message, text);", $splash);
+        self::assertStringContainsString(
+            'if (box.dataset.text === whole && box.childNodes.length > 0) {',
+            (string) file_get_contents(dirname(__DIR__, 3) . '/desktop/assets/splash-message.js'),
+            'A failure told again is read out again.',
+        );
         self::assertSame(2, substr_count($splash, "say(String(event.payload ?? ''));"));
     }
 

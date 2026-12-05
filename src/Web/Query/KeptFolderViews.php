@@ -29,7 +29,8 @@ use App\Core\Utils\RowCast;
 
 /**
  * Keeps the files and folders of a Folder view across a scan's writes, so a page of the view counts
- * only the files that changed since it was last read rather than the whole view.
+ * only the files that changed since it was last read rather than the whole view. A Posters view
+ * keeps its matches the same way, each title a folder of its files, see {@see copyFolders()}.
  *
  * A view's count is otherwise kept under a stamp or change counts that every commit of a scan
  * moves, so each page opened while a scan runs counted the view again, which took 2 to 6 seconds on
@@ -777,6 +778,34 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
         );
 
         return $this->ok($read) === null ? null : $groups;
+    }
+
+    /**
+     * Writes each folder of the kept view `$key` with its number of files into the columns
+     * `$folderColumn` and `$countColumn` of `$quotedTable`, a folder of no name as NULL, and says
+     * whether it did, which it does not when the view is not kept, is stale, or holds another
+     * number of files than `$files`, the count the caller read from it a moment before. A Posters
+     * view fills its set's matches so, each title a folder, see
+     * {@see TitleSetMaterializer}, in place of matching every file of the library again.
+     *
+     * The three names are the caller's constants, quoted.
+     */
+    public function copyFolders(string $key, int $files, string $quotedTable, string $folderColumn, string $countColumn): bool
+    {
+        $view = $this->find($key);
+        if ($view === null || $view['stale'] || $view['total_files'] !== $files) {
+            return false;
+        }
+        /* sql-identifier: the table and its columns are the caller's quoted constants */
+        $copied = $this->runner->execute(
+            'INSERT INTO ' . $quotedTable . ' (' . $folderColumn . ', ' . $countColumn . ")
+             SELECT NULLIF(directory, ''), files FROM \"runtime\".\"cache_folder_view_dirs\" WHERE view_id = :view",
+            [':view' => [$view['id'], SQLITE3_INTEGER]],
+            'kept folder view folders copied',
+            LogCategory::forClass(self::class),
+        );
+
+        return $this->ok($copied) !== null;
     }
 
     /**

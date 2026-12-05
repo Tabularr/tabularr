@@ -598,7 +598,9 @@ class LibraryConfigSyncService implements LibraryProjection
      *        itself, after it answers, by passing the value's `affinity_paths` to
      *        {@see LibraryRepository::recomputeMediaFileLibraryAffinityUnder()}. A path moved to
      *        another library rewrites the library of every file under it, which took 2.7 s for
-     *        317,117 files, so the person who moved it is answered first.
+     *        317,117 files, so the person who moved it is answered first. The save then leaves
+     *        config.json unstamped and answers its hash as `config_hash`, and the caller passes both
+     *        to {@see settleDeferredAffinity()}.
      * @return Result<mixed>
      */
     public function saveLibraries(
@@ -616,7 +618,7 @@ class LibraryConfigSyncService implements LibraryProjection
         if ($savedResult->isFailure()) {
             return $savedResult;
         }
-        ['before' => $before, 'after' => $libraryModels, 'affinity_paths' => $affinityPaths] = $savedResult->getValue();
+        ['before' => $before, 'after' => $libraryModels, 'affinity_paths' => $affinityPaths, 'config_hash' => $configHash] = $savedResult->getValue();
 
         // The request supervisor runs before the route handler, so it cannot see a
         // newly-enabled path during this request. Force one post-save check so a
@@ -634,6 +636,7 @@ class LibraryConfigSyncService implements LibraryProjection
             'config_path'    => $this->config->getConfigJsonPath(),
             'schema_version' => ConfigJsonStore::SCHEMA_VERSION,
             'affinity_paths' => $affinityPaths,
+            'config_hash'    => $configHash,
         ], 'Libraries saved and database synchronized.')->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -1103,7 +1106,7 @@ class LibraryConfigSyncService implements LibraryProjection
      * @param array<int|string, mixed> $libraries
      * @param list<string> $acknowledgedPaths
      * @param array<string, string> $previousKeys new library id => previous id
-     * @return Result<array{before: array<string, Library>, after: list<Library>, affinity_paths: list<string>}>
+     * @return Result<array{before: array<string, Library>, after: list<Library>, affinity_paths: list<string>, config_hash: string}>
      */
     private function persistLibraries(
         array $libraries,
@@ -1281,18 +1284,62 @@ class LibraryConfigSyncService implements LibraryProjection
             return $affinityResult;
         }
 
-        $metaResult = $this->updateSyncMetadata($configPath, 'ui_to_file_to_db');
-        if ($metaResult->isFailure()) {
-            return $metaResult;
+        // A save that leaves the files under its changed paths to the caller leaves config.json
+        // unstamped, and the caller stamps it once those files point at their libraries, see
+        // settleDeferredAffinity(). A process that stops in between then has the next start's sync
+        // point every file at its library, as it does for a config.json edited by hand.
+        $affinityPaths = $affinityResult->getValue();
+        $configHash = '';
+        if ($affinityPaths === []) {
+            $metaResult = $this->updateSyncMetadata($configPath, 'ui_to_file_to_db');
+            if ($metaResult->isFailure()) {
+                return $metaResult;
+            }
+        } else {
+            $signature = $this->getFileSignature($configPath);
+            $configHash = $signature->isSuccess() ? Cast::toString($signature->getValue()['hash'] ?? '') : '';
         }
         // This save wrote both stores, and no later sync runs on the file it stamped.
         $this->clearBlockedRemoval();
 
         return Result::successWithArray(
-            ['before' => $before, 'after' => $libraryModels, 'affinity_paths' => $affinityResult->getValue()],
+            ['before' => $before, 'after' => $libraryModels, 'affinity_paths' => $affinityPaths, 'config_hash' => $configHash],
             'Libraries written to config.json and the database.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Points the files under the paths a save left to its caller at the libraries that own them
+     * now, and then stamps config.json as synced, see `$deferAffinity` of {@see saveLibraries()}.
+     *
+     * The save left config.json unstamped, so a process that stops before this runs has the next
+     * start's sync point every file at its library. A rewrite that fails stamps nothing for the
+     * same reason. The stamp is written only while config.json still has the hash the save wrote,
+     * because a save since then stamps its own file, or leaves it to its own caller.
+     *
+     * @param list<string> $paths The save's `affinity_paths`.
+     * @param string $configHash The save's `config_hash`.
+     * @return Result<mixed>
+     */
+    public function settleDeferredAffinity(array $paths, string $configHash): Result
+    {
+        $category = LogCategory::forClass(self::class);
+        $recompute = $this->libraryRepository->recomputeMediaFileLibraryAffinityUnder($paths)->log($this->resultHandler, __METHOD__);
+        if ($recompute->isFailure()) {
+            return $recompute;
+        }
+        $signature = $this->getFileSignature($this->config->getConfigJsonPath());
+        if ($signature->isFailure()) {
+            return $signature;
+        }
+        /** @var array{mtime: int, hash: string} $current */
+        $current = $signature->getValue();
+        if ($configHash === '' || $current['hash'] !== $configHash) {
+            return Result::noOp('config.json changed after the save, so the save that changed it stamps it.', LogLevel::Debug)->withCategory($category);
+        }
+
+        return $this->persistSyncMetadata($current, 'ui_to_file_to_db');
     }
 
     /**

@@ -18,40 +18,38 @@ enum PortRole: string
     case WebServer = 'web';
 
     /**
-     * What to do about a clash, as short lines that read on from each other.
+     * What to do about a clash: the list item that gives Tabularr another port, with the path of
+     * config.json on a line of its own below it, in the layout {@see PortConflictReport} describes.
      *
-     * Each line fits a terminal and the window, which wraps a longer one at about 48 letters. On
-     * Windows one line says who may open config.json, because beside an administrator Setup leaves
-     * it to the account the app runs as, and the lines after the start name the firewall rule Setup
-     * added and give the command that moves it to the new port, on a line of its own that the window
-     * wraps, so it is copied whole.
+     * Each sentence stands whole on its line, and the reader wraps it at its own width. On Windows
+     * the item says who may open config.json, because beside an administrator Setup leaves it to
+     * the account the app runs as, and a paragraph after the list names the firewall rule Setup
+     * added and gives the command that moves it to the new port, on a line of its own, so it is
+     * copied whole.
      *
      * @return list<string>
      */
     public function remedies(string $configPath, int $port): array
     {
         $free = $port < 65535 ? $port + 1 : $port - 1;
-        $lines = [
-            'Close it, or give Tabularr another port:',
-            sprintf('set "%s" to a free one, such as %d, in', $this->settingKey(), $free),
-            $configPath . ',',
-        ];
         $windows = PathNormalizer::isWindowsPath(PathNormalizer::toUnix($configPath));
-        if ($windows) {
-            $lines[] = 'as an administrator if Windows refuses to open it,';
-        }
-        $lines[] = 'then start Tabularr again.';
+        $lines = [
+            sprintf(
+                '- Give Tabularr another port. Set "%s" to a free one, such as %d, in this file, %sand then start Tabularr again:',
+                $this->settingKey(),
+                $free,
+                $windows ? 'as an administrator if Windows refuses to open it, ' : '',
+            ),
+            '    ' . $configPath,
+        ];
         if ($windows) {
             // The rule Setup added in deploy\windows\firewall-rule.ps1 stays on the old port until the
-            // installer runs again. The command stays on one line, so it is copied whole.
+            // installer runs again. The command stands on a line of its own, so it is copied whole.
             array_push(
                 $lines,
-                'If other devices on your network use Tabularr,',
-                'the Windows Firewall rule named Tabularr has to',
-                'allow the new port. Running the installer again',
-                sprintf('moves it, or, for port %d, an administrator', $free),
-                'runs this command in PowerShell:',
-                sprintf('Set-NetFirewallRule -DisplayName Tabularr -LocalPort %d', $free),
+                '',
+                'If other devices on your network use Tabularr, the Windows Firewall rule named Tabularr has to allow the new port. Running the installer again moves it, or an administrator runs this command in PowerShell:',
+                sprintf('    Set-NetFirewallRule -DisplayName Tabularr -LocalPort %d', $free),
             );
         }
 

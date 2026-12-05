@@ -504,7 +504,8 @@ is production's except where it listens and how it stops.
   `tabularr-dev-server/<checkout folder>-<hash>`, because worktree previews share one data root
   and two hubs cannot hold one history file.
 - `--watch` restarts the workers when a PHP file changes. Edited CSS and JavaScript reach the
-  browser without a restart, because every asset URL carries its file's modification time.
+  browser without a restart, because every asset URL carries a hash of its file's contents, which
+  the server reads again when the file's modification time or size moves.
 - The rendered Caddyfile and `php.ini` land in that same folder, because the data root's own
   copies belong to the installed app, and a start renders them again.
 - A server an earlier start left running is stopped first. A second start of the same checkout

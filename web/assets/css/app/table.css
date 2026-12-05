@@ -39,6 +39,13 @@
     background: transparent;
 }
 
+/* A notice above the table, the refused filter's, the column preset's, the filter's, or the
+   styles', spans the card from edge to edge under the path bar, so its corners are square,
+   because rounded ones leave gaps where it meets the card's edges. */
+.media-table-frame > :where(#media-table-wrapper) > .callout {
+    border-radius: 0;
+}
+
 /* The summary text at the right end of the table footer. */
 .media-table-meta-summary {
     font-size: var(--text-label);

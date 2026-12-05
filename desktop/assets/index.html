@@ -150,9 +150,45 @@
         max-width: 46ch;
         min-height: 1.5em;
         margin: 0;
-        white-space: pre-line;
         -webkit-user-select: text;
         user-select: text;
+    }
+
+    /* splash-message.js draws the text as paragraphs, a list of the ways out, and the paths and
+       commands in a monospace font, each on a line of its own. A paragraph keeps a line break the
+       text has, and wraps a long line at the width of the block. */
+    #message p,
+    #message ul,
+    #message .code {
+        margin: 0;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
+
+    #message > :not(:first-child) {
+        margin-top: 0.75em;
+    }
+
+    #message ul {
+        padding-left: 1.25em;
+    }
+
+    #message li + li {
+        margin-top: 0.35em;
+    }
+
+    #message code {
+        display: block;
+        width: fit-content;
+        max-width: 100%;
+        box-sizing: border-box;
+        margin-top: 0.3em;
+        padding: 0.1em 0.5em;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.07);
+        font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
     }
 
     #message.is-failure {
@@ -222,21 +258,21 @@
         <div class="mark" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
         <img class="wordmark" src="tabularr-wordmark.svg" width="198" height="37" alt="Tabularr">
     </div>
-    <p id="message" role="status"></p>
+    <div id="message" role="status"></div>
     <button type="button" id="start" hidden>Start Server</button>
 
 <script type="module">
+    import {render} from './splash-message.js';
+
     const message = document.getElementById('message');
     const start = document.getElementById('start');
     const listen = window.__TAURI__?.event?.listen;
     const invoke = window.__TAURI__?.core?.invoke;
 
     // Only a changed text is written, because the shell tells a failure again and a status region
-    // is read out on every write.
+    // is read out on every write. render() leaves the same text alone.
     const say = (text) => {
-        if (message.textContent !== text) {
-            message.textContent = text;
-        }
+        render(message, text);
     };
 
     if (typeof listen === 'function') {
@@ -260,7 +296,7 @@
         start.hidden = true;
         Promise.resolve(invoke('start_server')).catch((error) => {
             message.classList.add('is-failure');
-            message.textContent = String(error);
+            say(String(error));
         });
     });
 

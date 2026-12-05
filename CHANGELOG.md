@@ -49,6 +49,38 @@ All notable changes to this project are documented here. The format follows
   *Select Multiple* stands at the left of the head and *Add Path* at the right, both for one
   library and for *All Libraries*.
 
+- **Performance — After an update, a browser fetches only the files of the Media page that changed.**
+  Each stylesheet and script address now carries a hash of the file's own contents instead of the
+  time the file was written, so the files an update leaves as they were keep their addresses and
+  stay in the browser's cache. Over a local network, the first Media page after an update fetched
+  573 of its 580 files again, 2.6 MB, and now fetches only the files that changed.
+
+- **Performance — The Posters view after a file changes takes a tenth of a second on a library of a
+  million files.** The Posters view's titles are now brought up to date from the files that changed
+  since the last scan rather than matched again from every file, which takes 0.06 s instead of
+  0.23 s on a Linux server and 0.1 s instead of 0.35 to 0.57 s on Windows. A filter on a title's
+  own fields, such as its kind, still matches every file.
+
+- **Performance — The Preview of a style on duplicates, genres, or another field of a title takes a
+  fraction of a second.** On a library of a million files, the Preview of *Duplicate Marks* now
+  finds its files in 0.1 to 0.2 s instead of 1.6 to 9 s, and the Preview of *Genre Mood Dots* in
+  0.03 to 0.06 s instead of 2.3 to 4 s, because each now reads the copies of a file from their own
+  index and the titles of a genre from the table of titles instead of testing every file. Styles
+  such as *Bitrate Bars*, *Country Flags*, and *Release Year Scale* gain the same way.
+
+- **UI — The notices above the Media table have square corners, and a media manager that cannot be
+  used is named once.** A notice that sits flush against the edges of the table, such as the notice
+  that a filter or the styles read a media manager that cannot be used, no longer leaves gaps at
+  its rounded corners. When both the filter's notice and the styles' notice about the same media
+  manager apply, they become one notice on one line, such as *Not connected: Sonarr Main. The
+  filter's conditions on the media manager columns match none of its files, and the styles on those
+  columns mark none of them.*
+
+- **Desktop — The start screen's message about a port another program uses is laid out in short
+  paragraphs.** Each paragraph wraps at the width of the text, the ways to start Tabularr are one
+  bulleted list in which each choice is said once, and the path of `config.json` and the command to
+  run each stand on a line of their own in a monospace font. The same message reads in paragraphs in
+  the startup problem dialog of the Windows tray, in Setup, and in the log.
 - **UI — The Episode Matching area of Metadata Matches names the order a series follows through its
   Plex library.** A series that sets no order of its own in Plex follows its library's default, and
   its card now says which one, such as *Plex: the library's default, The Movie Database (Aired)*, as *Set
@@ -338,6 +370,34 @@ All notable changes to this project are documented here. The format follows
   until you select one, and *No Color* beside *Custom Color…* removes a color as *No Icon* removes
   an icon. Editing a tag still shows its saved color.
 
+- **Settings — The files of a path moved to another library are moved with it after a restart.**
+  Move to Library on Settings, Libraries answers first and then points the files under the path at
+  the library they joined. When Tabularr stopped in between, as at a restart of its service, those
+  files stayed in the library they left on the Media page and in its figures until a scan was
+  started from the page. The next start of Tabularr now points them at their library.
+
+- **Settings — Two changes to the libraries saved at the same moment are both kept.**
+  When Settings, Libraries was open in two browser tabs, or on two computers, and a change was
+  saved in each at nearly the same moment, such as a path moved with Move to Library in one and
+  another path moved in the other, both pages said that their change was saved, but the later save
+  put back what the earlier one had changed. A save now waits for one that is under way and starts
+  from the libraries it saved.
+- **Backup — The Posters view shows the restored files right after a restore.** A Posters view, a
+  Folder view, or a sort that was open when a backup was restored could show the titles of the
+  replaced database for up to five minutes, when the restored files happened to give the same
+  stamp. A restore now moves every library's stamp past any the replaced database reached, so the
+  next page reads the restored files.
+
+- **Desktop — On Windows, the start screen names the program that holds Tabularr's port now.** When
+  that program ended and another one took the port while the start screen was open, the screen kept
+  naming the first one. It now reads the report again while it waits and names each new program.
+- **Deploy — On Windows, a request never finds the file of trusted roots missing while Tabularr
+  writes it again.** Windows PowerShell removed the old file before it moved the new one into its
+  place, so a request or a live page update that started in that moment failed its secure
+  connection. The new file now replaces the old one in a single step.
+- **Security — A picture your browser kept keeps its own protections when Tabularr says it has not
+  changed.** That answer carried the policy of a page, which the browser then kept with the picture
+  in place of the stricter policy the picture was served with.
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
   When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`

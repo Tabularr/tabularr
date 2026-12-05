@@ -6,7 +6,7 @@ namespace Tests\Unit\Web\Services;
 
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\Library\Libraries\LibraryRepository;
+use App\Library\Services\LibraryConfigSyncService;
 use App\Library\Statistics\LibraryStatisticsCache;
 use App\Realtime\Mercure\Events\LibraryStatsReadyEvent;
 use App\Realtime\Mercure\MercureEvent;
@@ -17,8 +17,8 @@ use App\Web\Services\LibraryPathMoveFollowUp;
 use PHPUnit\Framework\TestCase;
 
 /**
- * After a path moves, the files under it are pointed at the library they joined, and then the
- * figures of both libraries go stale, the library band is told to read them again, and
+ * After a path moves, the files under it are pointed at the library they joined and config.json is
+ * stamped as synced, and then the figures of both libraries go stale, the library band is told to read them again, and
  * every open media table reloads its rows under its own filter.
  */
 final class LibraryPathMoveFollowUpTest extends TestCase
@@ -26,8 +26,8 @@ final class LibraryPathMoveFollowUpTest extends TestCase
     public function testAMovePointsItsFilesAtTheirLibraryThenMarksBothLibrariesStaleAndTellsTheOpenPages(): void
     {
         $events = [];
-        $repository = $this->createMock(LibraryRepository::class);
-        $repository->expects(self::once())->method('recomputeMediaFileLibraryAffinityUnder')->with(['/media/4K'])->willReturnCallback(
+        $sync = $this->createMock(LibraryConfigSyncService::class);
+        $sync->expects(self::once())->method('settleDeferredAffinity')->with(['/media/4K'], 'h1')->willReturnCallback(
             static function () use (&$events): Result {
                 $events[] = ['files pointed at their library'];
 
@@ -52,7 +52,7 @@ final class LibraryPathMoveFollowUpTest extends TestCase
             },
         );
 
-        (new LibraryPathMoveFollowUp($repository, $cache, $publisher, self::createStub(ResultHandler::class)))->afterMove([7, 8], ['/media/4K']);
+        (new LibraryPathMoveFollowUp($sync, $cache, $publisher, self::createStub(ResultHandler::class)))->afterMove([7, 8], ['/media/4K'], 'h1');
 
         self::assertSame([
             ['files pointed at their library'],

@@ -111,6 +111,9 @@ final class LibraryControllerEndpointsTest extends TestCase
     private \App\Web\Services\LibraryPathMetadata&\PHPUnit\Framework\MockObject\Stub $pathMetadata;
     private \App\Web\Services\LibraryPathMoveFollowUp&MockObject $moveFollowUp;
 
+    /** The folder under the system temp that holds the lock the edits of the libraries take. */
+    private string $lockDir;
+
     /** @var Result<array<string, string>>|null What the posted metadata choices read as, or null for what the request posts. */
     private ?Result $postedMetadata = null;
 
@@ -205,6 +208,7 @@ final class LibraryControllerEndpointsTest extends TestCase
                 self::createStub(ResultHandler::class),
             ),
             $this->moveFollowUp = $this->createMock(\App\Web\Services\LibraryPathMoveFollowUp::class),
+            \App\Library\Libraries\LibraryEditLock::in($this->lockDir = $this->createTemporaryDirectory('library-edit-lock')),
         );
         $this->pathMetadata->method('posted')->willReturnCallback(fn(array $body): Result => $this->postedMetadata ?? Result::successWithArray(
             array_intersect_key($body, ['metadata_source' => 1, 'episode_order' => 1, 'provider_language' => 1, 'certification_country' => 1]),
@@ -480,6 +484,67 @@ final class LibraryControllerEndpointsTest extends TestCase
         $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray($libraries));
         $this->syncService->method('saveLibraries')->willReturn(Result::fileSystemFailure('Configuration is read only'));
         self::assertSame([400, ['Content-Type' => 'application/json; charset=UTF-8'], ['ok' => false, 'error' => 'Configuration is read only']], self::jsonSnapshot($this->controller->{$action}($this->mockRequest($body))));
+    }
+
+    /** @return iterable<string, array{string, array<string, mixed>}> */
+    public static function editsOfTheLibraries(): iterable
+    {
+        yield from self::failedSaves();
+        yield 'path move' => ['movePath', ['library_config_key' => 'movies', 'orig_path' => '/media/old', 'target_library_config_key' => 'films']];
+    }
+
+    /**
+     * Every edit on Settings, Libraries reads the libraries and saves them while it holds the
+     * edit lock, so a second edit from another page waits and then reads the list this one
+     * saved, rather than saving a list that puts back what this one changed.
+     *
+     * @param 'upsertLibrary'|'deleteLibrary'|'upsertPath'|'deletePath'|'movePath' $action
+     * @param array<string, mixed> $body
+     */
+    #[DataProvider('editsOfTheLibraries')]
+    public function testAnEditReadsAndSavesTheLibrariesWhileItHoldsTheEditLock(string $action, array $body): void
+    {
+        $libraries = $action === 'upsertLibrary' ? [] : [
+            ['id' => 7, 'config_key' => 'movies', 'paths' => [['path' => '/media/old', 'media_type' => 'movie']]],
+            ['id' => 8, 'config_key' => 'films', 'paths' => []],
+        ];
+        $held = [];
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturnCallback(function () use (&$held, $libraries): Result {
+            $held[] = 'read ' . ($this->editLockIsHeld() ? 'held' : 'free');
+
+            return Result::successWithArray($libraries);
+        });
+        $this->syncService->expects(self::once())->method('saveLibraries')->willReturnCallback(function () use (&$held): Result {
+            $held[] = 'save ' . ($this->editLockIsHeld() ? 'held' : 'free');
+
+            return Result::fileSystemFailure('Configuration is read only');
+        });
+
+        $this->controller->{$action}($this->mockRequest($body));
+
+        self::assertSame(['read held', 'save held'], array_slice($held, 0, 2));
+        self::assertFalse($this->editLockIsHeld(), 'The lock is let go when the edit ends.');
+    }
+
+    /** Whether another holder has the edit lock, which a second handle on its file shows. */
+    private function editLockIsHeld(): bool
+    {
+        $file = $this->lockDir . '/' . \App\Library\Libraries\LibraryEditLock::FILE_NAME;
+        if (!is_file($file)) {
+            return false;
+        }
+        $handle = fopen($file, 'c');
+        self::assertNotFalse($handle);
+        try {
+            if (!flock($handle, LOCK_EX | LOCK_NB)) {
+                return true;
+            }
+            flock($handle, LOCK_UN);
+
+            return false;
+        } finally {
+            fclose($handle);
+        }
     }
 
     /** @return iterable<string, array{bool, int, string}> */
@@ -796,10 +861,10 @@ final class LibraryControllerEndpointsTest extends TestCase
             static function (array $libraries) use (&$saved): Result {
                 $saved = $libraries;
 
-                return Result::successWithArray(['affinity_paths' => ['/media/4K']]);
+                return Result::successWithArray(['affinity_paths' => ['/media/4K'], 'config_hash' => 'h1']);
             },
         );
-        $this->moveFollowUp->expects(self::once())->method('afterMove')->with([7, 8], ['/media/4K']);
+        $this->moveFollowUp->expects(self::once())->method('afterMove')->with([7, 8], ['/media/4K'], 'h1');
         $this->viewRenderer->method('render')->willReturn('<div>libraries</div>');
 
         $response = $this->controller->movePath($this->mockRequest([
@@ -839,12 +904,12 @@ final class LibraryControllerEndpointsTest extends TestCase
                 // The eighth argument is deferAffinity.
                 $deferred = $arguments[7] ?? null;
 
-                return Result::successWithArray(['affinity_paths' => ['/media/4K']]);
+                return Result::successWithArray(['affinity_paths' => ['/media/4K'], 'config_hash' => 'h1']);
             },
         );
         $moved = [];
-        $this->moveFollowUp->method('afterMove')->willReturnCallback(static function (array $libraryIds, array $paths) use (&$moved): void {
-            $moved[] = [$libraryIds, $paths];
+        $this->moveFollowUp->method('afterMove')->willReturnCallback(static function (array $libraryIds, array $paths, string $configHash) use (&$moved): void {
+            $moved[] = [$libraryIds, $paths, $configHash];
         });
         $this->viewRenderer->method('render')->willReturn('<div>libraries</div>');
 
@@ -856,7 +921,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         self::assertSame([], $moved, 'Nothing follows the move before the answer is sent.');
         self::assertCount(1, $response->afterSendWork());
         $response->afterSendWork()[0]();
-        self::assertSame([[[7, 8], ['/media/4K']]], $moved);
+        self::assertSame([[[7, 8], ['/media/4K'], 'h1']], $moved);
     }
 
     /** @return iterable<string, array{array<string, string>, int, string}> */

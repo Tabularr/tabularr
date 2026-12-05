@@ -82,8 +82,9 @@ when a kept rule, `frame.css`, or a drawing's own style reads it. The names come
 drawings, from the drawings of the `DrawingCorpus` that `record-drawing.php` makes, and from every icon
 and color of the app's, because a submitted preset can name one that no drawing of the build shows.
 `PresetPreviewStylesTest` holds every rule that matches an element of a template's drawing, by the
-selector engine of PHP's `Dom\HTMLDocument`, to the file. A page with previews starts loading the file
-with itself, before its first frame asks for it.
+selector engine of PHP's `Dom\HTMLDocument`, to the file, and holds the file under 145,000 bytes, a tenth
+above its size, so a change that keeps rules no drawing uses fails there. A page with previews starts
+loading the file with itself, before its first frame asks for it.
 
 A drawing is stored as HTML, and the host answers it from `/preview/<id>/<fingerprint>/<drawing>?theme=`.
 The fingerprint is of the preset's drawings as the tree holds them, so the host lets a browser keep the

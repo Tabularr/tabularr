@@ -12,6 +12,7 @@ use PresetSite\Preview\CatalogBuilder;
 use PresetSite\Preview\CatalogBuilderFactory;
 use PresetSite\Preview\PreviewAssets;
 use PresetSite\Preview\StrictLogger;
+use PresetSite\Release\DrawerTree;
 
 /**
  * Holds the previews to the app's stylesheets: every class a drawing uses has a rule in what the
@@ -33,6 +34,9 @@ final class PresetPreviewStylesTest extends TestCase
     private const array WITHOUT_A_RULE = [
         'media-row' => 'A row of the table, which the app styles by its state alone.',
     ];
+
+    /** The most bytes the previews' stylesheet may hold, a tenth above the 131,780 bytes it holds of the templates' drawings and the icons. */
+    private const int STYLESHEET_CEILING_BYTES = 145_000;
 
     /** @var array{data: CatalogArray, drawings: array<string, string>} */
     private static array $built;
@@ -113,6 +117,20 @@ final class PresetPreviewStylesTest extends TestCase
         preg_match_all('~(--[\w-]+)\s*:~', implode(';', $themes[1]), $definedInFull);
         preg_match_all('~(--[\w-]+)\s*:~', $trimmed, $defined);
         self::assertSame([], array_values(array_diff(array_intersect(array_unique($read[1]), $definedInFull[1]), $defined[1])), 'A property that is read lost its value.');
+    }
+
+    /**
+     * The previews' stylesheet the build writes, of what the drawings use and every icon a preset can
+     * name, stays under a ceiling in bytes, because every preset page of the site loads it. Each rule
+     * the test above holds may stay while the file grows back to the whole app stylesheet, which is
+     * 357,055 bytes, so this ceiling is what keeps it near the 132,029 bytes the build trimmed it to.
+     */
+    public function testTheStylesheetStaysUnderItsCeilingInBytes(): void
+    {
+        $assets  = new PreviewAssets(self::ROOT, self::ROOT . '/presets');
+        $written = $assets->files(PreviewAssets::rulesFor(self::$built['drawings'], (new DrawerTree(self::ROOT, self::ROOT))->icons()))['preview.css'];
+
+        self::assertLessThan(self::STYLESHEET_CEILING_BYTES, strlen($written), 'The previews\' stylesheet grew. Find the rules no drawing uses, or raise the ceiling with the reason.');
     }
 
     /** A submitted preset can name any icon and any color of Tabularr's, which no drawing of the build may show. */
