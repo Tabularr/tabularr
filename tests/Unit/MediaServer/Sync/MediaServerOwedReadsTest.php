@@ -698,6 +698,37 @@ final class MediaServerOwedReadsTest extends TestCase
     }
 
     /**
+     * The check of the changed files against the folders a server holds keys each folder once, so
+     * its time does not grow with the number of folders. It compared each file with each folder and
+     * keyed both every time, which made a lab guest's check of 570,523 changed files against one
+     * server's folders take 237 s. The two runs are compared with each other rather than with a
+     * clock, so a busy machine slows both alike.
+     */
+    public function testTheCheckOfTheFilesDoesNotGrowWithTheFoldersTheServerHolds(): void
+    {
+        $fileIds = $this->seedMovies(1_500);
+        $timed = function (array $folders) use ($fileIds): float {
+            $this->folders['plex'] = $folders;
+            $service = $this->service();
+            $fastest = INF;
+            for ($run = 0; $run < 2; $run++) {
+                $this->connection->exec('DELETE FROM runtime.mediaserver_owed_reads');
+                $start = hrtime(true);
+                $service->recordMisses($fileIds, [MediaServerService::from('plex')], false);
+                $fastest = min($fastest, (float) (hrtime(true) - $start));
+            }
+
+            return $fastest;
+        };
+
+        $one = $timed(['/m']);
+        $many = $timed(['/m', ...array_map(static fn(int $n): string => '/elsewhere/Folder ' . $n, range(1, 3_000))]);
+
+        self::assertSame(1_500, $this->rowCount(), 'every file lies under the folder /m, which the server holds');
+        self::assertLessThan(4 * $one, $many, sprintf('1,500 files took %.0f ms against 3,001 folders and %.0f ms against one.', $many / 1e6, $one / 1e6));
+    }
+
+    /**
      * A settle moves every row that waits again to one due time, however long it takes to
      * write them, so the rows of one read never spread into a cascade of follow-up scans.
      */
