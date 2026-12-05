@@ -637,19 +637,16 @@ class SettingsBackupController
      * GET /ui/system/backups/{id}/download?ticket=... sends the backup file as a download.
      *
      * Only a ticket that {@see backupDownloadTicket()} signed for this backup and this session in
-     * the last minute opens it, and only once, so the address alone, from a browser history, a log,
-     * or another signed-in browser, downloads nothing. A HEAD request, to which no file is sent, is
-     * answered without using the ticket up.
+     * the last minute opens it, so the address alone, from a browser history, a log, or another
+     * signed-in browser, downloads nothing. Within that minute the ticket answers every request of
+     * its session, the HEAD a download manager sends first and its requests for ranges of bytes
+     * included, so a download manager and a download that resumes save the file.
      */
     public function backupDownload(Request $request): Response
     {
         $backupId = (int) $request->getStringRoute('id');
-        // A HEAD request carries no file, so it is answered without using up the ticket the download needs.
-        $opens = $request->isMethod('HEAD')
-            ? $this->downloadTicket->admits($request->getStringQuery('ticket'), self::downloadSubject($backupId), session_id() ?: '')
-            : $this->downloadTicket->redeem($request->getStringQuery('ticket'), self::downloadSubject($backupId), session_id() ?: '');
-        if (!$opens) {
-            $this->logger->notice('backupDownload refused backup ' . $backupId . ': the ticket is missing, expired, used before, or for another file or session.', LogCategory::forClass(self::class));
+        if (!$this->downloadTicket->opens($request->getStringQuery('ticket'), self::downloadSubject($backupId), session_id() ?: '')) {
+            $this->logger->notice('backupDownload refused backup ' . $backupId . ': the ticket is missing, expired, or for another file or session.', LogCategory::forClass(self::class));
             return ApiResponder::error('This download link has expired. Choose Download again on the Backups page of Settings.', 403, 'download_ticket_refused');
         }
         $found = $this->backupService->downloadableBackup($backupId)->log($this->resultHandler, __METHOD__);
