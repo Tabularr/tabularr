@@ -1,6 +1,7 @@
 /** Settles JSON requests with one success or failure result. */
 import {extractErrorMessage, NO_REASON, NOT_REACHED} from "app/core";
 import {csrfHeaders, postForm, postJson} from "app/csrf";
+import {FRESH_FETCH_CACHE} from "app/fresh-requests";
 
 /** @typedef {{ok: boolean, data: any, message: string, status: number}} JsonResult */
 /** @typedef {RequestInit & {form?: Record<string, string|number>|FormData|URLSearchParams, json?: unknown}} JsonOptions */
@@ -25,8 +26,10 @@ export async function requestJson(url, options = {}, fetchImpl = globalThis.fetc
             response = await postJson(url, json === undefined ? {} : json, (target, transport) =>
                 fetchImpl(target, {...init, ...transport, headers: mergeHeaders(headers, transport.headers)}));
         } else {
+            // Past the browser's cache unless the caller names a mode, so tabs that read one
+            // address at once are answered together. See app/fresh-requests.
             response = await fetchImpl(url, {
-                credentials: "same-origin", ...init, method,
+                credentials: "same-origin", cache: FRESH_FETCH_CACHE, ...init, method,
                 headers: mergeHeaders({...(json === undefined ? {} : {"Content-Type": "application/json"}), ...headers}, method === "GET" ? {} : csrfHeaders()),
                 ...(json === undefined ? {} : {body: JSON.stringify(json)}),
             });
