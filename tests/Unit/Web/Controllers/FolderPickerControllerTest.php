@@ -92,10 +92,68 @@ final class FolderPickerControllerTest extends TestCase
         @unlink($this->lib1 . DIRECTORY_SEPARATOR . 'note.txt');
     }
 
-    /** @param list<string> $paths */
+    /**
+     * Each path as a library of its own.
+     *
+     * @param list<string> $paths
+     */
     private function roots(array $paths): void
     {
+        $libraries = [];
+        foreach ($paths as $index => $path) {
+            $libraries[] = ['id' => $index + 1, 'name' => 'Library ' . ($index + 1), 'paths' => [$path]];
+        }
+        $this->libraries($libraries);
+    }
+
+    /**
+     * The libraries in the order Settings lists them, each with its configured paths.
+     *
+     * @param list<array{id: int, name: string, paths: list<string>}> $libraries
+     */
+    private function libraries(array $libraries): void
+    {
+        $paths = [];
+        $rows = [];
+        foreach ($libraries as $library) {
+            array_push($paths, ...$library['paths']);
+            $rows[] = [
+                'id' => $library['id'],
+                'name' => $library['name'],
+                'paths' => array_map(static fn(string $path): array => ['path' => $path], $library['paths']),
+            ];
+        }
         $this->libraryRepository->method('listPathStrings')->willReturn(Result::successWithArray($paths));
+        $this->libraryRepository->method('listLibrariesWithPaths')->willReturn(Result::successWithArray($rows));
+    }
+
+    /**
+     * The crumbs of the rendered level, each as its label, path, level, and library.
+     *
+     * @return list<array{label: string, path: string, isCurrent: bool, level: string, library: int}>
+     */
+    private function crumbs(): array
+    {
+        $crumbs = $this->renderedData()['crumbs'];
+        self::assertIsArray($crumbs);
+        $read = [];
+        foreach ($crumbs as $crumb) {
+            self::assertIsArray($crumb);
+            $read[] = [
+                'label' => Cast::toString($crumb['label'] ?? null),
+                'path' => Cast::toString($crumb['path'] ?? null),
+                'isCurrent' => (bool) ($crumb['isCurrent'] ?? false),
+                'level' => Cast::toString($crumb['level'] ?? ''),
+                'library' => Cast::toInt($crumb['library'] ?? 0),
+            ];
+        }
+        return $read;
+    }
+
+    /** @param array<string, string> $query */
+    private function children(array $query): void
+    {
+        $this->controller()->childrenPartial(new Request('GET', '/partials/folder-picker/children', $query));
     }
 
     /**
@@ -429,8 +487,163 @@ final class FolderPickerControllerTest extends TestCase
             'path' => '',
         ]));
 
-        // Empty path + multiple roots to the "Libraries" level: one row per root.
+        // Empty path + multiple roots to the Library Paths level: one row per root.
         self::assertSame(['lib1', 'lib2'], $this->childNames());
+    }
+
+    // The Library Paths and Libraries levels
+
+    /**
+     * The list of the library roots holds paths, not libraries, so its crumb says Library
+     * Paths, in Run Task and in the single-folder picker of a destination field alike.
+     */
+    public function testTheRootsOfTheLibrariesScopeAreCalledLibraryPaths(): void
+    {
+        $this->roots([$this->lib1, $this->lib2]);
+
+        $this->children(['path' => '', 'multi' => '1']);
+        self::assertSame([['label' => 'Library Paths', 'path' => '', 'isCurrent' => true, 'level' => '', 'library' => 0]], $this->crumbs());
+
+        $this->controller()->shellPartial(new Request('GET', '/partials/folder-picker', ['select_current' => '1']));
+        self::assertSame('Library Paths', $this->crumbs()[0]['label']);
+
+        $this->children(['path' => $this->lib1 . DIRECTORY_SEPARATOR . 'Movies']);
+        self::assertSame(['Library Paths', 'lib1', 'Movies'], array_column($this->crumbs(), 'label'));
+    }
+
+    public function testTheServerScopeKeepsCallingItsRootsComputer(): void
+    {
+        $this->roots([]);
+
+        $this->controller(null)->childrenPartial(new Request('GET', '/partials/folder-picker/children', ['path' => '', 'scope' => 'server', 'multi' => '1']));
+
+        self::assertSame('Computer', $this->crumbs()[0]['label']);
+    }
+
+    /**
+     * Run Task still opens on Library Paths, and the Libraries crumb before it is where its Up
+     * button goes.
+     */
+    public function testRunTasksLibraryPathsHasLibrariesAboveIt(): void
+    {
+        $this->roots([$this->lib1]);
+
+        $this->controller()->shellPartial(new Request('GET', '/partials/folder-picker', ['multi' => '1', 'library_level' => '1']));
+
+        self::assertSame([$this->lib1], array_column(self::listOf($this->renderedData()['children']), 'path'));
+        self::assertSame([
+            ['label' => 'Libraries', 'path' => '', 'isCurrent' => false, 'level' => 'libraries', 'library' => 0],
+            ['label' => 'Library Paths', 'path' => '', 'isCurrent' => true, 'level' => '', 'library' => 0],
+        ], $this->crumbs());
+        self::assertTrue($this->renderedData()['libraryLevel']);
+        self::assertSame([['id' => 1, 'name' => 'Library 1', 'paths' => [$this->lib1]]], $this->renderedData()['libraries']);
+    }
+
+    /**
+     * The Libraries level lists every library in the order of Settings, each with the paths its
+     * check box checks, including one that has no path to reach.
+     */
+    public function testTheLibrariesLevelListsEachLibraryWithItsPaths(): void
+    {
+        $this->libraries([
+            ['id' => 7, 'name' => 'Films', 'paths' => [$this->lib1, $this->lib2]],
+            ['id' => 3, 'name' => 'Lost', 'paths' => [$this->base . DIRECTORY_SEPARATOR . 'gone']],
+        ]);
+
+        $this->children(['path' => '', 'multi' => '1', 'library_level' => '1', 'level' => 'libraries']);
+
+        self::assertSame([
+            ['name' => 'Films', 'path' => '', 'libraryId' => 7, 'paths' => [$this->lib1, $this->lib2]],
+            ['name' => 'Lost', 'path' => '', 'libraryId' => 3, 'paths' => []],
+        ], $this->renderedData()['children']);
+        self::assertSame([['label' => 'Libraries', 'path' => '', 'isCurrent' => true, 'level' => 'libraries', 'library' => 0]], $this->crumbs());
+        self::assertSame('libraries', $this->renderedData()['level']);
+    }
+
+    public function testALibrarysArrowListsJustItsPathsWithACrumbBackToLibraries(): void
+    {
+        $this->libraries([
+            ['id' => 7, 'name' => 'Films', 'paths' => [$this->lib1]],
+            ['id' => 8, 'name' => 'Series', 'paths' => [$this->lib2]],
+        ]);
+
+        $this->children(['path' => '', 'multi' => '1', 'library_level' => '1', 'level' => 'library', 'library' => '8']);
+
+        self::assertSame([$this->lib2], array_column(self::listOf($this->renderedData()['children']), 'path'));
+        self::assertSame([
+            ['label' => 'Libraries', 'path' => '', 'isCurrent' => false, 'level' => 'libraries', 'library' => 0],
+            ['label' => 'Series', 'path' => '', 'isCurrent' => true, 'level' => 'library', 'library' => 8],
+        ], $this->crumbs());
+        self::assertSame(8, $this->renderedData()['libraryId']);
+    }
+
+    /** A folder opened from a library's paths keeps that library in its crumbs. */
+    public function testAFolderOpenedFromALibraryKeepsItsLibraryInTheCrumbs(): void
+    {
+        $this->libraries([['id' => 7, 'name' => 'Films', 'paths' => [$this->lib1]], ['id' => 8, 'name' => 'Series', 'paths' => [$this->lib2]]]);
+
+        $this->children(['path' => $this->lib1 . DIRECTORY_SEPARATOR . 'Movies', 'multi' => '1', 'library_level' => '1', 'library' => '7']);
+
+        self::assertSame(['Libraries', 'Films', 'lib1', 'Movies'], array_column($this->crumbs(), 'label'));
+        self::assertSame(['libraries', 'library', '', ''], array_column($this->crumbs(), 'level'));
+
+        // A library the folder is not in is not named, and the trail goes through Library Paths.
+        $this->children(['path' => $this->lib1 . DIRECTORY_SEPARATOR . 'Movies', 'multi' => '1', 'library_level' => '1', 'library' => '8']);
+        self::assertSame(['Libraries', 'Library Paths', 'lib1', 'Movies'], array_column($this->crumbs(), 'label'));
+    }
+
+    /**
+     * The Libraries level belongs to Run Task alone, which asks for it. A picker that takes one
+     * folder, or does not ask, answers a request for it with Library Paths.
+     */
+    public function testTheLibrariesLevelIsOnlyForAPickerThatAsksForIt(): void
+    {
+        $this->roots([$this->lib1, $this->lib2]);
+
+        $this->children(['path' => '', 'multi' => '1', 'level' => 'libraries']);
+        self::assertSame(['Library Paths'], array_column($this->crumbs(), 'label'));
+        self::assertSame(['lib1', 'lib2'], $this->childNames());
+
+        $this->children(['path' => '', 'library_level' => '1', 'level' => 'libraries']);
+        self::assertSame(['Library Paths'], array_column($this->crumbs(), 'label'));
+
+        $this->children(['path' => '', 'multi' => '1', 'library_level' => '1', 'level' => 'libraries', 'scope' => 'server']);
+        self::assertSame(['Computer'], array_column($this->crumbs(), 'label'));
+    }
+
+    /**
+     * Two library paths whose folders share a name each name their library on Library Paths,
+     * and a path whose name is its own names none.
+     */
+    public function testAPathWhoseFolderNameAnotherSharesNamesItsLibrary(): void
+    {
+        $sep = DIRECTORY_SEPARATOR;
+        mkdir($this->base . $sep . 'a' . $sep . 'Movies', 0777, true);
+        mkdir($this->base . $sep . 'b' . $sep . 'movies', 0777, true);
+        $this->libraries([
+            ['id' => 1, 'name' => 'Films', 'paths' => [$this->base . $sep . 'a' . $sep . 'Movies', $this->lib1]],
+            ['id' => 2, 'name' => 'Kids', 'paths' => [$this->base . $sep . 'b' . $sep . 'movies']],
+        ]);
+
+        $this->children(['path' => '', 'multi' => '1']);
+
+        $labels = [];
+        foreach (self::listOf($this->renderedData()['children']) as $child) {
+            $labels[Cast::toString($child['name'])] = Cast::toString($child['libraryName'] ?? '');
+        }
+        self::assertSame(['Movies' => 'Films', 'lib1' => '', 'movies' => 'Kids'], $labels);
+    }
+
+    /** @return list<array<array-key, mixed>> */
+    private static function listOf(mixed $rows): array
+    {
+        self::assertIsArray($rows);
+        $list = [];
+        foreach ($rows as $row) {
+            self::assertIsArray($row);
+            $list[] = $row;
+        }
+        return $list;
     }
 
     public function testServerScopeUsesServerRootsInsteadOfLibraryRoots(): void

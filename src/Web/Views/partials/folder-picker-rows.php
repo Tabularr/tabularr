@@ -15,22 +15,41 @@ use App\Web\Presenters\ViewEscape;
  * folder-picker.php for the initial server-rendered state. The including scope
  * has $children, $crumbs and $parentPath set.
  *
+ * A row is a folder, or on the Libraries level a library, whose check box checks every path in
+ * `paths` and whose arrow opens the list of those paths. A crumb and the rows carry the level
+ * they lead to or show, and the library a folder was opened from, which folder-picker.js sends
+ * back when it opens the next level.
+ *
  * Variables read from scope:
- * @param array<int, array{name?: string, path?: string}> $children
- * @param array<int, array{label?: string, path?: string, isCurrent?: bool}> $crumbs
+ * @param array<int, array{name?: string, path?: string, libraryName?: string, libraryId?: int, paths?: list<string>}> $children
+ * @param array<int, array{label?: string, path?: string, isCurrent?: bool, level?: string, library?: int}> $crumbs
  * @param string $parentPath Absolute path of the level being displayed; '' is the roots list.
+ * @param string $level '' for a folder or the roots, and `libraries` or `library` for the levels above them.
+ * @param int $libraryId The library whose paths the level shows or was opened from, or 0.
  */
 
-/** @var array<int, array{name?: string, path?: string}> $children */
+/** @var array<int, array{name?: string, path?: string, libraryName?: string, libraryId?: int, paths?: list<string>}> $children */
 $children = array_values((array) ($children ?? []));
-/** @var array<int, array{label?: string, path?: string, isCurrent?: bool}> $crumbs */
+/** @var array<int, array{label?: string, path?: string, isCurrent?: bool, level?: string, library?: int}> $crumbs */
 $crumbs = array_values((array) ($crumbs ?? []));
 $parentPath = Cast::toString($parentPath ?? '');
+$level = Cast::toString($level ?? '');
+$libraryId = Cast::toInt($libraryId ?? 0);
 $upPath = '';
+$upLevel = '';
+$upLibrary = 0;
 $canGoUp = count($crumbs) > 1;
 if ($canGoUp) {
-    $upPath = Cast::toString($crumbs[count($crumbs) - 2]['path'] ?? '');
+    $upCrumb = $crumbs[count($crumbs) - 2];
+    $upPath = Cast::toString($upCrumb['path'] ?? '');
+    $upLevel = Cast::toString($upCrumb['level'] ?? '');
+    $upLibrary = Cast::toInt($upCrumb['library'] ?? 0);
 }
+$emptyText = match ($level) {
+    'libraries' => 'No library has been added yet.',
+    'library' => 'Tabularr cannot reach any folder of this library.',
+    default => 'This folder has no subfolders.',
+};
 
 // Defines $showPath(), the user's chosen path form, for visible text and tooltips
 // only. Every data-* path attribute below stays in server form.
@@ -39,31 +58,61 @@ require __DIR__ . '/_path-display.php';
 ?>
 <div class="folder-picker__breadcrumb" data-fp-breadcrumb>
     <button type="button" class="btn btn--sm btn--ghost btn--icon folder-picker__up" data-fp-up
-            data-path="<?= ViewEscape::path($upPath) ?>"<?= $canGoUp ? '' : ' disabled' ?>><i class="fa-solid fa-turn-up"></i>
+            data-path="<?= ViewEscape::path($upPath) ?>" data-level="<?= ViewEscape::escape($upLevel) ?>"
+            data-library="<?= $upLibrary ?>"<?= $canGoUp ? '' : ' disabled' ?>><i class="fa-solid fa-turn-up"></i>
     </button>
     <?php foreach ($crumbs as $i => $crumb): ?>
         <?php
         $crumbLabel = Cast::toString($crumb['label'] ?? '');
         $crumbPath = Cast::toString($crumb['path'] ?? '');
         $crumbIsCurrent = !empty($crumb['isCurrent']);
+        $crumbLevel = Cast::toString($crumb['level'] ?? '');
+        $crumbLibrary = Cast::toInt($crumb['library'] ?? 0);
         ?>
         <?php if ($i > 0): ?><span class="folder-picker__crumb-sep" aria-hidden="true">›</span><?php endif; ?>
         <?php if ($crumbIsCurrent): ?>
             <span class="folder-picker__crumb is-current"><?= ViewEscape::escape($crumbLabel) ?></span>
         <?php else: ?>
             <button type="button" class="folder-picker__crumb" data-fp-crumb
-                    data-path="<?= ViewEscape::path($crumbPath) ?>"><?= ViewEscape::escape($crumbLabel) ?></button>
+                    data-path="<?= ViewEscape::path($crumbPath) ?>" data-level="<?= ViewEscape::escape($crumbLevel) ?>"
+                    data-library="<?= $crumbLibrary ?>"><?= ViewEscape::escape($crumbLabel) ?></button>
         <?php endif; ?>
     <?php endforeach; ?>
 </div>
-<div class="folder-picker__rows" data-fp-rows data-parent-path="<?= ViewEscape::path($parentPath) ?>">
+<div class="folder-picker__rows" data-fp-rows data-parent-path="<?= ViewEscape::path($parentPath) ?>"
+     data-level="<?= ViewEscape::escape($level) ?>" data-library="<?= $libraryId ?>">
     <?php if (empty($children)): ?>
-        <?= EmptyState::line('This folder has no subfolders.') ?>
+        <?= EmptyState::line($emptyText) ?>
     <?php else: ?>
         <?php foreach ($children as $child): ?>
             <?php
             $childName = Cast::toString($child['name'] ?? '');
             $childPath = Cast::toString($child['path'] ?? '');
+            $childLibraryName = Cast::toString($child['libraryName'] ?? '');
+            ?>
+            <?php if (isset($child['libraryId'])): ?>
+                <?php $childPaths = array_values(array_map(strval(...), (array) ($child['paths'] ?? []))); ?>
+                <div class="folder-picker__row" data-fp-library="<?= Cast::toInt($child['libraryId']) ?>"
+                     data-name="<?= ViewEscape::escape($childName) ?>" data-paths="<?= ViewEscape::jsonAttribute($childPaths) ?>">
+                    <button type="button" class="folder-picker__row-select" data-fp-checkbox
+                            aria-label="Add the <?= ViewEscape::escape($childName) ?> library to selection"<?= $childPaths === [] ? ' disabled' : '' ?>>
+                        <i class="<?= Icon::SelectedCheck->classes() ?>"></i>
+                    </button>
+                    <button type="button" class="folder-picker__row-open" data-fp-enter
+                            aria-label="Open the <?= ViewEscape::escape($childName) ?> library">
+                        <i class="<?= Icon::FolderPickerLibrary->classes() ?> folder-picker__row-icon" aria-hidden="true"></i>
+                        <span class="folder-picker__row-name"<?= ValueTitle::attribute($childName) ?>><?= ViewEscape::escape($childName) ?></span>
+                        <?php if ($childPaths === []): ?>
+                            <span class="folder-picker__row-note">Tabularr cannot reach its folders</span>
+                        <?php endif; ?>
+                        <span class="folder-picker__row-enter" aria-hidden="true">
+                            <i class="<?= Icon::ExpandFolder->classes() ?>"></i>
+                        </span>
+                    </button>
+                </div>
+                <?php continue; ?>
+            <?php endif; ?>
+            <?php
             if ($childPath === '') {
                 continue;
             }
@@ -79,6 +128,9 @@ require __DIR__ . '/_path-display.php';
                         aria-label="Open <?= ViewEscape::escape($childName) ?>">
                     <i class="fa-solid fa-folder folder-picker__row-icon" aria-hidden="true"></i>
                     <span class="folder-picker__row-name"<?= ValueTitle::attribute($childName) ?>><?= ViewEscape::escape($childName) ?></span>
+                    <?php if ($childLibraryName !== ''): ?>
+                        <span class="folder-picker__row-note">in the <?= ViewEscape::escape($childLibraryName) ?> library</span>
+                    <?php endif; ?>
                     <span class="folder-picker__row-enter" aria-hidden="true">
                         <i class="<?= Icon::ExpandFolder->classes() ?>"></i>
                     </span>

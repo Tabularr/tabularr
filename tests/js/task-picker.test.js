@@ -624,6 +624,8 @@ describe('dashboard folder-selection step', () => {
         expect(document.getElementById('task-picker-sidebar').classList.contains('is-disabled')).toBe(true);
         const folderRequest = globalThis.fetch.mock.calls.find(([url]) => url.startsWith('/partials/folder-picker'));
         expect(folderRequest[0]).not.toContain('select_current=1');
+        // Run Task's picker has the Libraries level above Library Paths.
+        expect(folderRequest[0]).toContain('library_level=1');
     });
 
     it('opens the media header action on the tasks, and the folders it chooses are the target', async () => {

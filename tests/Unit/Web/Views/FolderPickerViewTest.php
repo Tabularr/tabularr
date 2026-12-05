@@ -40,6 +40,66 @@ final class FolderPickerViewTest extends TestCase
         self::assertStringContainsString('btn--icon folder-picker__up', $html);
     }
 
+    /**
+     * A library row checks its paths and opens their list, a library with no path to reach says
+     * so, and the crumbs and the Up button name the level they lead to.
+     */
+    public function testTheLibrariesLevelDrawsALibraryRowThatHoldsItsPaths(): void
+    {
+        $html = $this->renderer->render('partials/folder-picker-rows.php', [
+            'children' => [
+                ['name' => 'Films', 'path' => '', 'libraryId' => 7, 'paths' => ['/media/a/Movies', '/media/b/Movies']],
+                ['name' => 'Lost', 'path' => '', 'libraryId' => 3, 'paths' => []],
+            ],
+            'crumbs' => [['label' => 'Libraries', 'path' => '', 'isCurrent' => true, 'level' => 'libraries', 'library' => 0]],
+            'parentPath' => '',
+            'level' => 'libraries',
+            'libraryId' => 0,
+        ]);
+
+        self::assertStringContainsString('data-fp-library="7"', $html);
+        self::assertStringContainsString('data-paths="[&quot;/media/a/Movies&quot;,&quot;/media/b/Movies&quot;]"', $html);
+        self::assertStringContainsString('aria-label="Add the Films library to selection">', $html);
+        self::assertStringContainsString('aria-label="Add the Lost library to selection" disabled>', $html);
+        self::assertStringContainsString('Tabularr cannot reach its folders', $html);
+        self::assertStringContainsString('data-level="libraries" data-library="0">', $html);
+        self::assertStringNotContainsString('data-fp-folder', $html);
+    }
+
+    public function testAPathRowNamesItsLibraryAndTheUpButtonLeadsToLibraries(): void
+    {
+        $html = $this->renderer->render('partials/folder-picker-rows.php', [
+            'children' => [['name' => 'Movies', 'path' => '/media/a/Movies', 'libraryName' => 'Films'], ['name' => 'Shows', 'path' => '/media/Shows']],
+            'crumbs' => [
+                ['label' => 'Libraries', 'path' => '', 'isCurrent' => false, 'level' => 'libraries', 'library' => 0],
+                ['label' => 'Library Paths', 'path' => '', 'isCurrent' => true, 'level' => '', 'library' => 0],
+            ],
+            'parentPath' => '',
+        ]);
+
+        self::assertSame(1, substr_count($html, 'folder-picker__row-note'));
+        self::assertStringContainsString('<span class="folder-picker__row-note">in the Films library</span>', $html);
+        self::assertMatchesRegularExpression('/data-fp-up\s+data-path="" data-level="libraries"\s+data-library="0">/', $html);
+        self::assertStringContainsString('data-fp-crumb', $html);
+    }
+
+    public function testOnlyAPickerWithTheLibrariesLevelCarriesTheLibraries(): void
+    {
+        $data = [
+            'multi' => true, 'name' => '', 'target' => '', 'pickerId' => '', 'scope' => 'libraries', 'selectCurrent' => false,
+            'children' => [], 'crumbs' => [], 'parentPath' => '', 'errorMessage' => '',
+        ];
+
+        $plain = $this->renderer->render('partials/folder-picker.php', $data);
+        $leveled = $this->renderer->render('partials/folder-picker.php', [
+            'libraryLevel' => true,
+            'libraries' => [['id' => 7, 'name' => 'Films', 'paths' => ['/media/Movies']]],
+        ] + $data);
+
+        self::assertStringNotContainsString('data-library-level', $plain);
+        self::assertStringContainsString('data-library-level="1" data-libraries="[{&quot;id&quot;:7,&quot;name&quot;:&quot;Films&quot;,&quot;paths&quot;:[&quot;/media/Movies&quot;]}]"', $leveled);
+    }
+
     public function testFooterNamesSingleAndMultiSelectActions(): void
     {
         $data = [
