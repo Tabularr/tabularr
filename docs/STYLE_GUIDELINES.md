@@ -289,7 +289,7 @@ The rules for a name:
 | `--warning` | The solid warning color |
 | `--warning-hover` | The solid warning color under the pointer |
 | `--warning-bg` | The warning wash behind a row, a badge, or an icon |
-| `--warning-text-muted` | Supporting warning text, such as a detail line |
+| `--warning-text` | Warning text on a surface, such as the line that says why a check failed |
 | `--danger-icon` | An error icon on a surface or on the danger wash |
 | `--text-emphasis` | Neutral text that should be read first |
 | `--border-muted` | A faint neutral separator |

@@ -101,15 +101,15 @@ Every settings page is built from the pieces below and nothing else.
 | Piece | Number |
 |---|---|
 | Page title | `--text-title`, weight 700, letter-spacing -0.01em. The subtitle is `--text-sm` secondary and holds two lines at every width, which every page's description fits, so a page that needs more says it in a section rather than losing words to the clamp. |
-| Section title | `--text-heading`, weight 700, with a 30 by 30 icon tile at `--radius-lg` on `--accent-10` |
+| Section title | `--text-heading`, weight 700, with a 28 by 28 icon tile, `icon-tile--sm`, at `--radius-md` on `--accent-bg` |
 | Section description | `--text-label`, secondary, absent when the fields say it |
 | Row label | `--text-sm`, weight 600 |
 | Row description | `--text-label`, secondary, line-height 1.45, max-width 640px |
-| Row grid | `minmax(0, 1fr) 250px`, gap `--space-10`, padding `--space-7` top and bottom, divider `--border-color-subtle` |
+| Row grid | `minmax(0, 1fr) 250px`, gap `--space-10`, padding `--space-7` top and bottom, divider `--border-muted` |
 | Standard control | `--ctl-height`, radius `--ctl-radius` for a field and `--radius-lg` for a button |
 | Compact control | `--ctl-height-sm`. A row action button is 24px. |
 | Toggle | 36 by 20 with a 14px knob |
-| Section card | `--bg-elevated`, 1px `--border-color`, `--radius-xl`, never a card inside a card |
+| Section card | `--bg-elevated`, 1px `--border`, `--radius-xl`, never a card inside a card |
 | Section rail | 190px wide, 160px below 1200px, a strip of pill links above the sections below 960px |
 | Sections column | The page body less the nav and the rail, with no cap of its own |
 | Tag | Advanced on the neutral tone, Development options on the warning tone, both `badge--sm`. A Mac window adds Windows and Linux only after a row label it disables, neutral and `badge--sm`. |
