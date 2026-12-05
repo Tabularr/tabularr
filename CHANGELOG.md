@@ -237,6 +237,17 @@ All notable changes to this project are documented here. The format follows
   read through the index of every path in the library, about 5 seconds on a library of a million
   files, and now reads each folder from its own place in an index, in under 20 ms. A sort by a column
   Tabularr no longer knows, which falls back to Path, reads the same index.
+- **Performance — MediaInfo starts the next files before it saves what it read.** A library scan
+  saved the answers of the reads that ended before it started new reads in their place, so a
+  save that waited for another step of the scan left those places empty for the wait. It now
+  starts the next reads first. On a lab guest running the package, a scan that read 10,000
+  changed files of a library of a million read 25.3 files a second, against 24.4 before, and
+  27.2 against 26.4 when the copy was laid in again.
+- **Performance — A new worker of the web server reads its list of pages while it starts.** It
+  built that list on its first request, which held a new worker's first page on Windows. The list
+  is now built before the worker takes requests. On a lab guest running the
+  package, which starts its workers before they answer, a new worker's first request took a median
+  of 2 ms, as before. The log also says how long the start spent on `config.json`.
 
 - **UI — Every list with bullets or numbers stands at the same indent.** The gate pages, dialogs, help
   pages, confirmations, and notes in Settings each set their own room before a list's markers, from
@@ -680,6 +691,18 @@ All notable changes to this project are documented here. The format follows
   with nothing new is none. Over a large library of movies the bar read about half when the file
   scan ended and then crept to 98% for the rest of the run, most of its time. The bar now prices
   each of those steps by every title in scope and the requests each title takes.
+- **Library — The progress bar of Deep Scan & Update no longer waits at 99% while the merge catches
+  up.** A connection turned on or off leaves every title it touches owing a merge, and the next
+  scan pays those merges after its own, but the bar priced none of them. On a lab guest running the
+  package, a Deep Scan & Update of two series folders whose copy owed about 69,500 merges held the
+  bar at 99% for about 110 seconds. The bar now counts the owed merges into the merge step and
+  prices a merge by what the providers changed and by the files of each changed title, so on the
+  same run it climbed from 70% to 99% through those seconds.
+- **Library — The progress bar of a scan with no media server no longer waits on the check for
+  unlisted files.** That check was priced at 3.7 seconds whatever it opened, which is what it takes
+  when it asks three media servers, so a Music scan with Lidarr and no media server read 42% when
+  the check began and then jumped, though the check took 5 ms on that lab guest. It is now priced
+  at 1.23 seconds for each media server the scan reads.
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
   When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`
