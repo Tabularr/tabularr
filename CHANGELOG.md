@@ -188,6 +188,13 @@ All notable changes to this project are documented here. The format follows
 
 - **Docs — Install with Docker says why a rollback needs `.local` and `.config` deleted,** because
   the container can otherwise restart over and over on the web server's certificate store.
+- **Docs — The manual's task pages are shorter and say what a newcomer needs.** The rename pages
+  give the long pitfalls about a stopped run and the folders beside a video in two sentences and
+  link to the whole text on Rename from Template, and Edit Tracks, Shorten Long Paths for Windows,
+  Rename Files to Episode Order, Fix Audio Sync Delay, Check Browser Stream Skips, Write NFO Files, and
+  Rename from MediaInfo say the same in fewer, plainer words. The pages write FFmpeg and FFprobe
+  as Settings does, put another program's labels in quotes, and say what Tabularr does rather
+  than what a test once showed.
 - **Internal — Every index of the media, MediaInfo, media server, and metadata provider tables
   that a statement reads is held by a test of that statement's plan.** 67 of them now have a test
   that plans the statement the app runs on a large library's statistics and fails when the index
@@ -892,6 +899,12 @@ All notable changes to this project are documented here. The format follows
   Stable as an update channel, and Triggers said to paste a password where the calling app takes
   the token in its Password field. The Keyboard page now lists *Copy Rows as Text*, and Media
   Tools says how a Mac gets its tools and where `config.json` is.
+- **Docs — Seven task pages of the manual give the right names and examples.** Find Mixed Audio
+  Language quotes the line the task writes, Find Renamed Title Folders filters on `ID changed`,
+  Add Titles Back to Media Manager names the *Files to List* option, Fix AAC 5.1 Channel Layout's
+  second example uses a layout the task fixes at its defaults, Rename from MediaInfo's first
+  example names the *Language-Tag Folders* it needs, Fix Subtitle Files' French example is in
+  French, and Convert Embedded VTT to SRT shows its own VTT track.
 - **Desktop — On KDE Plasma, opening Tabularr again brings its open window to the front.** A second
   launch from the application menu or from a terminal left the window behind the one in front and
   only marked its button in the taskbar, because the window was raised without the launch's

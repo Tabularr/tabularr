@@ -29,7 +29,7 @@ The text of every cue stays as it was.
 
 1. It finds every video whose media information lists an SRT or MP4 timed text track. The run's file types, MKV and the MP4 family by default, narrow that list.
 2. It reads the options. With an offset of 0 and the speed at *No Change*, the video is skipped with "No timing change" before any track is read.
-3. It reads the video's subtitle tracks and keeps the SRT tracks the *Tracks* options select. A Matroska file is read with mkvmerge. An MP4 is read from ffprobe's subtitle streams, with the track names from the stored media information.
+3. It reads the video's subtitle tracks and keeps the SRT tracks the *Tracks* options select. A Matroska file is read with mkvmerge. An MP4 is read from FFprobe's subtitle streams, with the track names from the stored media information.
 4. It extracts each selected track and changes its cue times. A track with no cue time in it stays as it is. So does a track that would lose every cue, such as a forced track of one early cue, and the video's other tracks are synced.
 5. It refuses a change that would keep some but less than half the cues of a track of more than 10 cues, and the video then fails with nothing written. A video whose every track would lose all its cues fails too.
 6. It writes every changed track back in one pass and checks the new video before it goes further, then keeps the original video and installs the new one in its place, or holds it in *Staged Files*.
@@ -46,7 +46,7 @@ With *Auto-accept Output* on, the original video moves to [the trash](/manual/ta
 
 <!-- task:needs b3fc5052 -->
 
-It needs mkvmerge and mkvextract for a Matroska file, and ffmpeg for an MP4. Each video needs only the tools of its own container, so a video whose tool cannot run is skipped with "A tool it needs cannot run", and the run goes on. {page:Settings.Tools} shows where Tabularr finds each tool.
+It needs mkvmerge and mkvextract for a Matroska file, and FFmpeg for an MP4. Each video needs only the tools of its own container, so a video whose tool cannot run is skipped with "A tool it needs cannot run", and the run goes on. {page:Settings.Tools} shows where Tabularr finds each tool.
 
 It needs the media information of each video, which a library scan reads, both to find the video and, for an MP4, to read its tracks.
 

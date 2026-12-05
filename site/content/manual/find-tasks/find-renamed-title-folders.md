@@ -48,7 +48,7 @@ Sonarr and Radarr can write the title's number at TVDB or TMDB into its folder n
 5. It compares the two names: the IDs first, then the title, the year, and the spelling. A Wrong title held row compares no names and suggests no folder, because the suggested name belongs to the other title.
 6. It changes nothing in Sonarr or Radarr and renames no folder.
 
-The report opens sorted by priority, so the folders where Sonarr or Radarr holds the wrong title come first, then those with a changed ID. Filter on the Differences column to see one kind, such as only `Id changed`.
+The report opens sorted by priority, so the folders where Sonarr or Radarr holds the wrong title come first, then those with a changed ID. Filter on the Differences column to see one kind, such as only `ID changed`.
 
 ### Undo
 

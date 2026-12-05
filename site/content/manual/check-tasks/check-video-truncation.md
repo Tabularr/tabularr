@@ -90,7 +90,7 @@ The task asks for one frame, so damage after it goes unread. {task:0c099b81} rea
 
 ## Examples
 
-A season of two-minute episodes at the default *Probe Distance from End* of 5 seconds, each a real file.
+A season of two-minute episodes at the default *Probe Distance from End* of 5 seconds.
 
 | File | What it holds | Result | Its line in the task monitor |
 |---|---|---|---|

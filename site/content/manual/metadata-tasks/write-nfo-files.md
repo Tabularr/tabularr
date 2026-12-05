@@ -88,7 +88,15 @@ The values are the ones in the media table and in the media panel, so a source y
 
 ### The episode each file names
 
-A video's file names the episode the video holds. Where Sonarr manages the series, that is the episode Sonarr put the video on, with one exception: when the video's own name holds the title of another episode of the series, and no media server shows a third episode for it, the file names the episode of that title, with its summary and air date. This is what happens to a series whose files are named in its DVD order, such as `Wonderfalls - S01E03 - Karma Chameleon.mkv`, while Sonarr numbers the episodes in the order they aired. A media server alone never takes the place of Sonarr's episode, because Plex numbers a video whose name holds no title in TMDB's order once it no longer reads TVDB. A name that holds another episode's title only by chance keeps Sonarr's episode too. `Show - S01E03 - Pilot Program.mkv` stays on the episode Sonarr calls The Pilot Programs, because its words are close to that name, and a name stays on Sonarr's episode whenever another video is already the episode it seems to name.
+A video's file names the episode the video holds. Where Sonarr manages the series, that is the episode Sonarr put the video on, with one exception for a series whose files are named in another order than Sonarr numbers it.
+
+Take `Wonderfalls - S01E03 - Karma Chameleon.mkv`, named in the DVD order, while Sonarr numbers the episodes in the order they aired and puts this video on another episode. The name holds the title of another episode of the series, so the file names the episode Karma Chameleon, with its summary and air date. This happens only when no media server shows a third episode for the video.
+
+Sonarr's episode stays in these cases:
+
+- A media server alone never takes the place of Sonarr's episode, because Plex numbers a video whose name holds no title in TMDB's order once it no longer reads TVDB.
+- A name that holds another episode's title only by chance stays on Sonarr's episode. `Show - S01E03 - Pilot Program.mkv` stays on the episode Sonarr calls The Pilot Programs, because its words are close to that title.
+- A name stays on Sonarr's episode whenever another video is already the episode it seems to name.
 
 ## How it works
 
@@ -171,7 +179,7 @@ It names the file of each movie after its video, or `movie.nfo`, and Plex, Jelly
 
 ### Files Written by Others
 
-Sonarr, Radarr, Lidarr, Jellyfin, Emby, and other programs write files of the same names, and so may you. *Leave Alone* keeps every one of them. *Fill Missing Tags* adds only the tags a file lacks, such as a plot or a studio, and keeps every other byte of it as it was. *Replace* writes another. Both move the old file to the trash first.
+Sonarr, Radarr, Lidarr, Jellyfin, Emby, and other programs write files of the same names, and so may you. *Leave Alone* keeps every one of them. *Fill Missing Tags* adds only the tags a file lacks, such as a plot or a studio, and keeps every other byte of it as it was. *Replace* writes another. *Fill Missing Tags* and *Replace* both move the old file to the trash first.
 
 <!-- fold What does Fill Missing Tags add? -->
 
@@ -179,7 +187,7 @@ It adds a title's name, plot, tagline, runtime, content rating, genres, countrie
 
 An album's file names its label twice, as `label` for Kodi and `studio` for Jellyfin, and its summary as `review` or `plot`. A file that names one of them already gets neither from the fill, because the value is the file's own.
 
-A tag it added follows its source: it changes when the source does, and goes when the source has no value any more. Edit one and it is yours. Delete one and the next run under *Fill Missing Tags* adds it again, because the file lacks it, while *Leave Alone* and *Rewrite Own Files Only* add nothing. A file that moves with its video, as a rename does, keeps the tags it added as its own. Jellyfin reads an album's file back, and what it read of an added tag never counts as a source, so a value can't keep itself in the file. A file it cannot read whole and one in UTF-16 are left alone, and the result says why.
+A tag it added follows its source: it changes when the source does, and goes when the source has no value any more. Edit one and it is yours. Delete one and the next run under *Fill Missing Tags* adds it again, because the file lacks it, while *Leave Alone* and *Rewrite Own Files Only* add nothing. A file that moves with its video, as a rename does, keeps the tags it added as its own. Jellyfin reads an album's file back, and what it read of an added tag never counts as a source, so a value cannot keep itself in the file. A file it cannot read whole and one in UTF-16 are left alone, and the result says why.
 
 <!-- /fold -->
 
@@ -234,7 +242,7 @@ Nothing is written into a library path that is read only, or while {setting:libr
 
 ### Other apps can replace the files
 
-Sonarr and Radarr write the same files while Kodi (XBMC) / Emby is on there, under *Settings → Metadata*, and Lidarr while Album Metadata is checked in it. Lidarr's `artist.nfo` is no file Tabularr writes. Jellyfin and Emby save them in each library that has Nfo checked under Metadata savers. Their file would take the place of Tabularr's, and Tabularr then leaves it alone. The options name those that write for the files you chose, and so does {page:Settings.Status} once the task has written files. Turn it off there, or leave those titles to them.
+Sonarr and Radarr write the same files while "Kodi (XBMC) / Emby" is on there, on their "Settings" page under "Metadata", and Lidarr while "Album Metadata" is checked in it. Lidarr's `artist.nfo` is no file Tabularr writes. Jellyfin and Emby save them in each library that has "Nfo" checked under "Metadata savers". Their file would take the place of Tabularr's, and Tabularr then leaves it alone. The options name those that write for the files you chose, and so does {page:Settings.Status} once the task has written files. Turn it off there, or leave those titles to them.
 
 ### A library that indexes NFO files
 

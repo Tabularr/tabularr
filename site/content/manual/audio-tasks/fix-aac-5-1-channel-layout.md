@@ -96,7 +96,7 @@ The task reads only videos, so a run on a folder passes over a 6-channel `.m4a` 
 
 ## Examples
 
-An episode whose English track is hexagonal AAC, at the defaults.
+An episode whose English track is hexagonal AAC, at the defaults. The tag names a track by its number in the file, where the video is track 1, while the list below numbers the audio tracks on their own, so Audio 1 is Track 2 in the tag.
 
 ```text title="Before"
 Audio 1  English  AAC  6 channels  L R C Cb Lb Rb  384 kb/s
@@ -109,10 +109,10 @@ Re-encoded: Track 2 · L R C Cb Lb Rb
 Audio 1  English  AAC  6 channels  C L R Ls Rs LFE  384 kb/s
 ```
 
-An anime episode whose ASS subtitles carry their font as an attachment keeps it.
+An anime episode whose ASS subtitles carry their font as an attachment keeps it, also at the defaults.
 
 ```text title="Before"
-Audio 1  Japanese  AAC  6 channels  L R C Ls Rs Cb
+Audio 1  Japanese  AAC  6 channels  L R C Cb Lb Rb
 Text  1  English   ASS
 Attachment  DejaVuSans-Bold.ttf
 ```
