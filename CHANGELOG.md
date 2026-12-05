@@ -306,7 +306,7 @@ All notable changes to this project are documented here. The format follows
 
 - **Backup — A backup whose settings or jobs hold a backslash followed by the text u0000 can be
   restored.** A restore refuses a backup that holds a path with a NUL byte, which JSON writes as
-  ` `, and it also refused a backup whose path held a backslash followed by the letters u0000,
+  `\u0000`, and it also refused a backup whose path held a backslash followed by the letters u0000,
   which holds no such byte. It now counts the backslashes before each match and refuses only the
   real byte.
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
