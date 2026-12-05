@@ -295,6 +295,10 @@ of series as Plex names it, such as `tmdbAiring` or `aired`, which the Episode M
 for a series that sets no order of its own. A read of the libraries that gets no answer for it
 keeps the value an earlier read stored, and the column stays empty until the first read.
 
+V297 adds the triggers that write to the change journal each file whose video, audio, or text
+track is added, changed, or removed, so a kept Folder view that reads a track stays kept while a
+scan reads MediaInfo, as "Change journal" below says. It changes no row.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write
@@ -302,9 +306,10 @@ the ID of each file, media item, and title whose row changes in a column a Folde
 read, numbered by an AUTOINCREMENT sequence. A trigger writes a row only when an update gives one
 of those columns a new value, and a delete writes the ID it removes. A new file writes no row,
 because a reader takes every `media_files` ID above the highest it saw, and so a scan's inserts take
-no statement journal for a trigger. A file's general MediaInfo row is the exception, because a
-scan writes it after the file's own row, so a new one writes the file's ID as well. V292 creates
-the table and its triggers, V295 adds the triggers of `mediainfo_general_tracks`, and a fresh
+no statement journal for a trigger. A file's general MediaInfo row and its video, audio, and text
+tracks are the exception, because a scan writes them after the file's own row, so a new one writes
+the file's ID as well. V292 creates the table and its triggers, V295 adds the triggers of
+`mediainfo_general_tracks`, V297 those of the three track tables, and a fresh
 database gets them all from `CurrentSchema`. The journal stays in the main database because a trigger cannot
 write to another one.
 

@@ -181,11 +181,11 @@ at a time. A view is also built again after a restore, because the restored chan
 a token other than the one the view keeps.
 
 A view is kept only when its filter reads the journaled tables once each, for the file's own row,
-its general MediaInfo row, its media item, its title, and its entry link, and reads only the
-columns the journal watches. The
+its general MediaInfo row, its video, audio, and text tracks, its media item, its title, and its
+entry link, and reads only the columns the journal watches. The
 clause that leaves out hidden work folders is the one second read of `media_files` that is allowed,
-because it tests only the file's own row. Any other table the filter reads, such as a MediaInfo
-track table, is followed by its change count, and a write to it marks the view stale, so pages
+because it tests only the file's own row. Any other table the filter reads, such as a file's music
+tags, is followed by its change count, and a write to it marks the view stale, so pages
 count it the usual way until the next build. A Folder view with a search, a path, a sort by folder,
 a task result, or files that were removed is not kept.
 

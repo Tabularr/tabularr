@@ -173,19 +173,60 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         self::assertSame([], $this->rows('SELECT id FROM runtime.cache_folder_views'));
     }
 
-    /** A view whose filter reads a video track is kept by the change count of the video tracks, and a write to them leaves the view stale. */
+    /** A view whose filter reads a file's music tags is kept by the change count of the tags, and a write to them leaves the view stale. */
     public function testAWriteToATableTheJournalDoesNotCoverLeavesTheViewStale(): void
     {
-        $this->exec('INSERT INTO mediainfo_video_tracks (media_file_id, width) VALUES (100, 3840)');
-        $rules = [['source' => 'video', 'field' => 'width', 'operator' => 'gte', 'values' => ['3840'], 'enabled' => true]];
+        $this->exec("INSERT INTO mediainfo_music_tags (media_file_id, album) VALUES (100, 'Shades of Purple')");
+        $rules = [['source' => 'music', 'field' => 'album', 'operator' => 'eq', 'values' => ['Shades of Purple'], 'enabled' => true]];
         $paginator = $this->paginator();
         self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules));
         self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_folder_views WHERE stale = 0'));
 
-        $this->exec('INSERT INTO mediainfo_video_tracks (media_file_id, width) VALUES (200, 3840)');
+        $this->exec("INSERT INTO mediainfo_music_tags (media_file_id, album) VALUES (200, 'Shades of Purple')");
 
         self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules));
         self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_folder_views WHERE stale = 1'));
+    }
+
+    /**
+     * The journal names each file whose video, audio, or text track a scan adds, changes, or
+     * removes, so a view whose filter reads a track, such as one of the 4K files, stays kept and
+     * exact across the writes of a scan that reads MediaInfo rather than going stale on the first.
+     */
+    public function testAViewOfATrackStaysKeptAcrossItsWrites(): void
+    {
+        $this->exec('INSERT INTO mediainfo_video_tracks (media_file_id, stream_order, width) VALUES (100, 0, 3840)');
+        $this->exec('INSERT INTO mediainfo_video_tracks (media_file_id, stream_order, width) VALUES (102, 0, 1920)');
+        $this->exec("INSERT INTO mediainfo_audio_tracks (media_file_id, stream_order, language) VALUES (100, 1, 'en')");
+        $this->exec('DELETE FROM media_changes');
+        $views = [
+            'video' => [['source' => 'video', 'field' => 'width', 'operator' => 'gte', 'values' => ['3840'], 'enabled' => true]],
+            'audio' => [['source' => 'audio', 'field' => 'language', 'operator' => 'eq', 'values' => ['en'], 'enabled' => true]],
+            'text' => [['source' => 'text', 'field' => 'language', 'operator' => 'eq', 'values' => ['en'], 'enabled' => true]],
+        ];
+        $paginator = $this->paginator();
+        foreach ($views as $rules) {
+            self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules));
+        }
+        self::assertCount(3, $this->rows('SELECT id FROM runtime.cache_folder_views WHERE stale = 0'));
+
+        $writes = [
+            'a new video track' => fn() => $this->exec('INSERT INTO mediainfo_video_tracks (media_file_id, stream_order, width) VALUES (200, 0, 3840)'),
+            'a changed width' => fn() => $this->exec('UPDATE mediainfo_video_tracks SET width = 3840 WHERE media_file_id = 102'),
+            'a width no longer matching' => fn() => $this->exec('UPDATE mediainfo_video_tracks SET width = 1280 WHERE media_file_id = 100'),
+            'a removed video track' => fn() => $this->exec('DELETE FROM mediainfo_video_tracks WHERE media_file_id = 200'),
+            'a new audio track' => fn() => $this->exec("INSERT INTO mediainfo_audio_tracks (media_file_id, stream_order, language) VALUES (102, 1, 'en')"),
+            'a removed audio track' => fn() => $this->exec('DELETE FROM mediainfo_audio_tracks WHERE media_file_id = 100'),
+            'a new text track' => fn() => $this->exec("INSERT INTO mediainfo_text_tracks (media_file_id, stream_order, language) VALUES (200, 2, 'en')"),
+            'a changed text language' => fn() => $this->exec("UPDATE mediainfo_text_tracks SET language = 'fr' WHERE media_file_id = 200"),
+        ];
+        foreach ($writes as $write => $apply) {
+            $apply();
+            foreach ($views as $view => $rules) {
+                self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules), 'The ' . $view . ' view after ' . $write);
+            }
+            self::assertCount(3, $this->rows('SELECT id FROM runtime.cache_folder_views WHERE stale = 0'), 'Still kept after ' . $write);
+        }
     }
 
     /**

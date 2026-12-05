@@ -40,8 +40,8 @@ use App\Core\Utils\RowCast;
  * view saw, runs each of them through the view's filter again, and moves each file that left the
  * view, joined it, or moved to another folder, so the counts stay those of a full count.
  *
- * The journal covers what a file's own row, its general MediaInfo row, its media item, its title,
- * and its item's entry link hold. A view whose filter reads any of those tables more than once, as a rule over a title's other
+ * The journal covers what a file's own row, its general MediaInfo row, its video, audio, and text
+ * tracks, its media item, its title, and its item's entry link hold. A view whose filter reads any of those tables more than once, as a rule over a title's other
  * files does, other than the clause that leaves out the files of hidden work folders, which reads
  * only the file's own row, or reads a column the journal does not watch, or a TEMP table, is not kept, and is
  * counted as it was before. Any other table its filter reads is kept by its change count, see
