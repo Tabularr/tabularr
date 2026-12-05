@@ -112,7 +112,7 @@ Every settings page is built from the pieces below and nothing else.
 | Section card | `--bg-elevated`, 1px `--border`, `--radius-xl`, never a card inside a card |
 | Section rail | 190px wide, 160px below 1200px, a strip of pill links above the sections below 960px |
 | Sections column | The page body less the nav and the rail, with no cap of its own |
-| Tag | Advanced on the neutral tone, Development options and the rail's Dev badge on the info tone, because showing them is the person's own choice, all `badge--sm`. A Mac window adds Windows and Linux only after a row label it disables, neutral and `badge--sm`. |
+| Tag | Advanced on the neutral tone, `badge--sm`. A Mac window adds Windows and Linux only after a row label it disables, neutral and `badge--sm`. |
 | Unit inside a number field | `--text-micro` uppercase, `--text-muted`, no chip chrome |
 | Gaps | Section to section `--space-11`, which a master and detail frame keeps to the section after it, header to card `--space-5`, actions `--space-4`, icon to label `--space-3` |
 | Breakpoints | Below 1200px the rail narrows. Below 960px the sidebar is an icon rail, the section rail is a strip, and every row stacks. 720px is the floor. |
@@ -136,7 +136,7 @@ the Show advanced rule. A piece shared across the app is a component of
 | `.settings-action-bar-actions` | Reset Defaults as `.btn.btn--ghost`, then Save as `.btn.btn--primary`. At most one primary button, and it is the last button. The page's help is the top bar's question mark. |
 | `.settings-page-main` | The sections column. |
 | `.settings-section` | One section, with an `id` the rail points at. |
-| `.settings-section-head`, `.settings-section-text`, `.settings-section-actions` | The header `$sectionHead()` renders: an `icon-tile icon-tile--sm`, the `<h2>` with its tag and the `<p>`, and the section's buttons. The buttons and a save message take at most half the head and wrap there, so neither squeezes the title nor runs over the rail. Below 960px they take a line of their own under the description, lined up with its text after the icon tile. A section marked `dev` takes `icon-tile--info`. |
+| `.settings-section-head`, `.settings-section-text`, `.settings-section-actions` | The header `$sectionHead()` renders: an `icon-tile icon-tile--sm`, the `<h2>` with its tag and the `<p>`, and the section's buttons. The buttons and a save message take at most half the head and wrap there, so neither squeezes the title nor runs over the rail. Below 960px they take a line of their own under the description, lined up with its text after the icon tile. |
 | `.card`, `.card--flush` | The card holding the rows, the shared [Card](STYLE_GUIDELINES.md#card). A flush card holds a table. |
 | `.settings-section-rows` | Ordinary rows inside a flush card, above a table or a loaded island. |
 | `.settings-row`, `.settings-row-key`, `.settings-row-desc`, `.settings-row-value` | One row: label and description on the left, the control on the right. |
@@ -364,7 +364,7 @@ search index reads them for its catalog.
 | Row with a follow-up | A `.settings-row-extra` under the description, holding a link, a `.btn.btn--sm`, or a `<details>`. |
 | Action | A `.btn` alone in the value column. A destructive action is `.btn.btn--danger`, never accent. |
 | Advanced | `<div class="settings-row"<?= $adv('ui.x') ?>>`. A section whose every row is advanced carries the marker on its `<section>`, and its `$shellSections` entry carries `'tag' => 'Advanced'`. |
-| Development | The section carries `'tag' => 'Development options', 'dev' => true`, and the page includes it only under `$developmentMode`. No chip on the rows. |
+| Development | The page includes the section only under `$developmentMode`, and it is drawn as any other section, with no mark on its head, its rows, or its link in the rail. |
 | Wide block | `<div class="settings-row settings-row--block">` for an editor that is one block, such as the path mappings or a filename layout. |
 | Read only | `<div class="control-affix control-affix--readonly settings-readonly" data-tooltip="Read only">` around `<input type="text" class="control control--mono settings-input-path" value="…" readonly aria-label="…">` and a `<span class="control-affix__lock">` holding the lock glyph. No name, so it never posts. |
 | Checkbox beside a value | `<label class="settings-check"><input type="checkbox" …><span>Automatic</span></label>` beside the field it governs. `partials/_automatic-number-field.php` renders it for an Automatic number, with the derivation under both. |

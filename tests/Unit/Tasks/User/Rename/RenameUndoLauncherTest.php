@@ -147,7 +147,7 @@ final class RenameUndoLauncherTest extends TestCase
     }
 
     /**
-     * A later run of Rename to Episode Order carries a subtitle this job left at the video's old name on
+     * A later run of Rename Files to Episode Order carries a subtitle this job left at the video's old name on
      * to the video's new name, and writes the move down as its own. This job's undo takes the subtitle
      * back with the video, so it does not stay at a name that another file comes back to. A sidecar a
      * later run moved from another name, and one of a job before this one, stay where they are.

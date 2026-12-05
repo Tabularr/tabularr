@@ -69,6 +69,26 @@ pub fn destroy<R: Runtime, M: Manager<R>>(manager: &M) {
     }
 }
 
+/// Takes the activation token the latest later launch carried, on Linux, or `None` when it
+/// carried none, when it came from an older build, or on another system.
+///
+/// A later launch reads `XDG_ACTIVATION_TOKEN` or `DESKTOP_STARTUP_ID` as it starts and hands it
+/// to the running process with its arguments. Call this in the callback, or on the main thread
+/// the callback asks for, and raise the window with it, because a window manager that prevents
+/// focus stealing raises a window only for the launch the person started. The token is taken, so
+/// a later raise that no launch asked for gets none.
+pub fn activation_token<R: Runtime, M: Manager<R>>(manager: &M) -> Option<String> {
+    #[cfg(target_os = "linux")]
+    {
+        platform_impl::take_activation_token(manager)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = manager;
+        None
+    }
+}
+
 struct InstanceLockId(ResourceId);
 
 /// Stores the platform lock in the app's resource table, which Tauri clears in

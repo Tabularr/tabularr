@@ -43,6 +43,14 @@ final readonly class TaskJob
     public const string FEED_ITEM_IDS_OPTION = 'feed_item_ids';
 
     /**
+     * The option that holds the titles whose fetch a person's decision on Metadata Matches queued
+     * the scan for, each with its folder, so the scan asks the media servers that take the
+     * Tabularr Metadata Provider's text to refresh each title once its fetch is done. It is engine
+     * plumbing, as `scan_gates` is, and it is stored as [title id, title folder] pairs.
+     */
+    public const string DECIDED_TITLES_OPTION = 'decided_titles';
+
+    /**
      * Where the run was started from, which decides how it runs. It is the trigger source for
      * every launch the app makes, and the route's own source for a launch whose caller picks
      * its label, so `triggerSource` stays a label for filtering. A row without one takes its label.
@@ -346,6 +354,50 @@ final readonly class TaskJob
         return $triples;
     }
 
+    /**
+     * The titles a person's decision queued the run for, each with its folder, from a run's
+     * options or a launch's input, keyed by title id. A pair of another shape is left out.
+     *
+     * @param array<array-key, mixed> $options
+     * @return array<int, string>
+     */
+    public static function decidedTitlesOf(array $options): array
+    {
+        $pairs = $options[self::DECIDED_TITLES_OPTION] ?? [];
+        if (!is_array($pairs)) {
+            return [];
+        }
+        $titles = [];
+        foreach ($pairs as $pair) {
+            if (!is_array($pair) || !isset($pair[0], $pair[1])) {
+                continue;
+            }
+            $titleId = Cast::toInt($pair[0]);
+            $folder = trim(Cast::toString($pair[1]));
+            if ($titleId > 0 && $folder !== '') {
+                $titles[$titleId] = $folder;
+            }
+        }
+
+        return $titles;
+    }
+
+    /**
+     * The decided titles as the option stores them, [title id, title folder] pairs.
+     *
+     * @param array<int, string> $titles The folder of each title, keyed by title id.
+     * @return list<array{int, string}>
+     */
+    public static function decidedTitlesOption(array $titles): array
+    {
+        $pairs = [];
+        foreach ($titles as $titleId => $folder) {
+            $pairs[] = [$titleId, $folder];
+        }
+
+        return $pairs;
+    }
+
     public function scanGates(): ?string
     {
         $gates = trim(Cast::toString($this->options['scan_gates'] ?? ''));
@@ -356,7 +408,7 @@ final readonly class TaskJob
     /**
      * The run's task options without `run_all`, `scan_gates`, the watcher's
      * {@see WATCHED_FILES_OPTION}, a schedule's {@see LEFT_OUT_LIBRARIES_OPTION}, and the ids of
-     * {@see FEED_ITEM_IDS_OPTION}, which the launch writes beside them. A retry reads the first two from {@see $options}, and an answer
+     * {@see FEED_ITEM_IDS_OPTION}, and the {@see DECIDED_TITLES_OPTION}, which the launch writes beside them. A retry reads the first two from {@see $options}, and an answer
      * reports each as its own field. A retry is a person's scan, which leaves no library out.
      *
      * @return array<string, mixed>
@@ -364,7 +416,7 @@ final readonly class TaskJob
     public function taskOptions(): array
     {
         $options = $this->options;
-        unset($options['run_all'], $options['scan_gates'], $options[self::WATCHED_FILES_OPTION], $options[self::LEFT_OUT_LIBRARIES_OPTION], $options[self::FEED_ITEM_IDS_OPTION]);
+        unset($options['run_all'], $options['scan_gates'], $options[self::WATCHED_FILES_OPTION], $options[self::LEFT_OUT_LIBRARIES_OPTION], $options[self::FEED_ITEM_IDS_OPTION], $options[self::DECIDED_TITLES_OPTION]);
 
         return $options;
     }

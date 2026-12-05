@@ -28,7 +28,9 @@
     overflow-wrap: anywhere;
 
     /* A line break in `data-tooltip` starts a new line, so one tooltip can list several
-       states, as the row status lane's does. */
+       states, as the row status lane's does. app/tooltip-lines puts in the line breaks of a
+       tooltip that runs past one line, and app/tooltip then widens it past max-width, up to
+       320 px, where a sentence would otherwise end with one word alone. */
     white-space: pre-line;
 
     /* It never traps the cursor. A tooltip that takes the pointer flickers, because

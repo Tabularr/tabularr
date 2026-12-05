@@ -377,6 +377,23 @@ class MediaServerNotifier
     }
 
     /**
+     * Asks one connection to read a title's folder again in full, as a forced refresh, whatever
+     * the connection's Scan Requests choice says, because a person's match decision asked for it
+     * and no file changed. A folder that has gone since is not asked for.
+     *
+     * @return bool Whether the connection was asked.
+     */
+    public function refreshTitleFor(string $connectionId, string $titlePath): bool
+    {
+        $directory = PathNormalizer::normalize($titlePath);
+        if ($directory === '' || $this->isGone($directory)) {
+            return false;
+        }
+
+        return $this->dispatch([['sourcePath' => $directory, 'directory' => $directory, 'type' => MediaServerUpdateType::Modified, 'arrived' => true]], true, onlyConnectionId: $connectionId) !== [];
+    }
+
+    /**
      * @param list<string> $paths Paths are the original media directories/title folders.
      * @param list<string> $removedFiles The files that went, at the paths they had.
      */

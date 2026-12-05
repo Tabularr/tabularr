@@ -19,6 +19,6 @@ enum EpisodeOrderWayAction: string
     /** Open the Episode Groups section of the series' edit page on TMDB. */
     case EpisodeGroups = 'episode-groups';
 
-    /** Queue Rename to Episode Order for the series. */
+    /** Queue Rename Files to Episode Order for the series. */
     case Rename = 'rename';
 }

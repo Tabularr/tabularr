@@ -11,6 +11,7 @@ use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\MediaServer\EpisodeOrders\KeptOrderSummary;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
+use App\MediaServer\EpisodeOrders\ShowOrder;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
@@ -92,6 +93,29 @@ final class KeptOrderRepositoryTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE runtime.mediaserver_order_reads SET shows_json = '{broken'");
 
         self::assertNull($kept->find(2, 7)->getValue());
+    }
+
+    /**
+     * A read of a series from Plex names the order each of its libraries follows, so it stores
+     * that order as a full Plex pass does, in Plex's own id for the library: a show that offers
+     * TheTVDB's aired order as `tvdbAiring` follows a library set to Alternate, `aired`. A first
+     * scan reads no library setting, so on a new install this is often the first that names it.
+     */
+    public function testAReadStoresTheOrderEachLibraryFollows(): void
+    {
+        self::assertNotFalse($this->db->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, created_at, updated_at)
+            VALUES (2, 'plex', '12', 'Anime Dual', 'show', '', '2026-12-05', '2026-12-05'), (2, 'plex', '13', 'Anime', 'show', '', '2026-12-05', '2026-12-05'), (3, 'plex', '12', 'Other', 'show', '', '2026-12-05', '2026-12-05')"));
+        $alternate = new ServerShow('900', 'plex://show/abc', 'Ranma', 1989, '12', 'Anime Dual', '', [new ShowOrder('tmdbAiring', 'The Movie Database'), new ShowOrder('tvdbAiring', 'Deprecated - TheTVDB (Aired)')], 'tvdbAiring', null, 161, 'a');
+        $tmdb = new ServerShow('901', 'plex://show/abc', 'Ranma', 1989, '13', 'Anime', '', [new ShowOrder('tmdbAiring', 'The Movie Database')], 'tmdbAiring', null, 161, 'b');
+
+        $this->repository()->keep(2, 7, new KeptOrderRead('server-a', 1_000, [$alternate, $tmdb], [], null, 'a'))->getValue();
+
+        $stored = [];
+        $rows = $this->db->query('SELECT connection_id, remote_library_id, episode_order FROM mediaserver_libraries ORDER BY connection_id, remote_library_id');
+        while ($rows !== false && ($row = $rows->fetchArray(SQLITE3_NUM)) !== false) {
+            $stored[] = $row;
+        }
+        self::assertSame([[2, '12', 'aired'], [2, '13', 'tmdbAiring'], [3, '12', null]], $stored);
     }
 
     private function read(int $at): KeptOrderRead

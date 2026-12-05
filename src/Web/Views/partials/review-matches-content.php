@@ -75,7 +75,10 @@ use App\Web\Services\TopbarPagesNotifier;
  *
  * Details opens what each candidate was scored on, for the whole page from the switch or for
  * one title from its button. `app/review-matches-details` keeps both in the browser, so neither
- * asks the server, and the switch's choice is remembered in this browser.
+ * asks the server, and the switch's choice is remembered in this browser for each view alone. A
+ * Matched view starts with Details on and every other view of Title Matching with it off, which
+ * the page draws itself, so a view whose default is on never opens a moment after it shows, and
+ * the script applies only a remembered choice that differs.
  *
  * @param array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, wrong: list<array{row: ShownEpisodeRow, link: string}>, seriesFiles?: array<int, int>, groups: array<string, int>, kinds?: array<string, int>, whole?: int, series: string, total: int, page: int, pages: int, label?: string, episodes?: bool, absent?: string, error: string} $review
  * @param ReviewMatchesQuery $query The view, type, page and page size shown.
@@ -141,6 +144,8 @@ $viewText = match (true) {
 $titlesView = !$orders && !$wrong && !$moved && !$hiddenFiles;
 // To Decide leads with the settings that choose what it lists, and the other views of Title Matching end with them.
 $toDecide = $titlesView && $missing === null && $matchedView === null && !$hidden && !$notFound;
+// A Matched view starts with Details on, because a matched title's row has room for the comparison.
+$detailsDefault = $matchedView !== null;
 $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::html('Series Matching') . ', under ' . AppLink::html(SettingsDestination::Metadata, setting: 'metadata.required_movie_providers', section: 'title-matching') . ', choose the providers each movie and each series must be matched on.';
 ?>
 <?php if ($absent !== ''): ?>
@@ -181,7 +186,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
     </div>
 <?php endif; ?>
 <?php if ($review['error'] === ''): ?>
-    <div class="list-toolbar pm-toolbar">
+    <div class="list-toolbar list-toolbar--pinned pm-toolbar">
         <?php if ($titlesView || $hiddenFiles): ?>
             <div class="pm-toolbar__start">
                 <?php if ($hidden): ?>
@@ -200,8 +205,8 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                         <?php endforeach; ?>
                     </div>
                     <?= ToggleSwitch::html(
-                        false,
-                        ['data-action-change' => 'review-matches.details', 'data-on-mount' => 'review-matches.details-mount', 'aria-label' => 'Details for every title'],
+                        $detailsDefault,
+                        ['data-action-change' => 'review-matches.details', 'data-on-mount' => 'review-matches.details-mount', 'aria-label' => 'Details for every title', 'data-details-view' => $query->view, 'data-details-default' => $detailsDefault ? 'on' : 'off'],
                         'Details',
                         small: true,
                         label: ['data-tooltip' => 'What each candidate was scored on'],
@@ -244,7 +249,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                 ?>
             <?php endif; ?>
         </div>
-        <div id="review-matches-params" hidden>
+        <div id="review-matches-params" hidden data-refill-url="<?= ViewEscape::escape($query->refreshUrl()) ?>" data-page-url="<?= ViewEscape::escape($query->url()) ?>">
             <input type="hidden" name="view" value="<?= ViewEscape::escape($query->view) ?>">
             <input type="hidden" name="type" value="<?= ViewEscape::escape($query->type()) ?>">
             <input type="hidden" name="group" value="<?= ViewEscape::escape($query->group) ?>">
@@ -356,7 +361,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
             };
             $rematchId = 'pm-rematch-panel-' . (int) $row->titleId . '-' . $row->service;
             ?>
-            <article class="card card--sm pm-row<?= $rematch ? ' pm-row--matched' : '' ?>" data-match-target>
+            <article class="card card--sm pm-row<?= $rematch ? ' pm-row--matched' : '' ?><?= $detailsDefault ? ' is-details' : '' ?>" data-match-target>
                 <p class="pm-row-bar"><?= $barIcon ?><?= ViewEscape::escape($row->needsMatch() ? 'Needs a match' : $row->stateLabel()) ?></p>
                 <header class="pm-row-head"<?= RowMenu::row('review-title', TitleYear::name($row->title, $row->year)) ?><?= RowMenu::paths([['path' => $row->titlePath, 'folder' => true]]) ?>>
                     <span class="media-panel-poster pm-poster">
@@ -380,7 +385,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                                     <span><?= ViewEscape::escape($fact) ?></span>
                                 <?php endforeach; ?>
                                 <?php foreach ($idLinks as $link): ?>
-                                    <span><?= SiteIdLink::html($link['label'], $link['id'], $link['url']) ?></span>
+                                    <span><?= SiteIdLink::withCopy($link['label'], $link['id'], $link['url'], $link['gone']) ?></span>
                                 <?php endforeach; ?>
                             </p>
                         <?php endif; ?>
@@ -393,7 +398,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                     </div>
                     <div class="pm-row-actions">
                         <?php if ($showCandidates || $rematch): ?>
-                            <button type="button" class="btn btn--sm" aria-pressed="false" data-row-action="details" data-action="review-matches.title-details" data-on-mount="review-matches.title-details-mount"
+                            <button type="button" class="btn btn--sm" aria-pressed="<?= $detailsDefault ? 'true' : 'false' ?>" data-row-action="details" data-action="review-matches.title-details" data-on-mount="review-matches.title-details-mount"
                                     data-tooltip="<?= ViewEscape::escape($rematch ? 'What Tabularr, TVDB, and TMDB each say of this title' : 'What this title\'s candidates were scored on') ?>">Details</button>
                         <?php endif; ?>
                         <?php if ($rematch): ?>
@@ -422,6 +427,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                 $candidates = $row->candidates;
                 $from = 'review';
                 $details = $row->details();
+                $detailsOpen = $detailsDefault;
                 ?>
                 <?php if ($rematch): ?>
                     <?php $comparison = $row->comparison(); ?>
