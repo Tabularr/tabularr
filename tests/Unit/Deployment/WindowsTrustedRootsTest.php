@@ -225,7 +225,7 @@ final class WindowsTrustedRootsTest extends TestCase
             PHP], null, ['PROBE_FILE' => $dir . '\out.pem', 'PROBE_DONE' => $dir . '\done']);
         $reader->setTimeout(180);
         $reader->start();
-        $reader->waitUntil(static fn (string $type, string $output): bool => str_contains($output, 'ready'));
+        $reader->waitUntil(static fn(string $type, string $output): bool => str_contains($output, 'ready'));
 
         try {
             file_put_contents($dir . '\swap.ps1', implode("
