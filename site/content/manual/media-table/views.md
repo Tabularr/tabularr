@@ -5,6 +5,7 @@ order: 1
 where:
   - Media Table
   - Settings → Media Table
+  - Settings → Libraries
 covers:
   - src/Web/Views/pages/media-table.php
   - src/Web/Views/partials/media-table.php
@@ -33,6 +34,8 @@ covers:
   - docs/LIVE_ROW_UPDATES.md
   - docs/MEDIA_CONTROL_REGISTRY.md
   - page:Settings.MediaTable
+  - web/assets/js/app/library-view.js
+  - src/Web/Services/LibraryViews.php
   - setting:ui.default_view_mode
   - setting:ui.default_sort_field
   - setting:ui.default_sort_direction
@@ -67,6 +70,16 @@ The view buttons beside *Run Task* switch between four layouts of the same files
 | *Posters View* | A card for each movie, series, and album, with its poster |
 
 The table opens in the view you used last. {setting:ui.default_view_mode} on {page:Settings.MediaTable} sets a fixed view instead.
+
+### A library's own view
+
+A library can name the view the table switches to when you pick it, with *Default View* in its dialog on {page:Settings.Libraries}. A movie library holds one file in each folder, so *Folder View* only adds a row for each movie, and *Flat View* suits it. A TV library reads best in *Folder View*, with each season's episodes under their folder.
+
+- When you pick one library that names a view, the table shows that view. The same happens when you open the Media page with that library already picked.
+- When you pick several libraries and every one of them names the same view, the table shows that view too.
+- Otherwise the table shows your own view, which is the view {setting:ui.default_view_mode} names, or the view you picked last when it is *Last Used*.
+
+While a library's view shows, the view buttons have the colored edge the *Filters* button has while a filter narrows the table, and the chosen button's tooltip names the view and the library, such as "Flat View, set by the Movies library." You can still pick another view. It stays until you pick another library, and the edge goes away as soon as you pick it. A view a library shows, or one you pick while it shows, never becomes your own view, so going from TV Shows in *Folder View* to Movies in *Flat View* and back shows *Folder View* again, and picking All Libraries brings back your own view.
 
 {setting:ui.folder_row_style} sets folder rows apart from the files in every view that has them:
 

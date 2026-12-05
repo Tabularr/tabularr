@@ -230,7 +230,7 @@ own, so a library that only config.json names leaves it.
 | Answer | The tables | config.json |
 |---|---|---|
 | Remove Held Libraries | Take config.json's libraries. The held ones and their files are soft-deleted, as a deleted library's are | Unchanged |
-| Keep Held Libraries | Unchanged | Takes the tables' libraries and work folders in place of its own. A path both name keeps the settings only config.json has. Any other path starts with Monitoring off, Access at Read Only, and the other settings at their defaults, and the answer names those paths |
+| Keep Held Libraries | Unchanged | Takes the tables' libraries and work folders in place of its own. A path both name keeps the settings only config.json has. Any other path starts with Monitoring off, Access at Read Only, and the other settings at their defaults, and the answer names those paths. A library keeps the Default View of the library config.json gives its ID, or else of the one that holds one of its paths, and any other starts on Last Used |
 
 An answer names the state it was shown through `HeldRemoval::$fingerprint`, which covers the
 libraries of both stores and the files that leave. The service reads the state again under the claim
