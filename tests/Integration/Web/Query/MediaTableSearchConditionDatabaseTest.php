@@ -6,6 +6,7 @@ namespace Tests\Integration\Web\Query;
 
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Utils\Cast;
 use App\Core\Utils\TitleNormalizer;
 use App\Web\Query\MediaTableSearchCandidates;
 use App\Web\Query\MediaTableSearchCondition;
@@ -63,7 +64,7 @@ final class MediaTableSearchConditionDatabaseTest extends SearchDatabaseTest
 
         self::assertSame($expected, array_column($this->rows(SqlFragment::merge(' AND ', $condition, ...$candidates), true), 'id'));
         foreach ($candidates as $candidate) {
-            $held = array_column($this->rows($candidate, true), 'id');
+            $held = array_map(Cast::toInt(...), array_column($this->rows($candidate, true), 'id'));
             self::assertSame([], array_values(array_diff($expected, $held)), 'A candidate set left out a file the search finds: ' . $candidate->sql);
         }
     }

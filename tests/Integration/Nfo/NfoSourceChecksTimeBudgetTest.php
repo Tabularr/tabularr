@@ -53,8 +53,7 @@ final class NfoSourceChecksTimeBudgetTest extends TestCase
         $source = $this->service(NfoSource::class);
         self::assertSame(self::NFO_FILES, (int) $this->appDb()->querySingle('SELECT COUNT(*) FROM nfo_files'));
         // The first read loads the pages of the two indexes, which a server holds after its first page.
-        self::assertTrue($source->isWritten());
-        self::assertFalse($source->isFilled());
+        $warm = [$source->isWritten(), $source->isFilled()];
 
         $started = hrtime(true);
         $written = $source->isWritten();
@@ -62,8 +61,8 @@ final class NfoSourceChecksTimeBudgetTest extends TestCase
         $filledAgain = $source->isFilled();
         $milliseconds = (hrtime(true) - $started) / 1e6;
 
-        self::assertTrue($written, 'Fourteen files are written.');
-        self::assertFalse($filled || $filledAgain, 'No file is filled.');
+        self::assertSame([true, false], $warm, 'Fourteen files are written and none is filled.');
+        self::assertSame([true, false, false], [$written, $filled, $filledAgain], 'The checks answer the same when the pages are held.');
         self::assertLessThan(self::BUDGET_MILLISECONDS, $milliseconds, sprintf('The three NFO checks of a media panel took %.1f ms on %d NFO files.', $milliseconds, self::NFO_FILES));
     }
 }

@@ -152,10 +152,15 @@ final class ServarrWebhookSetupTest extends TestCase
         $this->answer('PUT', '/notification/9', 202, '{"id":9}');
         $setup = $this->webhookSetup();
 
-        $setup->installedUrl($this->sonarr(), 'Tabularr');
-        $setup->installedUrl($this->sonarr(), 'Tabularr');
-        $setup->check($this->sonarr(), new MediaManagerWebhook('Tabularr Address Check', 'http://192.168.1.10:7677/hooks/check', 'code'));
-        $setup->install($this->sonarr(), new MediaManagerWebhook('Tabularr', 'http://192.168.1.10:7677/hooks/triggers/2/sonarr-library-scan', 'token'));
+        $steps = [
+            $setup->installedUrl($this->sonarr(), 'Tabularr'),
+            $setup->installedUrl($this->sonarr(), 'Tabularr'),
+            $setup->check($this->sonarr(), new MediaManagerWebhook('Tabularr Address Check', 'http://192.168.1.10:7677/hooks/check', 'code')),
+            $setup->install($this->sonarr(), new MediaManagerWebhook('Tabularr', 'http://192.168.1.10:7677/hooks/triggers/2/sonarr-library-scan', 'token')),
+        ];
+        foreach ($steps as $step) {
+            self::assertTrue($step->isSuccess(), $step->getMessage());
+        }
 
         $waits = array_sum(array_map(static fn(array $request): int => Cast::toInt($request['options']['timeout'] ?? 0), $this->sent));
         self::assertSame(['GET', 'GET', 'GET', 'POST', 'GET', 'GET', 'PUT'], array_column($this->sent, 'method'), 'five reads and two tests');

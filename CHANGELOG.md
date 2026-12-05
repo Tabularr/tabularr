@@ -331,7 +331,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Setup — Moving the webhooks to a new port waits long enough for a slow Sonarr, Radarr, or
+- **Connections — Moving the webhooks to a new port waits long enough for a slow Sonarr, Radarr, or
   Lidarr.** Moving a webhook reads the app five times and sends two tests, which can take up to
   105 seconds, but the step's time limit allowed for four reads, so a slow app could have the
   step ended before it answered. The limit now allows for all five reads.

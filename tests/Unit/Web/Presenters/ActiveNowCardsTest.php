@@ -24,7 +24,7 @@ final class ActiveNowCardsTest extends TestCase
 
     private const int NOW = 1_800_000_000;
 
-    /** The owner's decision of 2026-12-05: a card shows after 2 seconds and stays 3 seconds after its run ends. */
+    /** The decision of 2026-12-05: a card shows after 2 seconds and stays 3 seconds after its run ends. */
     public function testACardShowsAfterTwoSecondsAndStaysThreeSecondsAfterItsRunEnds(): void
     {
         self::assertSame(2, ActiveNowCards::SHOW_AFTER_SECONDS);
