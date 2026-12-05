@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Realtime\Mercure;
 
+use App\Config\AppDataRoot;
 use App\Config\Config;
 use App\Config\Model\MercureConfigDefaults;
 use App\Realtime\Mercure\MercureSettingsFactory;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\DataRoot\PinsATemporaryDataRoot;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 final class MercureSettingsFactoryTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    use PinsATemporaryDataRoot;
 
     private const array MERCURE_ENV_KEYS = [
         'MERCURE_HUB_URL', 'MERCURE_SUBSCRIBE_URL',
@@ -28,6 +31,7 @@ final class MercureSettingsFactoryTest extends TestCase
         foreach (self::MERCURE_ENV_KEYS as $key) {
             putenv($key);
         }
+        $this->pinTemporaryDataRoot();
     }
 
     protected function tearDown(): void
@@ -35,13 +39,18 @@ final class MercureSettingsFactoryTest extends TestCase
         foreach (self::MERCURE_ENV_KEYS as $key) {
             putenv($key);
         }
+        $this->unpinTemporaryDataRoot();
     }
 
     /**
+     * A config.json that names `$port`, served by a Caddyfile rendered into the data root on that
+     * port, as every installed Tabularr renders one before its server starts.
+     *
      * @return Config&Stub
      */
     private function configWith(MercureConfigDefaults $defaults, int $port = 7676): Config
     {
+        self::renderCaddyfile($port);
         $config = self::createStub(Config::class);
         $config->method('getMercureConfigDefaults')->willReturn($defaults);
         $config->method('fileSettingInt')->willReturnMap([['server.port', $port]]);
@@ -49,13 +58,65 @@ final class MercureSettingsFactoryTest extends TestCase
         return $config;
     }
 
-    /**
-     * Tabularr publishes to its own Caddy site, so the hub address is the loopback address on
-     * server.port. A config.json an earlier version wrote still names the hub on 7676, and that
-     * key is not read, so a port changed in one edit carries live updates with it.
-     */
-    public function testTheHubIsThisSitesLoopbackAddressOnServerPort(): void
+    private static function renderCaddyfile(int $port): void
     {
+        $path = AppDataRoot::caddyfilePath();
+        if (!is_dir(dirname($path))) {
+            mkdir(dirname($path), 0o777, true);
+        }
+        file_put_contents($path, "{
+	admin off
+}
+
+:{$port} {
+	root * /app/web
+}
+");
+    }
+
+    /**
+     * A command on a data root no server of this install renders a Caddyfile into, such as
+     * bin/migrate.php on a copy of a database, publishes nowhere. Its config.json names the
+     * default port, 7676, which is the port of the Tabularr installed on the same computer, and
+     * that install's hub refused the publish with a 401.
+     */
+    public function testWithoutARenderedCaddyfileNothingIsPublished(): void
+    {
+        $config = self::createStub(Config::class);
+        $config->method('getMercureConfigDefaults')->willReturn(new MercureConfigDefaults('', 'pub', 'sub', ''));
+        $config->method('fileSettingInt')->willReturnMap([['server.port', 7676]]);
+
+        $settings = (new MercureSettingsFactory($config))->create();
+
+        self::assertSame('', $settings->hubUrl);
+        self::assertFalse($settings->enabled);
+        self::assertFalse($settings->canQueryPresence());
+        self::assertSame('', $settings->subscribeBaseUrl);
+    }
+
+    /** A development server that renders its Caddyfile elsewhere names its own hub in the environment. */
+    public function testWithoutARenderedCaddyfileTheEnvironmentStillNamesTheHub(): void
+    {
+        putenv('MERCURE_HUB_URL=http://localhost:8351/.well-known/mercure');
+        $config = self::createStub(Config::class);
+        $config->method('getMercureConfigDefaults')->willReturn(new MercureConfigDefaults('', 'pub', '', ''));
+        $config->method('fileSettingInt')->willReturnMap([['server.port', 7676]]);
+
+        $settings = (new MercureSettingsFactory($config))->create();
+
+        self::assertSame('http://127.0.0.1:8351/.well-known/mercure', $settings->hubUrl);
+        self::assertTrue($settings->enabled);
+    }
+
+    /**
+     * Tabularr publishes to its own Caddy site, so the hub address is the loopback address on the
+     * port its rendered Caddyfile names. A config.json an earlier version wrote still names the
+     * hub on 7676, and that key is not read, so a port changed in one edit carries live updates
+     * with it once the restart renders the Caddyfile again.
+     */
+    public function testTheHubIsThisSitesLoopbackAddressOnTheRenderedPort(): void
+    {
+        self::renderCaddyfile(7777);
         $directory = $this->createTemporaryDirectory('mercure-hub-port');
         file_put_contents($directory . '/config.json', (string) json_encode([
             'schema_version' => 4,
@@ -207,6 +268,7 @@ final class MercureSettingsFactoryTest extends TestCase
         ));
         $config->method('fileSettingInt')->willReturnMap([['server.port', 7676]]);
         $config->expects($this->never())->method('getStringSetting');
+        self::renderCaddyfile(7676);
 
         $settings = (new MercureSettingsFactory($config))->create();
 

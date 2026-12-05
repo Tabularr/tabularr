@@ -102,6 +102,15 @@ All notable changes to this project are documented here. The format follows
   with the information icon. Failed update checks, Experimental, Deprecated, Lossy, Removes
   Tracks, and the questions before an action that cannot be taken back stay amber. Edit
   Subtitles' note also reads as one sentence again, where its words stood in three columns.
+- **UI — Each page of Tabularr's own shows in the top bar at every count, and a button with three
+  dots holds what the bar has no room for.** *Staged*, *Matches*, and *Subtitles* show only their
+  icons while nothing waits there, and their names and counts while something does, so the
+  *Pages* button is gone. When the window is too narrow, the icons where nothing waits fold into
+  the button with three dots first and the pages where something waits last, and its menu lists
+  each folded page with its count or *None waiting*. Once every page has folded, the button shows
+  the sum of their counts, and its tooltip lists what waits on a line each. *Tasks* shows only its
+  icon while nothing runs, and its name and count while something does. *Tasks* and *Settings*
+  never fold, and every icon shown alone keeps its name as its tooltip.
 
 - **Security — The Mac app opens a Server only when it carries Tabularr's own signature.** The
   window checks the program on Tabularr's port against the Developer ID signature of Tabularr's
@@ -582,6 +591,23 @@ All notable changes to this project are documented here. The format follows
   The message no longer appears at the top left of the window, over the task monitor's header,
   or moves while the task monitor loads. A message pinned beside a button that is then hidden or
   replaced moves to the corner too, rather than staying where the button was.
+- **Deploy — A command run on a data root that no Tabularr of its own serves sends nothing to
+  another Tabularr on the same computer.** A command such as `bin/migrate.php` on a development
+  data root or on a copy of a database published its live updates to port 7676, the port of the
+  Tabularr installed on that computer, which refused them, and its background runner asked that
+  Tabularr's workers to release memory. Both now use only the port of the server the data root's
+  own rendered Caddyfile names, and a data root without one publishes nothing unless
+  `MERCURE_HUB_URL` names a hub.
+- **Docs — The settings and style guides name the color tokens the stylesheets define.**
+  `docs/SETTINGS_UI.md` named `--accent-10`, `--border-color`, and `--border-color-subtle`, and
+  the style guide's token table named `--warning-text-muted`, none of which exists. A test now
+  fails when a topic doc names a CSS custom property that no stylesheet, script, or view defines
+  or reads.
+- **Internal — The visual suite's Setup tests finish on Windows.** The suite's fixture server
+  starts PHP with FFI on, as the preview server does, so a page no longer asks PowerShell for the
+  machine's memory twice, which made each page take over a second and every test of
+  `setup-titles.spec.js` pass its time limit. Those tests, which open nine pages each, also get the
+  time of three tests.
 
 - **Desktop — The Linux start screen calls a program another copy of Tabularr only when it is.**
   When a program of your own account holds Tabularr's port, the start screen says another copy of

@@ -30,11 +30,10 @@ final class IconTest extends TestCase
         self::assertSame(Icon::Title, Icon::ofNoPoster(false));
     }
 
-    /** The Pages button is the flag, because the layered squares are Folder View's. */
-    public function testThePagesButtonIsTheFlagAndNotFolderViewsIcon(): void
+    /** The top bar's More Pages button is the three dots, which hold the alerts that fold into it. */
+    public function testTheMorePagesButtonIsTheThreeDots(): void
     {
-        self::assertSame('fa-solid fa-flag', Icon::Pages->classes());
-        self::assertNotSame(Icon::GroupedItems->classes(), Icon::Pages->classes());
+        self::assertSame('fa-solid fa-ellipsis', Icon::MorePages->classes());
     }
 
     /** Posters View in the media table's view switch is the outlined picture. */

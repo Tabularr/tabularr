@@ -1,9 +1,11 @@
 /**
- * The top bar's Pages button and its menu, which list every page of Tabularr's own.
+ * The top bar's three-dot More Pages button and its menu, which list the alert pages that fold
+ * into it when the bar is short of room.
  *
  * The keys are the System Menu's: the arrows open the menu and move between its rows, and Escape
  * closes it with the focus back on the button. The button sits in a live region that a count's
- * change patches, and the menu stays open through that patch.
+ * change patches, and the menu stays open through that patch. A row whose page still shows in the
+ * bar is not drawn, and the arrows pass it by.
  *
  * Mirrors: web/assets/js/app/topbar-pages.js
  */
@@ -16,9 +18,10 @@ import {resetMenusForTests} from 'app/menu-controller';
 
 function regionHtml(count, expanded = 'false') {
     return '<div id="topbar-alerts" class="topbar-alerts">'
-        + `<a id="topbar-alert-staged" class="topbar-alert" href="/staged"${count === 0 ? ' hidden' : ''}>Staged</a>`
-        + '<button type="button" id="topbar-pages-toggle" class="topbar-pages-btn" aria-haspopup="menu"'
-        + ` aria-expanded="${expanded}" aria-controls="topbar-pages-menu" aria-label="Pages${count > 0 ? `: Staged Files, ${count} waiting` : ''}">Pages</button>`
+        + `<a id="topbar-alert-staged" class="topbar-alert${count === 0 ? ' is-idle' : ''}" href="/staged">Staged</a>`
+        + '<button type="button" id="topbar-more-toggle" class="topbar-more-btn" aria-haspopup="menu"'
+        + ` aria-expanded="${expanded}" aria-controls="topbar-pages-menu" aria-label="More Pages"`
+        + ` data-name-all="More Pages${count > 0 ? `: Staged Files, ${count} waiting` : ''}"></button>`
         + '</div>';
 }
 
@@ -35,7 +38,7 @@ function build() {
     initTopbarPages();
 
     return {
-        toggle: () => document.getElementById('topbar-pages-toggle'),
+        toggle: () => document.getElementById('topbar-more-toggle'),
         menu: document.getElementById('topbar-pages-menu'),
         rows: Array.from(document.querySelectorAll('.topbar-pages-item')),
     };
@@ -45,7 +48,7 @@ function press(target, key) {
     target.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}));
 }
 
-describe('the Pages menu', () => {
+describe('the More Pages menu', () => {
     beforeEach(() => resetMenusForTests());
     afterEach(() => {
         resetMenusForTests();
@@ -79,6 +82,22 @@ describe('the Pages menu', () => {
         expect(document.activeElement, 'wraps to the first row').toBe(rows[0]);
     });
 
+    /** A page that still shows in the bar has no row drawn, so the arrows pass it by. */
+    it('walks only the rows of the pages folded into the button', () => {
+        const {toggle, menu, rows} = build();
+        rows[0].style.display = 'none';
+
+        press(toggle(), 'ArrowDown');
+        expect(document.activeElement).toBe(rows[1]);
+
+        press(menu, 'ArrowDown');
+        press(menu, 'ArrowDown');
+        expect(document.activeElement, 'wraps past the row that is not drawn').toBe(rows[1]);
+
+        press(menu, 'End');
+        expect(document.activeElement).toBe(rows[2]);
+    });
+
     it('closes on Escape and gives the focus back to the button', () => {
         const {toggle, menu} = build();
         press(toggle(), 'ArrowDown');
@@ -110,8 +129,8 @@ describe('the Pages menu', () => {
 
         expect(menu.hidden).toBe(false);
         expect(toggle().getAttribute('aria-expanded')).toBe('true');
-        expect(toggle().getAttribute('aria-label')).toBe('Pages: Staged Files, 12 waiting');
-        expect(document.getElementById('topbar-alert-staged').hidden).toBe(false);
+        expect(toggle().getAttribute('data-name-all')).toBe('More Pages: Staged Files, 12 waiting');
+        expect(document.getElementById('topbar-alert-staged').classList.contains('is-idle')).toBe(false);
 
         toggle().click();
         expect(menu.hidden, 'the patched button still closes its menu').toBe(true);

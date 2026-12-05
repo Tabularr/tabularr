@@ -26,9 +26,23 @@ final class ServedPort
     /** The port the server serves now, or `server.port` when no rendered Caddyfile names one. */
     public static function of(Config $config): int
     {
-        $rendered = @file_get_contents(AppDataRoot::caddyfilePath());
-        $port = is_string($rendered) ? CaddyfileRenderer::servedPort($rendered) : null;
+        return self::rendered() ?? $config->fileSettingInt('server.port');
+    }
 
-        return $port ?? $config->fileSettingInt('server.port');
+    /**
+     * The port the Caddyfile rendered into this data root names, or null when there is none.
+     *
+     * Every installed Tabularr renders its Caddyfile there before its server starts, so the port
+     * is one a server of this same install serves. A data root no server renders into, such as a
+     * development data root or a copy of a database, has none, and then `server.port` holds only
+     * the default, 7676, which is the port of a Tabularr installed on the same computer. What must
+     * reach this install and no other, such as the hub Tabularr publishes its live updates to,
+     * reads this rather than {@see self::of()}.
+     */
+    public static function rendered(): ?int
+    {
+        $rendered = @file_get_contents(AppDataRoot::caddyfilePath());
+
+        return is_string($rendered) ? CaddyfileRenderer::servedPort($rendered) : null;
     }
 }

@@ -280,16 +280,17 @@
     box-shadow: none;
 }
 
-/* An alert: a link to a page of Tabularr's own, such as Staged Files, shown only while something
-   waits there. It is the bar's own control with a count chip, like Tasks, and the chip is the
-   mint highlight, because what waits is the reader's own unfinished work. */
-.topbar-alert[hidden] {
+/* An alert: a link to a page of Tabularr's own, such as Staged Files, shown at every count. It is
+   the bar's own control with a count chip, like Tasks, and the chip is the mint highlight, because
+   what waits is the reader's own unfinished work. While nothing waits it is its icon alone, and
+   its name stays its tooltip and its accessible name. */
+.topbar-alert.is-idle .topbar-btn-label {
     display: none;
 }
 
-/* The alerts and the Pages button are one live region, which lays its children out in the bar's
-   own row. The wrapper around the region and the Pages menu is the box the menu hangs from, so
-   the menu's end lines up with the Pages button's. */
+/* The alerts and the More Pages button are one live region, which lays its children out in the
+   bar's own row. The wrapper around the region and the menu is the box the menu hangs from, so the
+   menu's end lines up with the button's. */
 .topbar-pages {
     position: relative;
     display: flex;
@@ -302,30 +303,43 @@
 }
 
 .topbar-alert-num,
-.topbar-pages-num,
+.topbar-more-num,
 .topbar-pages-count {
     background: var(--accent-highlight);
     color: var(--accent-highlight-content);
     box-shadow: var(--topbar-count-glow-accent);
 }
 
-/* The Pages button carries the sum of the alerts' counts only once they fold into it, so a count
-   never shows twice. */
-.topbar-pages-btn .topbar-pages-num {
+/* The More Pages button carries the sum of the alerts' counts only once every alert folds into it,
+   because until then the alerts that hold a count are still in the bar and a count never shows
+   twice. */
+.topbar-more-btn .topbar-more-num {
     display: none;
 }
 
-.topbar[data-fit-steps~="alerts-folded"] .topbar-pages-num:not(:empty) {
+.topbar[data-fit-steps~="alerts-folded"] .topbar-more-num:not(:empty) {
     display: inline-flex;
 }
 
-.topbar-pages-btn {
+.topbar-more-btn {
     font: inherit;
     cursor: pointer;
 }
 
+/* The More Pages button shows only while an alert has folded into it, which the fit steps below
+   decide. The region names it, so this outranks the shape all the bar's controls share. */
+.topbar-alerts > .topbar-more-btn {
+    display: none;
+}
+
 .topbar-pages-menu {
     min-width: 260px;
+}
+
+/* The menu draws the rows of the alerts folded into the button and no other, as the fit steps
+   below say, so it holds what the bar no longer shows. */
+.topbar-pages-rows .topbar-pages-item {
+    display: none;
 }
 
 /* A count in a menu row is a chip at the row's end, with no glow. */
@@ -368,8 +382,8 @@
     vertical-align: middle;
 }
 
-/* The topbar's navigation controls: Settings, Tasks, the alerts, Pages, and the health badge. */
-:is(.topbar-settings-btn, .topbar-tasks-btn, .topbar-alert, .topbar-pages-btn, .topbar-health) {
+/* The topbar's navigation controls: Settings, Tasks, the alerts, More Pages, and the health badge. */
+:is(.topbar-settings-btn, .topbar-tasks-btn, .topbar-alert, .topbar-more-btn, .topbar-health) {
     display: flex;
     align-items: center;
     box-sizing: border-box;
@@ -389,15 +403,15 @@
 }
 
 /* A fixed box, because an icon's own width is unknown until the icon font arrives. */
-:is(.topbar-settings-btn, .topbar-tasks-btn, .topbar-alert, .topbar-pages-btn, .topbar-health) i {
+:is(.topbar-settings-btn, .topbar-tasks-btn, .topbar-alert, .topbar-more-btn, .topbar-health) i {
     width: var(--topbar-icon-width);
     line-height: 1;
     text-align: center;
     vertical-align: middle;
 }
 
-:is(.topbar-settings-btn, .topbar-tasks-btn, .topbar-alert, .topbar-pages-btn, .topbar-health):hover,
-.topbar-pages-btn[aria-expanded="true"] {
+:is(.topbar-settings-btn, .topbar-tasks-btn, .topbar-alert, .topbar-more-btn, .topbar-health):hover,
+.topbar-more-btn[aria-expanded="true"] {
     color: var(--topbar-btn-text-hover);
     background: var(--topbar-btn-bg-hover);
     border-color: var(--topbar-btn-border-hover);
@@ -410,9 +424,26 @@
 }
 
 /* Keyboard focus is a ring outside the control, because the controls have no edge to color. */
-:is(.topbar-settings-btn, .topbar-tasks-btn, .topbar-alert, .topbar-pages-btn, .topbar-health, .topbar-lock, .topbar-history-btn, .topbar-help-btn):focus-visible {
+:is(.topbar-settings-btn, .topbar-tasks-btn, .topbar-alert, .topbar-more-btn, .topbar-health, .topbar-lock, .topbar-history-btn, .topbar-help-btn):focus-visible {
     outline: 2px solid var(--topbar-btn-focus-ring);
     outline-offset: 2px;
+}
+
+/* Tasks is its icon alone while nothing runs, and its name and count while something does. The
+   count comes first in the markup, so its being hidden reaches the name after it, and `order`
+   draws it last. The name leaves the screen but stays in the page, where it is part of what a
+   screen reader hears, and the link's tooltip and accessible name are Tasks. */
+.topbar-tasks-btn > .topbar-task-count {
+    order: 1;
+}
+
+.topbar-tasks-btn > .topbar-task-count[hidden] + .topbar-btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 /* Help, an icon alone beside the system menu's. */
@@ -561,20 +592,35 @@ main.page-media-table .content-header {
    room it needs. The bar's `data-fit-steps` lists the steps it took. Each control keeps its name as its
    tooltip and its accessible name. */
 
-/* 1. The alerts drop their names and keep their icons and counts. */
+/* 1. The alerts where nothing waits fold into the More Pages button, which shows, and the menu
+   draws their rows. */
+.topbar[data-fit-steps~="idle-folded"] .topbar-alert.is-idle,
+
+/* 2. The alerts where something waits drop their names and keep their icons and counts. */
 .topbar[data-fit-steps~="alert-icons"] .topbar-alert .topbar-btn-label,
 
-/* 2. The Read only and Not encrypted marks drop their words and keep their icons. */
+/* 3. The Read only and Not encrypted marks drop their words and keep their icons. */
 .topbar[data-fit-steps~="mark-icons"] .topbar-lock-text,
 
-/* 3. The alerts fold into the Pages button, which shows their sum. */
+/* 4. Every alert folds into the More Pages button, which shows their sum, and the menu draws
+   every row. */
 .topbar[data-fit-steps~="alerts-folded"] .topbar-alert {
     display: none;
 }
 
-/* 4. Tasks, Settings, and Pages drop their names from the screen. A name stays in the page,
-   where it is the link's accessible name, because Tasks and Settings have no other. */
-.topbar[data-fit-steps~="control-icons"] :is(.topbar-tasks-btn, .topbar-settings-btn, .topbar-pages-btn) .topbar-btn-label {
+.topbar[data-fit-steps~="idle-folded"] .has-idle > .topbar-more-btn,
+.topbar[data-fit-steps~="alerts-folded"] .topbar-alerts > .topbar-more-btn {
+    display: flex;
+}
+
+.topbar[data-fit-steps~="idle-folded"] .topbar-pages-item.is-idle,
+.topbar[data-fit-steps~="alerts-folded"] .topbar-pages-rows .topbar-pages-item {
+    display: flex;
+}
+
+/* 5. Tasks and Settings drop their names from the screen. A name stays in the page, where it is
+   the link's accessible name, because Tasks and Settings have no other. */
+.topbar[data-fit-steps~="control-icons"] :is(.topbar-tasks-btn, .topbar-settings-btn) .topbar-btn-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -583,7 +629,7 @@ main.page-media-table .content-header {
     white-space: nowrap;
 }
 
-/* 5. The brand shows the lockup's mark alone, as it does below 800px. */
+/* 6. The brand shows the lockup's mark alone, as it does below 800px. */
 .topbar[data-fit-steps~="brand-mark"] .brand {
     min-width: 0;
     margin-right: var(--space-6);
@@ -599,7 +645,7 @@ main.page-media-table .content-header {
     background-size: auto 100%;
 }
 
-/* 6. The memory widget shows its icon alone. The figure leaves the screen but stays in the
+/* 7. The memory widget shows its icon alone. The figure leaves the screen but stays in the
    button's accessible name, and the button's tooltip names the widget. */
 .topbar[data-fit-steps~="memory-icon"] .mem-widget-summary {
     position: absolute;

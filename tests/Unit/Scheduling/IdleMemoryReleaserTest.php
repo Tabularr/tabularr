@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Scheduling;
 
 use App\Auth\SystemApiTokenProvider;
+use App\Config\AppDataRoot;
 use App\Config\Config;
 use App\Config\Deployment\ClaimCodeFile;
 use App\Config\SettingsRegistry;
@@ -22,6 +23,7 @@ use App\Realtime\Mercure\Presence\MercurePresenceProbe;
 use App\Scheduling\IdleMemoryReleaser;
 use App\Scheduling\IdleReleaseOutcome;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\DataRoot\PinsATemporaryDataRoot;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -35,6 +37,10 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class IdleMemoryReleaserTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    use PinsATemporaryDataRoot;
+
+    /** The port the server of this install serves, which its rendered Caddyfile names and config.json does not. */
+    private const int SERVED_PORT = 7690;
 
     /** @var list<array{url: string, headers: array<array-key, mixed>, body: array<array-key, mixed>}> */
     private array $calls = [];
@@ -77,6 +83,24 @@ final class IdleMemoryReleaserTest extends TestCase
         $this->webTierIsDown = false;
         $this->oneProbeOfEachRoundFails = false;
         $this->clock = new IdleReleaseFakeClock();
+        $this->pinTemporaryDataRoot();
+        $caddyfile = AppDataRoot::caddyfilePath();
+        if (!is_dir(dirname($caddyfile))) {
+            mkdir(dirname($caddyfile), 0o777, true);
+        }
+        file_put_contents($caddyfile, "{
+	admin off
+}
+
+:" . self::SERVED_PORT . " {
+	root * /app/web
+}
+");
+    }
+
+    protected function tearDown(): void
+    {
+        $this->unpinTemporaryDataRoot();
     }
 
     /** The web tier served a counted request this many seconds ago. */
@@ -228,6 +252,22 @@ final class IdleMemoryReleaserTest extends TestCase
     }
 
     /**
+     * A data root no server of this install renders a Caddyfile into, such as a development data
+     * root, asks nothing. Its config.json names the default port, 7676, which is the port of the
+     * Tabularr installed on the same computer, whose workers are not this install's.
+     */
+    public function testADataRootNoServerOfThisInstallServesAsksNothing(): void
+    {
+        unlink(AppDataRoot::caddyfilePath());
+        $releaser = $this->releaser(presenceAnswer: false);
+
+        $outcome = $this->outcomeOf($releaser);
+
+        self::assertSame(IdleReleaseOutcome::REASON_NO_SERVER, $outcome->reason);
+        self::assertSame([], $this->calls);
+    }
+
+    /**
      * The claim gate redirects the probe to the claim page, which reads as a malformed body, so
      * a pass before the claim asks nothing and warns of nothing.
      */
@@ -333,7 +373,7 @@ final class IdleMemoryReleaserTest extends TestCase
         self::assertNotSame([], $this->calls);
         self::assertSame(45 * 60, $this->calls[0]['body']['only_if_idle_seconds']);
         self::assertContains('Authorization: Bearer tbr_internal', $this->calls[0]['headers']);
-        self::assertSame('http://127.0.0.1:7676/ui/system/memory/idle-release', $this->calls[0]['url']);
+        self::assertSame('http://127.0.0.1:' . self::SERVED_PORT . '/ui/system/memory/idle-release', $this->calls[0]['url']);
     }
 
     public function testItStopsOnceEveryWorkerHasAnswered(): void
