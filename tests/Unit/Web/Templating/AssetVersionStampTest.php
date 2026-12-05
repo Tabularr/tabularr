@@ -14,6 +14,9 @@ final class AssetVersionStampTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
+    /** The stamp of `export {};`, the first 16 digits of its XXH128 hash. */
+    private const string EXAMPLE_STAMP = 'e7d000b03d217d92';
+
     private mixed $documentRoot = null;
 
     protected function setUp(): void
@@ -30,14 +33,35 @@ final class AssetVersionStampTest extends TestCase
         }
     }
 
-    /** An existing asset keeps the exact path and decimal file modification stamp. */
-    public function testExistingFileHasItsModificationStamp(): void
+    /** An existing asset keeps its exact path and carries the hash of its bytes. */
+    public function testExistingFileHasTheHashOfItsBytes(): void
     {
         $root = $this->assetRoot();
         $stamp = new AssetVersionStamp($root);
 
         self::assertSame($root, $stamp->webRoot);
-        self::assertSame('/assets/example.js?v=1700000000', $stamp->url('/assets/example.js'));
+        self::assertSame(substr((string) hash('xxh128', 'export {};'), 0, 16), self::EXAMPLE_STAMP);
+        self::assertSame('/assets/example.js?v=' . self::EXAMPLE_STAMP, $stamp->url('/assets/example.js'));
+    }
+
+    /**
+     * An update writes every file anew, so each has another modification time, and a file whose
+     * bytes are the same keeps its URL, which a browser then reads from its cache rather than
+     * fetch again. Two files of the same bytes in two roots, as two versions of the app, carry
+     * the same stamp.
+     */
+    public function testAFileWrittenAgainWithTheSameBytesKeepsItsUrl(): void
+    {
+        $root = $this->assetRoot();
+        $stamp = new AssetVersionStamp($root);
+        $before = $stamp->url('/assets/example.js');
+        file_put_contents($root . '/assets/example.js', 'export {};');
+        touch($root . '/assets/example.js', 1700009999);
+        $updated = $this->assetRoot();
+        touch($updated . '/assets/example.js', 1800000000);
+
+        self::assertSame($before, $stamp->url('/assets/example.js'));
+        self::assertSame($before, (new AssetVersionStamp($updated))->url('/assets/example.js'));
     }
 
     /** Missing assets retain a stable URL without a fabricated version. */
@@ -61,11 +85,12 @@ final class AssetVersionStampTest extends TestCase
     public function testUrlPoolsStampsEveryUrlInEachPool(): void
     {
         $root = $this->assetRoot();
-        touch($root . '/assets/second.js', 1700000005);
+        file_put_contents($root . '/assets/second.js', 'export const second = 2;');
+        $second = substr((string) hash('xxh128', 'export const second = 2;'), 0, 16);
 
         self::assertSame(
             [
-                'first' => ['/assets/second.js?v=1700000005', '/assets/missing.js', '/assets/example.js?v=1700000000'],
+                'first' => ['/assets/second.js?v=' . $second, '/assets/missing.js', '/assets/example.js?v=' . self::EXAMPLE_STAMP],
                 'empty' => [],
             ],
             (new AssetVersionStamp($root))->urlPools([
@@ -75,24 +100,25 @@ final class AssetVersionStampTest extends TestCase
         );
     }
 
-    /** A worker sees an updated file through the same root value. */
-    public function testModifiedFileGetsANewStamp(): void
+    /** A worker sees a changed file through the same root value, even at the same size and modification time. */
+    public function testChangedFileGetsANewStamp(): void
     {
         $root = $this->assetRoot();
         $stamp = new AssetVersionStamp($root);
-        self::assertSame('/assets/example.js?v=1700000000', $stamp->url('/assets/example.js'));
+        self::assertSame('/assets/example.js?v=' . self::EXAMPLE_STAMP, $stamp->url('/assets/example.js'));
+        file_put_contents($root . '/assets/example.js', 'export {1};');
         touch($root . '/assets/example.js', 1700000001);
 
-        self::assertSame('/assets/example.js?v=1700000001', $stamp->url('/assets/example.js'));
+        self::assertSame('/assets/example.js?v=' . substr((string) hash('xxh128', 'export {1};'), 0, 16), $stamp->url('/assets/example.js'));
     }
 
-    /** A zero timestamp is a valid file version. */
-    public function testZeroModificationTimeIsStamped(): void
+    /** An empty file is a valid asset and carries the hash of no bytes. */
+    public function testEmptyFileIsStamped(): void
     {
         $root = $this->assetRoot();
-        touch($root . '/assets/example.js', 0);
+        file_put_contents($root . '/assets/example.js', '');
 
-        self::assertSame('/assets/example.js?v=0', (new AssetVersionStamp($root))->url('/assets/example.js'));
+        self::assertSame('/assets/example.js?v=' . substr((string) hash('xxh128', ''), 0, 16), (new AssetVersionStamp($root))->url('/assets/example.js'));
     }
 
     /** A missing or unrelated server root uses the assets beside the source. */
@@ -109,7 +135,7 @@ final class AssetVersionStampTest extends TestCase
         $root = dirname(__DIR__, 4) . '/web';
 
         self::assertSame($root, $stamp->webRoot);
-        self::assertSame('/assets/css/app/tokens.css?v=' . filemtime($root . '/assets/css/app/tokens.css'), $stamp->url('/assets/css/app/tokens.css'));
+        self::assertSame('/assets/css/app/tokens.css?v=' . substr((string) hash_file('xxh128', $root . '/assets/css/app/tokens.css'), 0, 16), $stamp->url('/assets/css/app/tokens.css'));
     }
 
     /** @return iterable<string, array{string}> */
@@ -128,7 +154,7 @@ final class AssetVersionStampTest extends TestCase
         $stamp = AssetVersionStamp::fromServer();
 
         self::assertSame($root, $stamp->webRoot);
-        self::assertSame('/assets/example.js?v=1700000000', $stamp->url('/assets/example.js'));
+        self::assertSame('/assets/example.js?v=' . self::EXAMPLE_STAMP, $stamp->url('/assets/example.js'));
     }
 
     /** Root selection belongs to each render rather than a worker singleton. */
@@ -137,12 +163,12 @@ final class AssetVersionStampTest extends TestCase
         $_SERVER['DOCUMENT_ROOT'] = $this->assetRoot();
         $first = AssetVersionStamp::fromServer();
         $secondRoot = $this->assetRoot();
-        touch($secondRoot . '/assets/example.js', 1700000002);
+        file_put_contents($secondRoot . '/assets/example.js', 'export {2};');
         $_SERVER['DOCUMENT_ROOT'] = $secondRoot;
         $second = AssetVersionStamp::fromServer();
 
-        self::assertSame('/assets/example.js?v=1700000000', $first->url('/assets/example.js'));
-        self::assertSame('/assets/example.js?v=1700000002', $second->url('/assets/example.js'));
+        self::assertSame('/assets/example.js?v=' . self::EXAMPLE_STAMP, $first->url('/assets/example.js'));
+        self::assertSame('/assets/example.js?v=' . substr((string) hash('xxh128', 'export {2};'), 0, 16), $second->url('/assets/example.js'));
     }
 
     /** Creates a server root with a known asset version. */

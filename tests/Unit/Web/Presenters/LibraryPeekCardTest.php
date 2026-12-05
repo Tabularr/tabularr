@@ -115,7 +115,7 @@ final class LibraryPeekCardTest extends TestCase
         self::assertIsArray($nextImages);
         $nextUrls = array_map(static fn(mixed $image): string => is_array($image) && is_string($image['url'] ?? null) ? $image['url'] : '', $nextImages);
         self::assertMatchesRegularExpression(
-            '~^/media/banner\.jpg /media/poster\.jpg ' . preg_quote(TitleBackdrop::PLACEHOLDER, '~') . '\?v=\d+$~',
+            '~^/media/banner\.jpg /media/poster\.jpg ' . preg_quote(TitleBackdrop::PLACEHOLDER, '~') . '\?v=[0-9a-f]{16}$~',
             implode(' ', $nextUrls),
         );
         self::assertStringContainsString('<dt>Added</dt>', $html);

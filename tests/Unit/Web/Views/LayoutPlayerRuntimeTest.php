@@ -18,7 +18,7 @@ use Tests\Support\Web\CheckedViewRenderer;
  *
  * Now the layout only publishes the URL list and app/player-runtime fetches it
  * when a video preview actually opens. Versioning has to stay here, though, since
- * only PHP can read filemtime and only a ?v= stamp earns the Caddyfile's
+ * only PHP reads the files a stamp is a hash of, and only a ?v= stamp earns the Caddyfile's
  * immutable year. See {@see StaticAssetCachingTest}.
  */
 final class LayoutPlayerRuntimeTest extends TestCase
@@ -96,14 +96,14 @@ final class LayoutPlayerRuntimeTest extends TestCase
         self::assertNotEmpty($localScripts, 'The layout published no local player scripts at all.');
 
         foreach ($localScripts as $url) {
-            self::assertMatchesRegularExpression('~\?v=\d+$~', (string) $url);
+            self::assertMatchesRegularExpression('~\?v=[0-9a-f]{16}$~', (string) $url);
         }
 
         // The player gives JASSUB these addresses, and one without a stamp can come from an older install.
         self::assertIsArray($assets['jassub'] ?? null);
         self::assertSame(['workerUrl', 'wasmUrl', 'wasmWorkerUrl', 'modernWasmUrl', 'modernWasmWorkerUrl', 'fontUrl'], array_keys($assets['jassub']));
         foreach ($assets['jassub'] as $url) {
-            self::assertMatchesRegularExpression('~^/assets/js/jassub-[a-z0-9.-]+\?v=\d+$~', is_string($url) ? $url : '');
+            self::assertMatchesRegularExpression('~^/assets/js/jassub-[a-z0-9.-]+\?v=[0-9a-f]{16}$~', is_string($url) ? $url : '');
         }
 
         // jassub is not optional the way libbitsub/libpgs-js are. A missing one
