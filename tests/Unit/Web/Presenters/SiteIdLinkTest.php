@@ -44,12 +44,12 @@ final class SiteIdLinkTest extends TestCase
         self::assertStringNotContainsString('No longer exists', $html);
     }
 
-    /** An ID its own provider answered it no longer holds says so after its slot, with a hover that says why. */
+    /** An ID its own provider answered it no longer holds says so right after the ID, with a hover that says why. */
     public function testAnIdThatNoLongerExistsSaysSo(): void
     {
         $html = SiteIdLink::withCopy('TMDB', '139579', 'https://www.themoviedb.org/movie/139579', gone: true);
 
-        self::assertStringEndsWith('</span> <span class="pm-id-gone" data-tooltip="TMDB deleted this record or merged it into the record of another title">No longer exists</span>', $html);
+        self::assertStringContainsString('</a> 139579 <span class="pm-id-gone" data-tooltip="TMDB deleted this record or merged it into the record of another title">No longer exists</span><button type="button" class="copy-slot__button"', $html);
     }
 
     public function testTheTextIsEscaped(): void

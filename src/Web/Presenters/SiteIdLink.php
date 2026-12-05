@@ -33,17 +33,18 @@ final class SiteIdLink
      * ID Metadata Matches lists. The slot keeps the button's room after the ID, so the pointer
      * anywhere from the site's name to the end of that room shows the button, and a slot that
      * stands on a line of its own takes the whole line. An ID whose own provider answered it no
-     * longer holds it says so after the slot, with a hover that says why.
+     * longer holds it says so right after the ID, with a hover that says why, and the button
+     * follows that.
      */
     public static function withCopy(string $site, string $id, string $url, bool $gone = false, bool $wholeLine = false): string
     {
-        $slot = CopySlot::html(self::html($site, $id, $url), $id, 'Copy the ' . $site . ' ID', 'copy-slot--room' . ($wholeLine ? ' copy-slot--line' : ''));
-        if (!$gone) {
-            return $slot;
+        $value = self::html($site, $id, $url);
+        if ($gone) {
+            $value .= ' <span class="pm-id-gone" data-tooltip="' . ViewEscape::escape(MetadataProviderGoneMatches::idGoneHover($site)) . '">'
+                . ViewEscape::escape(MetadataProviderGoneMatches::ID_GONE) . '</span>';
         }
 
-        return $slot . ' <span class="pm-id-gone" data-tooltip="' . ViewEscape::escape(MetadataProviderGoneMatches::idGoneHover($site)) . '">'
-            . ViewEscape::escape(MetadataProviderGoneMatches::ID_GONE) . '</span>';
+        return CopySlot::html($value, $id, 'Copy the ' . $site . ' ID', 'copy-slot--room' . ($wholeLine ? ' copy-slot--line' : ''));
     }
 
     /**
