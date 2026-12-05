@@ -94,10 +94,10 @@ final class LibraryStatsPanelGrowthTest extends TestCase
         $html = $this->renderPanel(self::stats(), null, [1 => 'Movies', 2 => 'Series']);
 
         self::assertStringContainsString('<span>Libraries</span>', $html);
-        self::assertMatchesRegularExpression('/href="[^"]*library_ids=1"\s+title="Show the Movies library">Movies</', $html);
+        self::assertMatchesRegularExpression('/href="[^"]*library_ids=1"\s+data-tooltip="Show the Movies library">Movies</', $html);
         self::assertStringContainsString('<span>Libraries</span><a class="library-stats-set__all" href="/settings/libraries">Manage</a>', $html);
         self::assertStringContainsString('<span>Added in the Last 12 Months</span>', $html);
-        self::assertStringContainsString('title="Show the titles Series added in the last 12 months"', $html);
+        self::assertStringContainsString('data-tooltip="Show the titles Series added in the last 12 months"', $html);
         self::assertStringContainsString('<span>Busiest Months</span>', $html);
     }
 

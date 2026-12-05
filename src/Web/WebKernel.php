@@ -14,6 +14,7 @@ use App\Core\Cache\VersionedCache;
 use App\Core\Database\DatabaseUnavailable;
 use App\Core\Database\ReplaceableDatabase;
 use App\Core\Diagnostics\AppMemoryProbe;
+use App\Core\Diagnostics\FrankenPhpRuntime;
 use App\Core\Files\DirectoryWriteProbe;
 use App\Core\Files\WriteProbeStatus;
 use App\Core\Http\InputNulByteRefusals;
@@ -25,6 +26,7 @@ use App\Core\Net\IpRange;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\TitleNormalizer;
 use App\Kernel\Bootstrap;
 use App\Realtime\Mercure\Events\MemSummaryEvent;
 use App\Realtime\Mercure\MercurePublisher;
@@ -45,7 +47,6 @@ use App\Web\Controllers\FolderPickerController;
 use App\Web\Controllers\ImportController;
 use App\Web\Controllers\LibraryController;
 use App\Web\Controllers\LibraryMaintenanceController;
-use App\Web\Controllers\MediaCoverController;
 use App\Web\Controllers\MediaDetailController;
 use App\Web\Controllers\MediaTableController;
 use App\Web\Controllers\MediaTablePresetController;
@@ -72,6 +73,8 @@ use App\Web\Routing\Router;
 use App\Web\Routing\RouteTable;
 use App\Web\Runtime\RequestTimingPolicy;
 use App\Web\Security\ApiCors;
+use App\Web\Security\ClientAddress;
+use App\Web\Security\DesktopShellIpc;
 use App\Web\Security\ForwardedProto;
 use App\Web\Security\LoopbackRelay;
 use App\Web\Security\ResponseHeaderPolicy;
@@ -233,10 +236,16 @@ class WebKernel
         $requestLog = $this->resolve($container, RequestLogContext::class);
         $requestLog->open($request->requestId());
         try {
+            $trustedProxies = IpRange::parseList($config->getSecurityTrustedProxies());
+
             return (new ResponseHeaderPolicy())->apply(
                 ApiCors::apply($request, $this->dispatchGuarded($container, $config, $request, $cspNonce), $config->getSecurityApiAllowedOrigins()),
-                ForwardedProto::isHttps($server, IpRange::parseList($config->getSecurityTrustedProxies())),
+                ForwardedProto::isHttps($server, $trustedProxies),
                 $cspNonce,
+                DesktopShellIpc::connectSource(
+                    (string) $request->getHeader('User-Agent', ''),
+                    $this->resolve($container, LoopbackRelay::class)->isOnThisComputer($request, ClientAddress::fromGlobals($server, $trustedProxies)),
+                ),
             );
         } finally {
             $this->logInputNulByteRefusals($container);
@@ -672,6 +681,39 @@ class WebKernel
     }
 
     /**
+     * Work that belongs to a worker but would make a person wait if a page did it first, done at
+     * the worker's boot, before it takes a request, which is when nobody waits on it.
+     *
+     * It runs only when this process will serve many requests: under FrankenPHP with the
+     * `server.worker_mode` setting on. Boot runs again on every request under classic FrankenPHP
+     * and PHP's built-in server, so there the time would be added to each one. A request it could
+     * delay is one another worker of the same server is serving while this one boots, because ICU
+     * loads a table for the whole process, which is rare after a start.
+     *
+     * It compiles the title transliterator and loads ICU's tables for it, which took 84 ms of the
+     * first Title Matching page from a newly started worker. See {@see TitleNormalizer::warm()}.
+     */
+    public function warmWorker(): void
+    {
+        if (!FrankenPhpRuntime::extensionAvailable()) {
+            return;
+        }
+
+        try {
+            if ($this->renamedDatabaseRefusal() !== null
+                || !$this->resolve($this->bootstrap->getContainer(), Config::class)->fileSettingBool('server.worker_mode')) {
+                return;
+            }
+            TitleNormalizer::warm();
+            // @phpstan-ignore catch.swallowedException
+        } catch (\Throwable) {
+            // It runs before the worker loop, where anything thrown would stop the worker before
+            // FrankenPHP sees it start. A warm that fails leaves the first page to compile the
+            // transliterator, as it did before.
+        }
+    }
+
+    /**
      * Start the background services at boot, before the request loop.
      *
      * The per-request backstop in {@see dispatchRequest()} only runs once a
@@ -1045,7 +1087,6 @@ class WebKernel
                 $this->resolve($container, \App\Web\Controllers\WatchHistoryController::class),
                 $this->resolve($container, TasksController::class),
                 $this->resolve($container, TaskPartialsController::class),
-                $this->resolve($container, MediaCoverController::class),
                 $this->resolve($container, \App\Web\Controllers\MediaArtworkController::class),
                 $this->resolve($container, \App\Web\Controllers\PersonPhotoController::class),
                 $this->resolve($container, \App\Web\Controllers\IconProxyController::class),

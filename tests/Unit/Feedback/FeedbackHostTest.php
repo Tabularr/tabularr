@@ -102,6 +102,33 @@ final class FeedbackHostTest extends TestCase
         self::assertStringNotContainsString('app-secret', $on);
     }
 
+    /**
+     * The notice goes through the mailbox noreply@tabularr.com, whose password the operator writes into the
+     * private config, so a check before it is filled names the key and sends nothing.
+     */
+    public function testTheHostCheckNamesTheKeyOfTheMailboxPassword(): void
+    {
+        $root = $this->createTemporaryDirectory('feedback-mailbox-check');
+        mkdir($root . '/private');
+        file_put_contents($root . '/' . FeedbackConfig::FILE, (string) json_encode(self::config(['host' => '127.0.0.1', 'port' => 1])));
+        ob_start();
+        (new HostCheck($root))->run();
+        $said = (string) ob_get_clean();
+
+        self::assertStringContainsString("FAIL  mail.password in private/config.json is empty. Fill it with the password of the mailbox noreply@tabularr.com, which hPanel sets under Emails. Until then no notice says that messages arrived.
+", $said);
+        self::assertStringNotContainsString('PHP can send mail.', $said);
+        self::assertStringContainsString(extension_loaded('openssl') ? 'ok    The extension openssl is on.' : 'FAIL  Turn on openssl', $said);
+
+        $config = FeedbackConfig::fromJson((string) json_encode(['mail' => ['password' => 'the-mailbox-password']] + self::config()));
+        self::assertInstanceOf(FeedbackConfig::class, $config);
+        self::assertSame('the-mailbox-password', $config->mailPassword);
+        $empty = FeedbackConfig::fromJson((string) json_encode(self::config()));
+        self::assertInstanceOf(FeedbackConfig::class, $empty);
+        self::assertSame('', $empty->mailPassword);
+        self::assertSame('mail.password must be text in quotation marks.', FeedbackConfig::fromJson((string) json_encode(['mail' => ['password' => 5]] + self::config())));
+    }
+
     /** @return iterable<string, array{string, bool, string}> */
     public static function servers(): iterable
     {
@@ -177,8 +204,9 @@ final class FeedbackHostTest extends TestCase
             This mail holds no message and no address. It comes once an hour at most.
 
             TEXT, self::text($three));
+        self::assertStringStartsWith("1 new message arrived since the last notice. Read it in the Inbox:\nhttps://feedback.tabularr.com/inbox\n", self::text($one), 'One message is "it", not "them".');
         self::assertSame(['From', 'MIME-Version', 'Content-Type', 'Content-Transfer-Encoding', 'Auto-Submitted'], array_keys($three->headers()));
-        self::assertSame('Tabularr feedback <feedback@feedback.tabularr.com>', $three->headers()['From']);
+        self::assertSame('Tabularr feedback <noreply@tabularr.com>', $three->headers()['From']);
         self::assertSame('contact@tabularr.com', Mail::TO);
         self::assertMatchesRegularExpression('~^(?:[A-Za-z0-9+/=]{1,76}\r\n)+$~D', $three->body());
     }

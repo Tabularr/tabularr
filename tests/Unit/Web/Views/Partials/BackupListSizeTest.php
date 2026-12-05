@@ -6,8 +6,8 @@ namespace Tests\Unit\Web\Views\Partials;
 
 use App\Backup\SystemBackup;
 use App\Core\Utils\ByteFormatter;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Pins backup row sizes and the foot line's count and combined on-disk size. */
 final class BackupListSizeTest extends TestCase
@@ -45,7 +45,7 @@ final class BackupListSizeTest extends TestCase
     /** @param list<SystemBackup> $items */
     private function render(array $items): string
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views');
         $renderer->setGlobal('byteFormatter', new ByteFormatter());
 
         return $renderer->render('partials/backup-list-table.php', ['items' => $items]);

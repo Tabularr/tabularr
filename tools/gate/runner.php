@@ -378,8 +378,6 @@ final class GateTests
     /** In how many processes the guards among them run, before the others. */
     private const int GUARD_GROUPS = 10;
     private const string WALKS = '/RecursiveDirectoryIterator|\bls-files\b|\bglob\(|\bscandir\(/';
-    /** A class of tests/Support that a file names by its full name, on a `use` line or in its code. */
-    private const string SUPPORT = '/\bTests\\\\Support\\\\([A-Za-z0-9_\\\\]+)/';
     /** The longest single test takes about 25 s alone, and more beside the rest of a landing. */
     private const float QUIET_SECONDS = 300.0;
     /** Compiled PHP older than this is emptied at the start of a landing or a check, so a tree's copy holds only what its recent runs compiled. */
@@ -398,8 +396,6 @@ final class GateTests
     private ?array $rejected = null;
     /** @var array<string,bool>|null the test files whose text walks folders or asks git for the tree */
     private ?array $walks = null;
-    /** @var array<string,bool> the files of tests/Support that walk folders, themselves or through another one */
-    private array $supportWalks = [];
 
     public function __construct(
         private readonly string $tree,
@@ -460,51 +456,6 @@ final class GateTests
         }
 
         return ($this->walks[$file] ?? false) || isset($this->rejected()[$file]);
-    }
-
-    /**
-     * Whether test file $file walks folders, itself or through a class of tests/Support it names
-     * by its full name, as FormsWithSecretsPostTest reads every view through SecretFormScanner.
-     *
-     * A helper that walks only a temporary folder counts too, so this alone says little, and a
-     * check uses it only beside a test's naming the folder of a changed file.
-     */
-    public function walksFolders(string $file, string $text): bool
-    {
-        if ($this->walks === null) {
-            $this->files();
-        }
-
-        return ($this->walks[$file] ?? false) || $this->namesAWalker($text, []);
-    }
-
-    /**
-     * Whether $text names a class of tests/Support that walks folders, itself or through another
-     * class of tests/Support it names.
-     *
-     * @param array<string,true> $seen the support files already on the way here
-     */
-    private function namesAWalker(string $text, array $seen): bool
-    {
-        if (preg_match_all(self::SUPPORT, $text, $names) === 0) {
-            return false;
-        }
-        foreach (array_unique($names[1]) as $name) {
-            $file = 'tests/Support/' . str_replace('\\', '/', trim($name, '\\')) . '.php';
-            if (isset($seen[$file])) {
-                continue;
-            }
-            if (!isset($this->supportWalks[$file])) {
-                $support = is_file($this->tree . '/' . $file) ? (string) file_get_contents($this->tree . '/' . $file) : '';
-                $this->supportWalks[$file] = $support !== ''
-                    && (preg_match(self::WALKS, $support) === 1 || $this->namesAWalker($support, $seen + [$file => true]));
-            }
-            if ($this->supportWalks[$file]) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /** @return array<string,true> the test files that rejected a landing lately */

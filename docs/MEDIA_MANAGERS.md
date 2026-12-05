@@ -524,7 +524,12 @@ row end the wait the same way.
   name. `RenameFiles` takes no name, so with any of them on the app renames the file through
   `FileTransfer` and then rescans the title.
 - Sidecar files the manager does not track follow the new name after the move is confirmed,
-  and the report of the video lists the ones Tabularr moved under `RenameReport::SIDECARS`. A
+  and the report of the video lists the ones Tabularr moved under `RenameReport::SIDECARS`. The
+  video's `.trickplay` folder and its folder in `Subs` are among them, because neither Sonarr
+  nor Radarr renames a folder. The library rows of the sidecars the manager renamed itself
+  follow them through `StoppedMoveLibraryRows::follow()`, read from the written-down moves by
+  `SidecarFiles::madeElsewhere()` before Tabularr moves any, so the next library scan counts
+  none of them as missing. A
   dry run lists every sidecar `SidecarFiles::wouldRenameWith()` finds for the old and the new
   name, those the manager renames itself too, because each ends under the new name either way.
   A rename the manager did not answer about, or reported complete before this host sees the new

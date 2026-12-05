@@ -11,6 +11,8 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\TrackEdit\TrackEditLeftStateRepository;
 use App\Tasks\TrackEdit\TrackEditRepeatGuard;
+use App\Tasks\TrackEdit\TrackLanguageNormalizer;
+use App\Tasks\TrackEdit\TrackSnapshotService;
 use PHPUnit\Framework\Assert;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\TrackRecipes;
@@ -44,7 +46,7 @@ final class TrackEditLeftStatesFactory
     /** The guard of a schedule's launch, which remembers the tracks it left here. */
     public function guard(TrackRecipes $recipes): TrackEditRepeatGuard
     {
-        return new TrackEditRepeatGuard($recipes->compiler(), $recipes->languages(), $this->repository, new ResultHandler(new SpyLogger()));
+        return new TrackEditRepeatGuard($recipes->compiler(), $recipes->languages(), $this->repository, new TrackSnapshotService(new TrackLanguageNormalizer($recipes->languages())), new ResultHandler(new SpyLogger()));
     }
 
     /** How many ways of leaving a file's tracks are remembered. */

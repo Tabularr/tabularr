@@ -142,7 +142,7 @@ export function initIconPicker(config) {
         button.type = "button";
         button.className = "btn btn--ghost icon-picker-clear";
         button.setAttribute("data-icon-picker-clear", "");
-        button.setAttribute("title", "No Icon");
+        button.setAttribute("data-tooltip", "No Icon");
         button.setAttribute("aria-label", "No Icon");
         button.hidden = true;
         button.innerHTML = '<span aria-hidden="true">&times;</span> No Icon';
@@ -157,7 +157,7 @@ export function initIconPicker(config) {
         }
         inlineQuickPickRoot.innerHTML = FONT_AWESOME_QUICK_ICONS.map(function (choice) {
             return '<button type="button" class="icon-picker-quick" data-icon-picker-quick="'
-                + escapeHtml(choice.name) + '" title="' + escapeHtml(choice.label)
+                + escapeHtml(choice.name) + '" data-tooltip="' + escapeHtml(choice.label)
                 + '" aria-label="' + escapeHtml(choice.label) + '">'
                 + '<i class="fa-solid ' + escapeHtml(choice.name) + '" aria-hidden="true"></i></button>';
         }).join("");
@@ -491,7 +491,7 @@ export function initIconPicker(config) {
     /** @param {string} spec @param {string} label @param {string} preview @returns {string} */
     function resultButton(spec, label, preview) {
         return '<button type="button" class="icon-search-item" data-spec="'
-            + escapeHtml(spec) + '" title="' + escapeHtml(label) + '" aria-label="' + escapeHtml(label) + '">'
+            + escapeHtml(spec) + '" data-tooltip="' + escapeHtml(label) + '" aria-label="' + escapeHtml(label) + '">'
             + '<span class="icon-search-item-icon">' + preview + "</span></button>";
     }
 

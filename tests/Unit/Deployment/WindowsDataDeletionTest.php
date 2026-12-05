@@ -51,14 +51,17 @@ use App\Web\Setup\WebhookPortMoveLock;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 use Tests\Support\Deployment\LocksDataRoots;
+use Tests\Support\ReadsConstants;
 
 /**
  * Deleting all data on Windows deletes what Tabularr stored, also where a link of the data root
  * or of one of its own folders leads, follows no other link, and names what it left.
  *
  * It runs `deploy/windows/installer/delete-data-root.ps1`, which Setup and the uninstaller run,
- * on data roots it makes.
+ * on data roots it makes. It reads the file name of every class under src that keeps a file in the
+ * data root, so the check runs it for a changed class that declares one.
  */
+#[ReadsConstants('src', 'FILE_NAME', 'DEFAULT_FILE_NAME', 'DB_FILE_NAME', 'KEY_FILE')]
 final class WindowsDataDeletionTest extends TestCase
 {
     use LocksDataRoots;
@@ -484,7 +487,7 @@ final class WindowsDataDeletionTest extends TestCase
             PowerIntentFile::FILE_NAME, PowerIntentFile::FILE_NAME . '.tray-4120.tmp', StopRecord::FILE_NAME, MigrationLock::FILE_NAME,
             MigrationState::FILE_NAME, MigrationRunnerStartClaim::FILE_NAME, DatabaseDamageMarker::FILE_NAME, DatabaseEpoch::FILE_NAME,
             DatabaseOpenedRecord::FILE_NAME, DatabaseRecoveryLock::FILE_NAME, NewDatabaseConsent::FILE_NAME, DirectorySizeReport::FILE_NAME,
-            AppProcessTableCache::FILE_NAME, WebTierActivityStamp::FILE_NAME, KnownBrowser::KEY_FILE, LoginFormToken::KEY_FILE, ApiTokenFingerprint::KEY_FILE,
+            AppProcessTableCache::FILE_NAME, \App\Core\Process\SharedToolIdentityCheck::FILE_NAME, \App\Core\Process\SharedToolIdentityCheck::FILE_NAME . '.4120.0a1b2c3d.tmp', WebTierActivityStamp::FILE_NAME, KnownBrowser::KEY_FILE, LoginFormToken::KEY_FILE, ApiTokenFingerprint::KEY_FILE,
             AddressCheckCode::KEY_FILE, \App\Web\Security\DownloadTicket::KEY_FILE, \App\Web\Setup\UnconfirmedWebhookSaves::FILE_NAME, PresetSourceSeal::KEY_FILE, OnlinePresetTurn::FILE_NAME, LoopbackRelaySighting::FILE_NAME, PlainHttpVisitorSighting::FILE_NAME, RefusedHostNames::FILE_NAME,
             UntrustedProxySighting::FILE_NAME, ChangedFolderScanLock::FILE_NAME, WebhookPortMoveLock::FILE_NAME, CliViewerTurn::FILE_NAME, NotificationSenderLock::FILE_NAME,
             MediaLocationMoveJournal::FILE_NAME, ScriptTaskProbeRun::LOCK_FILE, ScriptTaskProbeRun::REQUEST_FILE, ListenScopeNotice::FILE_NAME, \App\Core\Net\ThisMachineNamesFile::FILE_NAME,

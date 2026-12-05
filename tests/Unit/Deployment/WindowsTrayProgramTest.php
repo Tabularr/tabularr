@@ -10,11 +10,13 @@ use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 use Tests\Support\Deployment\BuildsTrayProgram;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * `TabularrTray.exe` as built: what Windows calls it, what it asks for, and what it reads and writes.
  */
+#[ReadsFolders('deploy/windows/shell/tray')]
 final class WindowsTrayProgramTest extends TestCase
 {
     use BuildsTrayProgram;

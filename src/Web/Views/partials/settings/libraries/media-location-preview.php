@@ -11,6 +11,7 @@ use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\HeldLibrariesLink;
 use App\Web\Presenters\MediaLocationReviewPresenter;
 use App\Web\Presenters\NoBreakText;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -136,7 +137,7 @@ $hasChecks = $preview->sampled > 0 || $preview->hazards !== [] || $preview->disa
             <p class="field-help"><?= ViewEscape::escape(sprintf('Each library path keeps its folder under %s.', $move->newPrefix)) ?></p>
             <ul class="media-location-path-names">
                 <?php foreach ($review['libraryPaths'] as $libraryPath): ?>
-                    <li title="<?= ViewEscape::escape($libraryPath['title']) ?>"><?= ViewEscape::escape($libraryPath['name']) ?></li>
+                    <li<?= ValueTitle::attribute($libraryPath['title']) ?>><?= ViewEscape::escape($libraryPath['name']) ?></li>
                 <?php endforeach; ?>
             </ul>
         </details>

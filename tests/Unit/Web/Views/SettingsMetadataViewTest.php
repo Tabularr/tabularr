@@ -14,6 +14,7 @@ use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Metadata page: a wide page with five sections in one page form and no rail, whose priority
@@ -26,7 +27,7 @@ final class SettingsMetadataViewTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
     }
 
     /**
@@ -75,7 +76,7 @@ final class SettingsMetadataViewTest extends TestCase
         self::assertSame(2, $this->nodeCount($status, '//div[@class="settings-row-key"][strong="Left Out"]/*[contains(@class, "inline-status--warning")]'));
         $hrefs = [];
         foreach ($status->query('//div[contains(@class, "settings-row-value")]/a') ?: [] as $link) {
-            $hrefs[] = $link instanceof \DOMElement ? $link->getAttribute('href') . ' ' . $link->getAttribute('title') : '';
+            $hrefs[] = $link instanceof \DOMElement ? $link->getAttribute('href') . ' ' . $link->getAttribute('data-tooltip') : '';
         }
         self::assertSame(['/settings/connections?edit_connection=thetvdb_main Opens the TVDB connection'], $hrefs);
         self::assertSame('Add a Key', trim($this->text($status, '//div[contains(@class, "settings-row-value")]/a')));

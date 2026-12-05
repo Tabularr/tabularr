@@ -54,13 +54,13 @@ $total = count($listed);
             </div>
             <div class="metadata-priority-move">
                 <button type="button" class="btn btn--sm btn--icon btn--ghost" data-metadata-move="up"
-                        title="Move <?= ViewEscape::escape($source->label()) ?> up"
+                        data-tooltip="Move <?= ViewEscape::escape($source->label()) ?> up"
                         aria-label="Move <?= ViewEscape::escape($source->label()) ?> up"
                     <?= $rank === 1 ? 'disabled' : '' ?>>
                     <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
                 </button>
                 <button type="button" class="btn btn--sm btn--icon btn--ghost" data-metadata-move="down"
-                        title="Move <?= ViewEscape::escape($source->label()) ?> down"
+                        data-tooltip="Move <?= ViewEscape::escape($source->label()) ?> down"
                         aria-label="Move <?= ViewEscape::escape($source->label()) ?> down"
                     <?= $rank === $total ? 'disabled' : '' ?>>
                     <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>

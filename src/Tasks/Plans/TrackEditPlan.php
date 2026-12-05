@@ -75,7 +75,7 @@ final readonly class TrackEditPlan implements PlanInterface
      */
     private static function parseEntry(array $raw, int $index, bool $diagnosis): Result
     {
-        $allowed = ['media_file_id', 'path', 'container', 'tracks', 'source', 'unsettled_presets', 'preset_skip'];
+        $allowed = ['media_file_id', 'path', 'container', 'tracks', 'source', 'unsettled_presets', 'preset_skip', 'repeat_check'];
         foreach (array_keys($raw) as $key) {
             if (!is_string($key) || !in_array($key, $allowed, true)) {
                 return Result::invalidArgumentFailure("[TrackEditPlan] Unknown entry key at $index.", LogLevel::Notice);
@@ -137,8 +137,16 @@ final readonly class TrackEditPlan implements PlanInterface
             }
             $presetSkip = $parsedSkip->getValue();
         }
+        $repeatCheck = null;
+        if (array_key_exists('repeat_check', $raw)) {
+            $parsedCheck = TrackEditRepeatCheck::fromArray($raw['repeat_check'], $index);
+            if ($parsedCheck->isFailure()) {
+                return $parsedCheck;
+            }
+            $repeatCheck = $parsedCheck->getValue();
+        }
 
-        return Result::successWithObject(new TrackEditEntry($mediaFileId, $path, $container, $tracks, $source->getValue(), $unsettled, $presetSkip));
+        return Result::successWithObject(new TrackEditEntry($mediaFileId, $path, $container, $tracks, $source->getValue(), $unsettled, $presetSkip, $repeatCheck));
     }
 
     /**

@@ -74,9 +74,12 @@ class BatchFileDiscoverer
      * receives the run's `$claim`. Every other run walks or reads the library database as
      * {@see source()} says, and a database read is narrowed by the run's MediaInfo filter
      * wherever the filter compiles to SQL. A processor that takes a video's sidecars along when
-     * it renames or moves the video gets no sidecar as a file of its own, and the run counts
-     * the files that are left.
+     * it renames or moves the video gets no sidecar as a file of its own, and none of `$leftOut`
+     * either, the files of a stopped run's sidecars that another run moves now or that wait for a
+     * later run, so it never renames one under the old name of its video. A folder there stands for
+     * every file below it. The run counts the files that are left.
      *
+     * @param list<string> $leftOut from {@see StoppedSidecarMoves::leftOut()}
      * @return string[]
      */
     public function discover(
@@ -84,6 +87,7 @@ class BatchFileDiscoverer
         string                 $effectiveSearchMode,
         ?BatchProgressListener $listener = null,
         ?FileMutationClaim     $claim = null,
+        array                  $leftOut = [],
     ): array {
         if ($processor instanceof ProvidesOwnFilesInterface) {
             // A report from the library's history scopes its rows by the run's folders too.
@@ -128,7 +132,7 @@ class BatchFileDiscoverer
 
         $files = [...$this->fileSearch->getFiles(), ...$relocated];
         if ($processor instanceof CarriesSidecarsInterface) {
-            $files = SidecarFiles::withoutSidecars(array_values($files));
+            $files = self::without(SidecarFiles::withoutSidecars(array_values($files)), $leftOut);
             $this->processState->setTotalItems(count($files));
         }
         if ($processor instanceof NarrowsFoundFilesInterface) {
@@ -145,6 +149,25 @@ class BatchFileDiscoverer
         $this->fileSearch->clear();
 
         return $files;
+    }
+
+    /**
+     * The paths of `$paths` that are not one of `$leftOut` nor below one of them, in their order.
+     *
+     * @param list<string> $paths
+     * @param list<string> $leftOut
+     * @return list<string>
+     */
+    private static function without(array $paths, array $leftOut): array
+    {
+        if ($leftOut === []) {
+            return $paths;
+        }
+
+        return array_values(array_filter($paths, static fn(string $path): bool => !array_any(
+            $leftOut,
+            static fn(string $left): bool => PathNormalizer::isAncestorOrEqualOnDisk($left, $path),
+        )));
     }
 
     /**

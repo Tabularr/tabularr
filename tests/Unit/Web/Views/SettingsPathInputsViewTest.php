@@ -9,6 +9,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Pins the HTMX parameter scoping shared by every directory setting and the
@@ -20,7 +21,7 @@ final class SettingsPathInputsViewTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $_SESSION['_csrf_token'] = 'view-test-token';
     }
 

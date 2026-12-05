@@ -59,8 +59,8 @@ $unrecorded = array_map(static fn(string $service): string => ConnectionTypes::f
             <tr><th scope="row"><?= ViewEscape::escape($line['what']) ?></th>
                 <?php foreach ($line['cells'] as $index => $cell): ?>
                     <?php if ($index > 0): ?><td class="pm-details-gap" aria-hidden="true"></td><?php endif; ?>
-                    <td class="pm-details-side<?= $cell['state'] === '' ? '' : ' is-' . ViewEscape::escape($cell['state']) ?><?= $cut ? ' pm-details-cut" title="' . ViewEscape::escape($cell['text']) : '' ?>">
-                        <?php $idLinks = $cell['links']; $idText = $cell['text']; require __DIR__ . '/provider-match-id-lines.php'; ?>
+                    <td class="pm-details-side<?= $cell['state'] === '' ? '' : ' is-' . ViewEscape::escape($cell['state']) ?><?= $cut ? ' pm-details-cut' : '' ?>">
+                        <?php $idLinks = $cell['links']; $idText = $cell['text']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?>
                     </td>
                 <?php endforeach; ?>
             </tr>

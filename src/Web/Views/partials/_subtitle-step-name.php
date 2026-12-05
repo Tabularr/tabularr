@@ -113,7 +113,7 @@ $flagChoices = ['keep' => 'Keep', 'on' => 'On', 'off' => 'Off'];
                             <span class="sm-origin"><?= FileIcon::forFile($row['now']) ?></span>
                         <?php else: ?>
                             <span class="sm-origin sm-origin--embedded"><?= Icon::SubtitleEmbedded->html() ?></span>
-                            <span class="sm-tn" title="Track number"><?= ViewEscape::escape($row['number']) ?></span>
+                            <span class="sm-tn" data-tooltip="Track number"><?= ViewEscape::escape($row['number']) ?></span>
                         <?php endif; ?>
                         <?= Badge::html($row['format'], small: true, mono: true) ?>
                     </td>

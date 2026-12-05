@@ -79,7 +79,7 @@ use App\Web\Presenters\ViewEscape;
             <div class="settings-row-value">
                 <?php // The directory is wherever this install's data root is, so the visual
                       // suite blanks the value and keeps the box.?>
-                <div class="control-affix control-affix--readonly settings-readonly" title="Read only">
+                <div class="control-affix control-affix--readonly settings-readonly" data-tooltip="Read only">
                     <input type="text" class="control control--mono settings-input-path" value="<?= ViewEscape::escape($shownLogDir) ?>"
                            readonly aria-label="Log folder" data-visual-nondeterministic="value">
                     <span class="control-affix__lock" aria-label="Read only"><i class="<?= Icon::Locked->classes() ?>" aria-hidden="true"></i></span>

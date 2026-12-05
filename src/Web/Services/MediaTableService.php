@@ -27,8 +27,6 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\StageTimer;
 use App\Core\Utils\StoredJsonProblem;
 use App\Library\Libraries\LibraryRepository;
-use App\Library\Models\ArtworkFlags;
-use App\Library\Models\ArtworkKind;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
 use App\MediaServer\MediaServerService;
@@ -1665,9 +1663,8 @@ class MediaTableService
             is_array($detail['media_manager_details'] ?? null) ? $detail['media_manager_details'] : [],
         );
         $detail = $this->withMediaServerLinks($detail);
-        // Prefer the precedence artwork proxy (keyed by canonical media_title_id) so a
-        // title only a media server holds still shows artwork; fall back to the media
-        // manager cover URL when the title id is unavailable.
+        // The precedence artwork proxy is keyed by the canonical media_title_id, so a title
+        // only a media server holds still shows artwork.
         $mediaTitleId = isset($detail['media_title_id']) ? Cast::toInt($detail['media_title_id']) : null;
         $detail = $this->withMetadataProviders($this->withNfoIdConflicts($detail, $mediaTitleId), $mediaTitleId);
         $detail['nfo'] = $this->nfoTitleSource?->forTitle($mediaTitleId, $mediaFileId);
@@ -2261,13 +2258,6 @@ class MediaTableService
                 $item['media_type'] = $resolvedType;
             }
 
-            $connectionId = isset($item['connection_id']) ? Cast::toInt($item['connection_id']) : null;
-            $item['poster'] = $this->mediaRowEnricher->buildCoverUrl(
-                isset($item['servarr_title_id']) ? Cast::toInt($item['servarr_title_id']) : null,
-                $connectionId,
-                ArtworkKind::Poster,
-                isset($item['servarr_artwork_flags']) ? Cast::toInt($item['servarr_artwork_flags']) : null,
-            );
             return $item;
         }, $items);
         return Result::successWithArray($normalized, 'fetchTitleByPath complete.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -2287,14 +2277,22 @@ class MediaTableService
 
     /**
      * Sets the row's `poster`, `banner` and `fanart` URLs through {@see TitleArtworkUrls}.
-     * A row with no title id falls back to the media manager's cover URL. Null masks
-     * intentionally remain fetchable.
+     * A row with no title id has none, because a file without a title has no media manager
+     * title either. Null masks intentionally remain fetchable.
      *
      * @param array<string, mixed> $row
      * @return array<string, mixed>
      */
     private function withArtwork(array $row, ?int $mediaTitleId): array
     {
+        $types = ['poster', 'banner', 'fanart'];
+        if ($mediaTitleId === null || $mediaTitleId < 1) {
+            foreach ($types as $type) {
+                $row[$type] = '';
+            }
+
+            return $row;
+        }
         $servarrTitleId = isset($row['servarr_title_id']) ? Cast::toInt($row['servarr_title_id']) : null;
         $servarrPresent = $servarrTitleId !== null && $servarrTitleId > 0;
         $servarrFlags = isset($row['servarr_artwork_flags']) ? Cast::toInt($row['servarr_artwork_flags']) : null;
@@ -2310,18 +2308,6 @@ class MediaTableService
                 'flags' => isset($details['artwork_flags']) ? Cast::toInt($details['artwork_flags']) : null,
             ];
         }
-        $types = ['poster', 'banner', 'fanart'];
-        if ($mediaTitleId === null || $mediaTitleId < 1) {
-            $connectionId = isset($row['connection_id']) ? Cast::toInt($row['connection_id']) : null;
-            foreach ($types as $type) {
-                $row[$type] = ArtworkFlags::suppressArtworkUrl($type, $servarrPresent, $servarrFlags, $mediaServers)
-                    ? ''
-                    : $this->mediaRowEnricher->buildCoverUrl($servarrTitleId, $connectionId, ArtworkKind::from($type), $servarrFlags);
-            }
-
-            return $row;
-        }
-
         $artwork = $this->titleArtworkUrls->forTitle($mediaTitleId, $types, $servarrPresent, $servarrFlags, $mediaServers);
         foreach ($types as $type) {
             $row[$type] = $artwork->url($type);

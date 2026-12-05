@@ -235,6 +235,10 @@ if (FrankenPhpRuntime::extensionAvailable()) {
     // exactly one lease read.
     $startBackgroundServices();
 
+    // Before the loop, so no request waits for it. It does nothing unless worker mode is
+    // configured, because this file runs again for every request in classic mode.
+    $kernel->warmWorker();
+
     // The banner belongs here, at boot, before the loop blocks. Written from inside the loop,
     // a service nobody visits for days logs nothing about its own boot until then, and dates
     // the whole block to the first page.

@@ -142,7 +142,7 @@ final class MediaRowPresenter
     {
         if ($iconOnly && $iconHtml !== '') {
             return '<span class="style-deco" style="' . ViewEscape::escape($vars) . '"' . $attrs
-                . ' data-style-icon-only="true" title="' . $content . '" aria-label="' . $content . '" role="img">'
+                . ' data-style-icon-only="true" data-tooltip="' . $content . '" aria-label="' . $content . '" role="img">'
                 . $iconHtml . '</span>';
         }
 
@@ -664,7 +664,7 @@ final class MediaRowPresenter
         $state = $taskResult['state'] ?? null;
         $state = $state instanceof TaskResultState ? $state : TaskResultState::NotChecked;
         $summary = Cast::toString($taskResult['report_summary'] ?? '');
-        $titleAttr = $summary !== '' ? ' title="' . ViewEscape::escape($summary) . '"' : '';
+        $titleAttr = $summary !== '' ? ' data-tooltip="' . ViewEscape::escape($summary) . '"' : '';
         $class = $state === TaskResultState::Match ? 'task-result-value' : 'task-result-empty';
 
         // A style names the state by its value, which every run shares, and not by the
@@ -764,7 +764,7 @@ final class MediaRowPresenter
             if ($scope === 'group') {
                 $groupLabel = Cast::toString($taskResult['group_label'] ?? '');
                 if ($groupLabel !== '') {
-                    $titleAttr = ' title="' . ViewEscape::escape($groupLabel) . '"';
+                    $titleAttr = ' data-tooltip="' . ViewEscape::escape($groupLabel) . '"';
                 }
             }
 

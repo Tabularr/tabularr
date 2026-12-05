@@ -150,13 +150,13 @@ foreach (MetadataSourcePrecedence::fields() as $field) {
                         </div>
                         <div class="metadata-priority-move">
                             <button type="button" class="btn btn--sm btn--icon btn--ghost" data-metadata-move="up"
-                                    title="Move <?= ViewEscape::escape($source->label()) ?> up for <?= ViewEscape::escape($label) ?>"
+                                    data-tooltip="Move <?= ViewEscape::escape($source->label()) ?> up for <?= ViewEscape::escape($label) ?>"
                                     aria-label="Move <?= ViewEscape::escape($source->label()) ?> up for <?= ViewEscape::escape($label) ?>"
                                 <?= $used && $index === 0 ? 'disabled' : '' ?>>
                                 <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
                             </button>
                             <button type="button" class="btn btn--sm btn--icon btn--ghost" data-metadata-move="down"
-                                    title="Move <?= ViewEscape::escape($source->label()) ?> down for <?= ViewEscape::escape($label) ?>"
+                                    data-tooltip="Move <?= ViewEscape::escape($source->label()) ?> down for <?= ViewEscape::escape($label) ?>"
                                     aria-label="Move <?= ViewEscape::escape($source->label()) ?> down for <?= ViewEscape::escape($label) ?>"
                                 <?= ($used ? $total === 1 || count($order) === 1 : $rank === $total) ? 'disabled' : '' ?>>
                                 <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>

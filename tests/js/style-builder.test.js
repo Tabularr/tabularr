@@ -399,7 +399,7 @@ describe('sbNormalizeStyle()', () => {
 describe('sbRenderStyleDecorationPreview()', () => {
     it('shows only the icon with the hidden value in a title', () => {
         const html = sbRenderStyleDecorationPreview({decoration: {icon: 'fa-star', iconOnly: true}});
-        expect(html).toContain('data-style-icon-only="true" title="Value"');
+        expect(html).toContain('data-style-icon-only="true" data-tooltip="Value"');
         expect(html).toContain('fa-star');
         expect(html).not.toContain('style-deco-text');
     });
@@ -757,12 +757,12 @@ describe('style builder compact icon picker', () => {
         expect(shade('soft').getAttribute('aria-pressed')).toBe('true');
         expect(offered(popover)).not.toContain('#ffffff');
         const pill = document.querySelector('.style-builder-pill-trigger');
-        expect(pill.title).toBe('Pill colors: fill soft red, border none');
+        expect(pill.dataset.tooltip).toBe('Pill colors: fill soft red, border none');
         expect(pill.querySelector('.style-builder-pill-swatch').style.getPropertyValue('--style-builder-pill-fill')).toBe('var(--style-red-fill)');
         expect(document.querySelector('.style-builder-deco-preview .style-deco').getAttribute('style')).toContain('--style-deco-fill-ink:var(--text-emphasis)');
 
         shade('solid').click();
-        expect(pill.title).toBe('Pill colors: fill solid red, border none');
+        expect(pill.dataset.tooltip).toBe('Pill colors: fill solid red, border none');
         expect(document.querySelector('.style-builder-deco-preview .style-deco').getAttribute('style')).toContain('--style-deco-fill-color:var(--style-red-solid)');
     });
 
@@ -802,7 +802,7 @@ describe('style builder compact icon picker', () => {
         trigger.click();
         document.querySelector('.color-popover [data-color=""]').click();
         expect(appState.styleBuilderRules[0].decoration.textColor).toBe('');
-        expect(trigger.title).toBe('Automatic text color');
+        expect(trigger.dataset.tooltip).toBe('Automatic text color');
     });
 
     it('reads a typed name as its CSS color on a filled pill', () => {
@@ -852,7 +852,7 @@ describe('style builder compact icon picker', () => {
         openPicker(colors, 'fillColor').querySelector('[data-color="style-red"]').click();
 
         expect(appState.styleBuilderRules[0].decoration).toMatchObject({iconColor: '', textColor: ''});
-        expect(document.querySelector('[data-color-target="textColor"]').title).toBe('Automatic text color');
+        expect(document.querySelector('[data-color-target="textColor"]').dataset.tooltip).toBe('Automatic text color');
         expect(document.querySelector('[data-color-target="textColor"] .color-trigger-symbol')).toBeNull();
         expect(document.querySelector('.style-builder-icon-trigger').style.getPropertyValue('--style-deco-icon-color')).toBe('');
     });
@@ -900,7 +900,7 @@ describe('style builder compact icon picker', () => {
     it('names a theme color by its name on the trigger and in the field, and takes that name back', () => {
         const popover = openPicker({icon: 'fa-star', iconColor: 'warning-icon'}, 'iconColor');
         const trigger = document.querySelector('[data-color-target="iconColor"]');
-        expect(trigger.title).toBe('amber (deeper)');
+        expect(trigger.dataset.tooltip).toBe('amber (deeper)');
         const input = popover.querySelector('.color-hex-input');
         expect(input.value).toBe('amber (deeper)');
         input.value = 'Gold (deeper)';
@@ -911,7 +911,7 @@ describe('style builder compact icon picker', () => {
         expect(appState.styleBuilderRules[0].decoration.iconColor).toBe('warning-icon');
 
         const pill = openPicker({fillColor: 'style-red', borderColor: 'warning-icon'}, 'fillColor');
-        expect(document.querySelector('.style-builder-pill-trigger').title).toBe('Pill colors: fill solid red, border amber (deeper)');
+        expect(document.querySelector('.style-builder-pill-trigger').dataset.tooltip).toBe('Pill colors: fill solid red, border amber (deeper)');
         pill.querySelector('[data-pill-target="borderColor"]').click();
         expect(pill.querySelector('.color-hex-input').value).toBe('amber (deeper)');
     });
@@ -1007,7 +1007,7 @@ describe('style builder compact icon picker', () => {
     it('disables the icon color while no icon is chosen and enables it once one is', () => {
         const color = () => /** @type {HTMLButtonElement} */ (document.querySelector('[data-color-target="iconColor"]'));
         expect(color().getAttribute('aria-disabled')).toBeNull();
-        expect(color().title).toBe('Pick icon color');
+        expect(color().dataset.tooltip).toBe('Pick icon color');
 
         const iconTrigger = document.querySelector('.style-builder-icon-trigger');
         iconTrigger.click();
@@ -1015,14 +1015,14 @@ describe('style builder compact icon picker', () => {
 
         expect(color().getAttribute('aria-disabled')).toBe('true');
         expect(color().disabled).toBe(false);
-        expect(color().title).toBe('The icon color colors the icon, so choose an icon first.');
+        expect(color().dataset.tooltip).toBe('The icon color colors the icon, so choose an icon first.');
         expect(color().getAttribute('aria-label')).toBe('The icon color colors the icon, so choose an icon first.');
 
         iconTrigger.click();
         document.querySelector('.icon-picker-panel [data-spec="fa-camera"]').click();
 
         expect(color().getAttribute('aria-disabled')).toBeNull();
-        expect(color().title).toBe('Pick icon color');
+        expect(color().dataset.tooltip).toBe('Pick icon color');
     });
 
     it('draws a style saved without an icon with its icon color disabled and uncolored, keeps the color it saved, and opens no popover', () => {
@@ -1031,7 +1031,7 @@ describe('style builder compact icon picker', () => {
 
         const color = /** @type {HTMLButtonElement} */ (document.querySelector('[data-color-target="iconColor"]'));
         expect(color.getAttribute('aria-disabled')).toBe('true');
-        expect(color.title).toBe('The icon color colors the icon, so choose an icon first.');
+        expect(color.dataset.tooltip).toBe('The icon color colors the icon, so choose an icon first.');
         expect(color.querySelector('.color-trigger-symbol')).toBeNull();
         expect(appState.styleBuilderRules[0].decoration.iconColor).toBe('style-green');
         expect(document.querySelector('[data-color-target="textColor"]').getAttribute('aria-disabled')).toBeNull();

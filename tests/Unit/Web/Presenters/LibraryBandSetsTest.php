@@ -129,7 +129,7 @@ final class LibraryBandSetsTest extends TestCase
         $set = $sets->built('Libraries', [['label' => 'Movies', 'count' => 5, 'library_id' => 4, 'tip' => 'Show the Movies library']], 5);
 
         self::assertNotNull($set);
-        self::assertMatchesRegularExpression('/href="[^"]*library_ids=4" title="Show the Movies library">Movies<\/a>/', $sets->setHtml($set));
+        self::assertMatchesRegularExpression('/href="[^"]*library_ids=4" data-tooltip="Show the Movies library">Movies<\/a>/', $sets->setHtml($set));
     }
 
     public function testColumnsDealTheSetsInOrderIntoTheShortestColumn(): void

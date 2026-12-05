@@ -114,7 +114,7 @@ final class HelpPageMarkup
                         $label['text'],
                         BadgeTone::tryFrom($label['tone'] === BadgeTone::Muted->value ? '' : $label['tone']) ?? BadgeTone::Neutral,
                         small: true,
-                        attributes: $label['title'] === '' ? [] : ['title' => $label['title']],
+                        attributes: $label['title'] === '' ? [] : ['data-tooltip' => $label['title']],
                     );
                 }
                 $text = '<span class="help-list-title">' . $icon . ViewEscape::escape($item['title'])

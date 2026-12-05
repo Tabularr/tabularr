@@ -6,6 +6,7 @@ namespace Tests\Unit\Deployment;
 
 use App\Core\Process\ProcessEnvironment;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -15,6 +16,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * on `old` and the published one on `master`, joined by a replace ref, and a bare repository
  * to push to. One `fast-import` builds the history, because each process is slow under the gate.
  */
+#[ReadsFolders('deploy/git-hooks')]
 final class PushGuardHookTest extends TestCase
 {
     use CreatesTemporaryDirectories;

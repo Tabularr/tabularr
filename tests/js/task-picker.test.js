@@ -241,7 +241,7 @@ describe('the Pinned view', () => {
 
         const rename = document.querySelector('#task-picker-tiles [data-task-key="rename"]');
         expect(rename?.classList.contains('is-disabled')).toBe(true);
-        expect(rename?.getAttribute('title')).toBe('This task runs on one file or folder at a time.');
+        expect(rename?.getAttribute('data-tooltip')).toBe('This task runs on one file or folder at a time.');
         expect(rename?.getAttribute('data-action')).toBeNull();
         expect(tileIds()).toEqual(['rename', 'scan']);
     });
@@ -256,7 +256,7 @@ describe('the Pinned view', () => {
 
         const tile = document.querySelector('#task-picker-tiles [data-task-key="export-csv"]');
         expect(tile?.classList.contains('is-disabled')).toBe(true);
-        expect(tile?.getAttribute('title')).toBe('This task runs from the Media Table.');
+        expect(tile?.getAttribute('data-tooltip')).toBe('This task runs from the Media Table.');
         delete document.body.dataset.page;
     });
 
@@ -302,7 +302,7 @@ describe('the Pinned view', () => {
         const tile = document.querySelector('.task-picker-tile[data-task-key="nfo"]');
         expect(tile?.classList.contains('is-disabled')).toBe(true);
         expect(tile?.getAttribute('data-action')).toBeNull();
-        expect(tile?.getAttribute('title')).toBe(sentence);
+        expect(tile?.getAttribute('data-tooltip')).toBe(sentence);
         const refusal = tile?.querySelector('.task-picker-tile-refusal');
         expect(refusal?.textContent).toBe(sentence);
         expect(refusal?.querySelector('a')?.getAttribute('href')).toBe('/settings/scanning?setting=library.allow_nfo_writing#nfo-writing');
@@ -327,7 +327,7 @@ describe('the Pinned view', () => {
         renderPinnedTasksStrip();
         const button = strip.querySelector('[data-task-key="nfo"]');
         expect(button?.getAttribute('aria-disabled')).toBe('true');
-        expect(button?.getAttribute('title')).toBe('Write NFO Files');
+        expect(button?.getAttribute('data-tooltip')).toBe('Write NFO Files');
 
         const pickedBefore = window.appState.pickerTaskKey;
         void launchPinnedTask('nfo');

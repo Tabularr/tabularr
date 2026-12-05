@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core;
 
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 
 /**
  * A checkbox is checked, unchecked, or cleared, never ticked, in the text a person reads and in the
@@ -22,6 +23,7 @@ use PHPUnit\Framework\TestCase;
  * CHANGELOG.md is left out, as AmericanSpellingTest leaves it out, so an entry can name the word it
  * replaced.
  */
+#[ReadsFolders('site/content', 'site/templates', 'site/src', 'site/data', 'desktop/src')]
 final class CheckNotTickTest extends TestCase
 {
     private const string REPO_ROOT = __DIR__ . '/../../..';

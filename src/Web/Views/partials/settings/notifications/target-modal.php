@@ -314,7 +314,7 @@ $conditionChoices = [
                                 <?php // The chevron opens and closes the event's settings. Checking the box leaves them as they are.?>
                                 <button type="button" class="btn btn--icon btn--sm btn--quiet notification-event-expand" data-event-expand
                                         aria-expanded="false" aria-controls="nt-event-<?= ViewEscape::escape($slug) ?>-settings"
-                                        aria-label="Settings of <?= ViewEscape::escape($event['label']) ?>" title="Settings" hidden>
+                                        aria-label="Settings of <?= ViewEscape::escape($event['label']) ?>" data-tooltip="Settings" hidden>
                                     <?= Icon::ExpandRow->html('notification-event-chevron') ?>
                                 </button>
                                 <?php // The block holds the conditions and, for a chat or push target, the message choices.?>

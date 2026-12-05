@@ -19,6 +19,7 @@ use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
+use App\Tasks\Batch\Contracts\PlansAtRunStartInterface;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -42,6 +43,8 @@ use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackEditApplier;
 use App\Tasks\TrackEdit\TrackEditDefaultProjection;
 use App\Tasks\TrackEdit\TrackEditDisposition;
+use App\Tasks\TrackEdit\TrackEditRepeatGuard;
+use App\Tasks\TrackEdit\TrackEditStartPlanner;
 
 /**
  * Reorders, drops, retags and re-flags tracks in mkv and mp4 files.
@@ -98,7 +101,7 @@ use App\Tasks\TrackEdit\TrackEditDisposition;
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
 )]
-class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfoInterface
+class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfoInterface, PlansAtRunStartInterface
 {
     /**
      * A recipe's conditions, its sort rules, and its track titles read a track's codec, channel
@@ -155,6 +158,8 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
         private readonly TaskPlanRegistry $taskPlanRegistry,
         private readonly TrackEditApplier $trackEditApplier,
         private readonly MediaInfoService $mediainfoService,
+        private readonly TrackEditRepeatGuard $repeatGuard,
+        private readonly TrackEditStartPlanner $startPlanner,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -195,6 +200,14 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
             return ItemResult::skippedReason($skip)->withCategory(LogCategory::forClass(self::class));
         }
 
+        // A launch a moment after another of the same presets was planned before the other run
+        // left the file, so the file is checked again here, and one the other run left is skipped
+        // as the launch would have skipped it, rather than fail because its tracks are no longer
+        // the ones the plan was made from.
+        if ($entry->repeatCheck !== null && $this->repeatGuard->leftSincePlan($entry->repeatCheck, $record, $entry, time())) {
+            return ItemResult::skippedReason(self::neverSettles($entry->repeatCheck->presets))->withCategory(LogCategory::forClass(self::class));
+        }
+
         $dryRun = $this->runOptions->isDryRun();
 
         // The applier both decides and performs the edit, either an in-place mkvpropedit or
@@ -225,6 +238,16 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
             TrackEditDisposition::Completed => Result::successWithObject((new ProcessOutcomeBuilder())->markEvaluated()->report(FileReport::summary('The tracks already match the edit'))->build()),
             TrackEditDisposition::Skipped => ItemResult::skippedReason($this->appliedSkip($taskRunFile, $entry, $record))->withCategory(LogCategory::forClass(self::class)),
         };
+    }
+
+    /**
+     * Plans the files of a delayed launch, such as a Bazarr trigger's, when its run starts, as
+     * {@see TrackEditStartPlanner} does, and answers a no-op for a run whose launch planned them.
+     */
+    #[\Override]
+    public function planAtRunStart(array $options, array $targetPaths, bool $runsAgain): Result
+    {
+        return $this->startPlanner->plan($options, $targetPaths, $runsAgain);
     }
 
     #[\Override]

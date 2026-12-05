@@ -10,6 +10,7 @@ use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Connections page's table, as the settings shell contract draws it: a wide page
@@ -28,7 +29,7 @@ final class SettingsConnectionsTableViewTest extends TestCase
             $payload['connections'][0]['scan_requests'] = $choice->value;
             $payload['folder_watch_statuses'] = ['plex_main' => \App\Connections\Registry\FolderWatchStatus::Some];
             $html = $this->renderer->render('partials/settings/connections/table.php', $payload);
-            self::assertStringContainsString('title="Scan requests">' . htmlspecialchars($choice->label(), ENT_QUOTES, 'UTF-8'), $html);
+            self::assertStringContainsString('data-tooltip="Scan requests">' . htmlspecialchars($choice->label(), ENT_QUOTES, 'UTF-8'), $html);
             $xpath = $this->xpath($html);
             $notes = $this->nodeCount($xpath, '//tr[@data-connection-id="plex_main"]//span[./span[@class="connection-update-note"] and contains(@class, "data-table__line") and @tabindex="0" and contains(@data-tooltip, "watches only some of its folders")]');
             self::assertSame($choice !== \App\Connections\Registry\ScanRequests::All ? 1 : 0, $notes);
@@ -83,7 +84,7 @@ final class SettingsConnectionsTableViewTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $_SESSION['_csrf_token'] = 'view-test-token';
     }
 
@@ -147,7 +148,7 @@ final class SettingsConnectionsTableViewTest extends TestCase
         $names = $xpath->query(sprintf($cell, 'bazarr') . '//span[contains(@class, "connections-list-follows__name")]');
         self::assertNotFalse($names);
         self::assertSame(['Sonarr Main', 'Radarr Main'], array_map(static fn(\DOMNode|\DOMNameSpaceNode $node): string => trim((string) $node->nodeValue), iterator_to_array($names)));
-        self::assertSame(1, $this->nodeCount($xpath, sprintf($cell, 'bazarr') . '/span[@title="Follows Sonarr Main and Radarr Main"]'));
+        self::assertSame(1, $this->nodeCount($xpath, sprintf($cell, 'bazarr') . '/span[@data-tooltip="Follows Sonarr Main and Radarr Main"]'));
         self::assertSame(1, $this->nodeCount($xpath, sprintf($cell, 'bazarr_4k') . '/span[@class="data-table__none"]'));
         self::assertSame(1, $this->nodeCount($xpath, sprintf($cell, 'bazarr_set') . '[normalize-space(.)="As set in Bazarr"]'));
     }
@@ -255,9 +256,9 @@ final class SettingsConnectionsTableViewTest extends TestCase
         self::assertSame(1, $this->nodeCount($xpath, $sonarr . '//span[contains(@class, "connection-address") and normalize-space()="http://media-server.example.com:8989"]'));
         self::assertSame(1, $this->nodeCount($xpath, $sonarr . '//td[contains(@class, "connections-list-bound") and normalize-space()="2 paths"]'));
         self::assertSame(1, $this->nodeCount($xpath, $sonarr . '//button[@data-manage-path-mappings]/span[@data-path-mapping-summary and normalize-space()="1 rule"]'));
-        self::assertSame(1, $this->nodeCount($xpath, $sonarr . '//span[@title="Scan requests" and normalize-space()="All Changes"]'));
+        self::assertSame(1, $this->nodeCount($xpath, $sonarr . '//span[@data-tooltip="Scan requests" and normalize-space()="All Changes"]'));
         self::assertSame(1, $this->nodeCount($xpath, $sonarr . '//a[contains(@class, "connection-rank")][normalize-space()="#1"][@href="/settings/metadata?setting=metadata.source_precedence#metadata-priority"]'));
-        self::assertSame(1, $this->nodeCount($xpath, $sonarr . '//a[contains(@class, "connection-rank")][starts-with(@title, "Sonarr is #1 in Metadata Priority")]'));
+        self::assertSame(1, $this->nodeCount($xpath, $sonarr . '//a[contains(@class, "connection-rank")][starts-with(@data-tooltip, "Sonarr is #1 in Metadata Priority")]'));
         self::assertSame(1, $this->nodeCount($xpath, $sonarr . '//span[contains(@class, "badge--accent") and contains(normalize-space(), "Enabled")]'));
         self::assertSame(1, $this->nodeCount($xpath, $sonarr . '//td[contains(@class, "data-table__actions")]/button[@data-connection-edit]'));
         self::assertSame(1, $this->nodeCount($xpath, $sonarr . '//td[contains(@class, "data-table__actions")]/div[contains(@class, "connection-actions-combo")][@data-connection-actions]'));

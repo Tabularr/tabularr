@@ -213,6 +213,29 @@ final class ResponseHeaderPolicyTest extends TestCase
     }
 
     /**
+     * A page served to the desktop shell may call the shell's address, and every other page keeps
+     * `connect-src 'self'` alone. The rest of the policy is the same for both.
+     */
+    public function testOnlyAPageForTheDesktopShellMayCallTheShell(): void
+    {
+        $policy = new ResponseHeaderPolicy();
+        $plain = $policy->apply(Response::html('<p></p>'), false, 'abc')->getHeaders()[ResponseHeaderPolicy::CSP_HEADER] ?? '';
+        $windows = $policy->apply(Response::html('<p></p>'), false, 'abc', 'http://ipc.localhost')->getHeaders()[ResponseHeaderPolicy::CSP_HEADER] ?? '';
+        $webkit = $policy->apply(Response::html('<p></p>'), false, 'abc', 'ipc:')->getHeaders()[ResponseHeaderPolicy::CSP_HEADER] ?? '';
+
+        self::assertStringContainsString("; connect-src 'self'; ", $plain);
+        self::assertStringContainsString("; connect-src 'self' http://ipc.localhost; ", $windows);
+        self::assertStringContainsString("; connect-src 'self' ipc:; ", $webkit);
+        self::assertSame($plain, str_replace(" http://ipc.localhost;", ';', $windows));
+        self::assertSame($plain, str_replace(' ipc:;', ';', $webkit));
+        self::assertSame(
+            ResponseHeaderPolicy::CONTENT_CSP,
+            $policy->apply(Response::json(['ok' => true]), false, 'abc', 'ipc:')->getHeaders()[ResponseHeaderPolicy::CSP_HEADER] ?? '',
+            'A response that is not a page keeps its own policy.',
+        );
+    }
+
+    /**
      * A file, an image or a download opened on its own runs nothing on this origin.
      *
      * Library files and artwork are bytes the app did not write, and XML or SVG opened as a

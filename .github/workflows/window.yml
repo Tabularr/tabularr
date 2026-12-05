@@ -10,6 +10,8 @@ on:
       - deploy/linux/desktop-build.Containerfile
       - deploy/linux/tabularr.service
       - src/Web/Views/pages/claim.php
+      - src/Core/Diagnostics/PortConflictReport.php
+      - src/Web/Security/DesktopShellIpc.php
       - .github/workflows/window.yml
   push:
     branches: [develop, master]
@@ -18,6 +20,8 @@ on:
       - deploy/linux/desktop-build.Containerfile
       - deploy/linux/tabularr.service
       - src/Web/Views/pages/claim.php
+      - src/Core/Diagnostics/PortConflictReport.php
+      - src/Web/Security/DesktopShellIpc.php
       - .github/workflows/window.yml
 
 permissions:

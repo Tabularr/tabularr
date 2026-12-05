@@ -61,11 +61,12 @@ final class StoppedMoveLibraryRowsTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, format, duration) VALUES ($id, " . self::MTIME . ", 5, 'Matroska', 1421.0)");
         $this->moveOnDisk($old, $new);
 
-        self::assertTrue($this->libraryRows()->follow($old, $new));
+        $fact = $this->libraryRows()->follow($old, $new);
 
         self::assertSame([['id' => $id, 'deleted_reason' => 'renamed']], $this->rows("SELECT id, deleted_reason FROM media_files WHERE file_path = '" . \SQLite3::escapeString($old) . "'"));
         $live = $this->rows("SELECT id, media_item_id FROM media_files WHERE deleted_at IS NULL AND file_path = '" . \SQLite3::escapeString($new) . "'");
         self::assertCount(1, $live);
+        self::assertEquals(\App\Tasks\Batch\Results\MediaMutationFact::renamed($id, RowCast::int($live[0]['id'])), $fact, 'It gives the change an open Media Table takes.');
         self::assertSame(10, $live[0]['media_item_id'], 'the video keeps its item');
         self::assertSame([['format' => 'Matroska']], $this->rows('SELECT format FROM mediainfo_general_tracks WHERE media_file_id = ' . RowCast::int($live[0]['id'])), 'the MediaInfo of unchanged bytes follows');
     }
@@ -78,7 +79,7 @@ final class StoppedMoveLibraryRowsTest extends LibraryMutationDatabaseTest
         unlink($old);
         file_put_contents($new, 'a new version of the video');
 
-        self::assertFalse($this->libraryRows()->follow($old, $new));
+        self::assertNull($this->libraryRows()->follow($old, $new));
         self::assertSame([], $this->rows("SELECT id FROM media_files WHERE file_path = '" . \SQLite3::escapeString($new) . "'"));
     }
 
@@ -92,8 +93,8 @@ final class StoppedMoveLibraryRowsTest extends LibraryMutationDatabaseTest
         $this->moveOnDisk($old, $new);
         $this->seedFile($new, null);
 
-        self::assertFalse($this->libraryRows()->follow($untracked, $this->folder . '/Show - S01E01 New.en.srt'));
-        self::assertFalse($this->libraryRows()->follow($old, $new));
+        self::assertNull($this->libraryRows()->follow($untracked, $this->folder . '/Show - S01E01 New.en.srt'));
+        self::assertNull($this->libraryRows()->follow($old, $new));
         self::assertSame(2, (int) $this->db->querySingle('SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL'));
     }
 

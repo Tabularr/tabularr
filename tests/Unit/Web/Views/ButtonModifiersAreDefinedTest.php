@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use Tests\Support\ReadsFolders;
 
 /**
  * Every `btn--*` modifier the app writes into markup has a rule in a stylesheet.
@@ -16,6 +17,7 @@ use SplFileInfo;
  * size and nothing reports it. The views and the JS that builds buttons are scanned as
  * source text, and the definitions are read from every stylesheet under web/assets/css.
  */
+#[ReadsFolders('web/assets/css', 'web/assets/js/app')]
 final class ButtonModifiersAreDefinedTest extends TestCase
 {
     /** Directory to extension. Everywhere the app builds markup. */

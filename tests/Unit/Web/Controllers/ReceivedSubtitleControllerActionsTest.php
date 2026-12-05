@@ -29,7 +29,6 @@ use App\MediaProcessing\Subtitles\Received\ReceivedSubtitleStaging;
 use App\Web\Controllers\ReceivedSubtitleController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
@@ -38,6 +37,7 @@ use Tests\Support\ProvidesDefaultExtensionGroups;
 use Tests\Support\Subtitles\CueListLoaderFactory;
 use Tests\Support\Subtitles\SeedsSubtitleLibrary;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Pins subtitle receipt errors, chunk replies, and scoped analysis. */
 final class ReceivedSubtitleControllerActionsTest extends TestCase
@@ -103,7 +103,7 @@ final class ReceivedSubtitleControllerActionsTest extends TestCase
             $inventory,
             new LibraryPathGuard($libraries, $logger, $handler),
             $language,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             $handler,
             $logger,
         );
@@ -248,7 +248,7 @@ final class ReceivedSubtitleControllerActionsTest extends TestCase
             self::fail('Analysis returns an object with row data.');
         }
         $data = $payload['data'];
-        $row = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/subtitle-received-row.php', ['analysis' => $data]);
+        $row = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/subtitle-received-row.php', ['analysis' => $data]);
         self::assertSame(
             [200, true, $file->id, $this->videoId, 'English', $row],
             [$response->getStatusCode(), $payload['ok'], $data['id'], $data['video_id'], $data['text_language_name'], $data['row_html']],

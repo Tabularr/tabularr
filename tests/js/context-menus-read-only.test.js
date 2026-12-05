@@ -42,7 +42,7 @@ function disabledReason(action) {
         return null;
     }
 
-    return el.classList.contains('is-disabled') ? (el.getAttribute('title') ?? '') : '';
+    return el.classList.contains('is-disabled') ? (el.getAttribute('data-tooltip') ?? '') : '';
 }
 
 /** @param {{install?: string, rows?: string}} options */
@@ -193,7 +193,7 @@ describe('the Run Task submenu', () => {
         const finder = pinned.find((el) => el.getAttribute('data-task-key') === 'f1d0d0e5');
 
         expect(remux?.classList.contains('is-disabled')).toBe(true);
-        expect(remux?.getAttribute('title')).toBe(GLOBAL);
+        expect(remux?.getAttribute('data-tooltip')).toBe(GLOBAL);
         expect(finder?.classList.contains('is-disabled')).toBe(false);
     });
 

@@ -45,7 +45,7 @@ final class MediaDetailComparisonPartialsTest extends TestCase
         self::assertStringContainsString('data-volume="2">Season 2 <span class="segmented-control__count">1,208</span></button>', $html);
         self::assertStringContainsString('A marked value is unlike most of these files.', $html);
         self::assertStringContainsString('<tr class="is-selected" aria-current="true" data-file-id="2">', $html);
-        self::assertStringContainsString('<td class="media-detail__odd" title="Most of these: HEVC 1080p">AVC 1080p</td>', $html);
+        self::assertStringContainsString('<td class="media-detail__odd" data-tooltip="Most of these: HEVC 1080p">AVC 1080p</td>', $html);
         self::assertSame(1, substr_count($html, 'media-detail__odd'));
         self::assertStringContainsString('<th>Ep</th>', $html);
         self::assertStringContainsString('<td>E03</td>', $html);
@@ -68,7 +68,7 @@ final class MediaDetailComparisonPartialsTest extends TestCase
         self::assertStringContainsString('<table class="data-table data-table--sm data-table--pan data-table--sticky data-table--hover data-table--select">', $html);
         self::assertStringContainsString('<tr data-file-id="1" data-action="media-panel.open-file">', $html);
         self::assertStringContainsString('<tr class="is-selected" aria-current="true" data-file-id="2" data-action="media-panel.open-file">', $html);
-        self::assertStringContainsString('<td><button type="button" class="media-detail__file-open" title="Show this file\'s details">Episode 1</button></td>', $html);
+        self::assertStringContainsString('<td><button type="button" class="media-detail__file-open" data-tooltip="Show this file\'s details">Episode 1</button></td>', $html);
     }
 
     /**
@@ -126,10 +126,11 @@ final class MediaDetailComparisonPartialsTest extends TestCase
         self::assertStringContainsString('class="segmented-control__item is-active" aria-pressed="true" data-action="media-panel.file-filter" data-filter="all">All <span class="segmented-control__count">2</span></button>', $html);
         self::assertStringContainsString('data-filter="subtitle">Subtitles <span class="segmented-control__count">1</span></button>', $html);
         self::assertStringContainsString('aria-controls="media-panel-files-columns"', $html);
-        self::assertStringContainsString('<tr data-file-id="1" data-file-kind="video" data-action="media-panel.open-file" title="/tv/Show/Season 01/E01.mkv">', $html);
-        self::assertStringContainsString('data-copy-text="/tv/Show/Season 01/E01.mkv" title="Copy the full path"', $html);
+        self::assertStringContainsString('<tr data-file-id="1" data-file-kind="video" data-action="media-panel.open-file">', $html);
+        self::assertStringContainsString('<button type="button" class="media-detail__file-open" title="/tv/Show/Season 01/E01.mkv" data-title-value>', $html);
+        self::assertStringContainsString('data-copy-text="/tv/Show/Season 01/E01.mkv" data-tooltip="Copy the full path"', $html);
         self::assertSame(1, preg_match('#<th class="data-table__name">Name</th>\s*<th class="media-detail__fit">Type</th>\s*<th class="media-detail__fit media-detail__capped">Subtitle Files</th>#', $html));
-        self::assertStringContainsString('<td class="media-detail__fit media-detail__capped media-detail__cut" title="en.srt"><span class="data-table__cut"><span class="data-table__cut-tail">en.srt</span></span></td>', $html);
+        self::assertStringContainsString('<td class="media-detail__fit media-detail__capped media-detail__cut" data-tooltip="en.srt"><span class="data-table__cut"><span class="data-table__cut-tail">en.srt</span></span></td>', $html);
     }
 
     /**
@@ -165,12 +166,12 @@ final class MediaDetailComparisonPartialsTest extends TestCase
         self::assertStringContainsString('<th class="media-detail__fit media-detail__capped">Subtitle Files</th>', $html);
         self::assertStringContainsString('<th class="media-detail__shared">Full Path</th>', $html);
         self::assertStringContainsString('<td class="media-detail__fit">Season 01/</td>', $html);
-        self::assertStringContainsString('<td class="media-detail__shared media-detail__cut" title="/tv/Show/Season 01/' . $name . '.mkv"><span class="data-table__cut">', $html);
-        self::assertStringContainsString('<td class="media-detail__fit media-detail__capped media-detail__cut" title="en.sdh.srt"><span class="data-table__cut">', $html);
-        self::assertStringContainsString('<td class="media-detail__fit media-detail__capped media-detail__odd" title="Most of these: en.sdh.srt"></td>', $html);
-        self::assertStringContainsString('<button type="button" class="media-detail__file-open" title="' . $name . '.mkv"><span class="data-table__cut">', $html);
+        self::assertStringContainsString('<td class="media-detail__shared media-detail__cut" data-tooltip="/tv/Show/Season 01/' . $name . '.mkv"><span class="data-table__cut">', $html);
+        self::assertStringContainsString('<td class="media-detail__fit media-detail__capped media-detail__cut" data-tooltip="en.sdh.srt"><span class="data-table__cut">', $html);
+        self::assertStringContainsString('<td class="media-detail__fit media-detail__capped media-detail__odd" data-tooltip="Most of these: en.sdh.srt"></td>', $html);
+        self::assertStringContainsString('<button type="button" class="media-detail__file-open" title="/tv/Show/Season 01/' . $name . '.mkv" data-title-value><span class="data-table__cut">', $html);
         // A marked value that is cut shares one line with its dot, which the panel draws on a span of its own.
-        self::assertMatchesRegularExpression('#<td class="media-detail__fit media-detail__capped media-detail__cut media-detail__odd" title="en\.srt\s+Most of these: en\.sdh\.srt"><span class="media-detail__odd-cut"><span class="data-table__cut">#', $html);
+        self::assertMatchesRegularExpression('#<td class="media-detail__fit media-detail__capped media-detail__cut media-detail__odd" data-tooltip="en\.srt\s+Most of these: en\.sdh\.srt"><span class="media-detail__odd-cut"><span class="data-table__cut">#', $html);
     }
 
     /** Full Path takes its share of the row only while a row holds a value in it. */

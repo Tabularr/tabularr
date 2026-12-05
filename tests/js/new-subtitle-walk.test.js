@@ -177,11 +177,11 @@ describe("the steps that fix the alerts", () => {
      */
     function bar(steps) {
         document.body.innerHTML = `<div id="subtitle-manager">
-            <button class="btn sm-action" data-subtitle-action="name" title="Select subtitles first">Label</button>
-            <button class="btn sm-action" data-subtitle-action="clean" title="Select subtitles first">Clean</button>
-            <button class="btn sm-action" data-subtitle-action="fix" title="Select subtitles first">Fix</button>
+            <button class="btn sm-action" data-subtitle-action="name" data-tooltip="Select subtitles first">Label</button>
+            <button class="btn sm-action" data-subtitle-action="clean" data-tooltip="Select subtitles first">Clean</button>
+            <button class="btn sm-action" data-subtitle-action="fix" data-tooltip="Select subtitles first">Fix</button>
             <span class="sm-bar-more"><button class="btn" data-subtitle-more>More</button>
-                <span class="menu"><button class="menu-item" data-subtitle-action="sync" title="">Basic Sync</button></span></span>
+                <span class="menu"><button class="menu-item" data-subtitle-action="sync" data-tooltip="">Basic Sync</button></span></span>
             <div id="new-subtitles-strip" data-alert-steps="${steps}">
                 <button class="ns-alert ns-opens-step" data-step="fix"><span class="badge">Long lines</span></button>
                 <button class="ns-alert ns-opens-step" data-step="fix"><span class="badge">Text errors</span></button>
@@ -198,10 +198,10 @@ describe("the steps that fix the alerts", () => {
         markAlertSteps();
 
         expect(marked()).toEqual(["Clean", "Fix", "More", "Basic Sync"]);
-        expect(document.querySelector('[data-subtitle-action="fix"]')?.getAttribute("title")).toBe("This step answers the alerts Long lines and Text errors.\nSelect subtitles first");
-        expect(document.querySelector('[data-subtitle-action="clean"]')?.getAttribute("title")).toBe("This step answers the alert Ads found.\nSelect subtitles first");
-        expect(document.querySelector('[data-subtitle-action="sync"]')?.getAttribute("title")).toBe("This step answers an alert of this subtitle.");
-        expect(document.querySelector('[data-subtitle-action="name"]')?.getAttribute("title")).toBe("Select subtitles first");
+        expect(document.querySelector('[data-subtitle-action="fix"]')?.getAttribute("data-tooltip")).toBe("This step answers the alerts Long lines and Text errors.\nSelect subtitles first");
+        expect(document.querySelector('[data-subtitle-action="clean"]')?.getAttribute("data-tooltip")).toBe("This step answers the alert Ads found.\nSelect subtitles first");
+        expect(document.querySelector('[data-subtitle-action="sync"]')?.getAttribute("data-tooltip")).toBe("This step answers an alert of this subtitle.");
+        expect(document.querySelector('[data-subtitle-action="name"]')?.getAttribute("data-tooltip")).toBe("Select subtitles first");
     });
 
     it("takes the marks off when the next subtitle's strip names other steps, and marks nothing without a strip", () => {
@@ -212,7 +212,7 @@ describe("the steps that fix the alerts", () => {
         markAlertSteps();
 
         expect(marked()).toEqual(["Label"]);
-        expect(document.querySelector('[data-subtitle-action="fix"]')?.getAttribute("title")).toBe("Select subtitles first");
+        expect(document.querySelector('[data-subtitle-action="fix"]')?.getAttribute("data-tooltip")).toBe("Select subtitles first");
         document.getElementById("new-subtitles-strip")?.remove();
         markAlertSteps();
         expect(marked()).toEqual([]);

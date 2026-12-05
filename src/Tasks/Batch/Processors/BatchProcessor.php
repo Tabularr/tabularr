@@ -145,9 +145,17 @@ class BatchProcessor
 
             // A run that was stopped between a video and its sidecars left the sidecars at the
             // video's old name, and they follow it before this run decides which files are
-            // sidecars. A dry run and a task that writes no files leave them for a later run.
-            if (!$this->runOptions->isDryRun() && $this->writesFiles()) {
-                $this->stoppedSidecarMoves->finish();
+            // sidecars. A dry run names the moves the real run would make first and moves nothing,
+            // and a task that writes no files leaves them for a later run. Either way the sidecars
+            // another run moves now, and those that still wait, are no files of this run.
+            $leftOut = [];
+            if ($this->writesFiles()) {
+                if ($this->runOptions->isDryRun()) {
+                    $this->stoppedSidecarMoves->wouldFinish();
+                } else {
+                    $this->stoppedSidecarMoves->finish($this->runOptions->isAskConnectionsToRescan(), $jobId);
+                }
+                $leftOut = $this->stoppedSidecarMoves->leftOut();
             }
 
             $perfMark = PerfTrace::mark();
@@ -156,6 +164,7 @@ class BatchProcessor
                 $effectiveSearchMode,
                 $this->progressListener,
                 $this->itemProcessorFactory->fileMutationClaim($jobId),
+                $leftOut,
             );
             PerfTrace::add('discover', $perfMark);
 

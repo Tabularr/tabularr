@@ -32,9 +32,13 @@ class SubtitleContentFactsService
     /** What joins a row's content hash to the size and modified time of the file it names in a {@see versionKey()}. */
     private const string VERSION_SEPARATOR = '@';
 
+    /** The character that sorts right after {@see VERSION_SEPARATOR}, which ends the range of a file's version keys. */
+    private const string AFTER_VERSION_SEPARATOR = 'A';
+
     public function __construct(
         private readonly SubtitleContentFactsReader $reader,
         private readonly SubtitleContentFactsRepository $repository,
+        private readonly SubtitleComparisonRepository $comparisons,
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
     ) {}
@@ -136,10 +140,33 @@ class SubtitleContentFactsService
             $facts = $this->remember($contentHash, $bytes->getValue(), pathinfo($path, PATHINFO_EXTENSION));
             if ($aliased) {
                 $this->repository->save($hash, $this->reader->rulesKey(), $facts, time())->log($this->resultHandler, __METHOD__);
+                $this->forgetOtherVersions($hash);
             }
             $known[$hash] = $facts;
         }
 
         return Result::successWithArray($known, 'Read the facts of ' . $read . ' subtitles.', LogLevel::Debug);
+    }
+
+    /**
+     * Deletes the facts and the timing comparisons of every other version of the file a
+     * {@see versionKey()} names, which share its content hash and differ in their stamp, because the
+     * page shows only the version the file holds now and a file rewritten again and again would
+     * otherwise leave a row for each version until it leaves the list. The facts kept under each
+     * version's content hash stay, because another file may hold the same text. A key that names no
+     * version deletes nothing.
+     */
+    private function forgetOtherVersions(string $key): void
+    {
+        $at = strpos($key, self::VERSION_SEPARATOR);
+        if ($at === false) {
+            return;
+        }
+        // Every version key of the file starts with its hash and the separator, so they sort
+        // together from that prefix up to the prefix that ends in the next character instead.
+        $from = substr($key, 0, $at + 1);
+        $to = substr($key, 0, $at) . self::AFTER_VERSION_SEPARATOR;
+        $this->repository->deleteBetween($from, $to, $key)->log($this->resultHandler, __METHOD__);
+        $this->comparisons->deleteBetween($from, $to, $key)->log($this->resultHandler, __METHOD__);
     }
 }

@@ -238,7 +238,7 @@ beforeEach(async () => {
             <article class="connection-row" data-connection-id="sonarr_main">
                 <span class="connection-row-name" data-conn-id="sonarr_main" data-conn-name="Sonarr Main" data-conn-type="sonarr">Sonarr Main</span>
                 <button type="button" data-manage-path-mappings><span data-path-mapping-summary>Path mappings: Loading...</span></button>
-                <a class="connection-rank" href="/settings/metadata?setting=metadata.source_precedence#metadata-priority" title="Sonarr is #1 in Metadata Priority on Settings → Metadata, where you change the order.">#1</a>
+                <a class="connection-rank" href="/settings/metadata?setting=metadata.source_precedence#metadata-priority" data-tooltip="Sonarr is #1 in Metadata Priority on Settings → Metadata, where you change the order.">#1</a>
                 <div id="connection-actions-0" class="connection-actions-combo" data-connection-actions='{"icon":"fa-solid fa-ellipsis-vertical","options":[{"value":"edit","label":"Edit Connection"},{"value":"path-mappings","label":"Manage path mappings","separator":true},{"value":"delete","label":"Delete Connection","optClass":"menu-item--danger"}]}'></div>
             </article>
             ${scanExampleHtml({
@@ -2257,7 +2257,7 @@ describe('the Library Paths step of a new media server', () => {
 
         await vi.waitFor(() => expect(boxes()).toHaveLength(3));
         expect(boxes().every((box) => !box.checked)).toBe(true);
-        expect(document.querySelector('[data-folder-state="unknown"]').title).toBe('Plex could not be reached.');
+        expect(document.querySelector('[data-folder-state="unknown"]').dataset.tooltip).toBe('Plex could not be reached.');
         expect(document.getElementById('connection-library-paths-status').textContent)
             .toBe('This server did not answer, so no folder is checked.');
         expect(/** @type {HTMLButtonElement} */ (document.getElementById('connection-library-paths-add')).disabled).toBe(true);

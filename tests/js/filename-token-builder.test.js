@@ -326,7 +326,7 @@ describe('library fields', () => {
             .find((node) => node.dataset.insert === 'audio.extra');
 
         expect(disabled.disabled).toBe(true);
-        expect(disabled.title).toBe('This template includes a JSON document.');
+        expect(disabled.dataset.tooltip).toBe('This template includes a JSON document.');
         expect(disabled.textContent).toContain('Not available');
         expect(disabled.querySelector('.br-builder-sample').textContent)
             .toBe('This template includes a JSON document.');
@@ -355,20 +355,20 @@ describe('library field sources', () => {
         builder.refresh();
         const source = host.querySelector('[data-field-group="themoviedb_details"]');
         expect(source.classList.contains('br-builder-source--unavailable')).toBe(true);
-        expect(source.title).toBe('Set Details to Keep to Detailed in the settings of a TMDB connection to use this source.');
+        expect(source.dataset.tooltip).toBe('Set Details to Keep to Detailed in the settings of a TMDB connection to use this source.');
         expect(host.querySelector('[data-field-group="mediamanager_volume"]')).toBeNull();
 
         source.click();
         const row = host.querySelector('.br-builder-row');
         expect(row.dataset.insert).toBe('themoviedb_details.keywords');
         expect(row.disabled).toBe(true);
-        expect(row.querySelector('.br-builder-sample').textContent).toBe(source.title);
+        expect(row.querySelector('.br-builder-sample').textContent).toBe(source.dataset.tooltip);
     });
 
     it('says what brings a grayed media manager source', () => {
         const {host} = build({template: '{mediamanager_volume.number}'});
         openCategory(host, 'library_fields');
-        expect(host.querySelector('[data-field-group="mediamanager_volume"]').title)
+        expect(host.querySelector('[data-field-group="mediamanager_volume"]').dataset.tooltip)
             .toBe('Add a Sonarr or Lidarr connection to use this source.');
     });
 

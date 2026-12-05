@@ -88,6 +88,7 @@ the window label `main`, and the Startup shortcuts `Tabularr Server.lnk` and `Ta
 | `desktop/src/internal_drag.rs` | The private format that marks a drag as the app's own rows |
 | `desktop/src/clipboard.rs` | Files on the system clipboard |
 | `desktop/src/paste_witness.rs` | A cut on the clipboard, and the paste another program reports |
+| `desktop/src/user_agent.rs` | The word every window adds to its webview's user agent, so the Server lets that window's page call it |
 
 The page side is a set of modules that do nothing in a browser. `main.js` finds
 `window.__TAURI__`, which `withGlobalTauri` injects because the app has no bundler, and hands the
@@ -130,6 +131,15 @@ because each widens what the window may read to whatever path the person picks, 
 opens its own pickers from Rust, which no permission gates.
 `AppStartSurfaceDeploymentTest` checks that every command the page calls is declared all three
 ways.
+
+Tauri sends each call a page makes to the shell as a fetch to the window's own address,
+`http://ipc.localhost` on Windows and `ipc://localhost` on macOS and Linux, which the page's
+Content Security Policy must allow, or each call is refused and logged before Tauri falls back to
+posting a message. Every window therefore adds the word `TabularrDesktop` to its webview's user
+agent, on Windows and Linux through the webview's settings once the window is built and on macOS
+as the application name of the webview's configuration, and the Server adds the window's address
+to `connect-src` for a page whose request carries the word from this computer. A browser keeps
+`connect-src 'self'`. docs/SECURITY.md "The Content Security Policy, enforced" holds the rule.
 
 Every event the shell sends goes through `emit_to` with the window's label, and
 `desktop-events.js` listens with the window's own target. A broadcast would paint a drag
@@ -338,6 +348,10 @@ apps, in Task Manager, in the taskbar's list of icons, and on each notification.
 - The file's description and product name are Tabularr, and the process carries the window's app
   ID, `com.tabularr.tabularr.shell`, which the Start menu's Tabularr shortcut declares. Its own
   shortcuts declare none, because a notification shows the name of the shortcut that does.
+- Its menu follows the Windows app theme, dark on a dark desktop and light on a light one.
+  `TrayTheme.cs` reads `SystemUsesLightTheme` under the user's `Themes\Personalize` key each time
+  the menu opens, so a theme changed while the icon runs shows at the next click, and
+  `TrayMenuThemeTest` draws the menu in both.
 - It runs as the user who started it and asks for nothing. Service control that needs approval
   relaunches `powershell.exe` elevated, so the prompt names a program Windows can verify.
 - `TrayState.cs` turns what is observed into the state shown, and asks the machine nothing.
@@ -715,7 +729,7 @@ System keeps the system's title bar instead, and Save applies the choice to ever
   group's gaps, and the actions group's gaps. A press on a control, the search field, or an open
   menu stays with it.
 - Below 1520 px the bar's Staged, Tasks, and Settings buttons show their icons alone, with their
-  names as a `title`, because the window buttons and the history group take that room from the
+  names as a tooltip, because the window buttons and the history group take that room from the
   search field.
 - The window's theme is the app theme's `color-scheme`, and Auto follows the system. The
   system's title bar matches the page in System mode, and the window's frame matches it in both.
@@ -978,13 +992,17 @@ in-page HTML5 drags that the column builder, track ordering, and other builders 
 on the WebView2 controller, and `RegisterDragDrop` on the webview's child windows, which is
 where OLE hit-tests.
 
-The page's windows lose those targets: on a Windows 11 guest on 2026-12-03 every drag from
-Explorer met none, while a drag that started inside the page met them. The top-level window
-therefore holds a fallback target, which OLE reaches when no window of the page holds one. It
-takes the drag as the others do and registers the targets on the children again, as each page
-load does. Each drag that enters writes a `[shell] drag-in:` line to the server log, which says
-whether it reached the fallback, and a registration that leaves the browser window without a
-target writes one too.
+WebView2 makes its windows again while a page loads, so each page load registers the targets
+again. The top-level window also holds a fallback target, which OLE reaches when the window under
+the pointer holds none. Windows 11 gives a window an invisible resize border outside its frame,
+which the page does not cover, so a drag from Explorer that crosses the window's side in small
+steps meets the fallback there first and the page's target a moment later. The fallback takes the
+drag as the others do. Over the window's own edge it says nothing, and over a window of the page
+that holds no target it registers the targets on the children again. A focus change keeps them:
+on a Windows 11 guest every drag after the window lost the focus to Explorer, was minimized, was
+reloaded, or waited met the page's target. Each drag that enters a target of the page writes a
+`[shell] drag-in:` line to the server log, a drag that met a window of the page without one says
+so, and a registration that leaves the browser window without a target writes one too.
 
 | Event | Payload |
 |---|---|
@@ -1121,8 +1139,9 @@ WebKitGTK is a `Recommends`, so a headless server leaves it out.
   Rust with the `rustup-init` of its own architecture from rustup's archive, and compares it with
   the SHA-256 the file pins for that architecture before it runs it, so a file that differs
   stops the build.
-- The image pins the Rust version, and the build refuses a warning in Tabularr's own crate,
-  because code that only Windows calls warns only there. Mark such code with
+- The image installs the Rust version `desktop/rust-toolchain.toml` names, which
+  `build-desktop.sh` reads and hands to it, and the build refuses a warning in Tabularr's own
+  crate, because code that only Windows calls warns only there. Mark such code with
   `#[cfg_attr(not(any(windows, test)), allow(dead_code))]`, or `not(windows)` when no test calls
   it either. Dependencies keep their warnings.
 - `tabularr-ui` opens the window when the binary is executable, `ldconfig -p` lists
@@ -1240,8 +1259,8 @@ focus rule.
 disk image.
 
 - The window builds on a Mac, for `aarch64-apple-darwin`, because it links against the macOS
-  SDK. `deploy/macos/build-app.sh` builds it, assembles the bundle, signs it ad hoc, and makes
-  the `.dmg`.
+  SDK. `deploy/macos/build-app.sh` builds it with the pinned compiler, refuses a warning in
+  Tabularr's own crate, assembles the bundle, signs it ad hoc, and makes the `.dmg`.
 - Every `target_os = "linux"` arm in `desktop/src` has a `target_os = "macos"` arm beside it.
   AppKit calls live in `appkit.rs` and run on the main thread.
 - The data root is `~/Library/Application Support/Tabularr`, the agent's, or `TABULARR_DATA_DIR`. The
@@ -1377,7 +1396,7 @@ one is missing. With `-SkipWindow` it builds the two C# ones, which needs no Rus
 
 | Executable | Toolchain | Job |
 |---|---|---|
-| `TabularrShell.exe` | cargo, Rust stable for `x86_64-pc-windows-msvc` | The window |
+| `TabularrShell.exe` | cargo, the pinned Rust for `x86_64-pc-windows-msvc`, through rustup | The window, which fails to build on a warning in Tabularr's own crate |
 | `TabularrRun.exe` | the C# 5 compiler that ships with Windows | The scheduled task's action, which runs `run-app.ps1` without painting a console |
 | `TabularrTray.exe` | the same C# 5 compiler | The icon in the notification area |
 
@@ -1393,3 +1412,30 @@ so the installer ships none of the WebView2 SDK DLLs. `Cargo.lock` is committed.
 Notifications need an AppUserModelID that a Start-menu shortcut declares. The installer's
 Start-menu entry carries `com.tabularr.tabularr.shell` with no `Check:` condition, and a build
 under `target/` never notifies, so a dev window that shows no notification proves nothing.
+Windows reads a notification's sender name from that shortcut only once it has indexed the
+shortcut, which can come after the first start, so the installer also registers the ID under
+`Software\Classes\AppUserModelId\com.tabularr.tabularr.shell` with the display name Tabularr and
+the app's icon. A notification then names Tabularr from the first start, where it otherwise
+showed the bare ID.
+
+## The Rust toolchain
+
+`desktop/rust-toolchain.toml` names the one Rust version every build of the window uses, with
+the targets of the three systems: `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and the
+x64 and arm64 `linux-gnu` targets. On Windows and on a Mac, rustup reads the file when cargo
+runs in `desktop/` and installs that version with those targets the first time, so a machine
+needs only rustup. The Linux image cannot read the file, because only `deploy/linux/` is its
+build context, so `build-desktop.sh` reads the channel from it, hands it to the image as
+`RUST_TOOLCHAIN`, and sets `RUSTUP_TOOLCHAIN` for the build. The image refuses to build without
+it.
+
+`build-shell.ps1`, `build-app.sh`, and the Linux build compile the window with
+`cargo rustc --release --locked -- -D warnings`, which turns a warning in Tabularr's own crate
+into an error and leaves the dependencies' warnings alone. A build refuses a warning only
+because the compiler is pinned: a newer Rust can add a lint, and an unpinned build would then
+fail on a machine that updated rustup.
+
+To move to a newer Rust, change `channel` in the file, build on the three systems, and fix
+every warning the new version reports in the same change. `DesktopToolchainPinTest` checks that
+the file pins an exact version with the targets, and `LinuxDesktopBuildRefusesWarningsTest`
+checks that the Linux build takes its version from the file.

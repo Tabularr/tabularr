@@ -98,15 +98,19 @@ services:
     container_name: tabularr
     ports:
       - "127.0.0.1:7676:7676"
-    environment:
-      TABULARR_STAY_DOWN: "1"
-      # Remove the # on the next line to ask for a claim code.
-      # TABULARR_CLAIM_CODE: "1"
+    # user: "568:568"
     volumes:
       - tabularr-data:/data
       - [[~/Movies]]:/media
-    restart: unless-stopped
     stop_grace_period: 45s
+    restart: unless-stopped
+    environment:
+      TABULARR_STAY_DOWN: "1"
+      # PUID: "1000"
+      # PGID: "1000"
+      # Remove the # on the next line to ask for a claim code.
+      # TABULARR_CLAIM_CODE: "1"
+    init: false
 
 volumes:
   tabularr-data:
@@ -126,7 +130,20 @@ Save it with Command+S and close TextEdit. TextEdit can turn straight quotes int
 
 `~/Movies:/media` shows your folder to Tabularr as `/media`, so `~/Movies/Films` is `/media/Films` inside. Add a line for each other folder, such as `/Volumes/Media:/media2` for an external drive. Docker Desktop shares your home folder and `/Volumes` by default, and a folder anywhere else has to be added in its Settings → Resources → File sharing first.
 
-The file has no `PUID` and `PGID`, which the Linux steps on the download page set. On a Mac they change nothing that matters: whatever user Tabularr runs as, it can write every folder you own, and every file it writes belongs to you.
+The `PUID` and `PGID` lines stay off with their `#`, as the `user:` line does. The Linux steps on the download page set them, but on a Mac they change nothing that matters: whatever user Tabularr runs as, it can write every folder you own, and every file it writes belongs to you.
+
+<!-- fold What do the other lines of the file do? -->
+
+| Line | What it does |
+|---|---|
+| `container_name: tabularr` | Names the container `tabularr`, the name the commands on this page use |
+| `# user: "568:568"` | Names the account Tabularr runs as, in place of `PUID` and `PGID`. The `#` keeps it off |
+| `stop_grace_period: 45s` | Gives running tasks time to finish before Docker stops the container |
+| `restart: unless-stopped` | Starts Tabularr again when Docker Desktop starts, unless you stopped it yourself |
+| `TABULARR_STAY_DOWN: "1"` | Keeps Tabularr stopped after you shut it down from its menu, which the `restart` line would otherwise undo |
+| `init: false` | Tells Docker to add no starting program of its own, because the image starts one already. It matters only where Docker's settings add one to every container |
+
+<!-- /fold -->
 
 ## Start it
 

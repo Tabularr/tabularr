@@ -11,6 +11,7 @@ use App\Tools\Provisioning\HostPackageManager;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The install commands Settings → Media Tools and the update card show, per distribution.
@@ -23,7 +24,7 @@ final class SettingsInstallInstructionTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views');
+        $this->renderer = new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views');
     }
 
     /** @return iterable<string, array{HostDistribution, string}> */

@@ -9,6 +9,7 @@ use App\Web\Help\HelpDialog;
 use App\Web\Presenters\DataTable;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\ModalChrome;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /** @var TitleTag $tag */
@@ -40,7 +41,7 @@ $base = TitleTag::filterUrl($tag->tagKey);
                             <?php $name = $title['title'] !== '' ? $title['title'] : 'Untitled'; ?>
                             <?php $year = $title['year'] === null ? '' : (string) $title['year']; ?>
                             <tr data-title="<?= ViewEscape::escape($name) ?>" data-year="<?= ViewEscape::escape($year) ?>" data-files="<?= (int) $title['files'] ?>" data-id="<?= (int) $title['id'] ?>">
-                                <td class="data-table__fill" title="<?= ViewEscape::escape($name) ?>"><a class="ttag-title-link" href="<?= ViewEscape::escape(TitlePage::path($title['id'], $title['title'])) ?>"><?= ViewEscape::escape($name) ?></a></td>
+                                <td class="data-table__fill"<?= ValueTitle::attribute($name) ?>><a class="ttag-title-link" href="<?= ViewEscape::escape(TitlePage::path($title['id'], $title['title'])) ?>"><?= ViewEscape::escape($name) ?></a></td>
                                 <td class="data-table__num"><?= $title['year'] === null ? '–' : (int) $title['year'] ?></td>
                                 <td class="data-table__num"><?= ViewEscape::escape(CountFormatter::format($title['files'])) ?></td>
                             </tr>

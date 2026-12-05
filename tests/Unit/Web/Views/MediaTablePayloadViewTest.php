@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The media page emits only the catalog projections needed before a builder opens. */
 final class MediaTablePayloadViewTest extends TestCase
@@ -68,7 +68,7 @@ final class MediaTablePayloadViewTest extends TestCase
 
     public function testTheLayoutSuppliesTheMercureUrlOnce(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $url = '/.well-known/mercure?match=media';
         $page = $this->render(['mercureUrl' => $url]);
         $html = $renderer->render('layout.php', [
@@ -85,7 +85,7 @@ final class MediaTablePayloadViewTest extends TestCase
     /** @param array<string, mixed> $overrides */
     private function render(array $overrides = []): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
             ->render('pages/media-table.php', array_replace([
                 'state' => [],
                 'libraries' => [],

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Web\DelegatedActionScanner;
 
 /**
@@ -24,6 +25,7 @@ use Tests\Support\Web\DelegatedActionScanner;
  * The attribute list is asserted against `actions.js` too, so an attribute added to the
  * dispatcher and not to this scanner cannot leave a whole event kind unchecked.
  */
+#[ReadsFolders('src/Web/Views', 'web/assets/js/app')]
 final class ViewActionsAreRegisteredTest extends TestCase
 {
     private static function viewRoot(): string

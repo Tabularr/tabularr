@@ -784,6 +784,9 @@ services:
                 # A body past the limit runs the real kernel, because its claim is that it is
                 # refused after the network gate and before the session and sign-in.
                 - Tests\Integration\Web\KernelOversizedBodyTest
+                # The desktop shell's policy runs the real kernel, because its claim is that the
+                # address the kernel reads the request from decides which policy a page gets.
+                - Tests\Integration\Web\KernelDesktopShellPolicyTest
         tags:
             - phpstan.rules.rule
     -
@@ -837,6 +840,7 @@ services:
                 - App\Config\Writing\ConfigJsonStore
                 - App\Core\Lifecycle\PowerIntentFile
                 - App\Core\Diagnostics\AppProcessTableCache
+                - App\Core\Process\SharedToolIdentityCheck
                 # The restore offer writes the settings file a backup carries beside config.json
                 # and renames it over, as ConfigJsonStore does, without this version's schema.
                 - App\Backup\Recovery\NewerDataRestore
@@ -969,6 +973,7 @@ services:
                 - App\Core\Process\DetachedProcess
                 - App\Core\Process\NonInheritingSpawn
                 - App\Core\Process\ProcessBootLatch
+                - App\Core\Process\SharedToolIdentityCheck
                 - App\Core\Utils\GzipFile
                 - App\ImageCache\ArtworkCacheStore
                 - App\ImageCache\IconCacheStore

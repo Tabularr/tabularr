@@ -6,6 +6,7 @@ namespace Tests\Unit\Deployment;
 
 use App\Core\Process\ProcessEnvironment;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -14,6 +15,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * repository whose `core.hooksPath` is this checkout's hook directory, so the hooks under test
  * are the ones a clone installs.
  */
+#[ReadsFolders('deploy/git-hooks')]
 final class TrunkGuardHookTest extends TestCase
 {
     use CreatesTemporaryDirectories;

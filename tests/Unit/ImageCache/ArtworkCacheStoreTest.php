@@ -184,8 +184,7 @@ final class ArtworkCacheStoreTest extends TestCase
     }
 
     /**
-     * MediaCoverController folds a whole query string into its key, and a key is a
-     * filename. It must not escape the cache directory, and it must not exceed the
+     * A key is a filename. It must not escape the cache directory, and it must not exceed the
      * filesystem's name limit.
      */
     public function testAHostileKeyCannotEscapeTheCacheDirectory(): void

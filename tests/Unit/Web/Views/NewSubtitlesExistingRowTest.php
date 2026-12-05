@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Core\Utils\Json;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Existing Subtitles row of the New Subtitles section on the Scanning settings page. Its
@@ -44,7 +44,7 @@ final class NewSubtitlesExistingRowTest extends TestCase
     /** @param list<array{id: int, name: string}> $libraries */
     private function rendered(array $libraries): DOMXPath
     {
-        $html = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views')->render('partials/settings/scanning/section-new-subtitles.php', [
+        $html = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views')->render('partials/settings/scanning/section-new-subtitles.php', [
             'val' => static fn(string $key): ?string => null,
             'def' => static fn(string $key): string => '1',
             'isBool' => static fn(mixed $value): bool => $value === '1',

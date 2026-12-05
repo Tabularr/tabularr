@@ -119,7 +119,7 @@ final class LibraryPeekCardTest extends TestCase
             implode(' ', $nextUrls),
         );
         self::assertStringContainsString('<dt>Added</dt>', $html);
-        self::assertStringContainsString('<dd title="2 seasons · 38 files · 41.60 GB">', $html);
+        self::assertStringContainsString('<dd title="2 seasons · 38 files · 41.60 GB" data-title-value>', $html);
         self::assertStringContainsString('data-action="library-band.open-title"', $html);
         self::assertStringContainsString('data-title-id="12"', $html);
         self::assertStringContainsString('data-title-path="/media/Series/Frieren"', $html);

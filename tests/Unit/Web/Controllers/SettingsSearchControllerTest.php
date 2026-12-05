@@ -21,11 +21,11 @@ use App\Web\Services\SettingsSearchIndex;
 use App\Web\Services\SettingsSearchScope;
 use App\Web\Services\SettingsValueLabels;
 use App\Web\Services\ThemeDiscovery;
-use App\Web\Templating\ViewRenderer;
 use App\Web\ValueCatalogs\CountryCatalog;
 use App\Web\ValueCatalogs\LanguageCatalog;
 use App\Web\ValueCatalogs\ProviderLocaleCatalog;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The `/settings/search` endpoint: the markup the header popover swaps in.
@@ -206,7 +206,7 @@ final class SettingsSearchControllerTest extends TestCase
                 new \App\MetadataProvider\RequiredProviderChoices(new \App\MetadataProvider\MetadataProviderTitlesRegistry([])),
                 new \App\Updates\UpdateSettings($config),
             ),
-            new ViewRenderer(self::VIEWS_DIR),
+            new CheckedViewRenderer(self::VIEWS_DIR),
             $scope,
         );
     }

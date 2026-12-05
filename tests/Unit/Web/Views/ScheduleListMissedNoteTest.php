@@ -8,9 +8,9 @@ use App\Core\Utils\DbClock;
 use App\Scheduling\Models\Schedule;
 use App\Web\Help\HelpSubject;
 use App\Web\Help\HelpTopics;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Renders missed-schedule notices according to startup catch-up settings.
@@ -24,7 +24,7 @@ final class ScheduleListMissedNoteTest extends TestCase
 
     public function testAutomaticRowCarriesModeEligibilityAndEscapedDerivation(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $schedule = self::assertSucceeded(Schedule::fromRow(['id' => 42, 'kind' => 'system', 'system_key' => 'scan-and-update', 'interval_mode' => 'automatic', 'interval_value' => 7, 'interval_unit' => 'Days']));
         $html = $renderer->render('partials/settings/schedules/schedule-list.php', [
             'system' => true, 'schedules' => [$schedule], 'lease' => null,
@@ -346,7 +346,7 @@ final class ScheduleListMissedNoteTest extends TestCase
         array $offNotes = [],
         array $taskLabels = [],
     ): string {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('libraryReadOnly', $libraryReadOnly);
         if ($helpTopics !== null) {
             $renderer->setGlobal('helpTopics', $helpTopics);

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * A `work_folder_id` view names its work folder where the library dropdown stands, names it in
@@ -18,7 +18,7 @@ final class MediaTableWorkFolderViewTest extends TestCase
     {
         $html = self::render(['view' => 'flat', 'work_folder_id' => 13], 'dirty <subs>');
 
-        self::assertStringContainsString('<span class="toolbar-scope-chip-label" title="Work folder: dirty &lt;subs&gt;">Work folder: dirty &lt;subs&gt;</span>', $html);
+        self::assertStringContainsString('<span class="toolbar-scope-chip-label" data-tooltip="Work folder: dirty &lt;subs&gt;">Work folder: dirty &lt;subs&gt;</span>', $html);
         self::assertStringContainsString('<a class="btn btn--icon btn--xs btn--ghost" href="/media"', $html);
         self::assertStringContainsString('<p class="empty-state__title">Work folder "dirty &lt;subs&gt;"</p>', $html);
         self::assertStringNotContainsString('id="library-stats-panel-loader"', $html);
@@ -40,7 +40,7 @@ final class MediaTableWorkFolderViewTest extends TestCase
     {
         $_SESSION['_csrf_token'] = 'test-token';
 
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
             ->render('pages/media-table.php', [
                 'state'                  => $state,
                 'workFolderName'         => $workFolderName,

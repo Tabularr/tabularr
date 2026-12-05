@@ -16,6 +16,7 @@ use App\Library\Release\MediaFileReleaseRepository;
 use App\Library\Services\ProcessedFileLineageService;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+use App\Tasks\Batch\Results\MediaMutationFact;
 
 /**
  * Records in the library the moves of a run that was stopped between a video and its sidecars,
@@ -47,31 +48,34 @@ class StoppedMoveLibraryRows
         private readonly LoggerInterface                 $logger,
     ) {}
 
-    /** Has the library row of the file that moved from `$oldPath` to `$newPath` follow it, and says whether it did. */
-    public function follow(string $oldPath, string $newPath): bool
+    /**
+     * Has the library row of the file that moved from `$oldPath` to `$newPath` follow it, and gives
+     * the change an open Media Table takes, or null when the row was left to the next library scan.
+     */
+    public function follow(string $oldPath, string $newPath): ?MediaMutationFact
     {
         $category = LogCategory::forClass(self::class);
         $old = $this->mediaFiles->findLiveFileByPath($oldPath)->log($this->resultHandler, __METHOD__);
         $new = $this->mediaFiles->findLiveFileByPath($newPath)->log($this->resultHandler, __METHOD__);
         if ($old->isFailure() || $new->isFailure() || $old->getValue() === null || $new->getValue() !== null) {
-            return false;
+            return null;
         }
         $oldId = RowCast::int($old->getValue()['media_file_id'] ?? 0);
         $row = $oldId > 0 ? $this->mediaFiles->findFileById($oldId)->log($this->resultHandler, __METHOD__) : null;
         $file = $row?->isSuccess() === true ? $row->getValue() : null;
         $stat = @stat(WindowsLongPath::forPhp($newPath));
         if ($file === null || $stat === false) {
-            return false;
+            return null;
         }
         if ((int) $stat['size'] !== $file->fileSize || (int) $stat['mtime'] !== $file->fileMtime) {
             $this->logger->verbose('The library keeps ' . $oldPath . ' for the next library scan, because the file at ' . $newPath . ' differs from it in size or time.', $category);
 
-            return false;
+            return null;
         }
 
         $moved = $this->lineage->recordFileMoved($oldId, $newPath, false)->log($this->resultHandler, __METHOD__);
         if ($moved->isFailure()) {
-            return false;
+            return null;
         }
         $newId = RowCast::int($moved->getValue()['new_media_file_id'] ?? 0);
         // The bytes did not change, so the MediaInfo the old row holds is the new row's, as the scan keeps it for a rename.
@@ -82,6 +86,6 @@ class StoppedMoveLibraryRows
         $this->regenerableCleaner->purgeReplaced($oldId, $carried->isSuccess())->log($this->resultHandler, __METHOD__);
         $this->logger->verbose('The library row of ' . $oldPath . ' follows the file to ' . $newPath . ' (old=' . $oldId . ' new=' . $newId . ').', $category);
 
-        return true;
+        return MediaMutationFact::relocated($oldId, $newId, $oldPath, $newPath);
     }
 }

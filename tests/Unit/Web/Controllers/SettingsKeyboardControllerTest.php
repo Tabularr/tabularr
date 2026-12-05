@@ -20,9 +20,9 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Security\CsrfService;
 use App\Web\Services\KeyboardShortcuts\KeyboardShortcutBindings;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Mirrors: src/Web/Controllers/SettingsKeyboardController.php
@@ -62,7 +62,7 @@ final class SettingsKeyboardControllerTest extends TestCase
         $this->bindings = new KeyboardShortcutBindings($settings, $resultHandler);
         $this->controller = new SettingsKeyboardController(
             $this->bindings,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             self::createStub(CsrfService::class),
             (new ReflectionClass(MercureSettings::class))->newInstanceWithoutConstructor(),
             $resultHandler,
@@ -154,7 +154,7 @@ final class SettingsKeyboardControllerTest extends TestCase
             self::assertStringContainsString('id="shortcut-help-group-' . $group->value . '">' . $group->label() . '</h3>', $html);
         }
         foreach (KeyboardShortcut::cases() as $command) {
-            self::assertStringContainsString('title="' . htmlspecialchars($command->description()) . '"', $html);
+            self::assertStringContainsString('data-tooltip="' . htmlspecialchars($command->description()) . '"', $html);
         }
         self::assertMatchesRegularExpression('/Search\s*<\/dt>\s*<dd class="shortcut-help-keys"><span class="key-caps"><span class="key-caps-chord"><kbd class="key-caps-key">Ctrl<\/kbd>/', $html);
         self::assertSame(4, substr_count($html, 'shortcut-help-row shortcut-help-row--desktop'));
@@ -174,7 +174,7 @@ final class SettingsKeyboardControllerTest extends TestCase
     /** Reset All takes back every key a person set, which nothing brings back, so it asks in red. */
     public function testResetAllAsksAsADeletion(): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
             ->render('pages/settings/keyboard.php', ['bindings' => $this->bindings->effective()]);
 
         self::assertMatchesRegularExpression('~data-confirm-title="Reset All Keys"[^>]*data-confirm-variant="danger"~', $html);
