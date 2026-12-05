@@ -221,6 +221,39 @@ final class EpisodeOrderReviewRowTest extends TestCase
     }
 
     /**
+     * In Plex says which order Plex shows the series in now, the order it is set to or its
+     * library's, the TMDB order Tabularr numbers the series by is tagged, and the line under the
+     * name names Plex's order beside Tabularr's.
+     */
+    public function testTheSeasonTableSaysWhichOrderPlexShowsAndWhichTabularrUses(): void
+    {
+        $lines = [
+            self::line('Seasons', 'alternate:5eb730', [1 => 3], new EpisodeOrderScore(3, 0, 0, 0, null), best: true, offered: EpisodeOrderLine::OFFERED)->withInPlexNow(EpisodeOrderLine::PLEX_CURRENT),
+            self::line('Aired', 'aired:', [1 => 3], new EpisodeOrderScore(1, 2, 0, 0, null), inUse: true, offered: EpisodeOrderLine::OFFERED),
+            self::tvdb([1 => 3]),
+        ];
+        $rows = self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->seasonTable()['rows'];
+
+        self::assertSame(['', 'Offered (Current)', 'Offered', ''], array_column($rows, 'inPlex'));
+        self::assertSame([false, false, true, false], array_column($rows, 'used'), 'TheTVDB\'s row is no order Tabularr can use.');
+
+        $lines[0] = $lines[0]->withInPlexNow('');
+        $lines[1] = $lines[1]->withInPlexNow(EpisodeOrderLine::PLEX_LIBRARY);
+        self::assertSame(['', 'Offered', 'Offered (Library Default)', ''], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->seasonTable()['rows'], 'inPlex'));
+
+        $lines[1] = $lines[1]->withInPlexNow('');
+        $lines[2] = $lines[2]->withInPlexNow(EpisodeOrderLine::PLEX_CURRENT);
+        self::assertSame(['', '', '', EpisodeOrderLine::PLEX_CURRENT], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->seasonTable()['rows'], 'plexNow'));
+        $dates = new DateFormatter();
+        self::assertSame('Current ' . $dates->untilDay(EpisodeOrderLine::OFFERED_UNTIL_DAY), EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_CURRENT));
+        self::assertSame('Library Default ' . $dates->untilDay(EpisodeOrderLine::OFFERED_UNTIL_DAY), EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_LIBRARY));
+        self::assertSame(EpisodeOrderLine::offeredUntil($dates), EpisodeOrderLine::tvdbInPlexText($dates, ''));
+
+        $row = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Switch, [1 => 3], $lines, "Plex: the library's default, The Movie Database (Aired)", '', '', false, true, managedBy: 'Sonarr', tabularrOrder: 'Tabularr: TMDB Aired, from Sonarr');
+        self::assertSame(['Ended', '1 season, 3 episodes', "Plex: the library's default, The Movie Database (Aired)", 'Tabularr: TMDB Aired, from Sonarr', 'Sonarr manages it'], $row->facts());
+    }
+
+    /**
      * A series ready to switch that Plex shows right today says why it should switch anyway: Plex
      * stopped offering TVDB's orders, so a person who sees no wrong episode is not left asking.
      */
