@@ -120,7 +120,7 @@ $kindCombo = [
                 <div class="field modal-form-row">
                     <div class="modal-form-key">
                         <span class="modal-form-label" id="setup-library-view-label">Default View</span>
-                        <p class="modal-form-desc">The Media page switches to this view when you pick this library. Choosing a media type chooses its view, which you can change.</p>
+                        <p class="modal-form-desc">The Media Table switches to this view when you pick this library. Choosing a media type chooses its view, which you can change.</p>
                     </div>
                     <div class="modal-form-control" data-setup-library-views data-views-by-kind="<?= ViewEscape::jsonAttribute(LibraryDefaultViewControl::viewsByKind()) ?>">
                         <?= LibraryDefaultViewControl::html('setup-library-view', 'default_view', LibraryDefaultView::forMediaKind(MediaKind::Movie), 'setup-library-view-label') ?>

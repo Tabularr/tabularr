@@ -13,8 +13,10 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\TagFilterText;
 use App\Web\Presenters\TagLinkDirections;
+use App\Web\Presenters\TagRemoteName;
 use App\Web\Presenters\TagRowMenu;
 use App\Web\Presenters\TitleTagChip;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Query\TagPageSummary;
 use App\Web\Query\TagViewPage;
@@ -95,6 +97,15 @@ $chipTag = static fn(TagViewRemoteRow $row): array => array_filter([
     'color' => $row->tagColor,
     'icon' => $row->tagIcon,
 ], static fn(?string $value): bool => $value !== null && $value !== '');
+/**
+ * The chip of the tag a row links to. It shares its row with the connection's name, the group,
+ * the direction, and the title count, so in a narrow window it ends in an ellipsis, and its whole
+ * name is its value title, which the browser shows on hover.
+ */
+$linkedChip = static fn(TagViewRemoteRow $row): string => TitleTagChip::render(
+    $chipTag($row),
+    attributes: ($row->tagLabel ?? '') === '' ? [] : ['title' => $row->tagLabel ?? '', ValueTitle::MARK => ''],
+);
 $action = static function (TagViewRemoteRow $row): string {
     $keys = ['connection_id' => (string) $row->connectionId, 'remote_key' => $row->remoteKey];
     $kind = $row->skipAction();
@@ -186,7 +197,7 @@ $headHtml = $state === 'imported'
             <tbody>
             <?php foreach ($rows->rows as $row): ?>
                 <?php
-                $whyHtml = $row->state === 'imported' ? TitleTagChip::render($chipTag($row)) : $why($row);
+                $whyHtml = $row->state === 'imported' ? $linkedChip($row) : $why($row);
                 $actionHtml = $action($row);
                 $rowAttributesHtml = $row->state === 'imported' ? $linkAttributes($row) : '';
                 $menuHtml = $row->state === 'imported' ? $linkMenu($row) : '';
@@ -194,14 +205,14 @@ $headHtml = $state === 'imported'
                 <?php if ($state === 'imported'): ?>
                     <tr data-tag-id="<?= (int) $row->mappingId ?>"<?= $rowAttributesHtml ?>>
                         <td class="ttag-col-select data-table__select"><label class="checkbox-hit-area"><input type="checkbox" data-ttag-select name="mapping_ids[]" value="<?= (int) $row->mappingId ?>" aria-label="Select the <?= ViewEscape::escape($row->remoteName) ?> link"><span class="checkbox-hit-area__ring"></span></label><input type="checkbox" data-ttag-select name="tag_ids[]" value="<?= (int) $row->tagId ?>" hidden tabindex="-1" aria-hidden="true"></td>
-                        <td class="data-table__fit data-table__main"><code class="code-token"><?= ViewEscape::escape($row->remoteName) ?></code></td>
+                        <td class="data-table__fit data-table__main"><?= TagRemoteName::html($row->remoteName) ?></td>
                         <td class="data-table__fit data-table__icon data-table__muted data-table__blank"><?= Icon::ChangedTo->html() ?></td>
-                        <td class="data-table__fill" data-label="Tag Here"><?= TitleTagChip::render($chipTag($row)) ?></td>
+                        <td class="data-table__fill" data-label="Tag Here"><?= $linkedChip($row) ?></td>
                         <td class="data-table__fit">
                             <?php if ($row->groupName === null || $row->groupId === null): ?>
                                 <span class="data-table__none">None</span>
                             <?php else: ?>
-                                <span class="ttag-group-ref"><span class="ttag-group-dot" style="--ttag-group-color:<?= ViewEscape::escape($groupColors[$row->groupId] ?? 'var(--neutral)') ?>" aria-hidden="true"></span><?= ViewEscape::escape($row->groupName) ?></span>
+                                <span class="ttag-group-ref"><span class="ttag-group-dot" style="--ttag-group-color:<?= ViewEscape::escape($groupColors[$row->groupId] ?? 'var(--neutral)') ?>" aria-hidden="true"></span><span class="ttag-group-name"<?= ValueTitle::attribute($row->groupName) ?>><?= ViewEscape::escape($row->groupName) ?></span></span>
                             <?php endif; ?>
                         </td>
                         <td class="data-table__fit ttag-link-dir" data-label="Direction"><?= ViewEscape::escape(TagLinkDirections::label($row->direction)) ?></td>
@@ -210,7 +221,7 @@ $headHtml = $state === 'imported'
                     </tr>
                 <?php else: ?>
                     <tr<?= $row->state === 'imported' ? $rowAttributesHtml : ' class="ttag-row--dim"' ?>>
-                        <td class="data-table__fit data-table__main"><code class="code-token"><?= ViewEscape::escape($row->remoteName) ?></code></td>
+                        <td class="data-table__fit data-table__main"><?= TagRemoteName::html($row->remoteName) ?></td>
                         <td class="data-table__num" data-label="Titles"><?= ViewEscape::escape(CountFormatter::format($row->titleCount)) ?></td>
                         <td class="data-table__fill<?= $row->state === 'imported' ? '' : ' data-table__muted' ?>"><span class="ttag-why"><?= $whyHtml ?></span></td>
                         <td class="data-table__actions ttag-row-actions"><?= $row->state === 'imported' ? $menuHtml : $actionHtml ?></td>

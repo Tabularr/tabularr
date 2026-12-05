@@ -277,6 +277,30 @@ describe("title tag selection", () => {
         expect(/** @type {HTMLElement} */ (document.getElementById("ttag-set-group")).hidden).toBe(false);
     });
 
+    /**
+     * At a window 1280 pixels wide the Direction button sits near the bar's right end, and a
+     * 340-pixel menu hung from its left edge ran past the window's, cutting off what each choice
+     * does. The bar's menus are held inside the window as every other popover is.
+     */
+    it("keeps a menu opened near the window's right edge inside the window", () => {
+        renderLinks([["10", "1"]]);
+        click(/** @type {Element} */ (document.querySelector("input[name='mapping_ids[]']")));
+        const direction = /** @type {HTMLElement} */ (document.querySelector("[data-ttag-set-direction]"));
+        const menu = /** @type {HTMLElement} */ (document.getElementById("ttag-set-direction"));
+        const width = window.innerWidth;
+        direction.getBoundingClientRect = () => /** @type {DOMRect} */ ({
+            left: width - 280, right: width - 160, top: 160, bottom: 192, width: 120, height: 32, x: width - 280, y: 160, toJSON: () => ({}),
+        });
+        Object.defineProperty(menu, "offsetWidth", {configurable: true, get: () => 340});
+
+        click(direction);
+
+        expect(menu.hidden).toBe(false);
+        const left = Number.parseFloat(menu.style.left);
+        expect(left + 340, "the menu's right edge stays inside the window").toBeLessThanOrEqual(width);
+        expect(Number.parseFloat(menu.style.top), "the menu still opens under its button").toBeGreaterThanOrEqual(192);
+    });
+
     it("checks nothing on a view without a selection column", () => {
         render("local", ["1", "2"], {selectable: false});
 

@@ -44,7 +44,7 @@ use App\Web\Presenters\OptionName;
                 <div class="field modal-form-row">
                     <div class="modal-form-key">
                         <span class="modal-form-label" id="library-default-view-label">Default View</span>
-                        <p class="modal-form-desc">The Media page switches to this view when you pick this library. <?= OptionName::html('Flat') ?> suits movies and <?= OptionName::html('Folder') ?> suits TV shows.</p>
+                        <p class="modal-form-desc">The Media Table switches to this view when you pick this library. <?= OptionName::html('Flat') ?> suits movies and <?= OptionName::html('Folder') ?> suits TV shows.</p>
                     </div>
                     <div class="modal-form-control">
                         <?= LibraryDefaultViewControl::html('library-default-view', 'default_view', LibraryDefaultView::LastUsed, 'library-default-view-label') ?>

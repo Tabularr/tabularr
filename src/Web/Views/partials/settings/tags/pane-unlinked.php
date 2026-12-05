@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Web\Presenters\ServiceMark;
+use App\Web\Presenters\TagRemoteName;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Query\TagViewPage;
 use App\Web\Query\TagViewRemoteRow;
@@ -49,7 +50,7 @@ $headHtml = $sortHeader('Connection tag', 'remote', 'asc', 'data-table__fit')
                 $json = ViewEscape::jsonAttribute($values);
                 ?>
                 <tr>
-                    <td class="data-table__fit data-table__main"><code class="code-token"><?= ViewEscape::escape($row->remoteName) ?></code></td>
+                    <td class="data-table__fit data-table__main"><?= TagRemoteName::html($row->remoteName) ?></td>
                     <td class="data-table__fit" data-label="App"><span class="ttag-app-link"><?= ServiceMark::html($row->connectionType, 'sm') ?><?= ViewEscape::escape($row->connectionName) ?></span></td>
                     <td class="data-table__num" data-label="Titles"><?= ViewEscape::escape(CountFormatter::format($row->titleCount)) ?></td>
                     <td class="data-table__fit data-table__muted" data-label="When"><?= $row->skippedAt === null ? '' : ($dates === null ? ViewEscape::escape($row->skippedAt) : $dates->eventHtml($row->skippedAt, '')) ?></td>
