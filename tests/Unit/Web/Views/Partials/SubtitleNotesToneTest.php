@@ -24,8 +24,9 @@ final class SubtitleNotesToneTest extends TestCase
         ]);
 
         self::assertSame(1, preg_match('#<p class="([^"]*)">Only the first 2,000#', $html, $match), 'The note is drawn.');
-        self::assertStringContainsString('callout--info', $match[1]);
-        self::assertStringNotContainsString('callout--warning', $match[1]);
+        $classes = $match[1] ?? '';
+        self::assertStringContainsString('callout--info', $classes);
+        self::assertStringNotContainsString('callout--warning', $classes);
     }
 
     /**
@@ -38,6 +39,6 @@ final class SubtitleNotesToneTest extends TestCase
         $source = (string) file_get_contents(dirname(__DIR__, 5) . '/src/Web/Views/partials/new-subtitles-content.php');
 
         self::assertSame(1, preg_match("#InlineStatus::html\\('List New Subtitles is off in New Subtitles Settings[^']*', StatusTone::(\\w+)\\)#", $source, $match), 'The line is drawn by InlineStatus.');
-        self::assertSame('Info', $match[1]);
+        self::assertSame('Info', $match[1] ?? '');
     }
 }
