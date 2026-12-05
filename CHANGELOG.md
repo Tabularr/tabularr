@@ -36,6 +36,13 @@ All notable changes to this project are documented here. The format follows
   from before the update showed the backup's file name and its folder broken over two lines. The
   page is wider now, so a usual name and folder fit on one line each, and a longer one wraps inside
   the page with the backup's size kept whole.
+- **Performance — The first scan of a large library takes about half as long.** A library scan
+  wrote each new file it found in a write of its own, so the first scan of a large library spent
+  most of its time saving. It now writes the new files of a folder together, up to 100 at once,
+  and a group that fails to save is written again one file at a time, so one bad file costs only
+  itself. On a large test library the first scan took half the time it did. While such a scan
+  runs, a setting saved or another change can wait up to about a second and a half for the
+  group being written.
 
 - **UI — The Episode Matching area of Metadata Matches names the order a series follows through its
   Plex library.** A series that sets no order of its own in Plex follows its library's default, and
@@ -325,19 +332,20 @@ All notable changes to this project are documented here. The format follows
 - **Library — Deep Scan & Update leaves an unchanged NFO file alone where its values are not
   read.** In a library path that does not read NFO files, Tabularr still notes a file it wrote that
   somebody changed, and every Deep Scan & Update wrote that file's record again and counted it as
-  corrected, 36,758 files on a large library in each run. Such a file is now written and counted
+  corrected, thousands of files on a large library in each run. Such a file is now written and counted
   only when its content changed. The first Deep Scan & Update after the update writes each one
   once more.
 - **Performance — An update that changes the database opens Tabularr again sooner.** Before it
   changes the database, an update copies it and checks the copy, and it then compressed the copy
-  too while Tabularr showed its update page, about two minutes for a database of 7 GB. Tabularr now
+  too while Tabularr showed its update page, which took minutes for a large database. Tabularr now
   compresses that backup once the update has finished and its pages are open again. The backup is
   still made and checked before the update changes anything.
 - **Performance — Moving a large library path to another library no longer holds up other
   changes.** After *Move to Library…* answers, Tabularr points every file under the path at its
   new library, and it did that in one write, so another change made meanwhile, such as a setting
-  saved or a task started, waited up to 2.4 seconds for a path of 317,000 files. It now writes the
-  files in parts of at most 500 folders, and such a change waits at most about 0.3 seconds.
+  saved or a task started, waited for the whole write, which takes seconds for a path that holds a
+  large share of a library. It now writes the files in parts of at most 500 folders, and such a
+  change waits at most about 0.3 seconds.
 - **Library — The progress bar times the Lidarr step by how fast that Lidarr answers.** A scan
   that found new albums, or had albums to read again from Lidarr, priced that step at the pace
   of a Lidarr with thousands of artists, so on a small Lidarr the bar ran far behind the time
@@ -348,9 +356,9 @@ All notable changes to this project are documented here. The format follows
 - **Library — The progress bar of Deep Scan & Update keeps to the time while TMDB and TheTVDB are
   asked again.** Deep Scan & Update asks TMDB and TheTVDB about every movie and series in its
   scope, but its bar priced those steps by the new titles the file scan found, which in a library
-  with nothing new is none. Over a library of 35,792 movies the bar read about half when the file
-  scan ended after 30 seconds and crept to 98% over the next 29 minutes. The bar now prices each of
-  those steps by every title in scope and the requests each title takes.
+  with nothing new is none. Over a large library of movies the bar read about half when the file
+  scan ended and then crept to 98% for the rest of the run, most of its time. The bar now prices
+  each of those steps by every title in scope and the requests each title takes.
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
   When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`
