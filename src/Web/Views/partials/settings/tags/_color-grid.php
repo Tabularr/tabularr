@@ -7,12 +7,14 @@ use App\Library\TitleTags\Models\TitleTag;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * The open color grid of the tag editor and the group dialog: the twenty palette tokens as ten by
- * two, the colors that look the same in every theme, then Custom Color, which opens the shared
- * color popover for a hex value or a CSS color name. `title-tag-editor.js` writes the choice into
- * the form's `[data-ttag-editor-color]` input.
+ * The open color grid of the tag editor, the group dialog, the bulk appearance dialog and the
+ * sync settings: the twenty palette tokens as ten by two, the colors that look the same in every
+ * theme, then Custom Color, which opens the shared color popover for a hex value or a CSS color
+ * name, and No Color, which shows only while a color is chosen, as No Icon does beside the icons.
+ * `title-tag-editor.js` writes the choice into the form's `[data-ttag-editor-color]` input.
  *
- * @param string $color the stored color: a palette token, a hex value or a CSS color name
+ * @param string $color the stored color: a palette token, a hex value or a CSS color name, or ''
+ *        when the tag has none, so no swatch is selected
  */
 
 /** @var string $color */
@@ -37,10 +39,16 @@ foreach (TitleTag::COLOR_TOKENS as $token) {
         </div>
     <?php endforeach; ?>
 </div>
-<button type="button" class="btn btn--ghost btn--sm color-trigger ttag-custom-color" id="ttag-editor-custom-color"
-        data-action="ttag-editor.custom-color">
-    <span class="ttag-custom-color-dot" data-ttag-editor-color-dot
-          style="--ttag-swatch-color:<?= ViewEscape::escape(TitleTag::cssColor($color) ?? 'transparent') ?>"></span>
-    Custom Color&hellip;
-</button>
+<div class="ttag-editor-color-actions">
+    <button type="button" class="btn btn--ghost btn--sm color-trigger ttag-custom-color" id="ttag-editor-custom-color"
+            data-action="ttag-editor.custom-color">
+        <span class="ttag-custom-color-dot" data-ttag-editor-color-dot
+              style="--ttag-swatch-color:<?= ViewEscape::escape(TitleTag::cssColor($color) ?? 'transparent') ?>"></span>
+        Custom Color&hellip;
+    </button>
+    <button type="button" class="btn btn--ghost btn--sm" data-ttag-editor-no-color
+            data-action="ttag-editor.no-color"<?= $color === '' ? ' hidden' : '' ?>>
+        <span aria-hidden="true">&times;</span> No Color
+    </button>
+</div>
 <div class="popover popover--sm popover--fixed color-popover" data-ttag-editor-color-popover data-color-trigger="#ttag-editor-custom-color" hidden></div>

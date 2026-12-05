@@ -2,7 +2,7 @@
  * The tag editor and the group dialog of the Title Tags page.
  *
  * The server renders both dialogs and saves them with HTMX. This module owns what cannot be
- * a partial: the open color grid and the shared color popover behind Custom color, the
+ * a partial: the open color grid with No Color and the shared color popover behind Custom color, the
  * shared icon picker behind the icon grid and More icons, the chip in the editor's header,
  * and the group dialog's filter rows.
  * Each dialog's form starts it with `data-on-mount`.
@@ -69,10 +69,11 @@ export function refreshEditorChip(form) {
 }
 
 /**
- * Stores a color in the form and marks the swatch that holds it, if any.
+ * Stores a color in the form and marks the swatch that holds it, if any. An empty color is no
+ * color, which marks no swatch and hides No Color.
  *
  * @param {HTMLFormElement} form
- * @param {string} color a palette token, a hex value or a CSS color name
+ * @param {string} color a palette token, a hex value, a CSS color name, or "" for none
  * @returns {void}
  */
 export function setEditorColor(form, color) {
@@ -86,6 +87,33 @@ export function setEditorColor(form, color) {
     if (dot instanceof HTMLElement) {
         dot.style.setProperty("--ttag-swatch-color", colorCssValue(color) || "transparent");
     }
+    const noColor = form.querySelector("[data-ttag-editor-no-color]");
+    if (noColor instanceof HTMLElement) {
+        noColor.hidden = color === "";
+    }
+    refreshEditorChip(form);
+    input.dispatchEvent(new Event("input", {bubbles: true}));
+}
+
+/**
+ * Clears the color or the icon a dialog holds, so its grid shows no selection and a save stores
+ * none. The bulk appearance dialog calls it when an action leaves Choose, and the sync settings
+ * when New Tag Color or New Tag Icon leaves Color or Icon.
+ *
+ * @param {HTMLFormElement} form
+ * @param {"color" | "icon"} kind
+ * @returns {void}
+ */
+export function clearEditorAppearance(form, kind) {
+    const input = inputOf(form, `[data-ttag-editor-${kind}]`);
+    if (!input || input.value === "") {
+        return;
+    }
+    if (kind === "color") {
+        setEditorColor(form, "");
+        return;
+    }
+    input.value = "";
     refreshEditorChip(form);
     input.dispatchEvent(new Event("input", {bubbles: true}));
 }
@@ -180,7 +208,8 @@ export function mountEditor(form) {
 }
 
 /**
- * Shows a bulk picker only when its field is set to Choose.
+ * Shows a bulk picker only when its field is set to Choose, and clears the choice of a picker it
+ * hides, so Choose shows no selection until a person picks one.
  *
  * @param {HTMLFormElement} form
  * @returns {void}
@@ -193,6 +222,9 @@ function syncBulkAppearance(form) {
         const kind = picker.dataset.ttagBulkAppearancePicker;
         const action = form.querySelector(`input[name="${kind}_action"]`);
         picker.hidden = !(action instanceof HTMLInputElement) || action.value !== "set";
+        if (picker.hidden && (kind === "color" || kind === "icon")) {
+            clearEditorAppearance(form, kind);
+        }
     });
 }
 
@@ -269,6 +301,12 @@ registerActions({
         const form = formOf(element);
         if (form) {
             setEditorColor(form, element.dataset.color || "");
+        }
+    },
+    "ttag-editor.no-color": function (element) {
+        const form = formOf(element);
+        if (form) {
+            setEditorColor(form, "");
         }
     },
     "ttag-editor.custom-color": function (element) {
