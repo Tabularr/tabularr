@@ -271,10 +271,13 @@ pub fn serves(stream: &TcpStream) -> bool {
 
 /// A program of this account that listens on `port` and that [`serves`] would refuse, because its
 /// running code does not carry the Developer ID signature of Tabularr's team, named as `frankenphp
-/// (pid 89327)` with the file it runs, or None when every listener of this account carries it or
-/// none listens.
+/// (pid 89327)` with the file it runs and whether it is a Server Homebrew installed, or None when
+/// every listener of this account carries it or none listens.
+///
+/// A Homebrew Server runs from a copy in the data root, so it is told by its working folder, which
+/// Homebrew's service sets to the keg's libexec folder, or by a program inside the keg.
 #[cfg(target_os = "macos")]
-pub fn unsigned_listener(port: u16) -> Option<(String, std::path::PathBuf)> {
+pub fn unsigned_listener(port: u16) -> Option<(String, std::path::PathBuf, bool)> {
     use socket_fdinfo::TSI_S_LISTEN;
 
     let team = crate::signature::trusted();
@@ -286,9 +289,39 @@ pub fn unsigned_listener(port: u16) -> Option<(String, std::path::PathBuf)> {
         .map(|pid| {
             let path = pid_path(pid).unwrap_or_default();
             let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+            let homebrew = is_homebrew_keg(&path) || pid_cwd(pid).is_some_and(|folder| is_homebrew_keg(&folder));
 
-            (program_name(&name, pid.unsigned_abs()), path)
+            (program_name(&name, pid.unsigned_abs()), path, homebrew)
         })
+}
+
+/// Whether `path` lies in a Homebrew keg of Tabularr, a folder below `Cellar/tabularr` in any
+/// Homebrew prefix.
+#[cfg(any(target_os = "macos", test))]
+fn is_homebrew_keg(path: &std::path::Path) -> bool {
+    let parts: Vec<&std::ffi::OsStr> = path.components().map(|part| part.as_os_str()).collect();
+
+    parts.windows(3).any(|three| three[0] == "Cellar" && three[1] == "tabularr")
+}
+
+/// The working folder of a process of this account, as the kernel names it.
+#[cfg(target_os = "macos")]
+fn pid_cwd(pid: i32) -> Option<std::path::PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+
+    let size = std::mem::size_of::<libc::proc_vnodepathinfo>();
+    // SAFETY: the struct is plain data, for which all zeros is a valid value.
+    let mut info: libc::proc_vnodepathinfo = unsafe { std::mem::zeroed() };
+    // SAFETY: the kernel writes at most `size` bytes into `info`, which is that large.
+    let written = unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDVNODEPATHINFO, 0, std::ptr::addr_of_mut!(info).cast::<std::ffi::c_void>(), i32::try_from(size).ok()?) };
+    if usize::try_from(written).ok() != Some(size) {
+        return None;
+    }
+    // SAFETY: `vip_path` is MAXPATHLEN bytes in 32 rows of 32, laid out as one array.
+    let bytes = unsafe { std::slice::from_raw_parts(info.pvi_cdir.vip_path.as_ptr().cast::<u8>(), 32 * 32) };
+    let end = bytes.iter().position(|byte| *byte == 0)?;
+
+    (end > 0).then(|| std::path::PathBuf::from(std::ffi::OsStr::from_bytes(&bytes[..end])))
 }
 
 /// [`serves`] for a developer's window, which also trusts every program of its own account.
@@ -983,6 +1016,18 @@ mod tests {
         assert!(listening_inodes(TABLE, 3306, 1001).is_empty(), "another account's listener was taken");
         assert!(listening_inodes("header
    0: 00000000:1DFC 00000000:0000 0A 0 0 0 1001", 7676, 1001).is_empty());
+    }
+
+    /// A Homebrew keg of Tabularr is a folder below `Cellar/tabularr`, in any Homebrew prefix, and
+    /// a folder of a similar name or the data root is not one.
+    #[test]
+    fn a_homebrew_keg_of_tabularr_is_told_by_its_cellar_folder() {
+        use std::path::Path;
+        assert!(is_homebrew_keg(Path::new("/opt/homebrew/Cellar/tabularr/0.1.0.20490-beta/libexec")));
+        assert!(is_homebrew_keg(Path::new("/Users/a/brew/Cellar/tabularr/0.2.0.21000-beta/libexec/runtime/frankenphp/frankenphp")));
+        assert!(!is_homebrew_keg(Path::new("/opt/homebrew/Cellar/tabularr-tools/1.0/libexec")));
+        assert!(!is_homebrew_keg(Path::new("/opt/homebrew/Cellar")));
+        assert!(!is_homebrew_keg(Path::new("/Users/a/Library/Application Support/Tabularr/runtime/frankenphp/1-2.noindex/Tabularr.app/Contents/MacOS/frankenphp")));
     }
 
     #[test]

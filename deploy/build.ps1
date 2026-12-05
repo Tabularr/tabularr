@@ -96,6 +96,12 @@
     the one deploy/frankenphp.json pins and keeps it in deploy/macos/build-cache. It refuses a
     binary other than the pinned one.
 
+.PARAMETER Rcodesign
+    Path inside the distro to rcodesign, which signs the macOS server tarball with the Developer ID
+    that TABULARR_SIGNING_IDENTITY names, as docs/PACKAGING.md "Developer ID signing" says. Without
+    that file the tarball is left unsigned, the Mac window opens no Server from it, and
+    tools/prepare-release.php refuses it.
+
 .PARAMETER ComposerPhar
     Path inside the distro to composer.phar. It runs on the bundled FrankenPHP, so the
     distro needs no PHP of its own.
@@ -141,6 +147,7 @@ param(
     [string] $LinuxFrankenPhp = '',
     [string] $MacFrankenPhp = '',
     [string] $ComposerPhar = '/opt/build/composer.phar',
+    [string] $Rcodesign = '/opt/build/rcodesign/bin/rcodesign',
     [switch] $SkipComposer,
     [switch] $WithoutProviderKeys,
     [switch] $CheckOnly
@@ -247,6 +254,37 @@ function Get-ProviderKeysFile {
     return $path.Trim()
 }
 
+# The Developer ID signing file deploy/macos/sign-app.sh reads, or an empty string. It is the file
+# itself, and this reads only its path.
+function Get-SigningIdentityFile {
+    $path = $env:TABULARR_SIGNING_IDENTITY
+    if ([string]::IsNullOrWhiteSpace($path)) {
+        $path = [Environment]::GetEnvironmentVariable('TABULARR_SIGNING_IDENTITY', 'User')
+    }
+    if ([string]::IsNullOrWhiteSpace($path)) { return '' }
+    return $path.Trim()
+}
+
+# What keeps the macOS server tarball from being signed, or nothing. A release refuses an unsigned
+# tarball, because the Mac window opens only a Server signed with Tabularr's Developer ID.
+function Test-MacSigningPrerequisites {
+    $identity = Get-SigningIdentityFile
+    if ($identity -eq '' -or -not (Test-Path -LiteralPath $identity -PathType Leaf)) {
+        return @('TABULARR_SIGNING_IDENTITY names no signing file, so the macOS server tarball cannot be signed, and a release refuses an unsigned one. docs/PACKAGING.md "Developer ID signing" says what the file holds.')
+    }
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $missing = (& wsl.exe -d $Distro -e sh -c "test -x '$Rcodesign' || echo NORCODESIGN") -join ' '
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+    if ($missing -match 'NORCODESIGN') {
+        return @("$Rcodesign is not an executable inside $Distro, and it signs the macOS server tarball. Pass -Rcodesign.")
+    }
+    return @()
+}
+
 # The key file's path inside the distro, for the shapes built there.
 function Get-ProviderKeysLinuxPath {
     $linux = "$(& wsl.exe -d $Distro -e wslpath -a "$(Get-ProviderKeysFile)")".Trim()
@@ -308,6 +346,7 @@ function Test-ReleasePrerequisites {
     if (-not $script:buildFacts.Clean) {
         $problems += 'The checkout has uncommitted changes, and tools/prepare-release.php takes no file built from them. Commit the changes or set them aside, and build again.'
     }
+    $problems += @(Test-MacSigningPrerequisites)
     return $problems
 }
 
@@ -759,6 +798,30 @@ function Invoke-MacosBuild {
     $tarball = Get-ChildItem -Path $dist -Filter '*-macos-arm64.tar.gz' -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime | Select-Object -Last 1
     if (-not $tarball) { throw "The build reported success but no tarball is in $dist." }
+
+    # The Mac window opens only a Server signed with Tabularr's Developer ID, so the tarball's
+    # frankenphp and its server bundle are signed here, on the rig that holds the key, before the
+    # build record describes the tarball. Without a signing file the tarball stays unsigned, and a
+    # release refuses it.
+    $signing = @(Test-MacSigningPrerequisites)
+    if ($signing.Count -eq 0) {
+        Write-Step "signing the macOS server tarball inside $Distro"
+        $previous = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $identity = "$(& wsl.exe -d $Distro -e wslpath -a "$(Get-SigningIdentityFile)")".Trim()
+            $tarballLinux = "$(& wsl.exe -d $Distro -e wslpath -a "$($tarball.FullName)")".Trim()
+            & wsl.exe -d $Distro -e bash -lc "cd '$repoLinux' && TABULARR_SIGNING_IDENTITY='$identity' RCODESIGN='$Rcodesign' deploy/macos/sign-app.sh --server '$tarballLinux'"
+            $exit = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $previous
+        }
+        if ($exit -ne 0) { throw "deploy/macos/sign-app.sh --server failed (exit $exit)." }
+        $tarball = Get-Item -LiteralPath $tarball.FullName
+    } else {
+        foreach ($line in $signing) { Write-Bad $line }
+        Write-Bad 'The macOS server tarball is not signed, so the Mac window opens no Server installed from it.'
+    }
     Write-BuildRecord 'macos-server' $tarball.FullName
 
     Add-Result 'macOS server tarball' $tarball.FullName ('{0:N1} MB' -f ($tarball.Length / 1MB)) `

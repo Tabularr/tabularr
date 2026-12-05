@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Before You Update
+
+- **Deploy — On a Mac that runs Tabularr's server with Homebrew, update it with Homebrew too.** The
+  Mac app opens only a server that carries Tabularr's signature, and a Homebrew server from
+  0.1.0-beta carries none, so run `brew upgrade tabularr` in Terminal when you update the Mac app.
+
 ### Added
 
 - **UI — The detail band names every source a title's details came from.** The bottom right of the
@@ -118,6 +124,13 @@ All notable changes to this project are documented here. The format follows
   A program that Tabularr did not sign, even one put in the folder of a stopped Server, gets no
   request, and the start screen names it and the file it runs and says why the window does not open
   it.
+
+- **Deploy — The Tabularr server that Homebrew installs carries Tabularr's signature.** Its
+  FrankenPHP and the server bundle it runs from carry Tabularr's Developer ID signature, as the Mac
+  app's server does, so the Mac app opens a Homebrew server. A Homebrew server from 0.1.0-beta
+  carries no signature, so the Mac app's start screen says to run `brew upgrade tabularr` in
+  Terminal. macOS asks once more about each protected folder after that update, and keeps your
+  answers at later updates.
 
 - **Desktop — The startup problem on Windows names each program that holds the port on a line of its
   own.** The report under *Show Startup Problem* in the tray icon's menu, on the start screen, and in

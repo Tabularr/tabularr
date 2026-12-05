@@ -201,10 +201,10 @@ The base rows read like this on a Mac:
   carries the build, so on a Mac `run-app.sh` runs `frankenphp` from a bundle it builds at
   `runtime/frankenphp/<key>.noindex/Tabularr.app` in the data root, signed ad hoc under the identifier
   `com.tabularr.tabularr.server`. A grant then survives `brew upgrade` and an app update,
-  and Files & Folders lists one Tabularr. The released app's server bundle carries the Developer ID
-  signature and Homebrew's is signed ad hoc, so macOS asks again when one replaces the other,
-  measured on macOS 27 with 0.1.0.19416.
-  A FrankenPHP update changes the bundle's code hash and asks once more.
+  and Files & Folders lists one Tabularr. Since the release after 0.1.0-beta, the Homebrew tarball
+  ships that bundle signed with the Developer ID as the app does, so a grant is keyed to the Team ID
+  on both routes. Before it, Homebrew's bundle was signed ad hoc, and macOS asked again when one
+  replaced the other, measured on macOS 27 with 0.1.0.19416, and at every FrankenPHP update.
   `brew upgrade` repoints the opt link and deletes the old Cellar folder without restarting
   the agent, so the supervisor watches the link and runs the new version's `run-app.sh` in
   the same process once it moves. It first stops the rest of its process group, so after the

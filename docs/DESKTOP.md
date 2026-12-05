@@ -239,11 +239,15 @@ belongs to the account that runs it.
   `SecCodeCheckValidity` against `anchor apple generic`, the Developer ID intermediate and leaf
   fields, and that team as the leaf's `subject.OU`. The Server in the app, the copy of it in the
   data root, and the bundle `run-app.sh` builds there carry that signature wherever they lie, and so
-  does a Homebrew Server when its tarball's `frankenphp` is signed the same way, while a program
+  does a Homebrew Server, whose tarball's `frankenphp` and server bundle the release signs the same
+  way, while a program
   that Tabularr did not sign is refused in any of their folders, so a file put where a stopped
   Server's program lies gets neither the page nor the commands. Such a program on the port gets
   the splash, which names it and the file it runs, says that the window opens only a Server that
-  carries Tabularr's signature, and lists the ways out. A window without a Developer ID signature,
+  carries Tabularr's signature, and lists the ways out. A program that runs from a Homebrew keg of
+  Tabularr, by its own path or by its working folder, which the formula's service sets to the keg,
+  is a Homebrew Server from before the signed tarball, and its splash says to run
+  `brew upgrade tabularr` and then choose Start Server. A window without a Developer ID signature,
   which is every development build unless it was compiled with the team in
   `TABULARR_DEV_TEAM_ID`, trusts no program on the port, and its splash says so and that
   `--port=N` opens a server of the developer's own. A release build always carries the signature,

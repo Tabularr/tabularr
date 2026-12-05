@@ -133,7 +133,7 @@ $ brew update
 $ brew upgrade tabularr
 ```
 
-If Homebrew asks whether to proceed, press y. Your settings and libraries stay where they are. Tabularr moves onto the new version by itself within a few seconds, and a task that was running stops, so run it again once Tabularr answers. macOS keeps your answers for the Desktop, Documents, and Downloads folders. An update that brings a new FrankenPHP, the program Tabularr runs on, asks once more for each of them, still as Tabularr. If Tabularr does not answer a minute after the update, run `brew services restart tabularr`.
+If Homebrew asks whether to proceed, press y. Your settings and libraries stay where they are. Tabularr moves onto the new version by itself within a few seconds, and a task that was running stops, so run it again once Tabularr answers. macOS keeps your answers for the Desktop, Documents, and Downloads folders, because every release of Tabularr carries the same signature. The first update from 0.1.0-beta, whose server was not signed, asks once more for each of them, still as Tabularr. If Tabularr does not answer a minute after the update, run `brew services restart tabularr`.
 
 If `brew upgrade` answers `Refusing to load formula tabularr/tap/tabularr from untrusted tap tabularr/tap`, Homebrew has no record that you trust the formula. That happens to an install made before Homebrew 6, which turned the check on, or with the check turned off. Trust the formula once, then run `brew upgrade tabularr` again:
 

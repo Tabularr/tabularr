@@ -299,6 +299,11 @@ printf '%s\n' "$MACHO" | while IFS= read -r file; do
     log "  ${file#"$APP"/}: macOS $needs"
 done
 
+# The tarball's server bundle carries the release's Developer ID signature, which an ad-hoc
+# signature of its frankenphp would break, so it leaves. deploy/run-app.sh builds one ad hoc for an
+# app signed here, and deploy/macos/sign-app.sh --app adds a signed one for a Developer ID app.
+rm -rf "$APP/Contents/Resources/server/deploy/macos/server-bundle/Tabularr.app"
+
 # Nested code is signed before the bundle that seals it.
 log "signing ad hoc"
 macho_files "$APP/Contents/Resources/server" | while IFS= read -r file; do
