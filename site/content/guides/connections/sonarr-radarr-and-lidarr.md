@@ -84,8 +84,8 @@ An older version that serves the same API may work, but this page cannot promise
 | *Base URL Path* | Fill it in only when you open Sonarr at an address like `http://host:8989/sonarr`, which is Sonarr's URL Base. Most setups leave it blank. |
 | *Web URL* | The address you open Sonarr at in a browser, with `http://` or `https://`. The links that open a title in Sonarr use it. When it is blank, the links use the address above, with its port and its base path. |
 | *API Key* | Sonarr's API key, from *Settings → General* in Sonarr, under *Security*. Radarr and Lidarr keep theirs in the same place. The line under the field says so, and once the address is filled in, its link opens that page in Sonarr. |
-| *Enabled* | On for a new connection. Off keeps the connection and its data, and Tabularr asks nothing of the app. |
-| *Use SSL* | Off for a new connection. Turn it on for an app that answers only on `https://`. |
+| *Enabled* | On for a new connection. Off keeps the connection and its data, and Tabularr asks nothing of Sonarr. |
+| *Use SSL* | Off for a new connection. Turn it on when Sonarr answers only on `https://`. |
 | *Scan Requests* | Labeled with the media manager's name, such as Sonarr Scan Requests. It asks Sonarr to rescan a title when its files change, so Sonarr keeps pointing at the right files. *All Changes* is the default, and the next section explains the choices. |
 
 *Save Connection* tests the connection first, and it stays disabled until that test and the save have answered. When the test fails, nothing is saved and the dialog says why, such as a refused key. A second *Save Connection* with nothing changed saves it anyway, for an app you are still setting up.

@@ -34,7 +34,7 @@ A provider looks a title up by an ID another source already holds, such as Sonar
 | TVDB | Episode names, air dates, and runtimes, numbered the way Sonarr numbers your files. A title's original language, original title, country, release dates, certification, genres, and network |
 | TMDB | A title's original language, original title, countries, release dates, certification, genres, and TMDB rating |
 
-The *Countries* column, in the Title group of the column list, is filled by these two alone.
+The *Countries* column, in the *Title* group of the column list, is filled by these two alone.
 
 Each provider's own columns, under the "TMDB Title" and "TVDB Title" headings of the column list and their season and episode headings, hold more of what it knows:
 

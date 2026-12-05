@@ -176,7 +176,7 @@ key      name
 
 <!-- /tabs -->
 
-Three tasks hold `release` in their names, and the key this page needs is `05b7ea32`, the one beside Re-read Release Facts.
+Three tasks hold `release` in their names, and the key this page needs is `05b7ea32`, the one beside {task:05b7ea32}.
 
 `limit=500` asks for up to 500 tasks at once, so one request lists them all. [Paging](../../api/start-here/paging.md) reads a list longer than one page, such as every title in a library.
 

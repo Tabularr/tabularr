@@ -119,7 +119,7 @@ The line under *Path* says what is wrong, which is one of these:
 
 - The folder does not exist.
 - The folder is on a share that is not mounted on this computer.
-- Tabularr is not allowed to read the folder. When Tabularr runs as a Windows service, a folder only you can open, such as one inside your user folder, is not allowed, and the line says to run the Windows installer again and choose Reinstall (repair), which lets the service in. The line calls the installer Setup, the name Windows gives it.
+- Tabularr is not allowed to read the folder. When Tabularr runs as a Windows service, a folder only you can open, such as one inside your user folder, is not allowed, and the line says to run the Windows installer again and choose Reinstall (repair), which lets the service in. The line calls the installer *Setup*, the name Windows gives it.
 - On Windows, the path uses a mapped drive letter, which is the usual cause there. The line offers the share's own path when it can find one.
 - The folder gives no answer within 3 seconds, such as a share that is mounted but asleep. *Check Again* asks once more.
 
