@@ -614,15 +614,20 @@ final class ReviewMatchesContentViewTest extends TestCase
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-comparison.php', ['row' => $row, 'comparison' => $row->comparison()]);
     }
 
-    /** A link among a row's facts takes its own text only, and the dot before it stays outside it. */
+    /**
+     * A link among a row's facts takes its own text only, and the dot before it stays outside it.
+     * Each ID carries its copy slot, whose button copies the ID alone, and an ID its own provider
+     * answered it no longer holds says so beside it.
+     */
     public function testALinkAmongARowsFactsTakesOnlyItsText(): void
     {
-        $row = new ReviewMatchRow(7, 'themoviedb', 'TMDB', 'Heat', 'Heat (1995)', MediaKind::Movie, 1995, '', new MatchEvidence(runtimeSeconds: 6000.0), ['tvdb_id' => '415849', 'imdb_id' => 'tt0113277'], [], 'review', true, [], ['tvdb_id' => 'TVDB'], 'tmdb_id');
+        $row = new ReviewMatchRow(7, 'themoviedb', 'TMDB', 'Heat', 'Heat (1995)', MediaKind::Movie, 1995, '', new MatchEvidence(runtimeSeconds: 6000.0), ['tvdb_id' => '415849', 'imdb_id' => 'tt0113277'], [], 'review', true, [], ['tvdb_id' => 'TVDB'], 'tmdb_id', goneIds: ['tvdb_id' => '415849']);
         $html = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [$row], 1);
 
         self::assertSame(1, preg_match('~<p class="pm-row-facts">(.*?)</p>~s', $html, $facts));
-        self::assertSame(2, preg_match_all('~<span><a class="pm-link" href="[^"]+" target="_blank" rel="noreferrer noopener" aria-label="Open [^"]+" data-tooltip="Opens [^"]+">[^<]+</a> [^<]+</span>~', $facts[1] ?? ''), 'Each link sits in a span of its own, which takes the dot.');
-        self::assertSame(0, preg_match('~(?<!<span>)<a ~', $facts[1] ?? ''), 'No link is itself an item of the row, because the dot would be part of it.');
+        self::assertSame(2, preg_match_all('~<span><span class="copy-slot copy-slot--room"><a class="pm-link" href="[^"]+" target="_blank" rel="noreferrer noopener" aria-label="Open [^"]+" data-tooltip="Opens [^"]+">[^<]+</a> ([^<]+)<button type="button" class="copy-slot__button" data-action="clipboard.copy" data-copy-text="\1"~', $facts[1] ?? ''), 'Each link sits in a span of its own, which takes the dot, with the copy slot of its ID.');
+        self::assertSame(0, preg_match('~(?<!<span class="copy-slot copy-slot--room">)<a ~', $facts[1] ?? ''), 'No link is itself an item of the row, because the dot would be part of it.');
+        self::assertSame(1, substr_count($facts[1] ?? '', '>No longer exists</span>'), 'Only the TVDB ID that TheTVDB no longer holds says so.');
     }
 
     /** Each title's box opens with a bar that says it needs a match, and a matched title's bar says what it holds. */

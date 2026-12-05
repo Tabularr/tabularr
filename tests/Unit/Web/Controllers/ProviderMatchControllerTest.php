@@ -72,7 +72,7 @@ final class ProviderMatchControllerTest extends TestCase
     {
         $review = self::createStub(ProviderMatchReview::class);
         $review->method('differences')->willReturn(Result::successWithObject(new ConfirmedMatchDifferences('themoviedb', 'TMDB', [
-            ['what' => 'TVDB ID', 'title' => '334824', 'candidate' => 'None', 'match' => '', 'fix' => 'https://www.themoviedb.org/tv/70523/edit?active_nav_item=external_ids'],
+            ['what' => 'TVDB ID', 'title' => '334824', 'candidate' => 'None', 'match' => '', 'fix' => 'https://www.themoviedb.org/tv/70523/edit?active_nav_item=external_ids', 'note' => '', 'titleLinks' => [['label' => 'TVDB', 'id' => '334824', 'url' => 'https://thetvdb.com/dereferrer/series/334824', 'gone' => false]], 'candidateLinks' => []],
         ])));
         $review->method('confirm')->willReturn(Result::successWithString('Confirmed. TMDB fetches this title in the background.', '', LogLevel::Debug));
         $agrees = self::createStub(ProviderMatchReview::class);
@@ -87,7 +87,7 @@ final class ProviderMatchControllerTest extends TestCase
         self::assertStringContainsString('<img class="pm-details-logo" src="/assets/img/tmdb-attribution.svg" alt="TMDB">', $head[1] ?? '');
         self::assertStringContainsString('<th scope="col"><span class="sr-only">Edit on TMDB</span></th>', $head[1] ?? '');
         self::assertStringNotContainsString('Fix', $body, 'The button is named as the Edit on TMDB of each candidate is.');
-        self::assertMatchesRegularExpression('~<tr><th scope="row">TVDB ID</th>\s*<td class="pm-details-side">334824</td>.*?<td class="pm-details-side">None</td>.*?<a class="btn btn--xs btn--quiet pm-site-edit" href="https://www\.themoviedb\.org/tv/70523/edit\?active_nav_item=external_ids" target="_blank" rel="noreferrer noopener" data-tooltip="Correct this record on TMDB for everybody"><i[^>]*></i> Edit on TMDB</a></td>~s', $body);
+        self::assertMatchesRegularExpression('~<tr><th scope="row">TVDB ID</th>\s*<td class="pm-details-side"><span class="pm-id-line"><span class="copy-slot copy-slot--room copy-slot--line"><a class="pm-link" href="https://thetvdb\.com/dereferrer/series/334824"[^>]*>TVDB</a> 334824<button type="button" class="copy-slot__button" data-action="clipboard\.copy" data-copy-text="334824" data-tooltip="Copy the TVDB ID" aria-label="Copy the TVDB ID">.*?</button></span></span></td>.*?<td class="pm-details-side">None</td>.*?<a class="btn btn--xs btn--quiet pm-site-edit" href="https://www\.themoviedb\.org/tv/70523/edit\?active_nav_item=external_ids" target="_blank" rel="noreferrer noopener" data-tooltip="Correct this record on TMDB for everybody"><i[^>]*></i> Edit on TMDB</a></td>~s', $body);
         self::assertStringNotContainsString('<table', $same);
         self::assertStringContainsString('TMDB agrees with everything Tabularr knows of this title.', $same);
     }
@@ -138,7 +138,7 @@ final class ProviderMatchControllerTest extends TestCase
             new ReviewMatchDetails('themoviedb', 'TMDB', MediaKind::Movie, new MatchEvidence([], 10260.0), ['tvdb_id' => '2187'], ['tmdb_id' => 'TMDB', 'tvdb_id' => 'TheTVDB'], 'tmdb_id'),
         ));
         $review->method('differences')->willReturn(Result::successWithObject(new ConfirmedMatchDifferences('themoviedb', 'TMDB', [
-            ['what' => 'Runtime', 'title' => '2h 51m', 'candidate' => '2h 50m', 'match' => '99%', 'fix' => 'https://www.themoviedb.org/movie/949/edit?active_nav_item=primary_facts'],
+            ['what' => 'Runtime', 'title' => '2h 51m', 'candidate' => '2h 50m', 'match' => '99%', 'fix' => 'https://www.themoviedb.org/movie/949/edit?active_nav_item=primary_facts', 'note' => '', 'titleLinks' => [], 'candidateLinks' => []],
         ])));
         $review->method('confirm')->willReturn(Result::successWithString('Confirmed. TMDB fetches this title in the background.', '', LogLevel::Debug));
 

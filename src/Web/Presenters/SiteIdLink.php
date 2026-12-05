@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\MetadataProvider\MetadataProviderGoneMatches;
 use App\Web\Config\Icon;
 
 /**
@@ -25,6 +26,24 @@ final class SiteIdLink
 
         return '<a class="pm-link" href="' . ViewEscape::escape($url) . '" target="_blank" rel="noreferrer noopener" aria-label="Open ' . $named
             . '" data-tooltip="Opens ' . $named . ' in a new tab">' . ViewEscape::escape($site) . '</a> ' . ViewEscape::escape($id);
+    }
+
+    /**
+     * {@see self::html()} with the copy slot after it, whose button copies the ID alone, for every
+     * ID Metadata Matches lists. The slot keeps the button's room after the ID, so the pointer
+     * anywhere from the site's name to the end of that room shows the button, and a slot that
+     * stands on a line of its own takes the whole line. An ID whose own provider answered it no
+     * longer holds it says so after the slot, with a hover that says why.
+     */
+    public static function withCopy(string $site, string $id, string $url, bool $gone = false, bool $wholeLine = false): string
+    {
+        $slot = CopySlot::html(self::html($site, $id, $url), $id, 'Copy the ' . $site . ' ID', 'copy-slot--room' . ($wholeLine ? ' copy-slot--line' : ''));
+        if (!$gone) {
+            return $slot;
+        }
+
+        return $slot . ' <span class="pm-id-gone" data-tooltip="' . ViewEscape::escape(MetadataProviderGoneMatches::idGoneHover($site)) . '">'
+            . ViewEscape::escape(MetadataProviderGoneMatches::ID_GONE) . '</span>';
     }
 
     /**

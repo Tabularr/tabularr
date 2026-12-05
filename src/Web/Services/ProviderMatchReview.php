@@ -17,8 +17,10 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\TitleYear;
 use App\ImageCache\ArtworkCacheStore;
 use App\ImageCache\CoverImage;
 use App\Library\EpisodeGuard\ShownEpisodeRow;
@@ -27,6 +29,7 @@ use App\Library\Models\ArtworkKind;
 use App\Library\TitleNames\TitleNameRepository;
 use App\Library\ValueObjects\ScanGates;
 use App\MediaServer\EpisodeOrders\OrderChange;
+use App\MediaServer\ProviderSetup\ProviderTextRefresh;
 use App\MetadataProvider\Matching\MatchCandidate;
 use App\MetadataProvider\Matching\MatchEvidence;
 use App\MetadataProvider\MetadataProviderArtworkRegistry;
@@ -89,6 +92,7 @@ class ProviderMatchReview
         private readonly MetadataProviderMatching $matching,
         private readonly MetadataProviderGoneMatches $goneMatches,
         private readonly SharedCounts $kept,
+        private readonly ProviderTextRefresh $providerText,
     ) {}
 
     /**
@@ -612,15 +616,49 @@ class ProviderMatchReview
     }
 
     /**
-     * Confirms a candidate and queues the title's fetch.
+     * Confirms a candidate and queues the title's fetch. The notice names the record confirmed
+     * and the title as Tabularr knows it, both with their years, because a person who confirmed
+     * several titles reads which one each notice is about, as in "Confirmed TMDB's Severance
+     * (2022) for Severance (2022)". A record whose name was not read is named by its ID.
      *
+     * Where a media server takes the title's text from the Tabularr Metadata Provider, the fetch
+     * ends by asking it to refresh the title, which the notice says, and where the IDs that server
+     * holds for the title name another record of the provider, the notice says that the server
+     * matched another show or movie and that its Fix Match changes it, because the text the
+     * provider gives follows the server's own match.
+     *
+     * @param string $record The record's name with its year, or '' when it was not read.
      * @return Result<string> The notice the page shows.
      */
-    public function confirm(int $titleId, string $service, string $providerId): Result
+    public function confirm(int $titleId, string $service, string $providerId, string $record = ''): Result
     {
         $done = $this->decisions->confirm($titleId, $service, $providerId);
+        if ($done->isFailure()) {
+            return $done;
+        }
+        $label = self::label($service);
+        $held = $this->matches->heldTitle($titleId)->log($this->resultHandler, __METHOD__);
+        $heldTitle = $held->isSuccess() ? $held->getValue() : [];
+        $title = TitleYear::name($heldTitle['title'] ?? '', $heldTitle['year'] ?? null);
+        $named = 'Confirmed ' . ($record !== '' ? $label . '\'s ' . $record : $label . ' ' . trim($providerId)) . ($title !== '' ? ' for ' . $title : '') . '.';
+        $servers = $this->providerText->servers($titleId);
+        if ($servers === []) {
+            return $this->queued($titleId, $service, $named . ' ' . $label . ' fetches this title in the background.');
+        }
+        $names = ListWords::joined(array_map(static fn(array $server): string => $server['connection']->name, $servers), 'and');
+        $scheme = $this->titlesRegistry->forType($service)?->idScheme()->value;
+        $other = array_filter($servers, static function (array $server) use ($scheme, $providerId): bool {
+            $ids = $scheme === null ? [] : ($server[$scheme . 'Ids'] ?? []);
 
-        return $done->isFailure() ? $done : $this->queued($titleId, $service, 'Confirmed. ' . self::label($service) . ' fetches this title in the background.');
+            return $ids !== [] && !in_array(trim($providerId), $ids, true);
+        });
+        $after = ' Then ' . $names . ' refreshes the title to take the new text.';
+        foreach ($other as $server) {
+            $name = $server['connection']->name;
+            $after .= ' ' . $name . ' matched another ' . (($heldTitle['kind'] ?? '') === MediaKind::Series->value ? 'show' : 'movie') . ' to this title, and Fix Match in ' . $name . ' changes it.';
+        }
+
+        return $this->queued($titleId, $service, $named . ' ' . $label . ' fetches this title in the background.', $after);
     }
 
     /**
@@ -672,11 +710,11 @@ class ProviderMatchReview
             return $names;
         }
         $rows = $candidate === null ? null : $details->getValue()->differences($candidate, $held['title'] ?? '', $held['year'] ?? null, $names->getValue()[$titleId] ?? []);
-        if ($rows === null) {
+        if ($candidate === null || $rows === null) {
             return Result::noOp('The record of the candidate holds nothing to compare.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithObject(new ConfirmedMatchDifferences($service, self::label($service), $rows), 'Differences read.', LogLevel::Debug)
+        return Result::successWithObject(new ConfirmedMatchDifferences($service, self::label($service), $rows, record: TitleYear::name($candidate->title, $candidate->year)), 'Differences read.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -1015,6 +1053,14 @@ class ProviderMatchReview
         usort($compared, fn(string $a, string $b): int => ($this->titlesRegistry->forType($a)?->idScheme() === ExternalIdScheme::Tvdb ? 0 : 1) <=> ($this->titlesRegistry->forType($b)?->idScheme() === ExternalIdScheme::Tvdb ? 0 : 1));
         $compared = array_combine($compared, $compared);
         $idLabels = $this->idLabels();
+        // The IDs TMDB or TheTVDB answered they no longer hold, from the answers a fetch recorded.
+        $held = [];
+        foreach ($listed as $row) {
+            if ($row['kind'] !== null) {
+                $held[$row['mediaTitleId']] = ['kind' => $row['kind'], 'ids' => $row['ids']];
+            }
+        }
+        $goneIds = $this->goneMatches->goneIds($held);
         $rows = [];
         foreach ($listed as $index => $row) {
             $service = $serviceOf[$row['connectionId']] ?? null;
@@ -1041,6 +1087,7 @@ class ProviderMatchReview
                 idColumn: $this->idColumn($service),
                 titlePath: $row['titlePath'],
                 records: $matched || $compared ? array_map(static fn(string $type): ?ProviderRecordFacts => $records->getValue()[$titleId][$type] ?? null, $compared) : [],
+                goneIds: $goneIds[$titleId] ?? [],
             );
         }
 
@@ -1109,8 +1156,10 @@ class ProviderMatchReview
             return $ids;
         }
 
+        $gone = $this->goneMatches->goneIds([$titleId => ['kind' => $kind, 'ids' => $ids->getValue()]]);
+
         return Result::successWithObject(
-            new ReviewMatchDetails($service, self::label($service), $kind, $evidence->getValue()[$titleId] ?? new MatchEvidence(), $ids->getValue(), $this->idLabels(), $this->idColumn($service)),
+            new ReviewMatchDetails($service, self::label($service), $kind, $evidence->getValue()[$titleId] ?? new MatchEvidence(), $ids->getValue(), $this->idLabels(), $this->idColumn($service), $gone[$titleId] ?? []),
             'Metadata Matches details read.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
@@ -1239,18 +1288,24 @@ class ProviderMatchReview
         return ['state' => 'none', 'text' => 'Not matched. No source names a ' . $label . ' ID yet, and the search by name waits for the apps that cover this title to answer.'] + $entry;
     }
 
-    /** @return Result<string> */
-    private function queued(int $titleId, string $service, string $notice): Result
+    /**
+     * Queues the decided title's fetch, whose scan asks the media servers that take the Tabularr
+     * Metadata Provider's text to refresh the title once it ends. `$after` follows the notice only
+     * when the fetch was queued, because it says what the fetch does next.
+     *
+     * @return Result<string>
+     */
+    private function queued(int $titleId, string $service, string $notice, string $after = ''): Result
     {
         $sources = $this->sourceIds->sourcesFor([$titleId], []);
         $title = $sources->isSuccess() ? ($sources->getValue()[$titleId] ?? null) : null;
         $launched = $title === null
             ? Result::invalidArgumentFailure('The title has no folder.', LogLevel::Notice)
-            : $this->scans->launchForFolders([$title->titlePath], ScanGates::forcePopulateMetadataProvider($service), 'manual');
+            : $this->scans->launchForFolders([$title->titlePath], ScanGates::forcePopulateMetadataProvider($service), 'manual', [$titleId => $title->titlePath]);
         $launched->log($this->resultHandler, __METHOD__);
 
         return Result::successWithString(
-            $launched->isSuccess() ? $notice : rtrim($notice, '.') . ', but the update could not be queued: ' . rtrim(ReaderMessage::of($launched), '.') . '.',
+            $launched->isSuccess() ? $notice . $after : rtrim($notice, '.') . ', but the update could not be queued: ' . rtrim(ReaderMessage::of($launched), '.') . '.',
             'Match decision recorded.',
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class));

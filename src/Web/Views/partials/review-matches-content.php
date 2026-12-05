@@ -380,7 +380,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                                     <span><?= ViewEscape::escape($fact) ?></span>
                                 <?php endforeach; ?>
                                 <?php foreach ($idLinks as $link): ?>
-                                    <span><?= SiteIdLink::html($link['label'], $link['id'], $link['url']) ?></span>
+                                    <span><?= SiteIdLink::withCopy($link['label'], $link['id'], $link['url'], $link['gone']) ?></span>
                                 <?php endforeach; ?>
                             </p>
                         <?php endif; ?>

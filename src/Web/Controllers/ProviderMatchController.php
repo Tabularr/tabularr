@@ -302,7 +302,7 @@ final class ProviderMatchController
         $titleId = $request->getRouteId();
         $differences = $titleId === null ? null : $this->differences($titleId, $request->getStringInput('service'), $providerId);
 
-        return $this->act($request, fn(int $titleId, string $service): Result => $this->review->confirm($titleId, $service, $providerId), $differences);
+        return $this->act($request, fn(int $titleId, string $service): Result => $this->review->confirm($titleId, $service, $providerId, $differences->record ?? ''), $differences);
     }
 
     /**

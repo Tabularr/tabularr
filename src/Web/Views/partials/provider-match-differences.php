@@ -16,7 +16,9 @@ use App\Web\Presenters\ViewEscape;
  *
  * A table lists where the confirmed record and what Tabularr knows of the title disagree, laid out
  * as the Details table of a candidate is, with a last column whose Edit on TMDB or Edit on TVDB opens
- * the provider's edit page for that kind of data, named and drawn as each candidate's button is. A record that agrees with everything says so in one line, and a
+ * the provider's edit page for that kind of data, named and drawn as each candidate's button is. An
+ * ID row draws each side's ID as the Details draw it, a link to its site and a copy button, and the
+ * Seasons row says under the record's side how many of the episodes on disk the record holds. A record that agrees with everything says so in one line, and a
  * record that could not be compared says why in one line that names the provider. Nothing is drawn
  * after a failed Confirm, after another action, or when the record held nothing to compare.
  *
@@ -57,9 +59,9 @@ $differences = ($differences ?? null) instanceof ConfirmedMatchDifferences && ($
             <?php foreach ($differences->rows as $line): ?>
                 <tr><th scope="row"><?= ViewEscape::escape($line['what']) ?></th>
                     <?php $cut = !ReviewMatchDetails::wraps($line['what']); ?>
-                    <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"<?= $cut ? ValueTitle::attribute($line['title']) : '' ?>><?= ViewEscape::escape($line['title']) ?></td>
+                    <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"<?= $cut ? ValueTitle::attribute($line['title']) : '' ?>><?php $idLinks = $line['titleLinks']; $idText = $line['title']; $idCut = false; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
                     <td class="pm-details-arrow"><?= Icon::SignalSides->html() ?></td>
-                    <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"<?= $cut ? ValueTitle::attribute($line['candidate']) : '' ?>><?= ViewEscape::escape($line['candidate']) ?></td>
+                    <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"<?= $cut ? ValueTitle::attribute($line['candidate']) : '' ?>><?php $idLinks = $line['candidateLinks']; $idText = $line['candidate']; $idCut = false; require __DIR__ . '/provider-match-id-lines.php'; ?><?php if ($line['note'] !== ''): ?><span class="pm-details-note"><?= ViewEscape::escape($line['note']) ?></span><?php endif; ?></td>
                     <td class="pm-details-sign"><?= $line['match'] === '' ? '' : Icon::SignalScore->html() ?></td>
                     <td class="pm-details-match"><?= ViewEscape::escape($line['match']) ?></td>
                     <td class="pm-details-fix"><?php if ($line['fix'] !== ''): ?><a class="btn btn--xs btn--quiet pm-site-edit" href="<?= ViewEscape::escape($line['fix']) ?>" target="_blank" rel="noreferrer noopener" data-tooltip="<?= ViewEscape::escape('Correct this record on ' . $differences->label . ' for everybody') ?>"><?= Icon::ProviderSiteEdit->html() ?> <?= ViewEscape::escape('Edit on ' . $differences->label) ?></a><?php endif; ?></td>
