@@ -1057,6 +1057,31 @@ All notable changes to this project are documented here. The format follows
   the *Watch* column. Dry runs names the *Deferred* and *All* tabs, Schedules names *Monitor for
   Changes*, Notifications marks each event's name, and Your first API call shows all three tasks
   the search for `release` finds, under a tab named Linux and macOS.
+- **Desktop — The Mac app checks the server's signature as strictly as macOS's own codesign does.**
+  A server program whose file holds anything its signature does not cover is refused like a
+  program that Tabularr did not sign, and the start screen names it.
+
+- **Desktop — Tabularr refuses a launch whose arguments are not text, and says so.** A first
+  launch with such an argument showed nothing and ended at once, on every system, and now it shows
+  the message that names the argument, as it does for any option it does not know. On Windows, a
+  message that hands the open app arguments that are not text no longer opens a window, as on a Mac
+  and on Linux.
+
+- **Desktop — On a Mac, a later launch of Tabularr is answered even while another program holds
+  its way in.** The open app reads each later launch for at most five seconds and refuses one
+  longer than any launch can be, so a program that connects to it and keeps sending can no longer
+  keep every later launch from bringing Tabularr to the front.
+
+- **Desktop — The Linux start screen calls a program another copy of Tabularr only when it runs the
+  package's own file.** A program of your account that runs its own file where its own view of the
+  folders puts the package's path is now called another program, as any other program of the
+  account is.
+
+- **Deploy — A release's Homebrew server is signed by the same team as its Mac app.** The release
+  check reads each Mac signature's team from its Developer ID certificate, and refuses a Homebrew
+  tarball signed by another team than the Mac app's disk image, because the Mac app would refuse
+  that server.
+
 - **Docs — The manual's Media Table and Settings pages say what the app does.** Schedules said the
   scheduler rules were on System Schedules, which are on Settings, Tasks. Filters and Title Tags
   named a General source the column picker calls Container. The media panel page said Settings,
