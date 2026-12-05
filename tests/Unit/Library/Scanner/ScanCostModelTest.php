@@ -117,7 +117,8 @@ final class ScanCostModelTest extends TestCase
         self::assertEqualsWithDelta(4_590 * 0.072, $estimates[ScanPhases::of('lidarr')->value], 1e-6);
         self::assertEqualsWithDelta(2_175 * 0.174 + 7_163 * 0.045 + 3.5, $estimates[ScanPhases::of('themoviedb')->value], 1e-6);
         self::assertEqualsWithDelta(2_175 * 0.123 + 7_163 * 0.063 + 3.5, $estimates[ScanPhases::of('thetvdb')->value], 1e-6);
-        self::assertEqualsWithDelta(138_327 * 0.000056 + 3.7, $estimates[ScanPhase::unlisted()->value], 1e-9);
+        // Plex's stretch of the unlisted check opens with its reads.
+        self::assertEqualsWithDelta(138_327 * 0.000056 + 1.23, $estimates[ScanPhase::unlisted()->value], 1e-9);
         self::assertEqualsWithDelta(13_928 * 0.00113, $estimates[ScanPhase::merge()->value], 1e-6);
         self::assertEqualsWithDelta(13_928 * 0.000018, $estimates[ScanPhase::companions()->value], 1e-9);
     }
@@ -221,15 +222,34 @@ final class ScanCostModelTest extends TestCase
     }
 
     /**
-     * The unlisted-file check and each provider open with reads that take seconds whatever they
-     * count. Production's repeat scan of 2026-11-20 spent 3.7 s on 213 unlisted files and 7.0 s
-     * in two providers that fetched 6 titles.
+     * The merge writes a title a source changed again with its files, which costs about five times a
+     * title it leaves. Guest 941 merged 938 series whose provider data had all changed, 34,923
+     * files, in about 5.5 s, and production merged 69,499 titles few sources changed in 78.3 s.
      */
-    public function testTheUnlistedCheckAndEachProviderOpenWithFixedReads(): void
+    public function testTheMergePricesAChangedTitleByItsFiles(): void
     {
         $model = new ScanCostModel();
 
-        self::assertEqualsWithDelta(3.7, $model->fixedSeconds(ScanPhase::unlisted()), 1e-12);
+        self::assertEqualsWithDelta(5.5, $model->mergeSeconds(938, 938.0, 34_923 / 938), 0.1);
+        self::assertEqualsWithDelta(78.5, $model->mergeSeconds(69_499, 0.0, 1.0), 0.1);
+        self::assertEqualsWithDelta(938 * 0.00113, $model->mergeSeconds(938, 0.0, 37.2), 1e-9);
+        self::assertSame($model->mergeSeconds(10, 10.0, 1.0), $model->mergeSeconds(10, 25.0, 1.0), 'No more titles change than the merge takes.');
+    }
+
+    /**
+     * The unlisted-file check opens what each media server read, and each provider opens with
+     * reads that take seconds whatever they count. Production's repeat scan of 2026-11-20 read
+     * three media servers, spent 3.7 s on 213 unlisted files, and 7.0 s in two providers that
+     * fetched 6 titles. Guest 949's check of a Music library with Lidarr alone took 5 ms.
+     */
+    public function testTheUnlistedCheckOpensEachMediaServerAndEachProviderOpensWithFixedReads(): void
+    {
+        $model = new ScanCostModel();
+        $production = ScanPlan::fromGates(ScanGates::scan(), ['radarr', 'sonarr', 'lidarr', 'plex', 'jellyfin', 'emby']);
+        $music = ScanPlan::fromGates(ScanGates::scan(), ['lidarr']);
+
+        self::assertEqualsWithDelta(3.69, $model->fixedSeconds(ScanPhase::unlisted(), $production), 1e-12);
+        self::assertSame(0.0, $model->fixedSeconds(ScanPhase::unlisted(), $music));
         self::assertEqualsWithDelta(3.5, $model->fixedSeconds(ScanPhases::of('thetvdb')), 1e-12);
         self::assertSame(0.0, $model->fixedSeconds(ScanPhase::merge()));
         self::assertSame(0.0, $model->fixedSeconds(ScanPhase::mediaInfo()));

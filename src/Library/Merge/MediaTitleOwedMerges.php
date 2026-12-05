@@ -32,6 +32,16 @@ class MediaTitleOwedMerges
     ) {}
 
     /**
+     * How many titles are owed a merge, which {@see repay()} merges.
+     *
+     * @return Result<int>
+     */
+    public function owedTitles(): Result
+    {
+        return $this->owed->count();
+    }
+
+    /**
      * Repays every owed merge, a chunk at a time, and stops at the first failure, which leaves
      * the rest owed.
      *

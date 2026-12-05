@@ -78,6 +78,23 @@ final class LaneProgressWriterTest extends TestCase
         self::assertSame(["vid\u{FFFD}.mkv"], array_column($this->events(), 'note'));
     }
 
+    /**
+     * A provider's lane tells the parent how many titles it found changed of those it checked, as
+     * its rounds count them, so the scan's bar prices the merge, and a chunk that changed nothing
+     * new costs no write.
+     */
+    public function testAChangedCountTravelsAsItsOwnEventCountedAsTheAdvancesAre(): void
+    {
+        $writer = new LaneProgressWriter($this->file, ScanPhases::of('thetvdb'), new \App\Core\Utils\ResultHandler(self::createStub(\App\Core\Logging\LoggerInterface::class)));
+        $writer->countFrom(300, 938);
+        $writer->countChanged(40, 100);
+        $writer->countChanged(40, 200);
+        $writer->countChanged(90, 300);
+
+        $changed = array_values(array_filter($this->events(), static fn(array $event): bool => $event['type'] === 'changed'));
+        self::assertSame([[40, 400], [90, 600]], array_map(static fn(array $event): array => [$event['done'], $event['total']], $changed));
+    }
+
     public function testAnUnchangedAdvanceCostsNoWrite(): void
     {
         // A sync service calls advance() on every title; without this the file grows
