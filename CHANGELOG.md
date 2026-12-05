@@ -186,7 +186,12 @@ All notable changes to this project are documented here. The format follows
   fills a page of them at once. The index takes about 240 bytes for each file, 254 MB for that
   library, and the update builds it in about 20 seconds there. A scan that adds a file writes
   about 14 more pages to the database's journal for it, and a scan of files Tabularr already
-  knows writes nothing more.
+  knows writes nothing more. A scan that adds more than 20,000 files writes them without the
+  index and builds it once when its walk ends, and a search meanwhile still finds every file. On
+  a lab guest running the package, a first scan of 1,072,115 files in three parts took 1,268
+  seconds, against 1,401 when each new file went into the index as it was written, and building
+  the index of all of them takes about 9 seconds. A scan that stops, fails, or whose process dies
+  leaves the index to the next scan or to the next start of Tabularr, which builds it.
 - **Settings — The paths card on *Settings*, *Libraries* has no *Paths* title in its head.**
   *Select Multiple* stands at the left of the head and *Add Path* at the right, both for one
   library and for *All Libraries*.
