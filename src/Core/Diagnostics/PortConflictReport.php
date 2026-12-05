@@ -20,7 +20,11 @@ use App\Core\Utils\PathNormalizer;
  * them, because a diagnostic that drifts is worse than none.
  *
  * It renders a list of lines rather than one string, so {@see \App\Core\Logging\BootError}
- * can write it as one indivisible individually prefixed block. Every worker thread logs into
+ * can write it as one indivisible individually prefixed block. The lines are short paragraphs
+ * that a reader wraps at its own width, with an empty line between two paragraphs, a line that
+ * starts with `- ` for each way out, and a line indented by four spaces for a path or a command,
+ * which the desktop window's start screen shows as a list and in a monospace font, and which a log
+ * or a notification shows as plain text that reads the same. Every worker thread logs into
  * the same file, and a per-line append lets another thread's line land in the middle of the
  * box.
  */
@@ -44,35 +48,41 @@ final class PortConflictReport
         string $appRoot = '',
     ): array {
         $ownCopy = $listeners !== [] && array_all($listeners, static fn(PortListener $listener): bool => self::runsFrom($listener->path, $appRoot));
-        $lines = [$ownCopy
+        $first = $ownCopy
             ? sprintf('Another copy of %s is using port %d, so this one cannot start.', AppVersion::NAME, $port)
-            : sprintf('Another program is using port %d, so Tabularr cannot start.', $port)];
-
+            : sprintf('Another program is using port %d, so Tabularr cannot start.', $port);
         // One program usually holds a port on two addresses, IPv4 and IPv6, and is named once.
         $holders = array_values(array_unique(array_map(
             static fn(PortListener $listener): string => $listener->program(),
             $listeners,
         )));
         if ($holders !== []) {
-            $lines[] = sprintf('  %s %s.', count($holders) === 1 ? 'It is' : 'They are', ListWords::joined($holders));
+            $first .= sprintf(' %s %s.', count($holders) === 1 ? 'It is' : 'They are', ListWords::joined($holders));
         }
-
-        if ($ownCopy) {
-            $lines[] = '  Open that copy, or stop it before you start this one.';
-        }
-
+        $lines = [$first];
         foreach ($listeners as $listener) {
             if (strcasecmp($listener->processName, 'wslrelay.exe') === 0) {
-                $lines[] = '  wslrelay.exe passes the port in from WSL, so a server inside a WSL distribution'
-                    . ' or Docker Desktop holds it. Stop that server, or give it another port.';
+                array_push(
+                    $lines,
+                    '',
+                    'wslrelay.exe passes the port in from WSL, so a server inside a WSL distribution'
+                    . ' or Docker Desktop holds it. Stop that server, or give it another port.',
+                );
                 break;
             }
         }
-
-        foreach ($role->remedies($configPath, $port) as $remedy) {
-            $lines[] = '  ' . $remedy;
+        // Each way out is one item of one list, so a choice is said once.
+        $lines[] = '';
+        if ($ownCopy) {
+            array_push($lines, 'To start this one, do one of these:', '- Open that copy instead of this one.', '- Stop that copy.');
+        } else {
+            array_push($lines, 'To start Tabularr, do one of these:', match (count($holders)) {
+                0 => '- Close the program that uses the port.',
+                1 => '- Close that program.',
+                default => '- Close those programs.',
+            });
         }
-
+        array_push($lines, ...$role->remedies($configPath, $port));
         return $lines;
     }
 

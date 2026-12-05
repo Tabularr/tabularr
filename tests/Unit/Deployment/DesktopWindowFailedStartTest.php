@@ -82,7 +82,12 @@ final class DesktopWindowFailedStartTest extends TestCase
 
         $splash = (string) file_get_contents(dirname(__DIR__, 3) . '/desktop/assets/index.html');
         self::assertStringContainsString("listen('shell://can-start', (event) => {", $splash);
-        self::assertStringContainsString('if (message.textContent !== text) {', $splash, 'A failure told again is read out again.');
+        self::assertStringContainsString("const say = (text) => {\n        render(message, text);", $splash);
+        self::assertStringContainsString(
+            'if (box.dataset.text === whole && box.childNodes.length > 0) {',
+            (string) file_get_contents(dirname(__DIR__, 3) . '/desktop/assets/splash-message.js'),
+            'A failure told again is read out again.',
+        );
         self::assertSame(2, substr_count($splash, "say(String(event.payload ?? ''));"));
     }
 
