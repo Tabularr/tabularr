@@ -22,8 +22,9 @@ use App\Core\Utils\RowCast;
 
 /**
  * Stores what the Media table builds for a request, its filter sets, rollups, folder structures,
- * and the matches Additional Files reads, in runtime.db once for every web worker, so a worker
- * that did not build one reads the one another worker built rather than build it again.
+ * the matches Additional Files reads, and the matches and sort values of the Posters view, in
+ * runtime.db once for every web worker, so a worker that did not build one reads the one another
+ * worker built rather than build it again.
  *
  * FrankenPHP runs two web workers or more, each with its own connection, and these were TEMP
  * tables of one connection. A page's first two requests often land one on each worker, so both
@@ -72,6 +73,21 @@ class SharedQuerySets
 
     /** The folders of a Folder view in the order of a column, see {@see FolderSetMaterializer}. */
     public const string FOLDER_ORDER = 'folder order';
+
+    /** The titles a Posters view's filter matches, with how many files of each match, see {@see TitleSetMaterializer}. */
+    public const string TITLE_MATCHES = 'title matches';
+
+    /** The value of each title in a column the Posters view sorts by, see {@see TitleSetMaterializer}. */
+    public const string TITLE_VALUES = 'title values';
+
+    /**
+     * What the name of the runtime.db table of a build starts with, for each kind whose build is a
+     * table of its own, because its columns are its own, so a removed build drops its table.
+     */
+    private const array TABLE_PREFIXES = [
+        self::ROLLUP => CalculatedRollupMaterializer::SHARED_PREFIX,
+        self::TITLE_VALUES => TitleSetMaterializer::SHARED_VALUES_PREFIX,
+    ];
 
     /**
      * How long a build stays after nobody read it, once a newer build of its key or its kind's cap
@@ -353,12 +369,13 @@ class SharedQuerySets
             $error = null;
             $meta = Json::decodeValue(RowCast::string($row['meta_json'] ?? null), $error);
             $table = is_array($meta) ? ($meta['table'] ?? null) : null;
-            if (RowCast::string($row['kind'] ?? null) === self::ROLLUP && is_string($table) && str_starts_with($table, CalculatedRollupMaterializer::SHARED_PREFIX)) {
+            $prefix = self::TABLE_PREFIXES[RowCast::string($row['kind'] ?? null)] ?? null;
+            if ($prefix !== null && is_string($table) && str_starts_with($table, $prefix)) {
                 $dropped = $this->runner->execute(
-                    /* sql-identifier: the rollup's table name is quoted through SqlIdentifier and starts with this app's own prefix */
+                    /* sql-identifier: the build's table name is quoted through SqlIdentifier and starts with this app's own prefix */
                     'DROP TABLE IF EXISTS "runtime".' . SqlIdentifier::quote($table)->quoted,
                     [],
-                    'remove shared rollup',
+                    'remove shared table',
                     $category,
                 );
                 if ($dropped->isFailure()) {

@@ -458,6 +458,14 @@ the stamp of the files, and when the set was built, and all of those are the sam
 Runtime.db keeps two sets of each view, the newest of `TITLE_SETS_SHARED`, 8, views, so a block that
 read the set a newer build replaced reads its titles to the end.
 
+Both workers often find no set at once, so a worker builds a set under its filter's lock, which
+`SharedQuerySets::alone()` takes, and the other waits for it and then reads the set the first one
+stored rather than build it too. A request that waits past `FolderCountLock::WAIT_SECONDS` builds the
+set itself, because the view has no other way to list its titles. The matches of a filter and the
+values of a column a set is ordered by are stored for both workers as well, in `SharedQuerySets`, so
+another sort on the other worker orders the stored matches, and the other direction reads the stored
+values, as a worker's own set does.
+
 - A set is read while nothing was written to the database, and while a write changed none of the
   tables its fill read, when each of them has a change count, as FILTERS.md "Kept match sets"
   says. A sort that is prepared ahead, as a slow one is, reads values that `PreparedSortFiles`
@@ -467,7 +475,8 @@ read the set a newer build replaced reads its titles to the end.
 - A view with no filter and no search reads its set for `TITLE_SET_STAMP_SECONDS` while no file of
   its libraries changed, whatever else was written.
 - Another sort orders the kept matches again and matches nothing, and the other direction reads no
-  value again. A worker keeps `TITLE_SETS_KEPT`, 2, sets.
+  value again, on either worker. A worker keeps `TITLE_SETS_KEPT`, 2, sets, and runtime.db the
+  matches of `TITLE_SETS_SHARED`, 8, filters and the values of `TITLE_VALUES_SHARED`, 4, columns.
 - The first cases of `nameSql()`, whose rules [Sort order](#sort-order) gives, look at a name's
   first letters alone, which keeps the sort as fast as one by the whole name.
 - The match that counts each title's live files reads `idx_media_files_item_live`, which holds the

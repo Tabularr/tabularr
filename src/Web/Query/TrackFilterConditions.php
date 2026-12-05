@@ -90,6 +90,36 @@ final class TrackFilterConditions
     }
 
     /**
+     * The condition one track's row meets for a rule on any track of a file, with the table and the
+     * alias it reads the track by, as {@see buildMultiTrackRuleCondition()} tests each track of a
+     * file, so the tracks that meet it belong to the files the rule marks. Null for a negated rule,
+     * whose files are those with no such track, and for a source with no track table.
+     *
+     * @param string[] $values
+     * @return array{table: string, alias: string, condition: SqlFragment}|null
+     */
+    public static function anyTrackCondition(string $source, string $field, string $operator, array $values, SqlPlaceholderAllocator $alloc): ?array
+    {
+        $trackInfo = self::FILTER_MULTI_TRACK_MAP[$source] ?? null;
+        if ($trackInfo === null || FilterValueConditions::isNegativeOperator($operator)) {
+            return null;
+        }
+        $a = $trackInfo['alias'];
+        $condition = self::buildMultiTrackFieldCondition(
+            $source,
+            $a,
+            $field,
+            FilterColumns::qualifiedColumn($a, $source, $field),
+            $operator,
+            $values,
+            FilterValueConditions::resolveFilterFieldMeta($source, $field),
+            $alloc,
+        );
+
+        return $condition === null ? null : ['table' => $trackInfo['table'], 'alias' => $a, 'condition' => $condition];
+    }
+
+    /**
      * Alternatives with each EXISTS over one track table joined into one EXISTS whose track meets
      * any of them, which matches the same files, because a file has a track that meets A or a
      * track that meets B exactly when it has a track that meets A or B. The joined EXISTS looks up

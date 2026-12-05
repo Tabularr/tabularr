@@ -169,6 +169,30 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The Posters view opens sooner the first time for a filter.** The browser asks
+  for the first two blocks of the Posters view at once, and each of Tabularr's two workers worked
+  out the filter's titles on its own. Now one worker works them out and keeps them, with the values
+  of the column they are sorted by, where both workers read them, while the other waits and reads
+  what it kept. On a library of a million files, the first visit of the Posters view filtered to
+  files with no subtitles took 298 to 577 ms and now takes 207 to 249 ms, and one filtered to
+  duplicate files 683 to 907 ms and now 488 to 536 ms.
+
+- **Performance — The first visit of a filter on a calculated field is quicker.** Tabularr keeps
+  the values of a calculated field, such as Duplicate Group Size, where both of its workers read
+  them, and now writes them once, in the order the table reads them, rather than as a table and an
+  index of it. On a library of a million files, working out Duplicate Group Size took 485 to 510 ms
+  and now takes 303 to 318 ms, so the first visit of the Folder View filtered to duplicate files
+  took 707 to 753 ms and now takes 483 to 524 ms.
+
+- **Performance — The Preview of the styles Problem Marks, Release Flag Marks, and Collection Health
+  finds its files sooner.** These styles read a file's general track, its release, its tracks, its
+  Sonarr, Radarr, or Lidarr rows, and the completion of its title, and their Preview tested every
+  file of the library against every condition. It now reads the files each condition names from
+  that condition's own table and stops once it has found more than a thousand. On a library of a
+  million files, Problem Marks finds its files in 31 to 97 ms instead of 242 to 334 ms, Release Flag
+  Marks in 26 to 29 ms instead of 34 to 35 ms, and Collection Health in 0.66 to 0.74 s instead of
+  1.5 s the first time and in 4 ms instead of half a second after that.
+
 - **Tasks — A run's sentence stays short however many folders, files, or servers it names.** A
   run of *Shorten Long Paths for Windows* that failed on 212 folders listed every one of them in the
   sentence on its Task Dashboard row. Now each list in a run's sentence names at most three, the

@@ -105,12 +105,17 @@ class CalculatedRollupMaterializer
                 $keys[$derivedKey] = $derivedKey . ' ' . hash('sha256', $statements['select']);
             }
         }
-        $stored = $this->sharedQuerySets->find(SharedQuerySets::ROLLUP, array_values($keys));
-        $now = $stored === [] ? null : $this->connectionChangeProbe->changeCounts();
+        $now = null;
         $reused = 0;
         $waited = 0;
         foreach ($keys as $derivedKey => $key) {
-            if ($this->read($derivedKey, $stored[$key] ?? null, $now)) {
+            // Each rollup is looked up just before it is read, because storing an earlier one
+            // removes the builds past the cap, which can be this one.
+            $stored = $this->sharedQuerySets->find(SharedQuerySets::ROLLUP, [$key])[$key] ?? null;
+            if ($stored !== null) {
+                $now ??= $this->connectionChangeProbe->changeCounts();
+            }
+            if ($this->read($derivedKey, $stored, $now)) {
                 $reused++;
                 continue;
             }
@@ -211,20 +216,17 @@ class CalculatedRollupMaterializer
         $name = CalculatedFieldCatalog::materializedTableName($derivedKey);
         $this->dropTemp($derivedKey);
         $before = $this->connectionChangeProbe->countsBefore();
-        foreach ([$statements['drop'], $statements['create'], $statements['index']] as $sql) {
-            /* sql-identifier: CalculatedFieldCatalog::materializationStatements() returns its own literal DDL */
-            $result = $this->sqliteStatementRunner
-                ->execute($sql, [], $derivedKey, LogCategory::forClass(self::class))
-                ->log($this->resultHandler, __METHOD__);
-            if ($result->isFailure()) {
-                $this->dropTemp($derivedKey);
-
-                return null;
-            }
+        // The TEMP table is indexed only when this request reads it, because a stored rollup is read
+        // through runtime.db's table, whose key is its index.
+        if (!$this->ranAll($derivedKey, [$statements['drop'], $statements['create']])) {
+            return null;
         }
         $watched = $this->connectionChangeProbe->watchedSince($before, [$statements['select']]);
         $this->materializedKeys[] = $derivedKey;
         if ($watched === null) {
+            if (!$this->ranAll($derivedKey, [$statements['index']])) {
+                return null;
+            }
             $this->requestTables[] = $derivedKey;
             $this->connectionChangeProbe->keepTempSet($name, null);
 
@@ -235,25 +237,14 @@ class CalculatedRollupMaterializer
             $key,
             $watched,
             ['table' => ''],
-            function (int $id) use ($derivedKey, $name): bool {
-                $table = self::sharedTable($derivedKey, $id);
-                foreach ([
-                    'CREATE TABLE "runtime".' . SqlIdentifier::quote($table)->quoted . ' AS SELECT * FROM temp.' . SqlIdentifier::quote($name)->quoted,
-                    'CREATE INDEX "runtime".' . SqlIdentifier::quote('idx_' . $table)->quoted . ' ON ' . SqlIdentifier::quote($table)->quoted . '(' . CalculatedFieldCatalog::rollupKeyColumns($derivedKey) . ')',
-                    'UPDATE "runtime"."cache_query_sets" SET meta_json = json_object(\'table\', ' . "'" . $table . "'" . ') WHERE id = ' . $id,
-                ] as $sql) {
-                    /* sql-identifier: the table names are this class's prefix, a catalog key, and an integer, quoted through SqlIdentifier */
-                    if ($this->sqliteStatementRunner->execute($sql, [], 'store rollup ' . $derivedKey, LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__)->isFailure()) {
-                        return false;
-                    }
-                }
-
-                return true;
-            },
+            fn(int $id): bool => $this->copied($derivedKey, $name, $id),
             self::KEPT_ROLLUPS,
         );
         if ($id === null) {
             // The rollup could not be stored, so this request reads its TEMP table.
+            if (!$this->ranAll($derivedKey, [$statements['index']])) {
+                return null;
+            }
             $this->requestTables[] = $derivedKey;
             $this->connectionChangeProbe->keepTempSet($name, $watched);
 
@@ -265,6 +256,74 @@ class CalculatedRollupMaterializer
         $stored = $this->sharedQuerySets->find(SharedQuerySets::ROLLUP, [$key])[$key] ?? null;
 
         return $this->read($derivedKey, $stored, $this->connectionChangeProbe->changeCounts()) ? true : null;
+    }
+
+    /**
+     * Runs `$statements` of `$derivedKey` up to the first failure, and drops this connection's
+     * table of it when one fails. Says whether all of them ran.
+     *
+     * @param list<string> $statements
+     */
+    private function ranAll(string $derivedKey, array $statements): bool
+    {
+        foreach ($statements as $sql) {
+            /* sql-identifier: CalculatedFieldCatalog::materializationStatements() returns its own literal DDL */
+            $result = $this->sqliteStatementRunner
+                ->execute($sql, [], $derivedKey, LogCategory::forClass(self::class))
+                ->log($this->resultHandler, __METHOD__);
+            if ($result->isFailure()) {
+                $this->dropTemp($derivedKey);
+
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Copies the TEMP rollup `$name` of `$derivedKey` into the runtime.db table of the stored rollup
+     * `$id`, inside the write {@see SharedQuerySets::store()} opens, and says whether it did.
+     *
+     * The table is keyed on the rollup's join columns, without a rowid, so its rows are written
+     * once, in the B-tree the joins seek, rather than as a table and an index of it, which on a large
+     * library takes about 40 percent off the copy and its commit. A rollup groups by exactly its join columns, so each key is one row. The TEMP table
+     * holds its rows in the order of its GROUP BY, which is the key's, so each insert adds to the
+     * end of the B-tree. A group of no key is left out, because a join on it matches no file.
+     */
+    private function copied(string $derivedKey, string $name, int $id): bool
+    {
+        $category = LogCategory::forClass(self::class);
+        $read = $this->sqliteStatementRunner->fetchAll(
+            "SELECT name, type FROM pragma_table_info(:name, 'temp') ORDER BY cid",
+            [':name' => [$name, SQLITE3_TEXT]],
+            'rollup columns',
+            $category,
+        )->log($this->resultHandler, __METHOD__);
+        $keys = CalculatedFieldCatalog::rollupKeyColumns($derivedKey);
+        if ($read->isFailure() || $read->getValue() === [] || $keys === '') {
+            return false;
+        }
+        $columns = [];
+        foreach ($read->getValue() as $column) {
+            $type = RowCast::string($column['type'] ?? null);
+            $columns[] = SqlIdentifier::quote(RowCast::string($column['name'] ?? null))->quoted . (preg_match('/^[A-Za-z]+$/', $type) === 1 ? ' ' . $type : '');
+        }
+        $table = self::sharedTable($derivedKey, $id);
+        $quoted = '"runtime".' . SqlIdentifier::quote($table)->quoted;
+        $keyed = implode(' AND ', array_map(static fn(string $column): string => $column . ' IS NOT NULL', explode(', ', $keys)));
+        foreach ([
+            'CREATE TABLE ' . $quoted . ' (' . implode(', ', $columns) . ', PRIMARY KEY (' . $keys . ')) WITHOUT ROWID',
+            'INSERT INTO ' . $quoted . ' SELECT * FROM temp.' . SqlIdentifier::quote($name)->quoted . ' WHERE ' . $keyed,
+            'UPDATE "runtime"."cache_query_sets" SET meta_json = json_object(\'table\', ' . "'" . $table . "'" . ') WHERE id = ' . $id,
+        ] as $sql) {
+            /* sql-identifier: the table and column names are this class's prefix, a catalog key, an integer, and the TEMP table's own columns, quoted through SqlIdentifier */
+            if ($this->sqliteStatementRunner->execute($sql, [], 'store rollup ' . $derivedKey, $category)->log($this->resultHandler, __METHOD__)->isFailure()) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** The name of the runtime.db table of the stored rollup `$id` of `$derivedKey`. */
