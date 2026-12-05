@@ -256,6 +256,17 @@ All notable changes to this project are documented here. The format follows
   was merged into" on, follows in the same paragraph in the ordinary text color. The *Record Gone*
   line of a confirmed match, on the *Missing TMDB* and *Missing TVDB* views and on a provider's
   source in the detail panel, is orange only for "TMDB no longer has this record." in the same way.
+- **Desktop — The menu of the Windows tray icon follows the Windows theme.** It is dark when Windows
+  uses the dark app mode and light when it uses the light one, as the Start menu and File Explorer
+  are, and a theme changed while the icon runs shows the next time the menu opens. It was always
+  light.
+- **Security — A page in the Tabularr window may call the window, and a page in a browser still may
+  not.** The window carries out a page's calls, such as opening a file or starting a drag, through
+  an address of its own, which the page's security policy refused, so each call was refused once and
+  sent another way, and the window's console logged every refusal. A page that Tabularr serves to
+  its own window on the same computer now allows that address, `http://ipc.localhost` on Windows
+  and `ipc:` on macOS and Linux, and a page that Tabularr serves to a browser, on the same computer
+  or another one, allows no address but Tabularr's own, as before.
 
 ### Fixed
 
@@ -572,6 +583,29 @@ All notable changes to this project are documented here. The format follows
   reading it as a change, so Clean Subtitle Files rewrote a clean UTF-16 subtitle and said its encoding
   was converted to UTF-8, and Fix Subtitle Files rewrote one whose cues it kept as they were. Both now
   leave it as they leave the same subtitle in UTF-8, and the subtitle preview still says it is not UTF-8.
+- **Desktop — A drag from File Explorer onto the Tabularr window on Windows no longer writes a log
+  line that says the page held no drop target.** A drag crosses the window's invisible resize
+  border before it reaches the page, and the window took that border for a page that had lost its
+  drop target, so nearly every drag wrote the line and registered the targets again. Only a drag
+  that really meets a page without a drop target now writes a line.
+- **Desktop — Notifications on Windows name Tabularr as their sender from the first start.** A
+  notification raised soon after Tabularr was installed named its sender
+  `com.tabularr.tabularr.shell` until Windows had indexed the Start menu shortcut. Setup now
+  registers the name and the icon for that ID itself. The window that waits for a port another
+  program holds says only that Tabularr does not share its port and that the program should be
+  closed.
+- **Desktop — On a Mac, the Tabularr window trusts a Server installed by Homebrew only in Homebrew's
+  own folders.** The window took any program under a folder named `Cellar/tabularr` for a Server
+  that Homebrew installed. It now trusts one only under `/opt/homebrew/Cellar/tabularr` and
+  `/usr/local/Cellar/tabularr`, the two folders Homebrew installs into.
+- **Desktop — On Linux, the start screen says that another copy of Tabularr holds the port when it
+  does.** When the program that holds Tabularr's port is a Tabularr Server of the same account, the
+  start screen says that another copy of Tabularr is using the port, and that you should open that
+  copy or stop it first, in the same words as on a Mac.
+- **Deploy — The toolchain record of the Mac runtime names the version of the macOS SDK it was built
+  with.** It asks `xcrun` for the version of the macOS SDK by name, and reads the SDK's
+  `SDKSettings.json` when `xcrun` names none. On macOS 27.2, whose `xcrun` names no version unless
+  it is asked for an SDK by name, the record held no version.
 
 ## [0.1.0-beta] - 2026-12-03
 
