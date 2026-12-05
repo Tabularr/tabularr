@@ -658,7 +658,7 @@ class MediaTableRepository
         $held = $firstBlock ? $this->keptFlatOrders->hold($key) : null;
         $block = $this->keptFlatOrders->block($key, $order, $state->offset(), $state->perPage ?? 0, !$firstBlock, $held);
         if ($block === null) {
-            if ($held !== null) {
+            if ($firstBlock) {
                 $orders = $this->keptFlatOrders;
                 $state->afterAnswer = static function () use ($orders, $key, $order, $held): void {
                     $orders->keep($key, $order, $held);
