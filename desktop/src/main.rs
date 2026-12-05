@@ -68,6 +68,8 @@ mod service;
 mod session_end;
 mod settings;
 mod shape;
+#[cfg(any(target_os = "macos", test))]
+mod signature;
 #[cfg(target_os = "macos")]
 mod single_instance;
 mod text;
@@ -2214,6 +2216,17 @@ pub(crate) fn note_drag_in(window: &WebviewWindow, message: &str) {
 /// the same from either. It returns the install shape it asked with once the port answers, and
 /// `Err` once it has told the window why it gave up.
 fn start_the_server(window: &WebviewWindow, endpoint: &Endpoint) -> Result<InstallShape, StartFailure> {
+    // A program of this account that holds the port without Tabularr's signature is never shown,
+    // so the splash says so, rather than starting a Server that cannot take the port or saying
+    // that nothing is set up.
+    #[cfg(target_os = "macos")]
+    if let Some(reason) = endpoint.unsigned_holder_report() {
+        let failure = StartFailure { reason, startable: true, asked_at: std::time::SystemTime::now() };
+        failure.tell(window);
+
+        return Err(failure);
+    }
+
     // A stop asked for moments ago is still being carried out, and this launch has
     // to wait it out rather than read as a start that failed. Said before the first
     // attempt, because that is the whole of what the user is owed here. An ordinary
@@ -2514,6 +2527,37 @@ fn held_port_report(port: u16, holders: &[listener::PortHolder], config: &std::p
 
     format!(
         "{first}{who}\n\n{ways}\n- Give Tabularr another port. Set \"server.port\" to a free one, such as {free}, in this file, which you open as root, and then start Tabularr again:\n    {config}\n\nFor example, this command opens the file as root:\n    sudoedit {config}"
+    )
+}
+
+/// What the Mac splash says when a program of this account holds the Server's port but its running
+/// code does not carry the Developer ID signature of Tabularr's team, so the window does not open
+/// its page. `holder` names it, `program` is the file it runs, and `signed` is whether this window
+/// knows the team at all, which a development build may not.
+#[cfg(any(target_os = "macos", test))]
+fn unsigned_holder_report(port: u16, holder: &str, program: &std::path::Path, config: &std::path::Path, signed: bool) -> String {
+    let free = if port < u16::MAX { port + 1 } else { port - 1 };
+    let program = program.display();
+    if !signed {
+        return format!(
+            "This copy of Tabularr carries no Developer ID signature, so it trusts no Server and opens none. The program using port {port} is {holder}, and it runs this file:
+    {program}
+
+To open a server of your own account, open this window with --port={port}."
+        );
+    }
+    let config = config.display();
+
+    format!(
+        "A program that Tabularr did not sign is using port {port}, so this window does not open it. It is {holder}, and it runs this file:
+    {program}
+
+This window opens only a Server that carries Tabularr's own signature, because any program of your account can answer on the port.
+
+To start Tabularr, do one of these:
+- Close that program.
+- Give Tabularr another port. Set \"server.port\" to a free one, such as {free}, in this file, and then start Tabularr again:
+    {config}"
     )
 }
 
@@ -3675,6 +3719,38 @@ To start Tabularr, do one of these:
         let php = include_str!("../../src/Core/Diagnostics/PortConflictReport.php");
         for words in [HELD_BY_A_COPY, OPEN_THAT_COPY, STOP_THAT_COPY] {
             assert!(php.contains(&format!("'{words}'")), "PortConflictReport.php no longer says {words}");
+        }
+    }
+
+    /// The Mac splash names a program that holds the port without Tabularr's signature and the
+    /// file it runs, says why the window does not open it, and lists the ways out, in the layout of
+    /// the other start screen reports. A development build that knows no team says so instead.
+    #[test]
+    fn the_mac_splash_says_why_a_program_without_tabularrs_signature_is_not_opened() {
+        let program = std::path::Path::new("/opt/homebrew/Cellar/tabularr/0.1.0.20490-beta/libexec/runtime/frankenphp/frankenphp");
+        let config = std::path::Path::new("/Users/a/Library/Application Support/Tabularr/config.json");
+        let refused = unsigned_holder_report(7676, "frankenphp (pid 89327)", program, config, true);
+        assert_eq!(
+            refused,
+            "A program that Tabularr did not sign is using port 7676, so this window does not open it. It is frankenphp (pid 89327), and it runs this file:
+    /opt/homebrew/Cellar/tabularr/0.1.0.20490-beta/libexec/runtime/frankenphp/frankenphp
+
+This window opens only a Server that carries Tabularr's own signature, because any program of your account can answer on the port.
+
+To start Tabularr, do one of these:
+- Close that program.
+- Give Tabularr another port. Set \"server.port\" to a free one, such as 7677, in this file, and then start Tabularr again:
+    /Users/a/Library/Application Support/Tabularr/config.json"
+        );
+        let unsigned = unsigned_holder_report(7676, "frankenphp (pid 89327)", program, config, false);
+        assert!(
+            unsigned.starts_with("This copy of Tabularr carries no Developer ID signature, so it trusts no Server and opens none. The program using port 7676 is frankenphp (pid 89327), and it runs this file:
+    /opt/"),
+            "{unsigned}"
+        );
+        assert!(unsigned.ends_with("open this window with --port=7676."), "{unsigned}");
+        for line in refused.lines().chain(unsigned.lines()) {
+            assert!(line.is_empty() || line.starts_with("    ") || line.ends_with('.') || line.ends_with(':'), "a sentence broken by hand: {line}");
         }
     }
 

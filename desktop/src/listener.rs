@@ -26,8 +26,10 @@
 //!
 //! On macOS the Server is this user's launchd agent, and the kernel describes the sockets of this
 //! account's own processes, because macOS shows an account no other account's processes. The
-//! Server's listener and its side of the connection must both be among them, held by the
-//! frankenphp the supervisor runs, which [`MacServerPlaces`] names.
+//! Server's listener and its side of the connection must both be among them, held by a program
+//! whose running code carries the Developer ID signature of Tabularr's team, which
+//! `signature.rs` checks. Every folder a Mac Server runs from is one the account can write, so the
+//! folder decides nothing there.
 
 use std::net::TcpStream;
 
@@ -219,7 +221,7 @@ fn socket_inode(link: &str) -> Option<u64> {
 
 /// A program as the start screen names it, by its name and its process id, as the Server's own
 /// port check names one on Windows and macOS.
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 fn program_name(name: &str, pid: u32) -> String {
     let name = if name.is_empty() { "a program the system does not name" } else { name };
 
@@ -262,9 +264,31 @@ const MACOS_ACCEPTED_WITHIN: std::time::Duration = std::time::Duration::from_sec
 /// ten minutes later, and no signal ends it.
 #[cfg(target_os = "macos")]
 pub fn serves(stream: &TcpStream) -> bool {
-    let places = MacServerPlaces::now();
+    let Some(team) = crate::signature::trusted() else { return false };
 
-    mac_serves(stream, &|pid| pid_path(pid).is_some_and(|path| places.hold(&path)))
+    mac_serves(stream, &|pid| crate::signature::is_signed_by(pid, team))
+}
+
+/// A program of this account that listens on `port` and that [`serves`] would refuse, because its
+/// running code does not carry the Developer ID signature of Tabularr's team, named as `frankenphp
+/// (pid 89327)` with the file it runs, or None when every listener of this account carries it or
+/// none listens.
+#[cfg(target_os = "macos")]
+pub fn unsigned_listener(port: u16) -> Option<(String, std::path::PathBuf)> {
+    use socket_fdinfo::TSI_S_LISTEN;
+
+    let team = crate::signature::trusted();
+    own_tcp_sockets()
+        .into_iter()
+        .filter(|(_, socket)| socket.state == TSI_S_LISTEN && socket.local.port() == port)
+        .map(|(pid, _)| pid)
+        .find(|pid| !team.is_some_and(|team| crate::signature::is_signed_by(*pid, team)))
+        .map(|pid| {
+            let path = pid_path(pid).unwrap_or_default();
+            let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+
+            (program_name(&name, pid.unsigned_abs()), path)
+        })
 }
 
 /// [`serves`] for a developer's window, which also trusts every program of its own account.
@@ -285,76 +309,6 @@ fn mac_serves(stream: &TcpStream, trusted: &dyn Fn(i32) -> bool) -> bool {
     }
 
     true
-}
-
-/// The folders Homebrew keeps Tabularr's versions in, under its prefix on Apple silicon and its
-/// prefix on Intel. A folder of the same shape anywhere else, such as in the home folder, is one any
-/// program of the account can make, so the Server is never trusted from one.
-#[cfg(any(target_os = "macos", test))]
-const HOMEBREW_CELLARS: [&str; 2] = ["/opt/homebrew/Cellar/tabularr", "/usr/local/Cellar/tabularr"];
-
-/// The places the Mac Server's own program runs from, each resolved through its links, because
-/// the kernel names a process's program by its real path.
-///
-/// `run-app.sh` runs the server from a bundle it builds in the data root,
-/// `runtime/frankenphp/<key>.noindex/Tabularr.app/Contents/MacOS/frankenphp`, and from the
-/// program's own `runtime/frankenphp/frankenphp` when that build fails. The program is a copy of
-/// the Mac app's Server under its servers folder, the folder the launchd agent's plist names, or a
-/// version in Homebrew's cellar under one of Homebrew's two prefixes, [`HOMEBREW_CELLARS`].
-#[cfg(any(target_os = "macos", test))]
-#[derive(Debug, Default)]
-struct MacServerPlaces {
-    data_root: Option<std::path::PathBuf>,
-    servers: Option<std::path::PathBuf>,
-    registered: Option<std::path::PathBuf>,
-}
-
-#[cfg(any(target_os = "macos", test))]
-impl MacServerPlaces {
-    /// The places on this Mac now. The plist is read at each ask, because the agent can be
-    /// registered again under another program while the window is open.
-    #[cfg(target_os = "macos")]
-    fn now() -> Self {
-        let real = |path: std::path::PathBuf| std::fs::canonicalize(&path).ok();
-        let home = std::env::var_os("HOME").filter(|home| !home.is_empty()).map(std::path::PathBuf::from);
-        let registered = crate::launch_agent::plist_path()
-            .and_then(|plist| std::fs::read_to_string(plist).ok())
-            .and_then(|plist| crate::launch_agent::registered_program(&plist));
-
-        Self {
-            data_root: real(crate::endpoint::data_root()),
-            servers: home.map(|home| crate::launch_agent::servers_under(&home)).and_then(real),
-            registered: registered.and_then(real),
-        }
-    }
-
-    /// Whether the program at `path` is the Server's.
-    fn hold(&self, path: &std::path::Path) -> bool {
-        let names = |path: &std::path::Path| -> Vec<String> {
-            path.components().map(|part| part.as_os_str().to_string_lossy().into_owned()).collect()
-        };
-        if let Some(rest) = self.data_root.as_ref().and_then(|root| path.strip_prefix(root.join("runtime").join("frankenphp")).ok()) {
-            let rest = names(rest);
-            if rest.len() == 5 && rest[0].ends_with(".noindex") && rest[1..] == ["Tabularr.app", "Contents", "MacOS", "frankenphp"] {
-                return true;
-            }
-        }
-
-        let tail = names(path);
-        if tail.len() < 4 || tail[tail.len() - 3..] != ["runtime", "frankenphp", "frankenphp"] {
-            return false;
-        }
-        let Some(program) = path.ancestors().nth(3) else { return false };
-        let in_the_cellar = program.file_name().is_some_and(|name| name == "libexec")
-            && program
-                .ancestors()
-                .nth(2)
-                .is_some_and(|formula| HOMEBREW_CELLARS.iter().any(|cellar| formula == std::path::Path::new(cellar)));
-
-        in_the_cellar
-            || self.servers.as_deref().is_some_and(|servers| program.parent() == Some(servers))
-            || self.registered.as_deref().is_some_and(|registered| program == registered)
-    }
 }
 
 /// The real path of a process's program, as the kernel names it.
@@ -1206,43 +1160,6 @@ mod tests {
         assert!(!same_windows_path(&server, std::path::Path::new(r"C:\Users\me\frankenphp.exe")));
         assert!(installed_server_beside(std::path::Path::new(r"C:\src\tabularr\desktop\target\debug\TabularrShell.exe")).is_none());
         assert!(installed_server_beside(std::path::Path::new(r"C:\x\deploy\linux\shell\TabularrShell.exe")).is_none());
-    }
-
-    #[test]
-    fn the_mac_server_is_the_frankenphp_the_supervisor_runs_and_no_other_program() {
-        use std::path::{Path, PathBuf};
-
-        let places = MacServerPlaces {
-            data_root: Some(PathBuf::from("/Users/a/Library/Application Support/Tabularr")),
-            servers: Some(PathBuf::from("/Users/a/Library/Application Support/com.tabularr.tabularr.shell/server")),
-            registered: Some(PathBuf::from("/opt/custom/tabularr/libexec")),
-        };
-        for trusted in [
-            "/Users/a/Library/Application Support/Tabularr/runtime/frankenphp/4130927917-8049.noindex/Tabularr.app/Contents/MacOS/frankenphp",
-            "/Users/a/Library/Application Support/com.tabularr.tabularr.shell/server/0.1.0-19799-ab12/runtime/frankenphp/frankenphp",
-            "/opt/homebrew/Cellar/tabularr/0.1.0.19799/libexec/runtime/frankenphp/frankenphp",
-            "/usr/local/Cellar/tabularr/0.1.0.19799/libexec/runtime/frankenphp/frankenphp",
-            "/opt/custom/tabularr/libexec/runtime/frankenphp/frankenphp",
-        ] {
-            assert!(places.hold(Path::new(trusted)), "{trusted} was refused");
-        }
-        for refused in [
-            "/opt/homebrew/Cellar/python@3.13/3.13.1/Frameworks/Python.framework/Versions/3.13/bin/python3.13",
-            "/Applications/Docker.app/Contents/MacOS/com.docker.backend",
-            "/Users/a/Library/Application Support/Tabularr/runtime/frankenphp/frankenphp",
-            "/Users/a/Library/Application Support/Tabularr/runtime/frankenphp/x.noindex/Other.app/Contents/MacOS/frankenphp",
-            "/Users/a/Library/Application Support/Tabularr/runtime/frankenphp/x/Tabularr.app/Contents/MacOS/frankenphp",
-            "/Users/a/Library/Application Support/com.tabularr.tabularr.shell/server/x/y/runtime/frankenphp/frankenphp",
-            "/opt/homebrew/Cellar/other/1/libexec/runtime/frankenphp/frankenphp",
-            "/Users/a/src/tabularr/runtime/frankenphp/frankenphp",
-            "/Users/a/x/Cellar/tabularr/1/libexec/runtime/frankenphp/frankenphp",
-            "/Users/a/homebrew/Cellar/tabularr/1/libexec/runtime/frankenphp/frankenphp",
-            "/opt/homebrew/x/Cellar/tabularr/1/libexec/runtime/frankenphp/frankenphp",
-            "/tmp/usr/local/Cellar/tabularr/1/libexec/runtime/frankenphp/frankenphp",
-        ] {
-            assert!(!places.hold(Path::new(refused)), "{refused} was trusted");
-        }
-        assert!(!MacServerPlaces::default().hold(Path::new("/Users/a/x/runtime/frankenphp/frankenphp")));
     }
 
     #[test]
