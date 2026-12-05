@@ -139,6 +139,10 @@ class KeptOrderRepository
         if ($kept->isFailure()) {
             return $kept;
         }
+        $libraries = $this->storeLibraryOrders($connectionId, $read->shows);
+        if ($libraries->isFailure()) {
+            return $libraries;
+        }
         $before = $read->readAt - SettingsRegistry::EPISODE_ORDER_READ_KEEP_SECONDS;
         foreach (['mediaserver_order_reads', 'mediaserver_order_listings'] as $table) {
             $pruned = $this->runner->execute(
@@ -150,6 +154,42 @@ class KeptOrderRepository
             );
             if ($pruned->isFailure()) {
                 return $pruned;
+            }
+        }
+
+        return Result::success('', LogLevel::Debug);
+    }
+
+    /**
+     * Stores the order each library of the series follows, which the read asked Plex for, as a full
+     * Plex pass stores it, in the library's own id: a show that names TheTVDB's aired order
+     * `tvdbAiring` follows a library set to Alternate, which the library calls `aired`. A first scan
+     * and a scan over selected folders read no library setting, so on a new install a read here is
+     * often the first that names the order the Episode Matching cards show.
+     *
+     * @param list<ServerShow> $shows
+     * @return Result<null>
+     */
+    private function storeLibraryOrders(int $connectionId, array $shows): Result
+    {
+        foreach ($shows as $show) {
+            if ($show->libraryId === '' || $show->libraryOrderId === '') {
+                continue;
+            }
+            $order = array_search($show->libraryOrderId, ShowOrder::LIBRARY_ORDERS, true);
+            $stored = $this->runner->execute(
+                'UPDATE mediaserver_libraries SET episode_order = :order
+                  WHERE connection_id = :connection_id AND remote_library_id = :library_id AND episode_order IS NOT :order',
+                [
+                    ':order'         => [is_string($order) ? $order : $show->libraryOrderId, SQLITE3_TEXT],
+                    ':connection_id' => [$connectionId, SQLITE3_INTEGER],
+                    ':library_id'    => [$show->libraryId, SQLITE3_TEXT],
+                ],
+                'store the episode order of a media server library',
+                LogCategory::forClass(self::class),
+            );
+            if ($stored->isFailure()) {
+                return $stored;
             }
         }
 

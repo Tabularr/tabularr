@@ -18,11 +18,9 @@ use App\Web\Presenters\ViewEscape;
  *
  * @var OrderPreview $preview
  * @var EpisodeOrderPlan|null $plan
- * @var bool $changesOnly Whether the files that stay as they are, with their marks, are left out.
  * @var bool $libraryInToolbar Whether the dialog's toolbar draws the switch between libraries.
  */
 $plan = $preview->plan;
-$changesOnly = $changesOnly ?? false;
 $libraryInToolbar = $libraryInToolbar ?? false;
 $several = $plan !== null && count($plan->shows) > 1;
 ?>
@@ -35,12 +33,11 @@ $several = $plan !== null && count($plan->shows) > 1;
 <?php endif; ?>
 <?php foreach ($plan->shows ?? [] as $index => $show): ?>
     <?php
-    $rows = array_values(array_filter($preview->episodesOf($show), static fn(PlannedEpisode $episode): bool => !$changesOnly
-        || $episode->result !== OrderResult::StaysRight || $preview->markNote($episode) !== ''));
+    $rows = $preview->episodesOf($show);
     ?>
     <div data-set-order-of="<?= ViewEscape::escape($show->remoteId) ?>"<?= $index === 0 ? '' : ' hidden' ?>>
         <?php if ($rows === []): ?>
-            <p class="data-table-caption">Every episode stays right.</p>
+            <p class="data-table-caption">Plex lists no episode of this series in this library.</p>
         <?php else: ?>
             <table class="data-table data-table--sm data-table--hover data-table--sticky so-list so-episodes">
                 <colgroup><col class="so-episodes__file"><col><col><col><col class="so-episodes__result"><col class="so-episodes__watch"></colgroup>

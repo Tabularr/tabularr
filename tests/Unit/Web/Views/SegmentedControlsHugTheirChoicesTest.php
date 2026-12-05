@@ -37,7 +37,7 @@ final class SegmentedControlsHugTheirChoicesTest extends TestCase
         'src/Web/Presenters/GrowthChart.php' => ['growth-chart-head__switches'],
         'src/Web/Presenters/LibraryDefaultViewControl.php' => ['modal-form-control', 'setup-lib__view'],
         'src/Web/Views/partials/ctx-dialog-bulk-rename.php' => ['br-field'],
-        'src/Web/Views/partials/set-episode-order/episodes.php' => ['so-inner', 'so-stack'],
+        'src/Web/Views/partials/set-episode-order/episodes.php' => ['so-stack'],
         'src/Web/Views/partials/settings/script-tasks/off.php' => ['settings-section-head'],
         'src/Web/Views/partials/settings/tags/pane.php' => ['ttag-tool'],
         'src/Web/Views/partials/settings/tags/_sync-segment.php' => ['modal-form-control'],

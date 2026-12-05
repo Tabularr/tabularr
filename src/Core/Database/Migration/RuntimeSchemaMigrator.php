@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Database\Migration;
 
+use App\Core\Database\Migration\RuntimeSteps\R100RenameFilesTaskHandle;
 use App\Core\Database\Migration\RuntimeSteps\R10JobFileMatch;
 use App\Core\Database\Migration\RuntimeSteps\R11JobFileEffect;
 use App\Core\Database\Migration\RuntimeSteps\R12JobFileReport;
@@ -94,7 +95,6 @@ use App\Core\Database\Migration\RuntimeSteps\R96SubtitleDownloadAway;
 use App\Core\Database\Migration\RuntimeSteps\R97KeptFolderViewReads;
 use App\Core\Database\Migration\RuntimeSteps\R98KeptFlatOrders;
 use App\Core\Database\Migration\RuntimeSteps\R99MediaManagerReadPaces;
-use App\Core\Database\Migration\RuntimeSteps\R100RenameFilesTaskHandle;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\Schema\RuntimeSchema;
