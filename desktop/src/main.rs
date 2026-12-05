@@ -542,7 +542,9 @@ fn main() {
                 let handle = app.clone();
                 std::thread::spawn(move || {
                     let inner = handle.clone();
-                    let _ = handle.run_on_main_thread(move || answer_a_second_launch(&inner, true));
+                    let _ = handle.run_on_main_thread(move || {
+                        answer_a_second_launch(&inner, true);
+                    });
                 });
             }
 
@@ -655,7 +657,9 @@ fn on_tray_menu(app: &tauri::AppHandle, id: &str) {
             let focus = id == OPEN;
             std::thread::spawn(move || {
                 let inner = handle.clone();
-                let _ = handle.run_on_main_thread(move || answer_a_second_launch(&inner, focus));
+                let _ = handle.run_on_main_thread(move || {
+                    answer_a_second_launch(&inner, focus);
+                });
             });
         }
         START => {
@@ -954,11 +958,35 @@ fn what_a_later_launch_asks(argv: &[String], opens_another_window: bool) -> Late
     LaterLaunch::ShowTheApp
 }
 
+/// How a person has the port a later launch asked for: every window of the open process closes,
+/// and the next launch is a first one, which honors `--port=N`.
+#[cfg(windows)]
+const TO_HAVE_THE_PORT: &str = "close every Tabularr window, and then open Tabularr again";
+
+/// The same on Linux and macOS, where the process stays in the tray or the menu bar once its
+/// windows close.
+#[cfg(not(windows))]
+const TO_HAVE_THE_PORT: &str = "quit Tabularr from its icon in the tray or the menu bar, and then open it again";
+
+/// What the window says to a later launch that asked for a port other than the one this process
+/// keeps, or None when it asked for none or for the same one.
+///
+/// A later launch is handed to the open process, which serves every launch on the one port it
+/// opened on, so a developer's `--port=N` there would otherwise seem to be ignored.
+fn kept_port_note(argv: &[String], own: u16) -> Option<String> {
+    let asked = args::parse(argv.iter().skip(1).cloned()).ok()?.port.filter(|asked| *asked != own)?;
+
+    Some(format!(
+        "Tabularr is already open on port {own}, so this window shows that one rather than the server on port {asked} that this launch asked for. To open the server on port {asked}, {TO_HAVE_THE_PORT} with --port={asked}."
+    ))
+}
+
 /// Answer a later launch of the app, which handed its arguments to this process.
 ///
 /// The single-instance plugin calls it on Windows and Linux, and single_instance.rs on macOS.
 /// `argv` is the later launch's whole argument list, its own path first.
 fn answer_another_launch(app: &tauri::AppHandle, argv: &[String]) {
+    let kept = app.try_state::<Arc<Shell>>().and_then(|shell| kept_port_note(argv, shell.endpoint.port()));
     let front_first = match what_a_later_launch_asks(argv, A_LAUNCH_OPENS_ANOTHER_WINDOW) {
         LaterLaunch::Nothing => return,
         LaterLaunch::TellEveryWindow(event) => {
@@ -996,7 +1024,10 @@ fn answer_another_launch(app: &tauri::AppHandle, argv: &[String]) {
     let handle = app.clone();
     std::thread::spawn(move || {
         let _ = handle.clone().run_on_main_thread(move || {
-            answer_a_second_launch(&handle, front_first);
+            let shown = answer_a_second_launch(&handle, front_first);
+            if let (Some(window), Some(kept)) = (shown, kept) {
+                say_which_port_was_kept(&window, kept);
+            }
         });
     });
 
@@ -1011,20 +1042,41 @@ fn answer_another_launch(app: &tauri::AppHandle, argv: &[String]) {
 /// `front_first` is true for everything that shows the app, which opens a window only when none
 /// is open, and false for a request for another window, which always opens one: a plain launch on
 /// Windows, and the New Window item of the Linux and macOS tray.
-fn answer_a_second_launch(app: &tauri::AppHandle, front_first: bool) {
-    if front_first && focus_a_window(app) {
-        return;
+///
+/// It returns the window it opened or brought forward.
+fn answer_a_second_launch(app: &tauri::AppHandle, front_first: bool) -> Option<WebviewWindow> {
+    if front_first {
+        if let Some(window) = focus_a_window(app) {
+            return Some(window);
+        }
     }
 
     // A failure here is reported. The user pressed something and expects a window, and a
     // swallowed error looks like the launch doing nothing, which is the symptom the
     // single-instance plugin produces when it works.
-    if let Err(error) = open_window(app) {
-        eprintln!("[shell] a second window could not be opened: {error}");
+    match open_window(app) {
+        Ok(window) => Some(window),
+        Err(error) => {
+            eprintln!("[shell] a second window could not be opened: {error}");
 
-        // Fall back to fronting a window, so the launch does something.
-        focus_a_window(app);
+            // Fall back to fronting a window, so the launch does something.
+            focus_a_window(app)
+        }
     }
+}
+
+/// Say on `window`, the one a later launch opened or brought forward, which port it shows.
+fn say_which_port_was_kept(window: &WebviewWindow, kept: String) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+
+    window
+        .dialog()
+        .message(kept)
+        .title("Tabularr Kept Its Port")
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::Ok)
+        .parent(window)
+        .show(|_| {});
 }
 
 /// The first window's label.
@@ -1100,7 +1152,7 @@ fn open_window_at(
 /// All three calls run, in this order: `unminimize` for a window minimized to the taskbar,
 /// `show` for one hidden outright, and `set_focus` to raise it. Each is a no-op when it does
 /// not apply, and skipping any of them leaves a case where Open appears to do nothing.
-fn focus_a_window(app: &tauri::AppHandle) -> bool {
+fn focus_a_window(app: &tauri::AppHandle) -> Option<WebviewWindow> {
     let windows = app.webview_windows();
 
     let preferred = app
@@ -1111,15 +1163,12 @@ fn focus_a_window(app: &tauri::AppHandle) -> bool {
         .and_then(|label| windows.get(&label).cloned())
         .or_else(|| windows.values().next().cloned());
 
-    let Some(window) = window else {
-        return false;
-    };
-
+    let window = window?;
     let _ = window.unminimize();
     let _ = window.show();
     let _ = window.set_focus();
 
-    true
+    Some(window)
 }
 
 // When the Server goes away under an open window.
@@ -3752,6 +3801,26 @@ To start Tabularr, do one of these:
         for line in refused.lines().chain(unsigned.lines()) {
             assert!(line.is_empty() || line.starts_with("    ") || line.ends_with('.') || line.ends_with(':'), "a sentence broken by hand: {line}");
         }
+    }
+
+    /// A later launch is handed to the open process, which keeps its own port, so a launch that
+    /// asked for another one is told which it got and how to have the one it asked for. On
+    /// Windows that launch still opens a window, as every launch there does.
+    #[test]
+    fn a_later_launch_that_asked_for_another_port_is_told_which_one_the_window_keeps() {
+        let argv = |list: &[&str]| -> Vec<String> { list.iter().map(|arg| arg.to_string()).collect() };
+        let note = kept_port_note(&argv(&["TabularrShell.exe", "--port=9"]), 7676).expect("a note");
+        assert!(
+            note.starts_with("Tabularr is already open on port 7676, so this window shows that one rather than the server on port 9 that this launch asked for. To open the server on port 9, "),
+            "{note}"
+        );
+        assert!(note.ends_with(" with --port=9."), "{note}");
+        #[cfg(windows)]
+        assert!(note.contains("close every Tabularr window, and then open Tabularr again with --port=9."), "{note}");
+        for same in [&["TabularrShell.exe"][..], &["TabularrShell.exe", "--port=7676"], &["TabularrShell.exe", "--focus"], &["TabularrShell.exe", "--port"]] {
+            assert_eq!(kept_port_note(&argv(same), 7676), None, "{same:?}");
+        }
+        assert_eq!(what_a_later_launch_asks(&argv(&["TabularrShell.exe", "--port=9"]), true), LaterLaunch::AnotherWindow);
     }
 
     /// The tray's Stop Server asks once at a time: a second choice while the question is open asks
