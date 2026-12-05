@@ -520,7 +520,9 @@ that do not:
   budget in the same diff, where a reviewer sees it.
 - A kept count never counted live. The same test fails when a steady request or the second worker
   counts again a value `SharedCounts` stores for every worker, or counts a Folder view's files that
-  the kept count in `cache_folder_counts` answers.
+  the kept count in `cache_folder_counts` answers. Its library has more folders than a block holds
+  rows, so the Media page in Folder view lists only some of them and cannot take the view's totals
+  from the folders it lists, which is the page a person's first load after an update meets.
 
 Every class that runs SQL for a request a person waits on is named by a test that reads
 `EXPLAIN QUERY PLAN`. The requests are the Media table and its counts, the title page, search, the

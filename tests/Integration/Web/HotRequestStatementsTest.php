@@ -12,6 +12,7 @@ use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\BootError;
 use App\Kernel\Bootstrap;
+use App\MediaTable\Fields\MediaTableMetadata;
 use App\Web\Http\Request;
 use App\Web\WebKernel;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -72,12 +73,16 @@ final class HotRequestStatementsTest extends TestCase
      * Media page in Folder view's second worker did by one, because each worker writes once that a
      * page read its kept Folder view, so a task run builds that view as it starts.
      *
+     * The Folder view reads the files of each folder its block lists with one statement, prepared
+     * once and run again for each folder, so its first block, which lists a hundred folders of one
+     * file each, runs that statement a hundred times, and both of its budgets hold those runs.
+     *
      * @var array<string, array{steady: int, secondWorker: int}>
      */
     private const array BUDGETS = [
         'media page' => ['steady' => 73, 'secondWorker' => 105],
-        'media page in folder view' => ['steady' => 101, 'secondWorker' => 103],
-        'folder view block' => ['steady' => 32, 'secondWorker' => 32],
+        'media page in folder view' => ['steady' => 199, 'secondWorker' => 201],
+        'folder view block' => ['steady' => 130, 'secondWorker' => 130],
         'flat view block' => ['steady' => 27, 'secondWorker' => 28],
         'top bar alerts' => ['steady' => 27, 'secondWorker' => 27],
         'top bar health' => ['steady' => 32, 'secondWorker' => 32],
@@ -185,25 +190,37 @@ final class HotRequestStatementsTest extends TestCase
         return ['runs' => $runs, 'recounts' => $shared->recounts()];
     }
 
-    /** Two series, of three files and two, in the one library the configuration names. */
+    /**
+     * Two series, of three files and two, and a third whose files each sit in a season folder of
+     * their own, in the one library the configuration names. The third series has as many folders
+     * as a block holds rows, so the Folder view's first page lists only some of its folders, and
+     * the page cannot learn the view's totals from the folders it lists, as it can when a page
+     * holds them all. The page then reaches the count a person's first load after an update met.
+     */
     private function seed(): void
     {
         $db = new SqliteConnection($this->root . '/db/tabularr.db');
         $libraryId = (int) $db->querySingle('SELECT id FROM libraries ORDER BY id LIMIT 1');
         self::assertGreaterThan(0, $libraryId, 'The start made no library row.');
+        $shows = $this->root . '/media/Shows/';
+        $seasons = array_map(static fn(int $season): string => sprintf('Season %03d/e1.mkv', $season), range(1, MediaTableMetadata::GRID_BLOCK_ROWS));
+        // The files of each title, by title, beside its id.
+        $titles = ['Show One' => [1, ['e1.mkv', 'e2.mkv', 'e3.mkv']], 'Show Two' => [2, ['e1.mkv', 'e2.mkv']], 'Many Seasons' => [3, $seasons]];
+        $db->exec('BEGIN');
         $fileId = 0;
-        foreach (['Show One' => [1, 3], 'Show Two' => [2, 2]] as $title => [$titleId, $files]) {
-            $folder = $this->root . '/media/Shows/' . $title;
+        foreach ($titles as $title => [$titleId, $files]) {
+            $folder = $shows . $title;
             $this->insert($db, 'INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (:id, :title, :path, :kind, :at, :at)', [':id' => $titleId, ':title' => $title, ':path' => $folder, ':kind' => 'series', ':at' => '2026-08-31 00:00:00']);
             $this->insert($db, 'INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES (:id, :id, :at, :at)', [':id' => $titleId, ':at' => '2026-08-31 00:00:00']);
-            for ($episode = 1; $episode <= $files; $episode++) {
+            foreach ($files as $file) {
                 $fileId++;
                 $this->insert($db, 'INSERT INTO media_files (id, library_id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (:id, :library, :item, :path, :name, :ext, 1024, 1, :at)', [
-                    ':id' => $fileId, ':library' => $libraryId, ':item' => $titleId, ':path' => $folder . '/e' . $episode . '.mkv',
-                    ':name' => 'e' . $episode . '.mkv', ':ext' => 'mkv', ':at' => '2026-08-31 00:00:00',
+                    ':id' => $fileId, ':library' => $libraryId, ':item' => $titleId, ':path' => $folder . '/' . $file,
+                    ':name' => basename($file), ':ext' => 'mkv', ':at' => '2026-08-31 00:00:00',
                 ]);
             }
         }
+        $db->exec('COMMIT');
         $db->close();
     }
 
