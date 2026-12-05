@@ -121,6 +121,7 @@ final class UserTextSaysFolderTest extends TestCase
         'src/Tasks/Batch/Processors/BatchProcessor.php: directory' => 'The batch mode named directory, a value the command line takes.',
         'src/Web/About/ProjectCredits.php: Directory' => 'Directory Opus is the name of a program.',
         'site/content/credits.json: Directory' => 'Directory Opus is the name of a program.',
+        'README.md: Directory' => 'Directory Opus is the name of a program, in the credits tools/export-site-credits.php writes.',
         'src/Web/Config/SettingsSearchKeywords.php: directory' => 'A search keyword, so a person who types the word directory still finds the setting.',
         'src/Core/Process/ExecutableSearch.php: directory' => 'The error text an operating system gives for a missing program, quoted as a shell shows it.',
     ];

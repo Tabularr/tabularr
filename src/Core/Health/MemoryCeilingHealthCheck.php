@@ -17,7 +17,7 @@ use App\Core\Utils\ByteFormatter;
  * the cgroup killed a child process rather than PID 1 and Docker fills that field only from
  * the init process's own OOM event. A user in that state has a failed job, a healthy
  * container, and a container runtime denying that an OOM happened, with nothing pointing at
- * the memory limit they set in their NAS's app UI. See README.md "Give it at least 256 MB".
+ * the memory limit they set in their NAS's app UI. See docs/PACKAGING.md "Give it at least 256 MB".
  *
  * The threshold is {@see SettingsRegistry::TASK_WORKER_MEMORY_LIMIT_MIN_MB}, and it is
  * measured. On the lab's 1,830-file subset, a first full index under a real container cap

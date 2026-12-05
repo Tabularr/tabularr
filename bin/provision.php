@@ -158,7 +158,7 @@ if ($documentResult->isFailure()) {
 //
 // The check runs here rather than at boot, and before the "nothing to do" exit below,
 // because this is the first thing a container runs and therefore the last place a refusal
-// still reaches `docker logs`. The failure it prevents is the hang README.md "Keep the
+// still reaches `docker logs`. The failure it prevents is the hang docs/PACKAGING.md "Keep the
 // databases on local storage" describes: by the time the server would notice, there
 // is nowhere left to write the reason. The boot-time gate in DirectoryValidator repeats
 // the check for every other shape, and this one is what makes it visible in a container.
