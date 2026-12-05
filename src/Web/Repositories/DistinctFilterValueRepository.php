@@ -184,6 +184,11 @@ class DistinctFilterValueRepository
             return $this->fetchDistinctJsonTextArrayValues($table, $column, $limit, $q, $sourceScope);
         }
 
+        // An object whose keys are the names offers every key any row holds.
+        if (MediaColumnReferenceCatalog::holdsJsonNameKeys($source, $safeField)) {
+            return $this->fetchDistinctJsonObjectKeys($table, $column, $limit);
+        }
+
         // `library_title` is a joined derived column. It lives on mediaserver_libraries
         // rather than on the satellite row, and the filter and the projection both take it
         // the same way. The generic tail below would compile
@@ -540,6 +545,54 @@ class DistinctFilterValueRepository
             'over_limit' => $overLimit,
             'limit'      => $limit,
         ], 'fetchDistinctJsonTextArrayValues ' . $table . '.' . $column, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Every key the JSON objects of one column hold, such as the sources of `metadata_sources_json`.
+     *
+     * The keys come from a short, closed list, so the whole column is read rather than a sample of
+     * its first rows, which could leave out a key only later rows hold. A whole library of 69,529
+     * titles reads in about 60 ms.
+     *
+     * @return Result<array<mixed>>
+     */
+    private function fetchDistinctJsonObjectKeys(string $table, string $column, int $limit): Result
+    {
+        $quotedField = SqlIdentifier::quote($table . '.' . $column);
+        $quotedTable = SqlIdentifier::quote($table);
+
+        /* sql-identifier: the table and the column come from the field catalog and are quoted above */
+        $fetchResult = $this->sqliteStatementRunner->fetchAll(
+            "SELECT DISTINCT _k.key AS value
+               FROM {$quotedTable}, json_each(CASE WHEN json_valid({$quotedField}) THEN {$quotedField} END) _k
+              WHERE _k.type = 'integer'",
+            [],
+            'fetchDistinctJsonObjectKeys',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return $fetchResult;
+        }
+
+        $values = [];
+        foreach ($fetchResult->getValue() as $row) {
+            $value = RowCast::string($row['value'] ?? '');
+            if ($value !== '') {
+                $values[] = $value;
+            }
+        }
+        usort($values, [self::class, 'compareDistinctFilterValues']);
+
+        $overLimit = count($values) > $limit;
+        if ($overLimit) {
+            $values = array_slice($values, 0, $limit);
+        }
+
+        return Result::successWithArray([
+            'values'     => $values,
+            'over_limit' => $overLimit,
+            'limit'      => $limit,
+        ], 'fetchDistinctJsonObjectKeys ' . $table . '.' . $column, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     private static function compareDistinctFilterValues(string $left, string $right): int

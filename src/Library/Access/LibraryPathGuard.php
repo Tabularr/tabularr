@@ -74,6 +74,47 @@ final class LibraryPathGuard
     }
 
     /**
+     * Every library with the resolved, existing directories of its paths, in the order the
+     * Libraries settings page lists them, which is by name. A library none of whose paths can be
+     * reached is still listed, with no roots, so a picker can name it.
+     *
+     * @return list<array{id: int, name: string, roots: list<string>}>
+     */
+    public function librariesWithRoots(): array
+    {
+        $result = $this->libraryRepository->listLibrariesWithPaths()->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure()) {
+            return [];
+        }
+
+        $libraries = [];
+        $paths = [];
+        foreach ($result->getValue() as $library) {
+            $configured = [];
+            foreach ((array) ($library['paths'] ?? []) as $path) {
+                $configured[] = Cast::toString(((array) $path)['path'] ?? '');
+            }
+            $libraries[] = ['id' => Cast::toInt($library['id'] ?? 0), 'name' => Cast::toString($library['name'] ?? ''), 'first' => count($paths), 'count' => count($configured)];
+            array_push($paths, ...$configured);
+        }
+
+        // The disk is asked about every path at once, so a silent share costs one wait.
+        $reals = $this->realDirectories($paths);
+        $listed = [];
+        foreach ($libraries as $library) {
+            $roots = [];
+            foreach (array_slice($reals, $library['first'], $library['count']) as $real) {
+                if ($real !== null) {
+                    $roots[] = self::preserveFilesystemRoot($real);
+                }
+            }
+            $listed[] = ['id' => $library['id'], 'name' => $library['name'], 'roots' => array_values(array_unique($roots))];
+        }
+
+        return $listed;
+    }
+
+    /**
      * The real path of each existing directory in `$paths`, by index, and null for one that is
      * absent or whose share gave no answer.
      *

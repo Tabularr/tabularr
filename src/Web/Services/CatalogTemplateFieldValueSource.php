@@ -122,6 +122,15 @@ final class CatalogTemplateFieldValueSource implements TemplateFieldValueSource
 
             return $error === null && is_array($names) ? implode(', ', Cast::toTrimmedNonEmptyStringList($names)) : $value;
         }
+        // An object whose keys are codes, such as the sources of a title's details, prints each code's name.
+        if (MediaColumnReferenceCatalog::holdsJsonNameKeys(Cast::toString($column['group'] ?? ''), Cast::toString($column['field'] ?? ''))) {
+            $error = null;
+            $codes = Json::decodeValue((string) $value, $error);
+
+            return $error === null && is_array($codes)
+                ? implode(', ', array_map(static fn(int|string $code): string => FieldValueNames::nameOf($key, (string) $code), array_keys($codes)))
+                : $value;
+        }
         $group = Cast::toString($column['group'] ?? '');
         $field = Cast::toString($column['field'] ?? '');
         if (MetadataProviderDetailFields::isListField($group, $field)) {

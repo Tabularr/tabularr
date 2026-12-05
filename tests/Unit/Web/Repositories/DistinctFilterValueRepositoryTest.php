@@ -236,6 +236,41 @@ final class DistinctFilterValueRepositoryTest extends TestCase
         }
     }
 
+    /** Metadata Sources suggests the sources the titles store, the keys of their counts and never a count. */
+    public function testMetadataSourcesSuggestTheStoredSources(): void
+    {
+        $db = $this->createInMemoryDb();
+        try {
+            $db->exec('CREATE TABLE media_title_details (media_title_id INTEGER PRIMARY KEY, metadata_sources_json TEXT)');
+            $db->exec("INSERT INTO media_title_details VALUES (1, '{\"radarr\":14,\"themoviedb\":6}'), (2, '{\"plex\":3,\"radarr\":1}'), (3, NULL)");
+
+            $result = $this->makeRepo($db)->fetchDistinctFilterValues('title', 'metadata_sources', 10);
+
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            self::assertSame(['plex', 'radarr', 'themoviedb'], $result->getValue()['values']);
+        } finally {
+            $db->close();
+        }
+    }
+
+    /** Every stored source is offered, however many titles come before the first that names it. */
+    public function testMetadataSourcesSuggestASourceOnlyALateTitleNames(): void
+    {
+        $db = $this->createInMemoryDb();
+        try {
+            $db->exec('CREATE TABLE media_title_details (media_title_id INTEGER PRIMARY KEY, metadata_sources_json TEXT)');
+            $db->exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 6000) INSERT INTO media_title_details SELECT i, '{\"lidarr\":6,\"plex\":1}' FROM n");
+            $db->exec("INSERT INTO media_title_details VALUES (6001, '{\"radarr\":14,\"themoviedb\":6}')");
+
+            $result = $this->makeRepo($db)->fetchDistinctFilterValues('title', 'metadata_sources', 10);
+
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            self::assertSame(['lidarr', 'plex', 'radarr', 'themoviedb'], $result->getValue()['values']);
+        } finally {
+            $db->close();
+        }
+    }
+
     /** A names column suggests the names of its own kind, narrowed by the typed text. */
     public function testTitleNameSuggestionsReadOneKindOfName(): void
     {

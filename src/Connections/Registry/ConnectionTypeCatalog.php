@@ -291,6 +291,25 @@ final class ConnectionTypeCatalog
         return ConnectionTypes::find($type)->attributionLogo ?? null;
     }
 
+    /**
+     * Where each media manager's own details come from, keyed by its type, such as `thetvdb` for
+     * Sonarr, from each descriptor's `detailsSource`.
+     *
+     * @return array<string, string>
+     */
+    public static function detailsSources(): array
+    {
+        $sources = [];
+        foreach (ConnectionRole::MediaManager->types() as $type) {
+            $source = ConnectionTypes::find($type)?->detailsSource;
+            if ($source !== null) {
+                $sources[$type] = $source;
+            }
+        }
+
+        return $sources;
+    }
+
     /** The page a type's terms require a direct link to wherever its data shows, or null. */
     public static function attributionUrl(string $type): ?string
     {

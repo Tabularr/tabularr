@@ -161,10 +161,30 @@
     display: inline-flex;
 }
 
-.folder-picker__row.is-selected .folder-picker__row-select > i {
+.folder-picker__row.is-selected .folder-picker__row-select > i,
+.folder-picker__row.is-partial .folder-picker__row-select > i {
     background: var(--ctl-active-bg);
     border-color: var(--ctl-active-border);
     color: var(--ctl-active-text);
+}
+
+/* A library whose paths are only partly checked draws a bar in its box, as a browser draws a
+   check box that is neither checked nor clear. */
+.folder-picker__row.is-partial .folder-picker__row-select > i::before {
+    content: "\f068";
+}
+
+/* A library with no folder to reach has nothing its box could check. */
+.folder-picker__row-select:disabled {
+    cursor: default;
+}
+
+.folder-picker__row-select:disabled > i {
+    opacity: 0.4;
+}
+
+.folder-picker__row-select:disabled:hover {
+    background: transparent;
 }
 
 /* Single-select pickers: no checkbox column, whole row is the affordance. */
@@ -209,6 +229,15 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* A muted note after the name, such as the library of a path whose folder name another path
+   shares. */
+.folder-picker__row-meta {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    white-space: nowrap;
 }
 
 /* The chevron shows that the row opens the folder. */

@@ -321,9 +321,12 @@ final class FilterSetSourceBuilder
         }
 
         if ($source === 'title') {
-            $condition = $jsonArrayField
-                ? FilterValueConditions::buildJsonTextArrayCondition(FilterColumns::qualifiedColumn('_smt', $source, $field), $operator, $values, $alloc)
-                : FilterValueConditions::buildColumnCondition(FilterColumns::qualifiedColumn('_smt', $source, $field), $operator, $values, $fieldMeta, $alloc);
+            // The sources a title's details came from are the keys of a JSON object.
+            $condition = match (true) {
+                MediaColumnReferenceCatalog::holdsJsonNameKeys($source, $field) => FilterValueConditions::buildJsonObjectKeyCondition(FilterColumns::qualifiedColumn('_smt', $source, $field), $operator, array_values($values), $alloc),
+                $jsonArrayField => FilterValueConditions::buildJsonTextArrayCondition(FilterColumns::qualifiedColumn('_smt', $source, $field), $operator, $values, $alloc),
+                default => FilterValueConditions::buildColumnCondition(FilterColumns::qualifiedColumn('_smt', $source, $field), $operator, $values, $fieldMeta, $alloc),
+            };
 
             return $condition === null ? null : new FilterSetSource(
                 $fingerprint,

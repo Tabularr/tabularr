@@ -8,6 +8,7 @@ use App\Core\Utils\CountFormatter;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\MetadataSourcesLine;
 use App\Web\Presenters\ProviderCredit;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -38,10 +39,11 @@ use App\Web\Presenters\ViewEscape;
  * @var list<string> $locationParts
  * @var string $folderPath
  * @var callable(string): string $showPath
- * @var callable(string, string, string): string $copySlot
+ * @var callable(string, string, string, string=): string $copySlot
  * @var list<array{key: string, label: string, url: string}> $sources
  * @var list<array{key: string, label: string, url: string}> $bandSources
- * @var list<string> $metadataCredits
+ * @var array<string, int> $metadataSources
+ * @var array<string, string> $metadataPages
  * @var list<array{label: string, url: string, id: string, logo: string, entity: string, provider_enabled: bool, named_by: string, declined_label: string}> $idChips
  * @var array<string, string> $tabs
  * @var array<string, int> $tabCounts
@@ -80,7 +82,15 @@ use App\Web\Presenters\ViewEscape;
 
     <div class="media-detail__info">
         <div class="media-detail__line">
-            <?= $copySlot('<h2 class="media-detail__title"' . ValueTitle::attribute($titleName) . '>' . ViewEscape::escape($titleName) . '</h2>', $titleName, 'Copy the title') ?>
+            <?php
+            // The title's slot reaches over the room after the title, up to what follows it.
+            $titleSlotClass = 'media-detail__title-slot' . match (true) {
+                $alternateTitles !== [] => ' media-detail__title-slot--aka',
+                $isAlbum && $artist !== '' => ' media-detail__title-slot--artist',
+                default => '',
+            };
+            ?>
+            <?= $copySlot('<h2 class="media-detail__title"' . ValueTitle::attribute($titleName) . '>' . ViewEscape::escape($titleName) . '</h2>', $titleName, 'Copy the title', $titleSlotClass) ?>
             <?php if ($alternateTitles !== []): ?>
                 <?php // app/tooltip-edge opens the list on hover, and pins it on a click or Enter.?>
                 <span class="chip-tooltip-host media-detail__aka" role="button" aria-label="Alternate titles" aria-haspopup="true">
@@ -101,7 +111,7 @@ use App\Web\Presenters\ViewEscape;
         </div>
 
         <?php // A line with nothing to show is left out.?>
-        <?php if ($mediaTypeLabel !== '' || !empty($detail['release_year']) || $contentRating !== '' || $ratings !== [] || $mediaTitleId > 0 || $metadataCredits !== []): ?>
+        <?php if ($mediaTypeLabel !== '' || !empty($detail['release_year']) || $contentRating !== '' || $ratings !== [] || $mediaTitleId > 0): ?>
         <div class="media-detail__line media-detail__line--facts">
             <?php if ($mediaTypeLabel !== '' || !empty($detail['release_year']) || $contentRating !== ''): ?>
                 <span class="media-detail__badges">
@@ -126,7 +136,6 @@ use App\Web\Presenters\ViewEscape;
             <?php if ($mediaTitleId > 0): ?>
                 <span class="media-detail__tags" data-band-part="title-tags"><?= $titleTagLaneHtml ?></span>
             <?php endif; ?>
-            <?= ProviderCredit::forTypes('Metadata', $metadataCredits, 'media-detail__metadata-credit') ?>
         </div>
         <?php endif; ?>
 
@@ -242,24 +251,41 @@ use App\Web\Presenters\ViewEscape;
         <?php endif; ?>
     </div>
 
-    <div class="tabs tabs--header media-detail__tabs" role="tablist" aria-label="<?= ViewEscape::escape($titleName) ?>">
-        <?php foreach ($tabs as $tabKey => $tabLabel): ?>
-            <button type="button" role="tab" class="tabs__tab" id="media-detail-tab-<?= ViewEscape::escape($tabKey) ?>"
-                    aria-selected="false" aria-controls="media-detail-pane-<?= ViewEscape::escape($tabKey) ?>"
-                    data-action="media-panel.tab" data-tab="<?= ViewEscape::escape($tabKey) ?>"><?= ViewEscape::escape($tabLabel) ?>
-                <?php if (isset($tabCounts[$tabKey])): ?>
-                    <span class="tabs__count" data-band-part="tab-counts"><?= ViewEscape::escape(CountFormatter::format($tabCounts[$tabKey])) ?></span>
-                <?php endif; ?>
-                <?php if ($tabKey === 'file' && $fileSummary !== ''): ?>
-                    <span class="tabs__summary" data-band-part="tab-summaries"><?= ViewEscape::escape($fileSummary) ?></span>
-                <?php elseif ($tabKey === 'tracks' && $tracksSummary !== ''): ?>
-                    <span class="tabs__summary" data-band-part="tab-summaries"><?= ViewEscape::escape($tracksSummary) ?></span>
-                <?php elseif ($tabKey === 'sources'): ?>
-                    <span class="tabs__summary" data-band-part="tab-summaries" aria-hidden="true">
-                        <?php foreach ($sources as $source): ?><?= $sourceDot($source['key']) ?><?php endforeach; ?>
-                    </span>
-                <?php endif; ?>
-            </button>
-        <?php endforeach; ?>
+    <div class="media-detail__foot">
+        <div class="tabs tabs--header media-detail__tabs" role="tablist" aria-label="<?= ViewEscape::escape($titleName) ?>">
+            <?php foreach ($tabs as $tabKey => $tabLabel): ?>
+                <button type="button" role="tab" class="tabs__tab" id="media-detail-tab-<?= ViewEscape::escape($tabKey) ?>"
+                        aria-selected="false" aria-controls="media-detail-pane-<?= ViewEscape::escape($tabKey) ?>"
+                        data-action="media-panel.tab" data-tab="<?= ViewEscape::escape($tabKey) ?>"><?= ViewEscape::escape($tabLabel) ?>
+                    <?php if (isset($tabCounts[$tabKey])): ?>
+                        <span class="tabs__count" data-band-part="tab-counts"><?= ViewEscape::escape(CountFormatter::format($tabCounts[$tabKey])) ?></span>
+                    <?php endif; ?>
+                    <?php if ($tabKey === 'file' && $fileSummary !== ''): ?>
+                        <span class="tabs__summary" data-band-part="tab-summaries"><?= ViewEscape::escape($fileSummary) ?></span>
+                    <?php elseif ($tabKey === 'tracks' && $tracksSummary !== ''): ?>
+                        <span class="tabs__summary" data-band-part="tab-summaries"><?= ViewEscape::escape($tracksSummary) ?></span>
+                    <?php elseif ($tabKey === 'sources'): ?>
+                        <span class="tabs__summary" data-band-part="tab-summaries" aria-hidden="true">
+                            <?php foreach ($sources as $source): ?><?= $sourceDot($source['key']) ?><?php endforeach; ?>
+                        </span>
+                    <?php endif; ?>
+                </button>
+            <?php endforeach; ?>
+        </div>
+        <?php
+        // The sources the title's details came from, at the band's bottom right beside the tabs.
+        // Each name is a part that never wraps inside, so the line breaks only between names.
+        $metadataNames = MetadataSourcesLine::names($metadataSources, $metadataPages);
+        ?>
+        <?php if ($metadataNames !== []): ?>
+            <div class="media-detail__metadata">
+                <p class="media-detail__metadata-line">
+                    <?php foreach ($metadataNames as $metadataIndex => $metadataSource): ?>
+                        <?php $joiners = MetadataSourcesLine::joiners($metadataIndex, count($metadataNames)); ?>
+                        <span class="media-detail__metadata-part"><?php if ($metadataIndex === 0): ?><span class="media-detail__metadata-word" data-tooltip="<?= ViewEscape::escape(MetadataSourcesLine::TOOLTIP) ?>">Metadata</span> from <?php endif; ?><?= ViewEscape::escape($joiners['before']) ?><?php if ($metadataSource['url'] !== ''): ?><?= ProviderCredit::link($metadataSource['name'], $metadataSource['url'], $metadataSource['tooltip']) ?><?php else: ?><span class="media-detail__metadata-name" data-tooltip="<?= ViewEscape::escape($metadataSource['tooltip']) ?>"><?= ViewEscape::escape($metadataSource['name']) ?></span><?php endif; ?><?= ViewEscape::escape($joiners['after']) ?></span>
+                    <?php endforeach; ?>
+                </p>
+            </div>
+        <?php endif; ?>
     </div>
 </div>

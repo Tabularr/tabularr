@@ -66,7 +66,7 @@ trait SeedsMediaTableRows
      */
     private function seedTitle(int $id, string $title, string $path, array $extra = []): void
     {
-        $details = array_intersect_key($extra, array_flip([...V95TitleDetails::MOVED_COLUMNS, ...array_keys(CurrentSchema::MERGED_TEXT_COLUMNS['media_title_details']), ...array_keys(CurrentSchema::MERGED_CHOICE_COLUMNS), ...array_keys(CurrentSchema::NEXT_EPISODE_COLUMNS['media_title_details'])]));
+        $details = array_intersect_key($extra, array_flip([...V95TitleDetails::MOVED_COLUMNS, ...array_keys(CurrentSchema::MERGED_TEXT_COLUMNS['media_title_details']), ...array_keys(CurrentSchema::MERGED_CHOICE_COLUMNS), ...array_keys(CurrentSchema::NEXT_EPISODE_COLUMNS['media_title_details']), 'metadata_sources_json']));
         $columns = ['id' => $id, 'title' => $title, 'title_path' => $path,
             'created_at' => '2026-08-31 00:00:00', 'updated_at' => '2026-08-31 00:00:00'] + array_diff_key($extra, $details);
         $this->insert('media_titles', $columns);

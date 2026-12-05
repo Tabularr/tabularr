@@ -14,9 +14,15 @@
  * `initFolderPickersAuto()` wires every panel on the page that is not wired yet, and is
  * called once on load and again after an HTMX swap brings one in. `getFolderPicker(id)` and
  * `getFolderPickerFromElement(el)` find an existing instance.
+ *
+ * Run Task's picker asks for the Libraries level with `libraryLevel`. Its Library Paths list
+ * then has a Libraries crumb above it, where each library's check box checks every path the
+ * library holds and its arrow opens the list of those paths. The selection stays a set of
+ * paths, so a check made on any level shows on the others, and the line under the list names
+ * the libraries whose paths are all checked.
  */
 
-import {countText} from "app/count-formatter";
+import {countNoun, countText} from "app/count-formatter";
 import {emptyLineHtml} from "app/empty-state";
 
 /**
@@ -40,7 +46,16 @@ import {emptyLineHtml} from "app/empty-state";
  *   initialPath?: string,
  *   fill?: boolean,
  *   flush?: boolean,
+ *   libraryLevel?: boolean,
  * }} FolderPickerLoadConfig
+ *
+ * A library as the server lists it for the Libraries level, with the paths its check box checks.
+ * @typedef {{id: number, name: string, paths: string[]}} PickerLibrary
+ *
+ * Where a level sits: a folder or the roots when `level` is "", the libraries when it is
+ * "libraries", and one library's paths when it is "library". `library` is the library a level
+ * shows or a folder was opened from, or "".
+ * @typedef {{path: string, level: string, library: string}} PickerPlace
  *
  * @typedef {{
  *   getSelected: () => string[],
@@ -118,7 +133,94 @@ function readContainerConfig(container) {
         pickerId: ds.pickerId || "",
         scope: pickerScope(ds.scope),
         selectCurrent: ds.selectCurrent === "1",
+        libraryLevel: ds.libraryLevel === "1",
+        libraries: readLibraries(ds.libraries),
     };
+}
+
+/**
+ * @param {string | undefined} json
+ * @returns {PickerLibrary[]}
+ */
+function readLibraries(json) {
+    let parsed;
+    try {
+        parsed = JSON.parse(json || "[]");
+    } catch {
+        return [];
+    }
+    if (!Array.isArray(parsed)) {
+        return [];
+    }
+    return parsed.map((library) => ({
+        id: Number(library?.id) || 0,
+        name: String(library?.name ?? ""),
+        paths: Array.isArray(library?.paths) ? library.paths.map(String) : [],
+    }));
+}
+
+/**
+ * The paths a library row's check box checks.
+ * @param {Element} row
+ * @returns {string[]}
+ */
+function rowPaths(row) {
+    let parsed;
+    try {
+        parsed = JSON.parse(row.getAttribute("data-paths") || "[]");
+    } catch {
+        return [];
+    }
+    return Array.isArray(parsed) ? parsed.map(String).filter((path) => path !== "") : [];
+}
+
+/**
+ * Whether `path` is `root` or lies inside it, in the separator the server wrote the root in.
+ * @param {string} path
+ * @param {string} root
+ */
+function liesIn(path, root) {
+    if (path === root) {
+        return true;
+    }
+    const separator = root.endsWith("/") || root.endsWith("\\") ? "" : root.includes("\\") ? "\\" : "/";
+    return path.startsWith(root + separator);
+}
+
+/**
+ * The line under a picker with the Libraries level: the libraries whose paths are all checked
+ * by name, up to three of them, and how many other folders are checked.
+ *
+ * @param {Iterable<string>} paths
+ * @param {PickerLibrary[]} libraries
+ * @returns {string}
+ */
+export function librarySelectionText(paths, libraries) {
+    const selected = new Set(paths);
+    if (selected.size === 0) {
+        return "";
+    }
+    const reachable = libraries.filter((library) => library.paths.length > 0);
+    const whole = reachable.filter((library) => library.paths.every((path) => selected.has(path)));
+    const covered = new Set(whole.flatMap((library) => library.paths));
+    const others = [...selected].filter((path) => !covered.has(path)).length;
+
+    if (whole.length === 0) {
+        return countText(others, "folder is selected.", "folders are selected.");
+    }
+    let libraryText;
+    if (whole.length === reachable.length && whole.length > 1) {
+        libraryText = `All ${whole.length} libraries`;
+    } else if (whole.length <= 3) {
+        const names = new Intl.ListFormat("en", {style: "long", type: "conjunction"}).format(whole.map((library) => library.name));
+        libraryText = `The ${names} ${countNoun(whole.length, "library", "libraries")}`;
+    } else {
+        libraryText = countText(whole.length, "library", "libraries");
+    }
+    if (others === 0) {
+        return `${libraryText} ${whole.length === 1 ? "is" : "are"} selected.`;
+    }
+    return `${libraryText} and ${countText(others, "other folder", "other folders")} are selected.`;
 }
 
 /**
@@ -128,6 +230,31 @@ function readContainerConfig(container) {
 function readParentPath(container) {
     const rows = container.querySelector("[data-fp-rows]");
     return rows instanceof HTMLElement ? String(rows.dataset.parentPath || "") : "";
+}
+
+/**
+ * Where the level on screen sits, as its rows say.
+ * @param {HTMLElement} container
+ * @returns {PickerPlace}
+ */
+function readPlace(container) {
+    const rows = container.querySelector("[data-fp-rows]");
+    if (!(rows instanceof HTMLElement)) {
+        return {path: "", level: "", library: ""};
+    }
+    return {
+        path: String(rows.dataset.parentPath || ""),
+        level: String(rows.dataset.level || ""),
+        library: placeLibrary(rows.dataset.library),
+    };
+}
+
+/**
+ * A library id as a level carries it, with 0 or nothing read as no library.
+ * @param {string | null | undefined} value
+ */
+function placeLibrary(value) {
+    return value && value !== "0" ? String(value) : "";
 }
 
 /**
@@ -157,6 +284,9 @@ export async function loadFolderPicker(config) {
     }
     if (config.flush) {
         params.set("flush", "1");
+    }
+    if (config.libraryLevel) {
+        params.set("library_level", "1");
     }
 
     const response = await fetch("/partials/folder-picker?" + params.toString(), {credentials: "same-origin"});
@@ -193,6 +323,8 @@ export function createFolderPicker(config) {
         ? Boolean(config.selectCurrent)
         : fromData.selectCurrent);
     const onChange = config.onChange || null;
+    const libraryLevel = isMulti && fromData.libraryLevel;
+    const libraries = fromData.libraries;
 
     const levelEl = /** @type {HTMLElement | null} */ (container.querySelector("[data-fp-level]"));
     const footerEl = /** @type {HTMLElement | null} */ (container.querySelector("[data-fp-footer]"));
@@ -208,6 +340,7 @@ export function createFolderPicker(config) {
     const subscribers = [];
 
     let currentParentPath = readParentPath(container);
+    let currentPlace = readPlace(container);
     let destroyed = false;
     // Monotonic load counter: two rapid drill-ins race their fetches, and
     // without this guard the response that arrives last wins, even where it belongs to the
@@ -220,23 +353,78 @@ export function createFolderPicker(config) {
         footerEl.hidden = true;
     }
 
-    /** @param {string} path */
-    function buildChildrenUrl(path) {
+    /** @param {PickerPlace} place */
+    function buildChildrenUrl(place) {
         // The scope is a server-owned root policy. The request can choose the policy but
         // cannot supply a root, and the server re-checks containment on every request.
         const params = new URLSearchParams();
-        params.set("path", path);
+        params.set("path", place.path);
         params.set("scope", scope);
         if (isMulti) {
             params.set("multi", "1");
         }
+        if (libraryLevel) {
+            params.set("library_level", "1");
+            params.set("level", place.level);
+            params.set("library", place.library);
+        }
         return "/partials/folder-picker/children?" + params.toString();
+    }
+
+    /**
+     * A library row's state: checked when every path it holds is checked, partly checked when
+     * some are, or when a folder inside one of them is.
+     * @param {string[]} paths
+     * @returns {"checked" | "partial" | "unchecked"}
+     */
+    function libraryState(paths) {
+        if (paths.length > 0 && paths.every((path) => selected.has(path))) {
+            return "checked";
+        }
+        const touched = [...selected].some((chosen) => paths.some((path) => liesIn(chosen, path)));
+        return touched ? "partial" : "unchecked";
+    }
+
+    function decorateLibraries() {
+        levelEl?.querySelectorAll("[data-fp-library]").forEach((row) => {
+            const state = libraryState(rowPaths(row));
+            row.classList.toggle("is-selected", state === "checked");
+            row.classList.toggle("is-partial", state === "partial");
+            const selectButton = row.querySelector("[data-fp-checkbox]");
+            if (selectButton instanceof HTMLButtonElement) {
+                const name = row.getAttribute("data-name") || "";
+                selectButton.setAttribute(
+                    "aria-label",
+                    state === "checked"
+                        ? `Remove the ${name} library from selection`
+                        : `Add the ${name} library to selection`,
+                );
+                selectButton.setAttribute("aria-pressed", state === "checked" ? "true" : state === "partial" ? "mixed" : "false");
+            }
+        });
+    }
+
+    /**
+     * Checks every path of a library, or unchecks them all when every one is checked already.
+     * @param {string[]} paths
+     */
+    function toggleLibrary(paths) {
+        if (paths.length === 0) {
+            return;
+        }
+        if (paths.every((path) => selected.has(path))) {
+            paths.forEach((path) => selected.delete(path));
+        } else {
+            paths.forEach((path) => selected.add(path));
+        }
+        notify();
     }
 
     function decorateSelection() {
         if (!levelEl) {
             return;
         }
+        decorateLibraries();
         levelEl.querySelectorAll("[data-fp-folder]").forEach((row) => {
             const path = row.getAttribute("data-path") || "";
             const isSelected = selected.has(path);
@@ -258,9 +446,11 @@ export function createFolderPicker(config) {
         if (!levelEl) {
             return [];
         }
-        return Array.from(levelEl.querySelectorAll("[data-fp-folder][data-path]"))
+        const folders = Array.from(levelEl.querySelectorAll("[data-fp-folder][data-path]"))
             .map((row) => row.getAttribute("data-path") || "")
             .filter((path) => path !== "");
+        const libraryPaths = Array.from(levelEl.querySelectorAll("[data-fp-library]")).flatMap(rowPaths);
+        return [...folders, ...libraryPaths];
     }
 
     function updateSelectAllButton() {
@@ -275,9 +465,13 @@ export function createFolderPicker(config) {
 
     function updateFooter() {
         if (countEl) {
-            countEl.textContent = !isMulti || selected.size === 0
-                ? ""
-                : countText(selected.size, "folder selected", "folders selected");
+            if (!isMulti || selected.size === 0) {
+                countEl.textContent = "";
+            } else if (libraryLevel) {
+                countEl.textContent = librarySelectionText(selected, libraries);
+            } else {
+                countEl.textContent = countText(selected.size, "folder selected", "folders selected");
+            }
         }
         if (clearBtn) {
             clearBtn.hidden = !isMulti || selected.size === 0;
@@ -364,15 +558,29 @@ export function createFolderPicker(config) {
         notify();
     }
 
-    /** @param {string} path */
-    async function loadLevel(path) {
+    /**
+     * The place a crumb, the Up button, or a row leads to.
+     * @param {Element} element
+     * @param {string} library the library to keep when the element names none
+     * @returns {PickerPlace}
+     */
+    function placeOf(element, library = "") {
+        return {
+            path: element.getAttribute("data-path") || "",
+            level: element.getAttribute("data-level") || "",
+            library: placeLibrary(element.getAttribute("data-library")) || library,
+        };
+    }
+
+    /** @param {PickerPlace} place */
+    async function loadLevel(place) {
         if (!levelEl || destroyed) {
             return;
         }
         const seq = ++loadSeq;
         levelEl.classList.add("is-loading");
         try {
-            const response = await fetch(buildChildrenUrl(path), {credentials: "same-origin"});
+            const response = await fetch(buildChildrenUrl(place), {credentials: "same-origin"});
             if (!response.ok) {
                 throw new Error("HTTP " + response.status);
             }
@@ -382,6 +590,7 @@ export function createFolderPicker(config) {
             }
             levelEl.innerHTML = html;
             currentParentPath = readParentPath(container);
+            currentPlace = readPlace(container);
             decorateSelection();
             updateFooter();
         } catch {
@@ -404,13 +613,23 @@ export function createFolderPicker(config) {
 
         const crumb = target.closest("[data-fp-crumb]");
         if (crumb instanceof HTMLElement) {
-            void loadLevel(crumb.getAttribute("data-path") || "");
+            void loadLevel(placeOf(crumb));
             return;
         }
 
         const up = target.closest("[data-fp-up]");
         if (up instanceof HTMLButtonElement && !up.disabled) {
-            void loadLevel(up.getAttribute("data-path") || "");
+            void loadLevel(placeOf(up));
+            return;
+        }
+
+        const libraryRow = target.closest("[data-fp-library]");
+        if (libraryRow instanceof HTMLElement) {
+            if (target.closest("[data-fp-checkbox]")) {
+                toggleLibrary(rowPaths(libraryRow));
+                return;
+            }
+            void loadLevel({path: "", level: "library", library: placeLibrary(libraryRow.getAttribute("data-fp-library"))});
             return;
         }
 
@@ -428,7 +647,8 @@ export function createFolderPicker(config) {
             return;
         }
 
-        void loadLevel(path);
+        // A folder keeps the library its level was opened from, so its crumbs lead back through it.
+        void loadLevel({path, level: "", library: currentPlace.library});
     }
 
     if (levelEl) {
@@ -464,11 +684,11 @@ export function createFolderPicker(config) {
         },
 
         refresh() {
-            void loadLevel(currentParentPath);
+            void loadLevel(currentPlace);
         },
 
         navigateTo(path) {
-            void loadLevel(path);
+            void loadLevel({path, level: "", library: ""});
         },
 
         destroy() {

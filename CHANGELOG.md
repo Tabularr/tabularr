@@ -8,12 +8,47 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — The detail band names every source a title's details came from.** The bottom right of the
+  band on the Media page says, for example, *Metadata from Radarr, TMDB, and Plex*, the source that
+  gave the most details first, where it said *Metadata from TheTVDB* alone for any title TheTVDB
+  answered for. Each name links to the title's page in that source where Tabularr knows one, and its
+  tooltip says how many of the title's details it gave. NFO files and File tags are named without a
+  link. A title whose sources gave nothing shows no line. In a window narrower than 960 pixels, the
+  line has a row of its own above the tabs, and the band is one line taller.
+
+- **UI — The Metadata line names the source a media manager's details come from.** A title from
+  Sonarr also names TheTVDB, a title from Radarr names TMDB, and an album from Lidarr names
+  MusicBrainz, even where that source gave no detail of its own, and its tooltip says, for example,
+  *Sonarr's details come from TheTVDB.* TheTVDB's name always links to thetvdb.com.
+
+- **Library — Each title keeps how many of its details each source gave.** The merge that picks a
+  title's name, year, genres, and other details from its sources now also records how many each
+  source won, which the detail band and the Media Table read. After the update, the next library
+  scan or *Rebuild Title Metadata* fills it in for every title from what the sources already sent,
+  with no request to any of them.
+
+- **UI — The Media Table has a Metadata Sources column and filter.** *Metadata Sources*, under
+  *Title*, lists the sources a title's details came from, the source that gave the most first, and
+  its filter finds the titles a source gave anything to, such as every title TMDB gave details to.
 - **Desktop — A launch that asks for another port says which port the open Tabularr keeps.**
   Opening Tabularr with `--port=N` while it is already open opens a new window on the server the
   open Tabularr shows, as every launch on Windows does, and a dialog in that window names the port
   it keeps and the one you asked for. It says to close every Tabularr window, or on Linux and macOS
   to quit Tabularr from its icon in the tray or the menu bar, and then to open Tabularr again with
   `--port=N`.
+- **Tasks — Run Task's folder step has a Libraries list, where checking a library checks all its
+  folders.** The up arrow button above *Library Paths* goes to *Libraries*, which lists your
+  libraries in the order *Settings*, *Libraries* shows them. Checking a library checks every
+  folder it holds, a library with only some of its folders checked shows a bar in its box, and
+  the arrow at the end of its row opens a list of that library's folders alone, with *Libraries*
+  above it to go back. A check made on one list shows on the others, and the run still gets the
+  folders, so saved runs and the API work as before.
+
+- **Tasks — Two library folders with the same name say which library each belongs to.** On
+  *Library Paths*, in Run Task and in the *Browse folders* list of the *Move* and *Copy*
+  dialogs, a folder whose name another library's folder shares, such as two folders called
+  `Movies`, shows its library after its name, such as “in the Kids Movies library”.
+
 - **Settings — A connection's Imported list on the Title Tags page shows each link's direction and
   sets it for several links at once.** The *Imported* list of a connection on *Settings*, *Title
   Tags* has a *Direction* column that says *Pull* or *Both Ways*. Checking links there shows the
@@ -78,6 +113,13 @@ All notable changes to this project are documented here. The format follows
   filter that was refused, of a column preset, of a filter, and of the styles each spans the
   table's card under the path bar with its tint and text and no border or rounded corners, so two
   of them read as one strip.
+- **Tasks — The list of every library folder says *Library Paths*.** The path above the list in
+  Run Task's folder step and in the *Browse folders* list of the *Move* and *Copy* dialogs said
+  *Libraries*, although the list holds folders rather than libraries.
+
+- **Tasks — The line under Run Task's folder list names the checked libraries.** It says what is
+  checked in a sentence, such as “The Movies library and 1 other folder are selected.”, and
+  *Select All* there checks everything on the list that is open, the libraries included.
 
 - **Library — Setup shows each new library's *Default View*, which you can change before it is
   added.** Setup's *Add Library* dialog has the *Default View* of *Settings*, *Libraries* under
@@ -490,6 +532,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The button that copies a title shows wherever the pointer is beside the title.** On the
+  detail band of the Media page, the copy button showed only while the pointer was on the title's
+  words, so moving the pointer to the empty space where the button appears hid it again. The whole
+  space from the title to its alternate titles icon, or to the end of the title's line when it has
+  none, now shows the button, and focusing the button with the keyboard shows it as before.
+
+- **UI — A provider's credit stays readable under the pointer.** The link in a *Candidates from
+  TheTVDB* or *Metadata from TheTVDB* line, on Metadata Matches, Compare Providers, and the detail
+  panel, took the accent color under the pointer and disappeared into the band over artwork. It now
+  keeps the text color and is underlined.
 - **Desktop — The Linux start screen calls a program another copy of Tabularr only when it is.**
   When a program of your own account holds Tabularr's port, the start screen says another copy of
   Tabularr holds it only when that program is the package's own FrankenPHP, and calls any other

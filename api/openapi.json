@@ -12760,6 +12760,15 @@
                             "not_contains"
                         ]
                     },
+                    "title.metadata_sources": {
+                        "kind": "text",
+                        "operators": [
+                            "eq",
+                            "neq",
+                            "is_null",
+                            "is_not_null"
+                        ]
+                    },
                     "title.rating_imdb": {
                         "kind": "number",
                         "operators": [

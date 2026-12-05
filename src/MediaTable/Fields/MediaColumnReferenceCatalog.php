@@ -561,6 +561,16 @@ class MediaColumnReferenceCatalog
     }
 
     /**
+     * Whether `$group.$field` holds a JSON object whose keys are the names, which the cell shows
+     * as a list in their stored order and a filter matches by key. {@see MediaFieldColumns}
+     * declares them.
+     */
+    public static function holdsJsonNameKeys(string $group, string $field): bool
+    {
+        return MediaFieldColumns::holdsJsonNameKeys(self::fieldTable($group, $field), $field);
+    }
+
+    /**
      * The row key beside a track column's that holds each track in the form its cell does not
      * show: the stored value under a label, or the label under a stored value. A style reads both,
      * as a filter does. A row holds it only where a track's two forms differ.
@@ -662,7 +672,7 @@ class MediaColumnReferenceCatalog
      */
     private const array BASE_GROUP_COLUMNS = [
         'file'           => ['file_path', 'filename', 'file_extension', 'file_type', 'file_size', 'file_mtime', 'created_at', 'library_id', 'folder_name', 'folder_path', 'root_dir'],
-        'title'          => ['title', 'original_title', 'title_path', 'kind', 'artist', 'sub_type', 'release_date', 'release_year', 'added_at', 'original_language', 'status', 'next_episode', 'next_episode_fit', 'duration', 'tvdb_id', 'tmdb_id', 'imdb_id', 'tvmaze_id', 'musicbrainz_artist_id', 'musicbrainz_release_group_id', 'musicbrainz_release_id', 'certification', 'genres', 'studio', 'countries', 'collection', 'tagline', 'summary', 'first_source', 'metadata_choices', 'rating_imdb', 'rating_tmdb', 'rating_rt_critic', 'rating_rt_audience', 'rating_metacritic', 'title_tags', 'tag_count', 'actors', 'directors', 'writers', 'producers', 'episode_order'],
+        'title'          => ['title', 'original_title', 'title_path', 'kind', 'artist', 'sub_type', 'release_date', 'release_year', 'added_at', 'original_language', 'status', 'next_episode', 'next_episode_fit', 'duration', 'tvdb_id', 'tmdb_id', 'imdb_id', 'tvmaze_id', 'musicbrainz_artist_id', 'musicbrainz_release_group_id', 'musicbrainz_release_id', 'certification', 'genres', 'studio', 'countries', 'collection', 'tagline', 'summary', 'first_source', 'metadata_choices', 'metadata_sources', 'rating_imdb', 'rating_tmdb', 'rating_rt_critic', 'rating_rt_audience', 'rating_metacritic', 'title_tags', 'tag_count', 'actors', 'directors', 'writers', 'producers', 'episode_order'],
         'mediamanager_title'  => ['remote_id', 'title', 'slug', 'title_sort', 'original_title', 'alternate_titles', 'translated_titles', 'tags', 'status', 'year', 'release_date', 'home_release_date', 'duration', 'certification', 'genres', 'studio', 'collection', 'original_language', 'metadata_language', 'episode_order', 'episode_order_name', 'summary', 'monitored', 'quality_profile', 'rating_imdb', 'rating_tmdb', 'rating_metacritic', 'rating_rt_critic', 'rating_community', 'remote_added_at', 'sub_type', 'artist_title', 'artist_remote_id', 'musicbrainz_release_group_id', 'musicbrainz_artist_id'],
         'volume'         => ['number', 'name', 'summary'],
         'entry'          => ['number', 'absolute_number', 'volume_plus_entry', 'name', 'summary', 'duration', 'release_date', 'musicbrainz_recording_id', 'musicbrainz_track_id', 'musicbrainz_work_id'],

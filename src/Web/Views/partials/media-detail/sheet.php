@@ -49,7 +49,7 @@ use App\Web\Presenters\ViewEscape;
  * @var string $filePath
  * @var string $folderPath
  * @var callable(string): string $showPath
- * @var callable(string, string, string, bool=): string $copySlot
+ * @var callable(string, string, string, string=): string $copySlot
  * @var callable(mixed): string $eventHtml
  * @var callable(mixed): string $dateOnly
  * @var callable(float): string $formatDuration
@@ -594,7 +594,7 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
                                 <?= $sourceDot($source['key']) ?>
                                 <a href="<?= ViewEscape::escape($source['url']) ?>" target="_blank" rel="noreferrer noopener"><?= ViewEscape::escape($source['label']) ?></a>
                                 <span class="media-detail__muted"><?= ViewEscape::escape(trim(Cast::toString($source['details']['connection_name'] ?? $source['details']['section_title'] ?? ''))) ?></span>
-                                <?= $remoteId !== '' ? $copySlot('<span class="media-detail__id-number">' . ViewEscape::escape($remoteId) . '</span>', $remoteId, 'Copy the ' . $source['label'] . ' ID', true) : '<span></span>' ?>
+                                <?= $remoteId !== '' ? $copySlot('<span class="media-detail__id-number">' . ViewEscape::escape($remoteId) . '</span>', $remoteId, 'Copy the ' . $source['label'] . ' ID') : '<span></span>' ?>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -616,7 +616,7 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
                                     <?= Logo::exists($site['logo']) ? Logo::html($site['logo'], class: 'media-detail__logo') : '<span></span>' ?>
                                     <a href="<?= ViewEscape::escape($site['url']) ?>" target="_blank" rel="noreferrer noopener"><?= ViewEscape::escape($site['label']) ?></a>
                                     <span class="media-detail__muted"><?= $site['found_by'] !== '' ? 'By the ' . ViewEscape::escape($site['found_by']) . ' ID' : '' ?></span>
-                                    <?= $site['id'] !== '' ? $copySlot('<span class="media-detail__id-number">' . ViewEscape::escape($site['id']) . '</span>', $site['id'], 'Copy the ' . $site['label'] . ' ID', true) : '<span></span>' ?>
+                                    <?= $site['id'] !== '' ? $copySlot('<span class="media-detail__id-number">' . ViewEscape::escape($site['id']) . '</span>', $site['id'], 'Copy the ' . $site['label'] . ' ID') : '<span></span>' ?>
                                 </div>
                             <?php endforeach; ?>
                         </div>
