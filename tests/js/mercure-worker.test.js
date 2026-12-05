@@ -426,6 +426,29 @@ describe('mercure-worker', () => {
             expect(first.sentOfKind('state').pop()).toEqual({t: 'state', live: false});
             expect(second.sentOfKind('state').pop()).toEqual({t: 'state', live: false});
         });
+
+        it('reports a drop the browser retries on its own, and its reopening, to every tab', async () => {
+            await loadWorker();
+            const first = connect();
+            const second = connect();
+            hello(first, ['/tasks']);
+            hello(second, ['/tasks']);
+            vi.advanceTimersByTime(150);
+            const socket = lastSocket();
+            socket.open();
+
+            // A restarted hub drops the connection, and the browser reconnects the same socket.
+            // Frames published while it was away reach no tab, so each tab has to hear that it
+            // reopened to read again what it shows.
+            socket.readyState = 0;
+            socket.onerror?.({type: 'error'});
+            socket.open();
+
+            const expected = [{t: 'state', live: false}, {t: 'state', live: true}, {t: 'state', live: false}, {t: 'state', live: true}];
+            expect(first.sentOfKind('state')).toEqual(expected);
+            expect(second.sentOfKind('state')).toEqual(expected);
+            expect(FakeEventSource.instances).toHaveLength(1);
+        });
     });
 
     describe('reconnect with backoff', () => {
