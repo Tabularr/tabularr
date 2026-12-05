@@ -49,6 +49,7 @@ final class MediaTableRepositoryTest extends TestCase
             new MissingCountCache(),
             self::createStub(ResultHandler::class),
             new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($libraryDb, new SqliteRunnerFactory(), $logger, new ResultHandler($logger))),
+            self::createStub(\App\Web\Repositories\SearchFileEstimate::class),
         );
     }
 

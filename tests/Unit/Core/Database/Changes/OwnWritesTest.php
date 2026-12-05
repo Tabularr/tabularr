@@ -102,7 +102,9 @@ final class OwnWritesTest extends LibraryMutationDatabaseTest
 
         $writes->settling(fn(): bool => $this->main->getDb()->exec("INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ('/m/C/c.mkv', 'c.mkv', 'mkv', 1, 1, 'now')"));
         self::assertSame(['files' => 2, 'titles' => 2], $this->reads);
-        self::assertSame(['main.media_files'], $this->probe()->writtenBy(["INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ('/x', 'x', 'x', 1, 1, 'now')"]));
+        // The trigger of the index of the file names writes it too, and no stored count names the
+        // index, because a read of it is a read of media_files.
+        self::assertSame(['main.media_files', 'main.fts5_search_file_names'], $this->probe()->writtenBy(["INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ('/x', 'x', 'x', 1, 1, 'now')"]));
         self::assertSame([], $this->probe()->writtenBy(['SELECT COUNT(*) FROM media_files', 'CREATE TEMP TABLE IF NOT EXISTS t (n INTEGER)']), 'A read and a TEMP table write no counted table.');
         self::assertNull($this->probe()->writtenBy(['CREATE TABLE elsewhere (n INTEGER)']), 'A change of the schema writes what SQLite cannot say.');
     }

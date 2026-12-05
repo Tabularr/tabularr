@@ -227,6 +227,16 @@ class MediaQueryState
      */
     public array $materializedFilterSets = [];
 
+    /**
+     * Whether the search finds few files, so a page of rows reads the files the search may find
+     * from indexes, {@see \App\Web\Query\MediaTableSearchCandidates}, rather than walking the
+     * table's order until a page is full. Only {@see \App\Web\Repositories\SearchFileEstimate}
+     * sets it, from the request's search and the database. Like {@see self::$materializedFilterSets},
+     * it is never parsed from the request and is absent from {@see self::cacheKey()}, because it
+     * picks a query plan rather than a row set.
+     */
+    public bool $searchFindsFewFiles = false;
+
     /** @var list<int>|null File ids selected by the flat sort index for this request. */
     public ?array $sortedPageIds = null;
 

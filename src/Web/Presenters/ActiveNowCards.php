@@ -10,7 +10,7 @@ use App\Tasks\Jobs\TaskJob;
 
 /**
  * The cards of the Task Dashboard's Active Now section: which runs have one, which of those
- * show, and when that changes next.
+ * show, in which order, and when that changes next.
  *
  * A run's card shows once the run has existed for {@see self::SHOW_AFTER_SECONDS}, so a run that
  * ends sooner never shows one, and a run that showed a card keeps it for
@@ -19,28 +19,28 @@ use App\Tasks\Jobs\TaskJob;
  * the cards jumped up and down with each one. A card not shown yet is still drawn, hidden, so
  * the live updates keep it current and a run's events never ask for a card it already has.
  *
- * Every card keeps its place, newest run first, so a run that ends moves no other card. A run
- * whose creation time cannot be read shows its card at once rather than never. Turned off,
- * Active Now has no card at all, and the history, its Active filter, and the top bar's count
- * still count every run.
+ * The cards go oldest first, so they stay packed to the left: the run that has existed longest has
+ * the first place, a new run's card is added at the end, and when a card leaves, the cards after it
+ * move left. A run whose creation time cannot be read shows its card at once rather than never.
+ * Turned off, Active Now has no card at all, and the history, its Active filter, and the top bar's
+ * count still count every run.
  */
 final readonly class ActiveNowCards
 {
     /**
      * How long a run exists before its card shows. Library Stats runs launched half a second
-     * apart each ended within two seconds of being queued, and the times a run stores are whole
-     * seconds, so five leaves room for a slower machine.
+     * apart each ended within two seconds of being queued. The times a run stores and the time
+     * the page reads are whole seconds, so a run created late in one second and read early in a
+     * later one looks almost a second older than it is, and a card that waits two seconds shows
+     * for a run that has existed for at least one.
      */
-    public const int SHOW_AFTER_SECONDS = 5;
+    public const int SHOW_AFTER_SECONDS = 2;
+
+    /** How long a card stays after its run ends, long enough to read how it ended. */
+    public const int LEAVE_AFTER_SECONDS = 3;
 
     /**
-     * How long a card stays after its run ends, long enough to read how it ended, and long
-     * enough that the next run of a burst takes its place before the section closes.
-     */
-    public const int LEAVE_AFTER_SECONDS = 10;
-
-    /**
-     * @param list<array{job: TaskJob, shown: bool}> $cards Newest run first.
+     * @param list<array{job: TaskJob, shown: bool}> $cards Oldest run first.
      * @param int $nextChangeMs How long until a card shows or leaves, or 0 when none will.
      */
     private function __construct(
@@ -97,7 +97,7 @@ final readonly class ActiveNowCards
             $changes[] = $leavesAt - $now;
             $cards[$job->id] = ['job' => $job, 'shown' => true];
         }
-        krsort($cards);
+        ksort($cards);
 
         return new self(true, array_values($cards), $changes === [] ? 0 : min($changes) * 1000);
     }

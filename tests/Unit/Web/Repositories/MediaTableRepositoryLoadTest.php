@@ -78,6 +78,7 @@ final class MediaTableRepositoryLoadTest extends TestCase
             new MissingCountCache(),
             self::createStub(ResultHandler::class),
             new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($mainDatabase, new SqliteRunnerFactory(), $logger, new ResultHandler($logger))),
+            self::createStub(\App\Web\Repositories\SearchFileEstimate::class),
         );
     }
 
@@ -916,6 +917,7 @@ final class MediaTableRepositoryLoadTest extends TestCase
             new MissingCountCache(),
             self::createStub(ResultHandler::class),
             new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($mainDatabase, new SqliteRunnerFactory(), self::createStub(LoggerInterface::class), new ResultHandler(self::createStub(LoggerInterface::class)))),
+            self::createStub(\App\Web\Repositories\SearchFileEstimate::class),
         );
     }
 

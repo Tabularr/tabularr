@@ -55,6 +55,39 @@ final class FilenameTerm
         return new SqlFragment(count($ors) === 1 ? $ors[0] : '(' . implode(' OR ', $ors) . ')', $bindings);
     }
 
+    /**
+     * For each spelling of $term, the query of the trigram index of the file names that finds every
+     * name {@see fragment()} finds for it, and a few more, or null when a spelling has no part of three
+     * characters, which the index cannot look up. A spelling's parts of three or more characters are
+     * each a phrase, joined by AND, and its shorter parts are left to the LIKE or GLOB.
+     *
+     * The index folds the case of every letter, where LIKE and GLOB fold only A to Z, so it finds at
+     * least the names they find, and the statement tests each name it finds with them again.
+     *
+     * @return non-empty-list<string>|null
+     */
+    public static function trigramQueries(string $term): ?array
+    {
+        if (!mb_check_encoding($term, 'UTF-8')) {
+            return null;
+        }
+        $queries = [];
+        foreach (self::spellings($term) as $spelling) {
+            $phrases = [];
+            foreach (self::parts($spelling) as $part) {
+                if (mb_strlen($part, 'UTF-8') >= 3) {
+                    $phrases[] = '"' . str_replace('"', '""', $part) . '"';
+                }
+            }
+            if ($phrases === []) {
+                return null;
+            }
+            $queries[] = implode(' AND ', $phrases);
+        }
+
+        return $queries;
+    }
+
     /** A regular expression, with no delimiters, that finds $term in a name as {@see fragment()} does. */
     public static function pattern(string $term): string
     {

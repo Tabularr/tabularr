@@ -11,13 +11,16 @@ namespace App\Core\Database\Schema;
  * truth, and triggers keep the indexes synchronized after the one-time migration rebuild.
  *
  * The `fts5_` prefix groups the shadow tables. SQLite derives four of them, `_data`, `_idx`,
- * `_docsize` and `_config`, from every FTS5 virtual table's name, so four indexes occupy
- * twenty rows in `sqlite_master`, and one prefix keeps them together and machine-owned.
+ * `_docsize` and `_config`, from every FTS5 virtual table's name, so five indexes occupy
+ * twenty-five rows in `sqlite_master`, and one prefix keeps them together and machine-owned.
  */
 final class GeneralSearchIndexSchema
 {
+    /** The trigram index of the file names, which {@see fileNameDdl()} makes. */
+    public const string FILE_NAMES = 'fts5_search_file_names';
+
     /**
-     * The four FTS5 virtual tables this class owns, in one place.
+     * The five FTS5 virtual tables this class owns, in one place.
      *
      * The rebuild and optimize commands below and {@see \App\Library\Cleanup\SearchIndexCompactor}
      * derive their lists from here rather than restating them, because a hand-copied list is
@@ -32,6 +35,7 @@ final class GeneralSearchIndexSchema
             'fts5_search_title_names',
             'fts5_search_entries',
             'fts5_search_people',
+            self::FILE_NAMES,
         ];
     }
 
@@ -47,6 +51,7 @@ final class GeneralSearchIndexSchema
             'fts5_search_title_names' => 'media_title_names',
             'fts5_search_entries'     => 'media_entries',
             'fts5_search_people'      => 'people',
+            self::FILE_NAMES          => 'media_files',
         ];
     }
 
@@ -65,6 +70,7 @@ final class GeneralSearchIndexSchema
             'fts5_search_title_names' => ['id', 'name_normalized'],
             'fts5_search_entries'     => ['id', 'name'],
             'fts5_search_people'      => ['id', 'name'],
+            self::FILE_NAMES          => ['id', 'filename'],
         ];
     }
 
@@ -180,6 +186,55 @@ final class GeneralSearchIndexSchema
             'CREATE INDEX IF NOT EXISTS idx_people_name_nocase
                 ON people(name COLLATE NOCASE)',
             ...self::nameIndexes(),
+        ];
+    }
+
+    /**
+     * The trigram index of every file's name and the triggers that keep it, which the Media table's
+     * Search box reads, so a search finds the files whose name holds a word without reading every
+     * file. See {@see \App\Web\Query\MediaTableSearchCandidates} and V299FileNameSearchIndex.
+     *
+     * The trigram tokenizer indexes every run of three characters, so the index finds a word
+     * anywhere in a name, as the search's LIKE does, with the case of every letter folded, where
+     * LIKE folds only A to Z. It holds the positions of each run, `detail=full`, because a word of
+     * more than three characters is found as a phrase of its runs, which the smaller details refuse.
+     * It holds every row, a removed file's too, because the Media table lists a run's removed
+     * files, and its rows are the files' own ids, `content_rowid='id'`. A name is about 60
+     * characters, so the index is about 240 bytes a file, 254 MB for 1,076,730 files.
+     *
+     * These statements are kept apart from {@see ddl()}, which V214NfoTables also runs, so a
+     * database migrated from before V299 gets them only from V299, after every step that rebuilds
+     * `media_files`.
+     *
+     * @return list<string>
+     */
+    public static function fileNameDdl(): array
+    {
+        return [
+            "CREATE VIRTUAL TABLE IF NOT EXISTS fts5_search_file_names USING fts5(
+                filename,
+                content='media_files',
+                content_rowid='id',
+                tokenize='trigram',
+                detail=full
+            )",
+            'CREATE TRIGGER IF NOT EXISTS fts5_search_file_names_ai
+                AFTER INSERT ON media_files BEGIN
+                    INSERT INTO fts5_search_file_names(rowid, filename)
+                    VALUES (new.id, new.filename);
+                END',
+            "CREATE TRIGGER IF NOT EXISTS fts5_search_file_names_ad
+                AFTER DELETE ON media_files BEGIN
+                    INSERT INTO fts5_search_file_names(fts5_search_file_names, rowid, filename)
+                    VALUES ('delete', old.id, old.filename);
+                END",
+            "CREATE TRIGGER IF NOT EXISTS fts5_search_file_names_au
+                AFTER UPDATE OF filename ON media_files BEGIN
+                    INSERT INTO fts5_search_file_names(fts5_search_file_names, rowid, filename)
+                    VALUES ('delete', old.id, old.filename);
+                    INSERT INTO fts5_search_file_names(rowid, filename)
+                    VALUES (new.id, new.filename);
+                END",
         ];
     }
 

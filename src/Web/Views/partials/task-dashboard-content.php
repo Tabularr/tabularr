@@ -217,9 +217,11 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
     /*
      * Active Now cards. Shown whenever a card shows, regardless of the history status filter,
      * so filtering the history list never makes the active section, and so the page header,
-     * jump around. ActiveNowCards decides which runs have a card and which of those show, and
-     * the region says when that changes next, which is when task-activity-refresh.js reads it
-     * again. A card not shown yet is drawn hidden, so the live updates keep it current.
+     * jump around. ActiveNowCards decides which runs have a card, which of those show, and their
+     * order, oldest first, so a new card is added at the end and the cards after one that leaves
+     * move left. The region says when a card shows or leaves next, which is when
+     * task-activity-refresh.js reads it again. A card not shown yet is drawn hidden, so the live
+     * updates keep it current.
      */
     ?>
     <div id="td-active-results"

@@ -243,6 +243,7 @@ final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
             new MissingCountCache(),
             $results,
             new TransientCountMemo($probe),
+            self::createStub(\App\Web\Repositories\SearchFileEstimate::class),
             keptFlatOrders: $this->keptOrders(),
         );
     }

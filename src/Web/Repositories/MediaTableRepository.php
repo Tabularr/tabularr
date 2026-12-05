@@ -72,6 +72,7 @@ class MediaTableRepository
         private readonly FolderGroupCountCacheRepository $countCache,
         private readonly ResultHandler  $resultHandler,
         private readonly TransientCountMemo $transientCountMemo,
+        private readonly SearchFileEstimate $searchFileEstimate,
         private readonly int $rowListKeyRows = self::ROW_LIST_KEY_ROWS,
         private readonly ?KeptFlatOrders $keptFlatOrders = null,
     ) {
@@ -184,6 +185,8 @@ class MediaTableRepository
         $this->additionalFilesMaterializer->openRequest();
         $this->filterSetMaterializer->openRequest();
         $materializedRollups = false;
+        // Whether a page of the search starts from the files it may find, asked once a request.
+        $state->searchFindsFewFiles = $this->searchFileEstimate->findsFewFiles($state);
 
         // `finally`, because the connection outlives the request: a TEMP table a thrown
         // query left behind would sit on this FrankenPHP worker until one of a later
