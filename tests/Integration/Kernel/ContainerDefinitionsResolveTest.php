@@ -304,6 +304,22 @@ final class ContainerDefinitionsResolveTest extends TestCase
         self::assertSame($compiler, $held($columnResolver, 'filterConditionBuilder'));
     }
 
+    /**
+     * The Media table reads a later block of a Flat view from the order it keeps, and PHP-DI skips
+     * the optional parameter that carries the kept orders, so WebDefinitions names it. A repository
+     * left to autowiring sorts the whole view again for every block.
+     */
+    public function testTheMediaTableRepositoryKeepsFlatViewOrders(): void
+    {
+        $repository = $this->bootstrap->getContainer()->get(\App\Web\Repositories\MediaTableRepository::class);
+        self::assertIsObject($repository);
+
+        self::assertInstanceOf(
+            \App\Web\Query\KeptFlatOrders::class,
+            (new \ReflectionProperty($repository, 'keptFlatOrders'))->getValue($repository),
+        );
+    }
+
     /** The registry's provider list is written by hand, so each catalog must reach a provider through it. */
     public function testEveryValueCatalogResolvesToItsProvider(): void
     {

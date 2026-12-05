@@ -58,4 +58,20 @@ final class SpeedRunTest extends TestCase
         self::assertSame('speed-run-20261204T120000Z.json', SpeedRunCompare::previous($runs, 'speed-run-20261210T090000Z.json'));
         self::assertNull(SpeedRunCompare::previous(['speed-run-20261210T090000Z.json'], 'speed-run-20261210T090000Z.json'));
     }
+
+    /**
+     * A page is asked for as a browser opens it, because the app counts a Folder view before it
+     * answers a request that accepts JSON, which timed the grid's count as the page's own wait.
+     */
+    public function testAPageIsAskedForAsABrowserOpensItAndABlockAsTheGridAsks(): void
+    {
+        foreach (['/media', '/media?view=folder', '/metadata-matches', '/media/title/12'] as $page) {
+            $headers = \SpeedRunHeaders::of((string) parse_url($page, PHP_URL_PATH));
+            self::assertStringNotContainsString('application/json', $headers, $page);
+            self::assertStringNotContainsString('X-Requested-With', $headers, $page);
+        }
+        foreach (['/ui/media/rows', '/ui/media/search', '/partials/topbar-alerts'] as $script) {
+            self::assertStringContainsString('application/json', \SpeedRunHeaders::of($script), $script);
+        }
+    }
 }

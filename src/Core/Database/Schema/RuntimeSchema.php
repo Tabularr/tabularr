@@ -526,6 +526,11 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
+        foreach (self::keptFlatOrderStatements() as $sql) {
+            /* sql-identifier: keptFlatOrderStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
         // After every table it watches, because a trigger needs its table. See R85TableChangeCounts
         // and R86OwedReadCountsWithoutOldPlexRequests.
         foreach (TableChangeCounts::statements(TableChangeCounts::RUNTIME, 'runtime') as $sql) {
@@ -1661,6 +1666,40 @@ final class RuntimeSchema
                 changed_bindings_json TEXT    NOT NULL,
                 read_at               INTEGER NOT NULL
             ) WITHOUT ROWID',
+        ];
+    }
+
+    /**
+     * The orders of the Flat views Tabularr keeps across a scan's writes, each the ids of every file
+     * the view shows by their position in its order, see {@see \App\Web\Query\KeptFlatOrders}. An
+     * order's row names the journal's token, the journal number and the highest file id it applied,
+     * and the change counts of the tables its query reads that the journal does not cover, so a
+     * block of the view reads its files by position, and a file of the order can be found by its id.
+     *
+     * @return list<string>
+     */
+    public static function keptFlatOrderStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_flat_orders" (
+                id            INTEGER PRIMARY KEY,
+                view_key      TEXT    NOT NULL UNIQUE,
+                query_hash    TEXT    NOT NULL,
+                fixed_json    TEXT    NOT NULL,
+                journal_token TEXT    NOT NULL,
+                journal_seq   INTEGER NOT NULL,
+                file_seq      INTEGER NOT NULL,
+                total_files   INTEGER NOT NULL,
+                built_at      INTEGER NOT NULL,
+                read_at       INTEGER NOT NULL
+            )',
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_flat_order_files" (
+                order_id INTEGER NOT NULL,
+                position INTEGER NOT NULL,
+                file_id  INTEGER NOT NULL,
+                PRIMARY KEY (order_id, position)
+            ) WITHOUT ROWID',
+            'CREATE INDEX IF NOT EXISTS "runtime"."cache_flat_order_files_file" ON "cache_flat_order_files" (order_id, file_id)',
         ];
     }
 }

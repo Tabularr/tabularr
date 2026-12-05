@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /**
- * The pure half of `tools/speed-run.php`: a run's figures from its timed samples, and the requests
- * that got slower than the run before it.
+ * The pure half of `tools/speed-run.php`: a run's figures from its timed samples, the requests
+ * that got slower than the run before it, and the headers each request is asked with.
  *
  * Every method takes arrays and returns arrays, so `SpeedRunTest` runs the code the command runs
  * without a server. docs/TABLE_BENCHMARK.md "The timed speed run" is the guide.
@@ -86,5 +86,24 @@ final class SpeedRunCompare
         sort($runs);
 
         return $runs === [] ? null : $runs[count($runs) - 1];
+    }
+}
+
+/** The headers each request is asked with, as the browser sends them for it. */
+final class SpeedRunHeaders
+{
+    /**
+     * A page a person opens is asked for as a browser's address bar asks, with no JSON in its
+     * Accept header, because the app answers a request that accepts JSON as the grid's own request
+     * and counts a Folder view before it answers, where a page lists its folders first. A block, a
+     * search, and a top bar part are asked for as the page's scripts ask.
+     */
+    public static function of(string $path): string
+    {
+        if (str_starts_with($path, '/ui/') || str_starts_with($path, '/partials/')) {
+            return "Accept: text/html,application/json\r\nX-Requested-With: XMLHttpRequest\r\n";
+        }
+
+        return "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\n";
     }
 }

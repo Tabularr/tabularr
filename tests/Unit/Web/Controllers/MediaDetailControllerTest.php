@@ -430,6 +430,24 @@ final class MediaDetailControllerTest extends TestCase
         $this->assertStringContainsString('Invalid media file ID', $response->getBody());
     }
 
+    /**
+     * A folder's path is decoded once more than the request's own sweep sees it, so a NUL byte
+     * encoded twice reaches the controller as `%00`. The decode refuses it with a log line, and
+     * the folder reads as not named, where the library guard used to answer 403 with no line.
+     */
+    public function testAFolderPathWithANulByteEncodedTwiceIsRefusedAndLogged(): void
+    {
+        \App\Core\Http\InputNulByteRefusals::take();
+        $request = new Request('GET', '/partials/folder-history', ['path' => '/media/tv%00']);
+
+        $html = $this->controller->folderHistory($request);
+        $json = $this->controller->folderHistoryJson($request);
+
+        $this->assertSame(400, $html->getStatusCode());
+        $this->assertSame(400, $json->getStatusCode());
+        $this->assertCount(2, \App\Core\Http\InputNulByteRefusals::take());
+    }
+
     public function testTitleByPathMissingPathReturns400(): void
     {
         $request = self::createStub(Request::class);
@@ -639,8 +657,7 @@ final class MediaDetailControllerTest extends TestCase
             self::createStub(\App\Web\Services\MetadataChoicePanels::class),
             self::createStub(\App\Web\Repositories\AlbumArtistTextRepository::class),
         );
-        $request = self::createStub(Request::class);
-        $request->method('getStringQuery')->willReturnMap([['path', '', '/downloads/Gamma'], ['granularity', 'week', 'week'], ['basis', '', '']]);
+        $request = new Request('GET', '/partials/folder-history', ['path' => '/downloads/Gamma', 'granularity' => 'week']);
         $this->mediaTableService->method('fetchFolderGrowth')
             ->willReturn(\App\Core\Models\Result::successWithArray(['granularity' => 'week', 'buckets' => []], 'ok'));
 
@@ -684,8 +701,7 @@ final class MediaDetailControllerTest extends TestCase
         );
         $this->mediaTableService->method('fetchTitleByPath')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $this->mediaTableService->method('pathExistsInDatabase')->willReturn(\App\Core\Models\Result::successWithArray(['exists' => false]));
-        $request = self::createStub(Request::class);
-        $request->method('getStringQuery')->willReturnMap([['path', '', '//attacker/share/x.mkv'], ['granularity', 'week', 'week'], ['basis', '', '']]);
+        $request = new Request('GET', '/partials/folder-history', ['path' => '//attacker/share/x.mkv', 'granularity' => 'week']);
 
         $controller->titleByPath($request);
         self::assertSame(403, $controller->folderHistory($request)->getStatusCode());

@@ -188,18 +188,22 @@ final class MediaTableIndexHints
             'file.file_mtime'     => 'idx_media_files_sort_file_mtime',
         ];
 
-        // Folder-view indices: prefix with the `directory` generated column so files
-        // group by directory before the user's sort column.  The index is matched
-        // automatically by the planner; INDEXED BY is insurance.
+        // The folder view's indexes lead with the `directory` generated column, so a folder's
+        // slice seeks its own files with `directory = ?` and the view walks folders in order.
+        //
+        // Path has no index of its own that leads with the directory, and the flat view's
+        // `idx_media_files_sort_file_path` cannot seek one: forced on a slice, SQLite read that
+        // whole index for every folder on the page, 0.86 to 9.8 s a folder on a library of
+        // 1,072,115 files. The extension's folder index seeks the folder and sorts its few files
+        // by path, 1.1 to 8 ms for the largest folder of that library. A key the catalog does not
+        // know sorts by path too, as MediaTableMetadata::normalizeSortKey() says.
         $folderSortIndexMap = [
             'created_at'          => 'idx_media_files_sort_group_created_at',
             'filename'            => 'idx_media_files_sort_group_filename',
             'size'                => 'idx_media_files_sort_group_size',
             'file.file_mtime'     => 'idx_media_files_sort_group_file_mtime',
             'file.file_extension' => 'idx_media_files_sort_group_file_extension',
-            // file_path sort in folder view: the existing flat sort index on file_path
-            // already satisfies ORDER BY file_path ASC (the directory prefix is implicit).
-            'file.file_path'      => 'idx_media_files_sort_file_path',
+            'file.file_path'      => 'idx_media_files_sort_group_file_extension',
             'file.created_at'     => 'idx_media_files_sort_group_created_at',
         ];
 
@@ -239,25 +243,15 @@ final class MediaTableIndexHints
         // A tree-view direct-children fetch has a group-label equality on the dir
         // expression in its WHERE, so the folder sort indexes, which are
         // (dir_expr, sort_col, id) compounds, let SQLite seek to the folder boundary and
-        // read files in sort order without a temp B-tree.
-        //
-        // 'file.file_path' is overridden to idx_media_files_sort_group_file_extension rather than reusing
-        // $folderSortIndexMap's idx_media_files_sort_file_path. That index is keyed on
-        // file_path alone, with no dir-expr prefix, so it satisfies a range condition on
-        // file_path, which is the non-tree folder-view path, and cannot seek an equality on
-        // the dir expression. Forcing it here makes SQLite scan the whole index rather than
-        // seek, at about 200 ms against under 1 ms on 400K rows.
-        // idx_media_files_sort_group_file_extension seeks the WHERE directly; the per-folder result set is small
-        // (bounded by the tree's per-request cap), so the temp B-tree it needs for ORDER BY is cheap.
-        $directChildrenSortIndexMap = [...$folderSortIndexMap, 'file.file_path' => 'idx_media_files_sort_group_file_extension'];
-
+        // read files in sort order without a temp B-tree. A sort by path seeks the folder in
+        // the extension's index and sorts the folder's files, as the folder view does.
         if ($state->directChildrenOnly
             && $state->path !== ''
             && $state->q === ''
             && $state->type === 'all'
-            && isset($directChildrenSortIndexMap[$sortKey])
+            && isset($folderSortIndexMap[$sortKey])
         ) {
-            return ' INDEXED BY ' . $directChildrenSortIndexMap[$sortKey];
+            return ' INDEXED BY ' . $folderSortIndexMap[$sortKey];
         }
 
         return '';

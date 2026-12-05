@@ -7,9 +7,10 @@ namespace App\Core\Database\Schema;
 /**
  * The `media_changes` table of the main database, where triggers write the id of each file,
  * media item, and title whose row changes in a way a Folder view's filter can read, and of each
- * file whose general MediaInfo row is added, changed, or removed, so a count kept
- * of a view is brought up to date from the files that changed since, rather than counted again,
- * see {@see \App\Web\Query\KeptFolderViews}.
+ * file whose general MediaInfo row or a video, audio, or text track is added, changed, or removed,
+ * so a count kept of a view is brought up to date from the files that changed since, rather than
+ * counted again, see {@see \App\Web\Query\KeptFolderViews}. A scan writes a file's MediaInfo rows
+ * after the file's own row, so their inserts write the file too.
  *
  * Each row names one changed row by its kind, {@see FILE}, {@see ITEM}, or {@see TITLE}, and its id,
  * and rows are numbered by an AUTOINCREMENT sequence, so a reader that applied the rows up to one
@@ -85,6 +86,24 @@ final class MediaChangeJournal
             'columns' => ['media_file_id', 'source_mtime', 'source_size', 'mediainfo_version', 'unique_id', 'video_count', 'audio_count', 'text_count', 'image_count', 'menu_count', 'other_count', 'file_extension', 'format', 'format_version', 'format_profile', 'codec_id', 'codec_id_compatible', 'file_size', 'duration', 'overall_bit_rate_mode', 'overall_bit_rate', 'frame_rate', 'frame_count', 'stream_size', 'header_size', 'data_size', 'footer_size', 'is_streamable', 'title', 'encoded_date', 'tagged_date', 'encoded_application', 'encoded_application_name', 'encoded_application_version', 'encoded_library', 'encoded_library_name', 'extra_json', 'misc_json'],
             'inserts' => true,
         ],
+        'mediainfo_video_tracks' => [
+            'kind' => self::FILE,
+            'key' => 'media_file_id',
+            'columns' => ['id', 'media_file_id', 'stream_order', 'stream_kind_order', 'track_id', 'unique_id', 'format', 'format_profile', 'format_level', 'format_tier', 'hdr_format', 'hdr_format_compatibility', 'hdr_format_profile', 'hdr_format_version', 'hdr_format_level', 'hdr_format_settings', 'format_settings_cabac', 'format_settings_ref_frames', 'format_settings_slice_count', 'codec_id', 'duration', 'bit_rate', 'width', 'height', 'sampled_width', 'sampled_height', 'pixel_aspect_ratio', 'display_aspect_ratio', 'rotation', 'frame_rate_mode', 'frame_rate', 'frame_rate_num', 'frame_rate_den', 'frame_count', 'color_space', 'chroma_subsampling', 'chroma_subsampling_position', 'bit_depth', 'compression_mode', 'scan_type', 'delay', 'delay_source', 'stream_size', 'title', 'encoded_library', 'encoded_library_name', 'encoded_library_version', 'language', 'language_normalized', 'encoded_date', 'tagged_date', 'default', 'forced', 'colour_range', 'colour_range_source', 'colour_description_present', 'colour_description_present_source', 'colour_primaries', 'colour_primaries_source', 'transfer_characteristics', 'transfer_characteristics_source', 'matrix_coefficients', 'matrix_coefficients_source', 'extra_json', 'misc_json', 'encoded_library_settings_id', 'bit_rate_mode', 'bit_rate_maximum', 'bit_rate_nominal', 'buffer_size', 'frame_rate_mode_original', 'frame_rate_original', 'stored_width', 'stored_height', 'format_settings_gop'],
+            'inserts' => true,
+        ],
+        'mediainfo_audio_tracks' => [
+            'kind' => self::FILE,
+            'key' => 'media_file_id',
+            'columns' => ['id', 'media_file_id', 'stream_order', 'stream_kind_order', 'track_id', 'unique_id', 'format', 'format_commercial_if_any', 'format_version', 'format_profile', 'format_settings_mode', 'format_settings_sbr', 'format_settings_endianness', 'format_additional_features', 'codec_id', 'duration', 'bit_rate_mode', 'bit_rate', 'bit_rate_nominal', 'bit_rate_maximum', 'channels', 'channel_positions', 'channel_layout', 'samples_per_frame', 'sampling_rate', 'sampling_count', 'frame_rate', 'frame_count', 'bit_depth', 'compression_mode', 'delay', 'delay_source', 'video_delay', 'stream_size', 'title', 'encoded_library', 'language', 'language_normalized', 'service_kind', 'encoded_date', 'tagged_date', 'default', 'forced', 'extra_json', 'has_replay_gain', 'misc_json', 'bit_rate_minimum', 'encoded_library_settings_id'],
+            'inserts' => true,
+        ],
+        'mediainfo_text_tracks' => [
+            'kind' => self::FILE,
+            'key' => 'media_file_id',
+            'columns' => ['id', 'media_file_id', 'stream_order', 'stream_kind_order', 'track_id', 'unique_id', 'format', 'codec_id', 'duration', 'bit_rate', 'frame_rate', 'frame_count', 'element_count', 'compression_mode', 'stream_size', 'title', 'language', 'language_normalized', 'service_kind', 'default', 'forced', 'extra_json', 'misc_json'],
+            'inserts' => true,
+        ],
     ];
 
     /**
@@ -112,8 +131,10 @@ final class MediaChangeJournal
         foreach ($tables as $table => $spec) {
             $kind = $spec['kind'];
             $key = $spec['key'];
-            $changed = implode(' OR ', array_map(static fn(string $column): string => "OLD.{$column} IS NOT NEW.{$column}", $spec['columns']));
-            $statements[] = "CREATE TRIGGER IF NOT EXISTS media_changes_{$table}_updated AFTER UPDATE OF " . implode(', ', $spec['columns']) . " ON {$table}
+            // A track's `default` column is a keyword, so every column is quoted.
+            $changed = implode(' OR ', array_map(static fn(string $column): string => "OLD.\"{$column}\" IS NOT NEW.\"{$column}\"", $spec['columns']));
+            $columns = implode(', ', array_map(static fn(string $column): string => "\"{$column}\"", $spec['columns']));
+            $statements[] = "CREATE TRIGGER IF NOT EXISTS media_changes_{$table}_updated AFTER UPDATE OF {$columns} ON {$table}
                 WHEN {$changed}
                 BEGIN
                     INSERT INTO media_changes (kind, ref_id) SELECT {$kind}, NEW.{$key} WHERE NEW.{$key} IS NOT NULL;

@@ -285,11 +285,11 @@ final class MediaTableQuerySqlContractTest extends TestCase
             'folder file.file_mtime'     => ['folder', 'file.file_mtime', false, 'idx_media_files_sort_group_file_mtime'],
             'folder file.file_extension' => ['folder', 'file.file_extension', false, 'idx_media_files_sort_group_file_extension'],
             'folder file.created_at'     => ['folder', 'file.created_at', false, 'idx_media_files_sort_group_created_at'],
-            // file_path in folder view keeps the FLAT index: the directory prefix is
-            // implicit in a path ordering, so the group-prefixed index buys nothing.
-            'folder file.file_path'      => ['folder', 'file.file_path', false, 'idx_media_files_sort_file_path'],
+            // Path seeks the folder in the extension's folder index, because the flat path
+            // index cannot seek one, as MediaTableIndexHints::buildIndexHint() says.
+            'folder file.file_path'      => ['folder', 'file.file_path', false, 'idx_media_files_sort_group_file_extension'],
 
-            // tree view. The folder map, plus the one documented override
+            // tree view. The folder map
             'tree filename'       => ['tree', 'filename', true, 'idx_media_files_sort_group_filename'],
             'tree size'           => ['tree', 'size', true, 'idx_media_files_sort_group_size'],
             'tree created_at'     => ['tree', 'created_at', true, 'idx_media_files_sort_group_created_at'],

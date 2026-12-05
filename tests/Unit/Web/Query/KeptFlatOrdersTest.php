@@ -1,0 +1,249 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Query;
+
+use App\Core\Database\BuiltQuery;
+use App\Core\Database\Changes\ConnectionChangeProbe;
+use App\Core\Database\Changes\RunningWriters;
+use App\Core\Database\Schema\CacheSchema;
+use App\Core\Database\Schema\RuntimeSchema;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
+use App\Core\Utils\SystemMonotonicClock;
+use App\Web\Models\MediaQueryState;
+use App\Web\Query\AdditionalFilesMaterializer;
+use App\Web\Query\CalculatedRollupMaterializer;
+use App\Web\Query\FilterSetMaterializer;
+use App\Web\Query\FolderCountLock;
+use App\Web\Query\KeptFlatOrders;
+use App\Web\Query\KeptFolderViews;
+use App\Web\Query\MediaTableQueryBuilder;
+use App\Web\Query\TransientCountMemo;
+use App\Web\Repositories\FolderInterleavedPaginator;
+use App\Web\Repositories\MediaTableRepository;
+use Tests\Support\LibraryMutationDatabaseTest;
+use Tests\Support\Web\MissingCountCache;
+use Tests\Support\Web\RowHydratorFactory;
+use Tests\Support\Web\SeedsMediaTableRows;
+
+/**
+ * Mirrors: src/Web/Query/KeptFlatOrders.php
+ *
+ * A kept Flat view order gives each block the files the view's own order gives it, whatever a scan
+ * writes, a write that reaches no file of the view keeps the order as it is, and a block after the
+ * first reads the files by position and no file of `media_files` but those it shows.
+ */
+final class KeptFlatOrdersTest extends LibraryMutationDatabaseTest
+{
+    use SeedsMediaTableRows;
+
+    private const array SERIES = [['source' => 'title', 'field' => 'kind', 'operator' => 'eq', 'values' => ['series'], 'enabled' => true]];
+
+    private const array SRT = [['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => ['srt'], 'enabled' => true]];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        self::assertSucceeded((new CacheSchema($this->logger))->ensure($this->db));
+        $this->exec("ATTACH DATABASE ':memory:' AS runtime");
+        foreach ([...RuntimeSchema::keptFolderViewStatements(), ...RuntimeSchema::keptFolderViewReadStatements(), ...RuntimeSchema::keptFlatOrderStatements()] as $sql) {
+            $this->exec($sql);
+        }
+        $this->seedTitle(1, 'Alpha', '/media/Alpha', ['kind' => 'series']);
+        $this->seedTitle(2, 'Beta', '/media/Beta', ['kind' => 'movie']);
+        foreach ([100 => 'e3.mkv', 101 => 'e1.srt', 102 => 'e5.mkv', 103 => 'e2.mkv', 104 => 'e4.srt', 105 => 'e0.mkv'] as $id => $name) {
+            $this->seedFile($id, 1, '/media/Alpha/Season 01/' . $name);
+        }
+        $this->seedFile(200, 2, '/media/Beta/b.mkv');
+        $this->seedFile(201, 2, '/media/Beta/a.srt');
+        $this->exec('UPDATE media_files SET file_size = id * 7 % 13');
+        $this->exec('DELETE FROM media_changes');
+    }
+
+    /** @param list<array<string, mixed>> $rules */
+    #[\PHPUnit\Framework\Attributes\DataProvider('views')]
+    public function testEachBlockHoldsTheViewsOwnFilesWhateverAScanWrites(array $rules, string $sort, string $dir): void
+    {
+        $state = $this->state($rules, $sort, $dir);
+        $orders = $this->keptOrders();
+        self::assertSame($this->fullOrder($state), $this->blocks($orders, $state), 'The first block builds the order.');
+
+        $writes = [
+            'a new file of the series' => "INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (300, 10, '/media/Alpha/Season 01/e6.srt', 'e6.srt', 'srt', 3, 1, 'now')",
+            'a file removed' => "UPDATE media_files SET deleted_at = 'now' WHERE id = 102",
+            'a file renamed' => "UPDATE media_files SET filename = 'a0.mkv', file_path = '/media/Alpha/Season 01/a0.mkv' WHERE id = 100",
+            'a new size' => 'UPDATE media_files SET file_size = 50 WHERE id = 105',
+            'a new extension' => "UPDATE media_files SET file_extension = 'srt' WHERE id = 200",
+            'a title of another kind' => "UPDATE media_titles SET kind = 'series' WHERE id = 2",
+            'a file deleted outright' => 'DELETE FROM media_files WHERE id = 101',
+        ];
+        foreach ($writes as $write => $sql) {
+            $this->exec($sql);
+            self::assertSame($this->fullOrder($state), $this->blocks($orders, $state), 'After ' . $write);
+        }
+        self::assertSame($this->fullOrder($state), $this->blocks($this->keptOrders(), $state), 'Another worker reads the same order.');
+    }
+
+    /** @return iterable<string, array{list<array<string, mixed>>, string, string}> */
+    public static function views(): iterable
+    {
+        yield 'series by name' => [self::SERIES, 'filename', 'asc'];
+        yield 'series by size, largest first' => [self::SERIES, 'size', 'desc'];
+        yield 'srt by path' => [self::SRT, 'file.file_path', 'asc'];
+        yield 'every file by name' => [[], 'filename', 'desc'];
+    }
+
+    /** A write that reaches no file the view shows or showed moves the order's marks and nothing else. */
+    public function testAWriteThatReachesNoFileOfTheViewKeepsTheOrder(): void
+    {
+        $state = $this->state(self::SRT, 'filename', 'asc');
+        $orders = $this->keptOrders();
+        $this->blocks($orders, $state);
+        $this->exec('UPDATE runtime.cache_flat_orders SET total_files = 99');
+
+        $this->exec('UPDATE media_files SET file_size = 77 WHERE id = 100');
+        $this->blocks($orders, $state, 99);
+
+        self::assertSame(99, RowCast::int($this->rows('SELECT total_files FROM runtime.cache_flat_orders')[0]['total_files'] ?? null), 'The order was not built again.');
+        $this->exec("UPDATE media_files SET file_extension = 'srt' WHERE id = 100");
+        self::assertSame($this->fullOrder($state), $this->blocks($orders, $state), 'A file that joined the view builds the order again.');
+    }
+
+    /**
+     * SPEED-HUNT 2: a Flat view with a filter sorted every file it shows for each block, 1.2 to 2.4 s
+     * a block for the series of a library of a million files, so the second block of the page reads
+     * the files of the kept order by position and reads `media_files` only for the files it shows.
+     */
+    public function testASecondBlockOfTheMediaTableReadsTheKeptOrderAndOnlyTheFilesItShows(): void
+    {
+        $builder = new MediaTableQueryBuilder();
+        $repository = $this->repository($builder);
+        $first = $this->state(self::SERIES, 'size', 'asc');
+        $first->perPage = 2;
+        $page = $repository->fetchRows($first, ['file.filename']);
+        self::assertTrue($page->isSuccess(), $page->getMessage());
+        self::assertSame(6, $page->getValue()['total_files']);
+
+        $second = $this->state(self::SERIES, 'size', 'asc');
+        $second->perPage = 2;
+        $second->page = 2;
+        $second->knownTotalRows = 6;
+        [$result, $statements] = $this->db->recordingStatements(static fn() => $repository->fetchRows($second, ['file.filename']));
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+
+        self::assertSame(array_slice($this->fullOrder($second), 2, 2), array_map(static fn($row): int => $row->id, $result->getValue()['rows']));
+        $reads = [];
+        foreach ($statements as $sql) {
+            if (preg_match('/^\s*(SELECT|WITH)\b/i', $sql) !== 1 || !str_contains($sql, 'media_files')) {
+                continue;
+            }
+            $plan = $this->rows('EXPLAIN QUERY PLAN ' . $sql);
+            foreach ($plan as $line) {
+                $detail = RowCast::string($line['detail'] ?? null);
+                if (preg_match('/^(SCAN|SEARCH) mf\b/', $detail) === 1 && !str_starts_with($detail, 'SEARCH mf USING INTEGER PRIMARY KEY')) {
+                    $reads[] = $detail;
+                }
+            }
+        }
+        self::assertSame([], $reads, 'The second block read media_files beyond the files it shows.');
+    }
+
+    /** @param list<array<string, mixed>> $rules */
+    private function state(array $rules, string $sort, string $dir): MediaQueryState
+    {
+        $state = MediaQueryState::folderViewDefault();
+        $state->view = 'flat';
+        $state->mode = 'virtual';
+        $state->sort = $sort;
+        $state->dir = $dir;
+        $state->page = 1;
+        $state->perPage = 2;
+        $state->filterRules = $rules;
+
+        return $state;
+    }
+
+    /** @return list<int> */
+    private function fullOrder(MediaQueryState $state): array
+    {
+        $query = (new MediaTableQueryBuilder())->buildKeptOrderQuery($state);
+        self::assertNotNull($query);
+
+        return array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $this->rowsOf($query));
+    }
+
+    /**
+     * Every file of the view, read from the kept order two at a time.
+     *
+     * @return list<int>
+     */
+    private function blocks(KeptFlatOrders $orders, MediaQueryState $state, ?int $total = null): array
+    {
+        $builder = new MediaTableQueryBuilder();
+        $ids = [];
+        for ($offset = 0; ; $offset += 2) {
+            $block = $orders->block('view', static fn(bool $changedOnly): BuiltQuery => $builder->buildKeptOrderQuery($state, $changedOnly) ?? new BuiltQuery('', []), $offset, 2);
+            self::assertNotNull($block);
+            if ($total !== null) {
+                self::assertSame($total, $block['total_files']);
+            }
+            if ($block['ids'] === []) {
+                return $ids;
+            }
+            array_push($ids, ...$block['ids']);
+        }
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function rowsOf(BuiltQuery $query): array
+    {
+        $statement = $this->db->prepare($query->sql);
+        self::assertNotFalse($statement, $this->db->lastErrorMsg());
+        foreach ($query->bindings as $name => [$value, $type]) {
+            $statement->bindValue($name, $value, $type);
+        }
+        $result = $statement->execute();
+        self::assertNotFalse($result);
+        $rows = [];
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $rows[] = $row;
+        }
+
+        return $rows;
+    }
+
+    private function keptOrders(): KeptFlatOrders
+    {
+        $results = new ResultHandler($this->logger);
+        $probe = new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results);
+        $writers = self::createStub(RunningWriters::class);
+        $views = new KeptFolderViews($this->main, $this->factory, $this->logger, $results, $probe, $writers, new SystemMonotonicClock(), new FolderCountLock(sys_get_temp_dir()));
+
+        return new KeptFlatOrders($this->main, $this->factory, $this->logger, $results, $probe, $views, new SystemMonotonicClock(), new FolderCountLock(sys_get_temp_dir()));
+    }
+
+    private function repository(MediaTableQueryBuilder $builder): MediaTableRepository
+    {
+        $results = new ResultHandler($this->logger);
+        $probe = new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results);
+
+        return new MediaTableRepository(
+            new SystemMonotonicClock(),
+            $this->main,
+            $this->logger,
+            $builder,
+            $this->factory,
+            RowHydratorFactory::withoutDiskCheck(),
+            self::createStub(FolderInterleavedPaginator::class),
+            new CalculatedRollupMaterializer(new SystemMonotonicClock(), $this->main, $this->factory, $this->logger, $results, $builder, $probe),
+            self::createStub(FilterSetMaterializer::class),
+            self::createStub(AdditionalFilesMaterializer::class),
+            new MissingCountCache(),
+            $results,
+            new TransientCountMemo($probe),
+            keptFlatOrders: $this->keptOrders(),
+        );
+    }
+}
