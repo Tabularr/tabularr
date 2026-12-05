@@ -2711,7 +2711,10 @@ and its `href`. A label that is markup, such as an icon between two words, opens
   button and on a dark or filled one in either theme. A count in an active toggle takes the same
   shade. It is as tall as a topbar icon and as wide as it is tall, so a single digit is a circle.
 - A title tag is `title-tag-chip`, because a tag carries its own color and icon. A tag token
-  in the tag picker is `title-tag-chip--removable`, whose trailing padding holds the ×.
+  in the tag picker is `title-tag-chip--removable`, whose trailing padding holds the ×. A long
+  list of tags, such as the lists of the Title Tags page, sets the chip's
+  `--title-tag-chip-ground` input to `--title-tag-quiet-fill`, which a light theme makes fainter
+  than the neutral fill, so a column of tags does not read as a column of buttons.
 
 ```php
 <?= Badge::html('Enabled', BadgeTone::Accent, dot: true) ?>
