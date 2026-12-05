@@ -537,11 +537,11 @@ statement it serves, and `EveryIndexIsNamedByAPlanTestTest` fails for one that i
 an index by itself, so a search of the code for an index's name finds nothing, and an index can look
 unused while a statement of a large library reads it. A new index therefore carries its plan test,
 and removing an index fails the plan test that proves it is used. A unique index is kept for the rows
-it refuses, and any other index kept with no plan test stands on the guard's `KEPT_WITHOUT_PLAN` with
+it refuses, and any other index kept with no plan test stands on the guard's `KEPT_WITHOUT_PLAN_TEST` with
 its reason. The indexes that had no plan test when the guard came are listed in
 `tests/Unit/Meta/fixtures/indexes-without-plan-tests.txt`, which only shrinks, so removing one of them
-fails the guard until the list changes too. No index is removed without the owner's yes by name, and
-one that looks unneeded is shown to the owner with its plans on a large library and kept.
+fails the guard until the list changes too. No index is removed without a decision that names it,
+and one that looks unneeded is kept and shown with its plans on a large library to whoever decides.
 
 Before each release, `tools/speed-run.php` times the same requests and a plain library scan on a
 large library and names any that got more than a fifth slower than the release before, as

@@ -75,6 +75,11 @@ final class PartialIndexKeySetCoverageTest extends TestCase
         // job_files trap. See V38FolderGroupIndexByLibrary.
         'idx_media_files_group_dir_by_library' => 'soft-delete live-row group index, library-scoped (WHERE deleted_at IS NULL)',
         'idx_media_files_edge_live' => 'soft-delete live-row edge-hash probe index (WHERE deleted_at IS NULL)',
+        // A scan asks whether a live file of a path, size, and time is known, and both of its
+        // statements state `deleted_at IS NULL`, so the planner matches the index. The lookup of a
+        // deleted row by the same columns states `deleted_at IS NOT NULL` and reads another index.
+        // See V301RestoredIndexes.
+        'idx_media_files_fast_live' => 'soft-delete live-row path, size, and time probe index (WHERE deleted_at IS NULL)',
         // The Posters view's match states `deleted_at IS NULL` and reads this index whole as a
         // covering index, joining each live file to its media item, so nothing seeks both columns.
         // See V294PostersMatchIndex.

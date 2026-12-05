@@ -130,7 +130,7 @@ makes it slow. PLANNER_STATISTICS.md covers the statistics the planner reads.
 
 Every index is named by a plan test that holds it in the plan of the statement it serves, which
 `EveryIndexIsNamedByAPlanTestTest` checks, as CODING_STANDARDS.md "Speed checks" states. No index
-is removed without the owner's yes by name. Step 301 makes again the three indexes that steps since
+is removed without a decision that names it. Step 301 makes again the three indexes that steps since
 2026-11-01 dropped and that SQLite picks on a large library's statistics, and
 `RestoredIndexPlansTest` holds each in its plan.
 

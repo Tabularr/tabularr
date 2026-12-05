@@ -16,8 +16,8 @@ use App\Core\Models\Result;
  * v300 to v301: makes again the three indexes that steps since 2026-11-01 dropped and that SQLite
  * picks for a statement today on the statistics of a library of a million files.
  *
- * The owner decided on 2026-12-05 that an index is removed only when it is sure to be unused, and
- * that an index dropped since 2026-11-01 that a statement uses today comes back. Each of these was
+ * An index is removed only when it is sure to be unused, so an index dropped since 2026-11-01 that a
+ * statement uses today comes back, as docs/DATABASE.md "Query plans" states. Each of these was
  * dropped because another index answers the same statements, and SQLite picks it again over that
  * index when both are there:
  *
@@ -30,7 +30,8 @@ use App\Core\Models\Result;
  * Two more that steps dropped do not come back. SQLite picks `idx_media_files_size_mtime_live` only
  * while `idx_media_files_fast_live` is missing, so no statement reads it once that is made. SQLite
  * also picks `idx_media_files_live_deleted_at`, but on the same statistics it makes six statements
- * slower and three faster, so it waits for the owner's decision.
+ * slower and three faster, so it is not made again until someone decides whether that trade is
+ * worth it.
  *
  * The step analyzes each index, which reads only that index, so the next statement plans with its
  * true size. It changes no row. One transaction covers it, so a failure changes nothing, and a

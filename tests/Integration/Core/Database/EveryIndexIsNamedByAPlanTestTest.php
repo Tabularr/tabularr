@@ -17,7 +17,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 /**
  * Every index a fresh database holds is named by a test that reads a query plan, or is kept for a
  * reason this guard states, so removing an index fails the plan test that proves a statement uses
- * it, and adding one asks for that proof (INDEX-KEEP-GUARD, decided by the owner on 2026-12-05).
+ * it, and adding one asks for that proof.
  *
  * SQLite picks an index by itself from the statement and its statistics, and no statement names the
  * index it reads, so a search of the code for an index's name finds nothing, and an index can look
@@ -27,7 +27,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * index, and this file is not one. docs/CODING_STANDARDS.md "Speed checks" states the rule.
  *
  * A unique index is kept for the second row it refuses, whether or not a plan reads it, and
- * {@see KEPT_WITHOUT_PLAN} names any other index kept for a reason of its own. The list
+ * {@see KEPT_WITHOUT_PLAN_TEST} names any other index kept for a reason of its own. The list
  * {@see WITHOUT_PLAN_TEST_FILE} holds the indexes the schema held with no plan test when this guard
  * was written. It only shrinks: an index that gains a plan test leaves it, and removing an index it
  * names fails here until the list is changed too, which says that the index is gone on purpose.
@@ -37,7 +37,7 @@ final class EveryIndexIsNamedByAPlanTestTest extends TestCase
     use CreatesTemporaryDirectories;
 
     /** @var array<string, string> Indexes kept with no plan test, by name, each with its reason. */
-    private const array KEPT_WITHOUT_PLAN = [];
+    private const array KEPT_WITHOUT_PLAN_TEST = [];
 
     private const string WITHOUT_PLAN_TEST_FILE = __DIR__ . '/../../../Unit/Meta/fixtures/indexes-without-plan-tests.txt';
 
@@ -47,12 +47,12 @@ final class EveryIndexIsNamedByAPlanTestTest extends TestCase
     public function testEveryIndexIsNamedByAPlanTestOrKeptForAReason(): void
     {
         foreach (self::keptWithoutPlan() as $index => $reason) {
-            self::assertFalse($this->indexes()[$index] ?? true, $index . ' is on KEPT_WITHOUT_PLAN but the schema does not hold it, or it is unique and needs no entry.');
+            self::assertFalse($this->indexes()[$index] ?? true, $index . ' is on KEPT_WITHOUT_PLAN_TEST but the schema does not hold it, or it is unique and needs no entry.');
             self::assertNotSame('', $reason);
         }
         $missing = array_values(array_diff($this->indexesWithoutPlanTest(), $this->listedWithoutPlanTest()));
 
-        self::assertSame([], $missing, "These indexes are named by no test that reads EXPLAIN QUERY PLAN. Give each a plan test that holds it in the plan of the statement it serves, on a large library's statistics, or keep it on KEPT_WITHOUT_PLAN with the reason it is kept:\n" . implode("\n", $missing));
+        self::assertSame([], $missing, "These indexes are named by no test that reads EXPLAIN QUERY PLAN. Give each a plan test that holds it in the plan of the statement it serves, on a large library's statistics, or keep it on KEPT_WITHOUT_PLAN_TEST with the reason it is kept:\n" . implode("\n", $missing));
     }
 
     public function testTheListOfIndexesWithoutAPlanTestOnlyShrinks(): void
@@ -63,14 +63,14 @@ final class EveryIndexIsNamedByAPlanTestTest extends TestCase
     }
 
     /**
-     * {@see KEPT_WITHOUT_PLAN}, read through a method so the checks of its entries stay in place while
+     * {@see KEPT_WITHOUT_PLAN_TEST}, read through a method so the checks of its entries stay in place while
      * the list is empty.
      *
      * @return array<string, string>
      */
     private static function keptWithoutPlan(): array
     {
-        return self::KEPT_WITHOUT_PLAN;
+        return self::KEPT_WITHOUT_PLAN_TEST;
     }
 
     /** @return list<string> */
