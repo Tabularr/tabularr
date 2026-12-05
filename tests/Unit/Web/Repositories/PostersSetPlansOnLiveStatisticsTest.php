@@ -37,6 +37,7 @@ final class PostersSetPlansOnLiveStatisticsTest extends LibraryMutationDatabaseT
     private const array LIVE_STATISTICS = [
         ['media_files', 'idx_media_files_deleted_at', '574 9'],
         ['media_files', 'idx_media_files_edge_live', '1076035 1 1'],
+        ['media_files', 'idx_media_files_fast_live', '1076035 1 1 1'],
         ['media_files', 'idx_media_files_group_dir_by_library', '1076035 63297 13'],
         ['media_files', 'idx_media_files_group_dir_sorted', '1076035 13'],
         ['media_files', 'idx_media_files_item_live', '1072115 2 2'],
