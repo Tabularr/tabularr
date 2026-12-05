@@ -6,7 +6,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V298FileNameSearchIndex;
+use App\Core\Database\Migration\Steps\V299FileNameSearchIndex;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -17,13 +17,13 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V298FileNameSearchIndex.php
+ * Mirrors: src/Core/Database/Migration/Steps/V299FileNameSearchIndex.php
  *
- * V298 gives a database of V297 the trigram index of the file names and its triggers, as a fresh
+ * V299 gives a database of V298 the trigram index of the file names and its triggers, as a fresh
  * database has them, fills it with every file it holds, and keeps every row. The triggers keep the
  * index in step with each insert, rename, and delete of a file. A second run fills nothing again.
  */
-final class V298FileNameSearchIndexTest extends TestCase
+final class V299FileNameSearchIndexTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -51,7 +51,7 @@ final class V298FileNameSearchIndexTest extends TestCase
 
     public function testTheStepNamesItsOwnIndexAndTriggers(): void
     {
-        $file = (new \ReflectionClass(V298FileNameSearchIndex::class))->getFileName();
+        $file = (new \ReflectionClass(V299FileNameSearchIndex::class))->getFileName();
         self::assertIsString($file);
         $source = (string) file_get_contents($file);
 
@@ -60,7 +60,7 @@ final class V298FileNameSearchIndexTest extends TestCase
         self::assertStringContainsString('private const array TRIGGERS', $source);
     }
 
-    public function testTheStepGivesADatabaseOfV297TheIndexAFreshOneHasFilledWithEveryFileAndKeepsEveryRow(): void
+    public function testTheStepGivesADatabaseOfV298TheIndexAFreshOneHasFilledWithEveryFileAndKeepsEveryRow(): void
     {
         $fresh = $this->objects();
         self::assertSame(self::OBJECTS, array_keys($fresh), 'A fresh database has the index and its triggers.');
@@ -71,8 +71,8 @@ final class V298FileNameSearchIndexTest extends TestCase
         self::assertSame([], $this->objects());
         $rows = $this->rows();
         $logger = self::createStub(LoggerInterface::class);
-        $step = new V298FileNameSearchIndex();
-        self::assertSame(298, $step->targetVersion());
+        $step = new V299FileNameSearchIndex();
+        self::assertSame(299, $step->targetVersion());
 
         self::assertTrue($step->apply($this->db, new SchemaDdlOperations($this->main, $logger), $logger)->isSuccess());
         self::assertSame(self::squeezed($fresh), self::squeezed($this->objects()));

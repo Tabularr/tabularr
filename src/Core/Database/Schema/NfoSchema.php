@@ -85,7 +85,7 @@ final class NfoSchema
 
     /**
      * The files Fill Missing Tags filled, which the check of whether any file was filled reads, so
-     * it reads none of the other files. See V297NfoFilledIndex.
+     * it reads none of the other files. See V298NfoFilledIndex.
      */
     public const string FILLED_INDEX = 'CREATE INDEX IF NOT EXISTS idx_nfo_files_filled ON nfo_files(id) WHERE filled_json IS NOT NULL';
 

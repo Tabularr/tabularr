@@ -13,7 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v296 to v297: an index of the NFO files Fill Missing Tags filled, which the check of whether any
+ * v297 to v298: an index of the NFO files Fill Missing Tags filled, which the check of whether any
  * file was filled reads, so a click on a row and the title page no longer read every `nfo_files` row.
  *
  * The media panel and the title page ask {@see \App\Nfo\Source\NfoSource} whether any NFO file was
@@ -28,7 +28,7 @@ use App\Core\Models\Result;
  * The step changes no row. One transaction covers it, so a failure changes nothing, and a second run
  * finds the index and makes it no second time.
  */
-final class V297NfoFilledIndex implements MigrationStep
+final class V298NfoFilledIndex implements MigrationStep
 {
     /**
      * The index, copied from {@see \App\Core\Database\Schema\NfoSchema::FILLED_INDEX} when the step
@@ -38,7 +38,7 @@ final class V297NfoFilledIndex implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 297;
+        return 298;
     }
 
     public function describe(): string

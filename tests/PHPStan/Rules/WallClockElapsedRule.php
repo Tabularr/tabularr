@@ -168,6 +168,9 @@ final class WallClockElapsedRule implements Rule
             '$readAt - 86400' => 'A kept Folder view stores when a page last read it, and the pruning of every process compares that time.',
             'time() - self::BUILD_READ_WITHIN_SECONDS' => 'A page stores when it read a Folder view, and the task run of another process compares that time.',
         ],
+        'Web/Query/KeptFlatOrders.php' => [
+            '$readAt - 86400' => 'A kept Flat view order stores when a page last read it, and the pruning of every process compares that time.',
+        ],
         'Web/Query/PreparedSortFiles.php' => [
             'time() - $written' => 'The values another worker wrote carry the file modification time.',
             'time() - SettingsRegistry::TITLE_VALUES_KEPT_SECONDS' => 'Old files are found by filesystem modification times shared across processes.',

@@ -1700,11 +1700,21 @@ keeps `connect-src 'self'`:
 - A browser on this computer sends no such word, and in a plain browser `http://ipc.localhost`
   is a web server on this computer like any other, so the strict policy keeps a page from
   calling it.
-- A request that carries the word from another computer, or through a relay on this one, is not
-  the window's, because the window always reaches the Server on this computer's own loopback
-  address and port.
+- A request that carries the word from another computer, or through a relay on this one that
+  `LoopbackRelay` spots, is not the window's, because the window always reaches the Server on
+  this computer's own loopback address and port. A relay that adds no forwarded header and passes
+  the visitor's Host on unchanged, such as `netsh interface portproxy`, carries the word as it
+  carries the visitor, as this computer, which "Known residual gaps" describes for every such relay.
 - A browser that sends the word on purpose widens only its own page's policy, which it could
-  change anyway, and the address it gains is the window's, which a browser has none of.
+  change anyway. Browsers resolve every `.localhost` name to the loopback address, so in a browser
+  `http://ipc.localhost` is port 80 on the browser's own computer. Tabularr's scripts reach it only
+  through the window's own bridge, which a browser has none of, and `script-src` refuses an
+  injected script, so the wider policy gives up only the limit on where an injected script could
+  send what it read, and only toward that one local address.
+- Every page carries `Cache-Control: no-store`, so neither a browser's cache nor a shared cache
+  keeps a page served to the window and hands it to another client, which is why a page needs no
+  `Vary: User-Agent`. A 304 carries no policy of its own, so a picture a cache kept keeps the
+  policy it was served with.
 
 `KernelDesktopShellPolicyTest` runs each case through the real kernel.
 
@@ -1719,8 +1729,10 @@ request and runs no script.
 Every response that is not a page carries a policy that keeps it from running as a document.
 A library file, a cover, or a download holds bytes the app did not write, and a browser that
 opens XML or SVG on its own runs the script inside it with the session of whoever opened it.
-`ResponseHeaderPolicy` adds the policy to every response the kernel returns, and a file the
-web server streams for the app keeps the headers PHP wrote.
+`ResponseHeaderPolicy` adds the policy to every response the kernel returns but a 304, and a
+file the web server streams for the app keeps the headers PHP wrote. A 304 carries no policy and
+no cache rule of its own, because a cache writes a 304's headers over the copy it kept, which then
+keeps the policy it was served with.
 
 | Response | Policy | What it allows |
 | --- | --- | --- |

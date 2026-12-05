@@ -39,7 +39,7 @@ final class StyleCascade
      * Characters a same-origin stylesheet URL is allowed to carry.
      *
      * The RFC 3986 unreserved set plus the delimiters these URLs use: `/` for the path,
-     * `?`, `=` and `&` for the `?v=<filemtime>` cache buster, and `%` for an escape already
+     * `?`, `=` and `&` for the `?v=<hash>` cache buster, and `%` for an escape already
      * in the path. It excludes `"`, `<`, a backslash and whitespace.
      */
     private const string HREF_ALLOWED = '/[^A-Za-z0-9._~:\/?=&%-]+/';

@@ -504,6 +504,7 @@ final class WindowsDataDeletionTest extends TestCase
             'caddy\\last_clean.json', 'caddy\\locks\\storage_clean.lock', 'hls\\12-abc\\seg_00001.ts', 'hls\\12-abc\\' . HlsOutputDuty::LIMIT_FILE,
             basename(AppDataRoot::mercureHistoryPath()), MercureHistoryReset::EARLIER_NOTE_NAME,
             BackupRunLock::FILE_NAME, RestoreLock::FILE_NAME, PosterFetchLane::FILE_NAME, LibraryDrawTurn::FILE_NAME,
+            \App\Library\Libraries\LibraryEditLock::FILE_NAME,
             'title-sorts\\' . md5('sort') . '.values', 'title-sorts\\' . md5('ticket') . '.ended', 'title-sorts\\lane.lock',
             'media-server-owed\\4120-0123456789abcdef.ledger', 'nfo-reads-owed\\4120-0123456789abcdef.ledger',
             'watch-history-owed\\4120-0123456789abcdef.ledger', 'series-writers\\4120-0123456789abcdef.claim',

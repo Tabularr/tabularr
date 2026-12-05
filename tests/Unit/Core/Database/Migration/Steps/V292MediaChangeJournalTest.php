@@ -28,7 +28,8 @@ final class V292MediaChangeJournalTest extends LibraryMutationDatabaseTest
 
         self::assertStringNotContainsString('MediaChangeJournal::TABLES', $source, 'The step reads the live list of tables.');
         $tables = (new \ReflectionClassConstant(V292MediaChangeJournal::class, 'TABLES'))->getValue();
-        self::assertSame(array_diff_key(MediaChangeJournal::TABLES, ['mediainfo_general_tracks' => true]), $tables, 'The step writes the triggers a fresh database has, but those of V295.');
+        $later = ['mediainfo_general_tracks' => true, 'mediainfo_video_tracks' => true, 'mediainfo_audio_tracks' => true, 'mediainfo_text_tracks' => true];
+        self::assertSame(array_diff_key(MediaChangeJournal::TABLES, $later), $tables, 'The step writes the triggers a fresh database has, but those of V295 and V297.');
     }
 
     public function testTheStepBuildsWhatAFreshDatabaseHas(): void
@@ -88,7 +89,7 @@ final class V292MediaChangeJournalTest extends LibraryMutationDatabaseTest
     {
         return array_map(
             static fn(array $row): string => RowCast::string($row['name'] ?? null) . ' ' . RowCast::string($row['sql'] ?? null),
-            $this->rows("SELECT name, sql FROM sqlite_master WHERE name LIKE 'media_change%' AND name NOT LIKE 'media_changes_mediainfo_general_tracks_%' ORDER BY 1"),
+            $this->rows("SELECT name, sql FROM sqlite_master WHERE name LIKE 'media_change%' AND name NOT LIKE 'media_changes_mediainfo_%' ORDER BY 1"),
         );
     }
 }

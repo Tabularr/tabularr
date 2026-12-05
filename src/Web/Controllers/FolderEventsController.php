@@ -99,7 +99,7 @@ final class FolderEventsController
     /** @return array{FolderEventScope, list<FolderEventGroup>}|Response */
     private function read(Request $request): array|Response
     {
-        $path = PathNormalizer::normalize(rawurldecode($request->getStringQuery('path', '')));
+        $path = PathNormalizer::normalize($request->getDecodedStringQuery('path'));
         if ($path === '') {
             return Response::html($this->mediaHistoryPresenter->renderHistoryError('Folder path is required.'), 400);
         }

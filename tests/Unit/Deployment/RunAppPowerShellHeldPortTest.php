@@ -23,7 +23,7 @@ final class RunAppPowerShellHeldPortTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
-    private const string WAITING_LINE = '  Tabularr Server is waiting, and starts by itself once the port is free.';
+    private const string WAITING_LINE = 'Tabularr Server is waiting, and starts by itself once the port is free.';
 
     /** Binds every address of the port, refuses any other bind, and never listens. */
     private const string REFUSING_SOCKET = '$global:refusing = [System.Net.Sockets.Socket]::new([System.Net.Sockets.AddressFamily]::InterNetworkV6, [System.Net.Sockets.SocketType]::Stream, [System.Net.Sockets.ProtocolType]::Tcp); $global:refusing.DualMode = $true; $global:refusing.ExclusiveAddressUse = $true; $global:refusing.Bind([System.Net.IPEndPoint]::new([System.Net.IPAddress]::IPv6Any, $global:port))';
@@ -57,7 +57,7 @@ final class RunAppPowerShellHeldPortTest extends TestCase
         self::assertMatchesRegularExpression('/server exited on its own \(status 1\) after \d+s, and another program uses its port; no server is started while the port is held/', $output);
         self::assertStringContainsString('the port is free after', $output);
         self::assertSame(
-            array_map(static fn(int $look): string => "held, look {$look}\n" . self::WAITING_LINE, range(1, 8)),
+            array_map(static fn(int $look): string => "held, look {$look}\n\n" . self::WAITING_LINE, range(1, 8)),
             $this->issuesSeen($root),
             'The startup issue names the holder of the latest look and says the supervisor waits.',
         );
@@ -279,7 +279,7 @@ final class RunAppPowerShellHeldPortTest extends TestCase
         );
         $posix = file_get_contents(dirname(__DIR__, 3) . '/deploy/run-app.sh');
         self::assertIsString($posix);
-        self::assertStringContainsString(self::WAITING_LINE, $posix, 'Every platform says the wait in the same words.');
+        self::assertStringContainsString("\$PORT_REPORT\n\n" . self::WAITING_LINE, $posix, 'Every platform says the wait in the same words, as a paragraph of its own.');
     }
 
     /**

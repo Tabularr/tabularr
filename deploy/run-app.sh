@@ -1097,7 +1097,8 @@ wait_out_a_held_port() {
     log "another program is using the port, so the server waits and starts once the port is free"
     notify_status "Waiting for port${SERVED_PORT:+ $SERVED_PORT}, which another program is using"
     write_startup_issue "$PORT_REPORT
-  Tabularr Server is waiting, and starts by itself once the port is free."
+
+Tabularr Server is waiting, and starts by itself once the port is free."
 
     read_port_setting
     PORT_SETTING_AT_WAIT=""
@@ -1123,7 +1124,8 @@ wait_out_a_held_port() {
                 ;;
             3)
                 write_startup_issue "$PORT_REPORT
-  Tabularr Server is waiting, and starts by itself once the port is free."
+
+Tabularr Server is waiting, and starts by itself once the port is free."
                 if [ $((SECONDS - reminded)) -ge "$PORT_REMINDER_SECONDS" ]; then
                     reminded=$SECONDS
                     log "the port is still held after $((SECONDS - since))s; the server starts once it is free"

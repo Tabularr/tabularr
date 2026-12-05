@@ -292,9 +292,10 @@ final class FolderGroupQueryBuilder
      * them, and each join then costs a lookup for every file the query reads: about 450 ms of a
      * walked count on a large library. These three joins are LEFT JOINs on a unique key, so leaving
      * them out changes no count. Any other join is kept with them, because its ON clause can read
-     * them.
+     * them. A kept Flat view order sorted by the file's own row reads its joins the same way, see
+     * {@see MediaTableQueryBuilder::buildKeptOrderQuery()}.
      */
-    private static function joinsTheConditionsRead(string $joinSql, string $whereSql): string
+    public static function joinsTheConditionsRead(string $joinSql, string $whereSql): string
     {
         $joins = preg_split('/\s*(?=LEFT JOIN )/', trim($joinSql), -1, PREG_SPLIT_NO_EMPTY);
         if ($joins === false || $joins === []) {

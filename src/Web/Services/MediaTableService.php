@@ -71,6 +71,12 @@ class MediaTableService
      */
     private const int DESCENDANTS_CAP = 2_000;
 
+    /** What the filter's notice says a media manager that cannot be used costs it, up to the files it names. */
+    private const string FILTER_MISSES_MANAGERS = 'The filter\'s conditions on the media manager columns match none of';
+
+    /** What the styles' notice says a media manager that cannot be used costs them, up to the files it names. */
+    private const string STYLES_MISS_MANAGERS = 'The styles on the media manager columns mark none of';
+
     public function __construct(
         private readonly LoggerInterface            $logger,
         private readonly ResultHandler              $resultHandler,
@@ -272,8 +278,7 @@ class MediaTableService
             'posters_column_configs'     => $context['posters_column_configs'] ?? [],
             'defer_initial_table_fetch' => false,
             'work_folder_name'          => $this->workFolderName($state),
-            'filter_notice'             => $filterNotice,
-            'style_notice'              => self::styleNotice(self::styleEvaluatorFrom($context), $visibleColumnKeys),
+            ...self::notices($filterNotice, self::styleNotice(self::styleEvaluatorFrom($context), $visibleColumnKeys)),
             'column_notice'             => Cast::toString($context['column_preset_notice'] ?? ''),
         ];
         $timer->stop();
@@ -577,7 +582,7 @@ class MediaTableService
         $missing = $resolved['missing'];
         $notices = $missing === [] ? [] : ['Not connected: ' . ListWords::joined($missing) . '. The filter\'s conditions on '
             . (count($missing) === 1 ? 'it' : 'them') . ' match no file.'];
-        $notices = [...$notices, ...self::unusableManagersNotice($resolved['unusable_managers'], 'The filter\'s conditions on the media manager columns match none of')];
+        $notices = [...$notices, ...self::unusableManagersNotice($resolved['unusable_managers'], self::FILTER_MISSES_MANAGERS)];
         foreach ($resolved['missing_details'] as $sentence) {
             $notices[] = $sentence . ', so the filter\'s conditions on its Details group match no file.';
         }
@@ -605,12 +610,34 @@ class MediaTableService
         ['missing' => $missing, 'missing_details' => $details] = MediaFilterRuleResolver::missingFrom($evaluator->unconnectedSourcesOn($columnKeys));
         $notices = $missing === [] ? [] : ['Not connected: ' . ListWords::joined($missing) . '. The styles on '
             . (count($missing) === 1 ? 'its' : 'their') . ' columns mark nothing.'];
-        $notices = [...$notices, ...self::unusableManagersNotice($evaluator->unusableManagersOn($columnKeys), 'The styles on the media manager columns mark none of')];
+        $notices = [...$notices, ...self::unusableManagersNotice($evaluator->unusableManagersOn($columnKeys), self::STYLES_MISS_MANAGERS)];
         foreach ($details as $sentence) {
             $notices[] = $sentence . ', so the styles on its Details group mark nothing.';
         }
 
         return implode(' ', $notices);
+    }
+
+    /**
+     * The filter's notice and the styles' notice as the page shows them. When both name the same
+     * media managers that cannot be used, the filter's sentence about them says what the styles
+     * miss too, so the page names the managers once on one line, and the styles' notice keeps only
+     * what else it says, or shows no more.
+     *
+     * @return array{filter_notice: string, style_notice: string}
+     */
+    private static function notices(string $filterNotice, string $styleNotice): array
+    {
+        $sentence = static fn(string $effect): string => '~Not connected: (.+?)\. ' . preg_quote($effect, '~') . ' (?:its|their) files\.~';
+        if (preg_match($sentence(self::FILTER_MISSES_MANAGERS), $filterNotice, $filter) === 1
+            && preg_match($sentence(self::STYLES_MISS_MANAGERS), $styleNotice, $styles) === 1
+            && $filter[1] === $styles[1]
+        ) {
+            $filterNotice = str_replace($filter[0], substr($filter[0], 0, -1) . ', and the styles on those columns mark none of them.', $filterNotice);
+            $styleNotice = trim((string) preg_replace('~\s{2,}~', ' ', str_replace($styles[0], '', $styleNotice)));
+        }
+
+        return ['filter_notice' => $filterNotice, 'style_notice' => $styleNotice];
     }
 
     /**
@@ -755,8 +782,7 @@ class MediaTableService
             'posters_column_configs'     => $context['posters_column_configs'] ?? [],
             'defer_initial_table_fetch' => true,
             'work_folder_name'          => $this->workFolderName($state),
-            'filter_notice'             => $filterRulesResult->getValue(),
-            'style_notice'              => $state->showsTitles ? '' : self::styleNotice(self::styleEvaluatorFrom($context), Cast::toStringList($context['visible_column_keys'] ?? [])),
+            ...self::notices($filterRulesResult->getValue(), $state->showsTitles ? '' : self::styleNotice(self::styleEvaluatorFrom($context), Cast::toStringList($context['visible_column_keys'] ?? []))),
             'column_notice'             => Cast::toString($context['column_preset_notice'] ?? ''),
         ], 'Media Table shell payload prepared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }

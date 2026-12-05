@@ -891,7 +891,7 @@ function Invoke-PortCheck([string[]] $options) {
 # Publishes why no server runs, for the tray, the window and Start. The wait repeats it, so a
 # report that cannot be written is logged once per wait.
 function Publish-HeldPort([string] $report) {
-    $published = Write-StartupIssue $DataDir ($report + [Environment]::NewLine + $StartupIssueWaitingLine)
+    $published = Write-StartupIssue $DataDir ($report + [Environment]::NewLine + [Environment]::NewLine + $StartupIssueWaitingLine)
     if (-not $published -and -not $script:heldPortUnpublished) {
         $script:heldPortUnpublished = $true
         Write-Log 'could not publish the startup issue to the tray'
@@ -1482,7 +1482,7 @@ while ($true) {
                         $stoppedForSharing = $true
                         $shared = $sharers -join ', '
                         Write-Log "another program listens on port $webPortForIssue beside the server: $shared; stopping the server, which does not share its port"
-                        if (-not (Write-StartupIssue $DataDir "Another program is using port $webPortForIssue on this computer: $shared. Tabularr does not share its port. Close that program.$([Environment]::NewLine)$StartupIssueWaitingLine")) {
+                        if (-not (Write-StartupIssue $DataDir "Another program is using port $webPortForIssue on this computer: $shared. Tabularr does not share its port. Close that program.$([Environment]::NewLine)$([Environment]::NewLine)$StartupIssueWaitingLine")) {
                             Write-Log 'could not publish the startup issue to the tray'
                         }
                         Stop-Server $server

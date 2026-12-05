@@ -192,7 +192,7 @@ final class GeneralSearchIndexSchema
     /**
      * The trigram index of every file's name and the triggers that keep it, which the Media table's
      * Search box reads, so a search finds the files whose name holds a word without reading every
-     * file. See {@see \App\Web\Query\MediaTableSearchCandidates} and V298FileNameSearchIndex.
+     * file. See {@see \App\Web\Query\MediaTableSearchCandidates} and V299FileNameSearchIndex.
      *
      * The trigram tokenizer indexes every run of three characters, so the index finds a word
      * anywhere in a name, as the search's LIKE does, with the case of every letter folded, where
@@ -203,7 +203,7 @@ final class GeneralSearchIndexSchema
      * characters, so the index is about 240 bytes a file, 254 MB for 1,076,730 files.
      *
      * These statements are kept apart from {@see ddl()}, which V214NfoTables also runs, so a
-     * database migrated from before V298 gets them only from V298, after every step that rebuilds
+     * database migrated from before V299 gets them only from V299, after every step that rebuilds
      * `media_files`.
      *
      * @return list<string>

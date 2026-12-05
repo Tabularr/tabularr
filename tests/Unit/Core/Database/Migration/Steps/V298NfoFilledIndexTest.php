@@ -6,7 +6,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V297NfoFilledIndex;
+use App\Core\Database\Migration\Steps\V298NfoFilledIndex;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -17,12 +17,12 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V297NfoFilledIndex.php
+ * Mirrors: src/Core/Database/Migration/Steps/V298NfoFilledIndex.php
  *
- * V297 gives a database of V296 the index of the filled NFO files, as a fresh database has it, with
+ * V298 gives a database of V297 the index of the filled NFO files, as a fresh database has it, with
  * its statistics, and keeps every row. A second run makes the index no second time.
  */
-final class V297NfoFilledIndexTest extends TestCase
+final class V298NfoFilledIndexTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -50,7 +50,7 @@ final class V297NfoFilledIndexTest extends TestCase
 
     public function testTheStepNamesItsOwnIndex(): void
     {
-        $file = (new \ReflectionClass(V297NfoFilledIndex::class))->getFileName();
+        $file = (new \ReflectionClass(V298NfoFilledIndex::class))->getFileName();
         self::assertIsString($file);
         $source = (string) file_get_contents($file);
 
@@ -58,7 +58,7 @@ final class V297NfoFilledIndexTest extends TestCase
         self::assertStringContainsString('private const string INDEX', $source);
     }
 
-    public function testTheStepGivesADatabaseOfV296TheIndexAFreshOneHasWithItsStatisticsAndKeepsEveryRow(): void
+    public function testTheStepGivesADatabaseOfV297TheIndexAFreshOneHasWithItsStatisticsAndKeepsEveryRow(): void
     {
         $fresh = $this->indexes();
         self::assertSame(self::INDEXES, array_keys($fresh), 'A fresh database has the index.');
@@ -69,8 +69,8 @@ final class V297NfoFilledIndexTest extends TestCase
         self::assertSame([], $this->indexes());
         $rows = $this->rows();
         $logger = self::createStub(LoggerInterface::class);
-        $step = new V297NfoFilledIndex();
-        self::assertSame(297, $step->targetVersion());
+        $step = new V298NfoFilledIndex();
+        self::assertSame(298, $step->targetVersion());
 
         self::assertTrue($step->apply($this->db, new SchemaDdlOperations($this->main, $logger), $logger)->isSuccess());
         self::assertSame($fresh, $this->indexes());

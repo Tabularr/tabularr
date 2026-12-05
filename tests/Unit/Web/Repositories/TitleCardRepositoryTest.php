@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Repositories;
 
 use App\Config\SettingsRegistry;
 use App\Core\Database\Changes\ConnectionChangeProbe;
+use App\Core\Database\Changes\RunningWriters;
 use App\Core\Database\Schema\CacheSchema;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Utils\MonotonicClock;
@@ -15,6 +16,8 @@ use App\MediaTable\Presets\AdditionalFiles;
 use App\Web\Models\MediaQueryState;
 use App\Web\Models\TitleCard;
 use App\Web\Models\TitleCardPage;
+use App\Web\Query\FolderCountLock;
+use App\Web\Query\KeptFolderViews;
 use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Query\PreparedSortFiles;
 use App\Web\Query\SharedTitleSets;
@@ -37,6 +40,9 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
     private string $sortsFolder;
     private float $now = 1000.0;
     private int $fills = 0;
+
+    /** Whether a task run runs, which builds a view that {@see KeptFolderViews} keeps. */
+    private bool $running = false;
 
     protected function setUp(): void
     {
@@ -62,10 +68,21 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO media_files (id, file_path, filename, file_extension, file_size, file_mtime, created_at, library_id) VALUES (700, '/m/loose.txt', 'loose.txt', 'txt', 1, 1, '2026-01-01', 1)");
 
         self::assertTrue($this->db->exec("ATTACH DATABASE ':memory:' AS runtime"), $this->db->lastErrorMsg());
-        foreach (RuntimeSchema::sharedTitleSetStatements() as $sql) {
+        foreach ([...RuntimeSchema::sharedTitleSetStatements(), ...RuntimeSchema::keptFolderViewStatements(), ...RuntimeSchema::keptFolderViewReadStatements()] as $sql) {
             self::assertTrue($this->db->exec($sql), $this->db->lastErrorMsg());
         }
         $results = new ResultHandler($this->logger);
+        $writers = new class (fn(): bool => $this->running) implements RunningWriters {
+            /** @param \Closure(): bool $running */
+            public function __construct(private readonly \Closure $running) {}
+
+            public function anyRunning(): bool
+            {
+                return ($this->running)();
+            }
+        };
+        $probe = new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results);
+        $locks = new FolderCountLock(TemporaryDirectory::create('title-set-locks'));
         $clock = self::createStub(MonotonicClock::class);
         $clock->method('now')->willReturnCallback(fn(): float => $this->now);
         $this->sets = new TitleSetMaterializer(
@@ -79,6 +96,8 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
             new FolderGroupCountCacheRepository($this->main, $this->logger, $this->factory),
             new TitleSortValues(new PreparedSortFiles($this->sortsFolder = TemporaryDirectory::create('title-sorts'), $this->logger, new FolderGroupCountCacheRepository($this->main, $this->logger, $this->factory), $clock), new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results), $this->main, $this->factory, $this->logger),
             new SharedTitleSets($this->main, $this->factory, $this->logger, $results, fn(): int => (int) $this->now),
+            new KeptFolderViews($this->main, $this->factory, $this->logger, $results, $probe, $writers, $clock, $locks),
+            $locks,
         );
         $table = self::createStub(MediaTableRepository::class);
         $table->method('inFilterRequest')->willReturnCallback(function (MediaQueryState $state, \Closure $read): mixed {
@@ -365,6 +384,103 @@ final class TitleCardRepositoryTest extends LibraryMutationDatabaseTest
 
         $this->exec("UPDATE media_files SET deleted_at = '2026-11-02' WHERE id = 500");
         self::assertCount(4, $this->page($state)->cards, 'A fresh view reads the change at once.');
+    }
+
+    /**
+     * A set built again after a write reads the view {@see KeptFolderViews} keeps of its filter,
+     * brought up to date from the files the journal names, and lists the titles and counts a full
+     * match of the library lists, whatever a scan writes.
+     *
+     * @param list<array<string, mixed>> $rules
+     */
+    #[DataProvider('keptFilters')]
+    public function testTheMatchesKeptAcrossWritesStayThoseOfAFullMatch(array $rules, bool $kept): void
+    {
+        $this->exec("INSERT INTO libraries (id, name, kind) VALUES (9, 'Work', 'work_folder')");
+        $this->exec('DELETE FROM media_changes');
+        $state = $this->state();
+        $state->filterRules = $rules;
+        $this->running = true;
+        self::assertSame($this->fullMatch($state), self::described($this->page($state)), 'The first set builds the view.');
+        self::assertCount($kept ? 1 : 0, $this->rows('SELECT id FROM runtime.cache_folder_views'));
+
+        $writes = [
+            'a new file of a title' => "INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at, library_id) VALUES (800, 20, '/m/alpha/s3/c.srt', 'c.srt', 'srt', 1, 1, 'now', 1)",
+            'a new file of no title' => "INSERT INTO media_files (id, file_path, filename, file_extension, file_size, file_mtime, created_at, library_id) VALUES (801, '/m/loose2.srt', 'loose2.srt', 'srt', 1, 1, 'now', 1)",
+            'a file removed' => "UPDATE media_files SET deleted_at = 'now' WHERE id = 100",
+            'a removed file back' => 'UPDATE media_files SET deleted_at = NULL WHERE id = 500',
+            'a file moved to another title' => 'UPDATE media_files SET media_item_id = 40 WHERE id = 201',
+            'a media item moved to another title' => 'UPDATE media_items SET media_title_id = 1 WHERE id = 20',
+            'a new extension' => "UPDATE media_files SET file_extension = 'srt' WHERE id = 300",
+            'a file deleted outright' => 'DELETE FROM media_files WHERE id = 400',
+            'a file moved into the work folder' => 'UPDATE media_files SET library_id = 9 WHERE id = 202',
+            'a title renamed' => "UPDATE media_titles SET title = 'zeta' WHERE id = 2",
+        ];
+        foreach ($writes as $write => $sql) {
+            $this->exec($sql);
+            [$page, $fromKeptView] = $this->pageReadingTheKeptView($state);
+            self::assertSame($this->fullMatch($state), self::described($page), 'After ' . $write);
+            self::assertSame($kept, $fromKeptView, 'After ' . $write . ' the set was matched again rather than read from the kept view.');
+        }
+    }
+
+    /** @return iterable<string, array{list<array<string, mixed>>, bool}> */
+    public static function keptFilters(): iterable
+    {
+        yield 'no filter' => [[], true];
+        yield 'the srt extension' => [[['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => ['srt'], 'enabled' => true]], true];
+        // A rule on a title's fields joins the title a second time, beside the filter's own read
+        // of it, which the journal cannot keep, so its set is matched as before.
+        yield 'movie titles' => [[['source' => 'title', 'field' => 'kind', 'operator' => 'eq', 'values' => ['movie'], 'enabled' => true]], false];
+    }
+
+    /**
+     * The titles, counts, and totals the request lists when its set is matched from every file,
+     * with no set kept in this worker or stored for another and no kept view to read, which the
+     * test's kept view is given back after.
+     *
+     * @return array{0: list<array{0: string, 1: int}>, 1: list<int|bool>}
+     */
+    private function fullMatch(MediaQueryState $state): array
+    {
+        $this->sets->dropKeptSets();
+        $this->exec('DELETE FROM runtime.cache_title_set_positions');
+        $this->exec('DELETE FROM runtime.cache_title_sets');
+        $this->exec('UPDATE runtime.cache_folder_views SET stale = 1');
+        $running = $this->running;
+        $this->running = false;
+        [$page, $fromKeptView] = $this->pageReadingTheKeptView($state);
+        self::assertFalse($fromKeptView, 'The full match read the kept view.');
+        $described = self::described($page);
+        $this->running = $running;
+        $this->sets->dropKeptSets();
+        $this->exec('DELETE FROM runtime.cache_title_set_positions');
+        $this->exec('DELETE FROM runtime.cache_title_sets');
+        $this->exec('UPDATE runtime.cache_folder_views SET stale = 0');
+
+        return $described;
+    }
+
+    /**
+     * The request's page, and whether its set's matches were copied from the kept view.
+     *
+     * @return array{0: TitleCardPage, 1: bool}
+     */
+    private function pageReadingTheKeptView(MediaQueryState $state): array
+    {
+        [$page, $runs] = $this->db->countingStatements(fn(): TitleCardPage => $this->page($state));
+        $copied = array_filter(array_keys($runs), static fn(string $sql): bool => str_contains($sql, 'FROM "runtime"."cache_folder_view_dirs" WHERE view_id'));
+
+        return [$page, $copied !== []];
+    }
+
+    /** @return array{0: list<array{0: string, 1: int}>, 1: list<int|bool>} */
+    private static function described(TitleCardPage $page): array
+    {
+        return [
+            array_map(static fn(TitleCard $card): array => [$card->name(), $card->matches], $page->cards),
+            [$page->totalTitles, $page->totalMatches, $page->untitledFiles, $page->albumsOnly],
+        ];
     }
 
     /** A view with no filter reuses its set while no file changed, whatever else was written. */

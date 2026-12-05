@@ -120,6 +120,10 @@ final class WebDefinitions
             TreeRepository::class                             => autowire(),
             MediaTableService::class                        => autowire()
                 ->constructorParameter('nfoTitleSource', get(\App\Web\Services\NfoTitleSource::class)),
+            // PHP-DI skips an optional parameter, and a repository left without the kept orders
+            // sorts the whole Flat view again for every page.
+            \App\Web\Repositories\MediaTableRepository::class => autowire()
+                ->constructorParameter('keptFlatOrders', get(\App\Web\Query\KeptFlatOrders::class)),
             FilterVocabularyProvider::class                   => autowire(),
             TitleTagReferenceStore::class                     => get(\App\MediaTable\Presets\UiPresetRepository::class),
             TitleTagPinStore::class                           => get(\App\Web\Repositories\PathNavRepository::class),

@@ -167,6 +167,7 @@ App\Library\Health\MissingLibraryRootHealthCheck
 App\Library\Health\OutsideLibraryFilesHealthCheck
 App\Library\Health\OwedRefreshHealthCheck
 App\Library\Identity\FilmPartStacks
+App\Library\Libraries\LibraryEditLock
 App\Library\Libraries\LibraryFirstScans
 App\Library\Libraries\Location\MediaLocationMoveJournal
 App\Library\Merge\MediaTitleOwedMerges
@@ -492,6 +493,7 @@ App\Web\Query\MediaTableTitleTagRuleMatcher
 App\Web\Query\PreparedSortFiles
 App\Web\Query\StyleWhenQueryBuilder
 App\Web\Query\TransientCountMemo
+App\Web\Repositories\MediaTableRepository
 App\Web\Repositories\TreeRepository
 App\Web\Routing\Router
 App\Web\Security\ApiTokenFingerprint

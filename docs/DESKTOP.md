@@ -285,7 +285,12 @@ and on macOS one whose connection the Server did not accept within 2 s.
 4. A `runtime/startup/startup-issue.txt` written after the launch replaces the splash with its text.
    A start that never answers shows what `schtasks` said, else the start log's path. Either way
    the splash offers Start Server and keeps probing, because the supervisor goes on trying by
-   itself, so a port that frees brings the window to the app with nothing clicked. A report
+   itself, so a port that frees brings the window to the app with nothing clicked. Until Start
+   Server is clicked, the window reads the report again at each probe and shows it whenever it
+   changed, because the supervisor writes it again and names each new program that takes the port.
+   `desktop/assets/splash-message.js` draws the plain text: an empty line parts two paragraphs, a
+   line that starts with `- ` is an item of a bulleted list, and a line indented by four spaces is a
+   path or a command in a monospace font, so the same text reads as it is in a notification or a log. A report
    older than the supervisor's `runtime/startup/served` marker is one the Server has outgrown,
    and the window ignores it, as the tray and Start do.
 5. On Linux the window does not start the Server by itself. The splash says nothing for about

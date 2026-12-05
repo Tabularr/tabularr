@@ -13,7 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v297 to v298: a trigram index of every file's name, which the Media table's Search box reads, so a
+ * v298 to v299: a trigram index of every file's name, which the Media table's Search box reads, so a
  * search finds the files whose name holds a word without reading every file.
  *
  * The search tested `filename LIKE '%word%'` on each file, which read all of `media_files`: a search
@@ -26,7 +26,7 @@ use App\Core\Models\Result;
  * file written meanwhile waits for the step rather than being left out. A second run finds the index
  * and its triggers and makes and fills nothing again.
  */
-final class V298FileNameSearchIndex implements MigrationStep
+final class V299FileNameSearchIndex implements MigrationStep
 {
     /** The index, copied from GeneralSearchIndexSchema::fileNameDdl() when the step shipped. */
     private const string INDEX = "CREATE VIRTUAL TABLE IF NOT EXISTS fts5_search_file_names USING fts5(
@@ -60,7 +60,7 @@ final class V298FileNameSearchIndex implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 298;
+        return 299;
     }
 
     public function describe(): string

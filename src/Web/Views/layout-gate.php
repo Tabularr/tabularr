@@ -43,7 +43,7 @@ $assetRoot = $assetStamp->webRoot;
 $cssDir = $assetRoot . '/assets/css/app';
 $refreshSeconds = Cast::toInt($refreshSeconds ?? 0);
 
-// Same ?v=<filemtime> stamping the other layouts use, so a changed file is a changed URL.
+// Same ?v=<hash of the file> stamping the other layouts use, so a changed file is a changed URL.
 // fonts.css and tokens.css come first and the themes after them in the same layer, as in
 // layout.php, because a theme overrides the defaults tokens.css gives on `:root` only by coming
 // later. light.css is the `:root` fallback that every other theme overrides by coming later, so

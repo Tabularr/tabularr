@@ -437,20 +437,21 @@ The installer and the supervisor both check whether the port is already taken be
 tries to bind, and they name what holds it:
 
 ```
-Another program is using port 7676, so Tabularr cannot start.
-  It is C:\Tools\python.exe (pid 4242).
-  Close it, or give Tabularr another port:
-  set "server.port" to a free one, such as 7677, in
-  C:\ProgramData\Tabularr\config.json,
-  as an administrator if Windows refuses to open it,
-  then start Tabularr again.
-  If other devices on your network use Tabularr,
-  the Windows Firewall rule named Tabularr has to
-  allow the new port. Running the installer again
-  moves it, or, for port 7677, an administrator
-  runs this command in PowerShell:
-  Set-NetFirewallRule -DisplayName Tabularr -LocalPort 7677
+Another program is using port 7676, so Tabularr cannot start. It is C:\Tools\python.exe (pid 4242).
+
+To start Tabularr, do one of these:
+- Close that program.
+- Give Tabularr another port. Set "server.port" to a free one, such as 7677, in this file, as an administrator if Windows refuses to open it, and then start Tabularr again:
+    C:\ProgramData\Tabularr\config.json
+
+If other devices on your network use Tabularr, the Windows Firewall rule named Tabularr has to allow the new port. Running the installer again moves it, or an administrator runs this command in PowerShell:
+    Set-NetFirewallRule -DisplayName Tabularr -LocalPort 7677
 ```
+
+Each paragraph is one line that the reader wraps, an empty line parts two paragraphs, a line that
+starts with `- ` is a way out, and a path or a command stands on a line of its own, indented by
+four spaces. The desktop window's start screen shows the ways out as a bulleted list and the path
+and the command in a monospace font, and a log or a notification shows the same plain text.
 
 That block goes to the installer's transcript, to WinSW's log, and to the app's own `app.log`,
 so Settings → Logs shows it too. `post-install.ps1` checks before it registers anything, and

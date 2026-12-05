@@ -2828,6 +2828,14 @@ final class SettingsRegistry
     public const int KEPT_FOLDER_VIEWS_MAX = 12;
 
     /**
+     * How many Flat view orders Tabularr keeps across a scan's writes, see
+     * {@see \App\Web\Query\KeptFlatOrders}. An order keeps a row for each file the view shows in
+     * runtime.db, about 25 bytes with its index, so six orders of a library of a million files
+     * take about 150 MB at most, and the order read longest ago makes room for a new one.
+     */
+    public const int KEPT_FLAT_ORDERS_MAX = 6;
+
+    /**
      * How long a kept Folder view stays after a page last read it, in days, see
      * {@see \App\Web\Query\KeptFolderViews::prune()}.
      */

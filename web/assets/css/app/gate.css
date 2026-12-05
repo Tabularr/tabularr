@@ -121,7 +121,6 @@
 
 .gate-steps {
     margin: 0;
-    padding-left: var(--space-7);
     color: var(--text);
     line-height: 1.6;
 }

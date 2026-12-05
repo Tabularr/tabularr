@@ -146,6 +146,8 @@ final class IdSequenceFloor
         'cache_folder_view_members.view_id'                => 'A row of runtime cache_folder_views.',
         'cache_folder_view_members.dir_id'                 => 'A row of runtime cache_folder_view_dirs.',
         'cache_folder_view_members.file_id'                => 'A file of the database a kept Folder view was built from, which a restore never reads, because the restored change journal has a new token and the view is built again.',
+        'cache_flat_order_files.order_id'                  => 'A row of runtime cache_flat_orders.',
+        'cache_flat_order_files.file_id'                   => 'A file of the database a kept Flat view order was built from, which a restore never reads, because the restored change journal has a new token and the order is built again.',
         'cache_title_set_positions.set_id'               => 'A row of runtime cache_title_sets.',
     ];
 

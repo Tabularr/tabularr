@@ -12,6 +12,7 @@ use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\BootError;
 use App\Kernel\Bootstrap;
+use App\MediaTable\Fields\MediaTableMetadata;
 use App\Web\Http\Request;
 use App\Web\WebKernel;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -75,12 +76,16 @@ final class HotRequestStatementsTest extends TestCase
      * connection makes the pages that show Title Matching read its matches and its connection, about
      * ten statements each, which the stored counts answer on every worker.
      *
+     * The Folder view reads the files of each folder its block lists with one statement, prepared
+     * once and run again for each folder, so its first block, which lists a hundred folders of one
+     * file each, runs that statement a hundred times, and both of its budgets hold those runs.
+     *
      * @var array<string, array{steady: int, secondWorker: int}>
      */
     private const array BUDGETS = [
         'media page' => ['steady' => 84, 'secondWorker' => 119],
-        'media page in folder view' => ['steady' => 112, 'secondWorker' => 114],
-        'folder view block' => ['steady' => 32, 'secondWorker' => 32],
+        'media page in folder view' => ['steady' => 210, 'secondWorker' => 212],
+        'folder view block' => ['steady' => 130, 'secondWorker' => 130],
         'flat view block' => ['steady' => 27, 'secondWorker' => 28],
         'top bar alerts' => ['steady' => 37, 'secondWorker' => 37],
         'top bar health' => ['steady' => 33, 'secondWorker' => 33],
@@ -190,9 +195,13 @@ final class HotRequestStatementsTest extends TestCase
     }
 
     /**
-     * Two series, of three files and two, in the one library the configuration names, whose path
-     * holds series, so the Series Files at Title Depth check reads the library's titles. Show One is
-     * matched on TMDB, so the Title Matching figures read the provider's matches.
+     * Two series, of three files and two, and a third whose files each sit in a season folder of
+     * their own, in the one library the configuration names, whose path holds series, so the Series
+     * Files at Title Depth check reads the library's titles. Show One is matched on TMDB, so the Title
+     * Matching figures read the provider's matches. The third series has as many folders as a block
+     * holds rows, so the Folder view's first page lists only some of its folders, and the page cannot
+     * learn the view's totals from the folders it lists, as it can when a page holds them all. The
+     * page then reaches the count a person's first load after an update met.
      */
     private function seed(): void
     {
@@ -201,16 +210,21 @@ final class HotRequestStatementsTest extends TestCase
         self::assertGreaterThan(0, $libraryId, 'The start made no library row.');
         $connectionId = (int) $db->querySingle("SELECT id FROM connections WHERE type = 'themoviedb' LIMIT 1");
         self::assertGreaterThan(0, $connectionId, 'The start made no row for the TMDB connection.');
+        $shows = $this->root . '/media/Shows/';
+        $seasons = array_map(static fn(int $season): string => sprintf('Season %03d/e1.mkv', $season), range(1, MediaTableMetadata::GRID_BLOCK_ROWS));
+        // The files of each title, by title, beside its id.
+        $titles = ['Show One' => [1, ['e1.mkv', 'e2.mkv', 'e3.mkv']], 'Show Two' => [2, ['e1.mkv', 'e2.mkv']], 'Many Seasons' => [3, $seasons]];
+        $db->exec('BEGIN');
         $fileId = 0;
-        foreach (['Show One' => [1, 3], 'Show Two' => [2, 2]] as $title => [$titleId, $files]) {
-            $folder = $this->root . '/media/Shows/' . $title;
+        foreach ($titles as $title => [$titleId, $files]) {
+            $folder = $shows . $title;
             $this->insert($db, 'INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (:id, :title, :path, :kind, :at, :at)', [':id' => $titleId, ':title' => $title, ':path' => $folder, ':kind' => 'series', ':at' => '2026-08-31 00:00:00']);
             $this->insert($db, 'INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES (:id, :id, :at, :at)', [':id' => $titleId, ':at' => '2026-08-31 00:00:00']);
-            for ($episode = 1; $episode <= $files; $episode++) {
+            foreach ($files as $file) {
                 $fileId++;
                 $this->insert($db, 'INSERT INTO media_files (id, library_id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (:id, :library, :item, :path, :name, :ext, 1024, 1, :at)', [
-                    ':id' => $fileId, ':library' => $libraryId, ':item' => $titleId, ':path' => $folder . '/e' . $episode . '.mkv',
-                    ':name' => 'e' . $episode . '.mkv', ':ext' => 'mkv', ':at' => '2026-08-31 00:00:00',
+                    ':id' => $fileId, ':library' => $libraryId, ':item' => $titleId, ':path' => $folder . '/' . $file,
+                    ':name' => basename($file), ':ext' => 'mkv', ':at' => '2026-08-31 00:00:00',
                 ]);
             }
         }
@@ -218,6 +232,7 @@ final class HotRequestStatementsTest extends TestCase
         $this->insert($db, "INSERT INTO metadataprovider_titles (connection_id, media_title_id, service, provider_id, match_kind, fetched_at, created_at, updated_at) VALUES (:connection, 1, 'tmdb', '7', 'search', :at, :at, :at)", [
             ':connection' => $connectionId, ':at' => '2026-08-31 00:00:00',
         ]);
+        $db->exec('COMMIT');
         $db->close();
     }
 

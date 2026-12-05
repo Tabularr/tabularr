@@ -1068,6 +1068,80 @@ final class LibraryConfigSyncServiceTest extends TestCase
         ], requirePathsExist: false)->isSuccess());
     }
 
+    /**
+     * Move to Library answers before the files under the path are pointed at their new library,
+     * and a process that stops in between, as at a restart of the service, never runs that rewrite.
+     * The save leaves config.json unstamped, so the next start's sync points every file at its
+     * library, rather than leaving the moved files in the library they left.
+     */
+    public function testAStopBeforeTheFollowUpOfAMoveLeavesTheNextStartToPointTheFiles(): void
+    {
+        $this->affinityInputs = [
+            Result::successWithArray([['library_id' => 1, 'path' => '/media/Series/TV-MAIN']]),
+            Result::successWithArray([['library_id' => 2, 'path' => '/media/Series/TV-MAIN']]),
+        ];
+        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
+        $this->libraryRepository->expects(self::never())->method('recomputeMediaFileLibraryAffinityUnder');
+        $this->libraryRepository->expects(self::once())->method('recomputeMediaFileLibraryAffinity')->willReturn(Result::success());
+
+        $saved = $this->service()->saveLibraries([
+            'films' => ['name' => 'Films', 'paths' => []],
+        ], requirePathsExist: false, deferAffinity: true);
+        // The process stops here, and the next one starts with what the save stored.
+        $this->storedSettings = $this->writtenSettings;
+        $next = $this->service()->syncFromConfigIfNeeded();
+
+        self::assertTrue($saved->isSuccess(), $saved->getMessage());
+        self::assertTrue($next->isSuccess() && !$next->isNoOp(), 'the next start syncs config.json again: ' . $next->getMessage());
+    }
+
+    /**
+     * The follow-up of a move points the files under the path at their library and then stamps
+     * config.json as synced, so the next start reads nothing again.
+     */
+    public function testTheFollowUpOfAMoveStampsTheSyncSoTheNextStartReadsNothingAgain(): void
+    {
+        $this->affinityInputs = [
+            Result::successWithArray([['library_id' => 1, 'path' => '/media/Series/TV-MAIN']]),
+            Result::successWithArray([['library_id' => 2, 'path' => '/media/Series/TV-MAIN']]),
+        ];
+        $this->libraryRepository->method('syncFromConfig')->willReturn(Result::successWithArray([]));
+        $this->libraryRepository->expects(self::never())->method('recomputeMediaFileLibraryAffinity');
+        $this->libraryRepository->expects(self::once())->method('recomputeMediaFileLibraryAffinityUnder')
+            ->with(['/media/Series/TV-MAIN'])->willReturn(Result::success());
+
+        $service = $this->service();
+        $saved = $service->saveLibraries([
+            'films' => ['name' => 'Films', 'paths' => []],
+        ], requirePathsExist: false, deferAffinity: true);
+        $value = $saved->getValue();
+        self::assertIsArray($value);
+        $followed = $service->settleDeferredAffinity(Cast::toStringList($value['affinity_paths'] ?? []), Cast::toString($value['config_hash'] ?? ''));
+        $this->storedSettings = $this->writtenSettings;
+
+        self::assertTrue($followed->isSuccess(), $followed->getMessage());
+        self::assertTrue($this->service()->syncFromConfigIfNeeded()->isNoOp());
+    }
+
+    /**
+     * A follow-up whose rewrite failed stamps nothing, so the next start points the files, and one
+     * that finds config.json changed by a save since leaves the stamp to that save.
+     */
+    public function testAFollowUpStampsOnlyAfterItsRewriteAndOnlyTheFileItsSaveWrote(): void
+    {
+        $this->libraryRepository->method('recomputeMediaFileLibraryAffinityUnder')->willReturnOnConsecutiveCalls(
+            Result::databaseFailure('database is locked')->withCategory('LibraryRepository'),
+            Result::success(),
+        );
+        $hash = (string) sha1_file($this->configPath);
+
+        self::assertTrue($this->service()->settleDeferredAffinity(['/media/Series/TV-MAIN'], $hash)->isFailure());
+        self::assertSame([], $this->writtenSettings);
+        file_put_contents($this->configPath, '{"libraries":{"films":{}},"connections":{}}');
+        self::assertTrue($this->service()->settleDeferredAffinity(['/media/Series/TV-MAIN'], $hash)->isNoOp());
+        self::assertSame([], $this->writtenSettings);
+    }
+
     /** An affinity read that fails before the write refuses the save and writes nothing. */
     public function testAFailedAffinityReadRefusesTheSaveBeforeAnyWrite(): void
     {

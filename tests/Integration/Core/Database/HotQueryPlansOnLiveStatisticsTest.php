@@ -10,9 +10,11 @@ use App\Core\Utils\RowCast;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Identity\MediaTitleMovePairRepository;
+use App\MediaTable\Fields\MediaTableMetadata;
 use App\Nfo\Source\NfoSource;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\FolderGroupQueryBuilder;
+use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Query\SharedTitleSets;
 use App\Web\Repositories\CompareProvidersRepository;
 use App\Web\Repositories\CompareSites;
@@ -163,6 +165,42 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         self::assertStringContainsString('USING COVERING INDEX idx_nfo_files_written', $plan);
         self::assertStringContainsString('USING INDEX idx_nfo_files_filled', $plan);
         self::assertDoesNotMatchRegularExpression('/SCAN nfo_files(?! USING)/', $plan);
+    }
+
+    /**
+     * SPEED-HUNT 3: a Folder view slice seeks its folder whatever the sort, so sorted by Path, or
+     * by a key the catalog does not know, it no longer reads the whole path index for every
+     * folder on the page: 4.0 to 4.2 ms against 1,043 to 6,144 ms a folder on a large library.
+     * Every sort key of the column catalog is planned, and a key no column has.
+     */
+    public function testAFolderViewSliceSeeksItsFolderForEverySortKey(): void
+    {
+        $keys = ['an-unknown-key'];
+        foreach (MediaTableMetadata::columns() as $column) {
+            $key = RowCast::string($column['sort_key'] ?? null);
+            if ($key !== '') {
+                $keys[] = $key;
+            }
+        }
+        $keys = array_values(array_unique($keys));
+        self::assertGreaterThan(100, count($keys), 'The catalog lost its sort keys.');
+
+        $builder = new MediaTableQueryBuilder();
+        $scans = [];
+        foreach ($keys as $key) {
+            foreach (['asc', 'desc'] as $direction) {
+                $state = $this->folderState();
+                $state->sort = MediaTableMetadata::normalizeSortKey($key);
+                $state->dir = $direction;
+                $slice = $builder->buildFolderSliceQuery($state, ['file.filename', 'file.file_size'])->forDirectory('/media/Series/Show/Season 01', 0, 100);
+                $plan = $this->planOf($slice);
+                if (preg_match('/SEARCH mf USING (COVERING )?INDEX \w+ \(directory=\?/', $plan) !== 1) {
+                    $scans[] = $key . ' ' . $direction . ': ' . $plan;
+                }
+            }
+        }
+
+        self::assertSame([], $scans, 'These Folder view slices do not seek their folder.');
     }
 
     private function folderState(): MediaQueryState

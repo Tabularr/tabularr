@@ -3305,8 +3305,6 @@ var
   Ending: String;
 begin
   IssueText := StartupIssueText();
-  // The waiting service's sentence wraps at 150%, and the report's indent makes it look like two.
-  StringChangeEx(IssueText, '  {#AppName} Server is waiting', #13#10 + '{#AppName} Server is waiting', True);
   if SelectedShapeIsTask() then
     Ending := 'Close that program, then open {#AppName}.'
   // The waiting service's own report ends with the sentence.

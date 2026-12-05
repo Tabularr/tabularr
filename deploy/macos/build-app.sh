@@ -190,6 +190,15 @@ BUILD="${BUILD:-0}"
 
 if [ -z "$WINDOW" ]; then
     command -v cargo >/dev/null || die "cargo is not installed, and no --window was given"
+    # Only rustup's cargo reads desktop/rust-toolchain.toml. A cargo installed another way, such as
+    # Homebrew's rust, compiles with its own version and says nothing, so the version it answers in
+    # desktop/ is compared with the pin before anything compiles.
+    PINNED_RUST="$(sed -n 's/^channel *= *"\([0-9][0-9.]*\)"$/\1/p' "$APP_ROOT/desktop/rust-toolchain.toml")"
+    [ -n "$PINNED_RUST" ] || die "desktop/rust-toolchain.toml names no channel of the form 1.2.3"
+    case "$(cd "$APP_ROOT/desktop" && cargo --version)" in
+        "cargo $PINNED_RUST "*) ;;
+        *) die "the cargo on the PATH answers \"$(cd "$APP_ROOT/desktop" && cargo --version)\" in desktop/, and desktop/rust-toolchain.toml pins Rust $PINNED_RUST. Only rustup's cargo follows the pin, so put rustup's cargo first on the PATH." ;;
+    esac
     log "building the window for macOS $MINIMUM_MACOS and later"
     # A warning in Tabularr's own crate stops the build, as it does in deploy/linux/build-desktop.sh.
     # `cargo rustc` hands `-D warnings` to the crate itself and not to its dependencies, whose lints

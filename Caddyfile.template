@@ -199,8 +199,8 @@
 	# of 20-40 ms of PHP. That is the "settings pages are not instant any more"
 	# regression; it is not any one page's markup or query.
 	#
-	# layout.php stamps ?v=<filemtime> on every URL it emits, so a changed file is
-	# a changed URL: those responses can be cached forever and never revalidated.
+	# layout.php stamps ?v=<hash of the file's bytes> on every URL it emits, so a changed
+	# file is a changed URL: those responses can be cached forever and never revalidated.
 	@versioned_asset {
 		path /assets/*
 		query v=*

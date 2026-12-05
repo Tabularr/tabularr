@@ -464,6 +464,21 @@ class MediaQueryState
     }
 
     /**
+     * A copy whose rules read the database's own tables rather than the TEMP tables this request
+     * filled, the sets of {@see self::$materializedFilterSets} and the rollups of
+     * {@see self::$useMaterializedCalcRollups}. It matches the same files, because each of those
+     * picks a plan rather than a row set.
+     */
+    public function withoutTempTables(): self
+    {
+        $copy = clone $this;
+        $copy->materializedFilterSets = [];
+        $copy->useMaterializedCalcRollups = false;
+
+        return $copy;
+    }
+
+    /**
      * A copy that tests `$membership` in place of the filter rules, the search and the task
      * results, which `$match` carries. The scopes stay, so the rows shown keep them. The
      * caller's state keeps its job, which the Result cells read.

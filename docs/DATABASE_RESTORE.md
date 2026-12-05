@@ -162,11 +162,20 @@ a new ID is new to the caches and to a webhook address a service holds as well.
 `IdSequenceFloorTest` holds every runtime column named like an ID to its list.
 
 The settling also gives the staged file's change journal a new token. runtime.db keeps the folder
-counts of Folder views and brings them up to date from the journal's rows, but the files a backup
-brings back differ from the replaced database's with no row for any of them, so a kept view whose
-token differs is built again rather than read, as CACHING.md "Kept Folder views" says. A backup
+counts of Folder views and the file orders of Flat views, and brings them up to date from the
+journal's rows, but the files a backup brings back differ from the replaced database's with no row
+for any of them, so a kept view or order whose token differs is built again rather than read, as
+CACHING.md "Kept Folder views" and "Kept Flat view orders" say. A backup
 from before the journal has no token to renew, and gets a new one when the update creates the
 journal, as a new database does.
+
+It moves every library generation of the staged file up by at least a million million as well,
+after it gives each library and the files outside every library a generation of its own. A stored
+set of the Posters view, a Folder view's set, and a prepared sort hold for five minutes while the
+stamp of the files stands, the sum of those generations and the newest file ID, and a backup can
+reach a stamp under which the replaced database stored a set of other files. A library a view
+names after the restore is one of the staged file or a new one, because the ID sequences were
+raised, so every stamp a view reads is new. `TitleSetsAcrossWorkersTest` restores such a backup.
 
 | Landing | Where it settles |
 |---|---|
