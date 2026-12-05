@@ -238,6 +238,13 @@
     resize: none;
 }
 
+/* The sentence under the checks keeps the gap the dialog's fields keep between them. The status
+   line after it, which says why Continue did nothing, takes the body's whole width, so a long
+   reason reads in a line or two rather than in a narrow column beside the buttons. */
+.preset-share-note {
+    margin-top: var(--space-8);
+}
+
 /* One preset of a collection's review. */
 .preset-review-member {
     display: flex;

@@ -79,20 +79,26 @@ shot("column-builder", {}, async (page) => {
     return page.locator("#column-builder-modal .modal-content");
 });
 
-// The Style Preset Builder holding Tabularr Default, a style preset every install has, with the
-// column picker of its first style open, which groups the columns by their source.
+// The right side of the Style Preset Builder holding Tabularr Default, a style preset every install has: each
+// style's When, its Style, and the preview of how a cell looks, from the column headings to the builder's buttons.
+// The left side holds the columns, which filter-builder shows with its column picker open.
 shot("style-builder", {}, async (page) => {
     await openMediaTable(page);
     const preset = await presetNamed(page, "style", "Tabularr Default");
     await page.evaluate((id) => window.mediaUi.openStyleBuilder(String(id)), preset);
     await settle(page);
     const modal = page.locator("#style-builder-modal .modal-content");
-    await modal.locator(".columns-picker-trigger").first().click();
-    await settle(page);
     await page.mouse.move(0, 0);
     await settle(page);
+    const box = await modal.boundingBox();
+    const when = await modal.locator(".sbh-when").first().boundingBox();
+    if (box === null || when === null) {
+        throw new Error("The Style Preset Builder or its When heading is not on screen.");
+    }
+    const left = when.x - 24;
+    const top = when.y - 16;
 
-    return modal;
+    return {clip: {x: left, y: top, width: box.x + box.width - left, height: box.y + box.height - top}};
 });
 
 // The Media Table on the showcase's TV Shows library with the Sources column preset. Each of its
@@ -377,7 +383,8 @@ function around(boxes) {
 }
 
 // The Filter Preset Builder on Video Files, a filter preset every install starts with, with its preset menu
-// open on Export, Import, and Share. The menu opens above the dialog, so the shot holds both.
+// open on Export, Import, and Share, and the pointer on Share, which shows it hovered as a person pointing at
+// it sees it. The menu opens above the dialog, so the shot holds both.
 shot("share-preset-menu", {}, async (page) => {
     await openMediaTable(page);
     const preset = await presetNamed(page, "filter", "Video Files");
@@ -387,7 +394,7 @@ shot("share-preset-menu", {}, async (page) => {
     await modal.locator('[data-action="builder.toggle-hamburger"]').click();
     const menu = page.locator("#filter-builder-hamburger-menu");
     await menu.waitFor();
-    await page.mouse.move(0, 0);
+    await menu.locator('[data-action="builder.share-preset"]').hover();
     await settle(page);
 
     return {clip: around([await modal.boundingBox(), await menu.boundingBox()])};

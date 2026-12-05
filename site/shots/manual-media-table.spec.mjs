@@ -268,10 +268,17 @@ shot("episode-orders", {viewport: {width: 1440, height: 1100}}, async (page) => 
     return card;
 });
 
-// The side by side list of Batman: The Brave and the Bold, whose files no TMDB order fits.
-shot("compare-episodes", {viewport: {width: 1600, height: 1000}}, async (page) => {
+// The side by side list of The Prince of Tennis II, an anime whose files no TMDB order fits: its first season
+// holds TMDB Aired's numbers, and the files of its later seasons, which TMDB counts as specials or not at all,
+// show Different Episode Number, Needs Review, and Not in This Order in the State column. The window is tall
+// enough for the first season and the rows after it under the dialog's order and its counts.
+shot("compare-episodes", {viewport: {width: 1600, height: 1400}}, async (page) => {
     const rows = await openOrders(page, "needs");
-    await rows.filter({hasText: "Batman: The Brave and the Bold"}).first().getByRole("button", {name: "Compare Episodes"}).click();
+    const series = rows.filter({hasText: "The Prince of Tennis II"}).first();
+    if (await series.count() === 0) {
+        throw new Error("The showcase holds no Episode Orders card for The Prince of Tennis II under Needs You.");
+    }
+    await series.getByRole("button", {name: "Compare Episodes"}).click();
     const modal = dialog(page);
     await modal.locator("tbody tr").first().waitFor();
     await settle(page);

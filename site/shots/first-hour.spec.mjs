@@ -27,14 +27,28 @@ shot("detail-sources", {}, async (page) => {
 });
 
 // The Filter Preset Builder holding the showcase's filter preset of Japanese first audio and
-// English second.
-shot("filter-builder", {}, async (page) => {
+// English second, with the column picker of its last row open under the two rows above it, which
+// groups the columns by their source. The window is tall enough for the picker to open downward,
+// and the shot holds the dialog and the picker.
+shot("filter-builder", {viewport: {width: 1600, height: 1300}}, async (page) => {
     await openMediaTable(page);
     const preset = await presetNamed(page, "filter", "Japanese + English");
     await page.evaluate((id) => window.mediaUi.openFilterBuilder(String(id)), preset);
     await settle(page);
+    const modal = page.locator("#filter-builder-modal .modal-content");
+    const trigger = modal.locator(".columns-picker-trigger").last();
+    await trigger.click();
+    const picker = page.locator(".columns-picker.popover:visible");
+    await picker.waitFor();
+    await page.mouse.move(0, 0);
+    await settle(page);
+    const [box, opened, row] = [await modal.boundingBox(), await picker.boundingBox(), await trigger.boundingBox()];
+    if (box === null || opened === null || row === null || opened.y < row.y) {
+        throw new Error("The column picker of the last filter row did not open below it.");
+    }
+    const bottom = Math.max(box.y + box.height, opened.y + opened.height) + 16;
 
-    return page.locator("#filter-builder-modal .modal-content");
+    return {clip: {x: box.x, y: box.y, width: box.width, height: bottom - box.y}};
 });
 
 /**
