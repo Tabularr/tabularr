@@ -84,6 +84,9 @@ final readonly class StyleMarkedSets
         'media_title_id' => 'SELECT _f.id AS id FROM %s _k CROSS JOIN media_items _i ON _i.media_title_id = _k.id CROSS JOIN media_files _f ON _f.media_item_id = _i.id',
     ];
 
+    /** The sources of a file's own rows whose rules {@see fileRowSet()} reads from the Media table's set of the rule. */
+    private const array FILE_ROW_SOURCES = ['general', 'release', 'mediamanager_file', 'mediamanager_volume', 'mediamanager_entry'];
+
     /** The field of the Servarr and media server tables an index reads, which V290 made. */
     private const string REMOTE_ADDED = 'remote_added_at';
 
@@ -251,8 +254,102 @@ final readonly class StyleMarkedSets
         if (count($titles) === count($group)) {
             return self::titleSet($group, $alloc);
         }
+        if (count($group) !== 1) {
+            return self::titleRowSet($group, $alloc);
+        }
 
-        return (count($group) === 1 ? self::ruleSets($group[0], $alloc, $now) : null) ?? self::titleRowSet($group, $alloc);
+        return self::ruleSets($group[0], $alloc, $now)
+            ?? self::titleRowSet($group, $alloc)
+            ?? self::fileRowSet($group[0], $alloc)
+            ?? self::completionSet($group[0])
+            ?? self::trackSet($group[0], $alloc);
+    }
+
+    /**
+     * The files whose row of one of a file's own sources meets the rule, its general track, its
+     * release, or its media manager's file, season, or episode, read by the statement that keeps the
+     * Media table's set of that rule, {@see FilterSetSourceBuilder::filterSetSourceForRule()}, so the
+     * set holds every file the rule marks. That statement reads the rows of the one table, about
+     * 30 ms for a media manager's files and 230 ms for the general tracks' extra fields on a library
+     * of a million files, where the table's own statement tests every file. The table's own
+     * condition tests the set's files, which applies the rule that the media manager can be used.
+     * Null for another source, and for a rule a missing row meets, which has no set of rows.
+     *
+     * @param array<string, mixed> $rule
+     * @return array<string, array{from: string, condition: SqlFragment, exact: bool}>|null
+     */
+    private static function fileRowSet(array $rule, SqlPlaceholderAllocator $alloc): ?array
+    {
+        $source = Cast::toString($rule['source'] ?? '');
+        $operator = Cast::toString($rule['operator'] ?? '');
+        if (!in_array($source, self::FILE_ROW_SOURCES, true) || $operator === 'is_null' || FilterValueConditions::isNegativeOperator($operator)) {
+            return null;
+        }
+        $set = FilterSetSourceBuilder::filterSetSourceForRule('style-marks', $rule, false, $alloc);
+        $from = $set === null || $set->negated ? null : (self::KEY_FILES[$set->keyColumn] ?? null);
+
+        return $set === null || $from === null ? null : ['rule.' . $source . '.' . $set->keyColumn => ['from' => $from, 'condition' => new SqlFragment($set->keySelectSql, $set->bindings), 'exact' => false]];
+    }
+
+    /**
+     * The files whose title or season has a completion, read from the entries that make one. A
+     * title's completion has a value when the title has an episode, and a season's when the file's
+     * first episode belongs to a season, because that episode is one of the season's. Every rule
+     * on a completion but `is_null` holds only where it has a value, so the set holds every file
+     * the rule marks, and the table's own condition tests them. Null for another field or rule.
+     *
+     * @param array<string, mixed> $rule
+     * @return array<string, array{from: string, condition: SqlFragment, exact: bool}>|null
+     */
+    private static function completionSet(array $rule): ?array
+    {
+        $source = Cast::toString($rule['source'] ?? '');
+        if (($rule['field'] ?? '') !== 'completion_percent' || !in_array(Cast::toString($rule['operator'] ?? ''), [...self::OPERATORS, 'is_not_null'], true)) {
+            return null;
+        }
+
+        return match ($source) {
+            'calc_title' => ['calc_title.completion_percent' => [
+                'from' => 'SELECT _f.id AS id FROM media_titles _ss CROSS JOIN media_items _i ON _i.media_title_id = _ss.id'
+                    . ' CROSS JOIN media_files _f ON _f.media_item_id = _i.id WHERE %s',
+                'condition' => new SqlFragment('EXISTS (SELECT 1 FROM media_entries _e WHERE _e.media_title_id = _ss.id)'),
+                'exact' => false,
+            ]],
+            'calc_volume' => ['calc_volume.completion_percent' => [
+                'from' => 'SELECT _f.id AS id FROM media_entry_items _ss CROSS JOIN media_entries _e ON _e.id = _ss.media_entry_id'
+                    . ' CROSS JOIN media_files _f ON _f.media_item_id = _ss.media_item_id WHERE %s',
+                'condition' => new SqlFragment('_ss.position = 1 AND _e.media_volume_id IS NOT NULL'),
+                'exact' => false,
+            ]],
+            default => null,
+        };
+    }
+
+    /**
+     * The files with a video, audio, or text track that meets the rule, read from that track table,
+     * as the table's own statement asks whether any track of a file meets it. A rule on no track
+     * position is answered by any track, so the files of those tracks are every file it marks, and
+     * the table's own condition tests them. Video Resolution is read from the track's height rather
+     * than a column, and has no set. Null for another source, and for a negated rule.
+     *
+     * @param array<string, mixed> $rule
+     * @return array<string, array{from: string, condition: SqlFragment, exact: bool}>|null
+     */
+    private static function trackSet(array $rule, SqlPlaceholderAllocator $alloc): ?array
+    {
+        $source = Cast::toString($rule['source'] ?? '');
+        $field = Cast::toString($rule['field'] ?? '');
+        if ($source === 'video' && $field === 'resolution') {
+            return null;
+        }
+        $values = array_values(array_filter(array_map(Cast::toString(...), (array) ($rule['values'] ?? [])), static fn(string $value): bool => $value !== ''));
+        $track = TrackFilterConditions::anyTrackCondition($source, $field, Cast::toString($rule['operator'] ?? ''), $values, $alloc);
+
+        return $track === null ? null : ['track.' . $source => [
+            'from' => 'SELECT ' . $track['alias'] . '.media_file_id AS id FROM ' . $track['table'] . ' ' . $track['alias'] . ' WHERE %s',
+            'condition' => $track['condition'],
+            'exact' => false,
+        ]];
     }
 
     /**

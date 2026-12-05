@@ -217,6 +217,61 @@ final class StyleMarkedSetsTest extends TestCase
     }
 
     /** Past the cap the sets stop, and name one file more than the cap, as the table's statement does. */
+    /**
+     * A style with groups on a file's general track, its release, its video tracks, its media
+     * manager's file, season, or episode, or a title's or a season's completion is read from a set
+     * for each, so its Preview never falls back to the table's statement, which tests every file of
+     * the library: 0.45 to 0.8 s for these three styles on a library of a million files. Each group
+     * here marks a live file, a removed one, and one in a work folder, and the sets name the files
+     * the table names.
+     */
+    #[DataProvider('stylesOfFileRows')]
+    public function testAStyleOfAFilesOwnRowsIsReadFromSets(string $id): void
+    {
+        $this->markEveryGroupOfTheFileRowStyles();
+
+        self::assertNotNull(StyleMarkedSets::plan($this->state(self::shipped($id)), 1_000), $id . ' was left to the statement that reads every file.');
+        [$sets, $table] = $this->both(self::shipped($id));
+        self::assertSame($table, $sets, $id . ' named other files from its sets than from the table.');
+        self::assertNotSame([], $table);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function stylesOfFileRows(): iterable
+    {
+        foreach (['problem-marks', 'release-flag-marks', 'collection-health'] as $id) {
+            yield $id => [$id];
+        }
+    }
+
+    /** Each group of a style a set reads by a file's own rows alone marks one file of each kind, and no group alone holds its style's files. */
+    public function testEachGroupOfAFilesOwnRowsNamesTheFilesTheTableNames(): void
+    {
+        $this->markEveryGroupOfTheFileRowStyles();
+        $rules = [
+            ['source' => 'general', 'field' => 'extra', 'operator' => 'contains', 'values' => ['"IsTruncated"']],
+            ['source' => 'general', 'field' => 'is_streamable', 'operator' => 'eq', 'values' => ['0']],
+            ['source' => 'video', 'field' => 'scan_type', 'operator' => 'eq', 'values' => ['Interlaced']],
+            ['source' => 'video', 'field' => 'frame_rate_mode', 'operator' => 'eq', 'values' => ['VFR']],
+            ['source' => 'mediamanager_file', 'field' => 'quality_cutoff_not_met', 'operator' => 'eq', 'values' => ['1']],
+            ['source' => 'release', 'field' => 'proper', 'operator' => 'eq', 'values' => ['1']],
+            ['source' => 'release', 'field' => 'repack', 'operator' => 'eq', 'values' => ['1']],
+            ['source' => 'calc_title', 'field' => 'completion_percent', 'operator' => 'is_not_null', 'values' => []],
+            ['source' => 'calc_volume', 'field' => 'completion_percent', 'operator' => 'is_not_null', 'values' => []],
+            ['source' => 'mediamanager_volume', 'field' => 'monitored', 'operator' => 'eq', 'values' => ['1']],
+            ['source' => 'mediamanager_entry', 'field' => 'monitored', 'operator' => 'eq', 'values' => ['0']],
+        ];
+        $never = ['source' => 'file', 'field' => 'created_at', 'operator' => 'gt', 'values' => ['2999-01-01']];
+        foreach ($rules as $rule) {
+            // A second group that marks nothing, because a style of one group is left to the table's own indexes.
+            $state = $this->stateOf([['connector' => 'or', 'enabled' => true] + $rule, ['connector' => 'and', 'enabled' => true] + $never]);
+            [$sets, $table] = $this->bothOf($state);
+            $name = $rule['source'] . '.' . $rule['field'];
+            self::assertSame($table, $sets, $name . ' named other files from its set than from the table.');
+            self::assertNotSame([], $table, $name . ' marks no file here, so the test proves nothing.');
+        }
+    }
+
     public function testTheSetsStopOneFilePastTheCap(): void
     {
         [, $table] = $this->both(self::shipped('recently-added'));
@@ -373,6 +428,33 @@ final class StyleMarkedSetsTest extends TestCase
         // A title added this week, written last, because a server's or an app's new row writes its title's date again.
         $titles = $this->ints("SELECT DISTINCT mi.media_title_id FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id WHERE mf.deleted_at IS NULL AND mf.id > {$files[2]} ORDER BY 1");
         $this->exec('UPDATE media_titles SET added_at = ' . ($now - 3 * 86_400) . " WHERE id = {$titles[0]}");
+    }
+
+    /**
+     * Gives each group of Problem Marks and Release Flag Marks a live file it marks, and the file
+     * removed this week and the work folder's file the same rows, which the sets must leave out.
+     */
+    private function markEveryGroupOfTheFileRowStyles(): void
+    {
+        $removed = $this->ints('SELECT id FROM media_files WHERE deleted_at IS NOT NULL ORDER BY id LIMIT 1');
+        $work = $this->ints('SELECT id FROM media_files WHERE library_id = ' . self::WORK_FOLDER . ' ORDER BY id LIMIT 1');
+        $general = $this->ints('SELECT media_file_id FROM mediainfo_general_tracks g JOIN media_files f ON f.id = g.media_file_id WHERE f.deleted_at IS NULL AND f.library_id <> ' . self::WORK_FOLDER . ' ORDER BY 1 LIMIT 2');
+        $video = $this->ints('SELECT DISTINCT media_file_id FROM mediainfo_video_tracks v JOIN media_files f ON f.id = v.media_file_id WHERE f.deleted_at IS NULL AND f.library_id <> ' . self::WORK_FOLDER . ' ORDER BY 1 LIMIT 2');
+        $releases = $this->ints('SELECT media_file_id FROM media_file_releases r JOIN media_files f ON f.id = r.media_file_id WHERE f.deleted_at IS NULL AND f.library_id <> ' . self::WORK_FOLDER . ' ORDER BY 1 LIMIT 2');
+        self::assertCount(1, $removed);
+        self::assertCount(1, $work);
+        self::assertCount(2, $general);
+        self::assertCount(2, $video);
+        self::assertCount(2, $releases);
+        $hidden = $removed[0] . ', ' . $work[0];
+        $this->exec("UPDATE mediainfo_general_tracks SET extra_json = '{\"IsTruncated\":\"Yes\"}' WHERE media_file_id IN ({$general[0]}, {$hidden})");
+        $this->exec("UPDATE mediainfo_general_tracks SET is_streamable = 0 WHERE media_file_id IN ({$general[1]}, {$hidden})");
+        $this->exec("UPDATE mediainfo_video_tracks SET scan_type = 'Interlaced' WHERE media_file_id IN ({$video[0]}, {$hidden})");
+        $this->exec("UPDATE mediainfo_video_tracks SET frame_rate_mode = 'VFR' WHERE media_file_id IN ({$video[1]}, {$hidden})");
+        $this->exec("UPDATE media_file_releases SET proper = 1 WHERE media_file_id IN ({$releases[0]}, {$hidden})");
+        $this->exec("UPDATE media_file_releases SET repack = 1 WHERE media_file_id IN ({$releases[1]}, {$hidden})");
+        // One file of an app that can be used, and one of the app that is off, which the table does not mark.
+        $this->exec('UPDATE mediamanager_files SET quality_cutoff_not_met = 1 WHERE id IN (SELECT MIN(id) FROM mediamanager_files WHERE connection_id = 2 AND media_file_id IS NOT NULL) OR connection_id = 11');
     }
 
     /**
