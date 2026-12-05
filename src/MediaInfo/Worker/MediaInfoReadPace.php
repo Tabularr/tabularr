@@ -19,7 +19,7 @@ use App\Core\Utils\ByteFormatter;
  * so the climb to the ceiling of a fast disk takes a few steps where one read at a time took
  * about 37 s of a 95 s run on a quiet disk with 16 processors. The steps of that first climb
  * last a second rather than four, because only a clear gain moves it, so a fast disk has its
- * number about 4 s into a run rather than 12. When one more is not faster it
+ * number about 3 s into a run rather than 12. When one more is not faster it
  * measures two more, because one slow step must not end the search and because storage that
  * gains a little with each read gains clearly with two. Then it measures one fewer once,
  * because a single spinning drive can deliver the most to one read. Once it has settled it
