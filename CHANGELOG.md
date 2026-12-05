@@ -93,6 +93,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — News, a person's own choices, and limits are drawn in blue rather than amber.** Amber now
+  means only that something is wrong or needs care before acting. A newer release on Settings,
+  Status, in the Updates section, a newer build of a media tool, the developer-only Settings
+  sections and their Dev badge, a file that moved or was renamed in a title's folder history, an
+  extension group you overrode, the New Subtitles line that says List New Subtitles is off, and
+  Edit Subtitles' note that it lists only its first videos now show in the blue information color
+  with the information icon. Failed update checks, Experimental, Deprecated, Lossy, Removes
+  Tracks, and the questions before an action that cannot be taken back stay amber. Edit
+  Subtitles' note also reads as one sentence again, where its words stood in three columns.
+
 - **Security — The Mac app opens a Server only when it carries Tabularr's own signature.** The
   window checks the program on Tabularr's port against the Developer ID signature of Tabularr's
   team, which it reads from its own signature, rather than against the folder the program runs from.

@@ -3,7 +3,7 @@
 
    The default is the 40px tile of a pane header. `--xs` is the 22px tile inside a line of
    text, `--sm` the 28px tile of a section head or a list row, and `--lg` the 52px tile of a
-   player. A tile takes the accent. `--warning` takes the warning tone, `--neutral` is a muted
+   player. A tile takes the accent. `--info` takes the info tone, `--neutral` is a muted
    bordered tile for a kind the app does not know, and `--empty` is a dashed outline for a
    group with no color. `--tone` tints the tile from `--icon-tile-tone`, a color that is
    data, and stays muted while none is set. `is-live` breathes the edge while what the tile
@@ -42,9 +42,9 @@
     height: 52px;
 }
 
-.icon-tile--warning {
-    background: var(--warning-bg);
-    color: var(--warning-icon);
+.icon-tile--info {
+    background: var(--info-bg);
+    color: var(--info-icon);
 }
 
 .icon-tile--neutral {

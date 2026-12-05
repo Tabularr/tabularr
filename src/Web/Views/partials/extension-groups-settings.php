@@ -88,7 +88,7 @@ $builtInNames = array_keys(ExtensionGroupDefaults::BUILT_IN_GROUPS);
                     <?php if ($isBuiltIn && !$isOverridden): ?>
                         <?= Badge::html('Built-in', BadgeTone::Accent) ?>
                     <?php elseif ($isBuiltIn && $isOverridden): ?>
-                        <?= Badge::html('Overridden', BadgeTone::Warning) ?>
+                        <?= Badge::html('Overridden', BadgeTone::Info) ?>
                     <?php else: ?>
                         <?= Badge::html('Custom', BadgeTone::Info) ?>
                     <?php endif; ?>

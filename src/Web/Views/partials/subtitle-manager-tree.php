@@ -98,7 +98,7 @@ $multiple = count($tree->videos) > 1;
     </span>
 </div>
 <?php if ($tree->truncated): ?>
-    <?= Callout::open(CalloutTone::Warning, small: true, extra: 'sm-note', tag: 'p') ?>Only the first <?= ViewEscape::escape(CountFormatter::format($tree->limit)) ?> videos are listed. To see the rest, open <?= OptionName::html('Edit Subtitles') ?> on fewer files or on a folder that holds fewer.<?= Callout::close('p') ?>
+    <?= Callout::open(CalloutTone::Info, small: true, extra: 'sm-note', tag: 'p') ?><span>Only the first <?= ViewEscape::escape(CountFormatter::format($tree->limit)) ?> videos are listed. To see the rest, open <?= OptionName::html('Edit Subtitles') ?> on fewer files or on a folder that holds fewer.</span><?= Callout::close('p') ?>
 <?php endif; ?>
 <?php if ($tree->unlistedFolders !== []): ?>
     <?= Callout::open(CalloutTone::Warning, small: true, attributes: ['data-tooltip' => implode("\n", $tree->unlistedFolders)], extra: 'sm-note', tag: 'p') ?>

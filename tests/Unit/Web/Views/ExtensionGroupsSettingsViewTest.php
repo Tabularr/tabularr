@@ -85,6 +85,7 @@ final class ExtensionGroupsSettingsViewTest extends TestCase
         $row = $this->rowFor($html, $builtIn);
 
         self::assertStringContainsString('>Overridden<', $row);
+        self::assertSame(1, preg_match('#<span class="badge badge--info">Overridden</span>#', $row), 'An override is the person\'s own choice, so its badge takes the info tone and never the warning tone.');
         self::assertStringContainsString('hx-delete', $row, 'An overridden group must offer a reset.');
     }
 

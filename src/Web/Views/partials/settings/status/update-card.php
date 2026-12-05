@@ -107,7 +107,7 @@ $releaseNotes = $notesUrl !== ''
             <dd class="settings-fact-value">
                 <?php if ($state === 'available'): ?>
                     <code><?= ViewEscape::escape($latestVersion) ?></code>
-                    <?= Badge::html('Newer than this installation', BadgeTone::Warning, icon: Icon::StatusWarning) ?>
+                    <?= Badge::html('Newer than this installation', BadgeTone::Info, icon: Icon::StatusInfo) ?>
                     <span class="settings-fact-caption">This installation runs <code><?= ViewEscape::escape($currentVersion) ?></code>. <?= $releaseNotes ?></span>
                 <?php elseif ($state === 'up_to_date'): ?>
                     <?php if ($latestVersion !== ''): ?>
