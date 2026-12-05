@@ -263,11 +263,12 @@ and every set past the newest sixteen, so the tables hold at most sixteen views'
 VIRTUAL_SCROLL.md "Its blocks" says when a stored set is read.
 
 `cache_query_sets`, `cache_query_set_keys`, `cache_query_set_groups`, and `cache_query_set_folders`
-in `runtime.db` hold the filter sets, the rollups of calculated fields, the folders, and the
-Additional Files matches that the Media table builds for a request, stored once for both web
-workers by `SharedQuerySets`, with the change counts each was built at. A rollup is a table of its
-own, `calc_rollup_shared_<key>_<id>`, because each rollup has its own columns. CACHING.md "Shared
-Media table sets" describes them. `RuntimeSchema` creates them, and R102 adds them to an existing
+in `runtime.db` hold the filter sets, the rollups of calculated fields, the folders, the
+Additional Files matches, and the Posters view's matches and sort values that the Media table builds
+for a request, stored once for both web workers by `SharedQuerySets`, with the change counts each was
+built at. A rollup is a table of its own, `calc_rollup_shared_<key>_<id>`, keyed on its join columns
+without a rowid, and a column's sort values are one too, `title_values_shared_<id>`, because each
+has its own columns. CACHING.md "Shared Media table sets" describes them. `RuntimeSchema` creates them, and R102 adds them to an existing
 `runtime.db`. They are safe to empty, because a request that finds no set builds it.
 
 ### Change counts

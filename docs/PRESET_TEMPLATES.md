@@ -159,8 +159,13 @@ conditions on different tables. It reads the rows of each source by that source'
 episodes added this week, and keeps the files those rows belong to that the Media Table shows. A set reads its rows as the
 table does, a title's winning row and only rows of a connection in use, so the count is the table's, and
 `StyleMarkedSetsTest` holds every shipped style it answers to the table's count. Date Added reads a media server's date or else
-the file's modified time, so its two sets hold more files than it marks, and the table's condition tests their files. A style
-with a condition no set reads, such as one on a file's tracks, is counted by the table's statement. The count names the files,
+the file's modified time, so its two sets hold more files than it marks, and the table's condition tests their files. A
+condition on a file's general track, its release, its media manager's file, season, or episode, a title's or a season's
+completion, or any of its video, audio, or text tracks is read from that table's rows that meet it, so Problem Marks, Release
+Flag Marks, and Collection Health are counted from sets too, and the table's condition tests their files. The sets of a
+file's tracks and its general track are read last, because their tables hold a row or more for each file, and the count
+stops once more files than the cap are found, which another set often holds on its own. A style with a
+condition no set reads, such as one on a numbered track or on several sources at once, is counted by the table's statement. The count names the files,
 so a style under the cap draws its first hundred from them and tests no condition again. The dates added have the indexes
 V290 made, which lead with the service on a media server's tables.
 
