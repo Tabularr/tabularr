@@ -85,9 +85,6 @@ App\Web\Repositories\FolderValueRepository
 App\Web\Repositories\GeneralSearchFileScan
 App\Web\Repositories\MediaManagerLookupRepository
 App\Web\Repositories\MediaRowEnrichmentRepository
-App\Web\Repositories\MetadataChoiceTitleRepository
 App\Web\Repositories\NewSubtitleDetailsRepository
-App\Web\Repositories\NfoDetailRepository
 App\Web\Repositories\RunRemovedFileCounts
-App\Web\Repositories\TitleCardRepository
 App\Web\Services\MediaRowEnricher
