@@ -40,7 +40,7 @@ The task decides which file it runs on. A task that works on subtitle files runs
 
 ## What each release runs on
 
-Tabularr works with Bazarr 1.5.4 and 1.6.2, both as a connection and as the caller of a trigger. Bazarr calls the trigger through its external webhook, on every system. The webhook needs Bazarr 1.5.4 or later.
+Tabularr is tested with Bazarr 1.5.4 and 1.6.2, both as a connection and as the caller of a trigger. Bazarr calls the trigger through its external webhook, on every system. The webhook needs Bazarr 1.5.4 or later.
 
 | Bazarr | Runs on | Starts |
 |---|---|---|
