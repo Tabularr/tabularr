@@ -102,7 +102,7 @@ use DI\NotFoundException;
             'type'        => 'tag-input',
             'suggest'     => ValueCatalog::AudioCodec,
             'label'       => 'Audio Encoders to Skip',
-            'description' => 'Files stay unchanged when any audio track, delayed or not, would use one of these ffmpeg encoders, where dca is DTS. Leave blank for the default, dca and truehd.',
+            'description' => 'Files stay unchanged when any audio track, delayed or not, would use one of these FFmpeg encoders, where dca is DTS. Leave blank for the default, dca and truehd.',
         ],
         [
             'key'         => 'duration_tolerance_seconds',
@@ -117,7 +117,7 @@ use DI\NotFoundException;
             'key'         => 'fallback_audio_bitrate',
             'type'        => 'text',
             'label'       => 'Fallback Audio Bitrate',
-            'description' => 'A delayed track is re-encoded at this ffmpeg rate, such as 192k, when it reports no bitrate of its own.',
+            'description' => 'A delayed track is re-encoded with FFmpeg at this bitrate, such as 192k, when it reports no bitrate of its own.',
             'folded'      => true,
         ],
         [
@@ -183,7 +183,7 @@ class FixAudioDelay extends AbstractBatchProcessor
     public const string DEFAULT_FALLBACK_AUDIO_BITRATE = AudioProcessor::DEFAULT_FALLBACK_BITRATE;
 
     #[SkipReason(when: 'The file is not an MKV and Convert Video to MKV is off.')]
-    private const string NOT_MKV = 'The fixed audio is embedded with mkvmerge, which writes MKV. Enable Convert Video to MKV for this video';
+    private const string NOT_MKV = 'The fixed audio is embedded with mkvmerge, which writes MKV. Turn on Convert Video to MKV for this video';
 
     #[SkipReason(when: 'The file has no audio track.')]
     private const string NO_AUDIO = 'No audio track';

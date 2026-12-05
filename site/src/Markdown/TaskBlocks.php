@@ -207,7 +207,11 @@ final readonly class TaskBlocks
         foreach (self::rows($needs['tools_for'] ?? []) as $use) {
             $tools = self::toolNames($use['tools'] ?? []);
             if ($tools !== []) {
-                $items[] = self::text(self::string($use['files'] ?? '')) . ' needs ' . self::andList($tools) . '.';
+                $files   = self::string($use['files'] ?? '');
+                // A clause set off by one comma, as in "A file with no stored media information,
+                // or one changed since it was read", closes with a comma before the verb, while
+                // a list of three, as in "An MP4, M4V, or MOV", has two commas and takes none.
+                $items[] = self::text($files) . (substr_count($files, ',') === 1 ? ',' : '') . ' needs ' . self::andList($tools) . '.';
             }
         }
         $reread = !$system && ($changes['writes_files'] ?? false) === true && !self::hasLabel($task, 'Renames');

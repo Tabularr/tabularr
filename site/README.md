@@ -203,7 +203,7 @@ the same order in both places.
 |---|---|
 | `title` | The category with a capital letter, such as `Subtitles` |
 | `icon` | `task-category-` and the category, such as `task-category-subtitles` |
-| `order` | A place among the task groups that keeps them together and in alphabetical order, as Run Task lists them |
+| `order` | A place among the task groups that keeps them together and in the order Run Task lists them, which is alphabetical except that Connections comes right after Manage |
 | `description` | What the category's tasks do, which opens the group's page |
 
 A page that is not a task's sits with the part of the app it covers. A lead page sits in the
