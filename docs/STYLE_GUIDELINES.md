@@ -4694,7 +4694,9 @@ when anything in the bar changes, such as a count that arrives. The steps are th
 shows the sum of the counts only once every alert has folded into it, so a count never shows twice,
 and its tooltip then lists each count on a line of its own. While only the alerts where nothing
 waits have folded, it is named More Pages alone, because nothing it holds waits. The partial
-renders both names, and the script after the bar gives the button the one its step needs. An
+renders both names, and the script after the bar gives the button the one its step needs. An open
+More Pages menu closes when the bar hides its button, as a wider window does, because it would
+otherwise hang from nothing and show no row. An
 alert, a row of the More Pages menu, and each line of the button's tooltip are named by the page's
 name and its count alone, such as "New Subtitles, 16 waiting" or "Staged Files, none waiting", and
 the tooltip of an alert is that same name, so a screen reader hears the page once and never again

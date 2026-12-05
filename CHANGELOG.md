@@ -908,6 +908,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The top bar's More Pages menu closes when its button leaves the bar.** Widening the window
+  while the menu was open hid the three-dot button but left an empty menu hanging under the bar.
+  The menu is also named More Pages for a screen reader, as its button is.
+
+- **Settings — The Title Tags page's lists fit long names in a window 1280 pixels wide.** A long
+  tag name from a connection or a long group name ends in an ellipsis and shows its whole text on
+  hover, so the tag here, the direction, the title count, and each row's menu stay in view, and a
+  linked tag's name shows in full on hover when it is cut short.
+
+- **Settings — The Set Group and Direction menus of the Title Tags selection bar stay inside the
+  window.** The Direction menu ran past the window's right edge in a window 1280 pixels wide and
+  cut off what each choice does.
+
+- **UI — With the Slim band height, a long library name gives way to Explore Library.** The name
+  now ends in an ellipsis rather than pushing the Explore Library button past the band's edge.
+
+- **Settings — The Default View help in the Add Library and Edit Library dialogs names the Media
+  Table.** It said the Media page, in Settings and in Setup.
+
 - **Docs — The getting-started guides no longer describe installs from before the first release.**
   The Windows installer guide, Sign In and Secure It, the rootless Podman guide, and the optional
   claim code page dropped the steps for older installs, which no released version needs.
