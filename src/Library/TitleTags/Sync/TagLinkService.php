@@ -73,14 +73,14 @@ final class TagLinkService
         }
         $remoteName = trim($remoteName);
         if ($remoteName === '') {
-            return Result::invalidArgumentFailure('Name the app tag to link.')->withCategory(LogCategory::forClass(self::CATEGORY));
+            return Result::invalidArgumentFailure('Name the connection tag to link.')->withCategory(LogCategory::forClass(self::CATEGORY));
         }
         $tag = $this->tags->findById($tagId);
         if ($tag->isFailure()) {
             return $tag;
         }
         if ($tag->getValue() === null || $tag->getValue()->isArchived) {
-            return Result::invalidArgumentFailure('Restore the tag before linking it to an app.')->withCategory(LogCategory::forClass(self::CATEGORY));
+            return Result::invalidArgumentFailure('Restore the tag before linking it to a connection.')->withCategory(LogCategory::forClass(self::CATEGORY));
         }
         $connection = $this->settings->connection($connectionId);
         if ($connection->isFailure()) {
@@ -97,7 +97,7 @@ final class TagLinkService
         if ($entry === null && !$mediaServer) {
             $dashed = ServarrTagName::fromLabel($remoteName);
             if ($dashed === '') {
-                return Result::invalidArgumentFailure('An app tag name needs a letter or a digit.')->withCategory(LogCategory::forClass(self::CATEGORY));
+                return Result::invalidArgumentFailure('A connection tag name needs a letter or a digit.')->withCategory(LogCategory::forClass(self::CATEGORY));
             }
             $remoteName = $dashed;
             $found = $this->catalogEntry($connectionId, false, $remoteName);
@@ -131,7 +131,7 @@ final class TagLinkService
                 return $holder;
             }
             if ($holder->getValue() > 0) {
-                return Result::invalidArgumentFailure('This app tag is already linked. Unlink it from its tag first.');
+                return Result::invalidArgumentFailure('This connection tag is already linked. Unlink it from its tag first.');
             }
             $skip = $this->skips->remove($connectionId, $remoteKey);
             if ($skip->isFailure()) {
@@ -143,7 +143,7 @@ final class TagLinkService
             }
             $mappingId = $linked->getValue();
 
-            return Result::successWithInt($mappingId, 'App tag linked.');
+            return Result::successWithInt($mappingId, 'Connection tag linked.');
         });
         if (!$outcome instanceof Result) {
             return Result::databaseFailure('The tag link transaction could not be completed.')->withCategory(LogCategory::forClass(self::CATEGORY));
@@ -162,7 +162,7 @@ final class TagLinkService
             'remote_name' => $remoteName,
             'creates_remote' => $entry === null,
             'added' => $pulled->getValue()['added'],
-        ], 'App tag linked.')->withCategory(LogCategory::forClass(self::CATEGORY));
+        ], 'Connection tag linked.')->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 
     /**
@@ -192,7 +192,7 @@ final class TagLinkService
             $current = RowCast::string($link['app_name'] ?? null);
             if ($link !== null && RowCast::bool($link['app_gone'] ?? null)) {
                 return Result::invalidArgumentFailure(sprintf(
-                    '%s no longer has tag %s, so there is no new name to keep. Link another app tag instead.',
+                    '%s no longer has tag %s, so there is no new name to keep. Link another connection tag instead.',
                     RowCast::string($link['connection_name'] ?? null),
                     RowCast::string($link['remote_key'] ?? null),
                 ));
@@ -415,7 +415,7 @@ final class TagLinkService
                 ':connection_id' => [$connectionId, SQLITE3_INTEGER],
                 ':name' => [$name, SQLITE3_TEXT],
             ],
-            'app tag by name',
+            'connection tag by name',
             LogCategory::forClass(self::CATEGORY),
         );
         if ($row->isFailure()) {
@@ -423,12 +423,12 @@ final class TagLinkService
         }
         $found = $row->getValue();
         if ($found === null) {
-            return Result::success('The linked app has no tag by that name.', LogLevel::Debug);
+            return Result::success('The linked connection has no tag by that name.', LogLevel::Debug);
         }
 
         return Result::successWithArray(
             ['key' => RowCast::string($found['catalog_key'] ?? null), 'name' => RowCast::string($found['name'] ?? null)],
-            'App tag found.',
+            'Connection tag found.',
             LogLevel::Debug,
         );
     }

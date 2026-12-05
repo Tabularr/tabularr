@@ -161,6 +161,8 @@ final readonly class RestoreOfferGate
             'contentHtml'    => $content,
             'refreshSeconds' => 0,
             'cspNonce'       => $cspNonce,
+            // The backup's file name and folder are long, and fit on one line in the wide box.
+            'wideShell'      => true,
         ]);
 
         return Response::html($html, $status)->withHeader('Cache-Control', 'no-store');

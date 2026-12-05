@@ -107,7 +107,7 @@ final class TagSkipRepository
             'DELETE FROM tag_remote_skips
               WHERE connection_id = :connection_id AND UNICODE_LOWER(remote_key) = UNICODE_LOWER(:remote_key) AND skip_kind = :kind',
             self::bindings($connectionId, $remoteKey) + [':kind' => ['unlinked', SQLITE3_TEXT]],
-            'remove unlinked app tag block',
+            'remove unlinked connection tag block',
             LogCategory::forClass(self::CATEGORY),
         );
     }

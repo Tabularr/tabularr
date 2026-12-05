@@ -45,8 +45,8 @@ $becomes = static function (TagViewRemoteRow $row): string {
     ], static fn(?string $value): bool => $value !== null && $value !== ''));
     [$pill, $title] = match ($row->resolution) {
         'created' => $row->nameTaken ? ['New', 'Its name is taken here, so the connection name is added'] : ['New', ''],
-        'former_link' => ['Earlier tag of ' . $row->resolutionConnectionName, 'The tag this app tag was linked to before'],
-        'linked_name' => ['Linked in ' . $row->resolutionConnectionName, 'The tag another app links under this name'],
+        'former_link' => ['Earlier tag of ' . $row->resolutionConnectionName, 'The tag this connection tag was linked to before'],
+        'linked_name' => ['Linked in ' . $row->resolutionConnectionName, 'The tag another connection links under this name'],
         'label' => ['Existing', 'The tag here with this name'],
         default => ['', ''],
     };
@@ -75,23 +75,23 @@ $actions = static function (TagViewRemoteRow $row): string {
 };
 $total = $rows->total;
 /** @var string $headHtml the sortable header cells, the sort buttons of `_pane-sort.php` */
-$headHtml = $sortHeader('New app tag', 'remote', 'asc', 'data-table__fit') . $sortHeader('Titles', 'titles', 'desc', 'data-table__num');
+$headHtml = $sortHeader('New connection tag', 'remote', 'asc', 'data-table__fit') . $sortHeader('Titles', 'titles', 'desc', 'data-table__num');
 ?>
 <?php if ($total > 0): ?>
     <div class="ttag-bulk-actions">
         <button type="button" class="btn btn--ghost btn--sm" hx-post="/ui/tags/review"
                 hx-vals="<?= ViewEscape::jsonAttribute(['action' => 'skip', 'all' => '1']) ?>" hx-include="#ttag-pane-state, #ttag-pane-search" hx-target="#ttag-pane" hx-swap="outerHTML"
-                hx-confirm="<?= ViewEscape::escape($total === 1 ? 'The app tag listed here stays out of the sync until you restore it.' : 'The ' . CountFormatter::format($total) . ' app tags listed here stay out of the sync until you restore them.') ?>"
+                hx-confirm="<?= ViewEscape::escape($total === 1 ? 'The connection tag listed here stays out of the sync until you restore it.' : 'The ' . CountFormatter::format($total) . ' connection tags listed here stay out of the sync until you restore them.') ?>"
                 data-confirm-title="Skip All" data-confirm-ok="Skip All">Skip All</button>
         <button type="button" class="btn btn--primary btn--sm" hx-post="/ui/tags/review"
                 hx-vals="<?= ViewEscape::jsonAttribute(['action' => 'import', 'all' => '1']) ?>" hx-include="#ttag-pane-state, #ttag-pane-search" hx-target="#ttag-pane" hx-swap="outerHTML"
-                hx-confirm="<?= ViewEscape::escape($total === 1 ? 'The app tag listed here links to a tag here, and every title that carries it gets that tag. Where Direction is Both Ways, the link also adds the app tag there to the titles that have the tag here.' : 'The ' . CountFormatter::format($total) . ' app tags listed here link to tags here, and every title that carries one gets its tag. Where Direction is Both Ways, each link also adds its app tag there to the titles that have the tag here.') ?>"
+                hx-confirm="<?= ViewEscape::escape($total === 1 ? 'The connection tag listed here links to a tag here, and every title that carries it gets that tag. Where Direction is Both Ways, the link also adds the connection tag there to the titles that have the tag here.' : 'The ' . CountFormatter::format($total) . ' connection tags listed here link to tags here, and every title that carries one gets its tag. Where Direction is Both Ways, each link also adds its connection tag there to the titles that have the tag here.') ?>"
                 data-confirm-title="Import All" data-confirm-ok="Import All"><?= Icon::ImportAppTag->html() ?> Import All <?= ViewEscape::escape(CountFormatter::format($total)) ?></button>
     </div>
 <?php endif; ?>
 <div class="ttag-table-wrap" data-table-scroll>
     <?php if ($rows->rows === [] && $rows->failures === []): ?>
-        <p class="data-table-caption"><?= ViewEscape::escape($search !== '' ? 'No new app tag matches the search.' : 'No app tag waits for review.') ?></p>
+        <p class="data-table-caption"><?= ViewEscape::escape($search !== '' ? 'No new connection tag matches the search.' : 'No connection tag waits for review.') ?></p>
     <?php else: ?>
         <div class="data-table-stack"><table class="data-table data-table--share data-table--lg data-table--inset data-table--stack ttag-list">
             <thead>

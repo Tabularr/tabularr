@@ -161,10 +161,14 @@ final class PreviewServerTest extends TestCase
         self::assertNotSame($folder, PreviewServer::treeTempFolder('S:/Windows/Temp', 'dev-server', 'D:/other/feature'));
     }
 
-    /** The default port is an installed app's, and a runner on that port would reach it. A new root starts read only, as a new install does. */
+    /**
+     * The default port is an installed app's, and a runner on that port would reach it. A new root
+     * starts read only, as a new install does, and holds throwaway data, so an update on it makes
+     * no backup first.
+     */
     public function testANewPrivateRootNamesThePreviewsOwnPort(): void
     {
-        $expected = ['server.port' => 8371, 'server.worker_mode' => false, 'library_read_only' => true];
+        $expected = ['server.port' => 8371, 'server.worker_mode' => false, 'library_read_only' => true, 'development_mode' => true, 'skip_update_backup' => true];
 
         self::assertSame($expected, PreviewServer::privateConfig(['php', '-d', 'memory_limit=1G', '-S', '127.0.0.1:8371', '-t', 'web'])['global_config'] ?? null);
         self::assertSame($expected, PreviewServer::privateConfig(['php', 'tools/dev-server.php', '--port=8371', '--watch'])['global_config'] ?? null);

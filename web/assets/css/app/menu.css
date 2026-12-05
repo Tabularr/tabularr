@@ -252,6 +252,12 @@ img.menu-item-icon {
     text-overflow: ellipsis;
 }
 
+/* A menu of a set width whose descriptions are whole sentences, which wrap under their labels
+   rather than end in an ellipsis. */
+.menu--wrap .menu-item-description {
+    white-space: normal;
+}
+
 /* The arrow of a row that opens a submenu. */
 .menu-item-arrow {
     flex-shrink: 0;

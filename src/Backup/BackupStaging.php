@@ -337,9 +337,9 @@ final readonly class BackupStaging
                 }
                 $quotedColumn = SqlIdentifier::quote($column);
                 // A JSON column holds the byte as the escape \u0000, and any other column holds the byte itself.
-                $count = Cast::toInt($json
-                    ? $staged->querySingle('SELECT COUNT(*) FROM ' . $quotedTable . ' WHERE instr(' . $quotedColumn . ", '\\u0000') > 0")
-                    : $staged->querySingle('SELECT COUNT(*) FROM ' . $quotedTable . ' WHERE instr(CAST(' . $quotedColumn . " AS BLOB), x'00') > 0"));
+                $count = $json
+                    ? self::countEscapedNulBytes($staged, $quotedTable, $quotedColumn)
+                    : Cast::toInt($staged->querySingle('SELECT COUNT(*) FROM ' . $quotedTable . ' WHERE instr(CAST(' . $quotedColumn . " AS BLOB), x'00') > 0"));
                 if ($count > 0) {
                     $found[] = number_format($count) . ' in ' . $table . '.' . $column;
                     $total += $count;
@@ -364,6 +364,51 @@ final readonly class BackupStaging
             . '. It was not restored, so choose another backup. Nothing was changed.',
             LogLevel::Warning,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The rows of a JSON column whose text holds the escape of a NUL byte.
+     *
+     * SQL finds the rows whose text holds `\u0000` at all, which is none on a healthy database, and
+     * each of those is read here, because the same six characters follow a literal backslash
+     * written as `\\` too, and only {@see holdsEscapedNulByte()} tells the two apart.
+     */
+    private static function countEscapedNulBytes(SqliteConnection $staged, SqlIdentifier $quotedTable, SqlIdentifier $quotedColumn): int
+    {
+        $rows = $staged->query('SELECT ' . $quotedColumn . ' FROM ' . $quotedTable . ' WHERE instr(' . $quotedColumn . ", '\\u0000') > 0");
+        $count = 0;
+        while ($rows !== false && is_array($row = $rows->fetchArray(SQLITE3_NUM))) {
+            if (self::holdsEscapedNulByte(Cast::toString($row[0] ?? ''))) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * Whether JSON text holds the escape of a NUL byte.
+     *
+     * The backslash of a `\u0000` starts an escape only when an even number of backslashes stands
+     * right before it, because each pair of them is one literal backslash. A path that holds a
+     * backslash followed by the text u0000 is written as `\\u0000`, with one backslash before the
+     * match, and holds no NUL byte.
+     */
+    private static function holdsEscapedNulByte(string $json): bool
+    {
+        $offset = 0;
+        while (($at = strpos($json, '\u0000', $offset)) !== false) {
+            $before = 0;
+            while ($at - $before > 0 && $json[$at - $before - 1] === '\\') {
+                $before++;
+            }
+            if ($before % 2 === 0) {
+                return true;
+            }
+            $offset = $at + 1;
+        }
+
+        return false;
     }
 
     /**

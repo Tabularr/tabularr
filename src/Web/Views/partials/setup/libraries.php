@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Config\Model\LibraryDefaultView;
 use App\Config\Model\MediaKind;
 use App\Web\Config\Icon;
 use App\Web\Config\SettingsDestination;
@@ -11,6 +12,7 @@ use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FolderNamingHint;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\LibraryDefaultViewControl;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
@@ -24,8 +26,8 @@ use App\Web\Setup\SetupStep;
  * Add Library opens the step's own dialog, which checks one library's name, media type, and
  * folder, then adds it to Added by You as a checked card like a suggestion, so a person never
  * leaves Setup to add a library and can uncheck or remove it until the step's commit or Save
- * creates it. The media type also names the library's Default View, which
- * `SetupLibraryCreation` sets. The dialog sits outside the step's form, so its fields never count as the step's
+ * creates it. Choosing a media type chooses its Default View, which the person can change before
+ * adding, and the card and the save keep what the control shows. The dialog sits outside the step's form, so its fields never count as the step's
  * unsaved changes, and a library it adds links to no app, which the path dialog on the
  * Libraries page of Settings links later. `app/setup-libraries` builds each card from the
  * template below.
@@ -91,6 +93,11 @@ $kindCombo = [
             <ul class="setup-lib__paths">
                 <li class="setup-path"><span class="setup-path__value" data-setup-added-folder></span><span class="setup-path__check" data-setup-added-check></span></li>
             </ul>
+            <?php // The script names the ids and the choice after the dialog's.?>
+            <div class="setup-lib__view" data-action-change="setup.library-view">
+                <span class="setup-lib__view-label" id="setup-added-view-label">Default View</span>
+                <?= LibraryDefaultViewControl::html('setup-added-view', 'setup-added-view', LibraryDefaultView::LastUsed, 'setup-added-view-label', ['data-setup-view' => true]) ?>
+            </div>
         </div></div>
     </div>
 </template>
@@ -106,9 +113,18 @@ $kindCombo = [
                 <div class="field modal-form-row">
                     <div class="modal-form-key">
                         <label class="modal-form-label" for="setup-library-kind-input">Media Type</label>
-                        <p class="modal-form-desc">What the folder holds, which decides how Tabularr reads its folders into titles. The Media page shows a movie library in <?= OptionName::html('Flat View') ?> and a TV library in <?= OptionName::html('Folder View') ?>.</p>
+                        <p class="modal-form-desc">What the folder holds, which decides how Tabularr reads its folders into titles.</p>
                     </div>
-                    <div class="modal-form-control"><div id="setup-library-kind" data-combo="<?= ViewEscape::jsonAttribute($kindCombo) ?>"></div></div>
+                    <div class="modal-form-control"><div id="setup-library-kind" data-combo="<?= ViewEscape::jsonAttribute($kindCombo) ?>" data-action-change="setup.library-kind"></div></div>
+                </div>
+                <div class="field modal-form-row">
+                    <div class="modal-form-key">
+                        <span class="modal-form-label" id="setup-library-view-label">Default View</span>
+                        <p class="modal-form-desc">The Media page switches to this view when you pick this library. Choosing a media type chooses its view, which you can change.</p>
+                    </div>
+                    <div class="modal-form-control" data-setup-library-views data-views-by-kind="<?= ViewEscape::jsonAttribute(LibraryDefaultViewControl::viewsByKind()) ?>">
+                        <?= LibraryDefaultViewControl::html('setup-library-view', 'default_view', LibraryDefaultView::forMediaKind(MediaKind::Movie), 'setup-library-view-label') ?>
+                    </div>
                 </div>
                 <div class="field modal-form-row">
                     <div class="modal-form-key">

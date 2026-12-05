@@ -8,6 +8,7 @@ use App\Backup\BackupRoom;
 use App\Backup\BackupRunLock;
 use App\Backup\BackupWorkingFolder;
 use App\Backup\PreUpdateBackup;
+use App\Backup\PreUpdateBackupCompression;
 use App\Backup\WaitingCopy;
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
@@ -26,6 +27,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\GzipFile;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MigrationStates;
 use Tests\Support\MigrationV81Fixture;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -248,21 +250,91 @@ final class SchemaMigratorUpdateBackupTest extends TestCase
      * The real backup lands in the backup folder on the database's disk, under a name that says
      * an update made it, and holds the database as it was before the update.
      */
+    /**
+     * The update waits only for the copy and its check, and the copy is compressed after the update
+     * has finished, because compressing a large database kept Tabularr on its update page for 97 s
+     * more. The copy holds the old schema either way.
+     */
     public function testThePreUpdateBackupIsInTheBackupFolderAndHoldsTheOldSchema(): void
     {
         $backups = $this->tempDir . '/backups';
         mkdir($backups);
+        $backup = $this->preUpdateBackup($backups);
 
-        $this->migrator($this->preUpdateBackup($backups))->migrate();
+        $this->migrator($backup)->migrate();
 
         self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
+        $plainCopies = glob($backups . '/pre_update_*_from_v' . MigrationV81Fixture::VERSION . '_*.db') ?: [];
+        self::assertCount(1, $plainCopies, 'The update compressed its backup before it went on: ' . implode(', ', glob($backups . '/*') ?: []));
+        $copy = new SqliteConnection($plainCopies[0]);
+        self::assertSame(MigrationV81Fixture::VERSION, (int) $copy->querySingle('PRAGMA user_version'));
+        $copy->close();
+
+        $compressed = $this->compression($backups)->compressWaiting();
+
+        self::assertTrue($compressed->isSuccess(), $compressed->getMessage());
+        self::assertSame(1, $compressed->getValue());
+        self::assertFileDoesNotExist($plainCopies[0]);
         $files = glob($backups . '/pre_update_*_from_v' . MigrationV81Fixture::VERSION . '_*.db' . GzipFile::SUFFIX) ?: [];
         self::assertCount(1, $files, 'One compressed backup in the backup folder: ' . implode(', ', glob($backups . '/*') ?: []));
+        self::assertSame(0, $this->compression($backups)->compressWaiting()->getValue(), 'A compressed backup is compressed once.');
         $plain = $this->tempDir . '/inflated.db';
         self::assertTrue(GzipFile::decompress($files[0], $plain));
         $copy = new SqliteConnection($plain);
         self::assertSame(MigrationV81Fixture::VERSION, (int) $copy->querySingle('PRAGMA user_version'));
         $copy->close();
+    }
+
+    /**
+     * On throwaway data, where `skip_update_backup` and `development_mode` are both on in
+     * config.json, an update makes no backup and finishes. It writes one line that says why, never
+     * a warning, and the state the Updating the Database page reads says that no backup was made,
+     * and counts no backup step.
+     */
+    public function testAnUpdateOnThrowawayDataMakesNoBackupAndFinishes(): void
+    {
+        $backups = $this->tempDir . '/backups';
+        mkdir($backups);
+        $logger = new SpyLogger();
+        $migrator = $this->migrator($this->preUpdateBackup($backups, skip: true, development: true), $logger);
+
+        $migrator->announcePending();
+        $announced = $this->state->read();
+        $migrator->migrate();
+
+        self::assertTrue($announced->backupSkipped, 'The page says that no backup is made.');
+        self::assertFalse($announced->backupStep, 'No backup step is counted.');
+        self::assertTrue($announced->toArray()['backupSkipped']);
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
+        self::assertSame([], glob($backups . '/*') ?: [], 'No backup is made.');
+        self::assertSame([], $logger->messagesAt(LogLevel::Warning));
+        $why = array_values(array_filter($logger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'skip_update_backup')));
+        self::assertSame(['No backup was made before the update, because skip_update_backup and development_mode are both on in config.json.'], $why);
+    }
+
+    /**
+     * `skip_update_backup` counts only while `development_mode` is on, so it can never cost a
+     * person's install its backup, and with either one off the update backs up as before.
+     */
+    public function testAnUpdateBacksUpUnlessBothSkipAndDevelopmentModeAreOn(): void
+    {
+        foreach (['skip on, development mode off' => [true, false], 'skip off, development mode on' => [false, true]] as $case => [$skip, $development]) {
+            $this->setUp();
+            $backups = $this->tempDir . '/backups';
+            mkdir($backups);
+            $migrator = $this->migrator($this->preUpdateBackup($backups, skip: $skip, development: $development));
+
+            $migrator->announcePending();
+            $announced = $this->state->read();
+            $migrator->migrate();
+
+            self::assertFalse($announced->backupSkipped, $case);
+            self::assertTrue($announced->backupStep, $case);
+            self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'), $case);
+            self::assertCount(1, glob($backups . '/pre_update_*_from_v' . MigrationV81Fixture::VERSION . '_*.db') ?: [], $case);
+            $this->tearDown();
+        }
+        $this->setUp();
     }
 
     /** A disk without room for the copy stops the update before it changes anything, with the reason a person reads. */
@@ -300,7 +372,7 @@ final class SchemaMigratorUpdateBackupTest extends TestCase
         self::assertSame('', $this->state->read()->error);
         self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
         self::assertDirectoryDoesNotExist($stopped);
-        self::assertCount(1, glob($backups . '/pre_update_*.db' . GzipFile::SUFFIX) ?: []);
+        self::assertCount(1, glob($backups . '/pre_update_*.db') ?: []);
     }
 
     /** A backup that still runs in another process holds the lock, so its working copy is left alone. */
@@ -344,18 +416,45 @@ final class SchemaMigratorUpdateBackupTest extends TestCase
         return $path;
     }
 
-    private function preUpdateBackup(string $backups, ?BackupRoom $room = null): PreUpdateBackup
+    private function preUpdateBackup(string $backups, ?BackupRoom $room = null, bool $skip = false, bool $development = false): PreUpdateBackup
     {
         $logger = self::createStub(LoggerInterface::class);
+
+        return new PreUpdateBackup(
+            $this->waitingCopy($backups, $room),
+            BackupRunLock::in($this->tempDir . '/runtime'),
+            $this->config($backups, ['skip_update_backup' => $skip, 'development_mode' => $development]),
+            $logger,
+        );
+    }
+
+    private function compression(string $backups): PreUpdateBackupCompression
+    {
+        return new PreUpdateBackupCompression(
+            $this->config($backups),
+            $this->library,
+            $this->waitingCopy($backups),
+            BackupRunLock::in($this->tempDir . '/runtime'),
+            self::createStub(LoggerInterface::class),
+        );
+    }
+
+    private function waitingCopy(string $backups, ?BackupRoom $room = null): WaitingCopy
+    {
+        $logger = self::createStub(LoggerInterface::class);
+
+        return new WaitingCopy($this->config($backups), new SqliteIntegrityCheck(new SqliteRunnerFactory(), $logger), new SqliteRunnerFactory(), $logger, room: $room ?? new BackupRoom());
+    }
+
+    /** @param array<string, bool> $fileSettings */
+    private function config(string $backups, array $fileSettings = []): Config
+    {
         $config = self::createStub(Config::class);
         $config->method('getDbBackupDir')->willReturn($backups);
         $config->method('getConfigJsonPath')->willReturn($this->tempDir . '/config.json');
+        $config->method('fileSettingBool')->willReturnCallback(static fn(string $key): bool => $fileSettings[$key] ?? false);
 
-        return new PreUpdateBackup(
-            new WaitingCopy($config, new SqliteIntegrityCheck(new SqliteRunnerFactory(), $logger), new SqliteRunnerFactory(), $logger, room: $room ?? new BackupRoom()),
-            BackupRunLock::in($this->tempDir . '/runtime'),
-            $logger,
-        );
+        return $config;
     }
 
     /** Every schema row and the header, which a step or the walk's own tables would change. */

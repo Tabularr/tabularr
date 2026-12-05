@@ -43,7 +43,8 @@ final class TvdbModule implements ConnectionModule
                 'tvdb',
                 null,
                 // Production's first scan of 2026-11-17 passed 47,000 titles through TheTVDB in 56 min 53 s.
-                scanWeights: new ConnectionScanWeights(plainScan: 2, update: 6, deepUpdate: 6, rereadMediaInfo: 2, baseline: 4, titleMicroseconds: 63_000, seriesTitleMicroseconds: 123_000),
+                // A deep scan of the lab's large copy sent 1 request a movie and 3.67 a series.
+                scanWeights: new ConnectionScanWeights(plainScan: 2, update: 6, deepUpdate: 6, rereadMediaInfo: 2, baseline: 4, titleMicroseconds: 63_000, seriesTitleMicroseconds: 123_000, recheckRequestsPerSeries: 3.67),
                 apiKeyUse: ProviderProjectKeys::theTvdb() === '' ? ApiKeyUse::Required : ApiKeyUse::Optional,
                 metadataDescription: 'Episode names, summaries, air dates, and runtimes in the order Sonarr numbers the files come from TVDB, with original language, original title, country, release dates, certification, genres, and network, found by the IDs the other sources hold or by a search.',
                 updateDescription: 'TVDB data is fetched again for every movie and series in scope, with no file discovery or MediaInfo. Nothing runs when no TVDB connection is enabled.',

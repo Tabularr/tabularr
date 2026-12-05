@@ -105,7 +105,7 @@ final readonly class TagReviewService
                 }
             }
 
-            return Result::successWithInt(count($rows->getValue()), 'App tags skipped.');
+            return Result::successWithInt(count($rows->getValue()), 'Connection tags skipped.');
         });
 
         return $outcome instanceof Result
@@ -134,7 +134,7 @@ final readonly class TagReviewService
     public function unblock(int $connectionId, string $remoteKey): Result
     {
         if (trim($remoteKey) === '') {
-            return Result::invalidArgumentFailure('Choose an app tag to unblock.')->withCategory(LogCategory::forClass(self::CATEGORY));
+            return Result::invalidArgumentFailure('Choose a connection tag to unblock.')->withCategory(LogCategory::forClass(self::CATEGORY));
         }
         $connection = $this->settings->connection($connectionId);
         if ($connection->isFailure()) {
@@ -145,10 +145,10 @@ final readonly class TagReviewService
             return $removed;
         }
         if ($removed->getValue() === 0) {
-            return Result::invalidArgumentFailure('This app tag is no longer unlinked.')->withCategory(LogCategory::forClass(self::CATEGORY));
+            return Result::invalidArgumentFailure('This connection tag is no longer unlinked.')->withCategory(LogCategory::forClass(self::CATEGORY));
         }
 
-        return Result::successWithInt($removed->getValue(), 'App tag unblocked.')->withCategory(LogCategory::forClass(self::CATEGORY));
+        return Result::successWithInt($removed->getValue(), 'Connection tag unblocked.')->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 
     /**
@@ -167,7 +167,7 @@ final readonly class TagReviewService
         }
         $remoteKey = trim($remoteKey);
         if ($remoteKey === '') {
-            return Result::invalidArgumentFailure('Choose an app tag to unlink.')->withCategory(LogCategory::forClass(self::CATEGORY));
+            return Result::invalidArgumentFailure('Choose a connection tag to unlink.')->withCategory(LogCategory::forClass(self::CATEGORY));
         }
         $mapping = $this->integration->mappingIdFor($connectionId, $remoteKey);
         if ($mapping->isFailure()) {
@@ -175,7 +175,7 @@ final readonly class TagReviewService
         }
         $mappingId = $mapping->getValue();
         if ($mappingId === 0) {
-            return Result::invalidArgumentFailure('This app tag is not linked.')->withCategory(LogCategory::forClass(self::CATEGORY));
+            return Result::invalidArgumentFailure('This connection tag is not linked.')->withCategory(LogCategory::forClass(self::CATEGORY));
         }
         if ($clearRemote) {
             $mayClear = $this->skips->linkCanClearRemote($mappingId);
@@ -183,7 +183,7 @@ final readonly class TagReviewService
                 return $mayClear;
             }
             if (!$mayClear->getValue()) {
-                return Result::invalidArgumentFailure('Only a link that pushes to the linked app can clear its remote tags.')
+                return Result::invalidArgumentFailure('Only a link that pushes to the linked connection can clear its remote tags.')
                     ->withCategory(LogCategory::forClass(self::CATEGORY));
             }
             $queued = $this->integration->queueRemoteClear($mappingId);
@@ -200,7 +200,7 @@ final readonly class TagReviewService
             }
             if ($pending->getValue() > 0) {
                 return Result::invalidArgumentFailure(
-                    sprintf('%s tag removal(s) did not reach the linked app. The link was kept for retry.', CountFormatter::format($pending->getValue())),
+                    sprintf('%s tag removal(s) did not reach the linked connection. The link was kept for retry.', CountFormatter::format($pending->getValue())),
                     LogLevel::Error,
                 )->withCategory(LogCategory::forClass(self::CATEGORY));
             }
@@ -212,7 +212,7 @@ final readonly class TagReviewService
                 return $current;
             }
             if ($current->getValue() !== $mappingId) {
-                return Result::invalidArgumentFailure('This app tag link changed. Open it again before unlinking.');
+                return Result::invalidArgumentFailure('This connection tag link changed. Open it again before unlinking.');
             }
             $saved = $this->skips->markUnlinked($connectionId, $remoteKey);
             if ($saved->isFailure()) {
@@ -223,7 +223,7 @@ final readonly class TagReviewService
                 return $deleted;
             }
 
-            return Result::successWithInt($deleted->getValue(), 'App tag unlinked.');
+            return Result::successWithInt($deleted->getValue(), 'Connection tag unlinked.');
         });
 
         return $outcome instanceof Result
@@ -304,7 +304,7 @@ final readonly class TagReviewService
                 }
             }
 
-            return Result::successWithInt($imported, 'App tags imported.');
+            return Result::successWithInt($imported, 'Connection tags imported.');
         });
         if (!$outcome instanceof Result) {
             return Result::databaseFailure('The tag review transaction could not be completed.')->withCategory(LogCategory::forClass(self::CATEGORY));
@@ -326,7 +326,7 @@ final readonly class TagReviewService
 
         return Result::successWithArray(
             ['imported' => $outcome->getValue(), 'added' => $added, 'removed' => $removed, 'landings' => $landings],
-            'App tags imported.',
+            'Connection tags imported.',
         )->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 
@@ -361,7 +361,7 @@ final readonly class TagReviewService
             }
             foreach ($keys as $key) {
                 if (!isset($byKey[UnicodeLower::lower($key)])) {
-                    return Result::invalidArgumentFailure(sprintf('The app tag "%s" is no longer waiting for review.', $key));
+                    return Result::invalidArgumentFailure(sprintf('The connection tag "%s" is no longer waiting for review.', $key));
                 }
                 $rows[] = ['connection' => $connection->getValue(), 'row' => $byKey[UnicodeLower::lower($key)]];
             }
@@ -394,7 +394,7 @@ final readonly class TagReviewService
                     return $mapping;
                 }
                 if ($mapping->getValue() > 0) {
-                    return Result::invalidArgumentFailure(sprintf('The app tag "%s" is already linked.', $key));
+                    return Result::invalidArgumentFailure(sprintf('The connection tag "%s" is already linked.', $key));
                 }
                 $removed = $this->skips->remove($connectionId, $key);
                 if ($removed->isFailure()) {
@@ -411,13 +411,13 @@ final readonly class TagReviewService
             }
             foreach ($keys as $key) {
                 if (!isset($byKey[UnicodeLower::lower($key)])) {
-                    return Result::invalidArgumentFailure(sprintf('The app tag "%s" cannot be imported. Check its skip reason.', $key));
+                    return Result::invalidArgumentFailure(sprintf('The connection tag "%s" cannot be imported. Check its skip reason.', $key));
                 }
                 $rows[] = ['connection' => $connection->getValue(), 'row' => $byKey[UnicodeLower::lower($key)]];
             }
         }
 
-        return Result::successWithArray($rows, 'App tags restored.', LogLevel::Debug);
+        return Result::successWithArray($rows, 'Connection tags restored.', LogLevel::Debug);
     }
 
     /**
@@ -473,17 +473,17 @@ final readonly class TagReviewService
             $connectionId = $item['connection_id'];
             $key = trim($item['remote_key']);
             if ($connectionId < 1 || $key === '') {
-                return Result::invalidArgumentFailure('Choose an app tag.');
+                return Result::invalidArgumentFailure('Choose a connection tag.');
             }
             $keys[$connectionId][UnicodeLower::lower($key)] ??= $key;
         }
         if ($keys === []) {
-            return Result::invalidArgumentFailure('Choose at least one app tag.');
+            return Result::invalidArgumentFailure('Choose at least one connection tag.');
         }
 
         return Result::successWithArray(
             array_map(static fn(array $set): array => array_values($set), $keys),
-            'App tags selected.',
+            'Connection tags selected.',
             LogLevel::Debug,
         );
     }

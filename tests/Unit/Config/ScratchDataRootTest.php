@@ -33,7 +33,20 @@ final class ScratchDataRootTest extends TestCase
 
     public function testAConfigWithNoSettingsGetsThePortToo(): void
     {
-        self::assertSame(['global_config' => ['server.port' => ScratchDataRoot::PORT]], ScratchDataRoot::config([]));
+        self::assertSame(['global_config' => ['server.port' => ScratchDataRoot::PORT, 'development_mode' => true, 'skip_update_backup' => true]], ScratchDataRoot::config([]));
+    }
+
+    /**
+     * A scratch root holds throwaway data, so an update on it makes no backup first, which takes
+     * both keys, and a copy of a config.json that turned development mode off gets it on again.
+     */
+    public function testAScratchRootSkipsTheBackupBeforeAnUpdate(): void
+    {
+        $global = ScratchDataRoot::config(['global_config' => ['development_mode' => false]])['global_config'] ?? null;
+
+        self::assertIsArray($global);
+        self::assertTrue($global['development_mode'] ?? null);
+        self::assertTrue($global['skip_update_backup'] ?? null);
     }
 
     /** Every tool here that writes a data root of its own writes it through the one helper. */

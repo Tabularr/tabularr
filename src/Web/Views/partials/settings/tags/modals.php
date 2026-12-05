@@ -276,11 +276,11 @@ $csrfEsc = ViewEscape::escape(Cast::toString($csrfToken ?? ''));
                     </section>
                     <section class="ttag-rule-panel" aria-labelledby="ttag-rule-sends-label">
                         <div class="ttag-rule-panel-head">
-                            <span class="ttag-rule-part-label" id="ttag-rule-sends-label">Send to Apps</span>
+                            <span class="ttag-rule-part-label" id="ttag-rule-sends-label">Send to Connections</span>
                             <span class="ttag-rule-panel-note">From the next <?= OptionName::html('Sync Title Tags') ?> run.</span>
                         </div>
                         <div id="ttag-rule-sends" aria-live="polite"></div>
-                        <p class="ttag-rule-panel-note">A checked app gets the tag on each title this rule tags. A tag added by the checked app’s own auto tagging rule stays with that rule.</p>
+                        <p class="ttag-rule-panel-note">A checked connection gets the tag on each title this rule tags. A tag added by the checked connection’s own auto tagging rule stays with that rule.</p>
                     </section>
                 </div>
             </div>
@@ -404,7 +404,7 @@ $csrfEsc = ViewEscape::escape(Cast::toString($csrfToken ?? ''));
             <div class="field modal-form-row" id="ttag-export-tags-field" hidden>
                 <div class="modal-form-key">
                     <span class="modal-form-label">Tags</span>
-                    <p class="modal-form-desc">Each tag brings its group, its app links, and every rule or policy that assigns or protects it. App sync settings and skipped app tags come only with <?= OptionName::html('Everything') ?>.</p>
+                    <p class="modal-form-desc">Each tag brings its group, its connection links, and every rule or policy that assigns or protects it. Connection sync settings and skipped connection tags come only with <?= OptionName::html('Everything') ?>.</p>
                 </div>
                 <div class="modal-form-control">
                     <div id="ttag-export-tags"></div>
@@ -592,7 +592,7 @@ $csrfEsc = ViewEscape::escape(Cast::toString($csrfToken ?? ''));
             <div class="field modal-form-row modal-form-row--full">
                 <div class="modal-form-key">
                     <label class="modal-form-label" for="ttag-set-export-json">Tag Set JSON</label>
-                    <p class="modal-form-desc">A set never holds a connection, a link or a send to an app, a safety policy, or a library. Its rules arrive turned off wherever it is imported.</p>
+                    <p class="modal-form-desc">A set never holds a connection, a link or a send to a connection, a safety policy, or a library. Its rules arrive turned off wherever it is imported.</p>
                 </div>
                 <textarea id="ttag-set-export-json" rows="12" readonly spellcheck="false" class="control control--mono"></textarea>
             </div>

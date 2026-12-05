@@ -231,8 +231,8 @@ final class TitleTagEditorController
             }
 
             return $this->changed($this->renderLinks($tagId, notice: $direction === 'bidirectional'
-                ? 'Both ways. The next sync adds it in the linked app to the titles that have it here.'
-                : 'Pull only. The link writes nothing to the linked app.'));
+                ? 'Both ways. The next sync adds it in the linked connection to the titles that have it here.'
+                : 'Pull only. The link writes nothing to the linked connection.'));
         }
 
         $connectionId = $request->getIntInput('connection_id');
@@ -244,7 +244,7 @@ final class TitleTagEditorController
         }
         $outcome = $linked->getValue();
         $notice = $outcome['creates_remote']
-            ? sprintf('Linked. %s is created in the linked app with the first title that has it here.', $outcome['remote_name'])
+            ? sprintf('Linked. %s is created in the linked connection with the first title that has it here.', $outcome['remote_name'])
             : sprintf('Linked. %s pulled.', self::titles($outcome['added']));
 
         return $this->changed($this->renderLinks($tagId, notice: $notice));
@@ -300,7 +300,7 @@ final class TitleTagEditorController
             return $this->renderLinks($tagId, error: ReaderMessage::of($unlinked));
         }
 
-        return $this->changed($this->renderLinks($tagId, notice: 'App tag unlinked.'));
+        return $this->changed($this->renderLinks($tagId, notice: 'Connection tag unlinked.'));
     }
 
     /**

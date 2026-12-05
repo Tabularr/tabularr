@@ -114,7 +114,8 @@ an int on read and the word `auto` would arrive as 0. That is why
 `app_settings`.
 
 `SettingsRegistry::HAND_EDITED_KEYS` lists the keys only a person editing config.json changes:
-`script_tasks_enabled`, `development_mode`, `updates.feed_url`, and `tools.trusted_folders`.
+`script_tasks_enabled`, `development_mode`, `skip_update_backup`, `updates.feed_url`, and
+`tools.trusted_folders`.
 `ConfigJsonStore::mutate()` keeps
 each as the file has it, whatever an edit asks, and a whole-document rollback keeps it too. No
 settings page, bundle, or restore names one, and `ScriptTaskMasterSwitchTest` holds that.

@@ -6,10 +6,9 @@ use App\Web\Config\Icon;
 use App\Web\Help\HelpDialog;
 use App\Web\Presenters\FolderNamingHint;
 use App\Web\Presenters\InlineStatus;
-use App\Web\Presenters\MediaViewIcon;
+use App\Web\Presenters\LibraryDefaultViewControl;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\OptionName;
-use App\Web\Presenters\ViewEscape;
 
 /**
  * The add or edit library dialog of the Libraries settings page. `app/settings-libraries`
@@ -48,12 +47,7 @@ use App\Web\Presenters\ViewEscape;
                         <p class="modal-form-desc">The Media page switches to this view when you pick this library. <?= OptionName::html('Flat') ?> suits movies and <?= OptionName::html('Folder') ?> suits TV shows.</p>
                     </div>
                     <div class="modal-form-control">
-                        <div class="segmented-control" role="radiogroup" aria-labelledby="library-default-view-label">
-                            <?php foreach (LibraryDefaultView::cases() as $option): ?>
-                                <input type="radio" class="segmented-control__input" id="library-default-view-<?= ViewEscape::escape($option->value) ?>" name="default_view" value="<?= ViewEscape::escape($option->value) ?>"<?= $option === LibraryDefaultView::LastUsed ? ' checked' : '' ?>>
-                                <label class="segmented-control__item" for="library-default-view-<?= ViewEscape::escape($option->value) ?>"><?= MediaViewIcon::html($option->value) ?><span><?= ViewEscape::escape($option->label()) ?></span></label>
-                            <?php endforeach; ?>
-                        </div>
+                        <?= LibraryDefaultViewControl::html('library-default-view', 'default_view', LibraryDefaultView::LastUsed, 'library-default-view-label') ?>
                     </div>
                 </div>
             </form>

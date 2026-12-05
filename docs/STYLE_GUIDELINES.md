@@ -1076,7 +1076,7 @@ never builds a copy under its own prefix (CO9).
 | [Modal art](#modal-art) | `modal-art.css` | default |
 | [Switch](#switch) | `switch.css` | `switch--sm`, default |
 | [Search field](#search-field) | `search-field.css` | `search-field--sm`, default; `search-field--fill` |
-| [Menu](#menu) | `menu.css` | `menu--sm`, default; `menu--end`, `menu--fixed` |
+| [Menu](#menu) | `menu.css` | `menu--sm`, default; `menu--end`, `menu--fixed`, `menu--wrap` |
 | [Popover](#popover) | `popover.css` | `popover--sm`, default, `popover--flush`; `popover--end`, `popover--above`, `popover--fixed` |
 | [Hidden line](#hidden-line) | `hidden-line.css` | `hidden-line--row`, `hidden-line--strip`, default, `hidden-line--place` |
 | [Empty state](#empty-state) | `empty-state.css` | `empty-state--sm`, default, `empty-state--lg`, `empty-state--page`; `empty-state--plain`, `empty-state--fill`, `empty-state--error` |
@@ -1930,7 +1930,9 @@ is not a menu.
 - `menu-item--described` is a row with a second line inside its label, a
   `.menu-item-description` at the caption size in `--text`, that says more about the choice, such
   as why it is off. The icon and the check stay on the first line. Edit Tracks' Move menu
-  uses it.
+  uses it. The description ends in an ellipsis when it is too long, but on a `menu--wrap` menu,
+  which has a set width, it wraps under the label, as in the Direction menu of the Title Tags
+  page.
 - `.menu-row` holds a `.menu-item` and buttons of its own beside it, because a link may not
   hold a button, and the whole row lights as one. `is-selected` on the row marks the current
   entry. The path bar's Favorites, Tags, and Recent lists use it.
@@ -2709,7 +2711,10 @@ and its `href`. A label that is markup, such as an icon between two words, opens
   button and on a dark or filled one in either theme. A count in an active toggle takes the same
   shade. It is as tall as a topbar icon and as wide as it is tall, so a single digit is a circle.
 - A title tag is `title-tag-chip`, because a tag carries its own color and icon. A tag token
-  in the tag picker is `title-tag-chip--removable`, whose trailing padding holds the ×.
+  in the tag picker is `title-tag-chip--removable`, whose trailing padding holds the ×. A long
+  list of tags, such as the lists of the Title Tags page, sets the chip's
+  `--title-tag-chip-ground` input to `--title-tag-quiet-fill`, which a light theme makes fainter
+  than the neutral fill, so a column of tags does not read as a column of buttons.
 
 ```php
 <?= Badge::html('Enabled', BadgeTone::Accent, dot: true) ?>

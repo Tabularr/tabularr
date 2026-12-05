@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Backup\PreUpdateBackupCompression;
 use App\Core\Background\BackgroundSupervisor;
 use App\Core\Database\Migration\MigrationLock;
 use App\Core\Database\Migration\MigrationState;
@@ -88,6 +89,11 @@ try {
         /** @var ResultHandler $resultHandler */
         $resultHandler = $container->get(ResultHandler::class);
         $backgroundSupervisor->ensureRunning(true)->log($resultHandler, 'migrate');
+        // The backup taken before the first step was copied and checked then, and is compressed
+        // now, while Tabularr already serves its pages.
+        /** @var PreUpdateBackupCompression $compression */
+        $compression = $container->get(PreUpdateBackupCompression::class);
+        $compression->compressWaiting()->log($resultHandler, 'migrate');
     }
     exit(0);
 } catch (Throwable $throwable) {

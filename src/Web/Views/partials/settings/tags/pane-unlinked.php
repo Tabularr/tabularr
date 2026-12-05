@@ -28,13 +28,13 @@ $dates = ($dateFormatter ?? null) instanceof DateFormatter ? $dateFormatter : nu
 require __DIR__ . '/_pane-sort.php';
 /** @var callable(string, string, string, string=): string $sortHeader */
 /** @var string $headHtml sortable headers built by the shared escaped-header presenter */
-$headHtml = $sortHeader('App tag', 'remote', 'asc', 'data-table__fit')
+$headHtml = $sortHeader('Connection tag', 'remote', 'asc', 'data-table__fit')
     . $sortHeader('App', 'app', 'asc', 'data-table__fit')
     . $sortHeader('Titles', 'titles', 'desc', 'data-table__num');
 ?>
 <div class="ttag-table-wrap" data-table-scroll>
     <?php if ($rows->rows === []): ?>
-        <p class="data-table-caption"><?= ViewEscape::escape(trim($search) === '' ? 'No app tags are unlinked.' : 'No unlinked app tag matches the search.') ?></p>
+        <p class="data-table-caption"><?= ViewEscape::escape(trim($search) === '' ? 'No connection tags are unlinked.' : 'No unlinked connection tag matches the search.') ?></p>
     <?php else: ?>
         <div class="data-table-stack"><table class="data-table data-table--lg data-table--inset data-table--stack ttag-list">
             <thead><tr>

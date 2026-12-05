@@ -284,7 +284,7 @@ final class TagReviewServiceTest extends TestCase
 
         $unlinked = $this->service->unlink(1, '5');
         self::assertTrue($unlinked->isSuccess(), $unlinked->getMessage());
-        self::assertSame('App tag unlinked.', $unlinked->getMessage());
+        self::assertSame('Connection tag unlinked.', $unlinked->getMessage());
         self::assertSame(1, $unlinked->getValue());
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_mappings'));
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM media_title_tags'));
@@ -520,7 +520,7 @@ final class TagReviewServiceTest extends TestCase
             $refused = $this->service->skip($selection);
             self::assertTrue($refused->isFailure());
             self::assertSame(ResultSubtype::InvalidArgumentFailure, $refused->getSubtype());
-            self::assertSame('Choose an app tag.', $refused->getMessage());
+            self::assertSame('Choose a connection tag.', $refused->getMessage());
             self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_remote_skips'));
         }
         $imported = $this->service->import(self::selection(1, ' 5 '));

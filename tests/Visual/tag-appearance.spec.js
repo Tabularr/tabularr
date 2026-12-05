@@ -150,11 +150,11 @@ test("bulk tag appearance keeps color and icon choices independent", async ({pag
     await expect(page.locator(".ttag-editor")).toBeVisible();
 });
 
-test("unlinked app tags view loads without connections", async ({page}, testInfo) => {
+test("unlinked connection tags view loads without connections", async ({page}, testInfo) => {
     await preparePage(page, "/settings/tags?view=unlinked", themeOf(testInfo));
     await expect(page.locator('#ttag-pane[data-view="unlinked"]')).toBeVisible();
     await expect(page.locator("#ttag-pane-title")).toHaveText("Unlinked");
-    await expect(page.locator("#ttag-pane")).toContainText("No app tags are unlinked.");
+    await expect(page.locator("#ttag-pane")).toContainText("No connection tags are unlinked.");
     await expectNoPageOverflow(page);
 });
 

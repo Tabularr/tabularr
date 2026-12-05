@@ -757,7 +757,7 @@ final class TitleTagConfigurationTransfer
             }
             $remoteKey = trim(Cast::toString($row['remote_key'] ?? ''));
             if ($remoteKey === '') {
-                return self::refuse('The export contains a link with no app tag.');
+                return self::refuse('The export contains a link with no connection tag.');
             }
             $connection = $this->connectionFor($row, TitleTagImportTally::LINKS, $connections, $import);
             if ($connection->isFailure()) {
@@ -783,7 +783,7 @@ final class TitleTagConfigurationTransfer
             }
             // A Sonarr, Radarr, or Lidarr link keeps the name the file gives it, so a catalog
             // that names the number otherwise holds the link until a person keeps the new name
-            // or links another app tag, as HeldTagLink says. A Plex link is keyed by its name
+            // or links another connection tag, as HeldTagLink says. A Plex link is keyed by its name
             // and takes the catalog's spelling of it, and a link with no name in the file takes
             // the catalog's name.
             $known = $this->integrationService->remoteNameFor($type, $connectionId, $key);
@@ -844,7 +844,7 @@ final class TitleTagConfigurationTransfer
             }
             $remoteName = trim(Cast::toString($row['remote_name'] ?? ''));
             if ($remoteName === '') {
-                return self::refuse('The export contains an earlier tag with no app tag name.');
+                return self::refuse('The export contains an earlier tag with no connection tag name.');
             }
             $connection = $this->connectionFor($row, TitleTagImportTally::FORMER_LINKS, $connections, $import);
             if ($connection->isFailure()) {
@@ -959,11 +959,11 @@ final class TitleTagConfigurationTransfer
         foreach ($rows as $row) {
             $kind = Cast::toString($row['skip_kind'] ?? '');
             if (!in_array($kind, self::SKIP_KINDS, true)) {
-                return self::refuse(sprintf('The export contains a skipped app tag with an unknown reason "%s".', $kind));
+                return self::refuse(sprintf('The export contains a skipped connection tag with an unknown reason "%s".', $kind));
             }
             $remoteKey = trim(Cast::toString($row['remote_key'] ?? ''));
             if ($remoteKey === '') {
-                return self::refuse('The export contains a skipped app tag with no key.');
+                return self::refuse('The export contains a skipped connection tag with no key.');
             }
             $connection = $this->connectionFor($row, TitleTagImportTally::SKIPS, $connections, $import);
             if ($connection->isFailure()) {
@@ -1011,7 +1011,7 @@ final class TitleTagConfigurationTransfer
             }
         }
 
-        return Result::success('Skipped app tags imported.', LogLevel::Debug);
+        return Result::success('Skipped connection tags imported.', LogLevel::Debug);
     }
 
     /**
@@ -1028,7 +1028,7 @@ final class TitleTagConfigurationTransfer
         $what = TitleTagImportTally::rowNoun($section);
         $type = self::connectionType($row);
         if (!in_array($type, $this->integrationService->providers(), true)) {
-            return self::refuse(sprintf('The export contains %s for an unknown app "%s".', $what, $type));
+            return self::refuse(sprintf('The export contains %s for an unknown kind of connection, "%s".', $what, $type));
         }
         $key = trim(Cast::toString($row['connection_key'] ?? ''));
         if ($key === '') {

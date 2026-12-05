@@ -792,6 +792,14 @@ final class SettingsRegistry
         // Read it with Config::fileSettingBool(). settingBool() on a store=file key returns
         // this registry default whatever config.json says.
         'development_mode' => ['type' => 'bool', 'category' => 'development', 'default' => '0', 'store' => self::STORE_FILE],
+        // Whether an update skips the backup it makes before its first schema step, which the
+        // development tools and the lab set on data roots that hold throwaway data, because
+        // copying and checking a large database takes minutes of each update they time. It
+        // counts only while development_mode is on too, so a person's install never loses its
+        // backup by it, and no file Tabularr ships sets it (`ShippedFilesSkipNoUpdateBackupTest`).
+        //
+        // Read it through {@see \App\Backup\PreUpdateBackup::skippedBecause()}.
+        'skip_update_backup' => ['type' => 'bool', 'category' => 'development', 'default' => '0', 'store' => self::STORE_FILE],
 
         // Script tasks.
         //
@@ -838,7 +846,7 @@ final class SettingsRegistry
      *
      * @var list<string>
      */
-    public const array HAND_EDITED_KEYS = ['script_tasks_enabled', 'development_mode', 'updates.feed_url', 'tools.trusted_folders'];
+    public const array HAND_EDITED_KEYS = ['script_tasks_enabled', 'development_mode', 'skip_update_backup', 'updates.feed_url', 'tools.trusted_folders'];
 
     // App defaults. These have no store, no UI and no save route. Edit this file to change
     // one, and reference it as `SettingsRegistry::THE_CONST` rather than restating its
@@ -3733,6 +3741,31 @@ final class SettingsRegistry
      * shows the files in steps of this many rather than nothing until the walk ends.
      */
     public const int SCAN_WALK_ROW_ANNOUNCE_FILES = 2000;
+
+    /**
+     * New files a library scan writes in one transaction, each with its title, volume, entry, and
+     * item rows. Committing each file alone wrote the index pages of its folder again for every
+     * file, which a first scan waited on, and a person's own write waits behind at most one batch.
+     * See {@see \App\Library\Scanner\ScannedFilePipeline} `writeNewFiles()`.
+     */
+    public const int SCAN_NEW_FILES_PER_WRITE = 100;
+
+    /**
+     * The most files a library's affinity recompute writes in one statement, so a person's write
+     * waits behind one chunk rather than behind every file of a moved path. See
+     * {@see \App\Library\Libraries\LibraryRepository} `recomputeAffinity()`.
+     */
+    public const int LIBRARY_AFFINITY_CHUNK_FILES = 20_000;
+
+    /**
+     * The most directories one affinity write names. Moving the 317,117 files of a music path in
+     * 22,952 folders on a copy of a library with 1,076,730 files, 500 folders a write made 46
+     * writes, took 2.7 s, and kept a write made every 20 ms meanwhile waiting at most 0.29 s, where
+     * one statement kept it waiting 2.4 s. 2,000 folders a write made 16 writes, took 3.2 to 4.8 s,
+     * and let a write wait 1.2 s once, because a statement that names more folders reads more of
+     * the directory index for each.
+     */
+    public const int LIBRARY_AFFINITY_CHUNK_DIRECTORIES = 500;
 
     /** Default seconds a watched folder must be idle before a scan fires. */
     public const int WATCH_DEBOUNCE_SECONDS = 15;

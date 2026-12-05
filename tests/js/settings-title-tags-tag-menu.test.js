@@ -40,7 +40,7 @@ async function load() {
 
 /** A tag row as pane-tags.php renders it, with its menu. */
 function page(data, options) {
-    const attributes = Object.entries(Object.assign({"data-ttag-key": "anime", "data-ttag-label": "Anime"}, data || {}))
+    const attributes = Object.entries(Object.assign({"data-ttag-tag-id": "7", "data-ttag-key": "anime", "data-ttag-label": "Anime"}, data || {}))
         .map(([key, value]) => `${key}="${value}"`).join(" ");
     document.body.innerHTML = `<table><tbody><tr data-tag-id="7" ${attributes}><td>
         <div id="menu-7" class="ttag-actions-combo" data-ttag-menu="tag"
@@ -70,6 +70,55 @@ beforeEach(async () => {
 afterEach(() => {
     delete window.htmx;
     vi.clearAllMocks();
+});
+
+/**
+ * A link row of a connection's Imported list as pane-app.php renders it: its own id is the
+ * link's, and its tag's id is in `data-ttag-tag-id`.
+ *
+ * @param {string[]} options
+ */
+function linkPage(options) {
+    document.body.innerHTML = `<table><tbody><tr data-tag-id="10" data-ttag-tag-id="7" data-ttag-key="anime" data-ttag-label="Anime"
+        data-mapping-id="10" data-connection-id="3" data-remote-key="12"><td>
+        <div id="menu-7" class="ttag-actions-combo" data-ttag-menu="link"
+             data-ttag-combo='${JSON.stringify({options: options.map((value) => ({value: value, label: value}))})}'></div>
+        </td></tr></tbody></table>` + WORKSPACE_MODAL;
+    dialogs.initTitleTagDialogs();
+    menu.initTitleTagMenu();
+}
+
+describe("the menu of a link", () => {
+    it("acts on the tag the link reaches, not on the link's own id", () => {
+        linkPage(["edit"]);
+
+        choose("edit");
+
+        expect(window.htmx.ajax).toHaveBeenCalledWith("GET", "/partials/tags/editor?id=7", {target: "#ctx-dialog-anchor", swap: "innerHTML"});
+    });
+
+    it("sets the link's direction and answers with the connection's pane", () => {
+        linkPage(["direction:bidirectional"]);
+
+        choose("direction:bidirectional");
+
+        expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/ui/tags/links/direction-many", expect.objectContaining({
+            target: "#ttag-pane",
+            values: expect.objectContaining({connection_id: "3", "mapping_ids[]": ["10"], direction: "bidirectional"}),
+        }));
+    });
+
+    it("asks the server's Unlink question for the link", async () => {
+        const question = {title: "Unlink from Sonarr", message: "Anime stays, with its other links."};
+        global.fetch = vi.fn().mockResolvedValue({ok: true, status: 200, json: () => Promise.resolve({ok: true, confirm: question})});
+        confirmModule.confirmAsk.mockResolvedValue({confirmed: false, checkboxChecked: false, toggles: {}});
+        linkPage(["unlink"]);
+
+        choose("unlink");
+
+        await vi.waitFor(() => expect(confirmModule.confirmAsk).toHaveBeenCalledWith(question));
+        expect(global.fetch).toHaveBeenCalledWith("/ui/tags/unlink-preview?connection_id=3&remote_key=12", expect.anything());
+    });
 });
 
 describe("the tag menu", () => {

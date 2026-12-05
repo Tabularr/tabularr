@@ -105,7 +105,7 @@ final class TagPageSummaryQuery
                JOIN connections c ON c.id = k.connection_id
               WHERE c.deleted_at IS NULL AND c.enabled = 1 AND k.skip_kind = :kind',
             [':kind' => ['unlinked', SQLITE3_TEXT]],
-            'unlinked app tag count',
+            'unlinked connection tag count',
             LogCategory::forClass(self::CATEGORY),
         );
         if ($unlinked->isFailure()) {

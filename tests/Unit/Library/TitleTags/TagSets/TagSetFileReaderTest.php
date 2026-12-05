@@ -168,9 +168,9 @@ final class TagSetFileReaderTest extends TestCase
         yield 'a connection beside the config' => [['connections' => [['config_key' => 'sonarr-main']]], 'The file holds “connections”. A tag set never carries a connection.'];
         yield 'a connection on a tag' => [['config.tags.0.connection_key' => 'sonarr-main'], 'Tag 1 holds “connection_key”. A tag set never carries a connection.'];
         yield 'sync settings in the config' => [['config.tag_sync_connections' => [['mode' => 'automatic']]], 'The set holds “tag_sync_connections”. A tag set never carries a connection.'];
-        yield 'a link on a tag' => [['config.tags.0.links' => [['remote_key' => '7']]], 'Tag 1 holds “links”. A tag set never carries a link to an app.'];
-        yield 'the links of a configuration export' => [['config.tag_mappings' => [['remote_key' => '7', 'tag_id' => 1]]], 'The set holds “tag_mappings”. A tag set never carries a link to an app.'];
-        yield 'a send on a rule' => [['config.rules.0.sends' => [['connection' => 3]]], 'Rule 1 holds “sends”. A tag set never sends to an app.'];
+        yield 'a link on a tag' => [['config.tags.0.links' => [['remote_key' => '7']]], 'Tag 1 holds “links”. A tag set never carries a link to a connection.'];
+        yield 'the links of a configuration export' => [['config.tag_mappings' => [['remote_key' => '7', 'tag_id' => 1]]], 'The set holds “tag_mappings”. A tag set never carries a link to a connection.'];
+        yield 'a send on a rule' => [['config.rules.0.sends' => [['connection' => 3]]], 'Rule 1 holds “sends”. A tag set never sends to a connection.'];
         yield 'a safety policy in the config' => [['config.policies' => [['name' => 'Keep', 'mode' => 'protect_destructive']]], 'The set holds “policies”. A tag set never carries a safety policy.'];
         yield 'a rule that is a policy' => [['config.rules.0.kind' => 'policy'], 'Rule 1 holds “kind”. A tag set never carries a safety policy.'];
         yield 'a rule that is on' => [['config.rules.0.enabled' => true], 'Rule 1 holds “enabled”. Every rule of a tag set arrives turned off.'];
@@ -179,7 +179,7 @@ final class TagSetFileReaderTest extends TestCase
         yield 'a whole folder of a library' => [['config.rules.1.conditions.0' => ['source' => 'file', 'field' => 'file_path', 'operator' => 'starts_with', 'values' => ['/mnt/user/media/Movies']]], 'Rule 2, condition 1 holds the folder “/mnt/user/media/Movies”. A tag set never names a library.'];
         yield 'a Windows folder anywhere in a value' => [['config.rules.1.conditions.0' => ['source' => 'title', 'field' => 'title_path', 'operator' => 'contains', 'values' => ['D:\\Media\\Anime']]], 'Rule 2, condition 1 holds the folder “D:\\Media\\Anime”. A tag set never names a library.'];
         yield 'a network share' => [['config.rules.1.conditions.0' => ['source' => 'file', 'field' => 'file_path', 'operator' => 'contains', 'values' => ['\\\\nas\\media']]], 'Rule 2, condition 1 holds the folder “\\\\nas\\media”. A tag set never names a library.'];
-        yield 'an item of a person\'s app' => [['config.rules.1.conditions.0' => ['source' => 'mediamanager_title', 'field' => 'remote_id', 'operator' => 'eq', 'values' => ['4412']]], 'Rule 2, condition 1 reads Remote ID, which names one item of an app. A tag set never names a library.'];
+        yield 'an item of a person\'s connection' => [['config.rules.1.conditions.0' => ['source' => 'mediamanager_title', 'field' => 'remote_id', 'operator' => 'eq', 'values' => ['4412']]], 'Rule 2, condition 1 reads Remote ID, which names one item of a connection. A tag set never names a library.'];
         yield 'the tags of the library it came from' => [['config.rules.1.conditions.0' => ['source' => 'title', 'field' => 'title_tags', 'operator' => 'has_any', 'values' => ['keep-forever']]], 'Rule 2, condition 1 reads the title tags. A rule of a tag set reads what a title and its files are, never the tags of the library it came from.'];
     }
 

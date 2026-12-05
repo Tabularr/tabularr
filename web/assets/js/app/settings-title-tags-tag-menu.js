@@ -1,10 +1,13 @@
 /**
  * The menu of a tag row on the Title Tags page, and the workspace dialog it opens.
  *
- * The menu reads the row's server-rendered `data-tag-id` and `data-ttag-*` attributes. Edit
- * tag and Merge Into open the server-rendered dialogs, Delete Tag asks through app/confirm,
- * Export this tag opens Export on that tag, and Archive and Delete Workspace answer with the
- * pane. A workspace is the Media Table opened on the tag with its own columns, styles and view.
+ * The menu reads the row's server-rendered `data-ttag-*` attributes, which
+ * `App\Web\Presenters\TagRowMenu` writes for every view that lists tags. Edit tag and Merge
+ * Into open the server-rendered dialogs, Delete Tag asks through app/confirm, Export this tag
+ * opens Export on that tag, and Archive and Delete Workspace answer with the pane. A workspace
+ * is the Media Table opened on the tag with its own columns, styles and view. A connection's
+ * Imported row is a link, so its menu also sets the link's direction and unlinks it, and its
+ * answer is that connection's pane.
  */
 
 import {confirmDialog} from "app/confirm";
@@ -22,7 +25,7 @@ import {
 } from "app/settings-title-tags-dialogs";
 import {badgeHtml} from "app/badge";
 import {HIDDEN_PRESETS_GROUP} from "app/preset-lists";
-import {confirmTagDelete} from "app/settings-title-tags-confirms";
+import {confirmTagDelete, confirmUnlink} from "app/settings-title-tags-confirms";
 import {openExportDialog} from "app/settings-title-tags-transfer";
 
 /**
@@ -135,7 +138,7 @@ function openEditorDialog(url) {
  */
 export async function runTagAction(row, action) {
     const data = row.dataset;
-    const id = data.tagId || "";
+    const id = data.ttagTagId || "";
     const label = data.ttagLabel || "";
     switch (action) {
         case "edit":
@@ -173,7 +176,36 @@ export async function runTagAction(row, action) {
     }
 }
 
-/** Registers the tag row menu. */
+/** The prefix of a link menu's direction choices, followed by the direction. */
+const DIRECTION_ACTION = "direction:";
+
+/**
+ * Runs a choice from the menu of a link on a connection's Imported list: a direction or Unlink
+ * acts on the link, and every other choice acts on its tag.
+ *
+ * @param {HTMLElement} row
+ * @param {string} action
+ * @returns {Promise<void>}
+ */
+export async function runLinkAction(row, action) {
+    const data = row.dataset;
+    if (action.startsWith(DIRECTION_ACTION)) {
+        void postToPane("/ui/tags/links/direction-many", {
+            connection_id: data.connectionId || "",
+            "mapping_ids[]": [data.mappingId || ""],
+            direction: action.slice(DIRECTION_ACTION.length),
+        });
+        return;
+    }
+    if (action === "unlink") {
+        await confirmUnlink(data.connectionId || "", data.remoteKey || "");
+        return;
+    }
+    await runTagAction(row, action);
+}
+
+/** Registers the menus of a tag row and of a link row. */
 export function initTitleTagMenu() {
     registerRowMenu("tag", (row, action) => void runTagAction(row, action));
+    registerRowMenu("link", (row, action) => void runLinkAction(row, action));
 }

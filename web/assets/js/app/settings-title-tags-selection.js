@@ -1,12 +1,14 @@
 /**
- * Row selection, the bulk bar and the Set Group popup of the Title Tags panes.
+ * Row selection, the selection bar and its Set Group and Direction menus on the Title Tags panes.
  *
- * The server renders every pane with its rows unchecked, and Set Group and Archive are HTMX
- * posts that send the checked boxes. This module owns what a partial cannot: checking with
- * Shift on checkboxes, the count in the bulk bar, and opening the popup. It keeps the checked
- * tag ids across a swap of the same view, such as a search or a refresh, and drops the ones
- * the new rows no longer show, so an action never reaches a row out of sight. A pane that
- * answers a selection action carries `data-selection="clear"` and starts empty.
+ * The server renders every pane with its rows unchecked, and the bar's actions are HTMX posts
+ * that send the checked boxes. A connection's Imported row holds two boxes, its link's and a
+ * hidden one for its tag, which are checked together, so the bar's tag actions and its link
+ * actions both reach the row. This module owns what a partial cannot: checking with Shift on
+ * checkboxes, the count in the bar, and opening its menus. It keeps the checked rows across a
+ * swap of the same view, such as a search or a refresh, and drops the ones the new rows no
+ * longer show, so an action never reaches a row out of sight. A pane that answers a selection
+ * action carries `data-selection="clear"` and starts empty.
  */
 
 import {countText, formatCount} from "app/count-formatter";
@@ -44,13 +46,20 @@ function selectableRows(pane) {
 }
 
 /**
+ * The boxes of a row: a tag's one, or a link's and its tag's.
+ *
  * @param {HTMLElement} row
- * @returns {HTMLInputElement | null}
+ * @returns {HTMLInputElement[]}
  */
-function boxOf(row) {
-    const box = row.querySelector("input[data-ttag-select]");
-    return box instanceof HTMLInputElement ? box : null;
+function boxesOf(row) {
+    return /** @type {HTMLInputElement[]} */ (Array.from(row.querySelectorAll("input[data-ttag-select]")));
 }
+
+/** The bar's buttons that act on the checked rows, which stay disabled while none is checked. */
+const BAR_ACTIONS = "[data-ttag-set-group], [data-ttag-appearance], [data-ttag-set-direction], [data-ttag-unlink-selected], [data-ttag-archive], [data-ttag-clear-selection]";
+
+/** The bar's menus, by the id each button's `data-ttag-popup` names. */
+const POPUPS = ["ttag-set-group", "ttag-set-direction"];
 
 /**
  * Checks or unchecks every row between two tag ids, both included.
@@ -109,10 +118,9 @@ export function applyTagSelection(root = document) {
             shown.add(id);
         }
         row.classList.toggle(SELECTED_CLASS, on);
-        const box = boxOf(row);
-        if (box) {
+        boxesOf(row).forEach((box) => {
             box.checked = on;
-        }
+        });
     });
     selection.ids = shown;
     const count = shown.size;
@@ -124,7 +132,7 @@ export function applyTagSelection(root = document) {
         master.checked = count > 0 && count === rows.length;
         master.indeterminate = count > 0 && count < rows.length;
     }
-    pane.querySelectorAll("[data-ttag-set-group], [data-ttag-appearance], [data-ttag-link-direction], [data-ttag-archive], [data-ttag-clear-selection]").forEach((button) => {
+    pane.querySelectorAll(BAR_ACTIONS).forEach((button) => {
         if (button instanceof HTMLButtonElement) {
             button.disabled = count === 0;
         }
@@ -142,8 +150,12 @@ export function applyTagSelection(root = document) {
     if (title) {
         title.textContent = "Set Group for " + countText(count, "tag", "tags");
     }
+    const directionTitle = pane.querySelector("[data-ttag-set-direction-title]");
+    if (directionTitle) {
+        directionTitle.textContent = "Set Direction for " + countText(count, "link", "links");
+    }
     if (count === 0) {
-        closeSetGroup(pane);
+        POPUPS.forEach((id) => closePopup(pane, id));
     }
 }
 
@@ -172,26 +184,33 @@ export function syncTagSelection(root = document) {
 
 /**
  * @param {HTMLElement} pane
+ * @param {string} id
  * @returns {HTMLElement | null}
  */
-function popupOf(pane) {
-    const popup = pane.querySelector("#ttag-set-group");
+function popupOf(pane, id) {
+    const popup = pane.querySelector("#" + id);
     return popup instanceof HTMLElement ? popup : null;
+}
+
+/** @returns {HTMLElement[]} the bar's menus that are open */
+function openPopups(/** @type {HTMLElement} */ pane) {
+    return POPUPS.map((id) => popupOf(pane, id)).filter((popup) => popup !== null && !popup.hidden);
 }
 
 /** @type {WeakMap<HTMLElement, import("app/menu-controller").MenuHandle>} */
 const escapeLayers = new WeakMap();
 
 /**
- * Opens the Set Group popup under its button. It is fixed to the viewport, because the table
- * card clips what overflows it.
+ * Opens one of the bar's menus under its button. It is fixed to the viewport, because the
+ * table card clips what overflows it.
  *
  * @param {HTMLElement} pane
  * @param {HTMLElement} button
+ * @param {string} id
  * @returns {void}
  */
-function openSetGroup(pane, button) {
-    const popup = popupOf(pane);
+function openPopup(pane, button, id) {
+    const popup = popupOf(pane, id);
     if (!popup) {
         return;
     }
@@ -200,36 +219,39 @@ function openSetGroup(pane, button) {
     popup.style.left = Math.round(rect.left) + "px";
     popup.hidden = false;
     button.setAttribute("aria-expanded", "true");
-    // The menu controller closes any other open menu and closes the popup on an outside
+    // The menu controller closes any other open menu and closes this one on an outside
     // click. Escape closes it alone and returns focus to its button.
     escapeLayers.set(popup, openMenu({
         element: popup,
         anchor: button,
-        dismiss: () => closeSetGroup(pane, true),
-        close: () => closeSetGroup(pane),
+        dismiss: () => closePopup(pane, id, true),
+        close: () => closePopup(pane, id),
     }));
     const filter = popup.querySelector("[data-ttag-group-filter]");
     if (filter instanceof HTMLInputElement) {
         filter.value = "";
         filterGroups(popup, "");
         filter.focus();
+    } else {
+        popup.querySelector(".menu-item")?.focus();
     }
 }
 
 /**
  * @param {HTMLElement} pane
+ * @param {string} id
  * @param {boolean} [restoreFocus]
  * @returns {void}
  */
-function closeSetGroup(pane, restoreFocus = false) {
-    const popup = popupOf(pane);
+function closePopup(pane, id, restoreFocus = false) {
+    const popup = popupOf(pane, id);
     if (!popup || popup.hidden) {
         return;
     }
     popup.hidden = true;
     escapeLayers.get(popup)?.release();
     escapeLayers.delete(popup);
-    const button = pane.querySelector("[data-ttag-set-group]");
+    const button = pane.querySelector(`[data-ttag-popup="${id}"]`);
     if (button instanceof HTMLElement) {
         button.setAttribute("aria-expanded", "false");
         if (restoreFocus) {
@@ -262,7 +284,7 @@ function clearTextSelection() {
 }
 
 /**
- * The click handler of the panes: the boxes, Clear, and the Set Group button.
+ * The click handler of the panes: the boxes, Clear, and the buttons that open the bar's menus.
  *
  * @param {MouseEvent} event
  * @returns {void}
@@ -273,17 +295,18 @@ export function handleTagSelectionClick(event) {
     if (!target || !pane) {
         return;
     }
-    const popup = popupOf(pane);
-    const setGroup = target.closest("[data-ttag-set-group]");
-    if (setGroup instanceof HTMLElement) {
+    const opener = target.closest("[data-ttag-popup]");
+    if (opener instanceof HTMLElement) {
+        const id = opener.dataset.ttagPopup || "";
+        const popup = popupOf(pane, id);
         if (popup && !popup.hidden) {
-            closeSetGroup(pane);
+            closePopup(pane, id);
         } else {
-            openSetGroup(pane, setGroup);
+            openPopup(pane, opener, id);
         }
         return;
     }
-    if (popup && popup.contains(target)) {
+    if (openPopups(pane).some((popup) => popup.contains(target))) {
         return;
     }
 
@@ -320,7 +343,7 @@ export function handleTagSelectionClick(event) {
 }
 
 /**
- * Wires the panes once: clicks, Shift without a text selection, the popup's filter, and the
+ * Wires the panes once: clicks, Shift without a text selection, the Set Group menu's filter, and the
  * selection kept across every swap.
  *
  * @returns {void}
@@ -380,15 +403,20 @@ export function initTitleTagSelection() {
             filterGroups(popup, target.value);
         }
     });
-    // A scroll would leave the fixed popup behind its button. The page scrolls inside the
-    // layout rather than the window, and a scroll event does not bubble, so it is caught on
-    // the way down. The popup's own list scrolls without closing it.
+    // A scroll would leave a fixed menu behind its button. The page scrolls inside the layout
+    // rather than the window, and a scroll event does not bubble, so it is caught on the way
+    // down. A menu's own list scrolls without closing it.
     document.addEventListener("scroll", (event) => {
         const pane = paneOf();
-        const popup = pane ? popupOf(pane) : null;
-        if (pane && popup && !(event.target instanceof Node && popup.contains(event.target))) {
-            closeSetGroup(pane);
+        if (!pane) {
+            return;
         }
+        POPUPS.forEach((id) => {
+            const popup = popupOf(pane, id);
+            if (popup && !(event.target instanceof Node && popup.contains(event.target))) {
+                closePopup(pane, id);
+            }
+        });
     }, {capture: true, passive: true});
     document.body.addEventListener("htmx:afterSettle", () => {
         syncTagSelection();

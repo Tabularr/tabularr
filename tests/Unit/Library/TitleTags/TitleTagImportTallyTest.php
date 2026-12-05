@@ -31,8 +31,8 @@ final class TitleTagImportTallyTest extends TestCase
 
         self::assertSame(7, $tally->total());
         self::assertSame(
-            'Imported 2 tags, 1 rule or policy, the earlier tag of 1 app tag, the sync settings of 2'
-            . ' connections, and 1 skipped app tag.'
+            'Imported 2 tags, 1 rule or policy, the earlier tag of 1 connection tag, the sync settings of 2'
+            . ' connections, and 1 skipped connection tag.'
             . ' Anything already here was left as it is.',
             $tally->describe(),
         );
@@ -57,7 +57,7 @@ final class TitleTagImportTallyTest extends TestCase
         self::assertSame(0, $tally->total());
         self::assertSame(
             'Nothing was imported. Left out 2 links and the sync settings of 1 connection for plex_2 and'
-            . ' sonarr_anime, because no connection here of the same app has the same ID.',
+            . ' sonarr_anime, because no connection here of the same kind has the same ID.',
             $tally->describe(),
         );
     }
@@ -71,8 +71,8 @@ final class TitleTagImportTallyTest extends TestCase
         }
 
         self::assertSame(
-            'Imported 1 link. Anything already here was left as it is. Left out 3 skipped app tags for a, b,'
-            . ' and c, because no connection here of the same app has the same ID.',
+            'Imported 1 link. Anything already here was left as it is. Left out 3 skipped connection tags for a, b,'
+            . ' and c, because no connection here of the same kind has the same ID.',
             $tally->describe(),
         );
     }
@@ -82,6 +82,6 @@ final class TitleTagImportTallyTest extends TestCase
         self::assertSame('a link', TitleTagImportTally::rowNoun(TitleTagImportTally::LINKS));
         self::assertSame('an earlier tag', TitleTagImportTally::rowNoun(TitleTagImportTally::FORMER_LINKS));
         self::assertSame('sync settings', TitleTagImportTally::rowNoun(TitleTagImportTally::SETTINGS));
-        self::assertSame('a skipped app tag', TitleTagImportTally::rowNoun(TitleTagImportTally::SKIPS));
+        self::assertSame('a skipped connection tag', TitleTagImportTally::rowNoun(TitleTagImportTally::SKIPS));
     }
 }

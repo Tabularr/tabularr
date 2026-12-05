@@ -603,6 +603,21 @@
     margin: 0;
 }
 
+/* The library's Default View sits under its folders, its name before the control. */
+.setup-lib__view {
+    grid-column: 2 / 4;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+    cursor: auto;
+}
+
+.setup-lib__view-label {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
 /* A folder's line: its mark, the path, and its file count or what is wrong. The check loads on
    its own and places its two parts in the line. */
 .setup-path {

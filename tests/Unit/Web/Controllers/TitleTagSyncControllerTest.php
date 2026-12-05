@@ -232,10 +232,10 @@ final class TitleTagSyncControllerTest extends TestCase
         $cases = [
             'mode' => [['mode' => 'bad'], 'Choose Off, Review, or Automatic for the mode.'],
             'direction' => [['direction' => 'bad'], 'Choose Pull or Both Ways for the direction.'],
-            'schedule' => [['schedule' => 'bad'], 'Choose the linked app\'s sync or Own Schedule for the schedule.'],
+            'schedule' => [['schedule' => 'bad'], 'Choose the sync of the connection or Own Schedule for the schedule.'],
             'interval' => [['interval_minutes' => '1.5'], 'The interval must be a whole number of minutes above 0.'],
             'scope' => [['scope' => 'bad'], 'Choose All, All Except, or Only Matching for the tags.'],
-            'delete' => [['remote_delete' => 'bad'], 'Choose Archive, Keep, or Delete for a tag deleted in the linked app.'],
+            'delete' => [['remote_delete' => 'bad'], 'Choose Archive, Keep, or Delete for a tag deleted in the linked connection.'],
             'visibility' => [['show_in_media_panel' => 'bad'], 'Media Panel must be on or off.'],
             'color source' => [['color_source' => 'bad'], 'Choose None, Random, Follow Group, or Color for color.'],
             'icon source' => [['icon_source' => 'bad'], 'Choose None, Random, Follow Group, or Icon for icon.'],
@@ -267,8 +267,8 @@ final class TitleTagSyncControllerTest extends TestCase
     {
         $cases = [
             'scalar' => ['bad', 'The preview choices must be a list.'],
-            'row' => [['bad'], 'Each preview choice needs an app tag.'],
-            'key' => [[['key' => []]], 'Each preview choice needs an app tag.'],
+            'row' => [['bad'], 'Each preview choice needs a connection tag.'],
+            'key' => [[['key' => []]], 'Each preview choice needs a connection tag.'],
             'rename and link' => [[['key' => '7', 'label' => 'Anime', 'link' => '1']], 'Rename or link "7", not both.'],
             'not UTF-8' => [[['key' => '7', 'label' => "Caf\xe9"]], 'A tag name must be valid UTF-8 text.'],
             'control beside a byte that is not UTF-8' => [[['key' => '7', 'label' => "a\t\xe9"]], 'A tag name must be valid UTF-8 text.'],

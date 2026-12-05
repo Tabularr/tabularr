@@ -66,23 +66,23 @@ $title = 'All tags';
 $sub = '';
 $subHtml = '';
 $actionsHtml = '';
-$searchLabel = 'Find a tag or an app tag';
+$searchLabel = 'Find a tag or a connection tag';
 if ($kind === 'error') {
     $title = 'Tag view';
 } elseif ($view === 'all' && $summary !== null) {
-    $sub = $plural($summary->tagCount, 'tag', 'tags') . ' · ' . CountFormatter::format($summary->linkedCount()) . ' linked to an app · '
+    $sub = $plural($summary->tagCount, 'tag', 'tags') . ' · ' . CountFormatter::format($summary->linkedCount()) . ' linked to a connection · '
         . CountFormatter::format($summary->localCount) . ' local · ' . CountFormatter::format($summary->archivedCount) . ' archived';
 } elseif ($view === 'local') {
     $iconHtml = '<span class="icon-tile" aria-hidden="true">' . Icon::EditItem->html() . '</span>';
     $title = 'Local only';
-    $sub = 'Tags that no app links to. Auto Tagging rules and people assign them.';
+    $sub = 'Tags that no connection links to. Auto Tagging rules and people assign them.';
     $searchLabel = 'Find a tag';
 } elseif ($view === 'panel:shown' || $view === 'panel:hidden') {
     $shown = $view === 'panel:shown';
     $iconHtml = '<span class="icon-tile" aria-hidden="true">' . ($shown ? Icon::PanelTagShown->html() : Icon::PanelTagHidden->html()) . '</span>';
     $title = $shown ? 'Shown in Media Panel' : 'Hidden in Media Panel';
     $sub = $shown ? 'Tags shown in the media panel.' : 'Tags hidden in the media panel remain available in filters and rules.';
-    $searchLabel = 'Find a tag or an app tag';
+    $searchLabel = 'Find a tag or a connection tag';
 } elseif ($view === 'archived') {
     $iconHtml = '<span class="icon-tile" aria-hidden="true">' . Icon::Archive->html() . '</span>';
     $title = 'Archived';
@@ -141,13 +141,13 @@ if ($kind === 'error') {
 } elseif ($view === 'review') {
     $iconHtml = '<span class="icon-tile" aria-hidden="true"><i class="fa-solid fa-inbox"></i></span>';
     $title = 'To review';
-    $sub = 'An app whose sync mode is Review imports no new tag until you choose. A skipped tag stays skipped until you restore it.';
-    $searchLabel = 'Find an app tag';
+    $sub = 'A connection whose sync mode is Review imports no new tag until you choose. A skipped tag stays skipped until you restore it.';
+    $searchLabel = 'Find a connection tag';
 } elseif ($view === 'unlinked') {
     $iconHtml = '<span class="icon-tile" aria-hidden="true">' . Icon::UnlinkAppTag->html() . '</span>';
     $title = 'Unlinked';
-    $sub = 'App tags you unlinked, or whose tag here you deleted, stay out of future imports. Remove a block to let that connection’s sync settings decide what happens next.';
-    $searchLabel = 'Find an unlinked tag or app';
+    $sub = 'Connection tags you unlinked, or whose tag here you deleted, stay out of future imports. Remove a block to let that connection’s sync settings decide what happens next.';
+    $searchLabel = 'Find an unlinked tag or connection';
 } elseif ($view === 'rules') {
     $iconHtml = '<span class="icon-tile" aria-hidden="true">' . Icon::AutomaticRule->html() . '</span>';
     $title = TitleTagViews::SEARCHED['rules']['label'];
@@ -199,7 +199,7 @@ if (($rows ?? null) instanceof TagViewPage && $kind === 'app') {
 }
 $switchHtml = '';
 if ($switches !== []) {
-    $switchHtml = '<div class="segmented-control ttag-state-switch" role="group" aria-label="' . ($kind === 'app' ? 'Which tags to show' : 'Which app to show') . '">';
+    $switchHtml = '<div class="segmented-control ttag-state-switch" role="group" aria-label="' . ($kind === 'app' ? 'Which tags to show' : 'Which connection to show') . '">';
     foreach ($switches as [$label, $count, $pressed, $change]) {
         $target = array_diff_key($query, ['page' => true]);
         foreach ($change as $key => $value) {

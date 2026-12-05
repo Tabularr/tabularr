@@ -1,12 +1,15 @@
 <?php
 declare(strict_types=1);
 
+use App\Config\Model\LibraryDefaultView;
+use App\Config\Model\MediaKind;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\LibraryDefaultViewControl;
 use App\Web\Presenters\Logo;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\ViewEscape;
@@ -24,7 +27,9 @@ use App\Web\Setup\SuggestedPath;
  * second, because the card draws its checked edge from the checkbox's state, and the body holds
  * a grid of its own, and the body is a `div` rather than the card being a `label`, because the folders and the box that chooses a
  * folder cannot sit inside a label; the head line is the checkbox's label instead. A folder this computer does not have carries the box that
- * chooses it, which writes a path mapping on save. The lead swaps into the step's heading.
+ * chooses it, which writes a path mapping on save. Each suggestion's Default View starts on the
+ * view of its folders' media type, its plan names that view, and `app/setup-libraries` writes a
+ * view the person chooses into the plan. The lead swaps into the step's heading.
  * A suggestion starts checked on a first run only.
  *
  * @var LibrarySuggestionSet $set
@@ -146,6 +151,10 @@ foreach ($set->notes as $note) {
                             'mapping'    => $path->mappingConnection,
                         ];
                     }
+                    // The view of the folders' media type, which the card's Default View shows and the person can change.
+                    $types = array_values(array_unique(array_column($plan['paths'], 'media_type')));
+                    $view = LibraryDefaultView::forMediaKind(count($types) === 1 ? MediaKind::tryFrom($types[0]) : null);
+                    $plan['default_view'] = $view->value;
                     $kinds = $suggestion->kinds();
                     $checkboxId = 'setup-lib-' . $index;
                     $checked = $firstRun && $suggestion->checked;
@@ -170,6 +179,10 @@ foreach ($set->notes as $note) {
                                     <?php endif; ?>
                                 <?php endforeach; ?>
                             </ul>
+                            <div class="setup-lib__view" data-action-change="setup.library-view">
+                                <span class="setup-lib__view-label" id="<?= ViewEscape::escape($checkboxId . '-view-label') ?>">Default View</span>
+                                <?= LibraryDefaultViewControl::html($checkboxId . '-view', $checkboxId . '-view', $view, $checkboxId . '-view-label', ['data-setup-view' => true]) ?>
+                            </div>
                             <?php if ($suggestion->note !== ''): ?>
                                 <p class="choice-card__desc setup-lib__note"><?= ViewEscape::escape($suggestion->note) ?></p>
                             <?php endif; ?>

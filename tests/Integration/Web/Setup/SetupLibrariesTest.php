@@ -134,23 +134,31 @@ final class SetupLibrariesTest extends SettingsControllerFixture
     }
 
     /**
-     * The dialog adds a library with its first folder, so the folder's Media Type names the view the
-     * Media page switches to for it: Flat for movies, Folder for TV shows, and Last Used for any other.
-     * A library the apps reported is left on Last Used.
+     * A library takes the Default View its plan posts, which the dialog's and each suggestion's
+     * Default View control show and the person can change. A plan that names no view, or one
+     * that is not a view, takes the view of its media type: Flat for movies, Folder for TV
+     * shows, and Last Used for any other type or for folders of several types.
      */
-    public function testADialogLibraryTakesTheDefaultViewOfItsMediaType(): void
+    public function testALibraryTakesThePostedDefaultViewOrTheViewOfItsMediaType(): void
     {
         $plans = [];
-        foreach (['Films' => 'movie', 'Shows' => 'series', 'Songs' => 'music', 'Misc' => 'unknown'] as $name => $type) {
+        foreach (['Films' => ['movie', null], 'Shows' => ['series', 'tree'], 'Songs' => ['music', null], 'Misc' => ['unknown', 'nonsense']] as $name => [$type, $view]) {
             mkdir($this->root . '/media/' . $name, recursive: true);
             $plans[] = ['name' => $name, 'paths' => [[
                 'key' => 'new', 'folder' => '', 'local' => $this->root . '/media/' . $name, 'media_type' => $type, 'manager' => '', 'servers' => [], 'mapping' => '',
-            ]]];
+            ]]] + ($view === null ? [] : ['default_view' => $view]);
         }
-        mkdir($this->root . '/media/reported', recursive: true);
+        foreach (['Reported' => 'movie', 'Mixed' => 'series'] as $name => $type) {
+            mkdir($this->root . '/media/' . $name, recursive: true);
+        }
         $plans[] = ['name' => 'Reported', 'paths' => [[
-            'key' => '0-0', 'folder' => $this->root . '/media/reported', 'local' => $this->root . '/media/reported', 'media_type' => 'movie', 'manager' => '', 'servers' => [], 'mapping' => '',
+            'key' => '0-0', 'folder' => $this->root . '/media/Reported', 'local' => $this->root . '/media/Reported', 'media_type' => 'movie', 'manager' => '', 'servers' => [], 'mapping' => '',
         ]]];
+        mkdir($this->root . '/media/Mixed2', recursive: true);
+        $plans[] = ['name' => 'Mixed', 'paths' => [
+            ['key' => '1-0', 'folder' => $this->root . '/media/Mixed', 'local' => $this->root . '/media/Mixed', 'media_type' => 'series', 'manager' => '', 'servers' => [], 'mapping' => ''],
+            ['key' => '1-1', 'folder' => $this->root . '/media/Mixed2', 'local' => $this->root . '/media/Mixed2', 'media_type' => 'movie', 'manager' => '', 'servers' => [], 'mapping' => ''],
+        ]];
 
         [$status, $refusal] = $this->create($plans, []);
 
@@ -161,11 +169,40 @@ final class SetupLibrariesTest extends SettingsControllerFixture
         }
         self::assertSame([
             'Films'    => LibraryDefaultView::Flat,
-            'Shows'    => LibraryDefaultView::Folder,
+            'Shows'    => LibraryDefaultView::Tree,
             'Songs'    => LibraryDefaultView::LastUsed,
             'Misc'     => LibraryDefaultView::LastUsed,
-            'Reported' => LibraryDefaultView::LastUsed,
+            'Reported' => LibraryDefaultView::Flat,
+            'Mixed'    => LibraryDefaultView::LastUsed,
         ], $views);
+    }
+
+    /**
+     * Each suggestion shows its Default View with the control the Add Library dialogs use,
+     * set to the view of its type, and its plan names that view, so the save adds what the
+     * card shows. The step's own dialog has the same control under Media Type.
+     */
+    public function testEachSuggestionAndTheDialogShowTheDefaultView(): void
+    {
+        mkdir($this->root . '/media/tv', recursive: true);
+        $this->scriptLibraries([
+            Result::successWithArray([new HeldLibrary('TV Shows', MediaKind::Series, [$this->root . '/media/tv'])]),
+            Result::successWithArray([]),
+        ]);
+
+        $html = $this->suggestions();
+
+        self::assertStringContainsString('&quot;default_view&quot;:&quot;folder&quot;', $html);
+        self::assertMatchesRegularExpression('/<input type="radio" class="segmented-control__input" id="setup-lib-0-view-folder" name="setup-lib-0-view" value="folder" checked data-setup-view>/', $html);
+        self::assertStringContainsString('<span class="setup-lib__view-label" id="setup-lib-0-view-label">Default View</span>', $html);
+
+        $this->service(SetupController::class)->show(new Request('GET', '/setup/libraries', [], [], [], ['step' => 'libraries']));
+        $page = $this->realRenderer->render('pages/setup/page.php', Cast::toStringKeyedArray($this->rendered['pages/setup/page.php']));
+        $dialog = substr($page, (int) strpos($page, '<div id="setup-library-modal"'));
+        self::assertMatchesRegularExpression('/Media Type<\/label>.*?Default View<\/span>.*?<label class="modal-form-label" for="setup-library-folder">Folder/s', $dialog);
+        self::assertMatchesRegularExpression('/id="setup-library-view-flat" name="default_view" value="flat" checked/', $dialog, 'The dialog opens on Movie, so on Flat.');
+        self::assertStringContainsString('data-views-by-kind="{&quot;movie&quot;:&quot;flat&quot;,&quot;series&quot;:&quot;folder&quot;', $dialog);
+        self::assertStringNotContainsString('The Media page shows a movie library', $dialog);
     }
 
     /** Plex's libraries lead, Sonarr links to its folder, and a folder Plex names that is not here carries the mapping box. */

@@ -1310,6 +1310,7 @@ final class SettingsSaveControllerStoreRoutingTest extends TestCase
         'server.worker_watch',
         'tools.trusted_folders',
         'development_mode',
+        'skip_update_backup',
         'script_tasks_enabled',
         'updates.feed_url',
     ];

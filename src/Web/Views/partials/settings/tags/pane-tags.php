@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
-use App\Library\TitleTags\Models\TitleTag;
 use App\MediaTable\Presets\UiPreset;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\HelpIcon;
-use App\Web\Presenters\SearchField;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\TagGroupLetters;
+use App\Web\Presenters\TagRowMenu;
 use App\Web\Presenters\TitleTagChip;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Query\TagPageSummary;
@@ -23,15 +22,12 @@ use App\Web\Query\TagViewTagRow;
  * The body of the All tags, group, Ungrouped, Local only and Archived panes, included by
  * `pane.php`. Each view shows the columns it is for.
  *
- * All tags, a group and Ungrouped carry a checkbox per row and the bulk bar, whose Set Group
- * and Archive post the checked rows with the pane's state and answer with the pane.
- * `settings-title-tags-selection.js` owns the checking, the bar and the Set Group popup. An
- * archived row carries Restore.
+ * All tags, a group, Ungrouped and the Media Panel views carry a checkbox per row and the
+ * selection bar of `_selection-bar.php`, which a connection's Imported list shares. An archived
+ * row carries Restore.
  *
- * Every row ends in its menu, which `settings-title-tags-tag-menu.js` runs from the row's
- * `data-ttag-*` attributes: Edit tag, Open in Media Table, the tag's workspace, Export this
- * tag, Merge Into and Archive, then Delete Workspace and Delete Tag behind a separator. Delete
- * Tag opens a dialog that says what the delete removes, or what stops it.
+ * Every row ends in the menu {@see TagRowMenu} builds for every view that lists tags, which
+ * `settings-title-tags-tag-menu.js` runs from the row's `data-ttag-*` attributes.
  *
  * @param string $view
  * @param string $q
@@ -89,7 +85,7 @@ $groupCell = static fn(TagViewTagRow $row): string => $row->groupName === null |
         ) . '</span>';
 $direction = static fn(string $direction): string => match ($direction) {
     'bidirectional' => '<span class="ttag-link-direction" role="img" aria-label="Both ways" data-tooltip="Both ways">' . Icon::TagLinkBothWays->html() . '</span>',
-    'outbound' => '<span class="ttag-link-direction" role="img" aria-label="Pushes to the linked app" data-tooltip="Pushes to the linked app">' . Icon::TagLinkPushes->html() . '</span>',
+    'outbound' => '<span class="ttag-link-direction" role="img" aria-label="Pushes to the linked connection" data-tooltip="Pushes to the linked connection">' . Icon::TagLinkPushes->html() . '</span>',
     default => '',
 };
 $workspaces = is_array($workspaces ?? null) ? $workspaces : [];
@@ -99,7 +95,6 @@ $isPanel = $view === 'panel:shown' || $view === 'panel:hidden';
 $selectable = $view === 'all' || $view === 'ungrouped' || $isPanel || str_starts_with($view, 'group:');
 $showGroup = $view === 'all' || $isLocal || $isPanel;
 $paneState = '#ttag-pane-state, #ttag-pane-search';
-$selectionInclude = '#ttag-pane-state, #ttag-pane-search, #ttag-pane-results [data-ttag-select]:checked';
 $restoreVals = static fn(int $id): string => ViewEscape::jsonAttribute(['archived' => '0', 'tag_ids[]' => (string) $id]);
 // The header row's cells, documented in the docblock above.
 $headerCellsHtml = ($selectable ? '<th class="ttag-col-select data-table__select"><label class="checkbox-hit-area"><input type="checkbox" data-ttag-select-all aria-label="Select every tag on this page"><span class="checkbox-hit-area__ring"></span></label></th>' : '')
@@ -108,76 +103,19 @@ $headerCellsHtml = ($selectable ? '<th class="ttag-col-select data-table__select
         $isArchived => '<th class="data-table__fill">Why</th>' . $sortHeader('Archived', 'when', 'desc', 'data-table__fit')
             . '<th class="data-table__fit"></th>',
         $isLocal => '<th class="data-table__fill">Assigned by</th>',
-        default => $sortHeader('Linked app tags', 'linked', 'asc', 'data-table__fill data-table__wrap ttag-col-links'),
+        default => $sortHeader('Linked connection tags', 'linked', 'asc', 'data-table__fill data-table__wrap ttag-col-links'),
     }
     . ($showGroup ? $sortHeader('Group', 'group', 'asc', 'data-table__fit ttag-col-group') : '')
     . ($isArchived ? '' : $sortHeader('Titles', 'titles', 'desc', 'data-table__num ttag-col-titles'))
     . '<th class="data-table__actions ttag-col-menu"></th>';
 
-/**
- * The row menu's options for one tag, as the shared combobox reads them.
- *
- * @return array<string, mixed>
- */
-$menuConfig = static function (?UiPreset $workspace) use ($isArchived): array {
-    $options = [['value' => 'edit', 'label' => 'Edit Tag', 'icon' => Icon::EditItem->classes()]];
-    if (!$isArchived) {
-        $options[] = ['value' => 'browse', 'label' => 'Open in Media Table', 'icon' => 'fa-solid fa-arrow-up-right-from-square'];
-        $options[] = ['value' => 'workspace', 'label' => $workspace === null ? 'Create Workspace' : 'Edit Workspace', 'icon' => Icon::Workspace->classes()];
-    }
-    $options[] = ['value' => 'export', 'label' => 'Export This Tag', 'icon' => Icon::Export->classes()];
-    if (!$isArchived) {
-        $options[] = ['value' => 'merge', 'label' => 'Merge Into…', 'icon' => 'fa-solid fa-code-merge'];
-        $options[] = ['value' => 'archive', 'label' => 'Archive', 'icon' => Icon::Archive->classes()];
-    }
-    $danger = [];
-    if ($workspace !== null) {
-        $danger[] = ['value' => 'workspace-delete', 'label' => 'Delete Workspace', 'icon' => Icon::Workspace->classes(), 'optClass' => 'menu-item--danger'];
-    }
-    $danger[] = ['value' => 'delete', 'label' => 'Delete Tag…', 'icon' => Icon::DeleteItem->classes(), 'optClass' => 'menu-item--danger'];
-    $options[count($options) - 1]['separator'] = true;
-
-    return [
-        'icon' => Icon::MoreActions->classes(),
-        'placeholder' => '',
-        'closeOnSelect' => true,
-        'checkmark' => false,
-        'options' => array_merge($options, $danger),
-    ];
-};
-
-/**
- * The row attributes the menu reads: the tag, its Media Table link and its workspace.
- *
- * @return array<string, string>
- */
-$menuData = static function (TagViewTagRow $row, ?UiPreset $workspace): array {
-    $config = $workspace !== null ? $workspace->config : [];
-    $styleIds = [];
-    foreach (is_array($config['style_preset_ids'] ?? null) ? $config['style_preset_ids'] : [] as $styleId) {
-        if (is_string($styleId) || is_int($styleId)) {
-            $styleIds[] = (string) $styleId;
-        }
-    }
-
-    return [
-        'data-ttag-key' => $row->tag->tagKey,
-        'data-ttag-label' => $row->tag->label,
-        'data-ttag-browse-url' => TitleTag::filterUrl($row->tag->tagKey),
-        'data-ttag-workspace-id' => $workspace !== null ? (string) $workspace->id : '',
-        'data-ttag-workspace-name' => $workspace !== null ? $workspace->name : $row->tag->label . ' Workspace',
-        'data-ttag-workspace-column' => is_string($config['column_preset_id'] ?? null) ? $config['column_preset_id'] : '',
-        'data-ttag-workspace-view' => is_string($config['view'] ?? null) ? $config['view'] : 'flat',
-        'data-ttag-workspace-styles' => implode(',', $styleIds),
-    ];
-};
 ?>
 <div class="ttag-table-wrap" data-table-scroll>
     <?php if ($rows->rows === []): ?>
         <p class="data-table-caption"><?= ViewEscape::escape(match (true) {
             $search !== '' => 'No tag here matches “' . $search . '”.',
             $isArchived => 'No tag is archived.',
-            $isLocal => 'Every tag is linked to an app.',
+            $isLocal => 'Every tag is linked to a connection.',
             $view === 'ungrouped' => 'Every tag is in a group.',
             $view === 'panel:shown' => 'No tag is shown in the Media Panel.',
             $view === 'panel:hidden' => 'No tag is hidden in the Media Panel.',
@@ -186,52 +124,8 @@ $menuData = static function (TagViewTagRow $row, ?UiPreset $workspace): array {
         }) ?></p>
     <?php else: ?>
         <?php if ($selectable): ?>
-            <div class="ttag-bulk" data-ttag-bulk>
-                <span class="ttag-bulk-count" data-ttag-bulk-count aria-live="polite"></span>
-                <div class="ttag-bulk-menu">
-                    <button type="button" class="btn btn--sm" data-ttag-set-group aria-haspopup="dialog" aria-expanded="false" aria-controls="ttag-set-group" disabled>
-                        <?= Icon::GroupedItems->html() ?> Set Group <i class="fa-solid fa-chevron-down ttag-bulk-caret" aria-hidden="true"></i>
-                    </button>
-                    <div id="ttag-set-group" class="menu menu--fixed" role="dialog" aria-labelledby="ttag-set-group-title" hidden>
-                        <div id="ttag-set-group-title" class="menu-heading" data-ttag-set-group-title>Set Group</div>
-                        <div class="menu-search">
-                            <?= SearchField::open(small: true, fill: true) ?>
-                                <input type="search" class="search-field-input" placeholder="Find a group" aria-label="Find a group" autocomplete="off" data-ttag-group-filter>
-                            <?= SearchField::close() ?>
-                        </div>
-                        <div class="menu-scroll" role="list">
-                            <?php foreach ($groups as $group): ?>
-                                <button type="button" class="menu-item" role="listitem" data-ttag-group-name="<?= ViewEscape::escape($group->name) ?>"
-                                        hx-post="/ui/tags/groups/assign" hx-vals="<?= ViewEscape::jsonAttribute(['group_id' => (string) $group->id]) ?>"
-                                        hx-include="<?= ViewEscape::escape($selectionInclude) ?>" hx-target="#ttag-pane" hx-swap="outerHTML">
-                                    <?= $groupDot($group->colorCssValue()) ?><span class="menu-item-label"><?= ViewEscape::escape($group->name) ?></span>
-                                    <span class="menu-item-meta"><?= ViewEscape::escape(CountFormatter::format(($summary ?? null) instanceof TagPageSummary ? $summary->groupTagCount($group->id) : 0)) ?></span>
-                                </button>
-                            <?php endforeach; ?>
-                            <button type="button" class="menu-item" role="listitem" data-ttag-group-name="None"
-                                    hx-post="/ui/tags/groups/assign" hx-vals='{"group_id":""}'
-                                    hx-include="<?= ViewEscape::escape($selectionInclude) ?>" hx-target="#ttag-pane" hx-swap="outerHTML">
-                                <?= $groupDot(null) ?><span class="menu-item-label">None</span>
-                            </button>
-                        </div>
-                        <div class="menu-sep" role="none"></div>
-                        <button type="button" class="menu-item" hx-get="/partials/tags/group-editor"
-                                hx-include="<?= ViewEscape::escape($selectionInclude) ?>" hx-target="#ctx-dialog-anchor" hx-swap="innerHTML"><?= Icon::AddItem->html() ?><span class="menu-item-label">New Group&hellip;</span></button>
-                    </div>
-                </div>
-                <button type="button" class="btn btn--sm btn--ghost" data-ttag-appearance disabled
-                        hx-get="/partials/tags/appearance" hx-include="<?= ViewEscape::escape($selectionInclude) ?>"
-                        hx-target="#ctx-dialog-anchor" hx-swap="innerHTML">
-                    <?= Icon::EditItem->html() ?> Set Appearance&hellip;
-                </button>
-                <button type="button" class="btn btn--sm btn--ghost" data-ttag-archive disabled
-                        hx-post="/ui/tags/archive-many" hx-vals='{"archived":"1"}'
-                        hx-include="<?= ViewEscape::escape($selectionInclude) ?>" hx-target="#ttag-pane" hx-swap="outerHTML">
-                    <?= Icon::Archive->html() ?> Archive
-                </button>
-                <span class="ttag-tool-spacer"></span>
-                <button type="button" class="btn btn--sm btn--ghost" data-ttag-clear-selection disabled>Clear</button>
-            </div>
+            <?php $linkConnection = null; ?>
+            <?php require __DIR__ . '/_selection-bar.php'; ?>
         <?php endif; ?>
         <div class="data-table-stack"><table class="data-table data-table--share data-table--lg data-table--inset <?= $isArchived ? 'data-table--stack' : 'data-table--lines ttag-list--tags' ?> ttag-list<?= $selectable ? ' ttag-list--select' : '' ?>" data-ttag-selectable="<?= $selectable ? '1' : '0' ?>">
             <thead>
@@ -241,8 +135,10 @@ $menuData = static function (TagViewTagRow $row, ?UiPreset $workspace): array {
             <?php foreach ($rows->rows as $row): ?>
                 <?php
                 $workspace = ($workspaces[$row->tag->tagKey] ?? null) instanceof UiPreset ? $workspaces[$row->tag->tagKey] : null;
+                $rowAttributesHtml = TagRowMenu::attributeHtml(TagRowMenu::attributes((int) $row->tag->id, $row->tag->tagKey, $row->tag->label, $workspace));
+                $menuHtml = TagRowMenu::html('ttag-tag-menu-' . (int) $row->tag->id, TagRowMenu::TAG, TagRowMenu::config($workspace, $isArchived));
                 ?>
-                <tr data-tag-id="<?= (int) $row->tag->id ?>"<?= $isArchived ? ' class="is-disabled"' : '' ?><?php foreach ($menuData($row, $workspace) as $attribute => $value): ?> <?= ViewEscape::escape($attribute) ?>="<?= ViewEscape::escape($value) ?>"<?php endforeach; ?>>
+                <tr data-tag-id="<?= (int) $row->tag->id ?>"<?= $rowAttributesHtml ?><?= $isArchived ? ' class="is-disabled"' : '' ?>>
                     <?php if ($selectable): ?>
                         <td class="ttag-col-select data-table__select">
                             <label class="checkbox-hit-area"><input type="checkbox" data-ttag-select name="tag_ids[]" value="<?= (int) $row->tag->id ?>" aria-label="Select <?= ViewEscape::escape($row->tag->label) ?>"><span class="checkbox-hit-area__ring"></span></label>
@@ -260,7 +156,7 @@ $menuData = static function (TagViewTagRow $row, ?UiPreset $workspace): array {
                             <?php if ($row->tag->archiveKind === 'remote_deleted'): ?>
                                 <span class="ttag-archive-why">
                                     <?php if ($row->archiveConnectionType !== null): ?><?= ServiceMark::html($row->archiveConnectionType, 'sm') ?><?php endif; ?>
-                                    <?= $row->archiveConnectionName !== null ? 'Deleted in ' . ViewEscape::escape($row->archiveConnectionName) : 'Deleted in an app' ?>
+                                    <?= $row->archiveConnectionName !== null ? 'Deleted in ' . ViewEscape::escape($row->archiveConnectionName) : 'Deleted in a connection' ?>
                                 </span>
                             <?php else: ?>
                                 Archived by you
@@ -284,8 +180,8 @@ $menuData = static function (TagViewTagRow $row, ?UiPreset $workspace): array {
                             <?php foreach ($row->links as $link): ?>
                                 <?php if ($link->isHeld()): ?>
                                     <?php $heldNote = $link->appName === ''
-                                        ? sprintf('%s no longer has tag %s. This link sends and pulls nothing until you link another app tag or unlink it in the tag editor.', $link->connectionName, $link->remoteKey)
-                                        : sprintf('%s now names tag %s “%s”. This link sends and pulls nothing until you keep it or link another app tag in the tag editor.', $link->connectionName, $link->remoteKey, $link->appName); ?>
+                                        ? sprintf('%s no longer has tag %s. This link sends and pulls nothing until you link another connection tag or unlink it in the tag editor.', $link->connectionName, $link->remoteKey)
+                                        : sprintf('%s now names tag %s “%s”. This link sends and pulls nothing until you keep it or link another connection tag in the tag editor.', $link->connectionName, $link->remoteKey, $link->appName); ?>
                                     <span class="ttag-app-link ttag-app-link--held" data-tooltip="<?= ViewEscape::escape($heldNote) ?>"><?= ServiceMark::html($link->connectionType, 'sm') ?><span class="ttag-app-link-name"><?= ViewEscape::escape($link->remoteName) ?></span><span class="ttag-app-link-held" role="img" aria-label="<?= ViewEscape::escape($heldNote) ?>"><?= Icon::StatusWarning->html() ?></span></span>
                                 <?php else: ?>
                                     <span class="ttag-app-link" data-tooltip="<?= ViewEscape::escape($link->connectionName . ': ' . $link->remoteName) ?>"><?= ServiceMark::html($link->connectionType, 'sm') ?><span class="ttag-app-link-name"><?= ViewEscape::escape($link->remoteName) ?></span><?= $direction($link->direction) ?></span>
@@ -293,7 +189,7 @@ $menuData = static function (TagViewTagRow $row, ?UiPreset $workspace): array {
                             <?php endforeach; ?>
                             <?php if (count($row->links) > $linksShown): ?>
                                 <button type="button" class="btn btn--link ttag-more-links" data-ttag-more-links aria-expanded="false"
-                                        aria-label="<?= ViewEscape::escape('Show ' . CountFormatter::format(count($row->links) - 3) . ' more linked app tags of ' . $row->tag->label) ?>"><?= ViewEscape::escape(CountFormatter::format(count($row->links) - 3)) ?> More</button>
+                                        aria-label="<?= ViewEscape::escape('Show ' . CountFormatter::format(count($row->links) - 3) . ' more linked connection tags of ' . $row->tag->label) ?>"><?= ViewEscape::escape(CountFormatter::format(count($row->links) - 3)) ?> More</button>
                             <?php endif; ?>
                         </span></td>
                     <?php endif; ?>
@@ -304,8 +200,7 @@ $menuData = static function (TagViewTagRow $row, ?UiPreset $workspace): array {
                         <td class="data-table__num"><button type="button" class="ttag-title-count" hx-get="/partials/tags/titles?id=<?= (int) $row->tag->id ?>" hx-target="#ctx-dialog-anchor" hx-swap="innerHTML" aria-label="Show titles tagged <?= ViewEscape::escape($row->tag->label) ?>"><?= ViewEscape::escape(CountFormatter::format($row->titleCount)) ?></button></td>
                     <?php endif; ?>
                     <td class="data-table__actions">
-                        <div id="ttag-tag-menu-<?= (int) $row->tag->id ?>" class="ttag-actions-combo" data-ttag-menu="tag"
-                             data-ttag-combo="<?= ViewEscape::jsonAttribute($menuConfig($workspace)) ?>"></div>
+                        <?= $menuHtml ?>
                     </td>
                 </tr>
             <?php endforeach; ?>

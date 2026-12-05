@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
+use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
@@ -19,6 +20,7 @@ use App\Library\Contracts\ScanProgressListener;
 use App\Library\ValueObjects\ScanPhase;
 use App\Library\ValueObjects\ScanPlan;
 use App\Library\ValueObjects\ScanWorkload;
+use App\MediaManager\MediaManagerReadPace;
 use App\MediaServer\Support\MediaServerWalkProgress;
 use Override;
 
@@ -230,6 +232,14 @@ final class ScanProgressReporter implements WorkProgressListener
      * @var array<string, float>
      */
     private array $fillSeconds = [];
+
+    /**
+     * The pace each media manager measured on its last pass, keyed by phase value, which prices
+     * the new albums the walk finds. See {@see ScanWorkloadCounter::readPaces()}.
+     *
+     * @var array<string, MediaManagerReadPace>
+     */
+    private array $readPaces = [];
 
     /** Seconds media info will spend on the files an earlier scan left unread. See {@see expectUnreadMediaInfo()}. */
     private float $unreadMediaInfoSeconds = 0.0;
@@ -718,6 +728,7 @@ final class ScanProgressReporter implements WorkProgressListener
         $this->note('counting the new titles');
         if ($this->workload === null) {
             $this->sizeFill($this->workloadCounter->fillSeconds($this->plan, $this->walkRoots, $this->givenNoPaths));
+            $this->readPaces = $this->workloadCounter->readPaces($this->plan);
             if ($this->readsUnreadMediaInfo && $this->plan->includes(ScanPhase::mediaInfo())) {
                 $this->expectUnreadMediaInfo(...$this->workloadCounter->unreadMediaInfoFiles($this->givenNoPaths ? null : $this->walkRoots));
             }
@@ -761,7 +772,7 @@ final class ScanProgressReporter implements WorkProgressListener
         [$this->reconcileAudioFileSeconds, $this->reconcileOtherFileSeconds] = $this->costs->reconcileFileSeconds($slice);
         [$audioLeft, $otherLeft] = $this->unwalkedNewFiles($this->workload, $slicesLeft, $emptySlicesLeft);
         $whole = $this->workload->withUnwalkedNewFiles($audioLeft, $otherLeft);
-        foreach ($this->costs->estimates($this->plan, $whole, $this->knownTitles) as $phase => $seconds) {
+        foreach ($this->costs->estimates($this->plan, $whole, $this->knownTitles, $this->readPaces) as $phase => $seconds) {
             if (!isset($this->sizedByCount[$phase])) {
                 $unread = $phase === ScanPhase::mediaInfo()->value ? $this->unreadMediaInfoSeconds : 0.0;
                 $this->estimates[$phase] = $seconds + ($this->fillSeconds[$phase] ?? 0.0) + $unread;
@@ -1058,12 +1069,20 @@ final class ScanProgressReporter implements WorkProgressListener
      */
     private function providerSecondsFor(ScanPhase $phase, int $total): float
     {
+        $everyTitle = $this->plan->forces($phase);
         $counted = $this->providerDue[$phase->value] ?? null;
         if ($counted !== null) {
-            return $this->costs->providerSeconds($phase, max($total, $counted['due']), $counted['due'], $counted['due'] > 0 ? $counted['dueSeries'] / $counted['due'] : 0.0);
+            return $this->costs->providerSeconds($phase, max($total, $counted['due']), $counted['due'], $counted['due'] > 0 ? $counted['dueSeries'] / $counted['due'] : 0.0, $everyTitle);
         }
         $newSeries = $this->workload->newSeriesTitles ?? 0;
         $newOther = $this->workload->newOtherTitles ?? 0;
+        if ($everyTitle) {
+            // A pass that asks about every title fetches each one it counts, the database's too.
+            $series = ($this->knownTitles[MediaKind::Series->value] ?? 0) + $newSeries;
+            $titles = $series + ($this->knownTitles[MediaKind::Movie->value] ?? 0) + $newOther - $newSeries;
+
+            return $this->costs->providerSeconds($phase, $total, $total, $titles > 0 ? $series / $titles : 0.0, true);
+        }
 
         return $this->costs->providerSeconds($phase, $total, $this->workload->newOtherTitles ?? $total, $newOther > 0 ? $newSeries / $newOther : 0.0);
     }

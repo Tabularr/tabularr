@@ -2172,7 +2172,9 @@ final class ScannedFilePipelineTest extends TestCase
     /**
      * The walk opens each library's media-server fill record once, before its first write there,
      * so a scan killed between that write and its media-server settle leaves the next scan the
-     * files it added, and a library it did not write into stays closed.
+     * files it added, and a library it did not write into stays closed. The new files of a folder
+     * are written together, so each opens its library as the walk meets it and the batch writes
+     * after every open.
      */
     public function testTheWalkOpensEachLibrarysFillRecordOnceBeforeItsFirstWriteThere(): void
     {
@@ -2203,7 +2205,7 @@ final class ScannedFilePipelineTest extends TestCase
 
         [$state] = $this->reconcile([$this->realFile, $second, $third], LiveFileSnapshot::empty());
 
-        self::assertSame(['open ' . basename($this->realFile), 'insert', 'insert', 'open ' . basename($third), 'insert'], $events);
+        self::assertSame(['open ' . basename($this->realFile), 'open ' . basename($third), 'insert', 'insert', 'insert'], $events);
         self::assertSame([7 => [1]], $state->getMediaServerOpenedFills(), 'library b was open already or has no record');
     }
 

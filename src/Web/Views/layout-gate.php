@@ -107,7 +107,7 @@ foreach ([['base', 'base'], ['progress', 'components'], ['spinner', 'components'
 </head>
 <body class="standalone-shell">
 <?php require __DIR__ . '/partials/old-browser.php'; ?>
-<main class="gate-shell">
+<main class="gate-shell<?= ($wideShell ?? false) === true ? ' gate-shell--wide' : '' ?>">
     <?= Cast::toString($contentHtml ?? ''); ?>
 </main>
 </body>

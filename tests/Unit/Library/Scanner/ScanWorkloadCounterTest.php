@@ -18,6 +18,7 @@ use App\Library\Scanner\ScanTitlePathCache;
 use App\Library\Scanner\ScanWorkloadCounter;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPlan;
+use App\MediaManager\MediaManagerReadPace;
 use App\MediaManager\MediaManagerScanSyncs;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Sync\MediaServerFillEstimate;
@@ -63,6 +64,38 @@ final class ScanWorkloadCounterTest extends TestCase
         self::assertSame(2, $workload->newOtherTitles, 'Two new films, and a file with no title names none.');
         self::assertSame(500, $workload->unwalkedFiles);
         self::assertSame(0, $workload->newSeriesTitles, 'No new title is a series.');
+        self::assertSame(1, $workload->newMusicArtists, 'The new album lies in one folder, its artist.');
+    }
+
+    /** The new albums' artists are the folders that hold them, each counted once. */
+    public function testItCountsTheArtistsOfTheNewAlbums(): void
+    {
+        $titlePaths = self::createStub(ScanTitlePathCache::class);
+        $titlePaths->method('resolve')->willReturnCallback(static fn(string $file): string => dirname($file));
+        $libraries = self::createStub(LibraryRegistry::class);
+        $libraries->method('getMediaKindForPath')->willReturn(MediaKind::Music);
+
+        $workload = self::counter($titlePaths, $libraries)->count([
+            '/music/2Pac/Album One/01.mp3',
+            '/music/2Pac/Album Two/01.mp3',
+            '/music/311/Voyager/01.mp3',
+        ], new LiveFileSnapshot([]), 0);
+
+        self::assertSame([3, 2], [$workload->newMusicTitles, $workload->newMusicArtists]);
+        self::assertSame(4, $workload->withUnwalkedNewFiles(3, 0)->newMusicArtists, 'Files still to walk bring artists in the walked mix.');
+        self::assertSame(4, $workload->plus($workload)->newMusicArtists);
+    }
+
+    /** Each media manager of the plan that has a pace gives it, and one with none is left out. */
+    public function testTheMediaManagersPacesAreReadForThePlan(): void
+    {
+        $pace = new MediaManagerReadPace(16_636, 8_204, 24_256);
+        $calls = self::createStub(MediaManagerScanCalls::class);
+        $calls->method('readPace')->willReturnCallback(static fn(string $type): ?MediaManagerReadPace => $type === 'lidarr' ? $pace : null);
+        $counter = self::counter(mediaManagers: ForwardingMediaManagerScanSync::registry($calls));
+
+        self::assertSame(['lidarr' => $pace], $counter->readPaces(ScanPlan::fromGates(ScanGates::scan(), ['radarr', 'lidarr'])));
+        self::assertSame([], $counter->readPaces(ScanPlan::fromGates(ScanGates::scan(), ['radarr'])));
     }
 
     /** The series among the new titles are counted apart, because a provider fetches a series at its own cost. */
@@ -226,6 +259,25 @@ final class ScanWorkloadCounterTest extends TestCase
         $seconds = $counter->fillSeconds(ScanPlan::fromGates(ScanGates::scan(), ['radarr', 'sonarr', 'lidarr']));
 
         self::assertEqualsWithDelta(['radarr' => 0.147, 'lidarr' => 1.946 + 1.45], $seconds, 0.001);
+    }
+
+    /**
+     * Once a Lidarr connection has a pace measured on its last pass, its owed reads are priced at
+     * that pace rather than at the type's constant, which was measured on a Lidarr of 3,160
+     * artists. On guest 928 a scan owed 46 albums of 4 artists with the artist list, which the
+     * constants priced at 7.8 s, and the Lidarr step took 0.55 s.
+     */
+    public function testAnOwedReadIsPricedAtTheConnectionsOwnPaceOnceItHasOne(): void
+    {
+        $calls = self::createStub(MediaManagerScanCalls::class);
+        $calls->method('countOwedTitles')->willReturnCallback(static fn(string $type): int => ['radarr' => 7, 'lidarr' => 46][$type] ?? 0);
+        $calls->method('owesAnArtistList')->willReturn(true);
+        $calls->method('owedReadSeconds')->willReturnCallback(static fn(string $type): ?float => ['lidarr' => 0.55][$type] ?? null);
+        $counter = self::counter(mediaManagers: ForwardingMediaManagerScanSync::registry($calls));
+
+        $seconds = $counter->fillSeconds(ScanPlan::fromGates(ScanGates::scan(), ['radarr', 'sonarr', 'lidarr']));
+
+        self::assertEqualsWithDelta(['radarr' => 0.147, 'lidarr' => 0.55], $seconds, 0.001, 'Radarr has no pace yet and keeps its constant.');
     }
 
     /** A media manager outside the plan is not asked. */

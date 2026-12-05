@@ -63,7 +63,7 @@ require __DIR__ . '/_header-sub.php';
         <?php // It states what is true until a connection is added, so it is no tip a person dismisses.?>
         <div class="ttag-apps__none">
             <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true) ?>
-                <span>No Sonarr, Radarr, Lidarr, or Plex connection is turned on. To sync an app's tags, add its connection on the <?= AppLink::html(SettingsDestination::Connections) ?> page, or turn on a connection that is already there.</span>
+                <span>No Sonarr, Radarr, Lidarr, or Plex connection is turned on. To sync the tags of one of them, add a connection to it on the <?= AppLink::html(SettingsDestination::Connections) ?> page, or turn on a connection that is already there.</span>
             <?= Callout::close() ?>
         </div>
     <?php endif; ?>
@@ -121,8 +121,11 @@ require __DIR__ . '/_header-sub.php';
                     <span class="ttag-sync-app-when">Sync off</span>
                 <?php elseif ($lastRun === null || $lastRun === ''): ?>
                     <span class="ttag-sync-app-when">Not synced</span>
+                <?php elseif ($mode === TagSyncMode::Off): ?>
+                    <span class="ttag-sync-app-when">Links synced <?= $dates !== null ? $dates->eventHtml($lastRun) : ViewEscape::escape($lastRun) ?></span>
                 <?php else: ?>
-                    <span class="ttag-sync-app-when"><?= $mode === TagSyncMode::Off ? 'Links synced' : 'Synced' ?> <?= $dates !== null ? $dates->eventHtml($lastRun) : ViewEscape::escape($lastRun) ?></span>
+                    <?php // The Sync Now icon stands for the word Synced, which its tooltip and a screen reader still say.?>
+                    <span class="ttag-sync-app-when ttag-sync-app-when--synced" data-tooltip="<?= ViewEscape::escape('Synced ' . ($dates !== null ? $dates->event($lastRun) : $lastRun)) ?>"><?= Icon::Rescan->html() ?><span class="sr-only">Synced </span><?= $dates !== null ? $dates->eventHtml($lastRun) : ViewEscape::escape($lastRun) ?></span>
                 <?php endif; ?>
             </div>
             <?php if (isset($errors[$id])): ?>

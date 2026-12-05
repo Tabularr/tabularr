@@ -43,7 +43,7 @@ $isNew = $group === null;
 // values a refused save posted, are something to save already.
 $holdCommit = !$isNew && $error === '';
 $name = $posted['name'] ?? ($group === null ? '' : $group->name);
-$color = $posted['color'] ?? ($group === null ? 'style-slate' : (string) $group->color);
+$color = $posted['color'] ?? (string) $group?->color;
 $icon = $posted['icon'] ?? (string) $group?->icon;
 /** @var array<int|string, mixed> $storedFilters */
 $storedFilters = $storedFilters ?? [];

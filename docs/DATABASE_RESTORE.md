@@ -64,7 +64,7 @@ the swap alone would index the old library contents against the current library 
 | A connection's permissions, `allowed_changes` | config.json | No, it stays as it is now |
 | Client mount map and portable preferences | config.json | Yes |
 | Directories, `tools.*`, `server.*`, `mercure_*`, `security_*` | config.json | Never |
-| `script_tasks_enabled`, `development_mode`, `updates.feed_url`, `tools.trusted_folders`, `plex_provider.enabled` | config.json | Never, not even into a missing config.json |
+| `script_tasks_enabled`, `development_mode`, `skip_update_backup`, `updates.feed_url`, `tools.trusted_folders`, `plex_provider.enabled` | config.json | Never, not even into a missing config.json |
 | Task logs, events, and other runtime state | `runtime.db` | No |
 
 ### Machine wiring never travels
@@ -441,6 +441,11 @@ the same numbers, so a stale entry would compare equal and be served as fresh. T
 therefore tracks the epoch itself and drops every entry when it changes, inside
 `beginRequest()`, which every boundary already calls. CACHING.md describes the cache.
 
+The change counts in `app_table_changes` came out of the backup too, so `RestoreSettlement` moves
+every count of the restored file past any the replaced database could have reached, with
+`TableChangeCounts::JUMP_AFTER_RESTORE`, as it gives the change journal a new token, and a value
+kept under a count of the replaced database is never read as current.
+
 ## A backup nobody here wrote
 
 Every file in the backup directory that holds this app's tables gets a row, whatever its name,
@@ -487,6 +492,11 @@ deletion. A file the app found in the folder must hold this app's tables to have
 the check of a file above says. Retention deletes a `.db` or `.db.gz` directly in the backup folder that is neither live
 database. A row that names any other file takes no place among the backups kept, and both the row
 and the file stay. Backups in an earlier backup folder are such files.
+
+An update on a data root of throwaway data, whose `config.json` turns on both
+`skip_update_backup` and `development_mode`, makes no `pre_update_` backup, so there is none to
+offer or to keep from it, and the Updating the Database page says so. Neither key travels with a
+restore, and RUNNING_LOCALLY.md "Skipping the backup before an update" says which roots set them.
 
 The newest backup whose name says an update made it, `pre_update_`, takes no place among the
 backups kept and is never deleted, until the next update makes another, because it is the backup an

@@ -36,6 +36,10 @@ final readonly class ConnectionScanWeights
      * @param int $owedArtistListMicroseconds The time a media manager's owed read pass takes once,
      *        on top of its titles, when a title it owes has no artist an earlier read stored, so the
      *        pass reads the service's whole artist list, or 0 for a type that reads no such list.
+     * @param float $recheckRequestsPerTitle The requests a metadata provider's pass sends for each
+     *        title that is not a series when it asks about every title in scope, as a deep scan
+     *        does, which the provider's rate limiter spaces out, so they price that pass.
+     * @param float $recheckRequestsPerSeries The same for each series, its seasons and episodes with it.
      */
     public function __construct(
         public int $plainScan = SettingsRegistry::SCAN_PHASE_DEFAULT_WEIGHT,
@@ -49,6 +53,8 @@ final readonly class ConnectionScanWeights
         public int $forcedTitleMicroseconds = SettingsRegistry::SCAN_FORCED_TITLE_DEFAULT_COST_MICROSECONDS,
         public int $seriesTitleMicroseconds = SettingsRegistry::SCAN_PROVIDER_SERIES_TITLE_DEFAULT_COST_MICROSECONDS,
         public int $owedArtistListMicroseconds = 0,
+        public float $recheckRequestsPerTitle = 1.0,
+        public float $recheckRequestsPerSeries = 1.0,
     ) {}
 
     /** The time a metadata provider's scan pass takes per series it fetches. */
