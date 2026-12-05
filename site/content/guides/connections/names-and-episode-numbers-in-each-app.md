@@ -1,5 +1,5 @@
 ---
-title: Names and Episode Numbers in Each App
+title: Names and episode numbers in each app
 description: Plex, Jellyfin, Emby, Sonarr, Radarr, and Tabularr each decide for themselves what a title is called, how its episodes are numbered, and in which language. See where each app decides it, and change the right setting.
 order: 8
 where:
@@ -129,7 +129,7 @@ The titles change as TMDB and TVDB answer. A show neither of them has in that la
 {setting:metadata.use_original_title} on {page:Settings.Metadata} names every movie and series as it was released, such as `Le Fabuleux Destin d'Amélie Poulain`. For one folder, set *Use Original Title* to *Yes* in the *Metadata* part of the path's dialog on {page:Settings.Libraries} instead. In Plex, the setting is "Use original titles" in the *Advanced* section of a library's settings, and "Use original title" in the *Advanced* section of one show's or movie's own settings.
 
 > [!NOTE]
-> *Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use Tabularr's titles. After a change here, the next time one of them runs it can rename files and folders. Its preview shows every new name first.
+> {task:ee3206ea}, {task:79c42c09}, and templates use Tabularr's titles. After a change here, the next time one of them runs it can rename files and folders. Its preview shows every new name first.
 
 ## What these settings never change
 

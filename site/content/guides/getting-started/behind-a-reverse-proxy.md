@@ -112,7 +112,7 @@ $ sudo nginx -t
 $ sudo systemctl reload nginx
 ```
 
-`nginx -t` answers `test is successful` when the file is right. On Fedora, Rocky, and Arch Linux, nginx reads `/etc/nginx/conf.d/tabularr.conf` instead, and the `ln` line is left out.
+`nginx -t` answers `test is successful` when the file is right. On Fedora and Rocky, write the file as `/etc/nginx/conf.d/tabularr.conf` instead, which nginx reads there, and leave out the `ln` line. Arch Linux's nginx reads that folder only once you add the line `include /etc/nginx/conf.d/*.conf;` inside the `http` block of `/etc/nginx/nginx.conf`, which `sudo nano /etc/nginx/nginx.conf` opens, so add it and write the file there as on Fedora.
 
 <!-- tab Traefik -->
 

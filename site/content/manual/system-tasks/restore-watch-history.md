@@ -1,7 +1,7 @@
 ---
 title: Restore Watch History
 description: Restore Watch History puts a saved watch history back on Plex, Jellyfin, or Emby, finds each file by the episode it holds, and shows every change before it makes one.
-order: 52
+order: 33
 covers:
   - task:56b77da5
   - src/Tasks/System/WatchHistoryRestoreSystemTask.php
@@ -93,7 +93,7 @@ Tabularr asks plex.tv who the Plex connection's token signs in as. While plex.tv
 
 <!-- task:overrides 56b77da5 -->
 
-Only its dialog starts it.
+Nothing overrides it. It has no schedule and no setting of its own, so the choices in its dialog decide each run. Turning off *Allow Writing Watch History* on the connection, or the connection itself, ends a restore that is running.
 
 ## Pitfalls and quirks
 
@@ -111,7 +111,7 @@ On Plex, a series that is not watched to the end comes back to the top of Contin
 
 ### Other tools
 
-In a test, a restore sent nothing on Plex's live notifications, which many tools listen to. Plex's webhooks need a Plex Pass and were not tested. A plugin that passes watched marks on, such as a Trakt plugin for Jellyfin or Emby, may be told about each one, and was not tested either. Turn such a plugin off for the restore if a second play in its history would bother you.
+A restore sends nothing on Plex's live notifications, which many tools listen to. A plugin that passes watched marks on, such as a Trakt plugin for Jellyfin or Emby, or a tool that listens to Plex's webhooks, may be told about each restored mark. Turn such a plugin off for the restore if a second play in its history would bother you.
 
 ### Plex counts one play a request
 

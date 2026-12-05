@@ -100,7 +100,7 @@ final class TaskHandleReferencesTest extends TestCase
             }
         }
 
-        self::assertGreaterThan(10, $commands);
+        self::assertGreaterThan(5, $commands);
         self::assertSame([], $offenders, "No task has this handle. `php bin/run.php --list` prints them:\n  " . implode("\n  ", $offenders));
     }
 

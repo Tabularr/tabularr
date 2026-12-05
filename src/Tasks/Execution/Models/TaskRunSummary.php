@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Execution\Models;
 
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
 use App\Library\FileUse\FileUseCause;
 use App\Tasks\Batch\Models\ProcessState;
 use Override;
@@ -45,8 +46,11 @@ use Override;
  */
 final readonly class TaskRunSummary implements TaskOutcome
 {
-    /** The failure count sentence, `12 files failed (0 checked of 12).`. */
-    private const string FAILURE_COUNT_SENTENCE = '/^[\d,]+ files? failed \(.*\)\.$/';
+    /** The failure count sentence, `12 of 1,200 files failed, 1,188 were checked, and 3 changed.`. */
+    private const string FAILURE_COUNT_SENTENCE = '/^[\d,]+ of [\d,]+ files? failed(?:,? (?:and )?[\d,]+ [^.]*)?\.$/';
+
+    /** The failure count sentence before it counted the total, `12 files failed (0 checked of 12).`. */
+    private const string UNCOUNTED_FAILURE_COUNT_SENTENCE = '/^[\d,]+ files? failed \(.*\)\.$/';
 
     /** The failure count sentence before it named files, `Finished with 12 error(s) (0 checked of 12).`. */
     private const string LEGACY_FAILURE_COUNT_SENTENCE = '/^Finished with [\d,]+ error\(s\) \(.*\)\.$/';
@@ -124,6 +128,7 @@ final readonly class TaskRunSummary implements TaskOutcome
         $message = trim($message ?? '');
 
         return preg_match(self::FAILURE_COUNT_SENTENCE, $message) === 1
+            || preg_match(self::UNCOUNTED_FAILURE_COUNT_SENTENCE, $message) === 1
             || preg_match(self::LEGACY_FAILURE_COUNT_SENTENCE, $message) === 1;
     }
 
@@ -271,7 +276,7 @@ final readonly class TaskRunSummary implements TaskOutcome
     {
         if ($this->runTimeLimitReachedSeconds > 0) {
             return 'Stopped after ' . \App\Core\Utils\DurationWords::format($this->runTimeLimitReachedSeconds)
-                . ', the time limit per run, with ' . $this->evaluated . ' of ' . $this->total . ' files done.';
+                . ', the time limit per run, with ' . CountFormatter::format($this->evaluated) . ' of ' . CountFormatter::format($this->total) . ' files done.';
         }
         // First, and unconditionally: a task that worked out its own sentence has said
         // what it wants said, and every branch below is a paraphrase of the counts it
@@ -284,7 +289,7 @@ final readonly class TaskRunSummary implements TaskOutcome
         }
 
         if ($this->failed > 0) {
-            return $this->noted(sprintf('%s (%s).', CountFormatter::withNoun($this->failed, 'file failed', 'files failed'), $this->describeBreakdown()));
+            return $this->noted($this->failureSentence());
         }
 
         // Before the generic "Completed: …": a run that got at nothing because every file
@@ -396,43 +401,92 @@ final readonly class TaskRunSummary implements TaskOutcome
     }
 
     /**
-     * Compact "N checked, N changed, N matches, N skipped of TOTAL" phrase shared by the
-     * success and failure messages.
+     * The sentence of a run in which files failed, counted as the progress column beside the Task
+     * Dashboard row counts them, as in "3,346 of 65,642 files failed, 62,296 were checked, and
+     * 3,171 would change.".
+     */
+    private function failureSentence(): string
+    {
+        $clauses = [sprintf('%s of %s failed', CountFormatter::format($this->failed), CountFormatter::withNoun($this->total, 'file', 'files'))];
+        if ($this->evaluated > 0) {
+            $clauses[] = CountFormatter::withNoun($this->evaluated, 'was checked', 'were checked');
+        }
+        foreach ($this->effectClauses() as $clause) {
+            $clauses[] = $clause;
+        }
+        if ($this->skipped > 0) {
+            $reasons = $this->skipReasons();
+            $clauses[] = CountFormatter::withNoun($this->skipped, 'was skipped', 'were skipped') . ($reasons === '' ? '' : ' (' . $reasons . ')');
+        }
+
+        return ListWords::joined($clauses) . '.';
+    }
+
+    /**
+     * Compact "N checked, N changed, N matches, N skipped of TOTAL" phrase of the completed
+     * message.
      */
     private function describeBreakdown(): string
     {
-        $parts = [$this->evaluated . ' checked'];
+        $parts = [CountFormatter::format($this->evaluated) . ' checked'];
         if ($this->changed > 0) {
-            $parts[] = $this->changed . ' changed';
+            $parts[] = CountFormatter::format($this->changed) . ' changed';
         }
         if ($this->wouldChange > 0) {
-            $parts[] = $this->wouldChange . ' would change';
+            $parts[] = CountFormatter::format($this->wouldChange) . ' would change';
         }
         if ($this->matched > 0) {
-            $parts[] = $this->matched . ' matches';
+            $parts[] = CountFormatter::format($this->matched) . ' matches';
         }
         if ($this->skipped > 0) {
-            // The named subsets ride inside the skip count they belong to, rather than as
-            // further numbers that would not add up against the total.
-            $reasons = [];
-            if ($this->deferred > 0) {
-                $breakdown = FileUseCause::formatCounts($this->deferredCauses);
-                $reasons[] = $this->deferred . ' deferred' . ($breakdown === '' ? '' : ': ' . $breakdown);
-            }
-            if ($this->readOnly > 0) {
-                $reasons[] = $this->readOnly . ' read only';
-            }
-            if ($this->outsideLibrary > 0) {
-                $reasons[] = $this->outsideLibrary . ' outside every library';
-            }
-            foreach ($this->protectedBy as $policy => $count) {
-                $reasons[] = $count . ' protected by "' . $policy . '"';
-            }
-            $parts[] = $reasons === []
-                ? $this->skipped . ' skipped'
-                : sprintf('%d skipped (%s)', $this->skipped, implode(', ', $reasons));
+            $reasons = $this->skipReasons();
+            $parts[] = $reasons === ''
+                ? CountFormatter::format($this->skipped) . ' skipped'
+                : sprintf('%s skipped (%s)', CountFormatter::format($this->skipped), $reasons);
         }
 
-        return implode(', ', $parts) . ' of ' . $this->total;
+        return implode(', ', $parts) . ' of ' . CountFormatter::format($this->total);
+    }
+
+    /** @return list<string> What the run did to the files it checked, as "3 changed". */
+    private function effectClauses(): array
+    {
+        $clauses = [];
+        if ($this->changed > 0) {
+            $clauses[] = CountFormatter::format($this->changed) . ' changed';
+        }
+        if ($this->wouldChange > 0) {
+            $clauses[] = CountFormatter::format($this->wouldChange) . ' would change';
+        }
+        if ($this->matched > 0) {
+            $clauses[] = CountFormatter::format($this->matched) . ' matched';
+        }
+
+        return $clauses;
+    }
+
+    /**
+     * The named parts of the skip count, as "2 deferred: 2 in use, 1 read only", or ''. They ride
+     * inside the count they belong to, rather than as further numbers that would not add up
+     * against the total.
+     */
+    private function skipReasons(): string
+    {
+        $reasons = [];
+        if ($this->deferred > 0) {
+            $breakdown = FileUseCause::formatCounts($this->deferredCauses);
+            $reasons[] = CountFormatter::format($this->deferred) . ' deferred' . ($breakdown === '' ? '' : ': ' . $breakdown);
+        }
+        if ($this->readOnly > 0) {
+            $reasons[] = CountFormatter::format($this->readOnly) . ' read only';
+        }
+        if ($this->outsideLibrary > 0) {
+            $reasons[] = CountFormatter::format($this->outsideLibrary) . ' outside every library';
+        }
+        foreach ($this->protectedBy as $policy => $count) {
+            $reasons[] = CountFormatter::format($count) . ' protected by "' . $policy . '"';
+        }
+
+        return implode(', ', $reasons);
     }
 }

@@ -35,14 +35,14 @@ A target is a place Tabularr sends its events, such as a Discord channel or your
 
 | Event | Sent when |
 |---|---|
-| Task Finished | A task run ends with every file done |
-| Task Failed | A task run fails, or ends with some files failed |
-| File Changed by Task | A task renames, rewrites, moves, or trashes one file |
-| Title Added | A scan finds a new movie, series, or artist, up to 100 a scan, from a library's second scan on |
-| Scan Finished | A library scan completes |
-| Health Alert | {page:Settings.Status} lists a problem, once for each, within about a minute. A reminder, such as no password set, is never sent |
-| Media Server Shows the Wrong Episode | A media server has shown files as another episode or with no match for an hour, at the end of a scan or a sync, once for each file |
-| Update Available | *Check for Updates* finds a newer release |
+| *Task Finished* | A task run ends with every file done |
+| *Task Failed* | A task run fails, or ends with some files failed |
+| *File Changed by Task* | A task renames, rewrites, moves, or trashes one file |
+| *Title Added* | A scan finds a new movie, series, or artist, up to 100 a scan, from a library's second scan on |
+| *Scan Finished* | A library scan completes |
+| *Health Alert* | {page:Settings.Status} lists a problem, once for each, within about a minute. A reminder, such as no password set, is never sent |
+| *Media Server Shows the Wrong Episode* | A media server has shown files as another episode or with no match for an hour, at the end of a scan or a sync, once for each file |
+| *Update Available* | *Check for Updates* finds a newer release |
 
 Each event carries one sentence, such as "'Convert to MP4' finished with 1 file failed; 4 of 5 files converted." Discord, ntfy, and Apprise show it under a title that names the event and what it is about, such as "Task Failed: Convert to MP4", followed by the event's facts:
 
@@ -69,7 +69,7 @@ Open {page:Settings.Notifications} and choose *Add Target*. Pick the kind, then 
 | Chat and Push | Discord, ntfy, or Apprise |
 | Script | A script you put in the data folder's `scripts` folder |
 
-Give the target a *Name*, fill in its address, and check its *Events*. The arrow at the end of an event opens what narrows it, such as *Tasks*, *Libraries*, or *Lowest Severity*. Settings you have changed are open when the dialog opens again. *Save* stores the target and closes the dialog, and *Send Test* saves and stays. *Task Finished* starts with only the runs that changed something, and Scan Finished with only the scans that did.
+Give the target a *Name*, fill in its address, and check its *Events*. The arrow at the end of an event opens what narrows it, such as *Tasks*, *Libraries*, or *Lowest Severity*. Settings you have changed are open when the dialog opens again. *Save* stores the target and closes the dialog, and *Send Test* saves and stays. *Task Finished* starts with only the runs that changed something, and *Scan Finished* with only the scans that did.
 
 Choose *Send Test* to send a test right away. The dialog shows the answer as soon as the target replies, and a test never waits behind events.
 
@@ -156,8 +156,7 @@ A *Script* target runs a file from the data folder's `scripts` folder for each e
 |---|---|
 | Linux package | `/var/lib/tabularr/scripts` |
 | Windows | `C:\ProgramData\Tabularr\scripts` |
-| Docker | `/data/scripts` in the container, which `docker cp notify.sh tabularr:/data/scripts/` copies a file into |
-| Docker Desktop | `/data/scripts` in the container, which `docker cp notify.sh tabularr:/data/scripts/` copies a file into |
+| Docker or Docker Desktop | `/data/scripts` in the container, which `docker cp notify.sh tabularr:/data/scripts/` copies a file into |
 | Rootless Podman | `/data/scripts` in the container, which `podman cp notify.sh tabularr:/data/scripts/` copies a file into |
 
 The script receives the whole event as JSON on standard input, and its key fields as environment variables, such as `TABULARR_EVENT_TYPE`, `TABULARR_EVENT_MESSAGE`, `TABULARR_JOB_ID`, and `TABULARR_FILE_PATH`. A path is left out when its name holds characters that aren't valid text, as [a file from an older computer](/manual/media-table/views#names-that-show-a-question-mark) can. Use `TABULARR_FILE_ID` there.
@@ -189,7 +188,7 @@ A delivery that fails is tried again after 1 minute, 5 minutes, 30 minutes, 2 ho
 
 Each target receives its events in order, so later events wait while one is being retried. When the target answers again, everything waiting goes out at once.
 
-{page:Settings.Status} warns once a target has been failing for over an hour. A Health Alert target then tells you, as long as it is a different one.
+{page:Settings.Status} warns once a target has been failing for over an hour. A *Health Alert* target then tells you, as long as it is a different one.
 
 ## See what was sent
 

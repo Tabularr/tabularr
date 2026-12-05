@@ -10,19 +10,24 @@ use App\Web\Presenters\ViewEscape;
 
 /**
  * The run's queue, startup, cancellation or failure state stays visible above its details. A
- * queued scan a running scan takes in says so, from `$intakeLine` and `$intakeJobId`.
+ * queued scan a running scan takes in says so, from `$intakeLine` and `$intakeJobId`. A run that
+ * finished with errors, or finished and still needs attention, shows its whole sentence, because
+ * the Task Dashboard row shows it in at most two lines and leaves the rest to this view.
  */
 $stateJob = ($job ?? null) instanceof TaskJob ? $job : null;
 $stateStatus = $stateJob->status ?? 'queued';
 if ($stateStatus === 'running' && $stateJob?->cancelRequestedAt !== null) {
     $stateStatus = 'cancel_requested';
 }
+$finishedSentence = in_array($stateStatus, ['completed', 'completed_with_errors'], true) ? TaskMessageText::forDisplay($stateJob?->errorMessage) : '';
 $stateTitle = match ($stateStatus) {
     'queued' => 'Queued',
     'starting' => 'Starting',
     'cancel_requested' => 'Cancel requested',
     'failed' => 'Task failed',
     'canceled' => 'Task canceled',
+    'completed_with_errors' => $finishedSentence === '' ? '' : 'Finished with errors',
+    'completed' => $finishedSentence === '' ? '' : 'Finished',
     default => '',
 };
 $intakeLine = is_string($intakeLine ?? null) ? $intakeLine : '';
@@ -37,13 +42,22 @@ $stateMessage = $stateMessage !== '' ? $stateMessage : match ($stateStatus) {
     'cancel_requested' => 'The task is being stopped. A file in progress is not finished.',
     'failed' => TaskMessageText::forDisplay($stateJob?->errorMessage) ?: 'The task stopped before it could finish.',
     'canceled' => 'The task stopped before it could finish.',
-    default => '',
+    default => $finishedSentence,
+};
+$stateTone = match ($stateStatus) {
+    'failed' => CalloutTone::Danger,
+    'completed', 'completed_with_errors' => CalloutTone::Warning,
+    default => CalloutTone::Accent,
 };
 ?>
 <?= Callout::html(
     '<strong>' . ViewEscape::escape($stateTitle) . '</strong> ' . ViewEscape::escape($stateMessage),
-    $stateStatus === 'failed' ? CalloutTone::Danger : CalloutTone::Accent,
-    $stateStatus === 'failed' ? Icon::StatusError : Icon::StatusInfo,
+    $stateTone,
+    match ($stateTone) {
+        CalloutTone::Danger => Icon::StatusError,
+        CalloutTone::Warning => Icon::StatusWarning,
+        default => Icon::StatusInfo,
+    },
     small: true,
     attributes: ['id' => 'task-monitor-state', 'role' => 'status', 'hx-swap-oob' => ($oob ?? false) ? 'true' : false, 'hidden' => $stateTitle === ''],
     extra: 'tm-run-state',

@@ -16,7 +16,7 @@ help:
 
 ## When to use it
 
-You never pick this task yourself. *Move to Trash* on a file or a folder, or the Delete key, opens the Delete dialog, and the dialog starts it. [The trash](/manual/tasks/trash) page explains where trashed files go and how to restore them.
+You never pick this task yourself. *Move to Trash* on a file or a folder, or the Delete key, opens the Delete dialog, and the dialog starts it. [The trash](../tasks/trash.md) page explains where trashed files go and how to restore them.
 
 ## What it does
 
@@ -24,7 +24,7 @@ A file deleted in a file manager is gone, and Sonarr or Radarr download it again
 
 ### The Delete dialog
 
-Like the *Move* dialog, the *Delete* dialog first asks what the selection stands for, with three choices at the top.
+Like the *Move to Folder…* dialog, the *Delete* dialog first asks what the selection stands for, with three choices at the top.
 
 | Choice | What goes | Task |
 |---|---|---|
@@ -52,7 +52,7 @@ The dialog opens on *Files*, on *Folders* when you picked a folder, or on *Title
 
 ### Undo
 
-*Restore* on {page:Settings.Trash}, or on the file's version in its [File History](/manual/tasks/file-history), brings the file back from [the trash](/manual/tasks/trash) to its old path. Whatever the option unmonitored is monitored again, unless its connection is turned off or its *Scan Requests* is *Off*.
+*Restore* on {page:Settings.Trash}, or on the file's version in its [File History](../tasks/file-history.md), brings the file back from [the trash](../tasks/trash.md) to its old path. Whatever the option unmonitored is monitored again, unless its connection is turned off or its *Scan Requests* is *Off*.
 
 ## What it needs
 
@@ -78,7 +78,7 @@ A file the trash refuses fails with "Could not choose the trash destination" or 
 
 <!-- task:overrides cb0081ea -->
 
-*Skip Processed Files* starts off. {setting:tasks.trash.retention_days} decides how long trashed files stay, and {setting:library_read_only} refuses the move while the library is read only. A [safety policy](/manual/settings/title-tags#safety-policies) keeps the files of the titles it protects, whatever its effect.
+*Skip Processed Files* starts off. {setting:tasks.trash.retention_days} decides how long trashed files stay, and {setting:library_read_only} refuses the move while the library is read only. A [safety policy](../settings/title-tags.md#safety-policies) keeps the files of the titles it protects, whatever its effect.
 
 ## Pitfalls and quirks
 

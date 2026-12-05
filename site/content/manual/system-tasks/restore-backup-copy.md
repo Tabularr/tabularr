@@ -26,14 +26,14 @@ A task kept a copy of a subtitle or a file you want back, or you rejected a new 
 <!-- task:summary 7a631241 -->
 
 1. It checks the copy's record and the disk, and refuses when the copy can no longer go back. The button on the page checks only the record, so a reason only the disk can show, such as a copy that is no longer in the trash, appears when the task runs.
-2. A rejected output goes back to [Staged Files](/manual/tasks/staged-files), where it waits to be accepted or rejected. All files of that output return together, and the file in the library is not touched.
+2. A rejected output goes back to [Staged Files](../tasks/staged-files.md), where it waits to be accepted or rejected. All files of that output return together, and the file in the library is not touched.
 3. Any other copy goes back to the path it had. A subtitle track taken out of a file never had a path of its own, so it becomes a subtitle file beside its video, named the way {task:df956d14} names one, in the format it was saved in.
 4. A file already at that path moves to the trash first and is listed there as a replaced file.
 5. It removes the copy's record and queues {task:bb3ab062} for the folder, so the library picks up the change.
 
 ### Undo
 
-A restore over another file can be undone, because that file is now in [the trash](/manual/tasks/trash) with a *Restore* of its own. An output you returned can be rejected again. The run that kept the copy stays in the file's [File History](/manual/tasks/file-history).
+A restore over another file can be undone, because that file is now in [the trash](../tasks/trash.md) with a *Restore* of its own. An output you returned can be rejected again. The run that kept the copy stays in the file's [File History](../tasks/file-history.md).
 
 ## What it needs
 
@@ -53,7 +53,7 @@ The copy to bring back, which the button fills in.
 
 <!-- task:skips 7a631241 -->
 
-It restores one copy and passes over nothing. A refused restore moves and writes nothing. A [safety policy](/manual/settings/title-tags#safety-policies) refuses a restore that would move a protected file to the trash.
+It restores one copy and passes over nothing. A refused restore moves and writes nothing. A [safety policy](../settings/title-tags.md#safety-policies) refuses a restore that would move a protected file to the trash.
 
 ## What overrides it
 

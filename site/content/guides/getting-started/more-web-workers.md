@@ -25,13 +25,13 @@ Scans and tasks run in processes of their own, so more web workers make neither 
 2. Under *Web Server*, set {setting:server.worker_count} and press *Save*.
 3. Restart Tabularr. *Restart* is in the menu under the power button at the top right.
 
-Any number from 1 to 32 can be saved. On Linux, try 4, use Tabularr as you usually do, and go back to 2 if nothing feels quicker. On Windows, 2 was the quickest number measured below.
+Any number from 1 to 32 can be saved. On Linux, try 4, use Tabularr as you usually do, and go back to 2 if nothing feels quicker. On Windows, keep 2, the quickest number in the table below.
 
 ## What it costs
 
 Each worker keeps its own database connection and its own memory, about 100 MB once it has answered pages of a library. The processor is the other limit: workers that run at once share its cores with the scan and the tasks.
 
-These are medians of the time until the *Media Table*'s page was whole, with a scan and a video check running, in a virtual machine with four cores. Each tab loaded the page again a second after the last load, and two searches ran one after the other beside the six tabs.
+The table gives the median time until the *Media Table*'s page is whole, with a scan and a video check running, on a computer with four cores. Each tab loads the page again a second after its last load, and two searches run one after the other beside the six tabs.
 
 | Web workers | Memory on Linux | 1 tab | 6 tabs | Memory on Windows | 1 tab | 6 tabs |
 |---|---|---|---|---|---|---|
@@ -39,7 +39,7 @@ These are medians of the time until the *Media Table*'s page was whole, with a s
 | 4 | 515 MB | 103 ms | 134 ms | 528 MB | 372 ms | 1,247 ms |
 | 8 | 875 MB | 104 ms | 136 ms | 955 MB | 348 ms | 1,231 ms |
 
-The Linux library held 137,800 files and the Windows one 12,000. One tab is no quicker with more workers. Six tabs at once are quicker with four on Linux, and eight add nothing there. On Windows more workers made six tabs slower, so leave it at 2 there. Computers with more cores were not measured.
+The Linux library held 137,800 files and the Windows one 12,000. One tab is no quicker with more workers. Six tabs at once are quicker with four on Linux, and eight add nothing there. On Windows more workers make six tabs slower, so leave it at 2 there. A computer with more cores is not in the table.
 
 ## Set it where Tabularr is started
 

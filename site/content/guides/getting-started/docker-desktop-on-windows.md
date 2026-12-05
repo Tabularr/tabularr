@@ -22,7 +22,7 @@ An image is a sealed copy of a program with everything it needs, which is downlo
 
 <!-- /fold -->
 
-This was tested on Windows 11 25H2 with Docker Desktop 4.98, WSL 3.0, Docker Engine 29.9, and Compose 5.6, in a per-user install. The same run updated Docker Desktop from 4.97 and Tabularr's image from an older build. The [Windows installer](windows-installer.md) is simpler, and it is the way to run Tabularr while nobody is signed in to Windows.
+The steps are for Windows 11 25H2 with Docker Desktop 4.98 in a per-user install, with WSL 3.0, Docker Engine 29.9, and Compose 5.6. The [Windows installer](windows-installer.md) is simpler, and it is the way to run Tabularr while nobody is signed in to Windows.
 
 ## Before you start
 
@@ -33,7 +33,7 @@ This was tested on Windows 11 25H2 with Docker Desktop 4.98, WSL 3.0, Docker Eng
 | Administrator rights the first time WSL 2 is turned on | Once per computer. Docker Desktop's per-user install and its updates need none |
 | 8 GB of memory, which Docker gives as its minimum | Settings → System → About in Windows. On a computer with 12 GB, for example, Docker Desktop's Linux machine uses about 2 GB while Tabularr is idle and 5.5 GB while its databases are busy |
 
-Docker Desktop is Docker's own product with its own terms. It is free for personal use, education, and small businesses, and a larger company needs a paid Docker subscription.
+Docker Desktop is Docker's own product with its own terms. It is free for personal use, education, and a business with fewer than 250 employees and less than USD 10 million a year in revenue, and a larger company needs a paid Docker subscription.
 
 ## Install Docker Desktop
 
@@ -123,7 +123,7 @@ volumes:
 
 Save it and close Notepad.
 
-`127.0.0.1:7676:7676` lets only this computer reach Tabularr. Docker Desktop makes every visitor look like one from your own network, so until a password is set Tabularr serves anyone who reaches the port, on a café's Wi-Fi as much as at home. [Reach it from another computer](#reach-it-from-another-computer) opens the port once a password is set. Published this way, Tabularr answers this computer and other containers, and does not answer at the computer's network address.
+`127.0.0.1:7676:7676` lets only this computer and other containers reach Tabularr, and nothing reaches it at the computer's network address. [Reach it from another computer](#reach-it-from-another-computer) opens the port once a password is set, for the reason its caution gives.
 
 <!-- fold What are `127.0.0.1` and `0.0.0.0`? -->
 
@@ -163,7 +163,7 @@ A Windows Security window can come up, asking whether to allow public and privat
 
 A new install opens {page:Setup}, which connects your apps and adds your libraries, as [Your first hour](your-first-hour.md#connect-your-apps) shows. A library's path is the one inside the container, such as `/media/Movies`.
 
-Another program in a container reaches Tabularr at a different address, which [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists.
+When Sonarr, Radarr, or Bazarr runs in a container, it reaches Tabularr at a different address, which [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists.
 
 Tabularr can rename files and write new ones beside them in a folder you made in Windows. Leave *Monitor for Changes* off on these paths, because a change in a Windows folder reaches no watch inside the container. Give the library a scan on a schedule instead, as [Schedules](../tasks/schedules.md) describes.
 

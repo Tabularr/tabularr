@@ -32,6 +32,14 @@ final class ListWordsTest extends TestCase
         self::assertSame('p1, p2, p3, and 1,997 more', ListWords::firstAndMore(array_map(static fn(int $i): string => 'p' . $i, range(1, 2000))));
     }
 
+    public function testABoundedListNamesAFewInFullAndCountsTheRestOfMany(): void
+    {
+        self::assertSame('', ListWords::bounded([]));
+        self::assertSame('a and b', ListWords::bounded(['a', 'b']));
+        self::assertSame('a, b, and c', ListWords::bounded(['a', 'b', 'c']));
+        self::assertSame('a, b, c, and 497 more', ListWords::bounded(['a', 'b', 'c', ...array_fill(0, 497, 'x')]));
+    }
+
     public function testOneNamedItemTakesNoComma(): void
     {
         self::assertSame('ANIME and 20 more', ListWords::firstAndMore(['ANIME', ...array_fill(0, 20, 'x')], 1));

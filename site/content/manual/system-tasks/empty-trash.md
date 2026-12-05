@@ -1,7 +1,7 @@
 ---
 title: Empty Trash
 description: Empty Trash deletes for good the trash copies a Delete on Settings → Trash names, keeps any copy whose drive or share does not answer, and measures the trash again after it deletes a copy.
-order: 38
+order: 40
 covers:
   - task:a7e6fd3d
   - src/Tasks/System/TrashEmptySystemTask.php
@@ -13,7 +13,7 @@ help:
 
 ## When to use it
 
-It is the task behind {setting:trash.empty} and a row's *Delete* on {page:Settings.Trash}. It runs as a background job, because a copy on a share whose server stopped answering can hold up whatever opens it for minutes, and the page should never wait that long.
+It is the task behind {setting:trash.empty} and a row's *Delete* on {page:Settings.Trash}. It runs as a background task, because a copy on a share whose server stopped answering can hold up whatever opens it for minutes, and the page should never wait that long.
 
 ## What it does
 
@@ -24,7 +24,7 @@ The trash keeps every file a task replaced and every file you deleted, until the
 <!-- task:summary a7e6fd3d -->
 
 1. It looks up the copies that the page's filters or checked rows chose, in Tabularr's records of the trash.
-2. Before it opens any copy in a trash folder, it asks the folder to answer within 3 seconds, and then gives each copy up to 30 seconds. A folder that stops answering ends the job rather than holding it up.
+2. Before it opens any copy in a trash folder, it asks the folder to answer within 3 seconds, and then gives each copy up to 30 seconds. A folder that stops answering ends the run rather than holding it up.
 3. It deletes each copy in a folder that answered, and marks its row *Deleted*.
 4. A copy that is already gone, or in a folder that is gone for good, is marked *Missing*. In both cases, the row of a backup copy is removed instead.
 5. If it deleted anything, it queues {task:82ba9f5d}, so *Folder Sizes* shows the space it freed.
@@ -33,7 +33,7 @@ When it is done, the page says what it deleted and what stayed.
 
 ### Undo
 
-There is none. A deleted copy is gone for good, and [File History](/manual/tasks/file-history) still lists its version, with no copy left to restore.
+There is none. A deleted copy is gone for good, and [File History](../tasks/file-history.md) still lists its version, with no copy left to restore.
 
 ## What it needs
 
@@ -49,7 +49,7 @@ The page fills in every option.
 
 ### Trash Name Search, Trash Source, and Trashed by Task
 
-The list's search box and its *All Sources* and *All Tasks* filters, so the job deletes the rows the list was showing.
+The list's search box and its *All Sources* and *All Tasks* filters, so the run deletes the rows the list was showing.
 
 ### Selected Trash Rows
 
@@ -61,12 +61,12 @@ The rows you checked. When none are checked, the filters decide.
 
 | Copy | What happens |
 |---|---|
-| In a folder that is not reachable | Stays with its record. The job ends with errors and the page offers *Forget Files*. |
-| In a folder that did not answer within 3 seconds | Stays with its record. The job ends with errors, and *Forget Files* leaves it too. |
+| In a folder that is not reachable | Stays with its record. The run ends with errors and the page offers *Forget Files*. |
+| In a folder that did not answer within 3 seconds | Stays with its record. The run ends with errors, and *Forget Files* leaves it too. |
 | Not found in a folder another drive now holds | Stays with its record, because it may be on the drive that went away |
 | Not where Tabularr put it, with no drive recorded | Stays with its record, for the same reason |
 | In a library that is read only | Stays with its record |
-| A link, or a path outside every trash folder | Stays where it is. The job ends with errors. |
+| A link, or a path outside every trash folder | Stays where it is. The run ends with errors. |
 | Any file Tabularr did not put in the trash | Never touched, so a shared trash folder keeps other programs' files |
 
 ## What overrides it

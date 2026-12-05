@@ -205,6 +205,16 @@ closing sentence the task wrote supersedes the counts wording, as the library sc
 for a directory it could not open. `scopeIncomplete` marks a run that covered less than it
 was asked to, which needs attention without being a failure.
 
+A run in which files failed opens its sentence with the counts the Task Dashboard row's progress
+column shows, as in "3,346 of 65,642 files failed, 62,296 were checked, and 3,171 would change."
+A processor that adds to the sentence as a `ClosingNoteInterface`, or as a settled folder's
+closing sentence, names at most three things in each list it writes, the ones that matter most,
+and says how many there are in all, because Run Info lists each one with its files, so a run of
+500 names writes a sentence as short as a run of four. `ListWords::bounded()` words such a list,
+and `ClosingNoteLengthTest` feeds each of these processors 500 names. The Task Dashboard row shows
+the sentence in at most two lines, with the whole of it in its tooltip, and a chat notification
+and the desktop app's notification cut it at `RunSentence::SHOWN` characters.
+
 ## Events
 
 `TaskRunEventRecorder` writes a run's two Events page rows, its start and its end, for the

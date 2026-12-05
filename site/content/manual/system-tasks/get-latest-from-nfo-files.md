@@ -1,7 +1,7 @@
 ---
 title: Get Latest from NFO Files
 description: Get Latest from NFO Files reads every NFO file again in the library paths that read them.
-order: 47
+order: 10
 covers:
   - task:7c1de84a
   - src/Tasks/System/LibraryScanSystemTask.php
@@ -12,7 +12,7 @@ help:
 
 ## When to use it
 
-Use it after another program rewrote many NFO files, or when a file you edited was not picked up. A scan already reads NFO files that are new or whose size or modified time changed. [How the scan tasks work](/manual/system-tasks/scan-tasks) covers what it shares with the other scans.
+Use it after another program rewrote many NFO files, or when a file you edited was not picked up. A scan already reads NFO files that are new or whose size or modified time changed. [How the scan tasks work](scan-tasks.md) covers what it shares with the other scans.
 
 ## What it does
 
@@ -25,9 +25,9 @@ It reads all the NFO files in the library paths the run covers that have *Read N
 <!-- task:summary 7c1de84a -->
 
 1. It goes through the folders the run covers, looking only for NFO files.
-2. It reads each one that sits where it describes a title, a season, an episode, or an artist, as [NFO files](/manual/settings/libraries#nfo-files) lists.
+2. It reads each one that sits where it describes a title, a season, an episode, or an artist, as [NFO files](../settings/libraries.md#nfo-files) lists.
 3. It stores what each file says now, in place of what it said before. A file that is gone is left for the next scan.
-4. For each title whose files changed, it chooses the values again, in the order of [Metadata Priority](/manual/settings/metadata#metadata-priority).
+4. For each title whose files changed, it chooses the values again, in the order of [Metadata Priority](../settings/metadata.md#metadata-priority).
 
 ### Undo
 
@@ -43,13 +43,7 @@ It needs a library path with *Read NFO Files* checked under *Metadata* in its di
 
 <!-- task:options 7c1de84a -->
 
-### Include All Libraries and Libraries to Cover
-
-A run that names folders reads those folders. With none named, *Include All Libraries* covers every library, and *Libraries to Cover* covers the libraries it lists by ID. *Run Task* asks for folders, so these two matter only to a schedule, a script, and the scan buttons, which set them for you. A run with no folders and neither option set does not start.
-
-### Worker Memory Limit
-
-The scan's process stops when it reaches this much memory, and it can never use more than the machine has free. Raise it only when a scan of a large library ends with a memory error.
+*Include All Libraries*, *Libraries to Cover*, and *Worker Memory Limit* work as they do in every scan, which [Options every scan shares](scan-tasks.md#options-every-scan-shares) describes.
 
 ## What it skips
 
@@ -67,7 +61,7 @@ It has no schedule of its own, and you can add one on {page:Settings.Schedules}.
 
 ### A name in capitals is not read
 
-`Movie.nfo` and `TVSHOW.NFO` are passed over. Plex and Kodi read these names only in lower case, and so does Tabularr.
+`Movie.nfo` and `TVSHOW.NFO` are passed over. Plex and Kodi read `movie.nfo` and `tvshow.nfo` only in lower case, and so does Tabularr, so rename such a file to small letters to have it read.
 
 ### A file that breaks the rules of XML gives nothing
 

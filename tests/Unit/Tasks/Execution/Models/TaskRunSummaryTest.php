@@ -61,8 +61,23 @@ final class TaskRunSummaryTest extends TestCase
         $one = new TaskRunSummary(total: 1, evaluated: 0, failed: 1, skipped: 0, changed: 0);
         $many = new TaskRunSummary(total: 1_200, evaluated: 1_188, failed: 12, skipped: 0, changed: 3);
 
-        $this->assertSame('1 file failed (0 checked of 1).', $one->terminalMessage());
-        $this->assertSame('12 files failed (1188 checked, 3 changed of 1200).', $many->terminalMessage());
+        $this->assertSame('1 of 1 file failed.', $one->terminalMessage());
+        $this->assertSame('12 of 1,200 files failed, 1,188 were checked, and 3 changed.', $many->terminalMessage());
+    }
+
+    /**
+     * The failure sentence counts as the progress column beside it does, with thousands
+     * separators and the same total, as in "3,346 failed" beside "3,171 of 65,642 files would be
+     * modified", and reads as a sentence.
+     */
+    public function testTheFailureSentenceAgreesWithTheProgressColumn(): void
+    {
+        $dryRun = new TaskRunSummary(total: 65_642, evaluated: 62_296, failed: 3_346, skipped: 0, changed: 0, wouldChange: 3_171);
+        $skipped = new TaskRunSummary(total: 7, evaluated: 4, failed: 1, skipped: 2, changed: 3, matched: 1);
+
+        $this->assertSame('3,346 of 65,642 files failed, 62,296 were checked, and 3,171 would change.', $dryRun->terminalMessage());
+        $this->assertSame('1 of 7 files failed, 4 were checked, 3 changed, 1 matched, and 2 were skipped.', $skipped->terminalMessage());
+        $this->assertTrue(TaskRunSummary::isFailureCountSentence($dryRun->terminalMessage()));
     }
 
     /** A named file the run could not see counts as failed and is named, beside what the rest of the run did. */
@@ -93,7 +108,12 @@ final class TaskRunSummaryTest extends TestCase
     public static function failureCountSentences(): iterable
     {
         yield 'one file' => ['1 file failed (0 checked of 1).', true];
-        yield 'many files' => ['1,234 files failed (5 checked, 2 skipped of 1,241).', true];
+        yield 'many files' => ['1,234 of 1,241 files failed, 5 were checked, and 2 were skipped.', true];
+        yield 'one clause' => ['12 of 1,200 files failed and 1,188 were checked.', true];
+        yield 'every file' => ['1 of 1 file failed.', true];
+        yield 'with a closing note' => ['1 of 1 file failed. Shorten the name of the folder "Show" by at least 5 characters.', false];
+        yield 'a reason that only starts like it' => ['1 of 3 files failed to move because the disk is full.', false];
+        yield 'wording before it counted the total' => ['1,234 files failed (5 checked, 2 skipped of 1,241).', true];
         yield 'what the summary writes' => [(new TaskRunSummary(total: 3, evaluated: 1, failed: 2, skipped: 0, changed: 1))->terminalMessage(), true];
         yield 'old wording' => ['Finished with 1 error(s) (0 checked of 1).', true];
         yield 'old wording, many' => ['Finished with 12 error(s) (0 checked of 12).', true];

@@ -604,11 +604,26 @@
 }
 
 /* A failed run's message, read whole, so a path or a token without spaces wraps too. */
+/* The message, then its Copy button at the end of its first line. */
 .td-row-error {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
     color: var(--danger-text);
     font-family: var(--font-mono);
     font-size: var(--text-caption);
     overflow-wrap: anywhere;
+}
+
+/* A failed run's message in at most two lines, because the row is one of many. Its title, the
+   Copy button beside it, and Run Info hold the whole message. */
+.td-row-error-text {
+    display: -webkit-box;
+    min-width: 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
 }
 
 /* A system task's closing line, in the slot a file task fills with target paths. */

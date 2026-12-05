@@ -43,13 +43,13 @@ Where you open *Run Task* decides what the task runs on.
 | The *Media Table*'s toolbar | The folders you choose after the task |
 | The {page:Tasks} | The folders you choose after the task |
 
-While a filter or a search narrows the *Media Table*, a folder you select or right-click only covers the files in it that the table shows, the ones the selection band counts, and the task runs on just those files. The dialog counts those files, so a folder with one matching file is counted as one file. A folder with none of them starts nothing. Without a filter, a folder covers every file in it, and the dialog counts the folder.
+While a filter or a search narrows the *Media Table*, a folder you select or right-click only covers the files in it that the table shows, the ones the selection band counts, and the task runs on those files alone. The dialog counts those files, so a folder with one matching file is counted as one file. A folder with none of them starts nothing. Without a filter, a folder covers every file in it, and the dialog counts the folder.
 
 In a file's or a folder's right-click menu, *Run Task* opens a submenu, and *Choose Task* there opens the dialog. The selection panel beside the *Media Table* appears while two or more files or a folder are selected, and has its own *Choose Task*. The toolbar above the *Media Table* and the {page:Tasks} each have a *Run Task* button.
 
-The right-click menu's *Run Task* also lists your pinned tasks, so a task you run often starts without opening the dialog. On a file it also offers *Scan & Update Folder*, which runs {task:df67aee3} on the folder the file is in.
+The right-click menu's *Run Task* also lists your pinned tasks, so a task you run often starts without opening the dialog. On a file it also offers *Scan Folder* and *Scan & Update Folder*, which run {task:bb3ab062} and {task:df67aee3} on the folder the file is in.
 
-A few tasks need something this dialog can't ask for, such as a destination folder, so they have dialogs of their own: *Move to Folder*, *Copy to Folder*, and *Rename* in the right-click menu.
+A few tasks need something this dialog can't ask for, such as a destination folder, so they have dialogs of their own: *Move to Folder*, *Copy to Folder*, and *Rename Selected Files* in the right-click menu.
 
 ## Choose the task
 
@@ -65,7 +65,7 @@ While {setting:library.allow_nfo_writing} is off, {task:7587aec0} is dimmed too,
 
 ### Labels
 
-The first label beside a task's name says what it does to your files. Every task has one. Point at a label to read what it means. The options step shows the same labels.
+The first label beside a task's name says what it does to your files. Every task has one except the system tasks, which show none. Point at a label to read what it means. The options step shows the same labels.
 
 | Label | Means |
 |---|---|
@@ -73,7 +73,7 @@ The first label beside a task's name says what it does to your files. Every task
 | Adds files | Writes new files, such as extracted subtitles, and doesn't touch the files it reads |
 | Connected apps | Changes something in Sonarr, Radarr, Lidarr, or a media server, not your files |
 | Renames | Changes file or folder names, not what is in the files |
-| Modifies | Changes the files it is given, and keeps a way back: the original in the [trash](../settings/trash.md), an undo, or a restore in [File History](file-history.md) |
+| Modifies | Changes the files it is given, and keeps a way back: the original in the [trash](trash.md), an undo, or a restore in [File History](file-history.md) |
 | Irreversible | Changes each file in place, keeps no copy of the original, and has no undo |
 
 A few tasks have a second label after it.
@@ -86,7 +86,7 @@ A few tasks have a second label after it.
 | Script | A task added as a PHP file in the tasks folder |
 | Detailed MediaInfo | The task can hold a file back until Tabularr has read the file in detail, because a fast read can leave a value the task needs empty or wrong, and the label's tooltip says when it waits |
 
-A task that works through a connection also shows the name of each connected app it can use, such as *Sonarr* or *Plex*, with a dot in that app's color. The tools a task runs, such as ffmpeg, MKVToolNix, and MediaInfo, get no label, so the *Detailed MediaInfo* label is about what a task reads from a file, not about the MediaInfo tool.
+A task that works through Sonarr, Radarr, Lidarr, or a media server also shows the name of each one it can use, such as *Sonarr* or *Plex*, with a dot in that app's color. The tools a task runs, such as ffmpeg, MKVToolNix, and MediaInfo, get no label, so the *Detailed MediaInfo* label is about what a task reads from a file, not about the MediaInfo tool.
 
 <!-- fold How do I get a file back after Modifies? -->
 A task that replaces a file moves the original to the trash first, and [File History](file-history.md) puts it back for as long as the trash keeps it. *File History* also writes back a track edit made in place. A run that renamed files offers *Undo Rename* on its row of the {page:Tasks}.
@@ -100,7 +100,7 @@ A pinned task with options opens *Run Task* on that task, and one with nothing t
 
 ## Choose the folders
 
-Opened from the toolbar or the {page:Tasks}, *Run Task* asks for the folders after you pick the task. The step opens on *Library Paths*, the list of every folder your libraries hold, each time you reach it, even when you went to *Libraries* or into one library the last time. When another library's folder has the same name, as two folders called `Movies` can, the row also names its library, such as “in the Kids Movies library”. Check one or more and choose *Continue*, which opens the task's options. A task that works on one folder at a time lets you check only one. *Back* returns to the tasks and keeps the folders checked, and *Change* on the options step comes back here and keeps the options you set.
+Opened from the toolbar or the {page:Tasks}, *Run Task* asks for the folders after you pick the task. The step opens on *Library Paths*, the list of every folder your libraries hold, each time you reach it, even when you went to *Libraries* or into one library the last time, and it reads the list again, so a folder that a run renamed shows its new name. When another library's folder has the same name, as two folders called `Movies` can, the row also names its library, such as “in the Kids Movies library”. Check one or more and choose *Continue*, which opens the task's options. A task that works on one folder at a time lets you check only one. *Back* returns to the tasks and keeps the folders checked, and *Change* on the options step comes back here and keeps the options you set.
 
 The up arrow button at the left of the path above the list goes from *Library Paths* to *Libraries*, which lists your libraries in the order {page:Settings.Libraries} shows them. Its first row, *All Library Paths*, goes back to the list of every folder. Checking a library checks every one of its folders, and a library with only some of its folders checked shows a bar in its box. The arrow at the end of a library's row opens a list of that library's folders alone, and *Libraries* in the path above it goes back. A folder checked on one list shows as checked on the others. The line under the list says what is checked, such as “The Movies library and 1 other folder are selected.”, *Select All* checks everything on the list that is open, and *Clear* removes every check. However you check them, the run gets the folders, so a run on a library is a run on each of its folders.
 
@@ -201,7 +201,7 @@ A scheduled run on such a library is skipped, and {page:Settings.Events} shows a
 - a folder is in a library that is read only, or that Tabularr found it can't write to
 - a tool the task needs for every file, such as MKVToolNix for *Join Video Parts*, is not installed
 - the task works through Sonarr, Radarr, Lidarr, or a media server, and none that serves it is connected
-- a [safety policy](/manual/settings/title-tags#safety-policies) protects a file you chose, or a folder you chose is the folder of a title it protects or is inside one
+- a [safety policy](../settings/title-tags.md#safety-policies) protects a file you chose, or a folder you chose is the folder of a title it protects or is inside one
 
 A run on a bigger folder, such as a whole library, starts anyway and skips the files a safety policy protects. A task that needs a tool for some files only starts without it, and skips each file that needs it with "A tool it needs cannot run".
 

@@ -948,12 +948,34 @@ final class TaskDashboardContentViewTest extends TestCase
             errorMessage: $sentence,
         ));
 
-        self::assertStringContainsString('inline-status inline-status--sm inline-status--warning td-row-notice', $html);
+        self::assertStringContainsString('inline-status inline-status--sm inline-status--warning inline-status--two-lines td-row-notice', $html);
         self::assertStringNotContainsString('callout', $html);
         self::assertStringContainsString('1 directory could not be read', $html);
         // Warning, not danger: nothing failed, and the error styling would put the run
         // back in the bucket it deliberately is not in.
         self::assertStringNotContainsString('td-row-error', $html);
+    }
+
+    /**
+     * A run's sentence shows in at most two lines on its row, whatever task wrote it and however
+     * long it is, and the row keeps the whole sentence for its tooltip, as Run Info shows it. A
+     * finished run's sentence is a notice, and a failed run's is the error line, and both carry a
+     * class whose rule clamps it to two lines.
+     */
+    public function testEveryRunsSentenceShowsInAtMostTwoLinesWithTheWholeTextKept(): void
+    {
+        $sentence = trim(str_repeat('The title folder "A Title of an Ordinary Length (2019)" keeps its name. ', 60));
+        $notice = $this->renderHistory($this->createJob(id: 5160, taskKey: TaskKeys::scan('scan'), status: 'completed_with_errors', percent: 100, errorMessage: $sentence));
+        $error = $this->renderHistory($this->createJob(id: 5161, taskKey: TaskKeys::scan('scan'), status: 'failed', percent: 100, errorMessage: $sentence));
+
+        self::assertStringContainsString('inline-status--two-lines td-row-notice" data-tooltip="' . htmlspecialchars($sentence, ENT_QUOTES) . '"', $notice);
+        self::assertStringContainsString('<span class="td-row-error-text" title="' . htmlspecialchars($sentence, ENT_QUOTES) . '"', $error);
+        self::assertStringContainsString('data-copy-text="' . htmlspecialchars($sentence, ENT_QUOTES) . '"', $error);
+
+        $css = static fn(string $file): string => (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/' . $file);
+        foreach (['inline-status.css' => '.inline-status--two-lines > .inline-status__text', 'task-dashboard.css' => '.td-row-error-text'] as $file => $selector) {
+            self::assertMatchesRegularExpression('/' . preg_quote($selector, '/') . ' \{[^}]*-webkit-line-clamp: 2;[^}]*\bline-clamp: 2;/', $css($file), $selector);
+        }
     }
 
     /** The ordinary completed run carries no message, and the row stays quiet. */
@@ -1110,7 +1132,7 @@ final class TaskDashboardContentViewTest extends TestCase
         $html = $this->renderHistory($run, failureReasons: new TaskFailureReasons([7041 => ['reason' => 'Permission denied', 'others' => 0]]));
 
         self::assertStringContainsString('<div class="td-row-error">', $html);
-        self::assertStringContainsString('<span title="Permission denied" data-title-value>Permission denied</span>', $html);
+        self::assertStringContainsString('<span class="td-row-error-text" title="Permission denied" data-title-value>Permission denied</span>', $html);
         self::assertStringContainsString('data-copy-text="Permission denied"', $html);
         self::assertStringNotContainsString('3 files failed', $html);
     }
