@@ -265,12 +265,19 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         $fit = $this->renamedNameFitter->shorten($realPath, $targetLength, $rules);
         // A file an earlier file of its title had moved with the folder fits through that folder.
         $plan = $realPath === $listedPath ? null : $this->titleFolders->planOf($listedPath);
+        // Where the file is on the disk. A dry run measures the file in the shorter title folder
+        // it would have, which does not exist yet, so its sidecars and the other files of its
+        // folder are read where they are.
+        $diskPath = $realPath;
         if ($fit->fittedName === null && $this->shortensTitleFolder() && TitleFolderShortening::folderCanHelp($fit)) {
             $throughFolder = $this->throughTitleFolder($taskRunFile, $realPath, $fit, $targetLength, $rules);
             if ($throughFolder instanceof Result) {
                 return $throughFolder;
             }
             [$plan, $realPath, $fit] = $throughFolder;
+            if (!$this->runOptions->isDryRun()) {
+                $diskPath = $realPath;
+            }
         }
         if ($fit->fittedName === null) {
             return $this->tooLongOutcome($realPath, $fit, $rules, $targetLength, $plan);
@@ -295,26 +302,27 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
             ));
         }
         $newFile = substr($realPath, 0, strlen($realPath) - strlen(basename($realPath))) . $fit->fittedName;
+        $diskNewFile = substr($diskPath, 0, strlen($diskPath) - strlen(basename($diskPath))) . $fit->fittedName;
 
         $this->logger->info('Old Name: ' . $realPath);
         $this->logger->info('New Name: ' . $newFile);
 
-        $same = $this->sameShorterNameOutcome($realPath, $newFile, $targetLength, $rules);
+        $same = $this->sameShorterNameOutcome($diskPath, $realPath, $newFile, $targetLength, $rules);
         if ($same !== null) {
             return $same;
         }
-        $taken = $this->nameTakenOutcome($realPath, $newFile);
+        $taken = $this->nameTakenOutcome($diskPath, $diskNewFile);
         if ($taken !== null) {
             return $taken;
         }
-        $planned = $this->sidecarFiles->plan($realPath, basename($newFile))->log($this->resultHandler, __METHOD__);
+        $planned = $this->sidecarFiles->plan($diskPath, basename($newFile))->log($this->resultHandler, __METHOD__);
         $sidecarMoves = array_values(array_filter(
-            [...($planned->isSuccess() ? $planned->getValue() : []), ...$this->sidecarFiles->folderMoves($realPath, $newFile)],
+            [...($planned->isSuccess() ? $planned->getValue() : []), ...$this->sidecarFiles->folderMoves($diskPath, $diskNewFile)],
             fn(SidecarMove $move): bool => !$this->sidecarFiles->isTaken($move),
         ));
 
         if ($this->runOptions->isDryRun()) {
-            $this->shortenedTo[PathNormalizer::onDiskKey($newFile)] = basename($realPath);
+            $this->shortenedTo[PathNormalizer::onDiskKey($diskNewFile)] = basename($realPath);
 
             return Result::successWithObject(
                 (new ProcessOutcomeBuilder())
@@ -523,15 +531,18 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
      * renamed would lose the words that tell it from the other and the second would then fail
      * on a name already taken. The other file's own row says the same of this one.
      *
+     * `$diskPath` is where the file is, and `$realPath` where the run measures it, which in a dry
+     * run that would shorten the title folder is the same file in the shorter folder.
+     *
      * @return Result<ProcessOutcome>|null
      */
-    private function sameShorterNameOutcome(string $realPath, string $newFile, int $targetLength, TitleCutRules $rules): ?Result
+    private function sameShorterNameOutcome(string $diskPath, string $realPath, string $newFile, int $targetLength, TitleCutRules $rules): ?Result
     {
         $folder = PathNormalizer::onDiskKey(dirname($realPath));
-        $this->shorterNamesByFolder[$folder] ??= $this->shorterNamesIn(dirname($realPath), $targetLength, $rules);
+        $this->shorterNamesByFolder[$folder] ??= $this->shorterNamesIn(dirname($diskPath), dirname($realPath), $targetLength, $rules);
         $others = array_values(array_filter(
             $this->shorterNamesByFolder[$folder][PathNormalizer::onDiskKey($newFile)] ?? [],
-            static fn(string $name): bool => PathNormalizer::onDiskKey(PathNormalizer::join(dirname($realPath), $name)) !== PathNormalizer::onDiskKey($realPath),
+            static fn(string $name): bool => PathNormalizer::onDiskKey(PathNormalizer::join(dirname($diskPath), $name)) !== PathNormalizer::onDiskKey($diskPath),
         ));
         if ($others === []) {
             return null;
@@ -557,24 +568,26 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
      * The shorter name each file of the folder would get under this run's limit and rules, with
      * the names of the files that would get it, keyed by the shorter path's on-disk key. A
      * sidecar of a video follows its video, so only the files the run lists as its own are
-     * measured, and a file that fits already or cannot fit gets no shorter name.
+     * measured, and a file that fits already or cannot fit gets no shorter name. The files are
+     * listed in `$folder` and measured in `$measuredFolder`, which a dry run that would shorten
+     * the title folder names, because that folder does not exist yet.
      *
      * @return array<string, list<string>>
      */
-    private function shorterNamesIn(string $folder, int $targetLength, TitleCutRules $rules): array
+    private function shorterNamesIn(string $folder, string $measuredFolder, int $targetLength, TitleCutRules $rules): array
     {
         $listed = $this->sidecarFiles->folderNames($folder)->log($this->resultHandler, __METHOD__);
         if ($listed->isFailure()) {
             return [];
         }
         $listing = new SidecarFolderListing();
-        $listing->remember($folder, $listed->getValue());
+        $listing->remember($measuredFolder, $listed->getValue());
         $names = [];
-        $paths = array_map(static fn(string $name): string => PathNormalizer::join($folder, $name), $listed->getValue());
+        $paths = array_map(static fn(string $name): string => PathNormalizer::join($measuredFolder, $name), $listed->getValue());
         foreach (SidecarFiles::withoutSidecars($paths) as $path) {
             $fit = $this->renamedNameFitter->shorten($path, $targetLength, $rules, $listing);
             if ($fit->fittedName !== null && $fit->shortened()) {
-                $names[PathNormalizer::onDiskKey(PathNormalizer::join($folder, $fit->fittedName))][] = basename($path);
+                $names[PathNormalizer::onDiskKey(PathNormalizer::join($measuredFolder, $fit->fittedName))][] = basename($path);
             }
         }
 

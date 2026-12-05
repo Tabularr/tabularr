@@ -9,7 +9,7 @@ use App\Config\Config;
 use App\Config\Model\MountMap;
 use App\Connections\Servarr\Services\ServarrTitleRecords;
 use App\Core\Files\RemoteRenameWait;
-use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\MountMapResolver;
@@ -36,6 +36,7 @@ use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Library\OwedSidecarMovesFactory;
 use Tests\Support\LibraryPathGuardFactory;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -74,6 +75,8 @@ final class ShortenTitleFolderTest extends TestCase
     }
 
     /** The limit that the episode at its floor fits in the shorter folder and nothing shorter does. */
+    private SpyLogger $logger;
+
     private function limit(): int
     {
         return strlen($this->root . '/' . self::SHORTER . '/Season 01/Show - S01E01 - Alpha Beta Gamma Delta... [WEBDL-1080p]-ZR.mkv') + strlen('.en.forced');
@@ -104,7 +107,8 @@ final class ShortenTitleFolderTest extends TestCase
         $masterOptions = self::createStub(RunOptions::class);
         $config->method('runOptions')->willReturn($masterOptions);
         $masterOptions->method('isDryRun')->willReturn($dryRun);
-        $logger = self::createStub(LoggerInterface::class);
+        $this->logger = new SpyLogger();
+        $logger = $this->logger;
         $longNames = new FixedLongNameConfig(['library.long_names' => 'fit_file_names'], mounts: new MountMap([]));
         $transfer = $this->temporaryTransfer(FileTransferFactory::sameDevice());
         $policy = FixedLongNameConfig::policyOver($longNames, HostPlatform::Linux);
@@ -149,7 +153,7 @@ final class ShortenTitleFolderTest extends TestCase
         $this->task = new ShortenFilenames(
             $config,
             $logger,
-            self::createStub(ResultHandler::class),
+            new ResultHandler($logger),
             $fitter,
             new MountMapResolver($longNames, $logger, HostPlatform::Linux),
             $sidecarFiles,
@@ -219,6 +223,7 @@ final class ShortenTitleFolderTest extends TestCase
         self::assertSame('The title folder "' . self::FOLDER . '" would be renamed to "' . self::SHORTER . '" through Main, which would let 2 files of this run fit.', $this->task?->closingNote());
         self::assertDirectoryExists($this->root . '/' . self::FOLDER);
         self::assertSame([], $this->recorded);
+        self::assertSame([], $this->logger->messagesAt(LogLevel::Warning), 'the files and sidecars are read in the folder that exists, not in the shorter one');
     }
 
     /**
@@ -246,6 +251,7 @@ final class ShortenTitleFolderTest extends TestCase
         ], $this->recorded, 'each shortened name is recorded at its path in the moved folder');
         self::assertSame('The title folder "' . self::FOLDER . '" was renamed to "' . self::SHORTER . '" through Main, which let 2 files of this run fit.', $this->task?->closingNote());
         self::assertSame($this->root . '/' . self::SHORTER . '/Season 01/' . self::episode(2), $this->task->relocatedSource($two->getRealPath()), 'a later file is found in the moved folder');
+        self::assertSame($this->root . '/' . self::SHORTER, $this->task->relocatedSource($this->root . '/' . self::FOLDER), 'the run asks for its rescan at the folder the title has now');
     }
 
     public function testATitleNoMediaManagerHoldsKeepsItsFolderAndItsFilesFail(): void

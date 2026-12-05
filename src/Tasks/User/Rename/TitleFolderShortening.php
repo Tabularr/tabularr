@@ -89,12 +89,15 @@ class TitleFolderShortening
         return $titlePath === '' ? null : ($this->plans[PathNormalizer::onDiskKey($titlePath)] ?? null);
     }
 
-    /** Where `$path` is now, when this run moved its title folder, or null when it did not. */
+    /**
+     * Where `$path` is now, when this run moved its title folder or it is that folder, or null
+     * when the run did not move it.
+     */
     public function relocated(string $path): ?string
     {
         $normalized = PathNormalizer::normalize($path);
         foreach ($this->moved as $old => $new) {
-            if ($normalized !== $old && PathNormalizer::isAncestorOrEqualOnDisk($old, $normalized)) {
+            if (PathNormalizer::isAncestorOrEqualOnDisk($old, $normalized)) {
                 return $new . substr($normalized, strlen($old));
             }
         }
