@@ -1519,6 +1519,9 @@ final class CurrentSchema
         }
         // How many of a title's details each source gave. See V300MetadataSourceCounts.
         $this->ddl->addColumnIfMissing('media_title_details', 'metadata_sources_json', self::METADATA_SOURCES_COLUMN);
+        // Why a folder name is kept, and the files Shorten Long Paths for Windows shortened. See V301ShortenLongPaths.
+        $this->ddl->addColumnIfMissing('media_title_folder_choices', 'reason', self::FOLDER_CHOICE_REASON);
+        $this->db->exec(self::mediaFileShortenedNamesDdl());
     }
 
     /**
@@ -3369,6 +3372,31 @@ SQL;
      * of counts in rank order, which `MetadataSourceCounts` writes and reads.
      */
     public const string METADATA_SOURCES_COLUMN = 'TEXT';
+
+    /**
+     * Why a title folder's name is kept on purpose: empty for a name the user kept in Find Renamed
+     * Title Folders, and {@see \App\MediaManager\TitleFolders\MediaTitleFolderChoice::REASON_SHORTENED}
+     * for a name Shorten Long Paths for Windows gave the folder.
+     */
+    public const string FOLDER_CHOICE_REASON = "TEXT NOT NULL DEFAULT ''";
+
+    /**
+     * One row per file Shorten Long Paths for Windows gave a shorter name, by the path the file has
+     * now, with the name it had before. Rename Files in Media Manager skips a file whose path is
+     * here, so Sonarr or Radarr does not give the long name back. A file renamed since by anything
+     * else has another path, so its row no longer matches it. A library location move rewrites the
+     * path, as {@see \App\Library\Libraries\Location\MediaLocationMoveRepository::PATH_COLUMNS} lists.
+     */
+    public static function mediaFileShortenedNamesDdl(): string
+    {
+        return <<<'SQL'
+CREATE TABLE IF NOT EXISTS media_file_shortened_names (
+    file_path      TEXT PRIMARY KEY,
+    shortened_from TEXT NOT NULL,
+    shortened_at   TEXT NOT NULL
+)
+SQL;
+    }
 
     /** Where a saved preset came from, as `PresetSource` writes it, or an empty text. */
     /**

@@ -1,0 +1,288 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\User\Rename;
+
+use App\Config\Cli\RunOptions;
+use App\Config\Config;
+use App\Config\Model\MountMap;
+use App\Connections\Servarr\Services\ServarrTitleRecords;
+use App\Core\Files\RemoteRenameWait;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
+use App\Core\Utils\MountMapResolver;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Library\Paths\TitlePathResolver;
+use App\Library\Rename\RenamedNameFitter;
+use App\Library\Rename\ShortenedFileNameRepository;
+use App\Library\Rename\SidecarFiles;
+use App\MediaManager\MediaManagerFolderRenamer;
+use App\MediaManager\MediaManagerFolderRenamers;
+use App\MediaManager\Models\MediaManagerFolderRename;
+use App\MediaManager\Models\MediaManagerFolderRenameState;
+use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\User\Rename\ShortenFilenames;
+use App\Tasks\User\Rename\TitleFolderShortening;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Config\FixedLongNameConfig;
+use Tests\Support\FileTransferFactory;
+use Tests\Support\Library\OwedSidecarMovesFactory;
+use Tests\Support\LibraryPathGuardFactory;
+use Tests\Support\MediaManager\MediaManagerPorts;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * Shorten the Title Folder: a file that cannot fit with its own name cut to its floors has its
+ * title folder's title cut, once for the title, by the most any video of the title needs, with
+ * the year and the ID tag kept, through the media manager that holds the title. The new name is
+ * kept on purpose before the request, the run waits for the move, the later files of the title
+ * are found in the moved folder, and each shortened name is recorded. A title no media manager
+ * holds, and a request the media manager refuses, leave the folder where it is.
+ */
+final class ShortenTitleFolderTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+    use \Tests\Support\Tasks\GuardsTemporaryTransfers;
+
+    private const string FOLDER = 'A Journey Through Another World - Raising Kids W... (2024) {tvdb-442839}';
+
+    /** The folder 17 characters shorter, which keeps "A Journey Through Another World". */
+    private const string SHORTER = 'A Journey Through Another World... (2024) {tvdb-442839}';
+
+    private string $root = '';
+
+    /** @var list<string> What the media manager and the kept names were asked, in order. */
+    private array $asked = [];
+
+    /** @var list<array{string, string}> Each shortened name recorded, with the name it had. */
+    private array $recorded = [];
+
+    private ?ShortenFilenames $task = null;
+
+    /** The episode of `$number` with a title the floor of 20 characters keeps as "Alpha Beta Gamma Delta". */
+    private static function episode(int $number): string
+    {
+        return sprintf('Show - S01E%02d - Alpha Beta Gamma Delta Epsilon Zeta Eta Theta [WEBDL-1080p]-ZR.mkv', $number);
+    }
+
+    /** The limit that the episode at its floor fits in the shorter folder and nothing shorter does. */
+    private function limit(): int
+    {
+        return strlen($this->root . '/' . self::SHORTER . '/Season 01/Show - S01E01 - Alpha Beta Gamma Delta... [WEBDL-1080p]-ZR.mkv') + strlen('.en.forced');
+    }
+
+    /** @return array{TaskRunFile, TaskRunFile, BatchContext} */
+    private function twoEpisodes(): array
+    {
+        $this->root = PathNormalizer::normalize($this->createTemporaryDirectory('shorten-folder'));
+        $season = $this->root . '/' . self::FOLDER . '/Season 01';
+        mkdir($season, 0o777, true);
+        $files = [];
+        foreach ([1, 2] as $number) {
+            file_put_contents($season . '/' . self::episode($number), 'video ' . $number);
+            $files[] = new TaskRunFile($season . '/' . self::episode($number));
+        }
+
+        return [$files[0], $files[1], new BatchContext($files)];
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @param 'moves'|'refuses'|null $manager what the media manager does, or null when none holds the title
+     */
+    private function runTask(BatchContext $batch, bool $dryRun, array $options, ?string $manager = 'moves'): void
+    {
+        $config = self::createStub(Config::class);
+        $masterOptions = self::createStub(RunOptions::class);
+        $config->method('runOptions')->willReturn($masterOptions);
+        $masterOptions->method('isDryRun')->willReturn($dryRun);
+        $logger = self::createStub(LoggerInterface::class);
+        $longNames = new FixedLongNameConfig(['library.long_names' => 'fit_file_names'], mounts: new MountMap([]));
+        $transfer = $this->temporaryTransfer(FileTransferFactory::sameDevice());
+        $policy = FixedLongNameConfig::policyOver($longNames, HostPlatform::Linux);
+        $sidecarFiles = new SidecarFiles($transfer, new ResultHandler($logger), $policy, OwedSidecarMovesFactory::repository());
+        $fitter = new RenamedNameFitter($policy, $sidecarFiles);
+        $runOptions = new TaskRunOptions();
+        $runOptions->initialize(['target_path_length' => $this->limit(), ...$options]);
+
+        $titlePaths = self::createStub(TitlePathResolver::class);
+        $titlePaths->method('getTitlePath')->willReturnCallback(function (string $path): string {
+            $relative = substr(PathNormalizer::normalize($path), strlen($this->root) + 1);
+
+            return $this->root . '/' . explode('/', $relative)[0];
+        });
+        $keeps = self::createStub(MediaTitleFolderChoiceRepository::class);
+        $keeps->method('keepShortened')->willReturnCallback(function (string $titlePath, string $name, string $managerId): Result {
+            $this->asked[] = 'keep ' . $name . ' ' . $managerId;
+
+            return Result::successWithInt(1);
+        });
+        $names = self::createStub(ShortenedFileNameRepository::class);
+        $names->method('record')->willReturnCallback(function (string $path, string $from): Result {
+            $this->recorded[] = [PathNormalizer::normalize($path), $from];
+
+            return Result::successWithInt(1);
+        });
+        $names->method('moveFolder')->willReturn(Result::successWithInt(0));
+
+        $titleFolders = new TitleFolderShortening(
+            $titlePaths,
+            MediaManagerPorts::router($logger, $manager === null ? null : 'sonarr'),
+            new MediaManagerFolderRenamers(MediaManagerPorts::keyedLike(ServarrTitleRecords::class, $this->renamer($manager ?? 'moves', $dryRun))),
+            MediaManagerPorts::pathContexts($manager === null ? null : 'sonarr'),
+            new RemoteRenameWait(new SettableMonotonicClock(), static fn(string $path): bool => file_exists($path)),
+            self::createStub(LibraryChangeBroadcaster::class),
+            $keeps,
+            $names,
+            $fitter,
+            $sidecarFiles,
+            new ResultHandler($logger),
+        );
+        $this->task = new ShortenFilenames(
+            $config,
+            $logger,
+            self::createStub(ResultHandler::class),
+            $fitter,
+            new MountMapResolver($longNames, $logger, HostPlatform::Linux),
+            $sidecarFiles,
+            $runOptions,
+            $transfer,
+            LibraryPathGuardFactory::withRoots([$this->root]),
+            $titleFolders,
+        );
+        self::assertTrue($this->task->prepareDiscovery()->isSuccess());
+        foreach ($batch->getTaskRunFiles() as $file) {
+            $single = new BatchContext($batch->getTaskRunFiles());
+            $single->setTaskRunFiles([$file]);
+            $this->task->processBatch($single);
+            $batch->setOutcome($file, $single->getOutcome($file) ?? self::fail('no outcome for ' . basename($file->getRealPath())));
+        }
+    }
+
+    /** A media manager that moves the folder on the disk, as Sonarr does, or refuses the request. */
+    private function renamer(string $does, bool $dryRun): MediaManagerFolderRenamer
+    {
+        $renamer = self::createStub(MediaManagerFolderRenamer::class);
+        $renamer->method('moveTitleFolder')->willReturnCallback(function (string $titlePath, string $name) use ($does, $dryRun): Result {
+            $this->asked[] = 'move ' . $name;
+            if ($does === 'refuses') {
+                return Result::commandFailure('The media manager did not accept the title path update');
+            }
+            $newPath = dirname($titlePath) . '/' . $name;
+            if (!$dryRun) {
+                rename($titlePath, $newPath);
+            }
+
+            return Result::successWithObject(new MediaManagerFolderRename($name, MediaManagerFolderRenameState::Requested, newTitlePath: $newPath, itemId: 5, managerId: 'tvdb-442839'));
+        });
+        $renamer->method('awaitTitleFolderMove')->willReturn(Result::success());
+
+        return $renamer;
+    }
+
+    private function text(BatchContext $batch, TaskRunFile $file): string
+    {
+        return $batch->getOutcome($file)?->report?->toLogLine() ?? '';
+    }
+
+    public function testWhileTheOptionIsOffTheFileFailsAndTheFolderStays(): void
+    {
+        [$one, , $batch] = $this->twoEpisodes();
+
+        $this->runTask($batch, false, []);
+
+        self::assertTrue($batch->getOutcome($one)?->isFailed(), $this->text($batch, $one));
+        self::assertDirectoryExists($this->root . '/' . self::FOLDER);
+        self::assertSame([], $this->asked);
+    }
+
+    /** A dry run lists the folder change once for the title, on each file it lets fit and in the closing sentence, and moves nothing. */
+    public function testADryRunListsTheFolderChangeOncePerTitleAndMovesNothing(): void
+    {
+        [$one, $two, $batch] = $this->twoEpisodes();
+
+        $this->runTask($batch, true, ['shorten_title_folder' => true]);
+
+        foreach ([$one, $two] as $file) {
+            self::assertTrue($batch->getOutcome($file)?->wouldChange, $this->text($batch, $file));
+            self::assertStringContainsString('The title folder "' . self::FOLDER . '" would be renamed to "' . self::SHORTER . '" through Main, which would let the file fit.', $this->text($batch, $file));
+        }
+        self::assertSame(['move ' . self::SHORTER], $this->asked, 'the media manager is asked once, and no name is kept in a dry run');
+        self::assertSame('The title folder "' . self::FOLDER . '" would be renamed to "' . self::SHORTER . '" through Main, which would let 2 files of this run fit.', $this->task?->closingNote());
+        self::assertDirectoryExists($this->root . '/' . self::FOLDER);
+        self::assertSame([], $this->recorded);
+    }
+
+    /**
+     * A real run keeps the new name before it asks, has the media manager move the folder once,
+     * finds the second episode in the moved folder, cuts each name to its floor there, and records
+     * each shortened name. The season folder keeps its name.
+     */
+    public function testARealRunMovesTheFolderOnceThroughTheMediaManagerAndShortensEachFileInIt(): void
+    {
+        [$one, $two, $batch] = $this->twoEpisodes();
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true]);
+
+        self::assertSame(['keep ' . self::SHORTER . ' ', 'move ' . self::SHORTER, 'keep ' . self::SHORTER . ' tvdb-442839'], $this->asked);
+        self::assertDirectoryDoesNotExist($this->root . '/' . self::FOLDER);
+        foreach ([1 => $one, 2 => $two] as $number => $file) {
+            self::assertTrue($batch->getOutcome($file)?->changed, $this->text($batch, $file));
+            self::assertFileExists($this->root . '/' . self::SHORTER . '/Season 01/' . sprintf('Show - S01E%02d - Alpha Beta Gamma Delta... [WEBDL-1080p]-ZR.mkv', $number));
+        }
+        self::assertStringContainsString('was renamed to "' . self::SHORTER . '" through Main, which let the file fit.', $this->text($batch, $one));
+        $season = $this->root . '/' . self::SHORTER . '/Season 01/';
+        self::assertSame([
+            [$season . 'Show - S01E01 - Alpha Beta Gamma Delta... [WEBDL-1080p]-ZR.mkv', self::episode(1)],
+            [$season . 'Show - S01E02 - Alpha Beta Gamma Delta... [WEBDL-1080p]-ZR.mkv', self::episode(2)],
+        ], $this->recorded, 'each shortened name is recorded at its path in the moved folder');
+        self::assertSame('The title folder "' . self::FOLDER . '" was renamed to "' . self::SHORTER . '" through Main, which let 2 files of this run fit.', $this->task?->closingNote());
+        self::assertSame($this->root . '/' . self::SHORTER . '/Season 01/' . self::episode(2), $this->task->relocatedSource($two->getRealPath()), 'a later file is found in the moved folder');
+    }
+
+    public function testATitleNoMediaManagerHoldsKeepsItsFolderAndItsFilesFail(): void
+    {
+        [$one, , $batch] = $this->twoEpisodes();
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true], manager: null);
+
+        self::assertTrue($batch->getOutcome($one)?->isFailed());
+        self::assertStringContainsString('Shorten the Title Folder leaves the folder "' . self::FOLDER . '" as it is, because no Sonarr or Radarr holds its title.', $this->text($batch, $one));
+        self::assertDirectoryExists($this->root . '/' . self::FOLDER);
+        self::assertSame([], $this->asked);
+    }
+
+    /** A request the media manager refuses leaves the folder where it was, and its kept name matches no folder. */
+    public function testARefusedMoveLeavesTheFolderWhereItWas(): void
+    {
+        [$one, $two, $batch] = $this->twoEpisodes();
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true], manager: 'refuses');
+
+        self::assertDirectoryExists($this->root . '/' . self::FOLDER);
+        self::assertTrue($batch->getOutcome($one)?->isFailed());
+        self::assertTrue($batch->getOutcome($two)?->isFailed());
+        self::assertStringContainsString('because Main did not move it: The media manager did not accept the title path update.', $this->text($batch, $two));
+        self::assertSame(['keep ' . self::SHORTER . ' ', 'move ' . self::SHORTER], $this->asked, 'the media manager is asked once');
+    }
+
+    /** A floor the cut cannot keep leaves the folder, and says so. */
+    public function testAFolderFloorThatLeavesNoRoomKeepsTheFolder(): void
+    {
+        [$one, , $batch] = $this->twoEpisodes();
+
+        $this->runTask($batch, true, ['shorten_title_folder' => true, 'fewest_folder_title_characters' => 40]);
+
+        self::assertTrue($batch->getOutcome($one)?->isFailed());
+        self::assertStringContainsString('its files need it to lose 17 characters, and its title would then keep fewer characters than the 40 of Fewest Characters Kept in the Folder\'s Title.', $this->text($batch, $one));
+        self::assertSame([], $this->asked);
+    }
+}

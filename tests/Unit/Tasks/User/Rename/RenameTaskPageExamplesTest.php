@@ -57,6 +57,8 @@ use Tests\Support\RunOptionsFactory;
  */
 final class RenameTaskPageExamplesTest extends TestCase
 {
+    use \Tests\Support\Tasks\StubsTitleFolderShortening;
+
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
 
     private const string PAGES = __DIR__ . '/../../../../../site/content/manual/rename-tasks/';
@@ -136,6 +138,7 @@ final class RenameTaskPageExamplesTest extends TestCase
             self::options(['target_path_length' => self::SHORTEN_TARGET, ...self::SHORTEN_OPTIONS[$options]]),
             $transfer,
             LibraryPathGuardFactory::withRoots(['/tv/Shows']),
+            self::inertTitleFolders(),
         );
 
         self::assertSame($after, self::outcomeText($task->processItem(new TaskRunFile(self::SHORTEN_FOLDER . '/' . $before))));

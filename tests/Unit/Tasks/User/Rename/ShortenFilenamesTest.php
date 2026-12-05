@@ -47,6 +47,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  */
 final class ShortenFilenamesTest extends TestCase
 {
+    use \Tests\Support\Tasks\StubsTitleFolderShortening;
+
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
 
     use CreatesTemporaryDirectories;
@@ -453,6 +455,7 @@ final class ShortenFilenamesTest extends TestCase
             $runOptions,
             $transfer,
             LibraryPathGuardFactory::withRoots($roots),
+            self::inertTitleFolders(),
         );
         $this->task = $task;
         if ($batch !== null) {

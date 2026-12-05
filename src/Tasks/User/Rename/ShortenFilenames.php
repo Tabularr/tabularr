@@ -29,6 +29,7 @@ use App\Library\Rename\SidecarMove;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
+use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -48,12 +49,12 @@ use App\Tasks\User\Manage\MovedAlong;
 /** @return Result<ProcessOutcome> */
 #[Task(
     key          : '180674e4',
-    label        : 'Shorten Long Filenames',
+    label        : 'Shorten Long Paths for Windows',
     writesFiles  : true,
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     renamesOnly  : true,
-    description  : 'A file whose path is longer than Maximum Path Length gets a shorter name, so that a Windows computer without long-path support can open it. Words are cut from the end of the episode title or the movie\'s title, the cut title ends after a whole word, or after a whole character in a title without spaces, with three dots, and the show\'s title is cut only when Shorten the Show\'s Title is on. The episode number, the part number of a video that is split into parts, the year, the quality, the tags in brackets or braces, the release group, the extension, and the folders are never cut. A file that cannot fit with the fewest characters kept fails, and its result says how much shorter its folder\'s name would have to be. A file whose shorter name another file in its folder already has, or would get from this run too, keeps its name and fails too, and so does that other file. A subtitle or another file beside a video is renamed with its video.',
+    description  : 'A file whose path is longer than Maximum Path Length gets a shorter name, so that a Windows computer without long-path support can open it. Words are cut from the end of the episode title or the movie\'s title, the cut title ends after a whole word, or after a whole character in a title without spaces, with three dots, and the show\'s title is cut only when Shorten the Show\'s Title is on. The episode number, the part number of a video that is split into parts, the year, the quality, the tags in brackets or braces, the release group, and the extension are never cut, and no folder is cut unless Shorten the Title Folder is on. A file that cannot fit with the fewest characters kept fails, and its result says how much shorter its folder\'s name would have to be. A file whose shorter name another file in its folder already has, or would get from this run too, keeps its name and fails too, and so does that other file. A subtitle or another file beside a video is renamed with its video.',
     changeVerb   : 'renamed',
     icon         : 'fa-scissors',
     category     : 'rename',
@@ -62,6 +63,8 @@ use App\Tasks\User\Manage\MovedAlong;
         self::OPTION_FEWEST_TITLE_CHARACTERS      => self::DEFAULT_FEWEST_TITLE_CHARACTERS,
         'shorten_show_title'                      => self::DEFAULT_SHORTEN_SHOW_TITLE,
         self::OPTION_FEWEST_SHOW_TITLE_CHARACTERS => self::DEFAULT_FEWEST_SHOW_TITLE_CHARACTERS,
+        self::OPTION_SHORTEN_TITLE_FOLDER         => self::DEFAULT_SHORTEN_TITLE_FOLDER,
+        self::OPTION_FEWEST_FOLDER_TITLE_CHARACTERS => self::DEFAULT_FEWEST_FOLDER_TITLE_CHARACTERS,
     ],
     optionsSchema: [
         [
@@ -98,15 +101,35 @@ use App\Tasks\User\Manage\MovedAlong;
             'unit'        => 'characters',
             'depends_on'  => 'shorten_show_title',
         ],
+        [
+            'key'         => self::OPTION_SHORTEN_TITLE_FOLDER,
+            'type'        => 'checkbox',
+            'label'       => 'Shorten the Title Folder',
+            'description' => 'The title folder of a file that still cannot fit, once its own name is cut to its fewest characters, gets a shorter title too, cut after a whole word with three dots, by the most that any file of the title needs. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut, and no season folder, library folder, or other folder changes. Sonarr or Radarr moves the folder, so it holds the new path, and the media servers are told. A title that no Sonarr or Radarr holds keeps its folder, and its files fail as they do when this is off. The shorter name is kept on purpose, so Rename Title Folders to Match Media Manager does not give the folder its long name back.',
+            'warning'     => 'Sonarr or Radarr moves the whole title folder, with the files outside this run.',
+        ],
+        [
+            'key'         => self::OPTION_FEWEST_FOLDER_TITLE_CHARACTERS,
+            'type'        => 'number',
+            'label'       => 'Fewest Characters Kept in the Folder\'s Title',
+            'description' => 'The title in a title folder\'s name keeps at least this many of its first characters, ending after a whole word, and a folder\'s title no longer than this is never cut.',
+            'min'         => TitleCutRules::FEWEST_CHARACTERS_MIN,
+            'max'         => TitleCutRules::FEWEST_CHARACTERS_MAX,
+            'unit'        => 'characters',
+            'depends_on'  => self::OPTION_SHORTEN_TITLE_FOLDER,
+        ],
     ],
     mutatesFiles : true,
     hiddenSharedOptions: ['update_version_tag'],
     leavesDiscTreesWhole: true,
 )]
-class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecarsInterface, ClosingNoteInterface
+class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecarsInterface, ClosingNoteInterface, RelocatesSourcesInterface
 {
     #[SkipReason(when: 'The full path, counted as the media server sees it, is no longer than *Maximum Path Length*.')]
     private const string WITHIN_TARGET = 'The path is {length}, within the limit of {target}';
+
+    #[SkipReason(when: '*Shorten the Title Folder* shortened the title folder, or in a dry run would, and the path then fits with the file\'s whole name.')]
+    private const string FITS_IN_SHORTER_FOLDER = 'The path is {length} in the shorter title folder, within the limit of {target}';
 
     /** What a file that cannot fit says under its name, which groups such files in the task monitor. */
     public const string TOO_LONG = 'The path is too long, and the name cannot be shortened enough';
@@ -141,6 +164,14 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
     public const bool DEFAULT_SHORTEN_SHOW_TITLE = false;
 
     public const int DEFAULT_FEWEST_SHOW_TITLE_CHARACTERS = 20;
+
+    public const string OPTION_SHORTEN_TITLE_FOLDER = 'shorten_title_folder';
+
+    public const string OPTION_FEWEST_FOLDER_TITLE_CHARACTERS = 'fewest_folder_title_characters';
+
+    public const bool DEFAULT_SHORTEN_TITLE_FOLDER = false;
+
+    public const int DEFAULT_FEWEST_FOLDER_TITLE_CHARACTERS = 20;
 
     /**
      * The shorter name each file of a folder would get, by the {@see PathNormalizer::onDiskKey()}
@@ -182,6 +213,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         private readonly TaskRunOptions    $taskRunOptions,
         private readonly FileTransfer      $fileTransfer,
         private readonly LibraryPathGuard  $libraryPathGuard,
+        private readonly TitleFolderShortening $titleFolders,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -195,15 +227,25 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         $this->shortenedTo = [];
         $this->foldersToShorten = [];
         $this->tooLongCount = 0;
+        $this->titleFolders->reset();
 
         return parent::prepareDiscovery();
+    }
+
+    /** Where a file is now whose title folder an earlier file of this run had Sonarr or Radarr move. */
+    #[\Override]
+    public function relocatedSource(string $path): ?string
+    {
+        return $this->runOptions->isDryRun() ? null : $this->titleFolders->relocated($path);
     }
 
     /**
      * Shortens the file's titles at whole words so its client path fits the target with room
      * for its sidecars, and renames the sidecars with it, which the run lists as no files of
      * their own. A name that cannot fit fails, with a recommendation to shorten its folder, and
-     * a name another file of the folder has or would get fails too.
+     * a name another file of the folder has or would get fails too. With Shorten the Title Folder
+     * on, a name that cannot fit first has its title folder shortened through Sonarr or Radarr,
+     * once for its title, and is then fitted in the shorter folder.
      *
      * @param TaskRunFile $taskRunFile
      * @return Result<ProcessOutcome>
@@ -212,7 +254,8 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
     public function processItem(TaskRunFile $taskRunFile): Result
     {
         $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
-        $realPath = $taskRunFile->getRealPath();
+        $listedPath = $taskRunFile->getRealPath();
+        $realPath = $this->relocatedSource($listedPath) ?? $listedPath;
 
         $targetLength = Cast::toInt(
             $this->taskRunOptions->get('target_path_length', self::DEFAULT_TARGET_PATH_LENGTH),
@@ -220,11 +263,31 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         );
         $rules = $this->rules();
         $fit = $this->renamedNameFitter->shorten($realPath, $targetLength, $rules);
+        // A file an earlier file of its title had moved with the folder fits through that folder.
+        $plan = $realPath === $listedPath ? null : $this->titleFolders->planOf($listedPath);
+        if ($fit->fittedName === null && $this->shortensTitleFolder() && TitleFolderShortening::folderCanHelp($fit)) {
+            $throughFolder = $this->throughTitleFolder($taskRunFile, $realPath, $fit, $targetLength, $rules);
+            if ($throughFolder instanceof Result) {
+                return $throughFolder;
+            }
+            [$plan, $realPath, $fit] = $throughFolder;
+        }
         if ($fit->fittedName === null) {
-            return $this->tooLongOutcome($realPath, $fit, $rules, $targetLength);
+            return $this->tooLongOutcome($realPath, $fit, $rules, $targetLength, $plan);
+        }
+        $helped = $plan !== null && $plan->changes() && isset($plan->helped[PathNormalizer::onDiskKey($listedPath)]);
+        if ($helped) {
+            $plan->fitted[] = basename($listedPath);
         }
         if (!$fit->shortened()) {
             $length = $this->mountMapResolver->clientPathLength($realPath);
+            if ($helped) {
+                return ItemResult::unchanged(TaskSkip::of(
+                    self::FITS_IN_SHORTER_FOLDER,
+                    length: CountFormatter::withNoun($length, 'character', 'characters'),
+                    target: $targetLength,
+                )->withDetail(FileReportDetail::text($this->folderSentence($plan))));
+            }
             return ItemResult::unchanged(TaskSkip::of(
                 self::WITHIN_TARGET,
                 length: CountFormatter::withNoun($length, 'character', 'characters'),
@@ -256,7 +319,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
             return Result::successWithObject(
                 (new ProcessOutcomeBuilder())
                     ->markWouldChange()
-                    ->report(RenameReport::withSidecars($this->shortenedReport($fit, true), $sidecarMoves))
+                    ->report(self::withFolder(RenameReport::withSidecars($this->shortenedReport($fit, true), $sidecarMoves), $helped ? $this->folderSentence($plan) : ''))
                     ->build(),
                 'Dry run: the filename would be shortened.',
                 LogLevel::Verbose,
@@ -286,6 +349,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
                 return Result::fileSystemFailure('Could not rename the file')->withCause($renamed);
             }
             $this->shortenedTo[PathNormalizer::onDiskKey($newFile)] = basename($realPath);
+            $this->titleFolders->recordShortened($newFile, basename($realPath))->log($this->resultHandler, __METHOD__);
 
             $this->logger->verbose('The task succeeds.');
 
@@ -301,7 +365,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
                         new OutputFile($newFile, OutputKind::Move),
                         ...OutputFile::movedSidecars($moved),
                     ])
-                    ->report(RenameReport::withSidecars($this->shortenedReport($fit, false), $moved))
+                    ->report(self::withFolder(RenameReport::withSidecars($this->shortenedReport($fit, false), $moved), $helped ? $this->folderSentence($plan) : ''))
                     ->build(),
             );
         } finally {
@@ -317,8 +381,9 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
     #[\Override]
     public function closingNote(): string
     {
+        $folders = $this->foldersNote();
         if ($this->tooLongCount === 0) {
-            return '';
+            return $folders;
         }
         $files = CountFormatter::withNoun($this->tooLongCount, 'file', 'files');
         $sentence = $this->runOptions->isDryRun()
@@ -345,7 +410,101 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
             );
         }
 
-        return $sentence;
+        return $folders === '' ? $sentence : $folders . ' ' . $sentence;
+    }
+
+    /**
+     * One sentence for each title folder this run shortened, or in a dry run would, with how many
+     * of its files that lets fit, and one for each it left as it was, with why.
+     */
+    private function foldersNote(): string
+    {
+        $dryRun = $this->runOptions->isDryRun();
+        $sentences = [];
+        foreach ($this->titleFolders->plans() as $plan) {
+            if ($plan->changes()) {
+                $files = CountFormatter::withNoun(count($plan->fitted), 'file', 'files');
+                $sentences[] = $dryRun
+                    ? sprintf('The title folder "%s" would be renamed to "%s" through %s, which would let %s of this run fit.', $plan->oldName(), $plan->newName, $plan->manager, $files)
+                    : sprintf('The title folder "%s" was renamed to "%s" through %s, which let %s of this run fit.', $plan->oldName(), $plan->newName, $plan->manager, $files);
+            } else {
+                $sentences[] = sprintf('The title folder "%s" keeps its name, because %s.', $plan->oldName(), $plan->reason);
+            }
+        }
+
+        return implode(' ', $sentences);
+    }
+
+    /** Whether this run shortens a title folder for a file that cannot fit otherwise. */
+    private function shortensTitleFolder(): bool
+    {
+        return Cast::toBool($this->taskRunOptions->get(self::OPTION_SHORTEN_TITLE_FOLDER, self::DEFAULT_SHORTEN_TITLE_FOLDER), self::DEFAULT_SHORTEN_TITLE_FOLDER);
+    }
+
+    /**
+     * The title folder's plan for a file that cannot fit with its own name cut to its floors, with
+     * where the file is, or would be, once the folder is shorter and its fit there. A real run has
+     * Sonarr or Radarr move the folder at the title's first such file, which claims every file
+     * below the folder first and answers its refusal or deferral as this file's outcome. A plan that
+     * keeps the folder's name leaves the path and the fit as they were.
+     *
+     * @return Result<ProcessOutcome>|array{TitleFolderPlan, string, WholeWordFit}
+     */
+    private function throughTitleFolder(TaskRunFile $taskRunFile, string $realPath, WholeWordFit $fit, int $targetLength, TitleCutRules $rules): Result|array
+    {
+        $floor = Cast::toInt($this->taskRunOptions->get(self::OPTION_FEWEST_FOLDER_TITLE_CHARACTERS, self::DEFAULT_FEWEST_FOLDER_TITLE_CHARACTERS), self::DEFAULT_FEWEST_FOLDER_TITLE_CHARACTERS);
+        $plan = $this->titleFolders->plan($realPath, $targetLength, $rules, $floor);
+        $dryRun = $this->runOptions->isDryRun();
+        if ($plan->state === TitleFolderPlan::PLANNED && !$plan->asked) {
+            if (!$dryRun) {
+                $refused = $this->folderRefusal($plan->titlePath)->log($this->resultHandler, __METHOD__);
+                if ($refused->isFailure()) {
+                    return Result::databaseFailure('Could not read the safety policies')->withCause($refused);
+                }
+                if ($refused->getValue() !== null) {
+                    $plan->keptBecause('a safety policy protects a file in it');
+
+                    return Result::successWithObject($refused->getValue());
+                }
+                $below = array_values(array_filter(
+                    MovedAlong::filesBelow($plan->titlePath),
+                    static fn(string $path): bool => !PathNormalizer::equalsOnDisk($path, $realPath),
+                ));
+                $claim = $this->claimFileForMutation($taskRunFile, $below);
+                if ($claim->isFailureOrNoOp()) {
+                    $plan->keptBecause('a file in it is in use, or could not be claimed for the move');
+
+                    return $claim;
+                }
+            }
+            $this->titleFolders->move($plan, $dryRun, $this->runOptions->isAskConnectionsToRescan());
+        }
+        if (!$plan->changes()) {
+            return [$plan, $realPath, $fit];
+        }
+        if ($dryRun) {
+            return [$plan, TitleFolderShortening::pathUnder($plan, $realPath), $this->titleFolders->fitUnder($plan, $realPath, $targetLength, $rules)];
+        }
+        $moved = $this->titleFolders->relocated($realPath);
+        if ($plan->state !== TitleFolderPlan::MOVED || $moved === null) {
+            return [$plan, $realPath, $fit];
+        }
+
+        return [$plan, $moved, $this->renamedNameFitter->shorten($moved, $targetLength, $rules)];
+    }
+
+    /** The sentence a file's row adds about the title folder the plan shortened, or in a dry run would. */
+    private function folderSentence(TitleFolderPlan $plan): string
+    {
+        return $this->runOptions->isDryRun()
+            ? sprintf('The title folder "%s" would be renamed to "%s" through %s, which would let the file fit.', $plan->oldName(), $plan->newName, $plan->manager)
+            : sprintf('The title folder "%s" was renamed to "%s" through %s, which let the file fit.', $plan->oldName(), $plan->newName, $plan->manager);
+    }
+
+    /** The report with the sentence about the title folder as its last detail, or as it is when there is none. */
+    private static function withFolder(FileReport $report, string $sentence): FileReport
+    {
+        return $sentence === '' ? $report : $report->withDetail(FileReportDetail::text($sentence));
     }
 
     /** The cut rules of this run, from its options. */
@@ -498,7 +657,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
      *
      * @return Result<ProcessOutcome>
      */
-    private function tooLongOutcome(string $realPath, WholeWordFit $fit, TitleCutRules $rules, int $targetLength): Result
+    private function tooLongOutcome(string $realPath, WholeWordFit $fit, TitleCutRules $rules, int $targetLength, ?TitleFolderPlan $plan = null): Result
     {
         $this->tooLongCount++;
 
@@ -560,6 +719,10 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
                     CountFormatter::withNoun($withShow->lossAtFloors(), 'character', 'characters'),
                 );
             }
+        }
+
+        if ($plan !== null && !$plan->changes()) {
+            $lines[] = sprintf('Shorten the Title Folder leaves the folder "%s" as it is, because %s.', $plan->oldName(), $plan->reason);
         }
 
         $report = FileReport::summary($this->runOptions->isDryRun() ? self::WOULD_BE_TOO_LONG : self::TOO_LONG)->withCode(FileReport::CODE_WHOLE_NAME);

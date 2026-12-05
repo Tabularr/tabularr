@@ -33,6 +33,8 @@ use Tests\Support\LibraryPathGuardFactory;
  */
 final class ShortenFilenamesWholeWordsTest extends TestCase
 {
+    use \Tests\Support\Tasks\StubsTitleFolderShortening;
+
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
 
     public const string SHOW = 'The Laid-Off Cheat-Granting Mage Enjoys a Leisurely Life of Adventure in Another World (2026)';
@@ -97,6 +99,7 @@ final class ShortenFilenamesWholeWordsTest extends TestCase
             $runOptions,
             $transfer,
             LibraryPathGuardFactory::withRoots([self::ROOT]),
+            self::inertTitleFolders(),
         );
 
         return $task->processItem(new TaskRunFile($path));

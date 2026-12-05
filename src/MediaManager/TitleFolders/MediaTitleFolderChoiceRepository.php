@@ -16,10 +16,11 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 
 /**
- * The `media_title_folder_choices` rows: the title folder names the user keeps on purpose.
+ * The `media_title_folder_choices` rows: the title folder names kept on purpose.
  *
- * A mark is user data, so only the user's own Keep and Stop Keeping change it, and a confirmed
- * purge of its title deletes it.
+ * A mark is user data, so only the user's own Keep and Stop Keeping change it, and Shorten Long
+ * Paths for Windows when it gives a folder a shorter name, and a confirmed purge of its title
+ * deletes it.
  */
 class MediaTitleFolderChoiceRepository
 {
@@ -32,26 +33,59 @@ class MediaTitleFolderChoiceRepository
 
     /**
      * Marks the title's folder name as kept with the id the media manager holds, replacing an
-     * earlier mark of the title.
+     * earlier mark of the title. The user's own Keep passes no reason.
      *
      * @return Result<int>
      */
-    public function keep(int $mediaTitleId, string $folderName, string $managerId, string $now): Result
+    public function keep(int $mediaTitleId, string $folderName, string $managerId, string $now, string $reason = ''): Result
     {
         return $this->runner->execute(
-            'INSERT INTO media_title_folder_choices (media_title_id, folder_name, manager_id, kept_at)
-             VALUES (:media_title_id, :folder_name, :manager_id, :now)
+            'INSERT INTO media_title_folder_choices (media_title_id, folder_name, manager_id, kept_at, reason)
+             VALUES (:media_title_id, :folder_name, :manager_id, :now, :reason)
              ON CONFLICT(media_title_id) DO UPDATE SET
                  folder_name = excluded.folder_name,
                  manager_id = excluded.manager_id,
-                 kept_at = excluded.kept_at',
+                 kept_at = excluded.kept_at,
+                 reason = excluded.reason',
             [
                 ':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER],
                 ':folder_name'    => [$folderName, SQLITE3_TEXT],
                 ':manager_id'     => [$managerId, SQLITE3_TEXT],
                 ':now'            => [$now, SQLITE3_TEXT],
+                ':reason'         => [$reason, SQLITE3_TEXT],
             ],
             'keep',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Marks the name Shorten Long Paths for Windows gives the folder of the title at `$titlePath`
+     * as kept on purpose, with {@see MediaTitleFolderChoice::REASON_SHORTENED}, before the media
+     * manager moves the folder, so Rename Title Folders to Match Media Manager never gives the long
+     * name back. A mark of a folder that did not move matches no folder and changes nothing. The
+     * answer is how many titles were marked, which is 0 for a folder the library holds no title at.
+     *
+     * @return Result<int>
+     */
+    public function keepShortened(string $titlePath, string $folderName, string $managerId, string $now): Result
+    {
+        return $this->runner->execute(
+            'INSERT INTO media_title_folder_choices (media_title_id, folder_name, manager_id, kept_at, reason)
+             SELECT mt.id, :folder_name, :manager_id, :now, :reason FROM media_titles mt WHERE mt.title_path = :title_path
+             ON CONFLICT(media_title_id) DO UPDATE SET
+                 folder_name = excluded.folder_name,
+                 manager_id = excluded.manager_id,
+                 kept_at = excluded.kept_at,
+                 reason = excluded.reason',
+            [
+                ':title_path'  => [PathNormalizer::normalize($titlePath), SQLITE3_TEXT],
+                ':folder_name' => [$folderName, SQLITE3_TEXT],
+                ':manager_id'  => [$managerId, SQLITE3_TEXT],
+                ':now'         => [$now, SQLITE3_TEXT],
+                ':reason'      => [MediaTitleFolderChoice::REASON_SHORTENED, SQLITE3_TEXT],
+            ],
+            'keepShortened',
             LogCategory::forClass(self::class),
         );
     }
@@ -79,7 +113,7 @@ class MediaTitleFolderChoiceRepository
     public function findForTitlePath(string $titlePath): Result
     {
         $row = $this->runner->fetchOne(
-            'SELECT k.media_title_id, k.folder_name, k.manager_id, k.kept_at
+            'SELECT k.media_title_id, k.folder_name, k.manager_id, k.kept_at, k.reason
                FROM media_titles mt
                JOIN media_title_folder_choices k ON k.media_title_id = mt.id
               WHERE mt.title_path = :title_path',

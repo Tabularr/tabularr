@@ -33,6 +33,8 @@ use Tests\Support\LibraryPathGuardFactory;
  */
 final class ShortenFilenamesOptionsTest extends TestCase
 {
+    use \Tests\Support\Tasks\StubsTitleFolderShortening;
+
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
 
     /** @var list<string> */
@@ -87,6 +89,7 @@ final class ShortenFilenamesOptionsTest extends TestCase
             $runOptions,
             $this->temporaryTransfer(FileTransferFactory::sameDevice()),
             LibraryPathGuardFactory::withRoots(['/library', '/tv']),
+            self::inertTitleFolders(),
         );
 
         return $task->processItem(new TaskRunFile($path));

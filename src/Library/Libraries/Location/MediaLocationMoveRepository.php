@@ -53,6 +53,7 @@ class MediaLocationMoveRepository
         ['library_paths', 'path'],
         ['staged_outputs', 'source_path'],
         ['staged_output_rejections', 'source_path'],
+        ['media_file_shortened_names', 'file_path'],
         ['runtime.mediamanager_artist_folders', 'folder_path'],
         ['runtime.cache_mkvmerge_entries', 'path'],
     ];
