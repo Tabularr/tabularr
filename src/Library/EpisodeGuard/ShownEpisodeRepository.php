@@ -186,13 +186,15 @@ class ShownEpisodeRepository
     {
         $searched = $search?->condition('mt', ':search');
         $among = $series?->condition('me.media_title_id');
-        $from = $titleId === null
-            ? 'mediaserver_entries s INDEXED BY idx_mediaserver_entries_shown_episode'
-                . ($searched === null && $among === null ? '' : ' CROSS JOIN media_entries me ON me.id = s.media_entry_id')
-            : 'media_entries me INDEXED BY idx_media_entries_title CROSS JOIN mediaserver_entries s INDEXED BY idx_mediaserver_entries_media_entry ON s.media_entry_id = me.id AND me.media_title_id = :media_title_id';
+        $episodesFirst = $titleId === null ? '' : 'media_entries me INDEXED BY idx_media_entries_title CROSS JOIN ';
+        $index = match (true) {
+            $titleId !== null => 'idx_mediaserver_entries_media_entry ON s.media_entry_id = me.id AND me.media_title_id = :media_title_id',
+            $searched === null && $among === null => 'idx_mediaserver_entries_shown_episode',
+            default => 'idx_mediaserver_entries_shown_episode CROSS JOIN media_entries me ON me.id = s.media_entry_id',
+        };
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: JUDGED is a literal constant of this class, and the search's and the series' conditions are literal SQL over bound values */
-            'SELECT s.shown_episode AS kind, COUNT(*) AS files FROM ' . $from
+            /* sql-identifier: JUDGED is a literal constant of this class, the index and the episodes are literal SQL, and the search's and the series' conditions are literal SQL over bound values */
+            'SELECT s.shown_episode AS kind, COUNT(*) AS files FROM ' . $episodesFirst . 'mediaserver_entries s INDEXED BY ' . $index
                 . ' CROSS JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED
                 . ($among === null ? '' : ' AND ' . $among->sql)
                 . ($searched === null ? '' : ' CROSS JOIN media_titles mt ON mt.id = me.media_title_id AND ' . $searched->sql)
