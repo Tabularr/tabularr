@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
@@ -34,7 +35,9 @@ use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
 use App\Tasks\TrackEdit\TrackEditLaunchCompilation;
 use App\Tasks\TrackEdit\TrackEditLaunchPlanner;
 use App\Tasks\TrackEdit\TrackEditLeftStateRepository;
+use App\Tasks\TrackEdit\TrackEditPlanAtStart;
 use App\Tasks\TrackEdit\TrackEditRepeatGuard;
+use App\Tasks\TrackEdit\TrackEditStartPlanner;
 use App\Tasks\TrackEdit\TrackLanguageNormalizer;
 use App\Tasks\TrackEdit\TrackRoleDetector;
 use App\Tasks\TrackEdit\TrackSnapshotService;
@@ -445,14 +448,20 @@ final class TrackEditLaunchPlannerTest extends TestCase
             return $compilation->plan['entries'][0]['unsettled_presets'] ?? [];
         };
 
-        self::assertSame([], $unsettled($planner->compile([$this->flipDefaultPreset()], [1], repeats: true)), 'the first run changes the file');
+        $first = $planner->compile([$this->flipDefaultPreset()], [1], repeats: true);
+        self::assertSame([], $unsettled($first), 'the first run changes the file');
         self::assertSame(1, $leftStates->count(), 'and remembers the tracks it leaves');
+        $check = $first->getValue()->plan['entries'][0]['repeat_check'] ?? null;
+        self::assertIsArray($check, 'and asks the worker to look again before it edits the file');
+        self::assertSame([['Flip default'], 'en'], [$check['presets'], $check['original_language']]);
 
         self::assertSame(['Flip default'], $unsettled($planner->compile([$this->flipDefaultPreset()], [1], repeats: true)), 'the next run skips the file as the preset left it');
         self::assertSame([], $unsettled($planner->compile([$this->flipDefaultPreset()], [1])), 'a run a person starts changes it');
 
         self::assertSame([], $unsettled($planner->compile([$this->flipDefaultPreset()], [1], repeats: true)), 'a file with other tracks is changed once more');
-        self::assertSame([], $unsettled($planner->compile([$this->languageNamePreset()], [1], repeats: true)), 'a preset that settles is never skipped');
+        $settles = $planner->compile([$this->languageNamePreset()], [1], repeats: true);
+        self::assertSame([], $unsettled($settles), 'a preset that settles is never skipped');
+        self::assertArrayNotHasKey('repeat_check', $settles->getValue()->plan['entries'][0], 'nor looked at again');
         self::assertSame(1, $leftStates->count(), 'and leaves nothing to remember');
     }
 
@@ -524,6 +533,38 @@ final class TrackEditLaunchPlannerTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(['refresh 3', 'read 3'], $calls);
+    }
+
+    /**
+     * A delayed launch keeps its presets on the job, and its run plans the files when it starts,
+     * from the file as it is then, with the repeat guard of a run that repeats. A run whose launch
+     * planned its files is told so with a no-op, and a run whose named file is gone stops with the
+     * planner's reason, which its task log and the Tasks page show.
+     */
+    public function testADelayedLaunchPlansItsFilesWhenTheRunStarts(): void
+    {
+        $logger = new SpyLogger();
+        $path = $this->temporaryMediaPath('mkv');
+        $mediaFiles = self::createStub(MediaFileRepository::class);
+        $mediaFiles->method('findFileById')->willReturnCallback(FileLookup::answering(static fn(int $id): MediaFile => new MediaFile($id, 10, 1, $path, 'track.mkv', 'mkv', 1, null, 1, null, null, '2026-01-01 00:00:00', 'en')));
+        $mediainfo = self::createStub(MediaInfoRepository::class);
+        $mediainfo->method('findRecordByMediaFileId')->willReturn(Result::successWithObject(new MediaInfoRecord(audioTracks: [new MediaInfoAudio(streamOrder: 0, streamKindOrder: 0, uniqueId: 'a', format: 'AAC', language: 'en')])));
+        $startPlanner = new TrackEditStartPlanner($this->planner($mediaFiles, $mediainfo, $logger, new ResultHandler($logger)), $logger, new ResultHandler($logger));
+        $option = (new TrackEditPlanAtStart([$this->languageNamePreset()], [3], false))->toOption();
+        $error = null;
+        $options = [TrackEditPlanAtStart::OPTION => Json::decodeValue(Json::encodeValue($option) ?? '', $error)];
+
+        $planned = $startPlanner->plan($options, [], true);
+
+        self::assertTrue($planned->isSuccess(), $planned->getMessage());
+        $plan = $planned->getValue();
+        self::assertIsArray($plan);
+        self::assertIsArray($plan['entries']);
+        self::assertSame([3], array_column($plan['entries'], 'media_file_id'));
+        self::assertTrue($startPlanner->plan(['file_source' => 'auto'], [$path], true)->isNoOp(), 'A launch that planned its files leaves the run as it is.');
+        $gone = $startPlanner->plan([TrackEditPlanAtStart::OPTION => (new TrackEditPlanAtStart([$this->languageNamePreset()], [], false))->toOption()], [dirname($path) . '/gone.mkv'], true);
+        self::assertTrue($gone->isFailure());
+        self::assertStringContainsString('no file targets', $gone->getMessage());
     }
 
     /**
@@ -647,6 +688,29 @@ final class TrackEditLaunchPlannerTest extends TestCase
         self::assertStringContainsString('no file targets', $result->getMessage());
     }
 
+    /**
+     * A file or folder name may end in a space, so a launch drops only the line break a script
+     * leaves after a path and the space before it, and looks the file up with the space at the end
+     * of its folder's name.
+     */
+    public function testANamedPathKeepsASpaceAtTheEndOfAName(): void
+    {
+        $logger = new SpyLogger();
+        $asked = [];
+        $mediainfo = self::createStub(MediaInfoRepository::class);
+        $mediainfo->method('findLiveMediaFileByPath')->willReturnCallback(static function (string $path) use (&$asked): ?array {
+            $asked[] = $path;
+
+            return null;
+        });
+
+        $compiled = $this->planner(self::createStub(MediaFileRepository::class), $mediainfo, $logger, new ResultHandler($logger))
+            ->compile([$this->languageNamePreset()], [], ["  /media/Show \r\n", '/media/Film /film.mkv ']);
+
+        self::assertTrue($compiled->isFailure(), 'Neither path is in the library.');
+        self::assertSame(['/media/Show ', '/media/Film /film.mkv '], $asked);
+    }
+
     private function temporaryMediaDirectory(): string
     {
         $dir = $this->createTemporaryDirectory('track-launch-dir');
@@ -693,7 +757,7 @@ final class TrackEditLaunchPlannerTest extends TestCase
             new TrackRecipeV2Parser($normalizer, new TrackCustomRuleParser()),
             $compiler,
             new LanguageUtils(),
-            new TrackEditRepeatGuard($compiler, new LanguageUtils(), $leftStates ?? new TrackEditLeftStatesFactory()->repository, $resultHandler),
+            new TrackEditRepeatGuard($compiler, new LanguageUtils(), $leftStates ?? new TrackEditLeftStatesFactory()->repository, $snapshotService, $resultHandler),
             $logger,
             $resultHandler,
         );

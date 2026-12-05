@@ -11,6 +11,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
@@ -21,7 +22,8 @@ use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
  * Reads and writes `media_subtitle_downloads`, what a subtitle manager recorded about each
  * subtitle it downloaded, by the subtitle's content hash, finds the New Subtitles rows that
  * still owe a read of the subtitle manager's history, and keeps the rows an open page asked the
- * background to read first in `runtime.media_subtitle_download_asks`.
+ * background to read first in `runtime.media_subtitle_download_asks`, with the time of the last pass
+ * that no subtitle manager answered beside them in `runtime.media_subtitle_download_failures`.
  *
  * Every query is bound, and a page or a pass asks for a whole list of rows at once through
  * `json_each`, so one query serves any number of rows.
@@ -382,6 +384,63 @@ class SubtitleDownloadRepository
             'DELETE FROM "runtime"."media_subtitle_download_asks" WHERE new_subtitle_id IN (SELECT value FROM json_each(:ids))',
             [':ids' => [$idList, SQLITE3_TEXT]],
             'End the asks of subtitles a pass read',
+            self::category(),
+        );
+    }
+
+    /**
+     * How many seconds ago the last pass that no subtitle manager answered ended, as
+     * {@see self::recordAway()} kept it in `runtime.media_subtitle_download_failures`, or null when no
+     * such pass is kept, because a pass stored a read since or none failed.
+     *
+     * @return Result<int|null>
+     */
+    public function secondsSinceAway(): Result
+    {
+        // The database's clock measures the seconds, as it wrote the time with the same clock.
+        $rows = $this->runner->fetchAll(
+            "SELECT max(0, CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', failed_at) AS INTEGER)) AS seconds
+             FROM \"runtime\".\"media_subtitle_download_failures\" WHERE id = 1 AND strftime('%s', failed_at) IS NOT NULL",
+            [],
+            'Read when a subtitle manager last did not answer',
+            self::category(),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $seconds = $rows->getValue()[0]['seconds'] ?? null;
+
+        return Result::successWithNullableInt($seconds === null ? null : RowCast::int($seconds), '', LogLevel::Debug);
+    }
+
+    /**
+     * Keeps the time of a pass that no subtitle manager answered, so the background reads only the
+     * rows a page asks for until five minutes after it, across a restart of the background runner.
+     *
+     * @return Result<int>
+     */
+    public function recordAway(): Result
+    {
+        return $this->runner->execute(
+            'INSERT INTO "runtime"."media_subtitle_download_failures" (id, failed_at) VALUES (1, :now)
+             ON CONFLICT(id) DO UPDATE SET failed_at = excluded.failed_at',
+            [':now' => [DbClock::now(), SQLITE3_TEXT]],
+            'Keep the time a subtitle manager did not answer',
+            self::category(),
+        );
+    }
+
+    /**
+     * Forgets the time of the last pass that no subtitle manager answered, once a pass stored a read.
+     *
+     * @return Result<int>
+     */
+    public function endAway(): Result
+    {
+        return $this->runner->execute(
+            'DELETE FROM "runtime"."media_subtitle_download_failures" WHERE id = 1',
+            [],
+            'Forget the time a subtitle manager did not answer',
             self::category(),
         );
     }

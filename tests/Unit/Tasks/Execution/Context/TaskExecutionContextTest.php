@@ -73,22 +73,26 @@ final class TaskExecutionContextTest extends TestCase
         $this->assertNull($ctx->getPrimaryPath());
     }
 
-    public function testTargetPathsAreTrimmedAndEmptyFiltered(): void
+    /**
+     * A target loses the space before it and the line break after it, and a blank one is dropped,
+     * but a file or folder name may end in a space, so a space at the end of the last name stays.
+     */
+    public function testTargetPathsKeepASpaceAtTheEndOfANameAndDropBlankOnes(): void
     {
         $ctx = new TaskExecutionContext(
             jobId      : 1,
             taskKey     : 't',
             config     : [],
-            targetPaths: ['  /media/trimmed.mkv  ', '', '  '],
+            targetPaths: ["  /media/kept.mkv\r\n", '', '  ', "/media/Show \n", '/media/Film /film.mkv '],
             mediaFileId: null,
         );
 
-        $this->assertSame(['/media/trimmed.mkv'], $ctx->getTargetPaths());
+        $this->assertSame(['/media/kept.mkv', '/media/Show ', '/media/Film /film.mkv '], $ctx->getTargetPaths());
     }
 
     public function testSparsePathsBecomeAListAndKeepTheirPlan(): void
     {
-        $context = new TaskExecutionContext(7, 'task', [], [2 => ' ', 9 => ' /a.mkv ', 15 => '/b.mkv'], null, ['mode' => 'inspect']);
+        $context = new TaskExecutionContext(7, 'task', [], [2 => ' ', 9 => " /a.mkv\n", 15 => '/b.mkv'], null, ['mode' => 'inspect']);
 
         self::assertSame(['/a.mkv', '/b.mkv'], $context->getTargetPaths());
         self::assertSame('/a.mkv', $context->getPrimaryPath());

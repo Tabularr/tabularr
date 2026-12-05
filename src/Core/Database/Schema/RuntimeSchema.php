@@ -386,6 +386,11 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
+        foreach (self::subtitleDownloadAwayStatements() as $sql) {
+            /* sql-identifier: subtitleDownloadAwayStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
         foreach (self::episodeOrderReadStatements() as $sql) {
             /* sql-identifier: episodeOrderReadStatements() returns only literal DDL */
             $main->exec($sql);
@@ -513,6 +518,11 @@ final class RuntimeSchema
 
         foreach (self::sharedTitleSetStatements() as $sql) {
             /* sql-identifier: sharedTitleSetStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
+        foreach (self::keptFolderViewReadStatements() as $sql) {
+            /* sql-identifier: keptFolderViewReadStatements() returns only literal DDL */
             $main->exec($sql);
         }
 
@@ -1292,6 +1302,25 @@ final class RuntimeSchema
     }
 
     /**
+     * `runtime.media_subtitle_download_failures`, which holds one row with the UTC time of the last pass
+     * of the background that no subtitle manager answered, so it stored nothing, and no row once a
+     * pass stores a read. For five minutes after that time the background reads only the rows a
+     * page asks for, as the asks beside it say, and the row keeps those minutes across a restart of
+     * the background runner. A lost row costs one pass against a subtitle manager that is away.
+     *
+     * @return list<string>
+     */
+    public static function subtitleDownloadAwayStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."media_subtitle_download_failures" (
+                id          INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+                failed_at   TEXT    NOT NULL
+            )',
+        ];
+    }
+
+    /**
      * `runtime.mediaserver_library_fill_tries`, the scans whose media server pass read no server
      * library over a library's folders while that server's first fill of the library was open,
      * one row per library and server, with how many scans did and when the last one did. A row
@@ -1608,6 +1637,29 @@ final class RuntimeSchema
                 file_id INTEGER NOT NULL,
                 dir_id  INTEGER NOT NULL,
                 PRIMARY KEY (view_id, file_id)
+            ) WITHOUT ROWID',
+        ];
+    }
+
+    /**
+     * The Folder views a page read, each with the query of every file its filter keeps and of the
+     * files that changed, and when a page last read it, so a task run builds the views read in the
+     * last day as it starts, before its writes do, and no page pays a view's build, see
+     * {@see \App\Web\Query\KeptFolderViews::buildBeforeRun()}. A page writes its view's row once an
+     * hour at most, and the queries keep their bound values as JSON.
+     *
+     * @return list<string>
+     */
+    public static function keptFolderViewReadStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_folder_view_reads" (
+                view_key              TEXT    NOT NULL PRIMARY KEY,
+                full_sql              TEXT    NOT NULL,
+                full_bindings_json    TEXT    NOT NULL,
+                changed_sql           TEXT    NOT NULL,
+                changed_bindings_json TEXT    NOT NULL,
+                read_at               INTEGER NOT NULL
             ) WITHOUT ROWID',
         ];
     }

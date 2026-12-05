@@ -134,17 +134,57 @@ pub fn registration_note(when: &str, windows: &[(String, bool)]) -> Option<Strin
     ))
 }
 
-/// The start log's line when a drag of files reaches one of the window's targets, so a drag
-/// that leaves no such line never reached this window's targets. `fallback` says it reached the
-/// target on the top-level window, which only a drag that met no target on the page's own
-/// windows reaches.
+/// Which of the window's targets a drag of files met as it entered.
 #[cfg_attr(not(any(windows, test)), allow(dead_code))]
-pub fn drag_note(files: usize, fallback: bool) -> String {
-    let what = if files == 1 { "1 file".to_string() } else { format!("{files} files") };
-    if fallback {
-        format!("drag-in: a drag of {what} reached the window itself, because no window of the page held a drop target, so the targets are registered again")
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DragEntry {
+    /// A target on a window of the page, the usual way in.
+    Page,
+    /// The top-level window's fallback, over the window's own edge. Windows 11 gives a window an
+    /// invisible resize border outside its frame, and the page does not cover it, so a drag that
+    /// crosses the window's side in small steps meets the top-level window there first, and the
+    /// page's target a moment later. On guest 923 every drag that did so found every window of the
+    /// page holding its target, so nothing is wrong and nothing is said.
+    Frame,
+    /// The top-level window's fallback over a window of the page, which held no target.
+    NoTarget,
+}
+
+#[cfg_attr(not(any(windows, test)), allow(dead_code))]
+impl DragEntry {
+    /// Whether the targets are registered again, which only a window of the page without one asks
+    /// for.
+    pub fn registers_again(self) -> bool {
+        self == DragEntry::NoTarget
+    }
+}
+
+/// What a drag that reached the top-level window's fallback met: `under` is the window under the
+/// pointer, as `WindowFromPoint` names it, and `top` the top-level window. The top-level window
+/// itself under the pointer is its own edge, and any other window, or none, is a window of the
+/// page that held no target.
+#[cfg_attr(not(any(windows, test)), allow(dead_code))]
+pub fn fallback_entry(under: Option<isize>, top: isize) -> DragEntry {
+    if under == Some(top) {
+        DragEntry::Frame
     } else {
-        format!("drag-in: a drag of {what} entered the window")
+        DragEntry::NoTarget
+    }
+}
+
+/// The start log's line when a drag of files reaches one of the window's targets, so a drag
+/// that leaves no such line never reached this window's targets. A drag that only crosses the
+/// window's own edge on its way to the page writes none, because the page's target writes its line
+/// a moment later.
+#[cfg_attr(not(any(windows, test)), allow(dead_code))]
+pub fn drag_note(files: usize, entry: DragEntry) -> Option<String> {
+    let what = if files == 1 { "1 file".to_string() } else { format!("{files} files") };
+    match entry {
+        DragEntry::Page => Some(format!("drag-in: a drag of {what} entered the window")),
+        DragEntry::Frame => None,
+        DragEntry::NoTarget => Some(format!(
+            "drag-in: a drag of {what} reached the window itself, because the window of the page under the pointer held no drop target, so the targets are registered again"
+        )),
     }
 }
 
@@ -171,7 +211,7 @@ mod platform {
     };
     use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
     use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
-    use windows::Win32::UI::WindowsAndMessaging::{EnumChildWindows, GetClassNameW};
+    use windows::Win32::UI::WindowsAndMessaging::{EnumChildWindows, GetClassNameW, WindowFromPoint};
 
     pub fn install(window: &WebviewWindow) {
         let owner = window.clone();
@@ -196,9 +236,9 @@ mod platform {
             };
             let parent = HWND(handle.0 as *mut c_void);
 
-            // The top-level window's own target is a fallback that only a drag meeting no
-            // target on the page's windows reaches. It takes that drag as the others do and
-            // registers them again.
+            // The top-level window's own target is a fallback, which a drag reaches over the
+            // window's own edge, or over a window of the page that holds no target. It takes the
+            // drag as the others do, and registers them again in the second case alone.
             let fallback: IDropTarget = DropTarget::fallback(parent, owner.clone()).into();
             unsafe {
                 let _ = RevokeDragDrop(parent);
@@ -307,8 +347,9 @@ mod platform {
         accepting: Cell<bool>,
         /// The last point the page was told about.
         last: Cell<(i32, i32)>,
-        /// Whether this is the top-level window's fallback, which a drag reaches only when no
-        /// window of the page held a target, and which then registers them again.
+        /// Whether this is the top-level window's fallback, which a drag reaches over the
+        /// window's own edge or over a window of the page that held no target. See
+        /// `super::DragEntry`.
         fallback: bool,
     }
 
@@ -449,8 +490,18 @@ mod platform {
                 return Ok(());
             };
 
-            crate::note_drag_in(&self.window, &super::drag_note(paths.len(), self.fallback));
-            if self.fallback {
+            let entry = if self.fallback {
+                // The window under the pointer tells the window's own edge from a window of the
+                // page. See `super::DragEntry`.
+                let under = unsafe { WindowFromPoint(POINT { x: pt.x, y: pt.y }) };
+                super::fallback_entry((!under.0.is_null()).then_some(under.0 as isize), self.hwnd.0 as isize)
+            } else {
+                super::DragEntry::Page
+            };
+            if let Some(line) = super::drag_note(paths.len(), entry) {
+                crate::note_drag_in(&self.window, &line);
+            }
+            if entry.registers_again() {
                 // It is queued for the main thread's next turn rather than done inside this
                 // callback, which ole32 makes from within the drag loop.
                 register_again(&self.window);
@@ -856,13 +907,32 @@ mod tests {
         );
     }
 
-    /// A drag that reached a target says so, and one that reached only the top-level window
-    /// says that no window of the page held one.
+    /// A drag that reached a target of the page says so, and one that reached the top-level
+    /// window over a window of the page says that window held none.
     #[test]
     fn a_drag_that_enters_names_its_files_and_whether_it_reached_the_fallback() {
-        assert_eq!(drag_note(1, false), "drag-in: a drag of 1 file entered the window");
-        assert_eq!(drag_note(3, false), "drag-in: a drag of 3 files entered the window");
-        assert!(drag_note(2, true).starts_with("drag-in: a drag of 2 files reached the window itself, because no window of the page held a drop target"));
+        assert_eq!(drag_note(1, DragEntry::Page).as_deref(), Some("drag-in: a drag of 1 file entered the window"));
+        assert_eq!(drag_note(3, DragEntry::Page).as_deref(), Some("drag-in: a drag of 3 files entered the window"));
+        assert!(drag_note(2, DragEntry::NoTarget)
+            .is_some_and(|line| line.starts_with("drag-in: a drag of 2 files reached the window itself, because the window of the page under the pointer held no drop target")));
+    }
+
+    /// On Windows 11 guest 923 on 2026-12-04, a drag from Explorer that crossed the window's left
+    /// edge in small steps first met the top-level window at x 520, its invisible resize border
+    /// outside the page, and the page's own target 40 ms later. Every window of the page held its
+    /// target. Such a drag writes no line and registers nothing again, and only a window of the page
+    /// under the pointer counts as one with no target.
+    #[test]
+    fn a_drag_that_crosses_the_windows_own_edge_writes_no_line() {
+        assert_eq!(drag_note(1, DragEntry::Frame), None);
+        assert!(!DragEntry::Frame.registers_again());
+        assert!(DragEntry::NoTarget.registers_again());
+        assert!(!DragEntry::Page.registers_again());
+
+        let top = 0x5035e;
+        assert_eq!(fallback_entry(Some(top), top), DragEntry::Frame);
+        assert_eq!(fallback_entry(Some(0x50396), top), DragEntry::NoTarget);
+        assert_eq!(fallback_entry(None, top), DragEntry::NoTarget);
     }
 
     #[test]

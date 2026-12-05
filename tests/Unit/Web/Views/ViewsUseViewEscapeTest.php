@@ -27,8 +27,10 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use Tests\Support\ReadsFolders;
 
 /** Restricts raw escaping across src to the helper and documented output boundaries. */
+#[ReadsFolders('src/Web/Views')]
 final class ViewsUseViewEscapeTest extends TestCase
 {
     /** Each exception pins the full call, so changing its flags or adding another call fails. */

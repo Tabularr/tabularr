@@ -6,7 +6,8 @@ namespace App\Core\Database\Schema;
 
 /**
  * The `media_changes` table of the main database, where triggers write the id of each file,
- * media item, and title whose row changes in a way a Folder view's filter can read, so a count kept
+ * media item, and title whose row changes in a way a Folder view's filter can read, and of each
+ * file whose general MediaInfo row is added, changed, or removed, so a count kept
  * of a view is brought up to date from the files that changed since, rather than counted again,
  * see {@see \App\Web\Query\KeptFolderViews}.
  *
@@ -76,6 +77,12 @@ final class MediaChangeJournal
             'kind' => self::ITEM,
             'key' => 'media_item_id',
             'columns' => ['media_entry_id', 'media_item_id', 'media_title_id', 'position', 'created_at'],
+            'inserts' => true,
+        ],
+        'mediainfo_general_tracks' => [
+            'kind' => self::FILE,
+            'key' => 'media_file_id',
+            'columns' => ['media_file_id', 'source_mtime', 'source_size', 'mediainfo_version', 'unique_id', 'video_count', 'audio_count', 'text_count', 'image_count', 'menu_count', 'other_count', 'file_extension', 'format', 'format_version', 'format_profile', 'codec_id', 'codec_id_compatible', 'file_size', 'duration', 'overall_bit_rate_mode', 'overall_bit_rate', 'frame_rate', 'frame_count', 'stream_size', 'header_size', 'data_size', 'footer_size', 'is_streamable', 'title', 'encoded_date', 'tagged_date', 'encoded_application', 'encoded_application_name', 'encoded_application_version', 'encoded_library', 'encoded_library_name', 'extra_json', 'misc_json'],
             'inserts' => true,
         ],
     ];

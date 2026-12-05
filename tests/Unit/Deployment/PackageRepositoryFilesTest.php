@@ -7,12 +7,14 @@ namespace Tests\Unit\Deployment;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * What the package repository asks of a user's system, and what the packages and the key script
  * may do to it.
  */
+#[ReadsFolders('deploy/repository')]
 final class PackageRepositoryFilesTest extends TestCase
 {
     use CreatesTemporaryDirectories;

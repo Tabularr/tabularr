@@ -386,6 +386,7 @@ class SchemaMigrator
             new Steps\V292MediaChangeJournal(),
             new Steps\V293MatchesFetchedIndex(),
             new Steps\V294PostersMatchIndex(),
+            new Steps\V295MediaInfoGeneralJournal(),
             new Steps\V296LibraryEpisodeOrder(),
         ];
     }

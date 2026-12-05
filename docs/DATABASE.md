@@ -21,7 +21,7 @@ rules a change must follow. This document describes the parts those rules govern
 | File | Holds | Backed up | Losing it costs |
 |---|---|---|---|
 | `tabularr.db` | User data and configuration: libraries, the identity chain, files, presets, schedules, jobs, the trash ledgers, rejected staged outputs and track edit records, the MediaInfo snapshots of replaced versions, the subtitles a person checked for sync, what a subtitle manager recorded of each subtitle it downloaded, notices, the cache tables | Yes | The user's library |
-| `runtime.db` | What the running app produced about itself: task logs and file results, events, write probes, health and connection state, metadata provider login tokens, the requests the Tabularr Metadata Provider answered in the last seven days, the videos whose subtitle tracks a later scan lists on the New Subtitles page, the saved rounds of a scan's metadata provider lane that ended its process to wait, the files a Jellyfin or Emby walk found the server had not scanned yet, the scans in a row whose media server pass read nothing of a library that server had not filled yet, the titles Read Missing MediaInfo changed that the next Library Scan reads from the media managers and the media servers, how each subtitle on the New Subtitles page compares in timing with another subtitle of its video, the requests that page sends a subtitle manager such as Bazarr, the rows of that page whose read of the subtitle manager's history a person waits for, what the Set Episode Order in Plex dialog read of each series and each of Plex's episode listings, the tracks that an Edit Tracks run of a schedule or a trigger left with presets that never settle, the subtitles and other sidecars that follow a video a task is about to move, the relinks of a scan that the hand-over of an emptied title's matches has not settled yet, statistics | No | History, rebuilt or regrown in use |
+| `runtime.db` | What the running app produced about itself: task logs and file results, events, write probes, health and connection state, metadata provider login tokens, the requests the Tabularr Metadata Provider answered in the last seven days, the videos whose subtitle tracks a later scan lists on the New Subtitles page, the saved rounds of a scan's metadata provider lane that ended its process to wait, the files a Jellyfin or Emby walk found the server had not scanned yet, the scans in a row whose media server pass read nothing of a library that server had not filled yet, the titles Read Missing MediaInfo changed that the next Library Scan reads from the media managers and the media servers, how each subtitle on the New Subtitles page compares in timing with another subtitle of its video, the requests that page sends a subtitle manager such as Bazarr, the rows of that page whose read of the subtitle manager's history a person waits for, the time a pass of that read last got no answer, what the Set Episode Order in Plex dialog read of each series and each of Plex's episode listings, the tracks that an Edit Tracks run of a schedule or a trigger left with presets that never settle, the subtitles and other sidecars that follow a video a task is about to move, the relinks of a scan that the hand-over of an emptied title's matches has not settled yet, statistics | No | History, rebuilt or regrown in use |
 
 The rule decides every new table. Data the app produces at runtime and can lose without
 losing user data goes in `runtime.db`, and user data or configuration goes in the main
@@ -236,8 +236,9 @@ more, and a key a page still asks for is counted and stored again.
 
 `cache_folder_views`, `cache_folder_view_dirs`, and `cache_folder_view_members` in `runtime.db` hold the Folder
 views kept across a scan's writes, which CACHING.md "Kept Folder views" describes. `RuntimeSchema`
-creates them, and R94 adds them to an existing `runtime.db`. They are safe to empty, because a view
-that is not kept is counted the usual way.
+creates them, and R94 adds them to an existing `runtime.db`. `cache_folder_view_reads` holds the
+views a page read, with the queries a task run builds each one from as it starts, and R97 adds it.
+They are safe to empty, because a view that is not kept is counted the usual way.
 
 `cache_title_sets` and `cache_title_set_positions` in `runtime.db` hold the titles of the Posters
 view, in their order, stored once for every process by `SharedTitleSets`, with the change counts and
@@ -301,8 +302,10 @@ the ID of each file, media item, and title whose row changes in a column a Folde
 read, numbered by an AUTOINCREMENT sequence. A trigger writes a row only when an update gives one
 of those columns a new value, and a delete writes the ID it removes. A new file writes no row,
 because a reader takes every `media_files` ID above the highest it saw, and so a scan's inserts take
-no statement journal for a trigger. V292 creates the table and its triggers, and a fresh database
-gets them from `CurrentSchema`. The journal stays in the main database because a trigger cannot
+no statement journal for a trigger. A file's general MediaInfo row is the exception, because a
+scan writes it after the file's own row, so a new one writes the file's ID as well. V292 creates
+the table and its triggers, V295 adds the triggers of `mediainfo_general_tracks`, and a fresh
+database gets them all from `CurrentSchema`. The journal stays in the main database because a trigger cannot
 write to another one.
 
 `KeptFolderViews` reads the journal and prunes it, as CACHING.md "Kept Folder views" says, and

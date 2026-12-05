@@ -41,6 +41,14 @@ All notable changes to this project are documented here. The format follows
   sort button, now open in Tabularr's tooltip after a short pause, at once on a keyboard focus,
   and wrapped to fit. The browser's own hover stays only for a value cut off at its edge, such as
   a long file name, and a test fails when a page shows one anywhere else.
+- **Tasks — A Bazarr trigger of Edit Tracks plans its files when its run starts, 135 seconds after
+  the call.** The plan used to be made at the call, so a video that landed in the named folder
+  during the wait was left out of the run, and a file that changed during the wait was edited from
+  a plan of how it was before. The call is now *Accepted* once the checks that need no plan pass,
+  such as whether the folder is in a library, and a problem only the plan finds, such as a folder
+  with no video in it, ends the run with that reason in its task log and on the *Tasks* page
+  rather than *Rejected* under the trigger's *Activity*.
+
 - **Docs — Every install guide's compose file is the compose file that comes with Tabularr.** The
   compose files of Install with Docker, Behind a Reverse Proxy, and the two Docker Desktop guides
   now carry every line of `deploy/docker/compose.yaml` in its order, with `init: false`, the
@@ -153,9 +161,12 @@ All notable changes to this project are documented here. The format follows
   of a million files a filtered Folder View, such as one that shows only series, took 1 to 2.5
   seconds a page for as long as the scan ran. Tabularr now keeps the files and folders of each
   Folder View opened during a scan and counts again only the files that changed since, so every
-  page after the first opens in about 300 ms and shows the same counts a full count does. The
-  first page of each view during a scan takes 1 to 5 seconds, because it reads the whole view
-  once.
+  page after the first opens in about 300 ms and shows the same counts a full count does. A task
+  run that starts reads, before its first write, each Folder View opened in the last day, so the
+  first page of those views opens in about 300 ms too, and only a view nobody opened that day
+  takes 1 to 5 seconds on its first page during a scan. A view whose filter reads a file's general
+  MediaInfo, such as one of the files with no subtitles, is kept the same way rather than counted
+  in full for each batch.
 - **UI — The slim band covers the library band too, so the media table stays where it is.** With
   Band Height set to Slim, the band above the media table was one 44 px line for a file or a
   selection but went back to the 122 px library band whenever nothing was selected, so the table
@@ -250,7 +261,10 @@ All notable changes to this project are documented here. The format follows
   from that condition's own table, such as the Plex episodes added this week or the series with no
   TVDB ID, and counts the files those rows belong to, with the same count as before. The update
   adds an index on the date each media server and Sonarr, Radarr, or Lidarr added a title, a season,
-  an episode, or a file, which takes a few seconds on a large library.
+  an episode, or a file, which takes a few seconds on a large library. A series episode's details
+  still open in about a third of a second, because the lookup of an episode's media server rows
+  reads them by the episode rather than by that index, which on a database without statistics for
+  the new index read every Plex episode for each one and took about a minute.
 - **Deploy — The third-party notices no longer name libedit and ncurses as part of the Linux
   runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
   Kerberos used them and it already left that runtime, so the build no longer makes them and the
@@ -268,6 +282,17 @@ All notable changes to this project are documented here. The format follows
   was merged into" on, follows in the same paragraph in the ordinary text color. The *Record Gone*
   line of a confirmed match, on the *Missing TMDB* and *Missing TVDB* views and on a provider's
   source in the detail panel, is orange only for "TMDB no longer has this record." in the same way.
+- **Desktop — The menu of the Windows tray icon follows the Windows theme.** It is dark when Windows
+  uses the dark app mode and light when it uses the light one, as the Start menu and File Explorer
+  are, and a theme changed while the icon runs shows the next time the menu opens. It was always
+  light.
+- **Security — A page in the Tabularr window may call the window, and a page in a browser still may
+  not.** The window carries out a page's calls, such as opening a file or starting a drag, through
+  an address of its own, which the page's security policy refused, so each call was refused once and
+  sent another way, and the window's console logged every refusal. A page that Tabularr serves to
+  its own window on the same computer now allows that address, `http://ipc.localhost` on Windows
+  and `ipc:` on macOS and Linux, and a page that Tabularr serves to a browser, on the same computer
+  or another one, allows no address but Tabularr's own, as before.
 
 ### Fixed
 
@@ -286,6 +311,37 @@ All notable changes to this project are documented here. The format follows
   expects the status line sender the image keeps on purpose, and its PUID and PGID rows turn on
   Merge and Split Cues, which Merge Duplicate Cues needs, so the three rows no longer fail an image
   that writes into its media correctly.
+- **Tasks — Edit Tracks changes the flags and names of a track with no track UID in place.** An
+  MKV file whose tracks carry no UID, such as one written by an old muxer, used to be copied whole
+  to change a track's *Default* or *Forced* flag or its name, which took as long as a conversion
+  and failed when the disk had no room for a second copy. Tabularr now addresses such a track by
+  its number in the file and edits it where it is, as it already did for a track with a UID, and
+  File History can still undo the edit.
+
+- **Tasks — A second run of the same Edit Tracks preset that starts while the first is still
+  planning no longer fails with "other tracks".** When a schedule and a trigger start the same
+  preset a moment apart, the second run made its plan before the first edited the file, then found
+  tracks it did not expect. Each run now looks at the file again just before it edits it, and skips
+  a file a run since its plan already changed, with the reason the task monitor gives for a preset
+  that changes a file only once.
+
+- **Tasks — A run started for a file or folder whose name ends in a space finds it.** A script, a
+  trigger, or *Run Task* that named such a path had the space cut off, so the run looked for a
+  name that does not exist and found no file. Only the line break at the end of a pasted path is
+  removed now.
+
+- **Processing — A subtitle file that is rewritten no longer keeps the cached facts of its older
+  versions.** Each time a subtitle file changed, the facts New Subtitles compares were stored for
+  the new version while the rows of every earlier version stayed in the runtime database until
+  the night's maintenance. Storing a new version now deletes the rows of the file's other
+  versions, and their comparisons with it.
+
+- **Connections — A restart of the background runner no longer makes New Subtitles ask a failing
+  Bazarr again at once.** After a pass in which Bazarr answered nothing, Tabularr leaves it alone
+  for five minutes, and the row's tooltip says when it last tried. That time was kept only in the
+  runner's memory, so a restart within the five minutes asked again straight away and the tooltip
+  lost the time. It is now kept in the runtime database until a pass stores an answer.
+
 - **UI — The feedback website's notice of one message says "Read it in the Inbox:".** It said
   "Read them" for one message too.
 - **Library — A video's `.trickplay` folder and its folder in `Subs` follow it in every task that
@@ -564,6 +620,29 @@ All notable changes to this project are documented here. The format follows
   reading it as a change, so Clean Subtitle Files rewrote a clean UTF-16 subtitle and said its encoding
   was converted to UTF-8, and Fix Subtitle Files rewrote one whose cues it kept as they were. Both now
   leave it as they leave the same subtitle in UTF-8, and the subtitle preview still says it is not UTF-8.
+- **Desktop — A drag from File Explorer onto the Tabularr window on Windows no longer writes a log
+  line that says the page held no drop target.** A drag crosses the window's invisible resize
+  border before it reaches the page, and the window took that border for a page that had lost its
+  drop target, so nearly every drag wrote the line and registered the targets again. Only a drag
+  that really meets a page without a drop target now writes a line.
+- **Desktop — Notifications on Windows name Tabularr as their sender from the first start.** A
+  notification raised soon after Tabularr was installed named its sender
+  `com.tabularr.tabularr.shell` until Windows had indexed the Start menu shortcut. Setup now
+  registers the name and the icon for that ID itself. The window that waits for a port another
+  program holds says only that Tabularr does not share its port and that the program should be
+  closed.
+- **Desktop — On a Mac, the Tabularr window trusts a Server installed by Homebrew only in Homebrew's
+  own folders.** The window took any program under a folder named `Cellar/tabularr` for a Server
+  that Homebrew installed. It now trusts one only under `/opt/homebrew/Cellar/tabularr` and
+  `/usr/local/Cellar/tabularr`, the two folders Homebrew installs into.
+- **Desktop — On Linux, the start screen says that another copy of Tabularr holds the port when it
+  does.** When the program that holds Tabularr's port is a Tabularr Server of the same account, the
+  start screen says that another copy of Tabularr is using the port, and that you should open that
+  copy or stop it first, in the same words as on a Mac.
+- **Deploy — The toolchain record of the Mac runtime names the version of the macOS SDK it was built
+  with.** It asks `xcrun` for the version of the macOS SDK by name, and reads the SDK's
+  `SDKSettings.json` when `xcrun` names none. On macOS 27.2, whose `xcrun` names no version unless
+  it is asked for an SDK by name, the record held no version.
 
 ## [0.1.0-beta] - 2026-12-03
 

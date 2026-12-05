@@ -226,6 +226,15 @@ Root: HKA; Subkey: "Software\Classes\tabularr-shell"; ValueType: string; ValueNa
 Root: HKA; Subkey: "Software\Classes\tabularr-shell\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\deploy\windows\shell\TabularrShell.exe"",0"
 Root: HKA; Subkey: "Software\Classes\tabularr-shell\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\deploy\windows\shell\TabularrShell.exe"" ""%1"""
 
+; The name and the picture a notification of the window or the tray icon shows for its sender.
+; Windows takes them from the Start menu shortcut that declares the app ID, below, but only once its
+; Start menu has read that shortcut, and a notification raised before then names its sender
+; com.tabularr.tabularr.shell. The tray's notification about a held port does that at the first start
+; after an install. This registration names the app ID at once, in both shapes, and an uninstall
+; removes it.
+Root: HKA; Subkey: "Software\Classes\AppUserModelId\com.tabularr.tabularr.shell"; ValueType: string; ValueName: "DisplayName"; ValueData: "{#AppName}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\AppUserModelId\com.tabularr.tabularr.shell"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\web\assets\img\brand\tabularr-favicon-32x32.png"
+
 [Dirs]
 ; The data root. config.json, the databases and the logs live under it and none of them is
 ; shipped. There is no users-modify grant here, because this folder holds both Mercure JWT

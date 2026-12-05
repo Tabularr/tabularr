@@ -253,6 +253,30 @@ final class SubtitleDownloadReaderTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * The time of a pass no subtitle manager answered is kept beside the asks, so a restart of the
+     * background runner reads how long ago it was, and a pass that stored a read forgets it.
+     */
+    public function testTheTimeOfAPassNoSubtitleManagerAnsweredIsKeptUntilAPassStoresARead(): void
+    {
+        $this->exec("ATTACH DATABASE ':memory:' AS runtime");
+        foreach (RuntimeSchema::subtitleDownloadAwayStatements() as $statement) {
+            $this->exec($statement);
+        }
+        $repository = $this->repository();
+        self::assertNull($repository->secondsSinceAway()->getValue(), 'No pass failed yet.');
+
+        self::assertTrue($repository->recordAway()->isSuccess());
+        self::assertTrue($repository->recordAway()->isSuccess(), 'A second failed pass replaces the time.');
+        self::assertLessThanOrEqual(1, $repository->secondsSinceAway()->getValue());
+
+        $this->exec("UPDATE runtime.media_subtitle_download_failures SET failed_at = '" . DbClock::fromTimestamp(time() - 120) . "'");
+        self::assertGreaterThanOrEqual(120, $repository->secondsSinceAway()->getValue());
+
+        self::assertTrue($repository->endAway()->isSuccess());
+        self::assertNull($repository->secondsSinceAway()->getValue(), 'A pass that stored a read forgets it.');
+    }
+
+    /**
      * The time a pass was given reaches the subtitle manager, which asks about no further
      * subtitle once it is up, and a second subtitle manager is not asked once it is up.
      */

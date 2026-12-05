@@ -83,6 +83,9 @@ objc2-user-notifications = { version = "0.3", features = ["block2", "UNNotificat
 block2 = "0.6"
 # `getuid`, which names the user's own launchd domain. It is already in the graph.
 libc = "0.2"
+# The webview's configuration, whose application name WebKit appends to the user agent the Server
+# reads. Tauri already links it. See src/user_agent.rs.
+objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "WKWebViewConfiguration"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
@@ -162,8 +165,8 @@ features = [
     "Win32_UI_WindowsAndMessaging",
 ]
 
-# The WebView2 COM interfaces, for one call,
-# `ICoreWebView2Controller4::SetAllowExternalDrop`.
+# The WebView2 COM interfaces, for `ICoreWebView2Controller4::SetAllowExternalDrop`, and for
+# `ICoreWebView2Settings2`, whose user agent carries the word the Server reads (src/user_agent.rs).
 #
 # Without that call the inbound drop target is dead code. wry makes the call only when a
 # drag-drop handler is installed, and this shell installs none, because a handler would cost

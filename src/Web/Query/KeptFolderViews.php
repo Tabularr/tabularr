@@ -9,6 +9,7 @@ use App\Core\Database\BuiltQuery;
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\Changes\RunEndCount;
 use App\Core\Database\Changes\RunningWriters;
+use App\Core\Database\Changes\RunStartBuild;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\MediaChangeJournal;
 use App\Core\Database\Schema\TableChangeCounts;
@@ -39,23 +40,31 @@ use App\Core\Utils\RowCast;
  * view saw, runs each of them through the view's filter again, and moves each file that left the
  * view, joined it, or moved to another folder, so the counts stay those of a full count.
  *
- * The journal covers what a file's own row, its media item, its title, and its item's entry link
- * hold. A view whose filter reads any of those tables more than once, as a rule over a title's other
+ * The journal covers what a file's own row, its general MediaInfo row, its media item, its title,
+ * and its item's entry link hold. A view whose filter reads any of those tables more than once, as a rule over a title's other
  * files does, other than the clause that leaves out the files of hidden work folders, which reads
  * only the file's own row, or reads a column the journal does not watch, or a TEMP table, is not kept, and is
  * counted as it was before. Any other table its filter reads is kept by its change count, see
  * {@see TableChangeCounts}: a write to it leaves the view stale, which a page then counts the usual
  * way until the next build.
  *
- * A view is built the first time it is counted while a task run is running, or as a run ends for
- * the views the run end counts, because a build reads every file of the view once, about 2 seconds
- * for a million files, and with no run writing, the usual stored counts answer as fast. Each build
+ * A view is built as a task run starts when a page read it in the last day, see
+ * {@see buildBeforeRun()}, the first time it is counted while a run is running when no page read it
+ * before, or as a run ends for the views the run end counts, because a build reads every file of
+ * the view once, about 2 seconds for a million files, and with no run writing, the usual stored
+ * counts answer as fast. A page that built the view while the run's writes went on took up to 5
+ * seconds on a library of a million files, so the run builds it before its first write. Each build
  * fills TEMP tables in one read of the database, so its files and its journal mark agree, and then
  * copies them to runtime.db in a short write. The caller holds the view's {@see FolderCountLock},
  * so one worker builds or brings up to date a view at a time.
  */
-class KeptFolderViews implements RunEndCount
+class KeptFolderViews implements RunEndCount, RunStartBuild
 {
+    /** How often, at most, a page writes that it read a view, so a run knows the views read in the last day. */
+    private const int READ_NOTE_SECONDS = 3600;
+
+    /** How long ago a page read a view that a run still builds as it starts. */
+    private const int BUILD_READ_WITHIN_SECONDS = 86_400;
     /** The TEMP table of the ids of the files that changed, which {@see FolderGroupQueryBuilder::buildMembershipQuery()} reads. */
     public const string CHANGED_TABLE = 'kept_folder_changed';
 
@@ -84,6 +93,9 @@ class KeptFolderViews implements RunEndCount
     /** @var array<string, true> The query hashes this worker found a journal cannot keep. */
     private array $refused = [];
 
+    /** @var array<string, array{hash: string, at: float}> The views this worker wrote that a page read, and when, on the monotonic clock. */
+    private array $noted = [];
+
     private bool $tempReady = false;
 
     public function __construct(
@@ -94,6 +106,7 @@ class KeptFolderViews implements RunEndCount
         private readonly ConnectionChangeProbe $probe,
         private readonly RunningWriters $writers,
         private readonly MonotonicClock $clock,
+        private readonly FolderCountLock $lock,
     ) {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $this->logger, SqliteRetryPolicy::defaultWrite());
         $this->transactions = $sqliteRunnerFactory->createTransactionRunner($mainDatabase->getDb(), $this->logger);
@@ -110,13 +123,153 @@ class KeptFolderViews implements RunEndCount
      * say which filter the kept view holds, so a view whose filter or hidden libraries changed is
      * built again rather than read.
      *
+     * The page's read is also written down once an hour at most, with both queries, so a run that
+     * starts within a day builds the view before its writes, see {@see buildBeforeRun()}.
+     *
      * @param \Closure(bool): BuiltQuery $membership
      * @return array{total_files: int, total_dirs: int}|null
      */
     public function totals(string $key, \Closure $membership, bool $build = false): ?array
     {
         $full = $membership(false);
-        $hash = sha1($full->sql . "\n" . (Json::encodeValue($full->bindings) ?? ''));
+        $hash = self::hashOf($full);
+        if (isset($this->refused[$hash])) {
+            return null;
+        }
+        $this->noteRead($key, $hash, $full, $membership);
+
+        return $this->keptTotals($key, $hash, $full, $membership, $build);
+    }
+
+    /**
+     * Builds, as a task run starts, each view a page read in the last day that is not kept, is
+     * stale, or must be built again, and brings each other one up to date, from the queries the
+     * page wrote, while holding the view's {@see FolderCountLock} as the page does. The run's
+     * writes have not begun, so its first pages read the kept view rather than build it while
+     * the run writes. A view whose filter the journal cannot keep is forgotten, so no later run
+     * tries it again.
+     */
+    public function buildBeforeRun(): void
+    {
+        $category = LogCategory::forClass(self::class);
+        $rows = $this->ok($this->runner->fetchAll(
+            'SELECT view_key, full_sql, full_bindings_json, changed_sql, changed_bindings_json FROM "runtime"."cache_folder_view_reads"
+             WHERE read_at >= :since ORDER BY read_at DESC LIMIT :max',
+            [':since' => [time() - self::BUILD_READ_WITHIN_SECONDS, SQLITE3_INTEGER], ':max' => [SettingsRegistry::KEPT_FOLDER_VIEWS_MAX, SQLITE3_INTEGER]],
+            'kept folder views read in the last day',
+            $category,
+        ));
+        foreach ($rows ?? [] as $row) {
+            $key = RowCast::string($row['view_key'] ?? null);
+            $full = self::storedQuery(RowCast::string($row['full_sql'] ?? null), RowCast::string($row['full_bindings_json'] ?? null));
+            $changed = self::storedQuery(RowCast::string($row['changed_sql'] ?? null), RowCast::string($row['changed_bindings_json'] ?? null));
+            if ($full === null || $changed === null) {
+                $this->forgetRead($key);
+                continue;
+            }
+            $hash = self::hashOf($full);
+            $startedAt = $this->clock->now();
+            $totals = $this->lock->run($key, fn(): ?array => $this->keptTotals($key, $hash, $full, static fn(bool $changedOnly): BuiltQuery => $changedOnly ? $changed : $full, true));
+            if ($totals === null && isset($this->refused[$hash])) {
+                $this->forgetRead($key);
+                continue;
+            }
+            $this->logger->debug(sprintf(
+                'Kept Folder view made ready as the run starts in %.2fms (files=%s).',
+                ($this->clock->now() - $startedAt) * 1000,
+                $totals === null ? 'none' : CountFormatter::format($totals['total_files']),
+            ), $category);
+        }
+    }
+
+    /**
+     * Writes that a page read the view `$key`, with the queries a run builds it from, when this
+     * worker has not written it within {@see READ_NOTE_SECONDS} or its filter changed.
+     *
+     * @param \Closure(bool): BuiltQuery $membership
+     */
+    private function noteRead(string $key, string $hash, BuiltQuery $full, \Closure $membership): void
+    {
+        $now = time();
+        $at = $this->clock->now();
+        $noted = $this->noted[$key] ?? null;
+        if ($noted !== null && $noted['hash'] === $hash && $noted['at'] > $at - self::READ_NOTE_SECONDS) {
+            return;
+        }
+        $changed = $membership(true);
+        $written = $this->runner->execute(
+            'INSERT INTO "runtime"."cache_folder_view_reads" (view_key, full_sql, full_bindings_json, changed_sql, changed_bindings_json, read_at)
+             VALUES (:key, :full_sql, :full_bindings_json, :changed_sql, :changed_bindings_json, :now)
+             ON CONFLICT (view_key) DO UPDATE SET full_sql = excluded.full_sql, full_bindings_json = excluded.full_bindings_json,
+                 changed_sql = excluded.changed_sql, changed_bindings_json = excluded.changed_bindings_json, read_at = excluded.read_at',
+            [
+                ':key' => [$key, SQLITE3_TEXT],
+                ':full_sql' => [$full->sql, SQLITE3_TEXT],
+                ':full_bindings_json' => [Json::encodeValue($full->bindings) ?? '{}', SQLITE3_TEXT],
+                ':changed_sql' => [$changed->sql, SQLITE3_TEXT],
+                ':changed_bindings_json' => [Json::encodeValue($changed->bindings) ?? '{}', SQLITE3_TEXT],
+                ':now' => [$now, SQLITE3_INTEGER],
+            ],
+            'kept folder view read noted',
+            LogCategory::forClass(self::class),
+        )->log($this->resultHandler, __METHOD__);
+        if ($written->isSuccess()) {
+            $this->noted[$key] = ['hash' => $hash, 'at' => $at];
+        }
+    }
+
+    /** Forgets that a page read the view `$key`, so no run builds it. */
+    private function forgetRead(string $key): void
+    {
+        unset($this->noted[$key]);
+        $this->runner->execute(
+            'DELETE FROM "runtime"."cache_folder_view_reads" WHERE view_key = :key',
+            [':key' => [$key, SQLITE3_TEXT]],
+            'kept folder view read forgotten',
+            LogCategory::forClass(self::class),
+        )->log($this->resultHandler, __METHOD__);
+    }
+
+    /** The hash that says which filter a kept view holds, of the query of every file it keeps. */
+    private static function hashOf(BuiltQuery $full): string
+    {
+        return sha1($full->sql . "\n" . (Json::encodeValue($full->bindings) ?? ''));
+    }
+
+    /**
+     * The query `$sql` with the bindings `$json` that {@see noteRead()} wrote, or null when they
+     * are not in that shape.
+     */
+    private static function storedQuery(string $sql, string $json): ?BuiltQuery
+    {
+        $error = null;
+        $decoded = Json::decodeValue($json, $error);
+        if ($sql === '' || !is_array($decoded)) {
+            return null;
+        }
+        $bindings = [];
+        foreach ($decoded as $name => $binding) {
+            if (!is_string($name) || !is_array($binding) || !array_key_exists(0, $binding) || !is_int($binding[1] ?? null)) {
+                return null;
+            }
+            $value = $binding[0];
+            if ($value !== null && !is_int($value) && !is_float($value) && !is_string($value)) {
+                return null;
+            }
+            $bindings[$name] = [$value, $binding[1]];
+        }
+
+        return new BuiltQuery($sql, $bindings);
+    }
+
+    /**
+     * The totals of {@see totals()} once the query's hash is known and the read is written down.
+     *
+     * @param \Closure(bool): BuiltQuery $membership
+     * @return array{total_files: int, total_dirs: int}|null
+     */
+    private function keptTotals(string $key, string $hash, BuiltQuery $full, \Closure $membership, bool $build): ?array
+    {
         if (isset($this->refused[$hash])) {
             return null;
         }
@@ -730,8 +883,9 @@ class KeptFolderViews implements RunEndCount
     }
 
     /**
-     * Deletes the views no page read for {@see SettingsRegistry::KEPT_FOLDER_VIEW_KEEP_DAYS} days
-     * and those further behind the journal than a build costs, and the journal's rows every kept
+     * Deletes the views no page read for {@see SettingsRegistry::KEPT_FOLDER_VIEW_KEEP_DAYS} days,
+     * and the reads a page wrote that long ago, and the views further behind the journal than a
+     * build costs, and the journal's rows every kept
      * view has applied, or every row when no view is kept. The number of the last row deleted is
      * kept, so a view that applied fewer is built again rather than read.
      *
@@ -753,6 +907,15 @@ class KeptFolderViews implements RunEndCount
                 $category,
             ));
             if ($marks === null || $old === null || !$this->forgetRows(array_map(RowCast::int(...), $old), true)) {
+                return false;
+            }
+            $unread = $this->ok($this->runner->execute(
+                'DELETE FROM "runtime"."cache_folder_view_reads" WHERE read_at < :before',
+                [':before' => [$now - SettingsRegistry::KEPT_FOLDER_VIEW_KEEP_DAYS * 86_400, SQLITE3_INTEGER]],
+                'kept folder view reads dropped',
+                $category,
+            ));
+            if ($unread === null) {
                 return false;
             }
             $through = $this->ok($this->runner->fetchScalarInt(

@@ -331,15 +331,6 @@ final class TrackEditApplier
         $this->mkvPropEditProcessor->setIsIgnoreErrors(false);
         $this->mkvPropEditProcessor->setFinalize(true);
 
-        foreach ($entry->tracks as $spec) {
-            if ($spec->uid === null || $spec->uid === '') {
-                // There is no UID for mkvpropedit to target, so this falls back to a full
-                // remux.
-                $this->mkvPropEditProcessor->clearTrackArguments();
-                return $this->applyMkvRemux($item, $entry, $record, $dryRun);
-            }
-        }
-
         // MediaInfo before 26.05 reports none of a Matroska track's service flags, and no
         // MediaInfo reports the Enabled flag, so an edit that writes one reads the file itself
         // first, in a dry run too. Without that the flag would be written again at every run of a
@@ -360,7 +351,7 @@ final class TrackEditApplier
         foreach ($entry->tracks as $spec) {
             $current = $byId[$spec->sourceStreamOrder] ?? null;
             if ($current !== null && $inTheFile !== null) {
-                $current = self::withFlagsOfTheFile($current, $inTheFile[(string) $spec->uid] ?? null);
+                $current = self::withFlagsOfTheFile($current, $inTheFile[self::trackKey($spec)] ?? null);
             }
             $queued += $this->queueMkvPropSetters($spec, $current);
         }
@@ -444,13 +435,24 @@ final class TrackEditApplier
     }
 
     /**
+     * The key mkvpropedit edits the spec's track by, which is its UID, or its position in the file
+     * when it has none, so a track without a UID is still edited in place. The position is the
+     * MediaInfo stream order counted from 1, which is the order the file lists its tracks in, as
+     * {@see TrackPropertyRecorder::snapshot()} counts them too.
+     */
+    private static function trackKey(TrackSpec $spec): string
+    {
+        return MkvPropEditProcessor::trackKey($spec->uid, $spec->sourceStreamOrder + 1);
+    }
+
+    /**
      * Queue the mkvpropedit setters that differ. Returns how many were queued.
      *
      * @param array{id:int,uid:string,type:StreamKind,title:string,language:string,languageRaw:string,default:?bool,forced:?bool,service:array<string,?bool>}|null $current
      */
     private function queueMkvPropSetters(TrackSpec $spec, ?array $current): int
     {
-        $uid = $spec->uid ?? '';
+        $uid = self::trackKey($spec);
         $queued = 0;
 
         $title = TrackTitleResolver::resolve($spec->titleEdit, (string) ($current['title'] ?? ''));

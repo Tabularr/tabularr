@@ -37,12 +37,14 @@ use App\Web\ValueCatalogs\LanguageCatalog;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\MigrationStates;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * A new install starts with the starter presets once, and an existing install never gets
  * them.
  */
+#[ReadsFolders('web/assets/templates')]
 final class StarterPresetSeederTest extends TestCase
 {
     use AssertsResults;

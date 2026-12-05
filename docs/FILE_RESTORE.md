@@ -309,6 +309,9 @@ and the segment title with mkvmerge before the edit, and `TrackPropertyRecorder`
 after it. The difference, with the file's size and modification time, goes in
 `task_track_reverts` in the main database, keyed by the old version's `media_file_id`, with the
 edit's version in `output_media_file_id`. A newer edit of the same version replaces the record.
+The record names a track by its UID, or by its position, as `#N`, when it had no UID before the
+edit. mkvpropedit gives such a track a UID when it edits the file, so the read after the edit and
+both reads of the write back key a track by its position wherever the record does.
 
 `TrackPropertyReverter::check()` answers whether that record can be written back. It refuses
 when the edit's version is no longer live, when library access refuses a write, when a safety

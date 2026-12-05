@@ -373,7 +373,7 @@ final class MediaServerWinningRowTest extends TestCase
     public function testServicePredicateInlinesTheEnumValue(): void
     {
         self::assertSame(
-            " AND p.service = 'jellyfin'",
+            " AND +p.service = 'jellyfin'",
             MediaServerWinningRow::servicePredicate('p', MediaServerService::from('jellyfin')),
         );
     }

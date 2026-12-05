@@ -1482,7 +1482,7 @@ while ($true) {
                         $stoppedForSharing = $true
                         $shared = $sharers -join ', '
                         Write-Log "another program listens on port $webPortForIssue beside the server: $shared; stopping the server, which does not share its port"
-                        if (-not (Write-StartupIssue $DataDir "Another program is using port $webPortForIssue on this computer: $shared. Tabularr does not share its port, so it stopped. Close that program.$([Environment]::NewLine)$StartupIssueWaitingLine")) {
+                        if (-not (Write-StartupIssue $DataDir "Another program is using port $webPortForIssue on this computer: $shared. Tabularr does not share its port. Close that program.$([Environment]::NewLine)$StartupIssueWaitingLine")) {
                             Write-Log 'could not publish the startup issue to the tray'
                         }
                         Stop-Server $server

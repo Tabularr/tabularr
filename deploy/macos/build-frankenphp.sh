@@ -57,6 +57,30 @@ die() {
     exit 1
 }
 
+# The macOS SDK's version, for the toolchain record. xcrun is asked for the macOS SDK by name,
+# because on macOS 27.2 a plain `xcrun --show-sdk-version` answered "unable to lookup item
+# 'SDKVersion'". When xcrun names no version, it is read from the SDK's SDKSettings.json, at the
+# path xcrun names or in the folder of the command line tools, and the record says unknown when
+# neither has one.
+sdk_version() {
+    local version sdk
+    version="$(xcrun --sdk macosx --show-sdk-version 2>/dev/null || true)"
+    if [ -n "$version" ]; then
+        echo "$version"
+        return
+    fi
+    for sdk in "$(xcrun --sdk macosx --show-sdk-path 2>/dev/null || true)" "$(xcode-select -p 2>/dev/null || true)/SDKs/MacOSX.sdk"; do
+        if [ -n "$sdk" ] && [ -f "$sdk/SDKSettings.json" ]; then
+            version="$(php -r '$s = json_decode((string) file_get_contents($argv[1]), true); echo is_array($s) && is_string($s["Version"] ?? null) ? $s["Version"] : "";' "$sdk/SDKSettings.json" 2>/dev/null || true)"
+            if [ -n "$version" ]; then
+                echo "$version"
+                return
+            fi
+        fi
+    done
+    echo "unknown"
+}
+
 [ "$(uname -s) $(uname -m)" = "Darwin arm64" ] || die "this script runs on a Mac with Apple silicon"
 xcrun --find clang >/dev/null 2>&1 || die "Apple's command line tools are missing (xcode-select --install)"
 BREW="/opt/homebrew/bin/brew"
@@ -104,7 +128,7 @@ else
         xcode-select -p
         clang --version
         ld -version_details 2>/dev/null || ld -v 2>&1 || true
-        echo "SDK $(xcrun --show-sdk-version)"
+        echo "SDK $(sdk_version)"
         "$BREW" list --versions $BREW_PACKAGES
     } > "$OUTPUT.toolchain.txt"
 fi

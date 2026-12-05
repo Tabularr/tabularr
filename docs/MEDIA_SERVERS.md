@@ -232,6 +232,14 @@ purge's database 900 Plex titles sit in two sections and 12,000 Plex files have 
   library with no used title row ranks last.
 - A lone row wins without the ranking. Over the 144,000 files of the second purge's database the
   file grain's join costs about 0.9 s with that shortcut and about 1.6 s when every file is ranked.
+- Every winning row lookup names its service through `servicePredicate()`, which writes
+  `+p.service` so the planner finds the rows by the title, season, episode, or file they belong
+  to, a handful of rows, and never by an index that leads with the service, such as the indexes of
+  the date added. A service matches about a third of the table, and on a database without
+  statistics for such an index the planner chose it, so a series episode's detail read every Plex
+  episode and took about a minute on a library of a million files.
+  `MediaServerKeyedLookupQueryPlanTest` reads the plans on a freshly migrated database, which has
+  no statistics.
 - The cast comes from the same item. The sync writes people only from the item that wins the
   title, and a targeted fetch holds a title's people until every item of the title is written.
 - The Library column lists every library of the title or file, joined by a comma in library
