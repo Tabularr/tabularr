@@ -1123,7 +1123,7 @@ Outside the libraries it holds whole, a scan over selected paths reads what this
 | Source | A scan over selected paths reads |
 |---|---|
 | Jellyfin, Emby | Each title in its paths by the ID the server gave it, else by an ID the change feed gave it, else on Emby by its TheTVDB or TMDB ID through `AnyProviderIdEquals` in the libraries that hold its folder, else by its name there, and then that title's seasons and episodes alone. Jellyfin ignores `AnyProviderIdEquals`, so it is asked by name |
-| Plex | Each title by its rating key, else by an ID the change feed gave it, else by its name in the sections that hold its folder, and then that title's children and leaves alone |
+| Plex | Each title by its rating key, else by an ID the change feed gave it, else by its name in the sections that hold its folder, and then that title's children and leaves alone. A listing of the sections also reads the default episode order of each library of shows its paths lie in whose order no read has stored, one request to the section's `prefs` a library, which a pass over every library reads anyway, so a later scan asks nothing new |
 | Sonarr, Radarr, Lidarr | Each title by the ID stored for it, else by the ID in its folder name, else through the record of the import that wrote its files, else not at all |
 | TMDB, TheTVDB | The titles in its paths that the scan found or that owe a fetch |
 | The change feed of each media server | One listing of the changes, which is the only request it sends that is not about its own titles |

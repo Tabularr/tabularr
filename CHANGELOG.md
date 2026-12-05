@@ -827,10 +827,12 @@ All notable changes to this project are documented here. The format follows
   search box shrank below 280 pixels once every other control had given way. Back, Forward, and
   Reload now leave the top bar last, as they do in a window under 960 pixels, and Alt+Left,
   Alt+Right, and F5 still go back, go forward, and reload.
-- **Connections — A card names the order a Plex library follows soon after a first scan.**
-  Tabularr reads a library's default order only when it reads every library of the Plex server,
-  which a first scan and a scan of selected folders don't do, so a card said only *the library's
-  default order* until the next such reading. Reading a series in Set Episode Order in Plex now
+- **Connections — A card names the order a Plex library follows right after a first scan.**
+  Tabularr read a library's default order only when it read every library of the Plex server, which
+  a first scan and a scan of selected folders don't do, so a card said only *the library's default
+  order* until the next such reading. A first scan and a scan of selected folders now read the
+  default order of each Plex library of shows they reach whose order Tabularr does not know yet, one
+  request a library, so a later scan asks nothing new. Reading a series in Set Episode Order in Plex
   stores the order of each library that holds it too.
 
 - **UI — The button that copies a title shows wherever the pointer is beside the title.** On the

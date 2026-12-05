@@ -167,7 +167,11 @@ final class PlexSyncServiceTest extends TestCase
         self::assertSame([null, 'aired', null], array_map(static fn($library): ?string => $library->listingState?->episodeOrder, $libraries));
     }
 
-    /** A scan of one whole library reads that library's order alone, and one of a folder inside it reads none. */
+    /**
+     * A scan of one whole library reads that library's order alone, and one of a folder inside a
+     * library reads that library's order too while no read has stored one, and never a library it
+     * does not reach.
+     */
     public function testAScanOfOneWholeLibraryReadsItsOrderAlone(): void
     {
         $api = $this->createStub(PlexApiClient::class);
@@ -185,17 +189,43 @@ final class PlexSyncServiceTest extends TestCase
         self::assertTrue($this->service($api)->listLibraries($this->listingRun(scope: ['/media/tv']))->isSuccess());
         self::assertTrue($this->service($api)->listLibraries($this->listingRun(scope: ['/media/anime/Show']))->isSuccess());
 
-        self::assertSame(['2'], $asked);
+        self::assertSame(['2', '3'], $asked);
     }
 
-    /** A scan over selected paths reads no library's settings, so every library keeps its stored order. */
+    /**
+     * A first scan and a scan over selected folders read the order of each Plex library of shows
+     * they reach whose order no read has stored, one request a library, so the Episode Matching card
+     * names it before any pass over every library has run. A library whose order is stored, even as
+     * a library that answered that it has none, is asked nothing again.
+     */
+    public function testAScanOverSelectedPathsReadsTheOrderOfALibraryNoReadHasStored(): void
+    {
+        $api = $this->createMock(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([
+            ['key' => 2, 'type' => 'show', 'Location' => [['path' => '/media/tv']]],
+            ['key' => 3, 'type' => 'show', 'Location' => [['path' => '/media/anime']]],
+            ['key' => 4, 'type' => 'show', 'Location' => [['path' => '/media/cartoons']]],
+            ['key' => 5, 'type' => 'movie', 'Location' => [['path' => '/media/movies']]],
+        ]));
+        $now = '2026-12-05 00:00:00';
+        $this->db()->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, episode_order, created_at, updated_at)
+                           VALUES (1, 'plex', '3', 'Anime', 'show', '{$now}', 'tmdbAiring', '{$now}', '{$now}'),
+                                  (1, 'plex', '4', 'Cartoons', 'show', '{$now}', '', '{$now}', '{$now}')");
+        $api->expects(self::once())->method('getSectionEpisodeOrder')->with('https://plex.test', 'fake-token', '2')->willReturn(Result::successWithString('aired'));
+
+        $libraries = $this->service($api)->listLibraries($this->listingRun(fenced: true, scope: ['/media/tv/Show A', '/media/anime/Show B', '/media/cartoons/Show C', '/media/movies/Film']))->getValue();
+
+        self::assertSame(['aired', null, null, null], array_map(static fn($library): ?string => $library->listingState?->episodeOrder, $libraries));
+    }
+
+    /** A scan over selected paths reads the settings of no library it does not reach, so every such library keeps its stored order. */
     public function testAListingForAScanOverSelectedPathsReadsNoLibrarysOrder(): void
     {
         $api = $this->createMock(PlexApiClient::class);
-        $api->method('getSections')->willReturn(Result::successWithArray([['key' => 2, 'type' => 'show']]));
+        $api->method('getSections')->willReturn(Result::successWithArray([['key' => 2, 'type' => 'show', 'Location' => [['path' => '/media/tv']]]]));
         $api->expects(self::never())->method('getSectionEpisodeOrder');
 
-        $libraries = $this->service($api)->listLibraries($this->listingRun(fenced: true))->getValue();
+        $libraries = $this->service($api)->listLibraries($this->listingRun(fenced: true, scope: ['/media/anime/Show']))->getValue();
 
         self::assertSame([null], array_map(static fn($library): ?string => $library->listingState?->episodeOrder, $libraries));
     }
@@ -4450,6 +4480,7 @@ final class PlexSyncServiceTest extends TestCase
             $providerPrimary ?? self::createStub(\App\MediaServer\ProviderSetup\ProviderPrimaryLibraries::class),
             new \App\Connections\Plex\ProviderSetup\PlexProviderAgentLibraries($agentClient ?? self::agentClient([], [])),
             $providerAgent ?? self::createStub(\App\MediaServer\ProviderSetup\ProviderAgentLibraries::class),
+            new MediaServerLibraryRepository($libDb, $factory, $logger),
         );
         $this->pipelines[$service] = $pipeline;
 
