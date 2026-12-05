@@ -2275,7 +2275,7 @@ fn start_the_server(window: &WebviewWindow, endpoint: &Endpoint) -> Result<Insta
     // Each failure keeps its reason on the splash and offers Start, except where nothing is
     // registered to start.
     let fail = |reason: String, startable: bool| -> Result<InstallShape, StartFailure> {
-        let failure = StartFailure { reason, startable };
+        let failure = StartFailure { reason, startable, asked_at: launch_requested_at };
         failure.tell(window);
 
         Err(failure)
@@ -2382,15 +2382,29 @@ const SERVICE_DOWN_STARTABLE: &str =
 const CAN_START_EVENT: &str = "shell://can-start";
 
 /// Why a start failed, and whether the splash offers to start again.
+#[derive(Clone, Debug)]
 struct StartFailure {
     reason: String,
     startable: bool,
+    /// When this window asked for the start, so a startup issue written after it is this start's.
+    asked_at: std::time::SystemTime,
 }
 
 impl StartFailure {
     fn tell(&self, window: &WebviewWindow) {
         let _ = window.emit_to(window.label(), "shell://failed", &self.reason);
         let _ = window.emit_to(window.label(), CAN_START_EVENT, self.startable);
+    }
+
+    /// The failure to show now that the startup issue on file is `issue`, or None while the
+    /// splash already shows what it says.
+    ///
+    /// The supervisor writes its report again while it waits, and names the program that holds
+    /// the port at each check, so a holder that ends and another that takes the port is a new
+    /// report, and the splash shows it rather than a program that is gone.
+    fn as_it_stands(&self, issue: Option<String>) -> Option<StartFailure> {
+        let issue = issue?;
+        (issue != self.reason).then(|| StartFailure { reason: issue, ..self.clone() })
     }
 }
 
@@ -2406,15 +2420,25 @@ const SPLASH_LISTENS_WITHIN: Duration = Duration::from_secs(120);
 ///
 /// The splash keeps the reason and its Start Server button. The supervisor goes on trying by
 /// itself, so a port that frees brings the Server up with nothing clicked, and the window then
-/// shows the app, as the Linux window's wait does.
+/// shows the app, as the Linux window's wait does. The startup issue the supervisor writes after
+/// this start was asked is read at each turn, and a change is told whenever it comes, so a splash
+/// that names the program holding the port names the one that holds it now, as the Linux window's
+/// does. After a click on Start Server the splash keeps that start's words.
 fn wait_after_a_failed_start(window: &WebviewWindow, shell: &Shell, failure: &StartFailure) -> bool {
     let failed_at = std::time::Instant::now();
+    let mut failure = failure.clone();
     loop {
         if shell.endpoint.is_answering(ANSWER_PROBE) {
             return true;
         }
         if window.app_handle().get_webview_window(window.label()).is_none() {
             return false;
+        }
+        if !shell.start_was_clicked(window.label()) {
+            if let Some(now) = failure.as_it_stands(shell.endpoint.startup_issue_after(failure.asked_at)) {
+                failure = now;
+                failure.tell(window);
+            }
         }
         if failed_at.elapsed() < SPLASH_LISTENS_WITHIN && !shell.start_was_clicked(window.label()) {
             failure.tell(window);
@@ -3429,6 +3453,25 @@ fn shutdown_notice(window: tauri::Window, shell: tauri::State<'_, Arc<Shell>>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A start screen that names the program holding the port names the one that holds it now.
+    /// The supervisor writes its report again while it waits, and names a new holder when one
+    /// takes the port, so the splash shows each new report and none it shows already.
+    #[test]
+    fn a_failed_start_shows_the_startup_issue_as_it_stands() {
+        let first = "Another program is using port 7676 on this computer: powershell.exe (pid 12256).";
+        let shown = StartFailure { reason: first.into(), startable: true, asked_at: std::time::UNIX_EPOCH };
+
+        assert!(shown.as_it_stands(None).is_none(), "No report on file leaves the reason shown.");
+        assert!(shown.as_it_stands(Some(first.into())).is_none(), "The same report is not told again.");
+
+        let second = "Another program is using port 7676 on this computer: powershell.exe (pid 5304).";
+        let now = shown.as_it_stands(Some(second.into())).expect("A new holder is named.");
+        assert_eq!(now.reason, second);
+        assert!(now.startable);
+        assert_eq!(now.asked_at, shown.asked_at);
+        assert!(now.as_it_stands(Some(second.into())).is_none());
+    }
 
     fn later_launch(arguments: &[&str], opens_another_window: bool) -> LaterLaunch {
         let mut argv = vec![String::from(r"C:\Program Files\Tabularr\TabularrShell.exe")];
