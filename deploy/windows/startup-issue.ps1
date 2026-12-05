@@ -13,9 +13,9 @@
     reader ignores a report older than that marker.
 #>
 
-# The line a report ends with while the supervisor waits for a held port. deploy/run-app.sh writes
-# the same words on Linux and macOS.
-$StartupIssueWaitingLine = '  Tabularr Server is waiting, and starts by itself once the port is free.'
+# The paragraph a report ends with while the supervisor waits for a held port, after an empty line.
+# deploy/run-app.sh writes the same words on Linux and macOS.
+$StartupIssueWaitingLine = 'Tabularr Server is waiting, and starts by itself once the port is free.'
 
 # Why a runtime whose program ended with -Exit could not run at all, or '' when it could. Windows
 # ends a program with 0xC0000135, STATUS_DLL_NOT_FOUND, before it runs a line when a DLL it needs is

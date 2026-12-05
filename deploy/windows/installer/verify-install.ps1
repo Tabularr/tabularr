@@ -91,6 +91,12 @@ function Check([string] $name, [bool] $ok, [string] $detail = '') {
     Write-Host $line
 }
 
+# A row this computer cannot check, with why, which counts as no failure. A sealed lab guest
+# resolves no outside name, so the TLS probe below cannot reach mediaarea.net there.
+function Skip([string] $name, [string] $why) {
+    Write-Host ("[SKIP] {0}  ({1})" -f $name, $why)
+}
+
 # How many triggers a registered task has, which is zero on every install in every shape.
 # This is what proves an upgrade removed the trigger the older logon mode carried.
 #
@@ -562,14 +568,24 @@ if (!function_exists('curl_init')) {
 $ch = curl_init('https://mediaarea.net/');
 curl_setopt_array($ch, [CURLOPT_NOBODY => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 20, CURLOPT_TIMEOUT => 30]);
 $ok = curl_exec($ch);
+if ($ok === false && curl_errno($ch) === CURLE_COULDNT_RESOLVE_HOST) {
+    fwrite(STDOUT, 'SKIP mediaarea.net does not resolve on this computer, so no certificate was checked: ' . curl_error($ch));
+    exit(3);
+}
 fwrite(STDOUT, $ok === false ? 'FAIL ' . curl_error($ch) : 'OK');
 exit($ok === false ? 1 : 0);
 '@
     # No 2>&1, because PowerShell 5.1 wraps a native command's stderr in ErrorRecords and
     # flips $? to false even on a clean exit. The probe writes its diagnosis to stdout for
     # that reason, and $LASTEXITCODE is the verdict.
+    # Exit code 3 is a name that does not resolve, as on a computer with no outside network, where
+    # no certificate was seen to check. Every other failure, a bad certificate above all, fails.
     $tlsOutput = & $bundledPhp php-cli $tlsProbe
-    Check 'runtime validates a real TLS certificate' ($LASTEXITCODE -eq 0) "$tlsOutput"
+    if ($LASTEXITCODE -eq 3) {
+        Skip 'runtime validates a real TLS certificate' "$tlsOutput"
+    } else {
+        Check 'runtime validates a real TLS certificate' ($LASTEXITCODE -eq 0) "$tlsOutput"
+    }
     Remove-Item -LiteralPath $tlsProbe -Force -ErrorAction SilentlyContinue
 
     $env:PHPRC = $previousPhpRc

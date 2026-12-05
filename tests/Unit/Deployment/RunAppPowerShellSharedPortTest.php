@@ -194,7 +194,7 @@ final class RunAppPowerShellSharedPortTest extends TestCase
             self::fail('run-app.ps1 writes no startup issue for another program on the port.');
         }
         self::assertStringNotContainsString('stopped', $issue[1], 'A reason that ends with the waiting line says only that Tabularr waits for the port.');
-        self::assertStringContainsString('Tabularr does not share its port. Close that program.$([Environment]::NewLine)$StartupIssueWaitingLine', $issue[1]);
+        self::assertStringContainsString('Tabularr does not share its port. Close that program.$([Environment]::NewLine)$([Environment]::NewLine)$StartupIssueWaitingLine', $issue[1]);
         self::assertMatchesRegularExpression(
             '/if \(-not \$stoppedForSharing\) \{\n\s*\$consecutiveFailedStarts\+\+\n/',
             $source,
