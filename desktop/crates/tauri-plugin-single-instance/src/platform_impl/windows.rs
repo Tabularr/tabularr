@@ -5,40 +5,65 @@
 #[cfg(feature = "semver")]
 use crate::semver_compat::semver_compat_string;
 
-use crate::SingleInstanceCallback;
+use crate::{SingleInstanceCallback, manage_instance_lock};
 use tauri::{
+    AppHandle, Resource, Runtime,
     plugin::{self, TauriPlugin},
-    AppHandle, Manager, RunEvent, Runtime,
 };
 use windows_sys::Win32::{
-    Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, WPARAM},
+    Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, WPARAM},
     System::{
         DataExchange::COPYDATASTRUCT,
         LibraryLoader::GetModuleHandleW,
         Threading::{CreateMutexW, ReleaseMutex},
     },
     UI::WindowsAndMessaging::{
-        self as w32wm, CreateWindowExW, DefWindowProcW, DestroyWindow, FindWindowW,
-        RegisterClassExW, SendMessageW, CREATESTRUCTW, GWLP_USERDATA, GWL_STYLE,
-        WINDOW_LONG_PTR_INDEX, WM_COPYDATA, WM_CREATE, WM_DESTROY, WNDCLASSEXW, WS_EX_LAYERED,
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_OVERLAPPED, WS_POPUP, WS_VISIBLE,
+        self as w32wm, AllowSetForegroundWindow, CREATESTRUCTW, CreateWindowExW, DefWindowProcW,
+        DestroyWindow, FindWindowW, GWL_STYLE, GWLP_USERDATA, GetWindowThreadProcessId,
+        RegisterClassExW, SMTO_NORMAL, SendMessageTimeoutW, WINDOW_LONG_PTR_INDEX, WM_COPYDATA,
+        WM_CREATE, WM_DESTROY, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        WS_EX_TRANSPARENT, WS_OVERLAPPED, WS_POPUP, WS_VISIBLE,
     },
 };
 
-/// The tag of a later launch's message. 2.4.3 used 1542 for its "|"-joined text, and this format
-/// takes a tag of its own, so a process of either kind never reads the other's message as its own.
-const WMCOPYDATA_SINGLE_INSTANCE_DATA: usize = 1543;
+/// The "|"-joined text of 2.4.3 and older, which splits any argument that holds a "|". It is still
+/// read from a later launch of an older build.
+const WMCOPYDATA_SINGLE_INSTANCE_DATA: usize = 1542;
+/// Tabularr's format: the working folder and each argument as its length and its text, which
+/// `encode_launch` writes. The published 2.5.5 sends its arguments split by NUL under the same tag,
+/// and this copy never reads that, because every launch it answers is a Tabularr build that sends
+/// fields with their lengths.
+const WMCOPYDATA_SINGLE_INSTANCE_DATA_FIELDS: usize = 1543;
+
+/// How long the second instance waits for the first instance to take its arguments.
+const FORWARD_TIMEOUT_MS: u32 = 10_000;
 
 /// How long a later launch that finds the mutex waits for the running process's hidden window,
-/// which the running process makes a moment after it takes the mutex.
+/// which the running process makes a moment after it takes the mutex. The published 2.5.5 waits
+/// 1 s and then ends with the launch lost.
 const HIDDEN_WINDOW_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// How often the wait looks for the hidden window.
 const HIDDEN_WINDOW_POLL: std::time::Duration = std::time::Duration::from_millis(50);
 
-struct MutexHandle(isize);
+/// Owns the named mutex and the event target window, released when the app exits
+/// (see [`crate::destroy`]).
+struct InstanceLock {
+    mutex: isize,
+    window: isize,
+}
 
-struct TargetWindowHandle(isize);
+impl Resource for InstanceLock {}
+
+impl Drop for InstanceLock {
+    fn drop(&mut self) {
+        unsafe {
+            ReleaseMutex(self.mutex as _);
+            CloseHandle(self.mutex as _);
+            DestroyWindow(self.window as _);
+        }
+    }
+}
 
 struct UserData<R: Runtime> {
     app: AppHandle<R>,
@@ -47,11 +72,11 @@ struct UserData<R: Runtime> {
 
 impl<R: Runtime> UserData<R> {
     unsafe fn from_hwnd_raw(hwnd: HWND) -> *mut Self {
-        GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Self
+        unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Self }
     }
 
     unsafe fn from_hwnd<'a>(hwnd: HWND) -> &'a mut Self {
-        &mut *Self::from_hwnd_raw(hwnd)
+        unsafe { &mut *Self::from_hwnd_raw(hwnd) }
     }
 
     fn run_callback(&mut self, args: Vec<String>, cwd: String) {
@@ -86,18 +111,16 @@ pub fn init<R: Runtime>(callback: Box<SingleInstanceCallback<R>>) -> TauriPlugin
             let started = std::time::Instant::now();
             while unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
                 let hwnd = unsafe { FindWindowW(class_name.as_ptr(), window_name.as_ptr()) };
-                if !hwnd.is_null() || started.elapsed() >= HIDDEN_WINDOW_WAIT {
-                    if !hwnd.is_null() {
-                        let cwd = std::env::current_dir().unwrap_or_default();
-                        let cwd = cwd.to_str().unwrap_or_default();
-                        let data = encode_launch(cwd, &std::env::args().collect::<Vec<String>>());
-                        let cds = COPYDATASTRUCT {
-                            dwData: WMCOPYDATA_SINGLE_INSTANCE_DATA,
-                            cbData: data.len() as _,
-                            lpData: data.as_ptr() as _,
-                        };
-                        unsafe { SendMessageW(hwnd, WM_COPYDATA, 0, &cds as *const _ as _) };
-                    }
+                if !hwnd.is_null() {
+                    forward_launch(hwnd);
+                    app.cleanup_before_exit();
+                    std::process::exit(0);
+                }
+                if started.elapsed() >= HIDDEN_WINDOW_WAIT {
+                    tracing::warn!(
+                        "single_instance detected an existing instance mutex, but the target window was not found within {}s",
+                        HIDDEN_WINDOW_WAIT.as_secs()
+                    );
                     app.cleanup_before_exit();
                     std::process::exit(0);
                 }
@@ -109,37 +132,63 @@ pub fn init<R: Runtime>(callback: Box<SingleInstanceCallback<R>>) -> TauriPlugin
                 }
             }
 
-            {
-                app.manage(MutexHandle(hmutex as _));
-
-                let userdata = UserData {
-                    app: app.clone(),
-                    callback,
-                };
-                let userdata = Box::into_raw(Box::new(userdata));
-                let hwnd = create_event_target_window::<R>(&class_name, &window_name, userdata);
-                app.manage(TargetWindowHandle(hwnd as _));
-            }
+            let userdata = UserData {
+                app: app.clone(),
+                callback,
+            };
+            let userdata = Box::into_raw(Box::new(userdata));
+            let hwnd = create_event_target_window::<R>(&class_name, &window_name, userdata);
+            manage_instance_lock(
+                app,
+                InstanceLock {
+                    mutex: hmutex as _,
+                    window: hwnd as _,
+                },
+            );
 
             Ok(())
-        })
-        .on_event(|app, event| {
-            if let RunEvent::Exit = event {
-                destroy(app);
-            }
         })
         .build()
 }
 
-pub fn destroy<R: Runtime, M: Manager<R>>(manager: &M) {
-    if let Some(hmutex) = manager.try_state::<MutexHandle>() {
-        unsafe {
-            ReleaseMutex(hmutex.0 as _);
-            CloseHandle(hmutex.0 as _);
+/// Hands this launch's working folder and arguments to the running process's hidden window.
+fn forward_launch(hwnd: HWND) {
+    unsafe {
+        // Windows lets us bring a window to the front, but not the first instance. Hand that right
+        // over before we exit, so focusing a window from the callback works. Windows takes it back
+        // if the user switches to another app in the meantime.
+        let mut pid = 0;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid != 0 {
+            AllowSetForegroundWindow(pid);
         }
-    }
-    if let Some(hwnd) = manager.try_state::<TargetWindowHandle>() {
-        unsafe { DestroyWindow(hwnd.0 as _) };
+
+        let cwd = std::env::current_dir().unwrap_or_default().to_string_lossy().into_owned();
+        let args = std::env::args_os()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect::<Vec<String>>();
+        let data = encode_launch(&cwd, &args);
+        let cds = COPYDATASTRUCT {
+            dwData: WMCOPYDATA_SINGLE_INSTANCE_DATA_FIELDS,
+            cbData: data.len() as _,
+            lpData: data.as_ptr() as _,
+        };
+
+        let sent = SendMessageTimeoutW(
+            hwnd,
+            WM_COPYDATA,
+            0,
+            &cds as *const _ as _,
+            SMTO_NORMAL,
+            FORWARD_TIMEOUT_MS,
+            std::ptr::null_mut(),
+        );
+        if sent == 0 {
+            tracing::warn!(
+                "single_instance failed to forward arguments to the running instance within {FORWARD_TIMEOUT_MS}ms (error {})",
+                GetLastError()
+            );
+        }
     }
 }
 
@@ -151,32 +200,45 @@ unsafe extern "system" fn single_instance_window_proc<R: Runtime>(
 ) -> LRESULT {
     match msg {
         WM_CREATE => {
-            let create_struct = &*(lparam as *const CREATESTRUCTW);
+            let create_struct = unsafe { &*(lparam as *const CREATESTRUCTW) };
             let userdata = create_struct.lpCreateParams as *const UserData<R>;
-            SetWindowLongPtrW(hwnd, GWLP_USERDATA, userdata as _);
+            unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, userdata as _) };
             0
         }
 
         WM_COPYDATA => {
-            let cds_ptr = lparam as *const COPYDATASTRUCT;
-            // A message of no bytes may carry a null pointer, which is no slice, and is no launch.
-            if (*cds_ptr).dwData == WMCOPYDATA_SINGLE_INSTANCE_DATA && (*cds_ptr).cbData > 0 && !(*cds_ptr).lpData.is_null() {
-                let userdata = UserData::<R>::from_hwnd(hwnd);
+            let cds = unsafe { &*(lparam as *const COPYDATASTRUCT) };
+            if cds.dwData != WMCOPYDATA_SINGLE_INSTANCE_DATA_FIELDS
+                && cds.dwData != WMCOPYDATA_SINGLE_INSTANCE_DATA
+            {
+                return 1;
+            }
 
-                let data = std::slice::from_raw_parts((*cds_ptr).lpData as *const u8, (*cds_ptr).cbData as usize);
-                if let Some((cwd, args)) = decode_launch(data) {
-                    userdata.run_callback(args, cwd);
-                }
+            // A message of no bytes may carry a null pointer, which is no slice, and is no launch.
+            let bytes = if cds.lpData.is_null() {
+                &[][..]
+            } else {
+                unsafe { std::slice::from_raw_parts(cds.lpData as *const u8, cds.cbData as _) }
+            };
+            let launch = if cds.dwData == WMCOPYDATA_SINGLE_INSTANCE_DATA_FIELDS {
+                decode_launch(bytes)
+            } else {
+                decode_joined_launch(bytes)
+            };
+
+            if let Some((cwd, args)) = launch {
+                let userdata = unsafe { UserData::<R>::from_hwnd(hwnd) };
+                userdata.run_callback(args, cwd);
             }
             1
         }
 
         WM_DESTROY => {
-            let userdata = UserData::<R>::from_hwnd_raw(hwnd);
-            drop(Box::from_raw(userdata));
+            let userdata = unsafe { UserData::<R>::from_hwnd_raw(hwnd) };
+            drop(unsafe { Box::from_raw(userdata) });
             0
         }
-        _ => DefWindowProcW(hwnd, msg, wparam, lparam),
+        _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
     }
 }
 
@@ -210,6 +272,20 @@ fn decode_launch(mut data: &[u8]) -> Option<(String, Vec<String>)> {
     let cwd = fields.next()?;
 
     Some((cwd, fields.collect()))
+}
+
+/// The working folder and the arguments of an older build's "|"-joined text, which ends at its NUL,
+/// or None when it holds nothing.
+fn decode_joined_launch(data: &[u8]) -> Option<(String, Vec<String>)> {
+    let text = data.split(|byte| *byte == 0).next().unwrap_or_default();
+    if text.is_empty() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(text);
+    let mut parts = text.split('|');
+    let cwd = parts.next().unwrap_or_default().to_string();
+
+    Some((cwd, parts.map(str::to_string).collect()))
 }
 
 fn create_event_target_window<R: Runtime>(
@@ -280,25 +356,25 @@ pub fn encode_wide(string: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
 #[cfg(target_pointer_width = "32")]
 #[allow(non_snake_case)]
 unsafe fn SetWindowLongPtrW(hwnd: HWND, index: WINDOW_LONG_PTR_INDEX, value: isize) -> isize {
-    w32wm::SetWindowLongW(hwnd, index, value as _) as _
+    unsafe { w32wm::SetWindowLongW(hwnd, index, value as _) as _ }
 }
 
 #[cfg(target_pointer_width = "64")]
 #[allow(non_snake_case)]
 unsafe fn SetWindowLongPtrW(hwnd: HWND, index: WINDOW_LONG_PTR_INDEX, value: isize) -> isize {
-    w32wm::SetWindowLongPtrW(hwnd, index, value)
+    unsafe { w32wm::SetWindowLongPtrW(hwnd, index, value) }
 }
 
 #[cfg(target_pointer_width = "32")]
 #[allow(non_snake_case)]
 unsafe fn GetWindowLongPtrW(hwnd: HWND, index: WINDOW_LONG_PTR_INDEX) -> isize {
-    w32wm::GetWindowLongW(hwnd, index) as _
+    unsafe { w32wm::GetWindowLongW(hwnd, index) as _ }
 }
 
 #[cfg(target_pointer_width = "64")]
 #[allow(non_snake_case)]
 unsafe fn GetWindowLongPtrW(hwnd: HWND, index: WINDOW_LONG_PTR_INDEX) -> isize {
-    w32wm::GetWindowLongPtrW(hwnd, index)
+    unsafe { w32wm::GetWindowLongPtrW(hwnd, index) }
 }
 
 #[cfg(test)]
@@ -319,6 +395,14 @@ mod tests {
         assert_eq!(decode_launch(&sent), Some((r"C:\Users\a|b".to_string(), args)));
     }
 
+    /// An empty last argument is kept, which a format ended by its separator would lose.
+    #[test]
+    fn an_empty_last_argument_arrives() {
+        let args = vec!["TabularrShell.exe".to_string(), String::new()];
+
+        assert_eq!(decode_launch(&encode_launch("C:\\", &args)), Some(("C:\\".to_string(), args)));
+    }
+
     /// Bytes cut short, or a length past their end, read as nothing rather than as a launch.
     #[test]
     fn a_message_cut_short_is_no_launch() {
@@ -328,5 +412,16 @@ mod tests {
         assert_eq!(decode_launch(&sent[..2]), None);
         assert_eq!(decode_launch(&[]), None);
         assert_eq!(decode_launch(&[255, 255, 255, 255, b'a']), None);
+    }
+
+    /// An older build's "|"-joined text still reaches the running process, as far as it can say.
+    #[test]
+    fn an_older_builds_joined_launch_is_read() {
+        assert_eq!(
+            decode_joined_launch(b"C:\\|TabularrShell.exe|--focus\0"),
+            Some(("C:\\".to_string(), vec!["TabularrShell.exe".to_string(), "--focus".to_string()]))
+        );
+        assert_eq!(decode_joined_launch(b"\0"), None);
+        assert_eq!(decode_joined_launch(b""), None);
     }
 }

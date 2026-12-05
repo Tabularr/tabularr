@@ -117,6 +117,26 @@ All notable changes to this project are documented here. The format follows
   names reads.** The build's check of the runtime makes a trigram FTS5 table through SQLite3 and
   through PDO, as the Windows build's check does, so a runtime whose SQLite lacks the trigram
   tokenizer stops the build rather than failing an install's update to the search index.
+- **Desktop — The desktop window runs on Tauri 2.12.** The window on Windows, Linux, and the Mac
+  moved from Tauri 2.11 to Tauri 2.12.7, with the plugins, WebView2, and windowing crates of that
+  release. The five unic crates, which nobody maintains any longer and which Tauri 2.11 used to
+  read the addresses a window's permissions name, left the window with it, so the crate audit of
+  `composer security` warns of six crates rather than eleven. Building the window needs Rust 1.90
+  or newer, which the pinned Rust 1.99.1 is.
+
+- **Desktop — On Windows the plugin that keeps the window to one process follows Tauri 2.12.**
+  Tabularr's copy of it moved to 2.5.5, the release made for Tauri 2.12, and keeps the two fixes
+  that "On Windows a later launch reaches the open Tabularr whole" under Fixed describes: an
+  argument that holds a `|` arrives as one argument, and a launch made while Tabularr is still
+  opening waits for it. With 2.5.5, the open window may come to the front when a later launch asks
+  it to, and lets go of its lock when Tabularr exits.
+
+- **Security — The desktop window's pages still cannot open the Open and Save dialogs.** The dialog
+  plugin's release that goes with Tauri 2.12, 2.8.4, still adds every file or folder picked in
+  those dialogs to what the window may read, which CVE-2026-95627 describes, and no release fixes
+  it yet. The window's pages keep only the message dialog, and the folder and program pickers of
+  Settings stay Tabularr's own.
+
 - **UI — News, a person's own choices, and limits are drawn in blue rather than amber.** Amber now
   means only that something is wrong or needs care before acting. A newer release on Settings,
   Status, in the Updates section, a newer build of a media tool, the developer-only Settings

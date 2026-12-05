@@ -461,7 +461,16 @@ pub fn keep_content_below_title_bar(window: &tauri::WebviewWindow) {
     if let Ok(window) = ns_window(window) {
         let mask = window.styleMask();
         if mask.contains(NSWindowStyleMask::FullSizeContentView) {
+            let placed = window.frame();
             window.setStyleMask(mask & !NSWindowStyleMask::FullSizeContentView);
+            // AppKit keeps the bottom edge when the frame grows by the title bar, and the
+            // window-state plugin placed the top edge. See title_bar::bottom_keeping_the_top.
+            let grown = window.frame();
+            if grown.size.height != placed.size.height {
+                let bottom =
+                    crate::title_bar::bottom_keeping_the_top(placed.origin.y, placed.size.height, grown.size.height);
+                window.setFrame_display(NSRect::new(NSPoint::new(grown.origin.x, bottom), grown.size), true);
+            }
         }
         if let Some(view) = window.contentView() {
             let content = window.contentRectForFrameRect(window.frame());

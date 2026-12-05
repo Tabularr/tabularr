@@ -551,15 +551,19 @@ open Tabularr again with `--port=N`. On Linux and macOS the dialog says to quit 
 icon in the tray or the menu bar instead.
 
 A later launch reaches the running process through `tauri-plugin-single-instance`, a named mutex
-and a hidden window that receives `WM_COPYDATA`. The plugin is a copy of 2.4.3 in
-`desktop/crates/tauri-plugin-single-instance`, which `[patch.crates-io]` in `desktop/Cargo.toml`
-puts in place of the published one, because the published one joins the arguments with `|`, so an
-argument that holds one arrived as two, and a launch that found the mutex before the running
-process had made its hidden window exited with its arguments lost. The copy sends the working
-folder and each argument with its length, and a later launch waits up to 10 s for the hidden
-window, becoming the first instance itself if the running process ends meanwhile. Its own tests
-send an argument that holds `|`, an empty argument, and one in another script, and refuse a
-message cut short.
+and a hidden window that receives `WM_COPYDATA`. The plugin is a copy of 2.5.5, the release made
+for Tauri 2.12, in `desktop/crates/tauri-plugin-single-instance`, which `[patch.crates-io]` in
+`desktop/Cargo.toml` puts in place of the published one, because the published one waits only 1 s
+for the running process's hidden window, so a launch that found the mutex before the running
+process had made that window exits with its arguments lost, and because it sends the arguments
+split at NUL under the message tag 1543, which Tabularr's own builds use for fields with their
+lengths, so a window and a later launch of two builds would misread each other. The copy sends the
+working folder and each argument with its length under that tag, reads the "|"-joined text of tag
+1542 that older builds send, and has a later launch wait up to 10 s for the hidden window, becoming
+the first instance itself if the running process ends meanwhile. Its own tests send an argument
+that holds `|`, an empty argument, and one in another script, refuse a message cut short, and read
+an older build's joined text, and `DesktopTauriReleaseTest` holds the copy to the release the
+lockfile resolves and to the Tauri minor the window uses.
 
 - The window process takes the app ID `com.tabularr.tabularr.shell`, which the Start menu
   shortcut declares, before its first window opens, so a window opened from the desktop icon
