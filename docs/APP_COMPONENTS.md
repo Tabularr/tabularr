@@ -71,7 +71,8 @@ The durable identity rows remain under the rules in
 runs without a subscriber, while the Mercure implementation publishes updates for an
 active scan task. `ScanProgressReporter` refreshes a long phase's status line after
 20 seconds without countable progress, so the task monitor still shows elapsed work. Each
-stage row carries the same clause, timed from that stage's own last change.
+stage row says the same in a sentence of its own after its note, timed from that stage's own
+last change.
 
 ## MediaInfo
 

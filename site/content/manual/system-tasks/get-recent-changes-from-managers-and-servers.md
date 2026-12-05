@@ -26,7 +26,7 @@ Each media manager and media server keeps its own record of what it changed:
 - Plex keeps the time each item was updated, or, for an item Plex has not matched to a title yet, the time it was added.
 - Jellyfin and Emby keep the time each item was saved.
 
-This task reads that record from where the last run stopped, and acts on each change it finds. A change of Plex, Jellyfin, or Emby names the item the server saved, so the task reads that item by the server's own ID for it. A title the server holds under another name than its folder's is therefore read too, and so are both movies of a folder that holds two release files, which Jellyfin and Emby list as two movies.
+This task reads that record from where the last run stopped, and acts on each change it finds. A change of Plex, Jellyfin, or Emby names the item the server saved, so the task reads that item by the server's own ID for it. A changed track of a Plex music library is read with the rest of its album, by Plex's ID for the album, up to 200 albums in one request, so a run does not read every album of the artist or the whole library. A title the server holds under another name than its folder's is therefore read too, and so are both movies of a folder that holds two release files, which Jellyfin and Emby list as two movies.
 
 ## How it works
 
