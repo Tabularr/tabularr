@@ -241,7 +241,8 @@ final class ScanProgressReporterScanAndUpdateReplayTest extends TestCase
      * TheTVDB lanes ask about every title again side by side, one request a movie and three to
      * four a series at the limiter's 20 a second. The bar keeps within 10 points of the time.
      * Priced by the walk's new titles, of which there are none, the movies' bar read 48% when the
-     * walk ended and crept to 98% over the next 29 minutes.
+     * walk ended and crept to 98% while the lanes ran. Every count and time here is the guest's
+     * divided by five.
      *
      * @param array<string, float> $laneSeconds Each provider lane's time, from the guest's run.
      */
@@ -304,8 +305,8 @@ final class ScanProgressReporterScanAndUpdateReplayTest extends TestCase
     /** @return iterable<string, array{string, int, int, float, array<string, float>, float}> */
     public static function deepScansOfAnUnchangedLibrary(): iterable
     {
-        yield 'the movies, one request a title' => ['movie', 71_707, 35_792, 10.0, ['thetvdb' => 1_733.0, 'themoviedb' => 1_796.0], 58.0];
-        yield 'the series, three to four requests a title' => ['series', 683_291, 10_761, 104.0, ['thetvdb' => 2_159.0, 'themoviedb' => 2_123.0], 19.0];
+        yield 'the movies, one request a title' => ['movie', 14_341, 7_158, 2.0, ['thetvdb' => 346.6, 'themoviedb' => 359.2], 11.6];
+        yield 'the series, three to four requests a title' => ['series', 136_658, 2_152, 20.8, ['thetvdb' => 431.8, 'themoviedb' => 424.6], 3.8];
     }
 
     /** @param list<string> $types */

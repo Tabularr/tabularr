@@ -47,7 +47,7 @@ final class MediaManagerReadPacesTest extends TestCase
 
     /**
      * A pass that walked no artist measures nothing, and one that read no list prices a list a
-     * later pass reads at the type's constant, the 1.45 s of the owner-sized Lidarr.
+     * later pass reads at the type's constant, the 1.45 s measured on a Lidarr of thousands of artists.
      */
     public function testAPartNoPassMeasuredKeepsTheConstant(): void
     {
