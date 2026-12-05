@@ -586,7 +586,7 @@ comparison was not made. None of it writes anything to the provider.
 A pass forgets the attempt and candidates of every
 title steps 1 to 6 anchor, so a title a source identified since leaves the list. Confirm writes
 a `user` match through `MetadataProviderMatchDecisions` and queues the folder's Get Latest from the
-provider. The launch carries the title's id and folder in the scan's `decided_titles` option, which
+provider. The launch carries the title's ID and folder in the scan's `decided_titles` option, which
 is engine plumbing as `scan_gates` is, and the scan ends by asking `ProviderTextRefresh` to have each
 media server that takes the Tabularr Metadata Provider's text for that title refresh it, through
 `MediaServerNotifier::refreshTitleFor()`, so the server shows the text of the new match. The

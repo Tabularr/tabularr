@@ -6,7 +6,6 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\ConfirmedMatchDifferences;
 use App\Web\Presenters\ProviderMark;
 use App\Web\Presenters\ReviewMatchDetails;
-use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -59,9 +58,9 @@ $differences = ($differences ?? null) instanceof ConfirmedMatchDifferences && ($
             <?php foreach ($differences->rows as $line): ?>
                 <tr><th scope="row"><?= ViewEscape::escape($line['what']) ?></th>
                     <?php $cut = !ReviewMatchDetails::wraps($line['what']); ?>
-                    <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"<?= $cut ? ValueTitle::attribute($line['title']) : '' ?>><?php $idLinks = $line['titleLinks']; $idText = $line['title']; $idCut = false; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
+                    <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['titleLinks']; $idText = $line['title']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
                     <td class="pm-details-arrow"><?= Icon::SignalSides->html() ?></td>
-                    <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"<?= $cut ? ValueTitle::attribute($line['candidate']) : '' ?>><?php $idLinks = $line['candidateLinks']; $idText = $line['candidate']; $idCut = false; require __DIR__ . '/provider-match-id-lines.php'; ?><?php if ($line['note'] !== ''): ?><span class="pm-details-note"><?= ViewEscape::escape($line['note']) ?></span><?php endif; ?></td>
+                    <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['candidateLinks']; $idText = $line['candidate']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?><?php if ($line['note'] !== ''): ?><span class="pm-details-note"><?= ViewEscape::escape($line['note']) ?></span><?php endif; ?></td>
                     <td class="pm-details-sign"><?= $line['match'] === '' ? '' : Icon::SignalScore->html() ?></td>
                     <td class="pm-details-match"><?= ViewEscape::escape($line['match']) ?></td>
                     <td class="pm-details-fix"><?php if ($line['fix'] !== ''): ?><a class="btn btn--xs btn--quiet pm-site-edit" href="<?= ViewEscape::escape($line['fix']) ?>" target="_blank" rel="noreferrer noopener" data-tooltip="<?= ViewEscape::escape('Correct this record on ' . $differences->label . ' for everybody') ?>"><?= Icon::ProviderSiteEdit->html() ?> <?= ViewEscape::escape('Edit on ' . $differences->label) ?></a><?php endif; ?></td>

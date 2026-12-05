@@ -308,7 +308,7 @@ This page does not cover these, because Plex has not said how they behave with a
 2. Choose *Refresh Metadata* from the show's menu, or wait until the refresh of the whole library has passed it.
 3. Open the episode. It now has its name, its date, and a summary.
 
-You do not need to refresh a show or a movie in Plex after you choose its match on {page:ReviewMatches}. When you confirm a candidate there, Tabularr fetches the title from TMDB or TVDB and then asks each Plex that takes the title's text from Tabularr to refresh it, and the line after *Confirm* says so. When that Plex has matched the title to another show or movie, the line says that too, because Tabularr's text follows the match Plex holds, so choose *Fix Match* in Plex to change it.
+You do not need to refresh a show or a movie in Plex after you choose its match on {page:ReviewMatches}. When you confirm a candidate there, Tabularr fetches the title from TMDB or TVDB and then asks each Plex that takes the title's text from Tabularr to refresh it, and the line after *Confirm* says so. When that Plex has matched the title to another show or movie, the line says that too, because Tabularr's text follows the match Plex holds, so choose *Fix Match* in the show's or the movie's menu in Plex to change it.
 
 In Tabularr, *Last Asked* on {page:Settings.Metadata} first says how many seasons Tabularr has answered with text since the address was made, such as "Tabularr has answered 16 seasons since this address was made.", and then says for each Plex server when it asked last, such as "Plex on Attic asked on 2026-11-28 09:18:05." Open the page again to see the newest answer.
 

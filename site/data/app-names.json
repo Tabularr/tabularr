@@ -2866,6 +2866,7 @@
         "folder-expanded": "fa-folder-open",
         "folder-open": "fa-folder-open",
         "folder-path": "fa-folder-open",
+        "folder-picker-all-paths": "fa-folder-open",
         "folder-picker-library": "fa-book",
         "forced-track": "fa-bolt",
         "forward": "fa-arrow-right",
@@ -3830,6 +3831,7 @@
     ],
     "other_controls": [
         "Refresh Metadata",
+        "Fix Match",
         "Upgrade Matching",
         "Show Legacy Agent during library set up",
         "Add Provider",
