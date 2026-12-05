@@ -1,7 +1,7 @@
 ---
 title: Record Trash Moves
 description: Record Trash Moves records each file a stopped task left in the trash, so the trash lists it and Restore can put it back, and puts back the files of a title Delete Title did not finish and a file an edit or a restore set aside.
-order: 55
+order: 42
 covers:
   - task:54415b89
   - src/Tasks/System/RecordTrashMovesSystemTask.php
@@ -18,7 +18,7 @@ You do not start it. It shows on the {page:Tasks} within a minute after a task t
 
 ## What it does
 
-A task notes each move into the trash before the file moves, and records the file in the trash once it is there. A task that is stopped between the two cannot record it. This task finds those files and records them, so [the trash](/manual/tasks/trash) lists each one and *Restore* can put it back. It deletes no file.
+A task notes each move into the trash before the file moves, and records the file in the trash once it is there. A task that is stopped between the two cannot record it. This task finds those files and records them, so [the trash](../tasks/trash.md) lists each one and *Restore* can put it back. It deletes no file.
 
 ## How it works
 
@@ -29,7 +29,7 @@ A task notes each move into the trash before the file moves, and records the fil
 3. A file of a title that {task:b03d51b3} had not yet removed from Sonarr, Radarr, or Lidarr goes back where it was, so nothing of the title is deleted. A file that cannot go back, because another file took its place, stays in the trash and is listed there.
 4. A file that a task's edit or a restore moved aside, to put a new version in its place, goes back when the new version never arrived, so the library is as it was and the next run does the work again. Once the new version is in place, the old one is listed as *Replaced file*.
 5. A file that left its place in the library is recorded as moved to the trash, as the task would have done.
-6. A file that a row in [Staged Files](/manual/tasks/staged-files) names, because a join or a split stopped while it put its output in place, is left alone, because *Accept* of that row finishes the move and *Reject* puts the file back.
+6. A file that a row in [Staged Files](../tasks/staged-files.md) names, because a join or a split stopped while it put its output in place, is left alone, because *Accept* of that row finishes the move and *Reject* puts the file back.
 7. Any other copy is listed as a backup copy, with the place it came from.
 
 <!-- fold Why does a stopped task leave files to record? -->

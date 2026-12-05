@@ -1,7 +1,7 @@
 ---
 title: Back Up Database
-description: Back Up Database writes a copy of the database beside it with VACUUM INTO, compresses it by default, moves it to the backup folder, and applies the retention count.
-order: 28
+description: Back Up Database saves a copy of Tabularr's database in the backup folder, compressed unless you turn that off, and deletes the oldest copies beyond the number you keep.
+order: 44
 covers:
   - task:8edff3d9
   - src/Tasks/System/BackUpDatabaseSystemTask.php
@@ -44,7 +44,7 @@ Your library's titles, history, and settings live in one database, and a failed 
 
 The copy is made beside the database because the database engine writes a copy only where it can lock the file, and a folder on a network share mounted on Linux with its default options refuses that lock.
 
-The copy includes Tabularr's records of what is in [the trash](/manual/tasks/trash) and of the values each track edit changed, so after restoring a backup you can still put those files and values back.
+The copy includes Tabularr's records of what is in [the trash](../tasks/trash.md) and of the values each track edit changed, so after restoring a backup you can still put those files and values back.
 
 ### Undo
 
@@ -78,9 +78,14 @@ It copies all of the main database. The runtime database, which holds only what 
 
 ### A stopped backup leaves nothing in the backup folder
 
-A backup stopped partway, by *Cancel* on the *Tasks* page, a restart, an upgrade, a crash, or a power cut, leaves its copy in the `.backup-working` folder beside the database and nothing under a backup's name, so no half backup is ever offered for a restore. Once no other backup is running, Tabularr removes that copy and marks the backup *Stopped* in *Backup History*, at its next start or the next time the list is shown. The backup that Tabularr makes before an update changes the database removes that copy first as well, so a stopped backup never holds the disk space the next one needs. The `.backup-working` folder goes too once nothing is left in it, so you find it only while a backup runs or while a stopped one waits to be cleaned up. A backup that had already finished its copy is marked *Created* instead. A copy to another disk stopped while it was being written waits in the backup folder's hidden `.tmp` folder, which *Clean Up Tabularr Data* empties after a day.
+A backup stopped partway leaves its copy in the `.backup-working` folder beside the database and nothing under a backup's name, so no half backup is ever offered for a restore. A backup stops partway when you press *Cancel Task* on the {page:Tasks}, when Tabularr restarts, is upgraded, or crashes, and when the power is cut. Tabularr cleans up after it:
 
-An older beta wrote the copy straight into the backup folder, so a backup stopped there can have left a half file under its name, listed as *Creating*. The first start after the update marks the row *Stopped* if the file is cut short. A file that looks whole stays *Creating*, with no *Restore*, until the background runner, which starts with Tabularr, has checked it, and then it is marked *Created* if it passes or *Stopped* if not. A *Stopped* backup has no *Restore*, and it counts toward none of the backups kept, so it is deleted once that many newer backups exist.
+- Once no other backup is running, Tabularr removes the copy and marks the backup *Stopped* in *Backup History*, at its next start or the next time the list is shown. A backup that had already finished its copy is marked *Created* instead.
+- The backup that Tabularr makes before an update changes the database removes the copy first as well, so a stopped backup never holds the disk space the next one needs.
+- The `.backup-working` folder goes too once nothing is left in it, so you find it only while a backup runs or while a stopped one waits to be cleaned up.
+- A copy to another disk that stopped while it was being written waits in the backup folder's hidden `.tmp` folder, which {task:aa11a5b7} empties after a day.
+
+A *Stopped* backup has no *Restore*, and it counts toward none of the backups kept, so it is deleted once that many newer backups exist.
 
 ### A failed backup is a failed task
 

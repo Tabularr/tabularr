@@ -1,7 +1,7 @@
 ---
 title: Keep as One Title
 description: Keep as One Title makes the two titles a move left at two folders into one, the first title at the new folder with the files found there.
-order: 45
+order: 23
 covers:
   - task:7c4ee5d0
   - src/Tasks/System/KeepAsOneTitleSystemTask.php
@@ -14,7 +14,7 @@ help:
 
 ## When to use it
 
-It is the task behind *Keep as One Title* on the *Moved Titles* view of [Metadata Matches](/manual/media-table/metadata-matches#titles-found-at-a-new-folder). It runs in the background, so it can wait for a scan that is running.
+It is the task behind *Keep as One Title* on the *Moved Titles* view of [Metadata Matches](../media-table/metadata-matches.md#titles-found-at-a-new-folder). It runs in the background, so it can wait for a scan that is running.
 
 ## What it does
 
@@ -31,7 +31,7 @@ A show moved between two drives can end up as two titles: the first with your ta
    - the tags you added to it by hand
    - the app tags you chose *Hide on This Title* for there
    - the tags of a rule that you removed from it by hand, so the rule doesn't give them back
-   - its folder name marked with *Keep Names* in the [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders)
+   - the *Keep Names* mark you gave its folder name in {task:cdcdeb71}
    - each of its metadata provider choices that the first title has none of, which are a confirmed match, the decision that a provider does not have the title, and the hiding from *Metadata Matches*
 
    It takes the episode order you chose for the second title in *Metadata Choices* when the first title has no episode order of its own and its confirmed match is the same record or it has none, because an episode order belongs to one record of the provider. It also takes each of the second title's metadata choices, such as a first source or a language, that you did not make on the first title. A tag hidden for an app stays out of that app. Tags a connected app put there come back from that app.
@@ -40,10 +40,10 @@ A show moved between two drives can end up as two titles: the first with your ta
 
 ### Undo
 
-There is none. The second title is gone for good, though every file and its [File History](/manual/tasks/file-history) stay with the first title. It changes no media file. If anything fails, both titles stay as they were.
+There is none. The second title is gone for good, though every file and its [File History](../tasks/file-history.md) stay with the first title. It changes no media file. If anything fails, both titles stay as they were.
 
 <!-- fold What does "waits while any scan runs" mean? -->
-The page answers straight away. When no scan is running, the task starts at once and the pair leaves the list. When a scan is running, the page says which scan it waits for, and the job shows as queued on the task list until that scan ends. The pair stays on *Moved Titles* until the job has run, and choosing it again does not queue a second job.
+The page answers straight away. When no scan is running, the task starts at once and the pair leaves the list. When a scan is running, the page says which scan it waits for, and the run shows as queued on the {page:Tasks} until that scan ends. The pair stays on *Moved Titles* until the run has finished, and choosing it again does not queue a second run.
 <!-- /fold -->
 
 ## What it needs
@@ -64,7 +64,7 @@ The pair to keep as one title, which *Keep as One Title* fills in.
 
 <!-- task:skips 7c4ee5d0 -->
 
-It works on one pair and passes over nothing. If the pair was closed while the job waited, nothing changes, and the job ends with the reason.
+It works on one pair and passes over nothing. If the pair was closed while the run waited, nothing changes, and the run ends with the reason.
 
 ## What overrides it
 
@@ -76,13 +76,13 @@ Nothing overrides it. A dry run changes nothing.
 
 ### A long scan holds it back
 
-A scan of every library can take hours, and the job waits for it, even when the scan covers neither folder. The task list shows the job until it runs.
+A scan of every library can take hours, and the run waits for it, even when the scan covers neither folder. The {page:Tasks} shows the run as queued until it starts.
 
 ## Examples
 
 A show moved from `ANIME` to `ANIME-DUB` while a scan of `ANIME-DUB` ran.
 
-| Moment | Moved Titles | Task list |
+| Moment | Moved Titles | Tasks page |
 |---|---|---|
-| You choose *Keep as One Title* | "Keep as One Title waits for Scan & Update to finish, then runs." | The job is queued |
-| The scan ends | The pair is gone after a reload | The job closes with "Kept as one title at /media/Series/ANIME-DUB/Show (2020). Scan & Update reads it again next." |
+| You choose *Keep as One Title* | "Keep as One Title waits for Scan & Update to finish, then runs." | The run is queued |
+| The scan ends | The pair is gone after a reload | The run closes with "Kept as one title at /media/Series/ANIME-DUB/Show (2020). Scan & Update reads it again next." |

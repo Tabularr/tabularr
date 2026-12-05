@@ -1,7 +1,7 @@
 ---
 title: Clean Up After Media Manager Upgrades
 description: Clean Up After Media Manager Upgrades moves a task-renamed file to the trash when a media manager upgrade replaces its previous name.
-order: 24
+order: 39
 covers:
   - task:82dce7a0
   - src/Tasks/System/CleanUpAfterUpgradesSystemTask.php
@@ -26,11 +26,11 @@ When a task renamed a file, the media manager still knows it by the old name. An
 1. The webhook names the files the upgrade replaced and the file it imported.
 2. For a replaced file that is gone from its old path, it finds the file a task renamed it to.
 3. It checks that this file still matches what the library recorded, and that the media manager no longer lists it.
-4. It moves that file to the trash, and the run's file list says so. A file protected by a [safety policy](/manual/settings/title-tags#safety-policies) stays, and the list names the policy.
+4. It moves that file to the trash, and the run's file list says so. A file protected by a [safety policy](../settings/title-tags.md#safety-policies) stays, and the list names the policy.
 
 ### Undo
 
-[The trash](/manual/tasks/trash) holds the moved file, and its [File History](/manual/tasks/file-history) offers *Restore*.
+[The trash](../tasks/trash.md) holds the moved file, and its [File History](../tasks/file-history.md) offers *Restore*.
 
 ## What it needs
 

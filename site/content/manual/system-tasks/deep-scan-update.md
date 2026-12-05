@@ -12,7 +12,7 @@ help:
 
 ## When to use it
 
-Run it when anything still looks out of date after {task:df67aee3}: a title Sonarr or Radarr renamed, a Jellyfin or Emby record the server's own list of changes left out, a title TMDB or TVDB corrected, or an NFO file a tool edited without changing its size or modified time. It takes hours on a large library, so its built-in schedule runs it once a month. [How the scan tasks work](/manual/system-tasks/scan-tasks) covers what it shares with the other scans.
+Run it when anything still looks out of date after {task:df67aee3}: a title Sonarr or Radarr renamed, a Jellyfin or Emby record the server's own list of changes left out, a title TMDB or TVDB corrected, or an NFO file a tool edited without changing its size or modified time. It takes hours on a large library, so its built-in schedule runs it once a month. [How the scan tasks work](scan-tasks.md) covers what it shares with the other scans.
 
 ## What it does
 
@@ -42,13 +42,7 @@ The same as {task:df67aee3}. Without a Jellyfin or Emby connection, it does exac
 
 <!-- task:options 46b98506 -->
 
-### Include All Libraries and Libraries to Cover
-
-A run that names folders scans those folders. With none named, *Include All Libraries* covers every library, and *Libraries to Cover* covers the libraries it lists by ID. *Run Task* asks for folders, so these two matter only to a schedule, a script, and the scan buttons, which set them for you. A run with no folders and neither option set does not start.
-
-### Worker Memory Limit
-
-The scan's process stops when it reaches this much memory, and it can never use more than the machine has free. Raise it only when a scan of a large library ends with a memory error.
+*Include All Libraries*, *Libraries to Cover*, and *Worker Memory Limit* work as they do in every scan, which [Options every scan shares](scan-tasks.md#options-every-scan-shares) describes.
 
 ## What it skips
 
@@ -82,7 +76,7 @@ A file whose MediaInfo looks wrong needs {task:3dd385ff}, because reading every 
 
 ## Examples
 
-A run on a small test library with no connection.
+A run on a small library with no connection.
 
 ```text title="Closing line"
 Completed: 4 files checked on disk, none changed; no source had anything to check.

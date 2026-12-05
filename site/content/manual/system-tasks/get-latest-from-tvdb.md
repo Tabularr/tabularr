@@ -1,7 +1,7 @@
 ---
 title: Get Latest from TVDB
 description: Get Latest from TVDB fetches every movie and series in scope from TVDB again, with its seasons and episodes, and no disk walk.
-order: 40
+order: 17
 covers:
   - task:92a9f0b3
   - src/Tasks/System/LibraryScanSystemTask.php
@@ -14,9 +14,11 @@ help:
 
 ## When to use it
 
-Adding a TVDB connection, or turning one on again on {page:Settings.Connections} or in *Setup*, runs it once, so every title gets TVDB's data from the start, and a title that the earlier scans found with no ID is searched for by its folder name and year. When the run is canceled, the next *Library Scan* searches those titles instead, at most 1,000 of them, the ones that waited longest first, so a scan that finds new files still ends in minutes, and the scans after it search the rest. [How the scan tasks work](/manual/system-tasks/scan-tasks) covers what it shares with the other scans.
+Use it when you want TVDB's data for every title in some folders or libraries fetched again now, rather than as TVDB reports its changes. {task:dd26fdf5} keeps the data current day by day, so a run by hand is rarely needed.
 
-*Search Missing* on TVDB's *Missing* view in [Metadata Matches](/manual/media-table/metadata-matches) runs under this task too, and asks TVDB only about the titles it has no data for.
+Adding a TVDB connection, or turning one on again on {page:Settings.Connections} or in *Setup*, runs it once, so every title gets TVDB's data from the start, and a title that the earlier scans found with no ID is searched for by its folder name and year. When the run is canceled, the next *Library Scan* searches those titles instead, at most 1,000 of them, the ones that waited longest first, so a scan that finds new files still ends in minutes, and the scans after it search the rest. [How the scan tasks work](scan-tasks.md) covers what it shares with the other scans.
+
+*Search Missing* on TVDB's *Missing* view in [Metadata Matches](../media-table/metadata-matches.md) runs under this task too, and asks TVDB only about the titles it has no data for.
 
 ## What it does
 
@@ -32,17 +34,17 @@ TVDB is where Sonarr gets its episode numbers, so its episode names, air dates, 
    3. An IMDb or TMDB ID that TVDB converts.
    4. An ID written in the title's folder name.
 
-   Where the library path [reads its NFO files](/manual/settings/libraries#nfo-files), an ID in the title's NFO file comes next, unless Sonarr, Radarr, or a media server names another one. Where the two IDs differ, the folder's is tried first and the file's only if it leads nowhere. A title none of these names is searched by its folder's name and year once its other sources have answered, and one it cannot decide waits in [Metadata Matches](/manual/media-table/metadata-matches). A movie Radarr identifies is decided by the links on each candidate's TVDB page instead: a candidate that links Radarr's TMDB or IMDb ID is matched. With none, a candidate whose page links no other ID where Radarr holds one is matched when its name and year are Radarr's. Any other movie is not found, because a name alone often picks another film, and a candidate whose page links another film's ID is never matched. A movie an earlier search matched without these rules is searched again, and loses its TVDB data when no candidate passes them.
-2. It checks each movie it fetched against Radarr's IDs. TVDB's page for a film links its TMDB and IMDb IDs, and a media server sometimes holds the TVDB ID of another film. When the links name other IDs, it fetches the title's other IDs and keeps the one whose links agree. When none agrees, it keeps Radarr's ID over a media server's and marks the title with an ID conflict. A record from a media server's ID whose links name another film, and whose name and year are not Radarr's, is refused, and the movie is searched by name instead. So is a record TVDB found from Radarr's TMDB or IMDb ID when its other link names another film and its name or year is not Radarr's, because TVDB sometimes links a film to the wrong TMDB ID. For such a record a year one off Radarr's counts as Radarr's, because TVDB often dates a film by another release. An IMDb ID TVDB stores without its last digit counts as another film's. A search match on a record TVDB has deleted or merged into another one is searched by name again in the same run, so the title takes the record TVDB holds now, waits in [Metadata Matches](/manual/media-table/metadata-matches), or reads as not found.
+   Where the library path [reads its NFO files](../settings/libraries.md#nfo-files), an ID in the title's NFO file comes next, unless Sonarr, Radarr, or a media server names another one. Where the two IDs differ, the folder's is tried first and the file's only if it leads nowhere. A title none of these names is searched by its folder's name and year once its other sources have answered, and one it cannot decide waits in [Metadata Matches](../media-table/metadata-matches.md). A movie Radarr identifies is decided by the links on each candidate's TVDB page instead: a candidate that links Radarr's TMDB or IMDb ID is matched. With none, a candidate whose page links no other ID where Radarr holds one is matched when its name and year are Radarr's. Any other movie is not found, because a name alone often picks another film, and a candidate whose page links another film's ID is never matched. A movie an earlier search matched without these rules is searched again, and loses its TVDB data when no candidate passes them.
+2. It checks each movie it fetched against Radarr's IDs, through the TMDB and IMDb IDs that TVDB's page for the film links, because a media server sometimes holds the TVDB ID of another film. When the links name another film, it looks for the TVDB ID whose links agree, and when none agrees, it keeps Radarr's ID over a media server's and marks the title with an ID conflict. A record whose links point to another film, and whose name and year are not Radarr's, is refused, and the movie is searched by name instead.
 3. When two movies Radarr tells apart reach one TVDB record, the one found the weaker way gives it up: a media server's ID gives way to Radarr's ID or a converted one, and a search match to any of them. When the record's links agree with both movies' IDs, neither keeps it, unless you confirmed it for one. The same film in two Radarr instances keeps the record in both. A title whose IDs TVDB no longer holds is searched by name in the same run.
 4. It signs in to TVDB once and keeps the sign-in for about a month, so later runs start straight away.
 5. It fetches each distinct ID once, even when two titles hold it, and writes TVDB's answer beside the other sources' data. The closing line counts a title as changed only when the answer, seasons, or episodes differ from the ones held, so a run that gets the same answers again says none changed. A title TVDB could not answer for is named in the task log with its folder, the ID that was asked, and the reason, and the run adds one warning to {page:Settings.Events} that counts those titles and names the first five. A title TVDB holds nothing under is asked again only by {task:df67aee3}. A title that got no answer, or an answer Tabularr could not read, stays owed, so the next {task:bb3ab062} asks again, and after an answer Tabularr could not read it waits 1, 4, and then 16 hours between tries.
 6. For a series it also fetches every season and episode, in the episode order the series follows. See [Episode orders](#episode-orders).
 7. It applies the metadata priority order again to the titles it updated, so TVDB fills a field only where {page:Settings.Metadata} ranks it first or no higher source has a value.
 
-Every title TVDB answered for credits TVDB in [the media panel](/manual/media-table/the-detail-panel), with a link to its site, as its terms ask.
+Every title TVDB answered for credits TVDB in [the media panel](../media-table/the-detail-panel.md), with a link to its site, as its terms ask.
 
-It also reads TVDB's poster, backdrop, and banner, each season's poster, and each episode's still. The panel shows them only where Plex, Sonarr, Radarr, Jellyfin, and Emby have none. For a title whose cast no other source lists, it reads the actors, directors, writers, and producers, with their photos. A Plex connection that is turned off lists none, so a title whose cast came from that Plex takes TVDB's, and shows the cast of Plex again once that Plex is turned on. The images are downloaded when a page first shows them and kept with the rest of TVDB's data, so the same six-month limit applies to them.
+It also reads TVDB's poster, backdrop, and banner, each season's poster, and each episode's still. The panel shows them only where Plex, Sonarr, Radarr, Jellyfin, and Emby have none. For a title whose cast no other source lists, it reads the actors, directors, writers, and producers, with their photos. A Plex connection that is turned off lists none, so a title whose cast came from that Plex takes TVDB's, and shows the cast of Plex again once that Plex is turned on. The images are downloaded when a page first shows them and kept with the rest of TVDB's data, which Tabularr fetches again before it is six months old, as {task:dd26fdf5} describes.
 
 ### Undo
 
@@ -58,19 +60,15 @@ It needs a TVDB connection that is turned on, on {page:Settings.Connections}. A 
 
 <!-- task:options 92a9f0b3 -->
 
-### Include All Libraries and Libraries to Cover
+*Include All Libraries*, *Libraries to Cover*, and *Worker Memory Limit* work as they do in every scan, which [Options every scan shares](scan-tasks.md#options-every-scan-shares) describes.
 
-A run that names folders reads the titles in those folders. With none named, *Include All Libraries* covers every library, and *Libraries to Cover* covers the libraries it lists by ID. A run with no folders and neither option set does not start.
-
-### Worker Memory Limit
-
-The scan's process stops when it reaches this much memory, and it can never use more than the machine has free.
+A run that names folders reads the titles in those folders.
 
 ## What it skips
 
 <!-- task:skips 92a9f0b3 -->
 
-A title the search by name cannot decide waits in [Metadata Matches](/manual/media-table/metadata-matches), and one you marked as not on TVDB is not searched or fetched again until its folder name changes, even when Sonarr, Radarr, or an NFO file names its TVDB ID. The *Missing* view there lists every title without a TVDB match that you have not hidden, with the reason, and every match you confirmed whose record TVDB no longer has. Tabularr keeps such a match and says so on the title, because only you choose the record that replaces it. An album is left alone. An ID that TVDB said it has nothing for is not asked about again for 150 days, unless the ID changes. A connection Tabularr currently sees as unavailable is skipped without sending a request.
+A title the search by name cannot decide waits in [Metadata Matches](../media-table/metadata-matches.md), and one you marked as not on TVDB is not searched or fetched again until its folder name changes, even when Sonarr, Radarr, or an NFO file names its TVDB ID. The *Missing* view there lists every title without a TVDB match that you have not hidden, with the reason, and every match you confirmed whose record TVDB no longer has. Tabularr keeps such a match and says so on the title, because only you choose the record that replaces it. An album is left alone. An ID that TVDB said it has nothing for is not asked about again for 150 days, unless the ID changes. A connection Tabularr currently sees as unavailable is skipped without sending a request.
 
 ## What overrides it
 
@@ -88,7 +86,7 @@ Tabularr asks TVDB about 20 times a second: once per movie, and twice or more pe
 - one request for each 500 of its episodes
 - one request for each season that has a plot in your language
 
-A library of 9,400 movies and series took about 10 minutes, including the episodes of its 2,200 series, not counting season plots, which add at most about 4,600 requests, or about 4 minutes. After it, {task:dd26fdf5} fetches only what TVDB changed and a slice of the oldest titles each day, so the next full fetch is spread over 60 days, starting 90 days from now.
+A library of 9,400 movies and series takes about 10 minutes, including the episodes of its 2,200 series, not counting season plots, which add at most about 4,600 requests, or about 4 minutes. After it, {task:dd26fdf5} fetches only what TVDB changed and a slice of the oldest titles each day, so the next full fetch is spread over 60 days, starting 90 days from now.
 
 ### Episode orders
 
@@ -103,22 +101,22 @@ TVDB's episodes are matched to your files by name, date, and position rather tha
 
 The order comes from the first of these that names one:
 
-1. The order you chose for the series on the *Order* tab of [the media panel](/manual/media-table/the-detail-panel#episode-order).
+1. The order you chose for the series on the *Order* tab of [the media panel](../media-table/the-detail-panel.md#episode-order).
 2. Sonarr's order for the series, because Sonarr names the files in it.
 3. The order the series sets for itself in Plex, unless it is one of TMDB's episode groups.
-4. The order the series' `tvshow.nfo` marks as active, where the library path [reads its NFO files](/manual/settings/libraries#nfo-files). tinyMediaManager writes one.
-5. *Episode Order* of the library path, in its [Metadata](/manual/settings/libraries#metadata-of-a-path).
+4. The order the series' `tvshow.nfo` marks as active, where the library path [reads its NFO files](../settings/libraries.md#nfo-files). tinyMediaManager writes one.
+5. *Episode Order* of the library path, in its [Metadata](../settings/libraries.md#metadata-of-a-path).
 6. Aired.
 
 TVDB's Aired, DVD, and Absolute orders are its own. An alternate order, such as Netflix's, has the name Sonarr shows for it. When TVDB does not offer the order for a series, its aired order is fetched instead, and the media panel says so. An episode the order numbers differently still gives your file its name, date, and image. [How episodes are matched](#how-episodes-are-matched) covers that.
 
-TVDB marks a few series whose order it does not trust as randomized, such as a series a streaming service shows in another order to each viewer, and *Episode Order Randomized* in the TVDB Title columns shows the mark. On such a series, every match on TVDB's aired order is *Review* rather than *Sure*, even at the file's own number, so the files do not count as fitting that order, and the series never goes under *Ended, Shows Right* in [Episode orders](/manual/media-table/episode-orders). The order itself stays the one the list above chose, and a file whose number agrees still gets TVDB's name, date, and summary.
+TVDB marks a few series whose order it does not trust as randomized, such as a series a streaming service shows in another order to each viewer, and *Episode Order Randomized* in the TVDB Title columns shows the mark. On such a series, every match on TVDB's aired order is *Review* rather than *Sure*, even at the file's own number, so the files do not count as fitting that order, and the series never goes under *Ended, Shows Right* in [Episode orders](../media-table/episode-orders.md). The order itself stays the one the list above chose, and a file whose number agrees still gets TVDB's name, date, and summary.
 
 What Plex does with TVDB does not affect this task, which asks TVDB directly. [Plex after TVDB](/guides/connections/plex-after-thetvdb) covers the orders in Plex.
 
 ### TVDB gives no episode crew
 
-TVDB keeps an episode's directors and writers on the episode's own page, which would take a request for every episode: 78,600 for that library. Tabularr leaves them to TMDB, whose season pages include them.
+TVDB keeps an episode's directors and writers on the episode's own page, which would take a request for every episode: 78,600 for a library of 9,400 titles. Tabularr leaves them to TMDB, whose season pages include them.
 
 ### How episodes are matched
 
@@ -134,7 +132,7 @@ When TVDB refuses the key, the run stops and says so, because every later reques
 
 ### TVDB throttles a run that sends too many requests
 
-TVDB answers 429 Too Many Requests when it gets more requests than it allows, and the run waits before it asks again. A run that keeps getting 429 after every retry stops, and the next run carries on. {page:Settings.Status} warns about a run that stopped this way or that got 20 or more of them, until a run finishes with fewer. A first run over 9,400 titles got none.
+TVDB answers 429 Too Many Requests when it gets more requests than it allows, and the run waits before it asks again. A run that keeps getting 429 after every retry stops, and the next run carries on. {page:Settings.Status} warns about a run that stopped this way or that got 20 or more of them, until a run finishes with fewer.
 
 ## Examples
 

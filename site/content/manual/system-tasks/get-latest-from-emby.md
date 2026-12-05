@@ -1,7 +1,7 @@
 ---
 title: Get Latest from Emby
 description: Get Latest from Emby reads Emby again for every library in scope that overlaps a Tabularr library, with no disk walk.
-order: 8
+order: 9
 covers:
   - task:b299c95a
   - src/Tasks/System/LibraryScanSystemTask.php
@@ -12,11 +12,11 @@ help:
 
 ## When to use it
 
-Use it after you changed something in Emby, such as a corrected match. [How the scan tasks work](/manual/system-tasks/scan-tasks) covers what it shares with the other scans.
+Use it after you changed something in Emby, such as a corrected match. [How the scan tasks work](scan-tasks.md) covers what it shares with the other scans.
 
 ## What it does
 
-Labels and matches you change in Emby reach Tabularr only when it reads them again. A plain scan reads only what changed, while this task reads every title.
+Tags and matches you change in Emby reach Tabularr only when it reads them again. A plain scan reads only what changed, while this task reads every title.
 
 ## How it works
 
@@ -40,13 +40,7 @@ It needs a Emby connection that is turned on, on {page:Settings.Connections}, an
 
 <!-- task:options b299c95a -->
 
-### Include All Libraries and Libraries to Cover
-
-A run that names folders scans those folders. With none named, *Include All Libraries* covers every library, and *Libraries to Cover* covers the libraries it lists by ID. *Run Task* asks for folders, so these two matter only to a schedule, a script, and the scan buttons, which set them for you. A run with no folders and neither option set does not start.
-
-### Worker Memory Limit
-
-The scan's process stops when it reaches this much memory, and it can never use more than the machine has free. Raise it only when a scan of a large library ends with a memory error.
+*Include All Libraries*, *Libraries to Cover*, and *Worker Memory Limit* work as they do in every scan, which [Options every scan shares](scan-tasks.md#options-every-scan-shares) describes.
 
 ## What it skips
 
@@ -62,17 +56,13 @@ It has no schedule of its own, and you can add one on {page:Settings.Schedules}.
 
 ## Pitfalls and quirks
 
-### It cannot start without a connection
+### It needs its connection, and posters follow later
 
-While no Emby connection is turned on, *Run Task* shows *Get Latest from Emby* as unavailable and says why. A schedule for it is refused each time it comes due, with a warning on {page:Settings.Events} each time, so the schedule never shows a run that did nothing.
+It cannot start while no Emby connection is turned on. After a run, a new poster shows the second time a page shows it. [What the Get Latest tasks share](scan-tasks.md#what-the-get-latest-tasks-share) explains both.
 
 ### It overlaps Get Latest from All Emby Libraries
 
-{task:17fdcb5c} also reads the whole server. This task can be limited to a folder or a library, while that one always reads every connection that is turned on, [as its family's page explains](/manual/system-tasks/media-server-sync).
-
-### Posters follow at your next look
-
-After a run over chosen titles, Tabularr checks whether their posters and other pictures changed the next time a page shows one. Until then the page shows the picture it already has, so a new picture appears the time after. After a run over a whole library, each picture waits for its weekly check.
+{task:17fdcb5c} also reads the whole server. This task can be limited to a folder or a library, while that one always reads every connection that is turned on, [as its family's page explains](media-server-sync.md).
 
 ## Examples
 

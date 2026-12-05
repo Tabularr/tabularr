@@ -1,7 +1,7 @@
 ---
 title: Optimize Databases
-description: Optimize Databases prunes stale cache and history rows and the TMDB and TVDB details no title uses, compacts the search indexes, vacuums the databases, and refreshes the query planner statistics.
-order: 29
+description: Optimize Databases deletes old cached data, compacts Tabularr's databases and their search indexes, and refreshes the statistics that keep lists fast.
+order: 45
 covers:
   - task:a5f0a296
   - src/Tasks/System/DatabaseOptimizeSystemTask.php

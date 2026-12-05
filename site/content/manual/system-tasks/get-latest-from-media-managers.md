@@ -1,7 +1,7 @@
 ---
 title: Get Latest from Media Managers
 description: Get Latest from Media Managers reads Sonarr, Radarr, and Lidarr again for every title in scope, with no disk walk.
-order: 5
+order: 6
 covers:
   - task:0a44d5f0
   - src/Tasks/System/LibraryScanSystemTask.php
@@ -12,7 +12,7 @@ help:
 
 ## When to use it
 
-Use it after you fixed something in Sonarr, Radarr, or Lidarr, such as a corrected movie in Radarr. It is quicker than {task:df67aee3} because it does not go through the folders. [How the scan tasks work](/manual/system-tasks/scan-tasks) covers what it shares with the other scans.
+Use it after you fixed something in Sonarr, Radarr, or Lidarr, such as a corrected movie in Radarr. It is quicker than {task:df67aee3} because it does not go through the folders. [How the scan tasks work](scan-tasks.md) covers what it shares with the other scans.
 
 ## What it does
 
@@ -40,13 +40,7 @@ It needs at least one Sonarr, Radarr, or Lidarr connection that is turned on, on
 
 <!-- task:options 0a44d5f0 -->
 
-### Include All Libraries and Libraries to Cover
-
-A run that names folders scans those folders. With none named, *Include All Libraries* covers every library, and *Libraries to Cover* covers the libraries it lists by ID. *Run Task* asks for folders, so these two matter only to a schedule, a script, and the scan buttons, which set them for you. A run with no folders and neither option set does not start.
-
-### Worker Memory Limit
-
-The scan's process stops when it reaches this much memory, and it can never use more than the machine has free. Raise it only when a scan of a large library ends with a memory error.
+*Include All Libraries*, *Libraries to Cover*, and *Worker Memory Limit* work as they do in every scan, which [Options every scan shares](scan-tasks.md#options-every-scan-shares) describes.
 
 ## What it skips
 
@@ -62,19 +56,15 @@ It has no schedule of its own, and you can add one on {page:Settings.Schedules}.
 
 ## Pitfalls and quirks
 
-### It cannot start without a connection
+### It needs its connection, and posters follow later
 
-While no Sonarr, Radarr, or Lidarr connection is turned on, *Run Task* shows *Get Latest from Media Managers* as unavailable and says why. A schedule for it is refused each time it comes due, with a warning on {page:Settings.Events} each time, so the schedule never shows a run that did nothing.
+It cannot start while no Sonarr, Radarr, or Lidarr connection is turned on. After a run, a new poster shows the second time a page shows it. [What the Get Latest tasks share](scan-tasks.md#what-the-get-latest-tasks-share) explains both.
 
 ### It does not ask them to rescan
 
 It reads what they hold now. For a file renamed behind its media manager's back, run {task:eb7dd9e5} first.
 
-The only thing it sends them is a new folder a move still owes them. When a title was moved while Sonarr or Radarr did not answer, its new folder is sent before the read, as [Move Files](/manual/manage-tasks/move-files) explains, so the read finds it there.
-
-### Posters follow at your next look
-
-After a run over chosen titles, Tabularr checks whether their posters and other pictures changed the next time a page shows one. Until then the page shows the picture it already has, so a new picture appears the time after. After a run over a whole library, each picture waits for its weekly check.
+The only thing it sends them is a new folder a move still owes them. When a title was moved while Sonarr or Radarr did not answer, its new folder is sent before the read, as {task:61183c70} explains, so the read finds it there.
 
 ## Examples
 

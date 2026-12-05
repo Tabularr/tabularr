@@ -56,7 +56,7 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
     private const string PAGE = __DIR__ . '/../../../../../site/content/manual/manage-tasks/split-multi-episode-files.md';
 
     /** A doubt in an After block, which the Staged Files row shows. */
-    private const string DOUBT = 'Waits for a look: ';
+    private const string DOUBT = 'Needs a look: ';
 
     /** @return iterable<string, array{string, string}> */
     public static function examples(): iterable

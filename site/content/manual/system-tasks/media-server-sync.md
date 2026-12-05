@@ -1,7 +1,7 @@
 ---
 title: How the Get Latest from All Libraries tasks work
 description: Get Latest from All Plex Libraries, Get Latest from All Jellyfin Libraries, and Get Latest from All Emby Libraries read one server type whole, on their own schedule, with no disk walk.
-order: 15
+order: 13
 covers:
   - src/Tasks/System/MediaServerSyncSystemTask.php
   - src/Connections/Registry/MediaServerSyncOption.php

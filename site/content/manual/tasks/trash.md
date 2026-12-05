@@ -98,7 +98,7 @@ A file that *Accept* or *Reject* on the {page:Staged} page moves to the trash go
 
 ## Move a file to the trash
 
-*Move to Trash* in a file's or a folder's right-click menu, or the Delete key, opens the Delete dialog. *Files* and *Folders* there run {task:cb0081ea}, and *Titles* runs {task:b03d51b3}. The dialog can also ask your connections to rescan, and unmonitor the title so it isn't downloaded again. [The Delete dialog](/manual/manage-tasks/move-to-trash#the-delete-dialog) explains the choices.
+*Move to Trash* in a file's or a folder's right-click menu, or the Delete key, opens the Delete dialog. *Files* and *Folders* there run {task:cb0081ea}, and *Titles* runs {task:b03d51b3}. The dialog can also ask your connections to rescan, and unmonitor the title so it isn't downloaded again. [The Delete dialog](../manage-tasks/move-to-trash.md#the-delete-dialog) explains the choices.
 
 When filters hide some of a folder's files, the dialog says how many and offers *Trash Selected*, for the files you can see, or *Trash All*. *Move to Trash* is unavailable while {setting:library_read_only} is *Read Only*.
 
@@ -113,7 +113,7 @@ When filters hide some of a folder's files, the dialog says how many and offers 
 | *Trashed* | When it went to the trash, and under that, whether the copy is still there, as below |
 | *Why* | What put it there, such as a task's edit, or what the backup copy is, and under it the task that moved it |
 
-The button at the end of the headings picks the columns, including *Checkboxes* and *Ext*. With checkboxes, {setting:trash.empty} can delete just the files you check. In a narrow window each file becomes a block of lines, and the headings above still sort the list.
+The button at the end of the headings picks the columns, including *Checkboxes* and *Ext*. With checkboxes, {setting:trash.empty} can delete only the files you check. In a narrow window each file becomes a block of lines, and the headings above still sort the list.
 
 Three menus narrow the list:
 
@@ -151,7 +151,7 @@ A right click on a row opens its buttons in a menu at the mouse:
 - *Restore This File*, or what the restore does
 - *Delete This Copy*
 
-The menu ends with *Copy Full Path*, which copies the path the file came from, and *Copy Folder Path*, which copies its folder. When *Client Path Translation* names client mounts, both follow again under a heading that names your computer, and copy the paths as your computer reaches them, as [the Media Table's menu](../media-table/views.md#the-right-click-menu) describes. The Menu key or Shift+F10 on a button of the row opens the menu under the row, the arrow keys move through it, and Escape closes it and returns to the button. A right click on a link, a field, or text you selected, or with Shift held, opens the browser's own menu.
+The menu ends with *Copy Full Path*, which copies the path the file came from, and *Copy Folder Path*, which copies its folder. The paths for your own computer and the keys that open the menu work as on [the Task Dashboard's menu](task-dashboard.md#the-right-click-menu).
 
 After you purge library data, the rows of its files stay, because the copies are still in the trash. They have no *Restore*, since Tabularr no longer tracks those titles, but *Delete* and {setting:trash.empty} still remove them.
 
@@ -172,7 +172,7 @@ After you purge library data, the rows of its files stay, because the copies are
 | An audio track after a repair | Nothing. *Restore* is grayed out, and its tooltip names the file's original copy, which undoes the fix. |
 | A file you rejected on [Staged Files](staged-files.md) | *Return to Staged Files* brings it back there for review |
 
-The page decides which button to show from Tabularr's records alone, so it never waits on a drive. A restore the disk can't do, such as a copy that has left the trash or a library that doesn't answer, is refused when the task runs. So is one that would move a file a [safety policy](/manual/settings/title-tags#safety-policies) protects to the trash. The message says why.
+The page decides which button to show from Tabularr's records alone, so it never waits on a drive. A restore the disk can't do, such as a copy that has left the trash or a library that doesn't answer, is refused when the task runs. So is one that would move a file a [safety policy](../settings/title-tags.md#safety-policies) protects to the trash. The message says why.
 
 ## Empty the trash
 
