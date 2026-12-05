@@ -93,7 +93,7 @@ $ sudo usermod -aG [[media]] tabularr
 $ sudo systemctl restart tabularr
 ```
 
-The fourth word, `media` here, is the group. Use your own folder and its group in place of `/srv/media` and `media`. When `ls -ld` shows two numbers, such as `1500 1500`, in place of the owner and the group, the folder is on an NFS share whose accounts live on another computer, such as a NAS. Give that number a group name here first with `sudo groupadd -g 1500 media`, then add `tabularr` to it as above. A file Tabularr writes into a library then takes the group of the folder it lands in, so Sonarr, Radarr, Plex, and you can still change it.
+The fourth word, `media` here, is the group. Use your own folder and its group in place of `/srv/media` and `media`. When `ls -ld` shows two numbers, such as `1500 1500`, where the two names should be, the folder is on an NFS share whose accounts live on another computer, such as a NAS. Give that number a group name here first with `sudo groupadd -g 1500 media`, then add `tabularr` to it as above. A file Tabularr writes into a library then takes the group of the folder it lands in, so Sonarr, Radarr, Plex, and you can still change it.
 
 <!-- fold What are owners and groups? -->
 
