@@ -93,7 +93,7 @@ The order Tabularr numbers the series by is tagged *Used in Tabularr*. Beside th
 | "Offered (Library Default)" | The series follows its library's default, which is this order. |
 | *Offered* | Plex offers the order, and the series is not set to it. |
 | *Not offered* | Plex doesn't list the order for the series. |
-| "Plex stopped offering it on December 3, 2026" | Plex no longer offers TVDB's orders. "Current, but Plex stopped offering it" says that the series is still set to TVDB's order, and "Library Default, but Plex stopped offering it" says the same of a series that follows its library's default. |
+| "Plex stopped offering it on" and a day | Plex no longer offers TVDB's orders. "Current, but Plex stopped offering it on" and a day says that the series is still set to TVDB's order, and "Library Default, but Plex stopped offering it on" and a day says the same of a series that follows its library's default. |
 
 *TVDB Aired* says on which day Plex stopped offering TVDB's orders.
 
