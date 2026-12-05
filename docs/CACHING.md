@@ -219,7 +219,7 @@ and the background runner stores the owed series again, as
 
 A Flat view that no index of `media_files` pages, such as one filtered to series or sorted by Audio
 Bit Depth, sorted every file it shows again for each block of 200 the grid read, 0.8 to 1.9 seconds
-for the 683,291 series files of a library of a million files and 1.2 to 11 seconds for that
+for the series files of a library of a million files and 1.2 to 11 seconds for that
 library by Audio Bit Depth. `KeptFlatOrders` keeps the order instead: `cache_flat_orders` and
 `cache_flat_order_files` in `runtime.db` hold each view's file IDs by position, with the journal
 mark the order was built at, so a later block reads its 200 IDs by position and their rows by ID,

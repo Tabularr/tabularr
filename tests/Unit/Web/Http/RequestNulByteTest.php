@@ -75,7 +75,8 @@ final class RequestNulByteTest extends TestCase
     {
         $server = ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/partials/folder-events?path=%2Fm%2500'];
         $request = Request::fromInputs($server, ['path' => '/m%00'], [], [], static fn(): string => '');
-        self::assertSame([], InputNulByteRefusals::take(), 'The first decode holds no NUL byte.');
+        $firstDecode = InputNulByteRefusals::take();
+        self::assertSame([], $firstDecode, 'The first decode holds no NUL byte.');
 
         self::assertSame('', $request->getDecodedStringQuery('path'));
         $taken = InputNulByteRefusals::take();
