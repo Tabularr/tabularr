@@ -345,7 +345,9 @@ and Lidarr. Lidarr keeps no album path, so an album is listed at the folder that
 track files, or holds the disc folder that does. Only a candidate whose folder is gone costs a
 request, so a scan that moved nothing asks the media managers nothing. The check asks the
 network, so it runs outside every write transaction. A service that does not answer moves
-nothing, and the folder rule below decides.
+nothing, and the folder rule below decides. The same write moves the title's rows in
+`media_file_shortened_names` to the new folder, because its files keep the names Shorten Long
+Paths for Windows gave them, so Rename Files in Media Manager still leaves them alone.
 
 `MediaItemIdentityResolver::resolveTitleId()` holds the folder rule, which needs no media
 manager, and decides it before it would create a title. A title moves when every condition

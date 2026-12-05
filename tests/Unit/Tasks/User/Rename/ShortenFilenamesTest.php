@@ -38,7 +38,7 @@ use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Shorten Long Filenames renames a file to the name {@see RenamedNameFitter::shorten()} fits
+ * Shorten Long Paths for Windows renames a file to the name {@see RenamedNameFitter::shorten()} fits
  * to the task's target at whole words. ShortenFilenamesOptionsTest pins how the options change
  * the decision, and this mirror pins the branches around that call: a fitting path is a real
  * no-op, a name that cannot fit fails with the folder to shorten, a dry run only reports, and
@@ -47,6 +47,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  */
 final class ShortenFilenamesTest extends TestCase
 {
+    use \Tests\Support\Tasks\StubsTitleFolderShortening;
+
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
 
     use CreatesTemporaryDirectories;
@@ -68,7 +70,7 @@ final class ShortenFilenamesTest extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->wouldChange);
         self::assertNotNull($outcome->report);
-        self::assertMatchesRegularExpression('/^The episode title would keep \d+ of its 20 words, and the path would be \d+ characters, within the limit of \d+\.$/', $outcome->report->summary);
+        self::assertMatchesRegularExpression('/^The episode title would keep \d+ of its \d+ characters, and the path would be \d+ characters, within the limit of \d+\.$/', $outcome->report->summary);
         self::assertSame([], $logger->messagesAt(LogLevel::Warning));
         self::assertSame([], $logger->messagesAt(LogLevel::Error));
         self::assertContains('Dry run: the filename would be shortened.', $logger->messagesAt(LogLevel::Verbose));
@@ -112,7 +114,7 @@ final class ShortenFilenamesTest extends TestCase
         self::assertFalse($outcome->changed);
         $report = $outcome->report;
         self::assertInstanceOf(FileReport::class, $report);
-        self::assertMatchesRegularExpression('/^The episode title would keep \d+ of its 40 words, and the path would be \d+ characters, within the limit of 259\.$/', $report->summary);
+        self::assertMatchesRegularExpression('/^The episode title would keep \d+ of its \d+ characters, and the path would be \d+ characters, within the limit of 259\.$/', $report->summary);
         self::assertSame(FileReport::CODE_WHOLE_NAME, $report->code);
         self::assertCount(1, $report->details, 'the name is the only detail, and the monitor marks the cut words in it');
         self::assertSame('New name', $report->details[0]->label);
@@ -144,7 +146,7 @@ final class ShortenFilenamesTest extends TestCase
         self::assertTrue($outcome->changed);
         $report = $outcome->report;
         self::assertInstanceOf(FileReport::class, $report);
-        self::assertMatchesRegularExpression('/^The episode title keeps \d+ of its 12 words, and the path is \d+ characters, within the limit of ' . $target . '\.$/', $report->summary);
+        self::assertMatchesRegularExpression('/^The episode title keeps \d+ of its \d+ characters, and the path is \d+ characters, within the limit of ' . $target . '\.$/', $report->summary);
         self::assertSame(['Sidecars'], array_column(array_map(static fn($detail): array => $detail->toArray(), $report->details), 'label'), 'a real run leaves the new name to the diff and names the subtitle it took along');
         self::assertFileDoesNotExist($path);
         self::assertLessThanOrEqual($target - strlen('.en.forced'), strlen($outcome->outputs[0]->path));
@@ -296,7 +298,7 @@ final class ShortenFilenamesTest extends TestCase
     }
 
     /**
-     * A name that cannot reach the target with the fewest words kept fails, rather than being
+     * A name that cannot reach the target with the fewest characters kept fails, rather than being
      * skipped or cut further, and its report gives the lengths and names the folder to shorten.
      */
     public function testANameThatCannotFitFailsWithTheFolderToShorten(): void
@@ -312,7 +314,7 @@ final class ShortenFilenamesTest extends TestCase
         self::assertSame(FileReport::CODE_WHOLE_NAME, $outcome->report->code);
         self::assertStringStartsWith('The path is ' . strlen($this->longSeriesPath()) . ' characters, and it has to be 54 or fewer, so that a file ending in .en.forced.srt beside it also fits within 64. The folders take 32 of its characters.', $outcome->report->details[0]->text);
         self::assertSame('Shorten the name of the folder "Show Name", whose name is 9 characters long.', $outcome->report->details[1]->text);
-        self::assertStringStartsWith('To keep the first 3 words of the episode title, it would have to lose ', $outcome->report->details[2]->text);
+        self::assertStringStartsWith('To keep the first 22 characters of the episode title, it would have to lose ', $outcome->report->details[2]->text);
         self::assertStringEndsWith(', which is more than its name has.', $outcome->report->details[2]->text);
     }
 
@@ -326,7 +328,7 @@ final class ShortenFilenamesTest extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isFailed());
         self::assertSame(ShortenFilenames::WOULD_BE_TOO_LONG, $outcome->report?->summary);
-        self::assertSame('1 file would fail, because its name cannot be shortened enough. A shorter name for the folder "Show Name" does not make enough room on its own, because its file names are too long even with the fewest words kept.', $this->task?->closingNote());
+        self::assertSame('1 file would fail, because its name cannot be shortened enough. A shorter name for the folder "Show Name" does not make enough room on its own, because its file names are too long even with the fewest characters kept.', $this->task?->closingNote());
     }
 
     /** A subtitle is never cut apart from its video, so one too long fails with the length of its whole name. */
@@ -360,13 +362,13 @@ final class ShortenFilenamesTest extends TestCase
         $files = ['subtitle' => new TaskRunFile(substr($video, 0, -4) . '.en.srt'), 'video' => new TaskRunFile($video)];
         $batch = new BatchContext(array_values($files));
 
-        self::assertTrue($this->runTask($video, false, ['target_path_length' => strlen($dir) + 70], batch: $batch, roots: [$dir])->isSuccess());
+        self::assertTrue($this->runTask($video, false, ['target_path_length' => strlen($dir) + 70, 'fewest_title_characters' => 14], batch: $batch, roots: [$dir])->isSuccess());
 
         self::assertTrue($batch->getOutcome($files['video'])?->isFailed());
         self::assertNull($batch->getOutcome($files['subtitle']), 'the subtitle is no row of the run');
         self::assertFileExists($files['subtitle']->getRealPath());
-        // The folders take strlen($dir) + 21, three words make a 44-character name, and a
-        // subtitle needs 10 more, so the folder has to lose 5.
+        // The folders take strlen($dir) + 21, the 14 characters of "Word Word Word" make a
+        // 44-character name, and a subtitle needs 10 more, so the folder has to lose 5.
         self::assertSame('1 file failed, because its name could not be shortened enough. Shorten the name of the folder "Show Name" by at least 5 characters.', $this->task?->closingNote());
     }
 
@@ -412,7 +414,7 @@ final class ShortenFilenamesTest extends TestCase
             self::assertSame([], $outcome->report->details);
             return;
         }
-        self::assertMatchesRegularExpression('/^The title ' . ($path === 'dry' ? 'would keep' : 'keeps') . ' \d+ of its \d+ words, and the path ' . ($path === 'dry' ? 'would be' : 'is') . ' \d+ characters, within the limit of ' . $target . '\.$/', $summary);
+        self::assertMatchesRegularExpression('/^The title ' . ($path === 'dry' ? 'would keep' : 'keeps') . ' \d+ of its \d+ characters, and the path ' . ($path === 'dry' ? 'would be' : 'is') . ' \d+ characters, within the limit of ' . $target . '\.$/', $summary);
         $tags = array_values(array_filter($outcome->report->details, static fn($detail): bool => $detail->kind === 'tags'));
         self::assertSame($path === 'dry' ? ['New name'] : [], array_column($tags, 'label'));
         foreach ($tags as $tag) {
@@ -453,6 +455,7 @@ final class ShortenFilenamesTest extends TestCase
             $runOptions,
             $transfer,
             LibraryPathGuardFactory::withRoots($roots),
+            self::inertTitleFolders(),
         );
         $this->task = $task;
         if ($batch !== null) {
@@ -651,9 +654,9 @@ final class ShortenFilenamesTest extends TestCase
     }
 
     /**
-     * A title whose cut to the fewest words would not be shorter fails with that reason and the
-     * folder advice for the whole title alone, never with a loss for the fewest words that is
-     * larger than the loss for the whole name.
+     * A title whose cut to its floor would not be shorter fails with that reason and the folder
+     * advice for the whole title alone, never with a loss for the floor that is larger than the
+     * loss for the whole name. The floor of 16 keeps "Alpha Beta Gamma" of "Alpha Beta Gamma I".
      */
     public function testAFileWhoseCutWouldNotBeShorterIsAdvisedForItsWholeTitle(): void
     {
@@ -664,16 +667,16 @@ final class ShortenFilenamesTest extends TestCase
         $files = [new TaskRunFile($video)];
         $batch = new BatchContext($files);
 
-        self::assertTrue($this->runTask('', true, ['target_path_length' => strlen($video) + strlen('.en.forced') - 12], batch: $batch, roots: [dirname($dir, 2)])->isSuccess());
+        self::assertTrue($this->runTask('', true, ['target_path_length' => strlen($video) + strlen('.en.forced') - 12, 'fewest_title_characters' => 16], batch: $batch, roots: [dirname($dir, 2)])->isSuccess());
 
         $outcome = $batch->getOutcome($files[0]);
         self::assertNotNull($outcome);
         self::assertSame(ShortenFilenames::WOULD_BE_TOO_LONG, $outcome->report?->summary);
         $lines = array_column(array_map(static fn($detail): array => $detail->toArray(), $outcome->report->details), 'text');
-        self::assertSame('A cut of the episode title after its first 3 words would not make the name shorter, because the three dots that mark it are as long as what it drops, so the title is never cut.', $lines[1]);
+        self::assertSame('A cut of the episode title that keeps at least 16 characters would not make the name shorter, because the three dots that mark it are as long as what it drops, so the title is never cut.', $lines[1]);
         self::assertSame('Shorten the name of the folder "Short Last Word (2020)", whose name is 22 characters long.', $lines[2]);
         self::assertSame('To keep the whole episode title, it would have to lose 12 characters.', $lines[3]);
-        self::assertCount(4, $lines, 'no line for the fewest words, which would be longer than the whole title');
+        self::assertCount(4, $lines, 'no line for the floor, which would be longer than the whole title');
         self::assertStringContainsString('by at least 12 characters', (string) $this->task?->closingNote());
     }
 
@@ -682,7 +685,7 @@ final class ShortenFilenamesTest extends TestCase
     {
         $title = '誰も知らない長い旅の終わりについに家に帰ってきたあの夜の物語';
         $path = '/library/TV/Show/Season 01/Show - S01E01 - ' . $title . ' [WEBDL-1080p]-GRP.mkv';
-        $result = $this->runTask($path, true, ['target_path_length' => mb_strlen($path) - 10]);
+        $result = $this->runTask($path, true, ['target_path_length' => mb_strlen($path) - 10, 'fewest_title_characters' => 3]);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();

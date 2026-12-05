@@ -300,6 +300,29 @@ final class TitleFolderReportTest extends TestCase
         self::assertSame(['Shortened', 'Kept'], [$values['differences'] ?? null, $values['kept'] ?? null]);
     }
 
+    /**
+     * A folder Shorten Long Paths for Windows shortened is left out as kept for that reason, and a
+     * run that includes kept names lists it with that reason in its Kept column.
+     */
+    public function testAFolderShortenLongPathsForWindowsShortenedIsKeptForThatReason(): void
+    {
+        $this->servarr->method('suggestTitleDirectory')->willReturn(self::suggestion('Receiver Extended Edition (2024) {tvdb-447835}', '447835'));
+        $keeps = $this->createStub(MediaTitleFolderChoiceRepository::class);
+        $keeps->method('findForTitlePath')->willReturn(Result::successWithNullableObject(
+            new MediaTitleFolderChoice(3, 'Receiver (2024) {tvdb-447835}', 'tvdb-447835', '2026-12-05 10:00:00', MediaTitleFolderChoice::REASON_SHORTENED),
+            MediaTitleFolderChoice::class,
+        ));
+        $this->keeps = $keeps;
+
+        [$batch, $first] = $this->batch();
+        $this->task()->processBatch($batch);
+        self::assertSame('Shorten Long Paths for Windows shortened the folder name, which is kept on purpose', $batch->getOutcome($first)?->report?->summary);
+
+        [$batch, $first] = $this->batch();
+        $this->task(includeKept: true)->processBatch($batch);
+        self::assertSame('Kept, Shortened for Windows', $this->recorded()[0]['kept'] ?? null);
+    }
+
     /** @return list<array<array-key, mixed>> The values each recorded row carries. */
     private function recorded(): array
     {

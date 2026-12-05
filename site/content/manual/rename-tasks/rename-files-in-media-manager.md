@@ -29,7 +29,7 @@ The task asks Sonarr or Radarr to rescan each title, waits for the rescan, reads
 2. With *Rescan Titles First* on, it asks Sonarr or Radarr to rescan the title and waits up to 10 minutes for the rescan to finish. A dry run rescans too, so the names it shows are current.
 3. It reads the title's rename preview: the files Sonarr or Radarr would rename, and the name each would get.
 4. With *Rescan Titles First* on, it checks each file against what Sonarr or Radarr has on record. The size must match the file on disk, and the audio and subtitle languages must match the file's media information. Sonarr and Radarr read a file again only when its size changes, so after an edit that kept the size they still list the old languages, and the name they suggest is out of date. Such a file is skipped, with the languages they still list.
-5. A file with no suggestion already has the name Sonarr or Radarr would give it. A suggestion that leads outside the title folder, such as one that climbs out with `..` or names a drive, is skipped, and the file keeps its name.
+5. A file with no suggestion already has the name Sonarr or Radarr would give it. A suggestion that leads outside the title folder, such as one that climbs out with `..` or names a drive, is skipped, and the file keeps its name. A file that still has the shorter name {task:180674e4} gave it is skipped too, unless *Rename Shortened Files* is on, so Sonarr or Radarr is not asked to give it its long name back.
 6. It fits the suggested name under *Long Name Handling*, and applies *Replace Special Characters in Filenames* and *Remove Repeated Year*.
 7. It renames each file. When the suggested name is used as it is, Sonarr or Radarr renames the file with its own rename command, and the task waits until the new name appears on disk. When the task changed the name, it renames the file itself and asks Sonarr or Radarr to rescan the title once the batch ends.
 8. Files beside the video that Sonarr or Radarr does not track, such as a subtitle you added, are renamed to match the video. Such a file is never a file of its own in a run of this task, because it goes along with its video, and the task monitor lists the ones Tabularr renamed under the video, in a row called *Sidecars*. A dry run lists every sidecar under the video's old name in that row, those Sonarr or Radarr renames itself too, because each one ends under the new name either way.
@@ -59,6 +59,10 @@ With either one on, Tabularr renames the file instead of Sonarr or Radarr, becau
 ### Long Name Handling
 
 *File Naming Setting* follows {setting:library.long_names}. When a name has to be shortened, Tabularr renames the file itself, as with the two options above.
+
+### Rename Shortened Files
+
+{task:180674e4} gives a file a shorter name so that a Windows computer can open it, and Sonarr or Radarr would usually suggest the long name again. While this option is off, which it starts as, such a file is skipped with a reason that says so, and its row names the name it had before. A file that anything else has renamed since is no longer a shortened file, and is renamed as usual. Turn it on when you want the names Sonarr or Radarr suggests back, such as after you moved the library to a computer that takes long paths.
 
 ## What it skips
 

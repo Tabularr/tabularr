@@ -305,7 +305,7 @@ pair in its plan, so the Tasks page shows what moved.
 
 | Store | Action |
 |---|---|
-| `media_files.file_path`, `media_titles.title_path`, `plexmatch_files.folder_path`, `media_file_trash_entries.trashed_path`, the `task_trash_copies` paths and library root, `library_paths.path`, `staged_outputs.source_path` | Rewritten |
+| `media_files.file_path`, `media_titles.title_path`, `plexmatch_files.folder_path`, `media_file_shortened_names.file_path`, `media_file_trash_entries.trashed_path`, the `task_trash_copies` paths and library root, `library_paths.path`, `staged_outputs.source_path` | Rewritten |
 | `runtime.mediamanager_artist_folders` and `runtime.cache_mkvmerge_entries` | Rewritten after clearing any row already under the new prefix |
 | Schedules, task presets, UI presets, staged outputs, tag definitions, tag groups, and tag sync filters | Path values inside their JSON rewritten |
 | Library paths, work folders, and the folders in `global_config` | Rewritten in config.json |

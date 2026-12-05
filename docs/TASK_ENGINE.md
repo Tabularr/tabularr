@@ -245,7 +245,7 @@ never hold half.
 |---|---|
 | [Move Files](../site/content/manual/manage-tasks/move-files.md) | The video's sidecars, every file of a sidecar folder, and every file below a folder link it renames |
 | [Rename Files](../site/content/manual/manage-tasks/rename-files.md), [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md), and [Rename to Episode Order](../site/content/manual/rename-tasks/rename-to-episode-order.md) | The video's sidecars and every file of a sidecar folder |
-| [Shorten Long Filenames](../site/content/manual/rename-tasks/shorten-long-filenames.md) | The video's sidecars and every file of a sidecar folder, and each sidecar the run lists claims itself again when its own item reports the rename, which `relocatedSource()` finds at its new path |
+| [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) | The video's sidecars and every file of a sidecar folder, and each sidecar the run lists claims itself again when its own item reports the rename, which `relocatedSource()` finds at its new path |
 | [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) | The later parts and every part's subtitles, which go to the trash |
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | The archived files of a join, which leave with the original |
 
@@ -1594,7 +1594,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Retime Embedded Subtitles](../site/content/manual/subtitle-tasks/retime-embedded-subtitles.md) | `retime-embedded-subtitles` | `b3fc5052` | `SyncEmbeddedSubtitles` |
 | [Retime Subtitle Files](../site/content/manual/subtitle-tasks/retime-subtitle-files.md) | `retime-subtitle-files` | `e4fe9391` | `SyncSubtitleFiles` |
 | [Set Audio Languages in Media Manager](../site/content/manual/connection-tasks/set-audio-languages-in-media-manager.md) | `set-audio-languages-in-media-manager` | `1d5e6e3f` | `UpdateMediaManagerFileLanguages` |
-| [Shorten Long Filenames](../site/content/manual/rename-tasks/shorten-long-filenames.md) | `shorten-long-filenames` | `180674e4` | `ShortenFilenames` |
+| [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) | `shorten-long-paths-for-windows` | `180674e4` | `ShortenFilenames` |
 | [Show Custom Format Score](../site/content/manual/find-tasks/show-custom-format-score.md) | `show-custom-format-score` | `4517b819` | `ShowCustomFormatScore` |
 | [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md) | `split-multi-episode-files` | `0dd0c39e` | `SplitMultiEpisodeFile` |
 | [Trim Embedded Subtitles to Video Duration](../site/content/manual/subtitle-tasks/trim-embedded-subtitles-to-video-duration.md) | `trim-embedded-subtitles-to-video-duration` | `bc92b037` | `TrimSubtitlesToVideoDuration` |

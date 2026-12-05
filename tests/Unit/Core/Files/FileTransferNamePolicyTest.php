@@ -129,6 +129,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\Tasks\User\Subtitles\RemoveAssTagsFromSrtFiles::processItem' => 'OutputTempPathProvider supplies the internal staged name.',
         'App\Tasks\User\Subtitles\SyncSubtitleFiles::processItem' => 'OutputTempPathProvider supplies the internal staged name.',
         'App\Tasks\User\Rename\SyncTitleFolderName::askMediaServers' => 'Compares the old and new folder names in any letter case and produces no name.',
+        'App\Tasks\User\Rename\TitleFolderShortening::awaitMove' => 'Compares the old and new folder names in any letter case and produces no name.',
         'App\MetadataProvider\EpisodeRename\EpisodeRenamePlanner::isTaken' => 'Checks file identity at a collision and produces no name.',
         'App\Tasks\User\Rename\RenameToEpisodeOrder::afterBatch' => 'Removes the season folders the run emptied and produces no name.',
         'App\Tasks\User\Rename\RenameToEpisodeOrder::rename' => 'Checks file identity at a collision and produces no name.',

@@ -25,14 +25,16 @@ use Tests\Support\FileTransferFactory;
 use Tests\Support\LibraryPathGuardFactory;
 
 /**
- * The options of Shorten Long Filenames decide which files are shortened and how far.
+ * The options of Shorten Long Paths for Windows decide which files are shortened and how far.
  * Maximum Path Length defaults to 259, Windows MAX_PATH less its terminating NUL, and the
- * fewest words a title and a show's title keep, and whether the show's title may be cut,
- * decide between a cut and a failure. The real fitter runs, because what matters is that each
+ * fewest characters a title and a show's title keep, 20 of each by default, and whether the
+ * show's title may be cut, decide between a cut and a failure. The real fitter runs, because what matters is that each
  * option changes the outcome.
  */
 final class ShortenFilenamesOptionsTest extends TestCase
 {
+    use \Tests\Support\Tasks\StubsTitleFolderShortening;
+
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
 
     /** @var list<string> */
@@ -87,6 +89,7 @@ final class ShortenFilenamesOptionsTest extends TestCase
             $runOptions,
             $this->temporaryTransfer(FileTransferFactory::sameDevice()),
             LibraryPathGuardFactory::withRoots(['/library', '/tv']),
+            self::inertTitleFolders(),
         );
 
         return $task->processItem(new TaskRunFile($path));
@@ -143,7 +146,12 @@ final class ShortenFilenamesOptionsTest extends TestCase
         self::assertSame(259, ShortenFilenames::DEFAULT_TARGET_PATH_LENGTH);
         self::assertSame(WindowsLongPath::MAX_USABLE_LENGTH, ShortenFilenames::DEFAULT_TARGET_PATH_LENGTH);
         $attribute = (new \ReflectionClass(ShortenFilenames::class))->getAttributes(Task::class)[0]->newInstance();
-        self::assertSame(['target_path_length' => 259, 'fewest_title_words' => 3, 'shorten_show_title' => false, 'fewest_show_title_words' => 3], $attribute->defaults);
+        self::assertSame(259, $attribute->defaults['target_path_length']);
+        self::assertSame(20, $attribute->defaults['fewest_title_characters']);
+        self::assertFalse($attribute->defaults['shorten_show_title']);
+        self::assertSame(20, $attribute->defaults['fewest_show_title_characters']);
+        self::assertArrayNotHasKey('fewest_title_words', $attribute->defaults, 'the word floors are replaced, not kept beside the new ones');
+        self::assertArrayNotHasKey('fewest_show_title_words', $attribute->defaults);
     }
 
     public function testByDefaultAPathPastMaxPathIsShortenedToIt(): void
@@ -177,7 +185,7 @@ final class ShortenFilenamesOptionsTest extends TestCase
         self::assertGreaterThan(255 - strlen(' word'), $bytes);
     }
 
-    /** A path that two more title words would fit, and that the default of three does not. */
+    /** A path whose title the default floor of 20 characters cuts after its fourth word, "Alpha Beta Gamma Delta". */
     private const string FEW_WORDS = '/library/TV/Deep/Season 01/Show - S01E01 - Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa [x265].mkv';
 
     /** The limit at which the title fits with its first `$words` words. */
@@ -188,25 +196,34 @@ final class ShortenFilenamesOptionsTest extends TestCase
         return strlen('/library/TV/Deep/Season 01/Show - S01E01 - ' . $kept . '... [x265].mkv') + strlen('.en.forced');
     }
 
-    /** Fewest Words Kept in the Title decides whether a name that two words fit is cut or fails. */
-    public function testFewestWordsKeptInTheTitleDecidesBetweenACutAndAFailure(): void
+    /**
+     * Fewest Characters Kept in the Title decides whether a name that two words fit is cut or
+     * fails: "Alpha Beta" has 10 characters, under the default of 20 and within a floor of 10.
+     */
+    public function testFewestCharactersKeptInTheTitleDecidesBetweenACutAndAFailure(): void
     {
         $byDefault = self::outcomeOf($this->shorten(self::FEW_WORDS, ['target_path_length' => self::limitKeeping(2)]));
-        $withTwo = self::outcomeOf($this->shorten(self::FEW_WORDS, ['target_path_length' => self::limitKeeping(2), 'fewest_title_words' => 2]));
+        $withTen = self::outcomeOf($this->shorten(self::FEW_WORDS, ['target_path_length' => self::limitKeeping(2), 'fewest_title_characters' => 10]));
 
-        self::assertTrue($byDefault->isFailed(), 'three words do not fit, so the default fails');
-        self::assertTrue($withTwo->wouldChange);
+        self::assertTrue($byDefault->isFailed(), 'twenty characters do not fit, so the default fails');
+        self::assertTrue($withTen->wouldChange);
         self::assertStringEndsWith(' - Alpha Beta... [x265].mkv', $this->proposedPath());
     }
 
-    /** A title cut to the fewest words keeps exactly that many. */
-    public function testATitleCutToTheFewestKeepsThatMany(): void
+    /**
+     * A title cut to its floor keeps the first whole words that reach it: "Alpha Beta Gamma" has
+     * 16 characters, so the default of 20 keeps "Alpha Beta Gamma Delta", and the report counts
+     * characters.
+     */
+    public function testATitleCutToItsFloorKeepsTheFirstWholeWordsThatReachIt(): void
     {
-        $outcome = self::outcomeOf($this->shorten(self::FEW_WORDS, ['target_path_length' => self::limitKeeping(3)]));
+        $failed = self::outcomeOf($this->shorten(self::FEW_WORDS, ['target_path_length' => self::limitKeeping(3)]));
+        $outcome = self::outcomeOf($this->shorten(self::FEW_WORDS, ['target_path_length' => self::limitKeeping(4)]));
 
+        self::assertTrue($failed->isFailed(), 'three words keep only 16 characters');
         self::assertTrue($outcome->wouldChange);
-        self::assertStringEndsWith(' - Alpha Beta Gamma... [x265].mkv', $this->proposedPath());
-        self::assertSame('The episode title would keep 3 of its 10 words, and the path would be ' . (self::limitKeeping(3) - strlen('.en.forced')) . ' characters, within the limit of ' . self::limitKeeping(3) . '.', $outcome->report?->summary);
+        self::assertStringEndsWith(' - Alpha Beta Gamma Delta... [x265].mkv', $this->proposedPath());
+        self::assertSame('The episode title would keep 22 of its 56 characters, and the path would be ' . (self::limitKeeping(4) - strlen('.en.forced')) . ' characters, within the limit of ' . self::limitKeeping(4) . '.', $outcome->report?->summary);
     }
 
     /** A path with a long show's title, which only Shorten the Show's Title lets fit. */
@@ -220,26 +237,40 @@ final class ShortenFilenamesOptionsTest extends TestCase
     /** Shorten the Show's Title lets the show's title lose words, which it never does while the option is off. */
     public function testShortenTheShowsTitleLetsTheShowTitleBeCut(): void
     {
-        $limit = self::showLimit('A Long Show... (2020) - S01E01 - One Two Three... [x264].mkv');
+        $limit = self::showLimit('A Long Show Title of... (2020) - S01E01 - One Two Three... [x264].mkv');
+        $floors = ['target_path_length' => $limit, 'fewest_title_characters' => 13];
 
-        $off = self::outcomeOf($this->shorten(self::LONG_SHOW, ['target_path_length' => $limit]));
-        $on = self::outcomeOf($this->shorten(self::LONG_SHOW, ['target_path_length' => $limit, 'shorten_show_title' => true]));
+        $off = self::outcomeOf($this->shorten(self::LONG_SHOW, $floors));
+        $on = self::outcomeOf($this->shorten(self::LONG_SHOW, [...$floors, 'shorten_show_title' => true]));
 
         self::assertTrue($off->isFailed());
         self::assertTrue($on->wouldChange);
-        self::assertSame('/tv/A Long Show (2020)/Season 01/A Long Show... (2020) - S01E01 - One Two Three... [x264].mkv', $this->proposedPath());
+        self::assertSame('/tv/A Long Show (2020)/Season 01/A Long Show Title of... (2020) - S01E01 - One Two Three... [x264].mkv', $this->proposedPath());
     }
 
-    /** Fewest Words Kept in the Show's Title decides how far the show's title may be cut. */
-    public function testFewestWordsKeptInTheShowsTitleLimitsItsCut(): void
+    /**
+     * Fewest Characters Kept in the Show's Title decides how far the show's title may be cut: "A
+     * Long" has 6 characters, so the default of 20 keeps "A Long Show Title of", and 6 lets "A
+     * Long" do.
+     */
+    public function testFewestCharactersKeptInTheShowsTitleLimitsItsCut(): void
     {
         $limit = self::showLimit('A Long... (2020) - S01E01 - One Two Three... [x264].mkv');
+        $options = ['target_path_length' => $limit, 'shorten_show_title' => true, 'fewest_title_characters' => 13];
 
-        $three = self::outcomeOf($this->shorten(self::LONG_SHOW, ['target_path_length' => $limit, 'shorten_show_title' => true]));
-        $two = self::outcomeOf($this->shorten(self::LONG_SHOW, ['target_path_length' => $limit, 'shorten_show_title' => true, 'fewest_show_title_words' => 2]));
+        $byDefault = self::outcomeOf($this->shorten(self::LONG_SHOW, $options));
+        $six = self::outcomeOf($this->shorten(self::LONG_SHOW, [...$options, 'fewest_show_title_characters' => 6]));
 
-        self::assertTrue($three->isFailed(), 'the show keeps three words by default');
-        self::assertTrue($two->wouldChange);
+        self::assertTrue($byDefault->isFailed(), 'the show keeps 20 characters by default');
+        self::assertTrue($six->wouldChange);
         self::assertSame('/tv/A Long Show (2020)/Season 01/A Long... (2020) - S01E01 - One Two Three... [x264].mkv', $this->proposedPath());
+    }
+
+    /** A title no longer than the default floor of 20 characters is never cut, however many words it has. */
+    public function testATitleNoLongerThanItsFloorIsNeverCut(): void
+    {
+        $outcome = self::outcomeOf($this->shorten(self::LONG_SHOW, ['target_path_length' => self::showLimit('A Long Show Title of Many Words (2020) - S01E01 - One Two... [x264].mkv')]));
+
+        self::assertTrue($outcome->isFailed(), '"One Two Three Four" has 18 characters');
     }
 }

@@ -2260,8 +2260,8 @@
             "skips": []
         },
         "180674e4": {
-            "label": "Shorten Long Filenames",
-            "description": "A file whose path is longer than Maximum Path Length gets a shorter name, so that a Windows computer without long-path support can open it. Words are cut from the end of the episode title or the movie's title, the cut title ends after a whole word, or after a whole character in a title without spaces, with three dots, and the show's title is cut only when Shorten the Show's Title is on. The episode number, the part number of a video that is split into parts, the year, the quality, the tags in brackets or braces, the release group, the extension, and the folders are never cut. A file that cannot fit with the fewest words kept fails, and its result says how much shorter its folder's name would have to be. A file whose shorter name another file in its folder already has, or would get from this run too, keeps its name and fails too, and so does that other file. A subtitle or another file beside a video is renamed with its video.",
+            "label": "Shorten Long Paths for Windows",
+            "description": "A file whose path is longer than Maximum Path Length gets a shorter name, so that a Windows computer without long-path support can open it. Words are cut from the end of the episode title or the movie's title, the cut title ends after a whole word, or after a whole character in a title without spaces, with three dots, and the show's title is cut only when Shorten the Show's Title is on. The episode number, the part number of a video that is split into parts, the year, the quality, the tags in brackets or braces, the release group, and the extension are never cut, and no folder is cut unless Shorten the Title Folder is on. A file that cannot fit with the fewest characters kept fails, and its result says how much shorter its folder's name would have to be. A file whose shorter name another file in its folder already has, or would get from this run too, keeps its name and fails too, and so does that other file. A subtitle or another file beside a video is renamed with its video.",
             "notice": "",
             "category": "rename",
             "labels": [
@@ -2307,31 +2307,49 @@
                     "unit": "characters"
                 },
                 {
-                    "key": "fewest_title_words",
-                    "label": "Fewest Words Kept in the Title",
+                    "key": "fewest_title_characters",
+                    "label": "Fewest Characters Kept in the Title",
                     "type": "number",
-                    "description": "The episode title, or the movie's title, keeps at least this many of its first words, and a title with no more words than this is never cut. A word ends at a space, the wide space of Japanese text, a dot, or an underscore, so a dash on its own is not a word. A title with none of these, as a Japanese or Thai title often has, is cut after a whole character instead, and this number then counts its characters. The quality, the source, the codec, and the release group of a name are no part of its title, so no cut drops them. A file that does not fit with this many words kept fails rather than losing more.",
-                    "default": 3,
+                    "description": "The episode title, or the movie's title, keeps at least this many of its first characters, and a title no longer than this is never cut. A cut still ends after a whole word, so the title keeps its first whole words that reach this many characters, followed by three dots. A word ends at a space, the wide space of Japanese text, a dot, or an underscore, so a dash on its own is not a word. A title with none of these, as a Japanese or Thai title often has, is cut after a whole character instead. The quality, the source, the codec, and the release group of a name are no part of its title, so no cut drops them. A file that does not fit with this many characters kept fails rather than losing more.",
+                    "default": 20,
                     "min": 1,
-                    "max": 20,
-                    "unit": "words"
+                    "max": 200,
+                    "unit": "characters"
                 },
                 {
                     "key": "shorten_show_title",
                     "label": "Shorten the Show's Title",
                     "type": "checkbox",
-                    "description": "The show's title in an episode's name also loses words from its end, at whole words, once the episode title is down to its fewest words. When this is off, the show's title is never cut, and only the episode title is.",
+                    "description": "The show's title in an episode's name also loses words from its end, at whole words, once the episode title is down to its fewest characters. When this is off, the show's title is never cut, and only the episode title is.",
                     "default": false
                 },
                 {
-                    "key": "fewest_show_title_words",
-                    "label": "Fewest Words Kept in the Show's Title",
+                    "key": "fewest_show_title_characters",
+                    "label": "Fewest Characters Kept in the Show's Title",
                     "type": "number",
-                    "description": "The show's title keeps at least this many of its first words, and a show's title with no more words than this is never cut.",
-                    "default": 3,
+                    "description": "The show's title keeps at least this many of its first characters, ending after a whole word, and a show's title no longer than this is never cut.",
+                    "default": 20,
                     "min": 1,
-                    "max": 20,
-                    "unit": "words"
+                    "max": 200,
+                    "unit": "characters"
+                },
+                {
+                    "key": "shorten_title_folder",
+                    "label": "Shorten the Title Folder",
+                    "type": "checkbox",
+                    "description": "The title folder of a file that still cannot fit, once its own name is cut to its fewest characters, gets a shorter title too, cut after a whole word with three dots, by the most that any file of the title needs. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut, and no season folder, library folder, or other folder changes. Sonarr or Radarr moves the folder, so it holds the new path, and the media servers are told. A title that no Sonarr or Radarr holds keeps its folder, and its files fail as they do when this is off. The shorter name is kept on purpose, so Rename Title Folders to Match Media Manager does not give the folder its long name back.",
+                    "default": false,
+                    "warning": "Sonarr or Radarr moves the whole title folder, with the files outside this run."
+                },
+                {
+                    "key": "fewest_folder_title_characters",
+                    "label": "Fewest Characters Kept in the Folder's Title",
+                    "type": "number",
+                    "description": "The title in a title folder's name keeps at least this many of its first characters, ending after a whole word, and a folder's title no longer than this is never cut.",
+                    "default": 20,
+                    "min": 1,
+                    "max": 200,
+                    "unit": "characters"
                 }
             ],
             "run_options": [
@@ -2376,6 +2394,10 @@
                 {
                     "reason": "The path is {length}, within the limit of {target}",
                     "when": "The full path, counted as the media server sees it, is no longer than *Maximum Path Length*."
+                },
+                {
+                    "reason": "The path is {length} in the shorter title folder, within the limit of {target}",
+                    "when": "*Shorten the Title Folder* shortened the title folder, or in a dry run would, and the path then fits with the file's whole name."
                 }
             ]
         },
@@ -11105,7 +11127,7 @@
                     "key": "rename_kept",
                     "label": "Rename Kept Folder Names",
                     "type": "checkbox",
-                    "description": "Folders whose names you kept on purpose in Find Renamed Title Folders are renamed too. When the option is off, a folder that still has its kept name is skipped, and Sonarr or Radarr is not asked about it.",
+                    "description": "Folders whose names you kept on purpose in Find Renamed Title Folders, and folders that Shorten Long Paths for Windows shortened, are renamed too. When the option is off, a folder that still has its kept name is skipped, and Sonarr or Radarr is not asked about it.",
                     "default": false
                 }
             ],
@@ -11151,6 +11173,10 @@
                 {
                     "reason": "The folder name is kept on purpose",
                     "when": "The folder still has the name you kept on purpose in Find Renamed Title Folders, and *Rename Kept Folder Names* is off."
+                },
+                {
+                    "reason": "Shorten Long Paths for Windows shortened the folder name, which is kept on purpose",
+                    "when": "The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, and *Rename Kept Folder Names* is off."
                 },
                 {
                     "reason": "The title is listed on the row of its first file",
@@ -15485,6 +15511,10 @@
                     "when": "The folder's name is kept on purpose, its ID is unchanged, and *Include Kept Folder Names* is off."
                 },
                 {
+                    "reason": "Shorten Long Paths for Windows shortened the folder name, which is kept on purpose",
+                    "when": "The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, its ID is unchanged, and *Include Kept Folder Names* is off."
+                },
+                {
                     "reason": "The title is listed on the row of its first file",
                     "when": "Another file of the title carries the title's row, so this file adds nothing to the report."
                 }
@@ -15658,6 +15688,13 @@
                     "default": true
                 },
                 {
+                    "key": "rename_shortened",
+                    "label": "Rename Shortened Files",
+                    "type": "checkbox",
+                    "description": "Files that Shorten Long Paths for Windows gave a shorter name are renamed to the names Sonarr or Radarr suggests too, which are usually their long names again. When the option is off, such a file is skipped, and Sonarr or Radarr is not asked to rename it. A file renamed since by anything else is no longer a shortened file.",
+                    "default": false
+                },
+                {
                     "key": "strip_special_characters",
                     "label": "Replace Special Characters",
                     "type": "checkbox",
@@ -15744,6 +15781,10 @@
                 "run-time-limit"
             ],
             "own_skips": [
+                {
+                    "reason": "Shorten Long Paths for Windows gave the file its name, which is kept",
+                    "when": "The file has the shorter name *Shorten Long Paths for Windows* gave it, and *Rename Shortened Files* is off, so Sonarr or Radarr is not asked to rename it."
+                },
                 {
                     "reason": "No media manager title could be resolved",
                     "when": "No Sonarr or Radarr connection has a root folder over the title, or the one that does has no title at its folder. Its answer follows the reason."

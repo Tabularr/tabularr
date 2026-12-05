@@ -183,7 +183,7 @@ A report's `code` names an action the task monitor offers on the file, or a way 
 row. A skip carries one with `TaskSkip::withCode()`, and a dry run of Write NFO Files carries
 `CODE_NFO_COMPARE`, which opens Compare. `CODE_WHOLE_NAME` shows the file's whole name, wrapping
 rather than cut at the row's edge, with the report's details shown without the Details toggle,
-which Shorten Long Filenames uses for a name it shortened or could not shorten enough.
+which Shorten Long Paths for Windows uses for a name it shortened or could not shorten enough.
 
 A `.plexmatch` or NFO file a run wrote opens read only from the row, through
 `WrittenFileReader`. A file beside a library file is the `sidecar_written` event the run recorded,

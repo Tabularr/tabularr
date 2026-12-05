@@ -145,6 +145,11 @@ final readonly class ServarrTitleRecords implements MediaManagerTitleTagger, Med
         return $this->servarrProcessor->renameTitleDirectory($titlePath, $taskRunFiles);
     }
 
+    public function moveTitleFolder(string $titlePath, string $folderName): Result
+    {
+        return $this->servarrProcessor->moveTitleDirectory($titlePath, $folderName);
+    }
+
     /** @return Result<mixed> */
     public function awaitTitleFolderMove(MediaManagerFolderRename $rename): Result
     {

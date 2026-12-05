@@ -459,9 +459,12 @@ import gives it to the trigger while that has none and no other trigger here hol
 A file written before the tasks were renamed holds triggers that the trigger wizard named after
 the old name of their task, such as "Sonarr: Sync Subtitle Files 2". The import renames a trigger
 whose name is exactly its source's name, a colon, and the old name of its own task, numbered from
-2 or not, under the task's name now, as schema step 254 renamed the stored ones, so it matches the
-trigger here that the step renamed. `Trigger::sourceLabel()` gives the source's name. Any other
-name is one a person wrote, and the import keeps it.
+2 or not, under the task's name now, as schema steps 254, 271, 274, and 302 renamed the stored
+ones, so it matches the trigger here that the step renamed. `Trigger::sourceLabel()` gives the
+source's name. Any other name is one a person wrote, and the import keeps it. The import also drops
+the options of Shorten Long Paths for Windows that counted words from each preset and schedule of
+the file, as step 302 dropped the stored ones, so each takes the defaults of the options that count
+characters.
 
 A UI preset travels with its `uid`, which `/api/v1/filter-presets/{uid}` and a search's
 `filterPreset` name it by. The import upserts presets on their type and name. A preset this

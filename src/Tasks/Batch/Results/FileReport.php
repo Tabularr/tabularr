@@ -51,7 +51,7 @@ final readonly class FileReport
     /**
      * The code of a file whose whole name the monitor shows, wrapping rather than cut at the
      * row's edge, with its details always shown, because the name itself is what the result
-     * is about, as with a name Shorten Long Filenames shortened or could not shorten enough.
+     * is about, as with a name Shorten Long Paths for Windows shortened or could not shorten enough.
      */
     public const string CODE_WHOLE_NAME = 'whole_name';
 

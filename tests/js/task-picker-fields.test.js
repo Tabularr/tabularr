@@ -105,13 +105,13 @@ const SECTIONS = {
 describe('an option that depends on a switch', () => {
     const def = {options_schema: [
         {key: 'shorten_show_title', type: 'checkbox', label: "Shorten the Show's Title"},
-        {key: 'fewest_show_title_words', type: 'number', label: "Fewest Words Kept in the Show's Title", depends_on: 'shorten_show_title'},
+        {key: 'fewest_show_title_characters', type: 'number', label: "Fewest Characters Kept in the Show's Title", depends_on: 'shorten_show_title'},
     ]};
-    const dependent = (host) => host.querySelector('[data-option-key="fewest_show_title_words"]').closest('.task-picker-field');
+    const dependent = (host) => host.querySelector('[data-option-key="fewest_show_title_characters"]').closest('.task-picker-field');
 
     it('is folded away while the switch is off and shown once it is on', () => {
         const host = document.createElement('div');
-        host.innerHTML = renderOptionFields(def, {shorten_show_title: false, fewest_show_title_words: 3});
+        host.innerHTML = renderOptionFields(def, {shorten_show_title: false, fewest_show_title_characters: 3});
 
         refreshSwitchDependents(host);
         expect(dependent(host).classList.contains('task-picker-field--switched-off')).toBe(true);
@@ -180,7 +180,7 @@ describe('an option that depends on a switch', () => {
 
     it('is shown from the start when the switch starts on', () => {
         const host = document.createElement('div');
-        host.innerHTML = renderOptionFields(def, {shorten_show_title: true, fewest_show_title_words: 3});
+        host.innerHTML = renderOptionFields(def, {shorten_show_title: true, fewest_show_title_characters: 3});
 
         refreshSwitchDependents(host);
         expect(dependent(host).classList.contains('task-picker-field--switched-off')).toBe(false);
@@ -189,7 +189,7 @@ describe('an option that depends on a switch', () => {
     it('is left out of the option count of the fold that holds it while it is folded away', () => {
         const folded = {options_schema: def.options_schema.map((field) => ({...field, folded: true}))};
         const host = document.createElement('div');
-        host.innerHTML = renderOptionFields(folded, {shorten_show_title: false, fewest_show_title_words: 3});
+        host.innerHTML = renderOptionFields(folded, {shorten_show_title: false, fewest_show_title_characters: 3});
         const count = () => host.querySelector('[data-more-meta]').textContent;
 
         refreshSwitchDependents(host);
