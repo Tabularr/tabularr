@@ -7,6 +7,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 use App\Core\Database\Migration\RuntimeSteps\R65TaskCatalogHandles;
 use App\Core\Database\Migration\Steps\V254TaskCatalogNames;
 use App\Core\Database\Migration\Steps\V271LockTaskNames;
+use App\Core\Database\Migration\Steps\V301ShortenLongPaths;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Utils\Cast;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -231,14 +232,14 @@ final class V254TaskCatalogNamesTest extends LibraryMutationDatabaseTest
 
     /**
      * Each new label is the task's label now, unless the task was renamed again later, which
-     * `RENAMED_AGAIN` or schema step 271 names, and the runtime step gives its events the handle
+     * `RENAMED_AGAIN` or schema step 271 or 301 names, and the runtime step gives its events the handle
      * of the step's label.
      */
     public function testTheNewLabelsAreTheTasksLabels(): void
     {
         $registry = new TaskRegistry();
         foreach (V254TaskCatalogNames::LABELS as $key => [$old, $new]) {
-            self::assertSame(self::RENAMED_AGAIN[$key] ?? V271LockTaskNames::LABELS[$key][1] ?? $new, $registry->get($key)?->getLabel(), $key);
+            self::assertSame(self::RENAMED_AGAIN[$key] ?? V271LockTaskNames::LABELS[$key][1] ?? V301ShortenLongPaths::LABELS[$key][1] ?? $new, $registry->get($key)?->getLabel(), $key);
             self::assertSame(TaskDefinition::handleOf($new), R65TaskCatalogHandles::HANDLES[TaskDefinition::handleOf($old)] ?? null, $old);
         }
         self::assertCount(count(V254TaskCatalogNames::LABELS), R65TaskCatalogHandles::HANDLES);

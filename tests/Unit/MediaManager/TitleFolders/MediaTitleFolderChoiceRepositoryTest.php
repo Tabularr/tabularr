@@ -29,6 +29,7 @@ final class MediaTitleFolderChoiceRepositoryTest extends TestCase
         $this->db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER)');
         $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER)');
         $this->db->exec(CurrentSchema::mediaTitleFolderChoicesDdl());
+        $this->db->exec('ALTER TABLE media_title_folder_choices ADD COLUMN reason ' . CurrentSchema::FOLDER_CHOICE_REASON);
         $this->db->exec("INSERT INTO media_titles VALUES (1, '/media/Series/Law Order SVU (1999) {tvdb-75692}'), (2, '/media/Series/Other')");
         $this->db->exec('INSERT INTO media_items VALUES (10, 1), (20, 2), (30, NULL)');
         $this->db->exec('INSERT INTO media_files VALUES (100, 10), (101, 10), (200, 20), (300, 30), (400, NULL)');
@@ -52,6 +53,27 @@ final class MediaTitleFolderChoiceRepositoryTest extends TestCase
         self::assertEquals(new MediaTitleFolderChoice(1, 'Law Order SVU (1999) {tvdb-75692}', 'tvdb-75693', '2026-11-13 11:00:00'), $keep);
         self::assertNull(self::assertSucceeded($this->repository->findForTitlePath('/media/Series/Other')));
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_title_folder_choices'));
+    }
+
+    /**
+     * A folder Shorten Long Paths for Windows shortened is kept for that reason, found by its new
+     * folder, and replaces a name the user kept before; a folder no title holds gets no mark.
+     */
+    public function testAShortenedFolderIsKeptWithItsReason(): void
+    {
+        self::assertSucceeded($this->repository->keep(2, 'Other', 'tvdb-2', '2026-12-05 09:00:00'));
+        $this->db->exec("UPDATE media_titles SET title_path = '/media/Series/Oth... (2024)' WHERE id = 2");
+
+        self::assertSucceeded($this->repository->keepShortened('/media/Series/Oth... (2024)', 'Oth... (2024)', 'tvdb-2', '2026-12-05 10:00:00'));
+        self::assertSucceeded($this->repository->keepShortened('/media/Series/Nowhere (2024)', 'Nowhere (2024)', 'tvdb-9', '2026-12-05 10:00:00'));
+
+        $keep = self::assertSucceeded($this->repository->findForTitlePath('/media/Series/Oth... (2024)'));
+        self::assertEquals(new MediaTitleFolderChoice(2, 'Oth... (2024)', 'tvdb-2', '2026-12-05 10:00:00', MediaTitleFolderChoice::REASON_SHORTENED), $keep);
+        self::assertTrue($keep?->isShortened());
+        self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_title_folder_choices'));
+
+        self::assertSucceeded($this->repository->keep(2, 'Oth... (2024)', 'tvdb-2', '2026-12-05 11:00:00'));
+        self::assertFalse(self::assertSucceeded($this->repository->findForTitlePath('/media/Series/Oth... (2024)'))?->isShortened(), 'a name the user keeps later is kept for no reason of the task');
     }
 
     public function testStopKeepingRemovesOnlyThatTitlesMark(): void
