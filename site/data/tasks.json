@@ -2199,7 +2199,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, Rename to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason."
+                    "when": "Set Episode Order in Plex, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason."
                 },
                 {
                     "reason": "Its .plexmatch holds these lines already",
@@ -3054,7 +3054,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, Rename to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason."
+                    "when": "Set Episode Order in Plex, Rename Files to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason."
                 },
                 {
                     "reason": "It is not in Plex",
@@ -5200,7 +5200,7 @@
             "skips": []
         },
         "3b3ffe32": {
-            "label": "Rename to Episode Order",
+            "label": "Rename Files to Episode Order",
             "description": "A series' files take the season and episode numbers of a TMDB order.",
             "notice": "",
             "category": "rename",
@@ -10707,7 +10707,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, Rename to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason."
+                    "when": "Set Episode Order in Plex, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason."
                 },
                 {
                     "reason": "Its .plexmatch holds these lines already",
@@ -19996,7 +19996,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, Rename to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason."
+                    "when": "Set Episode Order in Plex, Rename Files to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason."
                 },
                 {
                     "reason": "It is not in Plex",

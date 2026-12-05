@@ -93,7 +93,7 @@ foreach ($subtitles['rows'] as $pageRow) {
     <?= $settingsLink ?>
 </header>
 
-<form class="list-toolbar" id="new-subtitles-filters" role="search" aria-label="Filter New Subtitles"
+<form class="list-toolbar list-toolbar--pinned" id="new-subtitles-filters" role="search" aria-label="Filter New Subtitles"
       hx-get="<?= ViewEscape::escape(NewSubtitlesQuery::PARTIAL_PATH) ?>" hx-target="#new-subtitles" hx-swap="innerHTML"
       hx-trigger="submit, change, input changed delay:400ms from:#ns-search" hx-sync="this:replace">
     <?php // The page size travels with the filters, so every request that sends the form keeps it.?>

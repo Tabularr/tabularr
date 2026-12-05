@@ -363,7 +363,7 @@ services:
                 - App\Core\Database\Migration\Steps\V275ColumnTemplatesLeaveTitle
                 - App\Core\Database\Migration\Steps\V277TabularrDefaultBarsUnderNumber
                 - App\Core\Database\Migration\Steps\V302ShortenLongPaths
-                - App\Core\Database\Migration\Steps\V303ShortenTitleFloor
+                - App\Core\Database\Migration\Steps\V304ShortenTitleFloor
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See

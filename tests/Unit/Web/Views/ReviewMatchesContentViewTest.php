@@ -58,7 +58,7 @@ final class ReviewMatchesContentViewTest extends TestCase
             self::assertStringContainsString('<h2 class="pm-view-name">' . $icon . $label . ' <span class="pm-view-count" id="review-matches-total">3</span></h2>', $html, $view);
             $description = strpos($html, '<p class="pm-view-sub" id="review-matches-view-sub">' . $opening);
             self::assertNotFalse($description, $view . ' describes itself as "' . $opening . '".');
-            self::assertLessThan((int) strpos($html, 'class="list-toolbar pm-toolbar"'), $description, $view . "'s description sits over the toolbar.");
+            self::assertLessThan((int) strpos($html, 'class="list-toolbar list-toolbar--pinned pm-toolbar"'), $description, $view . "'s description sits over the toolbar.");
             self::assertStringNotContainsString('tabs__count', $html, $view . ': the views are the Matches list\'s, never tabs over the rows.');
         }
     }
@@ -76,7 +76,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         self::assertStringContainsString('<h2 class="pm-view-name">Ready to Switch <span class="pm-view-count" id="review-matches-total">133</span></h2>', $html);
         self::assertStringContainsString('<p class="pm-view-sub" id="review-matches-view-sub">' . EpisodeOrderGroup::Switch->description(), $html);
-        $toolbar = (int) strpos($html, 'class="list-toolbar pm-toolbar"');
+        $toolbar = (int) strpos($html, 'class="list-toolbar list-toolbar--pinned pm-toolbar"');
         self::assertGreaterThan($toolbar, (int) strpos($html, 'data-season-picker'), 'The picker is in the toolbar.');
         self::assertLessThan((int) strpos($html, 'id="review-matches-search"'), (int) strpos($html, 'data-season-picker'), 'The picker is on the left of the search.');
         self::assertStringContainsString('data-action="review-matches.season-swap"', $html);

@@ -16,7 +16,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
 /**
- * v302 to v303: Fewest Characters Kept in the Title of Shorten Long Paths for Windows is 12 by
+ * v303 to v304: Fewest Characters Kept in the Title of Shorten Long Paths for Windows is 12 by
  * default, where it was 20, because an episode's or a movie's title of 12 characters still says
  * which it is, and 20 failed more than twice as many files of a large library.
  *
@@ -33,7 +33,7 @@ use App\Core\Utils\RowCast;
  * One transaction covers it all, so a failure changes nothing, and a second run finds no 20 left
  * and changes nothing.
  */
-final class V303ShortenTitleFloor implements MigrationStep
+final class V304ShortenTitleFloor implements MigrationStep
 {
     /** The task's key. */
     public const string TASK_KEY = '180674e4';
@@ -61,7 +61,7 @@ final class V303ShortenTitleFloor implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 303;
+        return 304;
     }
 
     public function describe(): string

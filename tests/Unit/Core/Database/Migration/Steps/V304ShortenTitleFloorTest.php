@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
-use App\Core\Database\Migration\Steps\V303ShortenTitleFloor;
+use App\Core\Database\Migration\Steps\V304ShortenTitleFloor;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Tasks\User\Rename\ShortenFilenames;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
- * V303 gives every saved run of Shorten Long Paths for Windows that held the old default of
+ * V304 gives every saved run of Shorten Long Paths for Windows that held the old default of
  * Fewest Characters Kept in the Title, 20, the new default of 12, keeps any number a person chose,
  * and leaves the show's and the folder's floors, another task's options, and a run that started.
  */
-final class V303ShortenTitleFloorTest extends LibraryMutationDatabaseTest
+final class V304ShortenTitleFloorTest extends LibraryMutationDatabaseTest
 {
-    private const string TASK = V303ShortenTitleFloor::TASK_KEY;
+    private const string TASK = V304ShortenTitleFloor::TASK_KEY;
 
     private const string OTHER_TASK = 'eb7dd9e5';
 
@@ -73,16 +73,16 @@ final class V303ShortenTitleFloorTest extends LibraryMutationDatabaseTest
     /** The step's numbers are the task's own defaults, so the step moves a stored value to what a new run takes. */
     public function testTheStepsDefaultsAreTheTasks(): void
     {
-        self::assertSame(ShortenFilenames::DEFAULT_FEWEST_TITLE_CHARACTERS, V303ShortenTitleFloor::NEW_DEFAULT);
-        self::assertSame(ShortenFilenames::OPTION_FEWEST_TITLE_CHARACTERS, V303ShortenTitleFloor::OPTION);
-        self::assertSame(['fewest_title_characters' => 12, 'x' => 1], V303ShortenTitleFloor::options(self::TASK, ['fewest_title_characters' => 20, 'x' => 1]));
-        self::assertSame(['fewest_title_characters' => 20], V303ShortenTitleFloor::options(self::OTHER_TASK, ['fewest_title_characters' => 20]));
+        self::assertSame(ShortenFilenames::DEFAULT_FEWEST_TITLE_CHARACTERS, V304ShortenTitleFloor::NEW_DEFAULT);
+        self::assertSame(ShortenFilenames::OPTION_FEWEST_TITLE_CHARACTERS, V304ShortenTitleFloor::OPTION);
+        self::assertSame(['fewest_title_characters' => 12, 'x' => 1], V304ShortenTitleFloor::options(self::TASK, ['fewest_title_characters' => 20, 'x' => 1]));
+        self::assertSame(['fewest_title_characters' => 20], V304ShortenTitleFloor::options(self::OTHER_TASK, ['fewest_title_characters' => 20]));
     }
 
     private function applyTwice(): void
     {
-        $step = new V303ShortenTitleFloor();
-        self::assertSame([303, true], [$step->targetVersion(), $step->describe() !== '']);
+        $step = new V304ShortenTitleFloor();
+        self::assertSame([304, true], [$step->targetVersion(), $step->describe() !== '']);
         foreach ([1, 2] as $_) {
             self::assertSucceeded($step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger));
         }

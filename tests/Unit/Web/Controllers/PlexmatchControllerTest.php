@@ -103,7 +103,7 @@ final class PlexmatchControllerTest extends TestCase
 
         self::assertStringContainsString('Write .plexmatch Files is queued for this series.', $plexmatch->getBody());
         self::assertStringContainsString('role="status"', $plexmatch->getBody());
-        self::assertStringContainsString('Rename to Episode Order is queued for this series.', $rename->getBody());
+        self::assertStringContainsString('Rename Files to Episode Order is queued for this series.', $rename->getBody());
         $keys = new TaskRegistry();
         self::assertSame([
             ['task_key' => $keys->keyFor(WritePlexmatchFiles::class), 'target_paths' => ['/tv/Some Show'], 'trigger_source' => 'manual'],

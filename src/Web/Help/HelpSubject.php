@@ -39,7 +39,7 @@ enum HelpSubject: string
     /** What an order change does to a series that Plex holds in two libraries, which the Set Episode Order in Plex dialog asks about. */
     case EpisodeOrderTwoLibraries = 'episode-order-two-libraries';
 
-    /** Why Rename to Episode Order keeps watch history, which its Keep Watch History option asks about. */
+    /** Why Rename Files to Episode Order keeps watch history, which its Keep Watch History option asks about. */
     case RenameKeepsWatchHistory = 'rename-keeps-watch-history';
 
     /** Why Write .plexmatch Files keeps watch history, which its Keep Watch History option asks about. */
@@ -111,7 +111,7 @@ enum HelpSubject: string
             self::EpisodeOrderNotOffered => 'Why Plex does not offer an episode order',
             self::EpisodeOrderUnreadAccounts => 'Why the watch history of some accounts cannot be put back',
             self::EpisodeOrderTwoLibraries => 'What an episode order change does to a series in two libraries',
-            self::RenameKeepsWatchHistory => 'Why Rename to Episode Order keeps watch history',
+            self::RenameKeepsWatchHistory => 'Why Rename Files to Episode Order keeps watch history',
             self::WritePlexmatchKeepsWatchHistory => 'Why Write .plexmatch Files keeps watch history',
             self::RemovePlexmatchKeepsWatchHistory => 'Why Remove .plexmatch Files keeps watch history',
             self::WatchMarkDatedToday => 'Why a watched mark put back shows as watched today',
