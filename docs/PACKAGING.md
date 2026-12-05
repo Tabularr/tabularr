@@ -514,8 +514,12 @@ macOS 27, curl calls `pipe2` only on a macOS that has it, which is why `weak_imp
 
 `--twice` builds a second time from nothing and compares the bytes. The work folder's path is fixed,
 because it is compiled in, Go derives the file's UUID from its build ID, and `ar` stamps no time. The
-compiler is not pinned, so another Mac can give other bytes. Were two builds on one Mac to differ in
-their UUID and signature alone, the pin would rest on the one built file: its SHA-256, the recipe's, the
+compiler is not pinned, so another Mac can give other bytes: two builds on macOS 15.6, with the command
+line tools and SDK 15.5, give the same bytes as each other and other bytes than the pin, measured on
+2026-12-04. The `.toolchain.txt` beside the runtime names the Mac, its tools, and the version of the
+macOS SDK, which `xcrun` gives when it is asked for the macOS SDK by name, and the SDK's
+`SDKSettings.json` gives when it does not. Were two builds on one Mac to differ in their UUID and
+signature alone, the pin would rest on the one built file: its SHA-256, the recipe's, the
 `.toolchain.txt` beside it, and the comparison, which shows every section to be the same. Were they to
 differ anywhere else, the script stops, and nothing is pinned.
 

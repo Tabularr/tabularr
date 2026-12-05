@@ -108,6 +108,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
         });
         $task->method('execute')->willReturnCallback(function () use ($scenario): Result {
             $this->executions++;
+            $this->messages[] = 'execute';
             if ($scenario === 'disappears') {
                 $this->db->exec('DELETE FROM jobs WHERE id = 1');
             } elseif (str_starts_with($scenario, 'cancel-during')) {
@@ -196,6 +197,15 @@ final class TaskWorkerServiceCoverageTest extends TestCase
                 public function countAfterRun(): void
                 {
                     ($this->counted)();
+                }
+            }], [new class (function (): void {
+                $this->messages[] = 'folder views built before the run';
+            }) implements \App\Core\Database\Changes\RunStartBuild {
+                public function __construct(private readonly \Closure $built) {}
+
+                public function buildBeforeRun(): void
+                {
+                    ($this->built)();
                 }
             }]),
         );
@@ -318,6 +328,23 @@ final class TaskWorkerServiceCoverageTest extends TestCase
         if ($times === 1) {
             $counted = array_search('shared counts counted again', $this->messages, true);
             self::assertTrue(array_search('validate', $this->messages, true) < $counted && $counted < count($this->messages) - 1, implode(' | ', $this->messages));
+        }
+    }
+
+    /**
+     * The worker builds the Folder views a page read in the last day once its task is validated and
+     * before the task runs, so the task's writes have not begun, and never for a run that did not
+     * reach its task.
+     */
+    #[DataProvider('endings')]
+    public function testTheWorkerBuildsTheFolderViewsBeforeItsTaskRuns(string $scenario, int $times): void
+    {
+        $this->buildWorker($scenario);
+        $this->worker->runJob(1)->log(new ResultHandler($this->logger), __METHOD__);
+        self::assertSame($times, count(array_keys($this->messages, 'folder views built before the run', true)), implode(' | ', $this->messages));
+        if ($times === 1) {
+            $built = array_search('folder views built before the run', $this->messages, true);
+            self::assertTrue(array_search('validate', $this->messages, true) < $built && $built < array_search('execute', $this->messages, true), implode(' | ', $this->messages));
         }
     }
 

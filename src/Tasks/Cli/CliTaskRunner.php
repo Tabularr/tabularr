@@ -568,6 +568,8 @@ final class CliTaskRunner
     private function runBatchTask(string $taskKey, array $taskOptions = []): int
     {
         $this->applyMemoryLimit($taskKey, $taskOptions);
+        // Before the task's first write, as the task worker does, see KeptFolderViews::buildBeforeRun().
+        $this->sharedCounts->prepareBeforeRun();
         $result = $this->batchTaskCliExecutor->execute($taskKey, $taskOptions);
         $this->resultHandler->log($result, __METHOD__);
         // A batch task run here runs outside the task worker, so it counts again what its writes

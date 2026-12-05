@@ -274,6 +274,66 @@ final class EmptiedTitleHandoverTest extends TestCase
         }
     }
 
+    /**
+     * A library removed and added again at one album's folder only: the removal left every file of
+     * the artist title deleted on its item, the first scan of the new library brings back one
+     * album's files and relinks them, and the artist title then holds no live file. The other
+     * album's files were never relinked, so the album took only some of the artist's files and
+     * takes neither the TMDB record, the chosen match, nor the media server row. It takes the
+     * hiding, as every new title of a split does.
+     */
+    public function testANewTitleThatTookOnlyTheFilesItsLibraryBroughtBackTakesNoMatch(): void
+    {
+        [$artist, [$first, $second], $moves] = $this->artistSplitIntoAlbums();
+        [$artistItem] = array_keys($moves);
+        [$firstItem, $secondItem] = array_keys($moves[$artistItem]);
+        $this->providerRecord($artist, 5, 'tmdb');
+        $this->providerChoice($artist, 'tmdb', "provider_id = '603', confirmed_at = '" . self::BEFORE . "', hidden_at = '" . self::BEFORE . "'");
+        $this->db()->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, created_at, updated_at)
+            VALUES ($artist, 4, 'plex', '5150', '" . self::BEFORE . "', '" . self::BEFORE . "')");
+        // The second album's files stay on the artist's item, deleted with the removed library.
+        $this->db()->exec("UPDATE media_files SET media_item_id = $artistItem, deleted_at = '" . self::BEFORE . "', deleted_reason = 'library_deleted' WHERE media_item_id = $secondItem");
+        $this->db()->exec("DELETE FROM media_titles WHERE id = $second");
+
+        self::assertSame(1, self::assertSucceeded($this->handOverRelinks([$artistItem => [$firstItem => 2]], self::SINCE)));
+
+        self::assertSame([(string) $artist], $this->column('SELECT media_title_id FROM metadataprovider_titles'), 'the TMDB record names the artist, not the album');
+        self::assertSame(['tmdb:-:-:-:-:' . self::BEFORE . ':-:-:-:-'], $this->choiceRows($first));
+        self::assertSame([(string) $artist], $this->column('SELECT media_title_id FROM mediaserver_titles'));
+    }
+
+    /**
+     * Two libraries added in a removed library's folder, one at each album, are scanned apart. The
+     * first scan relinks one album's files while the artist title still holds the other's, and
+     * walks its folder to the end, so it forgets those relinks. The second scan empties the artist
+     * title with only its own relinks written down, and its album took one of two albums' files,
+     * so it takes neither the TMDB record, the chosen match, nor the media server row.
+     */
+    public function testATitleSplitByTwoScansThatRanApartGivesItsMatchToNeither(): void
+    {
+        [$artist, [$first, $second], $moves] = $this->artistSplitIntoAlbums();
+        [$artistItem] = array_keys($moves);
+        [$firstItem, $secondItem] = array_keys($moves[$artistItem]);
+        $this->providerRecord($artist, 5, 'tmdb');
+        $this->providerChoice($artist, 'tmdb', "provider_id = '603', confirmed_at = '" . self::BEFORE . "', hidden_at = '" . self::BEFORE . "'");
+        $this->db()->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, created_at, updated_at)
+            VALUES ($artist, 4, 'plex', '5150', '" . self::BEFORE . "', '" . self::BEFORE . "')");
+        // The first scan: the second album's files are still the artist's and live.
+        $this->db()->exec("UPDATE media_files SET media_item_id = $artistItem WHERE media_item_id = $secondItem");
+        self::assertSame(0, self::assertSucceeded($this->handOverRelinks([$artistItem => [$firstItem => 2]], self::SINCE)), 'the artist still holds a file');
+        self::assertSucceeded($this->handover()->forgetWaitingUnder([self::ARTIST . '/ColleGrove (2016)']));
+        self::assertSame([], $this->owedRows(), 'fixture precondition: the first scan forgot its relinks');
+
+        // The second scan relinks the other album's files.
+        $this->db()->exec("UPDATE media_files SET media_item_id = $secondItem WHERE media_item_id = $artistItem");
+        self::assertSame(1, self::assertSucceeded($this->handOverRelinks([$artistItem => [$secondItem => 2]], self::NOW)));
+
+        self::assertSame([(string) $artist], $this->column('SELECT media_title_id FROM metadataprovider_titles'), 'the TMDB record names the artist, not the second album');
+        self::assertSame(['tmdb:-:-:-:-:' . self::BEFORE . ':-:-:-:-'], $this->choiceRows($second));
+        self::assertSame([(string) $artist], $this->column('SELECT media_title_id FROM mediaserver_titles'));
+        self::assertSame([], $this->choiceRows($first), 'the first album took nothing, because the artist still held a file then');
+    }
+
     /** `media_title_metadata_choices`: the first source and the language a person chose go to every new title. */
     public function testEachNewTitleTakesTheMetadataChoices(): void
     {

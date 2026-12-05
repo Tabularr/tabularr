@@ -40,7 +40,7 @@ class PlannerStatisticsRefresher
      * alarming. That can only happen if a process died between the two statements, which
      * the transaction is there to prevent.
      */
-    private const string BUMP_TABLE = '__planner_stats_bump';
+    public const string BUMP_TABLE = '__planner_stats_bump';
 
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $sqliteStatementRunner;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Database\Schema;
 
 use App\Core\Database\MainConnection;
+use App\Core\Database\PlannerStatisticsRefresher;
 use App\Core\Database\SqlIdentifier;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LogCategory;
@@ -128,8 +129,17 @@ final class SchemaDdlOperations
      * planner then takes a scan of that index as free and keeps doing so after the table
      * fills, until the next `ANALYZE`. With no row the planner assumes a large index and seeks.
      *
-     * This connection reloads `sqlite_stat1` afterwards, because it keeps the zero counts its own
-     * `ANALYZE` loaded until it reloads, and it serves the rest of its process, a first scan included.
+     * Every open connection then plans from the statistics `sqlite_stat1` holds, because the
+     * migrator calls this last, after the walk or the build has analyzed its tables. `ANALYZE`
+     * moves no schema cookie, and a web worker that read the schema while the walk ran, after a
+     * step added an index and before the walk analyzed it, otherwise keeps planning without that
+     * index's statistics until it restarts: after an upgrade from 0.1.0-beta a file's detail
+     * panel read every Plex episode and took 7 to 25 seconds. So a throwaway table is created and
+     * dropped, which moves the cookie, and each other connection reloads the schema and its
+     * statistics at its next read, as {@see \App\Core\Database\PlannerStatisticsRefresher} does
+     * after a refresh. Moving the cookie does not reload the connection that moved it, so this
+     * connection reloads `sqlite_stat1` itself, because it keeps the zero counts its own `ANALYZE`
+     * loaded until it reloads, and it serves the rest of its process, a first scan included.
      */
     public function forgetEmptyStatistics(): int
     {
@@ -141,11 +151,41 @@ final class SchemaDdlOperations
             return 0;
         }
         $forgotten = $this->db->changes();
+        $this->moveMainSchemaCookie();
         if ($this->db->exec('ANALYZE main.sqlite_schema') === false) {
             $this->logger->warning('Could not reload the planner statistics: ' . $this->db->lastErrorMsg(), LogCategory::forClass(self::class));
         }
 
         return $forgotten;
+    }
+
+    /**
+     * Creates and drops the throwaway table in the main database, which moves its schema cookie so
+     * every other open connection reloads the schema with its statistics. Inside the caller's
+     * transaction, as in the fresh build, the pair joins it and the cookie moves at its commit;
+     * otherwise it runs in a transaction of its own, so a process that dies between the two
+     * statements leaves no table behind.
+     */
+    private function moveMainSchemaCookie(): void
+    {
+        $table = 'main.' . SqlIdentifier::quote(PlannerStatisticsRefresher::BUMP_TABLE);
+        $own = !$this->db->inTransaction();
+        if ($own && $this->db->exec('BEGIN IMMEDIATE') === false) {
+            $this->logger->warning('Could not begin moving the schema cookie, so open connections keep their planner statistics: ' . $this->db->lastErrorMsg(), LogCategory::forClass(self::class));
+            return;
+        }
+        /* sql-identifier: the table name is a class constant quoted through SqlIdentifier */
+        $moved = $this->db->exec('CREATE TABLE IF NOT EXISTS ' . $table . ' (x)') !== false;
+        if ($moved) {
+            /* sql-identifier: the table name is a class constant quoted through SqlIdentifier */
+            $moved = $this->db->exec('DROP TABLE IF EXISTS ' . $table) !== false;
+        }
+        if (!$moved) {
+            $this->logger->warning('Could not move the schema cookie, so open connections keep their planner statistics: ' . $this->db->lastErrorMsg(), LogCategory::forClass(self::class));
+        }
+        if ($own) {
+            $this->db->exec($moved ? 'COMMIT' : 'ROLLBACK');
+        }
     }
 
     /**

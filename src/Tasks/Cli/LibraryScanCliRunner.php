@@ -136,6 +136,8 @@ final class LibraryScanCliRunner
         $scanSummary = null;
         $scanStats = null;
         $startTitleId = $cliTaskJobId !== null ? $this->scanNotifier->begin() : null;
+        // Before the scan's first write, as the task worker does, see KeptFolderViews::buildBeforeRun().
+        $this->sharedCounts->prepareBeforeRun();
         try {
             $scanResult = $this->libraryScanTask->run($gates);
             $targeted = CliTargetPathResolver::dirsOnly($this->runOptions) !== []

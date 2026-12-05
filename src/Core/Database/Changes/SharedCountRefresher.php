@@ -14,7 +14,8 @@ namespace App\Core\Database\Changes;
  *
  * A task run also counts again the counts of {@see RunEndCount} as it ends, through
  * {@see refreshAfterRun()}, which the web kernel never calls, because those counts take too long
- * to add to a person's own action.
+ * to add to a person's own action. As a run starts, before its first write, it builds what the
+ * run's first pages would otherwise build, through {@see prepareBeforeRun()}, see {@see RunStartBuild}.
  *
  * It runs no task work and is never called from the scheduling tick, which only enqueues, see
  * CODING_STANDARDS "Scheduling".
@@ -24,12 +25,25 @@ final class SharedCountRefresher
     /**
      * @param list<SharedCountSource> $sources
      * @param list<RunEndCount> $afterRun
+     * @param list<RunStartBuild> $beforeRun
      */
     public function __construct(
         private readonly SharedCounts $counts,
         private readonly array $sources,
         private readonly array $afterRun = [],
+        private readonly array $beforeRun = [],
     ) {}
+
+    /**
+     * Builds, for the process that runs a task, what the run's first pages would otherwise build
+     * while the run writes, as the run starts and before its first write, see {@see RunStartBuild}.
+     */
+    public function prepareBeforeRun(): void
+    {
+        foreach ($this->beforeRun as $build) {
+            $build->buildBeforeRun();
+        }
+    }
 
     /**
      * Counts again every stale value the sources keep, and stores each for every worker. With

@@ -149,9 +149,12 @@ All notable changes to this project are documented here. The format follows
   of a million files a filtered Folder View, such as one that shows only series, took 1 to 2.5
   seconds a page for as long as the scan ran. Tabularr now keeps the files and folders of each
   Folder View opened during a scan and counts again only the files that changed since, so every
-  page after the first opens in about 300 ms and shows the same counts a full count does. The
-  first page of each view during a scan takes 1 to 5 seconds, because it reads the whole view
-  once.
+  page after the first opens in about 300 ms and shows the same counts a full count does. A task
+  run that starts reads, before its first write, each Folder View opened in the last day, so the
+  first page of those views opens in about 300 ms too, and only a view nobody opened that day
+  takes 1 to 5 seconds on its first page during a scan. A view whose filter reads a file's general
+  MediaInfo, such as one of the files with no subtitles, is kept the same way rather than counted
+  in full for each batch.
 - **UI — The slim band covers the library band too, so the media table stays where it is.** With
   Band Height set to Slim, the band above the media table was one 44 px line for a file or a
   selection but went back to the 122 px library band whenever nothing was selected, so the table
@@ -246,7 +249,10 @@ All notable changes to this project are documented here. The format follows
   from that condition's own table, such as the Plex episodes added this week or the series with no
   TVDB ID, and counts the files those rows belong to, with the same count as before. The update
   adds an index on the date each media server and Sonarr, Radarr, or Lidarr added a title, a season,
-  an episode, or a file, which takes a few seconds on a large library.
+  an episode, or a file, which takes a few seconds on a large library. A series episode's details
+  still open in about a third of a second, because the lookup of an episode's media server rows
+  reads them by the episode rather than by that index, which on a database without statistics for
+  the new index read every Plex episode for each one and took about a minute.
 - **Deploy — The third-party notices no longer name libedit and ncurses as part of the Linux
   runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
   Kerberos used them and it already left that runtime, so the build no longer makes them and the
@@ -264,6 +270,17 @@ All notable changes to this project are documented here. The format follows
   was merged into" on, follows in the same paragraph in the ordinary text color. The *Record Gone*
   line of a confirmed match, on the *Missing TMDB* and *Missing TVDB* views and on a provider's
   source in the detail panel, is orange only for "TMDB no longer has this record." in the same way.
+- **Desktop — The menu of the Windows tray icon follows the Windows theme.** It is dark when Windows
+  uses the dark app mode and light when it uses the light one, as the Start menu and File Explorer
+  are, and a theme changed while the icon runs shows the next time the menu opens. It was always
+  light.
+- **Security — A page in the Tabularr window may call the window, and a page in a browser still may
+  not.** The window carries out a page's calls, such as opening a file or starting a drag, through
+  an address of its own, which the page's security policy refused, so each call was refused once and
+  sent another way, and the window's console logged every refusal. A page that Tabularr serves to
+  its own window on the same computer now allows that address, `http://ipc.localhost` on Windows
+  and `ipc:` on macOS and Linux, and a page that Tabularr serves to a browser, on the same computer
+  or another one, allows no address but Tabularr's own, as before.
 
 ### Fixed
 
@@ -310,6 +327,21 @@ All notable changes to this project are documented here. The format follows
   runner's memory, so a restart within the five minutes asked again straight away and the tooltip
   lost the time. It is now kept in the runtime database until a pass stores an answer.
 
+- **Performance — Pages are fast right after an update, without a restart.** The web workers that
+  showed the "Updating" page kept the database statistics they read before the update, so after an
+  update from 0.1.0-beta on a large library a file's detail panel in the Flat view took 7 to 25
+  seconds, and some reached the 15-second limit, until Tabularr restarted. The update now tells
+  every open connection to read the statistics it wrote, and the panel opens in under a quarter of
+  a second.
+- **Library — A title split by two scans gives its confirmed match to neither part.** When a new
+  library inside a removed one split a title into two, and one scan was stopped or the two halves
+  were scanned apart, the last part a scan relinked took the whole title's TMDB or TheTVDB record,
+  the match a person confirmed, and the media server's row. A part now takes them only when it
+  holds every file of the title, as when one scan relinks them all.
+- **Backup — Counts are right after a restore.** A restored backup could reach again a count of
+  changes that the replaced database had already passed, and a stored count of the replaced
+  database, such as the moved titles that wait for a decision, then showed until a later write.
+  The restore now moves the restored database's counts past every count the replaced one reached.
 - **UI — The feedback website's notice of one message says "Read it in the Inbox:".** It said
   "Read them" for one message too.
 - **Library — A video's `.trickplay` folder and its folder in `Subs` follow it in every task that
@@ -588,6 +620,29 @@ All notable changes to this project are documented here. The format follows
   reading it as a change, so Clean Subtitle Files rewrote a clean UTF-16 subtitle and said its encoding
   was converted to UTF-8, and Fix Subtitle Files rewrote one whose cues it kept as they were. Both now
   leave it as they leave the same subtitle in UTF-8, and the subtitle preview still says it is not UTF-8.
+- **Desktop — A drag from File Explorer onto the Tabularr window on Windows no longer writes a log
+  line that says the page held no drop target.** A drag crosses the window's invisible resize
+  border before it reaches the page, and the window took that border for a page that had lost its
+  drop target, so nearly every drag wrote the line and registered the targets again. Only a drag
+  that really meets a page without a drop target now writes a line.
+- **Desktop — Notifications on Windows name Tabularr as their sender from the first start.** A
+  notification raised soon after Tabularr was installed named its sender
+  `com.tabularr.tabularr.shell` until Windows had indexed the Start menu shortcut. Setup now
+  registers the name and the icon for that ID itself. The window that waits for a port another
+  program holds says only that Tabularr does not share its port and that the program should be
+  closed.
+- **Desktop — On a Mac, the Tabularr window trusts a Server installed by Homebrew only in Homebrew's
+  own folders.** The window took any program under a folder named `Cellar/tabularr` for a Server
+  that Homebrew installed. It now trusts one only under `/opt/homebrew/Cellar/tabularr` and
+  `/usr/local/Cellar/tabularr`, the two folders Homebrew installs into.
+- **Desktop — On Linux, the start screen says that another copy of Tabularr holds the port when it
+  does.** When the program that holds Tabularr's port is a Tabularr Server of the same account, the
+  start screen says that another copy of Tabularr is using the port, and that you should open that
+  copy or stop it first, in the same words as on a Mac.
+- **Deploy — The toolchain record of the Mac runtime names the version of the macOS SDK it was built
+  with.** It asks `xcrun` for the version of the macOS SDK by name, and reads the SDK's
+  `SDKSettings.json` when `xcrun` names none. On macOS 27.2, whose `xcrun` names no version unless
+  it is asked for an SDK by name, the record held no version.
 
 ## [0.1.0-beta] - 2026-12-03
 

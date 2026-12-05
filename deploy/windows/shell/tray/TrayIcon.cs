@@ -167,6 +167,9 @@ namespace Tabularr.Tray
             signInSeparator.Visible = false;
             menu.Items.Add(signInSeparator);
             menu.Opening += delegate { ShowSignIn(); };
+            // The menu takes the Windows theme each time it opens, so a theme changed while the icon runs
+            // shows at once. See TrayTheme.
+            menu.Opening += delegate { TrayTheme.Apply(menu, TrayTheme.SystemIsDark()); };
 
             ToolStripItem exitItem = menu.Items.Add("Exit");
             exitItem.ToolTipText = "Close this icon, and choose whether to stop Tabularr as well.";
