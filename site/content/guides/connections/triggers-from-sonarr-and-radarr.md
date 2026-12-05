@@ -1,5 +1,5 @@
 ---
-title: Triggers from Sonarr and Radarr
+title: Triggers from other apps
 description: A trigger runs one task on each file Sonarr, Radarr, Lidarr, or Bazarr hands over, as soon as it arrives and with nothing to start by hand.
 order: 4
 where:
@@ -66,9 +66,9 @@ Save the options first as a task preset on {page:Settings.TaskPresets}, such as 
 
 ## Add the trigger
 
-Open {page:Settings.Triggers} and choose *Add Trigger*. Choose what fires it, media managers or subtitles, and the calling app. The wizard then takes three steps.
+Open {page:Settings.Triggers} and choose *Add Trigger*. Choose what fires it, *Media managers*, *Subtitles*, or *Custom* for a script or another app, and then the calling app. The wizard then takes three steps. {page:Setup} can also add a trigger for each Sonarr, Radarr, Lidarr, and Bazarr you connected, as [Let Setup add it for you](#let-setup-add-it-for-you) says.
 
-1. On *Trigger*, choose the *Task* and its *Preset*. The *Name* follows the calling app and the task, such as Sonarr: *Clean Subtitle Files*, until you type your own. When you edit a trigger that still has the name Tabularr gave it and choose another task, the name follows the new task too. The list leaves out the tasks that need a person to look at each file first, such as *Retime Subtitle Files*, and the tasks that undo something you did, because a trigger runs its task on every new file unattended. It also leaves out the tasks that always work on the same things and not on the new file, such as *Rebuild Title Metadata*, which works on every title, and *Save Watch History*, which works on every media server, because every call would do all of their work again.
+1. On *Trigger*, choose the *Task* and its *Preset*. The *Name* follows the calling app and the task, such as Sonarr: *Clean Subtitle Files*, until you type your own. When you edit a trigger that still has the name Tabularr gave it and choose another task, the name follows the new task too. The list leaves out the tasks that need a person to look at each file first, such as {task:e4fe9391}, and the tasks that undo something you did, because a trigger runs its task on every new file unattended. It also leaves out the tasks that always work on the same things and not on the new file, such as {task:ea85805a}, which works on every title, and {task:eaed39c0}, which works on every media server, because every call would do all of their work again.
 2. On *Access*, choose the *Token* the calling app sends, or *Create Token* to make one for it. The wizard offers only tokens that may fire a trigger.
 3. On *Set up*, the wizard saves the trigger and shows what to paste into the other app. For Sonarr, Radarr, or Lidarr with a connection on {page:Settings.Connections}, it also asks that app whether it reaches Tabularr, and offers to add the webhook for you, as [Let Tabularr add the webhook](#let-tabularr-add-the-webhook) says.
 
@@ -94,54 +94,14 @@ A name in the last two rows, `host.containers.internal` or the service name, wor
 
 Inside a container, `localhost` is the container itself, so a URL that starts with `http://localhost` fails from there. [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists every case, Docker Desktop and host networking included, and [The computer's address](../monitoring/uptime-monitors.md#the-computers-address) says how to find it.
 
-## Let Setup add it for you
-
-{page:Setup}'s *Automation* step adds a trigger for each Sonarr, Radarr, Lidarr, and Bazarr you connected, and writes the webhook into each app for you. On a first run every app is checked, so uncheck one before you save to leave it as it is. The boxes *Setup* checks wait for *Save and Continue*, so leaving the step another way adds no webhook. It runs {task:bb3ab062} on each file the media manager hands over, so a new episode shows up as soon as Sonarr has imported it.
-
-1. Check *Tabularr Address*, the address at which your apps call Tabularr. The step fills in the address your browser used. When an app runs in a container or on another computer, use the address of the computer that runs Tabularr, as [Check the address in the URL](#check-the-address-in-the-url) says.
-2. Choose the check button beside it. Each app sends Tabularr a test message, the way its own Test button does, and the step names each app that reached Tabularr and why another did not. The check adds nothing to the media managers.
-3. Open the list of what *Setup* adds under each app to read what the save writes, then save the step.
-
-The save creates an API token and a trigger named after the connection, such as Sonarr: *Library Scan*, and adds a Webhook connection named Tabularr in the media manager. That connection posts to the trigger's URL, sends the token as its password, and has *On File Import*, *On File Upgrade*, and *On Rename* checked, or *On Release Import*, *On Upgrade*, and *On Rename* in Lidarr. Setup leaves *On Episode File Delete* and *On Movie File Delete* unchecked, so check it yourself in Sonarr or Radarr for [Repair a moved title](#repair-a-moved-title).
-
-When Sonarr, Radarr, or Lidarr already has a trigger, because you saved the step before or made the trigger yourself under the name *Setup* gives it, the save keeps that trigger and the task it runs. The list of what *Setup* adds under that media manager then names the trigger's task, such as *Scan & Update*, and not *Library Scan*.
-
-<!-- fold Why is the token the password, and not in the URL? -->
-
-Sonarr sends the username and password with every call in a request header, which Tabularr reads as the token. A web address is written into logs and history along the way, so a token in it would leak with them. The URL holds only the trigger's ID and name.
-
-<!-- /fold -->
-
-*Use a Different Address for Each App* gives each app an address of its own, for an app that reaches Tabularr by another route, such as Radarr in a Docker network. Each app's webhook calls its own address, and *Tabularr Address* stays the one Tabularr's links use.
-
-The save itself ends at once, and Tabularr then asks each checked app in the background, so the step can move on while an app takes its time. Each app sends Tabularr a test message before it saves a webhook, and Tabularr waits up to 40 seconds for each app. A list at the top of the *Automation* step shows each app that Tabularr is still asking, and then each app's result as soon as that app answers or the wait ends. Leaving the step or the page does not stop it, and the list shows the results when you open the step again. While Tabularr still asks an app, saving the step again changes nothing and says so.
-
-Saving the step again changes nothing in an app whose webhook already calls its trigger at the same address. When the address changed, the save writes the webhook again with a new token and revokes the old one. Every event you checked in the media manager yourself, such as *On Episode File Delete*, stays checked. Setup remembers which connection each trigger is for, so renaming the connection or the trigger changes nothing here. When the media manager cannot reach Tabularr at the address, the save sends it no token, saves nothing, and the step says why, because the media manager's own test of a webhook would carry the token to whatever answers there.
-
-For Bazarr, the save writes the trigger's address into Bazarr's one webhook, with `token` as the username and the token as the password. A webhook that already calls a trigger of Tabularr keeps calling it, with that trigger's task. When the webhook calls something else, such as Autopulse, the step asks in a dialog before it replaces that address, and leaves it as it is when you answer *Cancel*. Bazarr sends no test message to an address it has not saved, so the check button leaves Bazarr out. Instead, before the save writes Bazarr's webhook, Tabularr sends a check message to the address itself, and when that message does not reach this Tabularr, the save sends Bazarr no token, changes nothing in Bazarr, and the step says why.
-
-Unchecking an app that is set up switches its trigger off and leaves the webhook in the media manager, so checking it again is all it takes. Setup never rewrites a webhook it did not add. When the media manager already holds one named Tabularr that calls something else, the save says so, and you rename or remove that one in the media manager first. An app that does not answer when the step opens is left as it is. When you gave the trigger that *Setup* added a task that a trigger cannot start, the save names the trigger and the reason and leaves it off, and you change its task on {page:Settings.Triggers} before you save the step again.
-
-### After you change Tabularr's port
-
-A webhook keeps the port it was written with, so after you change `server.port` each app still calls the old port. {page:Settings.Status} then shows *Webhooks may still call the old port* with an *Update Webhooks* button. It asks each app for the webhook named Tabularr that *Setup* added, and moves it to the new port on the same host, with a new token. It changes no other webhook, so one you added yourself keeps its address. When an app does not answer, the note under *Health* names it and the button stays, so choose it again once that app is up. The item then names only the apps whose webhook is still to move, and the next click asks only those.
-
-While the apps answer, the button reads *Updating Webhooks…* and cannot be clicked, and the item says which apps Tabularr is asking. Each app sends a test message to the new port before it saves a webhook, and Tabularr waits up to 40 seconds for each app. Tabularr asks every app at the same time in the background, so the click ends at once, and the item shows each app's result as soon as that app answers or its wait ends. Leaving the page does not stop the move, and the item shows the results when you come back. A second click, or the same button in another browser tab, moves nothing while a move runs, and a page you reload during the move shows it at work.
-
-When a firewall on the computer that runs Tabularr does not allow the new port, the apps' test messages get no answer and no app saves its webhook. The note then names each app and the port, and says that a firewall is the likely cause. Allow the port, and choose *Update Webhooks* again. On Windows the note adds that the Windows Firewall rule named Tabularr may still allow only the old port: running the Tabularr installer again moves the rule to the new port, or an administrator runs the command the note gives. Sonarr and Radarr can take up to two minutes to give up a test that a firewall held, and a click in that time can still report a timeout for one of them, so wait a moment and choose the button once more.
-
-An app whose connection is turned off on {page:Settings.Connections} is not asked, so its webhook keeps the old port. The item stays and names that app until you turn its connection on and choose *Update Webhooks* again. While only such apps are left, the item has no button, and it offers *Update Webhooks* again once one of them is turned on. Removing the connection of an app Tabularr no longer uses ends the item.
-
-An app that saves its webhook after the 40 seconds Tabularr waits, as a slow Sonarr can, is named as not answering, and its webhook may already name the new port with a token Tabularr took back. The next *Update Webhooks*, or the next save of the *Automation* step in {page:Setup}, writes that app's webhook again with a new token, whatever port it already names.
-
 ## Set it up in Sonarr or Radarr
 
 In Sonarr or Radarr, open *Settings → Connect*, choose the plus button, and choose Webhook.
 
-1. Enable *On File Import*, *On File Upgrade*, and *On Rename*, the three that *Setup* checks. A new Webhook starts with most boxes checked, and each one left on adds rows to the trigger's *Activity*, so uncheck the others.
+1. Enable *On File Import*, *On File Upgrade*, and *On Rename*, the three that *Setup* checks. A new Webhook starts with every event checked, and each one left on adds rows to the trigger's *Activity*, so uncheck the others.
 2. Set *Method* to `POST` and paste the *Webhook URL* from the wizard, with the address [checked](#check-the-address-in-the-url).
 3. Set *Username* to `token` and *Password* to the token the wizard shows.
-4. Choose Test, then *Save*.
+4. Choose *Test*, then *Save*.
 
 Sonarr's Test runs nothing. The trigger only checks that its task and presets still exist, and Sonarr reports a failure when one was deleted.
 
@@ -230,6 +190,46 @@ Keep `-File`, because with it PowerShell takes the path as it is. Windows runs n
 ### Check the token by hand
 
 *PowerShell Prompt* is a third format, for checking the token and the task by hand at a PowerShell prompt. It asks for a path and takes no variable, and a source cannot run it.
+
+## Let Setup add it for you
+
+{page:Setup}'s *Automation* step adds a trigger for each Sonarr, Radarr, Lidarr, and Bazarr you connected, and writes the webhook into each app for you. On a first run every app is checked, so uncheck one before you save to leave it as it is. The boxes *Setup* checks wait for *Save and Continue*, so leaving the step another way adds no webhook. It runs {task:bb3ab062} on each file the media manager hands over, so a new episode shows up as soon as Sonarr has imported it.
+
+1. Check *Tabularr Address*, the address at which your apps call Tabularr. The step fills in the address your browser used. When an app runs in a container or on another computer, use the address of the computer that runs Tabularr, as [Check the address in the URL](#check-the-address-in-the-url) says.
+2. Choose the check button beside it. Each app sends Tabularr a test message, the way its own Test button does, and the step names each app that reached Tabularr and why another did not. The check adds nothing to the media managers.
+3. Open the list of what *Setup* adds under each app to read what the save writes, then save the step.
+
+The save creates an API token and a trigger named after the connection, such as Sonarr: *Library Scan*, and adds a Webhook connection named Tabularr in the media manager. That connection posts to the trigger's URL, sends the token as its password, and has *On File Import*, *On File Upgrade*, and *On Rename* checked, or *On Release Import*, *On Upgrade*, and *On Rename* in Lidarr. Setup leaves *On Episode File Delete* and *On Movie File Delete* unchecked, so check it yourself in Sonarr or Radarr for [Repair a moved title](#repair-a-moved-title).
+
+When Sonarr, Radarr, or Lidarr already has a trigger, because you saved the step before or made the trigger yourself under the name *Setup* gives it, the save keeps that trigger and the task it runs. The list of what *Setup* adds under that media manager then names the trigger's task, such as *Scan & Update*, and not *Library Scan*.
+
+<!-- fold Why is the token the password, and not in the URL? -->
+
+Sonarr sends the username and password with every call in a request header, which Tabularr reads as the token. A web address is written into logs and history along the way, so a token in it would leak with them. The URL holds only the trigger's ID and name.
+
+<!-- /fold -->
+
+*Use a Different Address for Each App* gives each app an address of its own, for an app that reaches Tabularr by another route, such as Radarr in a Docker network. Each app's webhook calls its own address, and *Tabularr Address* stays the one Tabularr's links use.
+
+The save itself ends at once, and Tabularr then asks each checked app in the background, so the step can move on while an app takes its time. Each app sends Tabularr a test message before it saves a webhook, and Tabularr waits up to 40 seconds for each app. A list at the top of the *Automation* step shows each app that Tabularr is still asking, and then each app's result as soon as that app answers or the wait ends. Leaving the step or the page does not stop it, and the list shows the results when you open the step again. While Tabularr still asks an app, saving the step again changes nothing and says so.
+
+Saving the step again changes nothing in an app whose webhook already calls its trigger at the same address. When the address changed, the save writes the webhook again with a new token and revokes the old one. Every event you checked in the media manager yourself, such as *On Episode File Delete*, stays checked. Setup remembers which connection each trigger is for, so renaming the connection or the trigger changes nothing here. When the media manager cannot reach Tabularr at the address, the save sends it no token, saves nothing, and the step says why, because the media manager's own test of a webhook would carry the token to whatever answers there.
+
+For Bazarr, the save writes the trigger's address into Bazarr's one webhook, with `token` as the username and the token as the password. A webhook that already calls a trigger of Tabularr keeps calling it, with that trigger's task. When the webhook calls something else, such as Autopulse, the step asks in a dialog before it replaces that address, and leaves it as it is when you answer *Cancel*. Bazarr sends no test message to an address it has not saved, so the check button leaves Bazarr out. Instead, before the save writes Bazarr's webhook, Tabularr sends a check message to the address itself, and when that message does not reach this Tabularr, the save sends Bazarr no token, changes nothing in Bazarr, and the step says why.
+
+Unchecking an app that is set up switches its trigger off and leaves the webhook in the media manager, so checking it again is all it takes. Setup never rewrites a webhook it did not add. When the media manager already holds one named Tabularr that calls something else, the save says so, and you rename or remove that one in the media manager first. An app that does not answer when the step opens is left as it is. When you gave the trigger that *Setup* added a task that a trigger cannot start, the save names the trigger and the reason and leaves it off, and you change its task on {page:Settings.Triggers} before you save the step again.
+
+### After you change Tabularr's port
+
+A webhook keeps the port it was written with, so after you change `server.port` each app still calls the old port. {page:Settings.Status} then shows *Webhooks may still call the old port* with an *Update Webhooks* button. It asks each app for the webhook named Tabularr that *Setup* added, and moves it to the new port on the same host, with a new token. It changes no other webhook, so one you added yourself keeps its address. When an app does not answer, the note under *Health* names it and the button stays, so choose it again once that app is up. The item then names only the apps whose webhook is still to move, and the next click asks only those.
+
+While the apps answer, the button reads *Updating Webhooks…* and cannot be clicked, and the item says which apps Tabularr is asking. Each app sends a test message to the new port before it saves a webhook, and Tabularr waits up to 40 seconds for each app. Tabularr asks every app at the same time in the background, so the click ends at once, and the item shows each app's result as soon as that app answers or its wait ends. Leaving the page does not stop the move, and the item shows the results when you come back. A second click, or the same button in another browser tab, moves nothing while a move runs, and a page you reload during the move shows it at work.
+
+When a firewall on the computer that runs Tabularr does not allow the new port, the apps' test messages get no answer and no app saves its webhook. The note then names each app and the port, and says that a firewall is the likely cause. Allow the port, and choose *Update Webhooks* again. On Windows the note adds that the Windows Firewall rule named Tabularr may still allow only the old port: running the Tabularr installer again moves the rule to the new port, or an administrator runs the command the note gives. Sonarr and Radarr can take up to two minutes to give up a test that a firewall held, and a click in that time can still report a timeout for one of them, so wait a moment and choose the button once more.
+
+An app whose connection is turned off on {page:Settings.Connections} is not asked, so its webhook keeps the old port. The item stays and names that app until you turn its connection on and choose *Update Webhooks* again. While only such apps are left, the item has no button, and it offers *Update Webhooks* again once one of them is turned on. Removing the connection of an app Tabularr no longer uses ends the item.
+
+An app that saves its webhook after the 40 seconds Tabularr waits, as a slow Sonarr can, is named as not answering, and its webhook may already name the new port with a token Tabularr took back. The next *Update Webhooks*, or the next save of the *Automation* step in {page:Setup}, writes that app's webhook again with a new token, whatever port it already names.
 
 ## See what each request did
 

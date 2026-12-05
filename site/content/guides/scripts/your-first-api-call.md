@@ -42,7 +42,7 @@ Choose *Create Token*. The token joins the list with its first characters showin
 Put the token in a variable, so that every command below sends it without your typing it again.
 
 <!-- tabs -->
-<!-- tab Linux -->
+<!-- tab Linux and macOS -->
 
 Open a terminal and run this, with your token in place of `your-token`. Ctrl+Shift+V pastes in a terminal on Linux, and Cmd+V on macOS.
 
@@ -85,7 +85,7 @@ A variable is a name that holds a value for later. These lines store the token u
 Every address below starts with `http://tabularr:7676`. Replace `tabularr` with the address of the computer that runs Tabularr, or with `localhost` when you type the commands on that computer itself. [The computer's address](../monitoring/uptime-monitors.md#the-computers-address) shows how to find it. When Tabularr serves on another port than 7676, use that port.
 
 <!-- tabs -->
-<!-- tab Linux -->
+<!-- tab Linux and macOS -->
 
 `| jq` hands the answer to `jq`, which lays it out on several lines.
 
@@ -146,11 +146,13 @@ A script names a task by its key, eight letters and digits that never change, ra
 This page starts {task:05b7ea32}, which reads the release group, source, and resolution from each file's name where the library lacks them, and changes no file.
 
 <!-- tabs -->
-<!-- tab Linux -->
+<!-- tab Linux and macOS -->
 
 ```console title="Terminal"
 $ curl -s "http://[[tabularr]]:7676/api/v1/tasks?limit=500" -H "Authorization: Bearer $TABULARR_TOKEN" | jq -r '.data[] | .key + "  " + .name' | grep -i release
 05b7ea32  Re-read Release Facts
+5184af5c  Add Release Group Tags
+7d7227cb  Find Mixed Release Groups
 ```
 
 `jq` prints each task's key and name on a line of its own, and `grep -i release` keeps the lines that hold `release`, in capitals or not. Leave out `| grep -i release` to list every task.
@@ -166,11 +168,15 @@ $tasks.data | Where-Object name -like '*release*' | Select-Object key, name
 key      name
 ---      ----
 05b7ea32 Re-read Release Facts
+5184af5c Add Release Group Tags
+7d7227cb Find Mixed Release Groups
 ```
 
 `-like '*release*'` keeps the names that hold `release`, in capitals or not. `$tasks.data | Select-Object key, name` lists every task.
 
 <!-- /tabs -->
+
+Three tasks hold `release` in their names, and the key this page needs is `05b7ea32`, the one beside Re-read Release Facts.
 
 `limit=500` asks for up to 500 tasks at once, so one request lists them all. [Paging](../../api/start-here/paging.md) reads a list longer than one page, such as every title in a library.
 
@@ -179,7 +185,7 @@ key      name
 [Launch a job](/api/jobs/launch-job) starts a task by its `taskKey`. Tabularr answers at once with the new job, and the run goes on without the script waiting for it.
 
 <!-- tabs -->
-<!-- tab Linux -->
+<!-- tab Linux and macOS -->
 
 ```console title="Terminal"
 $ curl -s -X POST http://[[tabularr]]:7676/api/v1/jobs -H "Authorization: Bearer $TABULARR_TOKEN" -H "Content-Type: application/json" -d '{"taskKey":"05b7ea32"}' | jq '.data | {id, taskName, status, queuedAt}'
@@ -222,7 +228,7 @@ $job.data | Select-Object id, taskName, status, queuedAt
 [Get a job](/api/jobs/get-job) answers how far a job has got.
 
 <!-- tabs -->
-<!-- tab Linux -->
+<!-- tab Linux and macOS -->
 
 Put your job's ID in place of `47856`.
 
@@ -293,6 +299,6 @@ When the request never reaches Tabularr at all, the address or the port is wrong
 
 - [The API reference](/api) lists every call with the scope it needs, the fields it takes, and an example answer.
 - [Tokens and scopes](../../api/start-here/tokens-and-scopes.md) says what each permission allows, and how a token maps paths for a script on another computer.
-- [Triggers from Sonarr and Radarr](../connections/triggers-from-sonarr-and-radarr.md) starts a task each time Sonarr or Radarr imports a file, with no script to write.
+- [Triggers from other apps](../connections/triggers-from-sonarr-and-radarr.md) starts a task each time Sonarr or Radarr imports a file, with no script to write.
 - [Task presets](../tasks/task-presets.md) saves a set of options once, and a launch names it by `presetUids`.
 - [Write a script task](writing-a-script-task.md) adds a task of your own, which the API starts like any other.

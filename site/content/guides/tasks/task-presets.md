@@ -77,11 +77,11 @@ No two presets of one task share a name, whatever the capitals, though two tasks
 
 ## Presets that come with Tabularr
 
-{task:dca621c0}, {task:2b024fe0} and {task:47b73511} ship presets of their own. They come first in every preset menu, under *Built-in* and with a lock.
+{task:dca621c0}, {task:2b024fe0}, and {task:47b73511} ship presets of their own. They come first in every preset menu, under *Built-in* and with a lock.
 
 A built-in preset is read only. *View* opens it, with both tabs to read, and *Duplicate* makes a copy that you can change. An upgrade may improve a built-in preset's options, and your copy stays as you saved it. An upgrade may also put one built-in preset in the place of another, and then every schedule and trigger that ran the old one runs the new one.
 
-A new install also starts with four presets of {task:c89a360c}: Anime Dual Audio, English First, Flags from Titles, and Original Language First. They are your own, to change or delete, and none of them removes a track. An install you upgrade gets none by itself. *Templates* in the *Tracks Preset Builder* has them too.
+A new install also starts with four presets of {task:c89a360c}: Anime Dual Audio, English First, Flags from Titles, and Original Language First. They are your own, to change or delete, and none of them removes a track. An install you upgrade gets none by itself. *Templates…* in the *Tracks Preset Builder* has them too.
 
 ## Presets of Edit Tracks
 

@@ -138,9 +138,9 @@ If you chose Don't Allow, the scan and {page:Settings.Status} say that macOS has
 
 ## On Windows
 
-A Windows drive letter belongs to the session that mapped it, which is your own sign-in. Setup runs Tabularr in your Windows account unless you choose otherwise, and there it sees every drive you see, a mapped `Z:` and RaiDrive, rclone, or Google Drive included. Type the path as you see it in File Explorer.
+A Windows drive letter belongs to the session that mapped it, which is your own sign-in. The Windows installer runs Tabularr in your Windows account unless you choose otherwise, and there it sees every drive you see, a mapped `Z:` and RaiDrive, rclone, or Google Drive included. Type the path as you see it in File Explorer.
 
-As a Windows Service, Tabularr runs in a session of its own, so it does not see your `Z:` drive at all. Setup lists each library the service cannot see before you switch to it, and once the service runs, a warning on {page:Settings.Status} names any library on such a drive. The rest of this section is for that choice.
+As a Windows Service, Tabularr runs in a session of its own, so it does not see your `Z:` drive at all. The installer lists each library the service cannot see before you switch to it, and once the service runs, a warning on {page:Settings.Status} names any library on such a drive. The rest of this section is for that choice.
 
 ### Use the share's own path
 
@@ -159,37 +159,49 @@ The service runs as a built-in Windows account, Network Service on a new install
 ```powershell title="Run the service as another account"
 & 'C:\Program Files\Tabularr\deploy\windows\install-service.ps1' `
     -DataDir         C:\ProgramData\Tabularr `
-    -ServiceAccount  .\[[<account>]] `
-    -ServicePassword '[[<password>]]'
+    -ServiceAccount  .\[[account]] `
+    -ServicePassword '[[password]]'
 ```
 
-Replace `<account>` with the account's name and `<password>` with its password. Keep `.\` in front of an account of this computer, and write a domain account as `DOMAIN\name`. The script grants the account the right to log on as a service, and gives the Tabularr service itself access to Tabularr's data folder. An update keeps the account. A share open to guests needs none of this, because Network Service opens it.
+Replace `account` with the account's name and `password` with its password. Keep `.\` in front of an account of this computer, and write a domain account as `DOMAIN\name`. The script grants the account the right to log on as a service, and gives the Tabularr service itself access to Tabularr's data folder. An update keeps the account. A share open to guests needs none of this, because Network Service opens it.
 
 Use an account whose only privilege is reading the share. Windows stores its password in the service's configuration, where an administrator of the machine can read it.
 
 ### Run Tabularr in your Windows account
 
-Some drives exist only in the session that made them: RaiDrive, an rclone mount you started yourself, Google Drive for desktop. No path reaches them from a service. Run *Setup* again and choose *In My Windows Account*, and Tabularr sees exactly the drives you see.
+Some drives exist only in the session that made them: RaiDrive, an rclone mount you started yourself, Google Drive for desktop. No path reaches them from a service. Run the Windows installer again and choose *In My Windows Account*, and Tabularr sees exactly the drives you see.
 
 | Behavior | In My Windows Account | As a Windows Service |
 |---|---|---|
 | Starts | When you sign in | About two minutes after the computer starts |
 | Runs while nobody is signed in | No | Yes |
 | Sees mapped drives and RaiDrive, rclone, or Google Drive | Yes | No |
-| Sees `\server\share` | Yes | With an account that can open it |
+| Sees `\\server\share` | Yes | With an account that can open it |
 | Installs its own updates | No, it downloads them for you to run | Only as Local System or an administrator account. As Network Service, the default, it downloads them for you to run |
 
-Choose the service only for a computer that stays on with nobody signed in, with every library on a local disk or a `\server\share` path.
+Choose the service only for a computer that stays on with nobody signed in, with every library on a local disk or a `\\server\share` path.
 
 ## When a share is asleep or gone
 
 A share that is down when you add it is still your library, so *Add Anyway* in the path dialog saves it after you confirm. While a path cannot be opened, {page:Settings.Libraries} says so above the libraries and lists the paths under *Show the Paths*, and *Check Again* asks again.
 
-A scan skips a path it cannot open and keeps every file it already indexed there. On Linux, a Windows or Samba share whose server stops answering can stay mounted for a few minutes and show an empty folder. The scan keeps every file indexed there too, and its message says that the share is mounted but lists nothing, so scan again once the share answers. Shares that are mounted and do not answer hold the scan for up to 2 minutes in all, and the scan says so in its message. After that the scan goes on with the other paths, keeps every file on the silent shares, and says to scan again once they answer. A share whose server stops answering while the scan lists its folders gets the same 2 minutes, counted from when the scan first had to wait for it, and a share that answers within them is listed to the end. When the scan had to wait for a share before it started, its result says which share and for how long. A scan of folders inside a library, such as one *Monitor for Changes* starts, that finds none of them ends as completed with the reason, and raises no failed-task alert. A scan whose every path is on shares that do not answer ends the same way, whether it names a show's folder or a whole library. A scan of a whole library that cannot open any of it for another reason fails. In the path dialog such a share gets a line saying it has not answered, with *Check Again* in place of *Add Anyway*, because saving it would wait on the same silence.
+A scan skips a path it cannot open and keeps every file it already indexed there. Its message says what it found, so you know to scan again once the share answers:
+
+- On Linux, a Windows or Samba share whose server stops answering can stay mounted for a few minutes and show an empty folder. The scan keeps every file indexed there, and its message says that the share is mounted but lists nothing.
+- Shares that are mounted and do not answer hold the scan for up to 2 minutes in all. After that the scan goes on with the other paths, keeps every file on the silent shares, and says to scan again once they answer.
+- A share whose server stops answering while the scan lists its folders gets the same 2 minutes, counted from when the scan first had to wait for it, and a share that answers within them is listed to the end. When the scan had to wait for a share before it started, its result says which share and for how long.
+
+A scan of folders inside a library, such as one *Monitor for Changes* starts, that finds none of them ends as completed with the reason, and raises no failed-task alert. A scan whose every path is on shares that do not answer ends the same way, whether it names a show's folder or a whole library. A scan of a whole library that cannot open any of it for another reason fails.
+
+In the path dialog, a share that does not answer gets a line that says so, with *Check Again* in place of *Add Anyway*, because saving it would wait on the same silence.
 
 A share that stops answering partway through a scan keeps every file the scan had not reached yet. The scan's result names the share and says how many files it kept, and a scan after the share is back checks them again. The scan reads no media info on that share either, so it ends rather than waiting for the share, and the next scan reads what it skipped. A share that stops answering later, while the scan reads media info, is waited for 2 minutes at most, and then its remaining files wait for the next scan in the same way. *Re-read MediaInfo* skips such a share too, and its files keep the media info they had.
 
-A share that stops answering while a task copies or moves a file to it or from it, as *Move Files* and *Import Files* do, holds that file for many minutes, because the computer's own system waits for the share's server to come back before it gives up the bytes it has not sent yet. The file then fails with "The share stopped answering", and the sentence under it names the share's folder and says that the original is untouched. *Cancel Task* in the task monitor ends the wait at once. Once the share answers again, run the task again: it removes the partial copy and copies or moves the files that are left. A task that has not reached a file yet when the share that holds it stops answering cannot tell that file from one that was deleted, so it asks whether the share itself still answers. When it does not, each file that is left fails with "The share stopped answering" and a sentence that names the share, rather than being skipped as not found, and running the task again once the share is back takes those files.
+A share that stops answering while a task copies or moves a file to it or from it, as *Move Files* and *Import Files* do, holds that file for many minutes, because the computer's own system waits for the share's server to come back before it gives up the bytes it has not sent yet. Then:
+
+- The file fails with "The share stopped answering", and the sentence under it names the share's folder and says that the original is untouched. *Cancel Task* in the task monitor ends the wait at once.
+- A file the task has not reached yet cannot be told from one that was deleted, so the task asks whether the share itself still answers. When it does not, each file that is left fails the same way, rather than being skipped as not found.
+- Once the share answers again, run the task again. It removes the partial copy and copies or moves the files that are left.
 
 A share mounted in a folder inside a library, such as `/media/films/nas` inside a library at `/media/films`, leaves an empty folder behind when it unmounts. The scan keeps the files of that folder in each of these cases, and its result says which one it found:
 
@@ -197,7 +209,13 @@ A share mounted in a folder inside a library, such as `/media/films/nas` inside 
 - An earlier scan saw a share mounted there.
 - A systemd automount, which mounts a share the moment something opens its folder, cannot reach the share.
 
-A folder that still holds most of the files the scan found there before is scanned as usual, so an `/etc/fstab` line you no longer use does not stop scans of a folder that holds the files itself. A share you mount by hand with the `mount` command is learned the first time a scan sees it mounted, also when you mount it on the library path itself or on a folder above it, such as a share on `/mnt/nas` for a library at `/mnt/nas/Films`. Once a share above a library unmounts, the scan says the share is not mounted, rather than that the library folder was renamed. Before that scan, its empty folder looks like one you emptied, so its files are marked missing until a scan with the share back finds them again. A folder that still holds most of the files the scan found there before is an ordinary folder, and a file gone from it is marked missing. A folder that holds other things, such as a show folder a program wrote into it while the share was unmounted, is still a share that is away, so its files are kept. The scan does not open a folder whose share is away, so nothing a program writes into it, such as that show folder or a single file, is added to the library, and once the share is mounted again its files are found as they were.
+How the scan tells such a folder from one you emptied:
+
+- A folder that still holds most of the files the scan found there before is an ordinary folder. It is scanned as usual, and a file gone from it is marked missing, so an `/etc/fstab` line you no longer use does not stop scans of a folder that holds the files itself.
+- A folder that holds other things, such as a show folder a program wrote into it while the share was unmounted, is still a share that is away, so its files are kept. The scan does not open it, so nothing a program writes into it is added to the library, and once the share is mounted again its files are found as they were.
+- A share you mount by hand with the `mount` command is learned the first time a scan sees it mounted, also when you mount it on the library path itself or on a folder above it, such as a share on `/mnt/nas` for a library at `/mnt/nas/Films`. Before that scan, its empty folder looks like one you emptied, so its files are marked missing until a scan with the share back finds them again.
+
+Once a share above a library unmounts, the scan says the share is not mounted, rather than that the library folder was renamed.
 
 If a share you mounted by hand in a folder inside a library is gone for good, delete its folder, and the next scan forgets the share and marks its files missing. If you mounted it on the library path itself, that folder is the library's own, so remove the path from its library in {page:Settings.Libraries} rather than delete the folder. The scan's warning says which of the two to do.
 

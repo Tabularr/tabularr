@@ -98,7 +98,7 @@ A scan that finds up to 100 new files reads the *Detailed MediaInfo* of each one
 Even the fast read takes a little of every new file to learn its tracks, and on disks that read slowly, such as very full or fragmented ones, that can be most of a first scan's time. {setting:scan.read_mediainfo}, in the *Performance* section of {page:Settings.Scanning}, turns that step off. A scan then adds your files and asks your apps about them, and the files wait for their tracks. {page:Settings.Libraries} says how many files wait and has a button that starts {task:a3596770}, which reads them when it suits you. Turn the setting on again and the next scan reads the files still waiting.
 
 <!-- fold Where is the setting, and what are tracks? -->
-The setting is an advanced one, so turn on *Show advanced* at the top of {page:Settings.Scanning} to see it. A file's tracks are its video, audio, and subtitle streams, which the *Media Table* shows in its columns.
+The setting is an advanced one, so turn on *Show advanced* in the page header of {page:Settings.Scanning} to see it. A file's tracks are its video, audio, and subtitle streams, which the *Media Table* shows in its columns.
 <!-- /fold -->
 
 ## What a scan does with a missing file
@@ -111,13 +111,14 @@ Scans you did not start, such as one from a schedule, a changed folder, or Sonar
 
 ## Monitor for changes
 
-*Monitor for Changes* is checked on a new path, and a change on disk starts a scan of the title folder that changed. A film saved straight into the library's folder, outside a folder of its own, starts a scan of that one film. The scan waits for {setting:library.watch_debounce_seconds} of quiet in that folder first, 15 seconds unless you change it, so a copy in progress is scanned once it ends. The *Watch* column of the path shows one of three values:
+*Monitor for Changes* is checked on a new path, and a change on disk starts a scan of the title folder that changed. A film saved straight into the library's folder, outside a folder of its own, starts a scan of that one film. The scan waits for {setting:library.watch_debounce_seconds} of quiet in that folder first, 15 seconds unless you change it, so a copy in progress is scanned once it ends. The *Watch* column of the path shows one of four values:
 
 - *Live* while the folder is watched.
 - *Off* when you turned monitoring off for it.
 - *Limit reached* when Linux cannot watch that many folders, which the next section covers.
+- *Inactive* when this computer cannot watch folders at all, such as when inotify-tools or fswatch is missing. Its tooltip says why.
 
-A change in a library whose first scan has not started yet starts no scan, and a scheduled scan leaves that library out, so a library you chose *Later* for in *Setup* stays as it is until you start its first scan. The Media page and {page:Settings.Libraries} show a notice with a *Start First Scan* button until then.
+A change in a library whose first scan has not started yet starts no scan, and a scheduled scan leaves that library out, so a library you chose *Later* for in *Setup* stays as it is until you start its first scan. The {page:MediaTable} and {page:Settings.Libraries} show a notice with a *Start First Scan* button until then.
 
 | Where the library is | What is reported |
 |---|---|
@@ -145,11 +146,11 @@ The Linux kernel, the core of the system, has settings that programs can read an
 To raise the limit, open a terminal and run the two commands *Status* shows, with the number it gives. The first raises the limit now, and the second keeps it after a restart. With 524,288 as the number they read:
 
 ```bash
-sudo sysctl fs.inotify.max_user_watches=524288
+sudo sysctl fs.inotify.max_user_watches=[[524288]]
 ```
 
 ```bash
-echo fs.inotify.max_user_watches=524288 | sudo tee /etc/sysctl.d/60-tabularr-inotify.conf
+echo fs.inotify.max_user_watches=[[524288]] | sudo tee /etc/sysctl.d/60-tabularr-inotify.conf
 ```
 
 `sudo` asks for your password and shows nothing as you type it. Tabularr reads the new limit within half a minute, watches the path, and the item on *Status* clears by itself. Each watch takes about a kilobyte of memory, and only while a folder is watched, so a higher limit costs nothing until it is used.
@@ -162,7 +163,7 @@ If you would rather not raise it, open the path's menu on {page:Settings.Librari
 
 A scan that starts seconds after a file arrives often reads the media servers before they have seen the file. Tabularr reads that title again later with {task:aaae34bd}, up to six times over about two hours, until each server lists the new file. A server that does not watch its folders finds the file at its own next library scan, and the next *Library Scan* after it reads the title.
 
-Sonarr, Radarr, and Lidarr find a file renamed outside them only when they rescan its title. Whatever a connection's *Scan Requests* says, {task:8f33f57a} reads such a title again an hour and a day after the scan, so the file shows up once the media manager finds it on its own. After that the title is left to the media manager, and a change the media manager reports for it reads it once more. With *All Changes*, a scan that finds such a file also asks for a rescan with {task:eb7dd9e5}, and reads the title again once the rescan ends. More than 25 such titles at once queues another run for the rest, chained until every one has been asked. A title whose file is still being copied, such as one Sonarr is moving to another drive, waits until the copy has finished, for up to 12 hours, so the media manager does not record part of it. When the titles are more than a quarter of a Sonarr, Radarr, or Lidarr library, Tabularr asks for one rescan of the whole library instead. It asks title by title while the media manager is moving a title or one of those titles is still being copied, because a rescan of the whole library would reach that copy too.
+Sonarr, Radarr, and Lidarr find a file renamed outside them only when they rescan its title. Whatever a connection's *Scan Requests* says, {task:8f33f57a} reads such a title again an hour and a day after the scan, so the file shows up once the media manager finds it on its own. With *All Changes*, a scan that finds such a file also asks the media manager to rescan the title with {task:eb7dd9e5}. [Choose what it is told](../connections/sonarr-radarr-and-lidarr.md#choose-what-it-is-told) says how Tabularr asks, and when it asks for a rescan of the whole library instead.
 
 ---
 
