@@ -145,6 +145,14 @@ class ScannedFilePipeline
      */
     private array $bazarrArrivals = [];
 
+    /**
+     * The new files this pass found and has not written yet, which {@see writeNewFiles()} writes
+     * together in one transaction.
+     *
+     * @var list<ScannedFile>
+     */
+    private array $pendingNewFiles = [];
+
     private readonly VolumeSettleWait $volumeSettleWait;
 
     public function __construct(
@@ -479,6 +487,9 @@ class ScannedFilePipeline
                     );
                     $this->recordFirstScanStart($filePath);
                 }
+                // The slice's companions find their episode among its media, and the next slice
+                // starts from what this one wrote.
+                $this->writeNewFiles($state);
             }
 
             // Hand the slice's unseen paths to the cross-slice ledger and drop everything else
@@ -901,6 +912,7 @@ class ScannedFilePipeline
 
             case FileClass::Restored:
                 \assert($classification->restoredId !== null);
+                $this->writeNewFiles($state);
                 $state->incrementSlowPathChecks();
                 $this->logger->verbose('Slow path for: ' . $filePath, LogChannel::LIBRARY_SCAN);
                 $restoredId = $classification->restoredId;
@@ -933,6 +945,11 @@ class ScannedFilePipeline
         $this->logger->verbose('Slow path for: ' . $filePath, LogChannel::LIBRARY_SCAN);
 
         \assert($classification->scannedFile !== null);
+        // A rename, move, relink, or change can name a title or an item a pending new file
+        // creates, so those files are written first. See writeNewFiles().
+        if ($classification->class !== FileClass::New) {
+            $this->writeNewFiles($state);
+        }
 
         // This is the one refusal point for every disposition that can mint identity.
         //
@@ -1918,6 +1935,81 @@ class ScannedFilePipeline
 
         $this->logger->verbose('New file: ' . $scanned->filePath, LogChannel::LIBRARY_SCAN);
 
+        // A file that is its own title, a film kept loose, is written at once, because the next
+        // part of the same film finds its title through this file's row. See LooseSideFileTitles.
+        if ($scanned->titlePath === PathNormalizer::normalize($scanned->filePath)) {
+            $this->writeNewFiles($state);
+            $this->writeNewFileAlone($scanned, $state);
+
+            return;
+        }
+        $this->pendingNewFiles[] = $scanned;
+        if (count($this->pendingNewFiles) >= SettingsRegistry::SCAN_NEW_FILES_PER_WRITE) {
+            $this->writeNewFiles($state);
+        }
+    }
+
+    /**
+     * Writes the new files the pass has found and not written yet, each with its title, volume,
+     * entry, and item rows, in one {@see MediaWriteTransaction}.
+     *
+     * Each new file once took a transaction of its own, so each commit wrote again the index
+     * pages the next file of the same folder wrote too: a first scan on a lab guest wrote 207 KB
+     * for each file it found and waited on those writes, and 2,000 files committed one at a time
+     * took 761 ms against 320 ms committed 20 at a time. The rows of one file are always written
+     * in one transaction, so the identity chain is never written in part. A batch that fails is
+     * rolled back whole and its files are written again one at a time, so one file that cannot be
+     * written keeps none of the others out. A title created in the batch is cached for the rest of
+     * the scan only once the batch has committed, as {@see resolveTitle()} says.
+     *
+     * The pass writes its pending files before any other write about a file, because a renamed,
+     * moved, relinked, changed, or restored file can name a title or an item one of them creates,
+     * and before a slice's companions, which find their episode among the slice's media.
+     */
+    private function writeNewFiles(ScanState $state): void
+    {
+        $batch = $this->pendingNewFiles;
+        $this->pendingNewFiles = [];
+        if ($batch === []) {
+            return;
+        }
+
+        $registered = [];
+        $written = count($batch) === 1 ? null : $this->mediaWriteTransaction->run(function () use ($batch, $state, &$registered): Result {
+            // A retry after a busy database runs this again from the first file.
+            $registered = [];
+            foreach ($batch as $scanned) {
+                $inserted = $this->liveFileRegistrar->insertNewFileRow($scanned, $state->getCachedTitleId($scanned->titlePath));
+                if ($inserted->isFailure()) {
+                    return $inserted;
+                }
+                $registered[] = $inserted->getValue();
+            }
+
+            return Result::success('Wrote ' . CountFormatter::withNoun(count($batch), 'new file', 'new files') . ' together.', LogLevel::Debug);
+        });
+        if ($written instanceof Result && $written->isSuccess() && count($registered) === count($batch)) {
+            foreach ($batch as $index => $scanned) {
+                $this->afterNewFileWritten($scanned, $registered[$index], $state);
+            }
+
+            return;
+        }
+        if ($written !== null) {
+            $this->logger->verbose(sprintf(
+                'The %s of this batch were not written together (%s), so each is written alone.',
+                CountFormatter::withNoun(count($batch), 'new file', 'new files'),
+                $written instanceof Result ? $written->getMessage() : 'the transaction failed',
+            ), LogChannel::LIBRARY_SCAN);
+        }
+        foreach ($batch as $scanned) {
+            $this->writeNewFileAlone($scanned, $state);
+        }
+    }
+
+    /** Writes one new file in a transaction of its own. */
+    private function writeNewFileAlone(ScannedFile $scanned, ScanState $state): void
+    {
         $inserted = $this->mediaWriteTransaction->run(
             fn(): Result => $this->liveFileRegistrar->insertNewFileRow(
                 $scanned,
@@ -1933,8 +2025,15 @@ class ScannedFilePipeline
         if ($inserted->isFailure()) {
             return;
         }
-        $registered = $inserted->getValue();
+        $this->afterNewFileWritten($scanned, $inserted->getValue(), $state);
+    }
+
+    /** What follows a new file's rows once they have committed. */
+    private function afterNewFileWritten(ScannedFile $scanned, RegisteredFileRow $registered, ScanState $state): void
+    {
         $this->cacheTitleIfCommitted($scanned->titlePath, $registered, $state);
+        // The pass asked when it met the file, before the file's row was written.
+        $this->recordFirstScanStart($scanned->filePath);
         $this->followSubtitleChecks($registered->mediaFileId, $scanned, $state);
         $this->queueMediaInfoUnlessSuppressed($state, $registered->mediaFileId, $scanned->filePath);
         $state->queueLiveInsert($registered->mediaFileId, added: true);

@@ -3726,6 +3726,14 @@ final class SettingsRegistry
      */
     public const int SCAN_WALK_ROW_ANNOUNCE_FILES = 2000;
 
+    /**
+     * New files a library scan writes in one transaction, each with its title, volume, entry, and
+     * item rows. Committing each file alone wrote the index pages of its folder again for every
+     * file, which a first scan waited on, and a person's own write waits behind at most one batch.
+     * See {@see \App\Library\Scanner\ScannedFilePipeline} `writeNewFiles()`.
+     */
+    public const int SCAN_NEW_FILES_PER_WRITE = 100;
+
     /** Default seconds a watched folder must be idle before a scan fires. */
     public const int WATCH_DEBOUNCE_SECONDS = 15;
 
