@@ -59,6 +59,12 @@ final readonly class AppNames
      */
     public const string OTHER_CONTROLS = 'other_controls';
 
+    /**
+     * The names the app builds at run time from parts, which no whole string in its code holds,
+     * such as the trigger wizard's Media managers card that `ConnectionRole::pluralLabel()` makes.
+     */
+    public const string BUILT_NAMES = 'built_names';
+
     /** A Font Awesome glyph's class, the only text an icon field may hold. */
     public const string GLYPH = '/^fa-[a-z0-9]+(?:-[a-z0-9]+)*$/';
 
@@ -121,7 +127,7 @@ final readonly class AppNames
                 $names[self::BUTTON_ICONS][(string) $name] = ['glyph' => $glyph];
             }
         }
-        foreach ([self::BUTTONS, self::MENU_ITEMS, self::EITHER_BUTTONS, self::OTHER_CONTROLS] as $list) {
+        foreach ([self::BUTTONS, self::MENU_ITEMS, self::EITHER_BUTTONS, self::OTHER_CONTROLS, self::BUILT_NAMES] as $list) {
             $entries = is_array($data) && is_array($data[$list] ?? null) ? $data[$list] : [];
             foreach ($entries as $name) {
                 if (is_string($name)) {
@@ -287,8 +293,10 @@ final readonly class AppNames
                 }
             }
         }
-        foreach (array_keys($this->names[self::OTHER_CONTROLS] ?? []) as $name) {
-            $labels[] = (string) $name;
+        foreach ([self::OTHER_CONTROLS, self::BUILT_NAMES] as $list) {
+            foreach (array_keys($this->names[$list] ?? []) as $name) {
+                $labels[] = (string) $name;
+            }
         }
 
         return array_values(array_unique($labels));

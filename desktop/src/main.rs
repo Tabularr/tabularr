@@ -2228,43 +2228,7 @@ fn watch_for_the_app(window: WebviewWindow, shell: Arc<Shell>) {
         if let Ok(url) = endpoint.url().parse() {
             let _ = window.navigate(url);
         }
-
-        tell_of_a_listen_move(&window, endpoint);
     });
-}
-
-/// Says once, in a dialog, that an upgrade moved this install to this computer alone.
-///
-/// Its user is at this computer and is the one who can open it to the network again, so the
-/// dialog offers the Security page where that is done. The app and the Events page say it too.
-fn tell_of_a_listen_move(window: &WebviewWindow, endpoint: &Endpoint) {
-    let Some(moved) = endpoint.untold_listen_move() else {
-        return;
-    };
-    if let Err(error) = endpoint.mark_listen_move_told(&moved) {
-        eprintln!("[shell] could not record that the network notice was shown: {error}");
-    }
-
-    let open = "Open Security Settings".to_string();
-    let choice = window
-        .app_handle()
-        .dialog()
-        .message(
-            "Other devices no longer reach Tabularr. The update made it answer this computer only, \
-             because a device on your network could use it without signing in.\n\nTo use it from \
-             another device again, set a password, set Authentication Required to Enabled, then set \
-             Reachable From to Any Device on the Network and restart Tabularr.",
-        )
-        .title("Tabularr answers this computer only")
-        .kind(MessageDialogKind::Info)
-        .buttons(MessageDialogButtons::OkCancelCustom(open.clone(), "OK".into()))
-        .blocking_show_with_result();
-    if button_label(&choice) != open {
-        return;
-    }
-    if let Ok(url) = format!("{}settings/security#security-access-policy", endpoint.url()).parse() {
-        let _ = window.navigate(url);
-    }
 }
 
 /// Adds one `drag-in:` line about `window`'s drop targets to the start log, which only the

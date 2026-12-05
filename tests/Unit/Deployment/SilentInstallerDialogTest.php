@@ -32,7 +32,6 @@ final class SilentInstallerDialogTest extends TestCase
         'ShowPortHeldForm' => 'OfferPortHeldDialog calls it, which ReportPortHeld calls only when the wizard is not silent',
         'InitializeUninstallProgressForm' => 'its UninstallSilent branch returns before the question',
         'ConfirmServiceReach' => 'NextButtonClick calls it from the shape page only when the wizard is not silent',
-        'OfferServiceAccountMove' => 'NextButtonClick calls it only when ServiceAccountOfferApplies, which is false on a silent run',
         'NextButtonClick' => 'it shows the folder refusal only when the wizard is not silent, and a silent run meets the refusal in StopAndPrepare',
     ];
 
@@ -177,21 +176,6 @@ final class SilentInstallerDialogTest extends TestCase
             'Something other than NextButtonClick calls ConfirmServiceReach, which a silent run may reach.',
         );
 
-        self::assertStringContainsString(
-            "if ServiceAccountOfferApplies() then\n      OfferServiceAccountMove();",
-            $routines['NextButtonClick'],
-            'OfferServiceAccountMove is reached another way. ' . self::INTERACTIVE_ONLY['OfferServiceAccountMove'] . ' is what allows it a MsgBox.',
-        );
-        self::assertStringContainsString(
-            '(not WizardSilent)',
-            $routines['ServiceAccountOfferApplies'],
-            'The service account offer is made on a silent install again.',
-        );
-        self::assertSame(
-            1,
-            substr_count(implode('', array_diff_key($routines, ['OfferServiceAccountMove' => true])), 'OfferServiceAccountMove()'),
-            'Something other than NextButtonClick calls OfferServiceAccountMove, which a silent run may reach.',
-        );
 
         self::assertMatchesRegularExpression(
             '/MaintenancePage\.SelectedValueIndex := MaintenanceRepairIndex;/',

@@ -121,7 +121,7 @@ After you change Tabularr's port, the *Health* list names the apps whose webhook
 - After some apps moved and others did not, the item names only the apps that are left.
 - An app whose connection is turned off keeps the item showing, because its webhook may still call the old port. While only such apps are left, the item has no button, because Tabularr asks no app that is turned off.
 
-[Triggers from Sonarr and Radarr](../../guides/connections/triggers-from-sonarr-and-radarr.md#after-you-change-tabularrs-port) says what to do then.
+[Triggers from other apps](../../guides/connections/triggers-from-sonarr-and-radarr.md#after-you-change-tabularrs-port) says what to do then.
 
 ### An item about a library folder will not clear
 

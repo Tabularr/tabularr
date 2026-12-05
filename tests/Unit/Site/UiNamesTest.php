@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Site;
 
+use App\Connections\Registry\ConnectionRole;
 use PHPUnit\Framework\TestCase;
 use Site\Content\AppNames;
 use Site\Content\UiNames;
@@ -42,5 +43,21 @@ final class UiNamesTest extends TestCase
             JS);
 
         self::assertTrue(UiNames::fromRepository($repository, new AppNames([]))->has('Rename Selected Files'));
+    }
+
+    /**
+     * A name the app builds at run time from parts, such as the trigger wizard's Media managers
+     * card, which `ConnectionRole::pluralLabel()` makes, so no whole string in the code holds it.
+     * The names file carries each such name, so a page may mark it.
+     */
+    public function testANameTheAppBuildsAtRunTimeMayBeMarked(): void
+    {
+        $repository = dirname(__DIR__, 3);
+        $names      = UiNames::fromRepository($repository, AppNames::fromFile($repository . '/site/' . AppNames::FILE));
+
+        foreach (ConnectionRole::cases() as $role) {
+            self::assertTrue($names->has($role->label()), $role->label());
+            self::assertTrue($names->has($role->pluralLabel()), $role->pluralLabel());
+        }
     }
 }

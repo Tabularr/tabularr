@@ -3855,5 +3855,25 @@
         "Add to Lidarr",
         "Open tag settings in Sonarr",
         "Open tag settings in Radarr"
+    ],
+    "built_names": [
+        "Media manager",
+        "Media Manager",
+        "Media managers",
+        "Media Managers",
+        "Media server",
+        "Media Server",
+        "Media servers",
+        "Media Servers",
+        "Metadata provider",
+        "Metadata Provider",
+        "Metadata providers",
+        "Metadata Providers",
+        "Subtitle manager",
+        "Subtitle Manager",
+        "Subtitle managers",
+        "Subtitle Managers",
+        "Encoder",
+        "Encoders"
     ]
 }

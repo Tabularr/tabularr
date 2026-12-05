@@ -277,39 +277,10 @@ final class WindowsServiceLibraryGrantTest extends TestCase
 
         self::assertStringContainsString("\$NewServiceAccount = 'NT AUTHORITY\\NetworkService'", $script);
         self::assertStringContainsString(
-            "\$accountArgs = @('-KeepServiceAccount')\n    if (\$MoveServiceAccount -or -not (Test-ServiceStillRegistered)) {\n        \$accountArgs = @('-ServiceAccount', \$NewServiceAccount)\n    }",
+            "\$accountArgs = @('-KeepServiceAccount')\n    if (-not (Test-ServiceStillRegistered)) {\n        \$accountArgs = @('-ServiceAccount', \$NewServiceAccount)\n    }",
             $script,
         );
         self::assertStringContainsString('-DataDir $DataDir @accountArgs @controlArgs', $script);
-    }
-
-    /**
-     * Setup offers a person the move of a LocalSystem service once, and a silent run moves it
-     * only when /SERVICEACCOUNT=NetworkService asks.
-     */
-    public function testAKeptLocalSystemServiceIsOfferedTheMoveOnce(): void
-    {
-        $iss = $this->read('deploy/windows/installer/tabularr.iss');
-
-        preg_match('/function ServiceAccountOfferApplies\(\): Boolean;\nbegin\n(?<body>.*?)\nend;/s', $iss, $matches);
-        $applies = (string) ($matches['body'] ?? '');
-        self::assertStringContainsString('(not WizardSilent)', $applies, 'A silent run has nobody to offer the move to.');
-        self::assertStringContainsString("(ServiceAccountOfferAnswer = '')", $applies, 'The offer is made once.');
-        self::assertStringContainsString("(CompareText(RegisteredServiceAccount(), 'LocalSystem') = 0)", $applies);
-        self::assertStringContainsString('ShapeIsService()', $applies);
-
-        self::assertStringContainsString("ServiceAccountOfferAnswer := GetPreviousData('ServiceAccountOffer', '');", $iss);
-        self::assertStringContainsString("SetPreviousData(PreviousDataKey, 'ServiceAccountOffer', ServiceAccountOfferAnswer);", $iss);
-        self::assertStringContainsString("MoveServiceAccount := ServiceAccountMoveRequested();", $iss);
-        self::assertStringContainsString(
-            "if ServiceAccountOfferApplies() then\n      OfferServiceAccountMove();\n    ExamineTools();",
-            $iss,
-        );
-        self::assertStringContainsString(
-            "if ShapeIsService() and MoveServiceAccount then\n    Params := Params + ' -MoveServiceAccount';",
-            $iss,
-        );
-        self::assertStringContainsString('[switch] $MoveServiceAccount,', $this->read('deploy/windows/installer/post-install.ps1'));
     }
 
     /**

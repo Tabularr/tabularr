@@ -864,10 +864,9 @@ Every shape runs the same two steps in the same order, provision and then
   `deploy/windows/remove-firewall-rules.ps1`, removes Setup's three rules by name and every inbound
   rule for that `frankenphp.exe` or that `php.exe`. A rule is matched by its program and never by
   its name, so no rule of another program and no rule that names no program goes.
-- On a Desktop Server, the Windows Desktop shape or the Mac app, provisioning writes
-  `server.listen` once when it is absent. A fresh install gets `this_computer`, and the render
-  then binds the loopback addresses. An upgrade keeps the network only while every network
-  visitor signs in, and otherwise records `runtime/listen-scope-moved.txt` and prints why. See
+- On a Desktop Server, the Windows Desktop shape or the Mac app, a new install answers this
+  computer alone, because the config.json template carries `server.listen` at `this_computer`,
+  and the render then binds the loopback addresses. Provisioning never writes the key. See
   SECURITY.md "Who can connect".
 
 ## Supervision
@@ -1859,11 +1858,8 @@ a row goes missing or the wizard stops asking. The lister is the third script th
 in the staged installer folder. NETWORK_STORAGE.md "Setup names the libraries the service
 would miss" covers what the user sees.
 
-The same Next click offers a service Setup keeps on LocalSystem the move to NetworkService,
-once. `ServiceAccountOfferApplies` asks only on an interactive run with no recorded answer,
-and `RegisterPreviousData` keeps the answer in the uninstall entry. `/SERVICEACCOUNT=NetworkService`
-moves the service on any run. A new service always gets NetworkService from `post-install.ps1`.
-NETWORK_STORAGE.md "The account a new service runs as" covers what the account reaches.
+A new service always gets NetworkService from `post-install.ps1`, and a service an update keeps
+stays on its account. NETWORK_STORAGE.md "The account a new service runs as" covers what the account reaches.
 
 A downgrade first runs `bin/check-downgrade.php` against the data root. It compares the
 database and config schema versions on disk with the target build's, which `build-installer.ps1`

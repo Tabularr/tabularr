@@ -61,8 +61,6 @@ final class SettingReadMustUseRegistryDefaultRule implements Rule
         'App\\Web\\Controllers\\LibraryStatsController',
         // Worker boot compares persisted version state before its compare-and-set write.
         'App\\Web\\Services\\WebRuntimeBootstrapper',
-        // Worker boot claims the recorded move time the same way.
-        'App\\Web\\Security\\ListenScopeMoveEvent',
         // The first boot of a new install reads the starter presets marker before its compare-and-set.
         'App\\Web\\Services\\StarterPresetSeeder',
         // The first boot after a template change reads how far the copies were upgraded before its compare-and-set.

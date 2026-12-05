@@ -36,7 +36,7 @@ When a task renamed a file, the media manager still knows it by the old name. An
 
 <!-- task:needs 82dce7a0 -->
 
-*Run Task* does not offer it, and you never need to start it. It needs the webhook from [Triggers from Sonarr and Radarr](/guides/connections/triggers-from-sonarr-and-radarr). A start without upgrade records is refused.
+*Run Task* does not offer it, and you never need to start it. It needs the webhook that [Triggers from other apps](/guides/connections/triggers-from-sonarr-and-radarr) sets up. A start without upgrade records is refused.
 
 ## Options
 
