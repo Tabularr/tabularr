@@ -68,13 +68,15 @@ final class HotRequestStatementsTest extends TestCase
 
     /**
      * The statement runs each request makes today: steady on the worker that served it before,
-     * and first on the other worker.
+     * and first on the other worker. A budget rises only for a statement the request needs, as the
+     * Media page in Folder view's second worker did by one, because each worker writes once that a
+     * page read its kept Folder view, so a task run builds that view as it starts.
      *
      * @var array<string, array{steady: int, secondWorker: int}>
      */
     private const array BUDGETS = [
         'media page' => ['steady' => 73, 'secondWorker' => 105],
-        'media page in folder view' => ['steady' => 101, 'secondWorker' => 102],
+        'media page in folder view' => ['steady' => 101, 'secondWorker' => 103],
         'folder view block' => ['steady' => 32, 'secondWorker' => 32],
         'flat view block' => ['steady' => 27, 'secondWorker' => 28],
         'top bar alerts' => ['steady' => 27, 'secondWorker' => 27],
