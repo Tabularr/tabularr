@@ -60,7 +60,7 @@ The table opens on the preset you used last. {setting:ui.default_filter_preset} 
 
 *Edit filter presets* at the foot of the *Filters* menu opens the *Filter Preset Builder*. Each row of the builder is one rule.
 
-![The Filter Preset Builder with two audio language conditions](shot:filter-builder "Japanese first audio and English second, saved as one preset.")
+![The Filter Preset Builder with two audio language conditions and the column picker of the last one open](shot:filter-builder "Japanese first audio and English second, saved as one preset. The column picker groups the columns by their source.")
 
 | Field | Sets |
 |---|---|

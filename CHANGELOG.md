@@ -364,6 +364,27 @@ All notable changes to this project are documented here. The format follows
   of the first one open, so you see what its score is made of, and the Episode Orders picture shows
   Slam Dunk, an anime whose sources number its episodes differently.
 
+- **Docs — The website's picture of Compare Episodes shows an anime whose files no TMDB order fits.**
+  It shows The Prince of Tennis II in TMDB Aired, whose first season fits, so the *State* column
+  marks each later file that has a different number, needs a review, or is not in the order.
+
+- **Docs — The website's Episode Orders picture shows Slam Dunk's card as Episode Matching draws it
+  now,** with how many files each order holds at their own numbers and whether Plex offers it. The
+  Metadata Matches picture keeps Tom and Jerry, which its scenario now finds by the title's own
+  heading, so a later run shows it too.
+
+- **Docs — The website's Style Preset Builder picture shows the side where the styles are,** each
+  style's *When*, its *Style*, and the preview of a cell, and the Filter Preset Builder picture shows
+  the column picker of its last row open under the two rows above it.
+
+- **Docs — The website's pictures of the Custom Metadata Provider for Plex section, the preset
+  menu, and Edit Subtitles read more easily.** The section is taken in a narrower and taller window,
+  so its text reads without opening the picture, the preset menu shows *Share…* as a pointer over
+  it shows it, and the player of Edit Subtitles shows the episode's video.
+
+- **Docs — The home page's "Tabularr Metadata Provider" links to its guide,** as the other links of
+  the home page do.
+
 - **UI — The Episode Matching card shows what each order can do, and Set Episode Order in Plex keeps its settings over its list.**
   The name of each order in a series' season table opens a menu with *Use in Tabularr*, *Set in
   Plex…*, and *Compare Episodes*, and a note that you can close says so. The table says how many
@@ -542,6 +563,11 @@ All notable changes to this project are documented here. The format follows
   TheTVDB* or *Metadata from TheTVDB* line, on Metadata Matches, Compare Providers, and the detail
   panel, took the accent color under the pointer and disappeared into the band over artwork. It now
   keeps the text color and is underlined.
+- **UI — The Share dialog of a preset gives a too-large preset's message a line of its own.** "The
+  preset is too large to carry in an address" stood in a narrow column beside the buttons, where it
+  took many lines, and now takes the dialog's width under its other text, in two lines at most. The
+  note under the checks, "Continue opens the website's form in a new tab", keeps the gap the
+  dialog's fields keep, where it touched the checks before.
 - **Desktop — The Linux start screen calls a program another copy of Tabularr only when it is.**
   When a program of your own account holds Tabularr's port, the start screen says another copy of
   Tabularr holds it only when that program is the package's own FrankenPHP, and calls any other
