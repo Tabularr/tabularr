@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
+use App\Connections\Registry\ConnectionTypes;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\RemoteRenameWait;
 use App\Core\Files\TitleCutRules;
@@ -26,6 +27,7 @@ use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarFolderListing;
+use App\Library\Scanner\FolderIdParser;
 use App\MediaManager\MediaManagerFolderRenamer;
 use App\MediaManager\MediaManagerFolderRenamers;
 use App\MediaManager\MediaManagerPathContexts;
@@ -34,6 +36,7 @@ use App\MediaManager\Models\MediaManagerFolderRename;
 use App\MediaManager\Models\MediaManagerFolderRenameState;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
+use App\MediaServer\MediaServerFolderIds;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\User\Manage\MovedAlong;
 
@@ -45,7 +48,9 @@ use App\Tasks\User\Manage\MovedAlong;
  * A title is planned once per run. Every video below its folder is measured, and the folder loses
  * the most characters any of them needs, cut by {@see TitleFolderCut}, so the year and the tags in
  * brackets or braces stay and no season folder, library root, or other folder changes. A title no
- * Sonarr or Radarr holds keeps its folder. The media manager moves the folder with `moveFiles`, as
+ * Sonarr or Radarr holds keeps its folder, and so does a folder whose name carries no ID tag that
+ * every media server showing its library reads, because a media server matches a folder with no ID
+ * by its name, and a shorter name can match another work. The media manager moves the folder with `moveFiles`, as
  * Rename Title Folders to Match Media Manager has it move one, so it holds the new path. The new
  * name is kept on purpose before the request is sent, so a run stopped at any point leaves the
  * folder either moved with its name kept or not moved at all, and Rename Title Folders to Match
@@ -76,6 +81,7 @@ class TitleFolderShortening
         private readonly SidecarFiles $sidecarFiles,
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
+        private readonly MediaServerFolderIds $folderIds,
     ) {}
 
     /** Forgets the plans and moves of the last run, because the task object outlives a run. */
@@ -306,6 +312,10 @@ class TitleFolderShortening
         if ($context === null || $this->renamerFor($titlePath) === null) {
             return TitleFolderPlan::kept($titlePath, 'no Sonarr or Radarr holds its title');
         }
+        $noId = $this->withoutAnId($titlePath, $context->type, $manager);
+        if ($noId !== null) {
+            return TitleFolderPlan::kept($titlePath, $noId, $manager);
+        }
 
         return new TitleFolderPlan(
             titlePath   : $titlePath,
@@ -315,6 +325,100 @@ class TitleFolderShortening
             helped      : $helped,
             newTitlePath: PathNormalizer::join(dirname($titlePath), $newName),
         );
+    }
+
+    /**
+     * Why the folder keeps its name when its name carries no ID tag that every media server
+     * showing its library reads, with how to add one through the media manager's folder format,
+     * or null when it carries one. A library no media server shows needs any ID tag
+     * {@see FolderIdParser} reads, because the next media server added, and Tabularr's own scan,
+     * would otherwise match the shorter name by its words.
+     */
+    private function withoutAnId(string $titlePath, string $managerType, string $manager): ?string
+    {
+        $servers = $this->folderIds->serversWithoutAnId($titlePath);
+        if ($servers === [] && FolderIdParser::carriesId($titlePath)) {
+            return null;
+        }
+        if ($servers === []) {
+            $reason = 'its name holds no ID, so a media server could match the shorter name to another work';
+            $servers = [['name' => '', 'tags' => ['{tvdb-', '{tmdb-', '{imdb-']]];
+        } else {
+            $names = array_column($servers, 'name');
+            $reason = sprintf(
+                'its name holds no ID that %s %s, so %s could match the shorter name to another work',
+                self::listed($names),
+                count($names) === 1 ? 'reads' : 'read',
+                match (count($names)) {
+                    1       => $names[0],
+                    2       => 'either',
+                    default => 'any of them',
+                },
+            );
+        }
+        $descriptor = ConnectionTypes::find($managerType);
+        if ($descriptor?->folderFormatName === null) {
+            return $reason;
+        }
+        $examples = [];
+        foreach ($servers as $server) {
+            $example = self::idTagExample($server['tags'], $descriptor->folderIdTokens);
+            if ($example !== null) {
+                $examples[$example][] = $server['name'];
+            }
+        }
+        if ($examples === []) {
+            return $reason;
+        }
+        $shown = [];
+        foreach ($examples as $example => $names) {
+            $shown[] = count($examples) === 1 || $names === [''] ? $example : $example . ' for ' . self::listed($names);
+        }
+
+        return sprintf(
+            '%s. Add the ID to the %s in %s\'s Media Management settings, such as %s, and give the folder its new name with Rename Title Folders to Match Media Manager',
+            $reason,
+            $descriptor->folderFormatName,
+            $manager,
+            self::listed($shown),
+        );
+    }
+
+    /**
+     * The ID tag a media server reads, in the first of its spellings that the media manager has a
+     * token for, as the folder format writes it, such as `{tvdb-{TvdbId}}`, or null when the media
+     * manager has no token for any ID the server reads. The manager's tokens come in the order a
+     * folder's name best carries them.
+     *
+     * @param list<string> $tags
+     * @param array<string, string> $tokens
+     */
+    private static function idTagExample(array $tags, array $tokens): ?string
+    {
+        foreach ($tokens as $provider => $token) {
+            foreach ($tags as $tag) {
+                if (preg_match('/^[\[{]' . preg_quote($provider, '/') . '(id)?[-=]$/', $tag) === 1) {
+                    return $tag . $token . ($tag[0] === '{' ? '}' : ']');
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The parts joined as a sentence lists them: "a", "a and b", or "a, b, and c".
+     *
+     * @param list<string> $parts
+     */
+    private static function listed(array $parts): string
+    {
+        $last = array_pop($parts);
+        if ($parts === []) {
+            return (string) $last;
+        }
+
+        return implode(', ', $parts) . (count($parts) > 1 ? ',' : '') . ' and ' . $last;
     }
 
     /**

@@ -68,6 +68,12 @@ final class PlexModule implements ConnectionModule
     private const array NFO_GUIDS = ['tv.plex.agents.nfo', 'local://'];
 
     /**
+     * The ID tags Plex reads in a title folder's name, which match a show or a movie by its ID
+     * rather than by its name. See docs/CONNECTIONS.md "Folder IDs".
+     */
+    private const array FOLDER_ID_TAGS = ['{tmdb-', '{imdb-', '{tvdb-'];
+
+    /**
      * Plex calls its item handle a rating key.
      * Native agent GUIDs such as `plex://movie/abc` are internal handles with no value to a reader.
      * A forced Plex walk reads every section in full, so its Get Latest action needs no full walk.
@@ -107,6 +113,7 @@ final class PlexModule implements ConnectionModule
                 titleQuestionAnswers: self::TITLE_ANSWERS,
                 // The Not Sent by Tabularr columns, which only the server Tabularr's metadata provider serves has.
                 ownGroupFields: ['title' => ['not_sent'], 'volume' => ['not_sent'], 'entry' => ['not_sent']],
+                folderIdTags: self::FOLDER_ID_TAGS,
             ),
         ];
     }

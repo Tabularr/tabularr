@@ -74,12 +74,21 @@ final class JellyfinModule implements ConnectionModule
     /** Jellyfin and Emby read videos, audio, subtitles, and the NFO files and images beside them. */
     private const array CHANGED_FILE_CATEGORIES = [FileTypeService::CATEGORY_VIDEO, FileTypeService::CATEGORY_AUDIO, FileTypeService::CATEGORY_SUBTITLE, FileTypeService::CATEGORY_TEXT, FileTypeService::CATEGORY_IMAGE];
 
+    /**
+     * The ID tags Jellyfin reads in a title folder's name, which match a show or a movie by its
+     * ID rather than by its name. See docs/CONNECTIONS.md "Folder IDs".
+     */
+    private const array JELLYFIN_FOLDER_ID_TAGS = ['[tmdbid-', '[tmdbid=', '[imdbid-', '[imdbid=', '[tvdbid-', '[tvdbid='];
+
+    /** The ID tags Emby reads in a title folder's name, as {@see JELLYFIN_FOLDER_ID_TAGS} are Jellyfin's. */
+    private const array EMBY_FOLDER_ID_TAGS = ['[tmdbid=', '[imdbid=', '[tvdbid='];
+
     /** Both walk from an incremental baseline, which their Get Latest action distrusts. */
     public static function descriptors(): array
     {
         return [
-            new ConnectionTypeDescriptor('jellyfin', ConnectionRole::MediaServer, 'Jellyfin', 8096, 'jellyfin', ScanRequests::Off, scanUnit: 'libraries', scanWeights: new ConnectionScanWeights(plainScan: 4, update: 5, deepUpdate: 54, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 81_000), tableAlias: 'j', headerTag: 'JF', incrementalWalk: true, scopeCosts: new ConnectionScopeCosts(SettingsRegistry::JELLYFIN_TARGETED_ITEM_COST_MICROSECONDS, SettingsRegistry::JELLYFIN_WALK_FILE_COST_MICROSECONDS, SettingsRegistry::JELLYFIN_SCAN_WALK_FILE_COST_MICROSECONDS), updateTaskKey: '73a56416', syncTaskKey: '506e6fc9', apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Dashboard', 'API Keys'), '/web/#/dashboard/keys'), changes: [ConnectionChange::WatchHistory], fieldsNotGiven: ['collection'], readsAlbumNfo: true, changedFileCategories: self::CHANGED_FILE_CATEGORIES, titleQuestionAnswers: self::JELLYFIN_TITLE_ANSWERS),
-            new ConnectionTypeDescriptor('emby', ConnectionRole::MediaServer, 'Emby', 8096, 'emby', ScanRequests::Off, scanUnit: 'libraries', scanWeights: new ConnectionScanWeights(plainScan: 4, update: 7, deepUpdate: 10, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 97_000), tableAlias: 'eb', incrementalWalk: true, scopeCosts: new ConnectionScopeCosts(SettingsRegistry::EMBY_TARGETED_ITEM_COST_MICROSECONDS, SettingsRegistry::EMBY_WALK_FILE_COST_MICROSECONDS, SettingsRegistry::EMBY_SCAN_WALK_FILE_COST_MICROSECONDS), updateTaskKey: 'b299c95a', syncTaskKey: '17fdcb5c', apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Settings', 'API Keys'), '/web/index.html#!/apikeys'), changes: [ConnectionChange::WatchHistory], fieldsNotGiven: ['collection'], changedFileCategories: self::CHANGED_FILE_CATEGORIES, titleQuestionAnswers: self::EMBY_TITLE_ANSWERS),
+            new ConnectionTypeDescriptor('jellyfin', ConnectionRole::MediaServer, 'Jellyfin', 8096, 'jellyfin', ScanRequests::Off, scanUnit: 'libraries', scanWeights: new ConnectionScanWeights(plainScan: 4, update: 5, deepUpdate: 54, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 81_000), tableAlias: 'j', headerTag: 'JF', incrementalWalk: true, scopeCosts: new ConnectionScopeCosts(SettingsRegistry::JELLYFIN_TARGETED_ITEM_COST_MICROSECONDS, SettingsRegistry::JELLYFIN_WALK_FILE_COST_MICROSECONDS, SettingsRegistry::JELLYFIN_SCAN_WALK_FILE_COST_MICROSECONDS), updateTaskKey: '73a56416', syncTaskKey: '506e6fc9', apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Dashboard', 'API Keys'), '/web/#/dashboard/keys'), changes: [ConnectionChange::WatchHistory], fieldsNotGiven: ['collection'], readsAlbumNfo: true, changedFileCategories: self::CHANGED_FILE_CATEGORIES, titleQuestionAnswers: self::JELLYFIN_TITLE_ANSWERS, folderIdTags: self::JELLYFIN_FOLDER_ID_TAGS),
+            new ConnectionTypeDescriptor('emby', ConnectionRole::MediaServer, 'Emby', 8096, 'emby', ScanRequests::Off, scanUnit: 'libraries', scanWeights: new ConnectionScanWeights(plainScan: 4, update: 7, deepUpdate: 10, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 97_000), tableAlias: 'eb', incrementalWalk: true, scopeCosts: new ConnectionScopeCosts(SettingsRegistry::EMBY_TARGETED_ITEM_COST_MICROSECONDS, SettingsRegistry::EMBY_WALK_FILE_COST_MICROSECONDS, SettingsRegistry::EMBY_SCAN_WALK_FILE_COST_MICROSECONDS), updateTaskKey: 'b299c95a', syncTaskKey: '17fdcb5c', apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Settings', 'API Keys'), '/web/index.html#!/apikeys'), changes: [ConnectionChange::WatchHistory], fieldsNotGiven: ['collection'], changedFileCategories: self::CHANGED_FILE_CATEGORIES, titleQuestionAnswers: self::EMBY_TITLE_ANSWERS, folderIdTags: self::EMBY_FOLDER_ID_TAGS),
         ];
     }
 

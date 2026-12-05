@@ -6,7 +6,11 @@ namespace Tests\Unit\Tasks\User\Rename;
 
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
+use App\Config\Model\LibraryPath;
 use App\Config\Model\MountMap;
+use App\Config\Registry\LibraryRegistry;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Servarr\Services\ServarrTitleRecords;
 use App\Core\Files\RemoteRenameWait;
 use App\Core\Models\LogLevel;
@@ -29,6 +33,7 @@ use App\MediaManager\Models\MediaManagerFolderRenameState;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\MediaServerFolderIds;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Execution\TaskRunOptions;
@@ -78,6 +83,9 @@ final class ShortenTitleFolderTest extends TestCase
 
     private ?ShortenFilenames $task = null;
 
+    /** @var list<array{string, string}> The media servers that show the library, by type and name. */
+    private array $shownBy = [];
+
     /** The episode of `$number` with a title the floor of 20 characters keeps as "Alpha Beta Gamma Delta". */
     private static function episode(int $number): string
     {
@@ -93,10 +101,10 @@ final class ShortenTitleFolderTest extends TestCase
     }
 
     /** @return array{TaskRunFile, TaskRunFile, BatchContext} */
-    private function twoEpisodes(): array
+    private function twoEpisodes(string $folder = self::FOLDER): array
     {
         $this->root = PathNormalizer::normalize($this->createTemporaryDirectory('shorten-folder'));
-        $season = $this->root . '/' . self::FOLDER . '/Season 01';
+        $season = $this->root . '/' . $folder . '/Season 01';
         mkdir($season, 0o777, true);
         $files = [];
         foreach ([1, 2] as $number) {
@@ -181,6 +189,7 @@ final class ShortenTitleFolderTest extends TestCase
             $sidecarFiles,
             new ResultHandler($logger),
             $logger,
+            $this->folderIds(),
         );
         $this->task = new ShortenFilenames(
             $config,
@@ -201,6 +210,21 @@ final class ShortenTitleFolderTest extends TestCase
             $this->task->processBatch($single);
             $batch->setOutcome($file, $single->getOutcome($file) ?? self::fail('no outcome for ' . basename($file->getRealPath())));
         }
+    }
+
+    /** The media servers of {@see $shownBy}, each listed as showing the library that holds the title. */
+    private function folderIds(): MediaServerFolderIds
+    {
+        $connections = [];
+        foreach ($this->shownBy as $index => [$type, $name]) {
+            $connections[] = new Connection('server' . $index, $name, $type, true, 'localhost', 8096, false, '', 'key', '');
+        }
+        $libraries = self::createStub(LibraryRegistry::class);
+        $libraries->method('findLibraryPathForPath')->willReturn(new LibraryPath($this->root, 'tv', 1, null, false, array_map(static fn(Connection $connection): string => $connection->id, $connections)));
+        $registry = self::createStub(ConnectionRegistry::class);
+        $registry->method('getConnections')->willReturn($connections);
+
+        return new MediaServerFolderIds($libraries, $registry);
     }
 
     /** A media manager that moves the folder on the disk, as Sonarr does, refuses the request, or holds the title at another folder. */
@@ -364,6 +388,59 @@ final class ShortenTitleFolderTest extends TestCase
         self::assertNotContains('library ' . self::FOLDER . ' > ' . self::SHORTER, $this->asked);
         self::assertCount(1, $this->logger->messagesAt(LogLevel::Warning));
         self::assertStringContainsString('already holds a title at', $this->logger->messagesAt(LogLevel::Warning)[0]);
+    }
+
+    /**
+     * A folder whose name holds no ID keeps its name, because a media server, or the next one
+     * added, would match the shorter name by its words, and its files fail as they do with the
+     * option off. The result says how to give the folder an ID through the media manager.
+     */
+    public function testAFolderWithNoIdKeepsItsNameAndSaysHowToAddOne(): void
+    {
+        $folder = 'A Journey Through Another World - Raising Kids W... Holiday Specials Collection (2024)';
+        [$one, , $batch] = $this->twoEpisodes($folder);
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true]);
+
+        self::assertTrue($batch->getOutcome($one)?->isFailed(), $this->text($batch, $one));
+        self::assertStringContainsString(
+            'Shorten the Title Folder leaves the folder "' . $folder . '" as it is, because its name holds no ID, so a media server could match the shorter name to another work. Add the ID to the Series Folder Format in Main\'s Media Management settings, such as {tvdb-{TvdbId}}, and give the folder its new name with Rename Title Folders to Match Media Manager.',
+            $this->text($batch, $one),
+        );
+        self::assertDirectoryExists($this->root . '/' . $folder);
+        self::assertSame([], $this->asked, 'the media manager is not asked');
+    }
+
+    /**
+     * A folder whose ID tag is in a spelling a media server showing the library does not read
+     * keeps its name, and the result names that server and the spelling it reads. A server that
+     * reads the tag is not named.
+     */
+    public function testAFolderWhoseIdAMediaServerDoesNotReadKeepsItsName(): void
+    {
+        [$one, , $batch] = $this->twoEpisodes();
+        $this->shownBy = [['plex', 'Living Room'], ['jellyfin', 'Den']];
+
+        $this->runTask($batch, true, ['shorten_title_folder' => true]);
+
+        self::assertTrue($batch->getOutcome($one)?->isFailed(), $this->text($batch, $one));
+        self::assertStringContainsString(
+            'because its name holds no ID that Den reads, so Den could match the shorter name to another work. Add the ID to the Series Folder Format in Main\'s Media Management settings, such as [tvdbid-{TvdbId}],',
+            $this->text($batch, $one),
+        );
+        self::assertSame([], $this->asked);
+    }
+
+    /** A folder whose ID tag every media server showing the library reads is cut. */
+    public function testAFolderWhoseIdEveryMediaServerReadsIsCut(): void
+    {
+        [$one, , $batch] = $this->twoEpisodes();
+        $this->shownBy = [['plex', 'Living Room']];
+
+        $this->runTask($batch, true, ['shorten_title_folder' => true]);
+
+        self::assertTrue($batch->getOutcome($one)?->wouldChange, $this->text($batch, $one));
+        self::assertSame(['move ' . self::SHORTER], $this->asked);
     }
 
     public function testATitleNoMediaManagerHoldsKeepsItsFolderAndItsFilesFail(): void

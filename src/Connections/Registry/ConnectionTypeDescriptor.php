@@ -67,6 +67,9 @@ final readonly class ConnectionTypeDescriptor
      * @param string|null $seasonsPage A metadata provider's page where a person changes how a series is split in seasons, with `{id}` for the provider's id, or null.
      * @param string|null $detailsSource Where a media manager's own details come from, as the key a title's stored metadata sources name it by, such as `thetvdb` for Sonarr, which the detail band's Metadata line names beside the manager, or null for every other type.
      * @param string|null $slugSeasonsPage A metadata provider's series page opened on its seasons, with `{slug}` for the word the provider names the series by in its addresses, which a series whose slug is kept opens in place of `$seasonsPage`, or null when the provider has none.
+     * @param list<string> $folderIdTags The ID tags a media server reads in a title folder's name, each as the text before its number in lowercase, such as `{tmdb-` or `[tmdbid=`, which Shorten the Title Folder looks for before it shortens a folder the server shows, or none for another role. `FolderIdParser::tagPrefixes()` reads a name's tags the same way.
+     * @param string|null $folderFormatName The name of a media manager's setting that names its title folders, such as Series Folder Format, or null for another role.
+     * @param array<string, string> $folderIdTokens A media manager's tokens for the IDs its folder format can write, keyed by provider in the order a title folder's name best carries them, such as `tvdb` for `{TvdbId}` in Sonarr, or none for another role.
      */
     public function __construct(
         public string $type,
@@ -123,6 +126,9 @@ final readonly class ConnectionTypeDescriptor
         public array $followsKinds = [],
         public array $ownGroupFields = [],
         public ?string $detailsSource = null,
+        public array $folderIdTags = [],
+        public ?string $folderFormatName = null,
+        public array $folderIdTokens = [],
     ) {}
 
     /** The name a scan lane of this type goes by: its short name, or its label when it has none. */
