@@ -160,10 +160,11 @@ final class MacosPayloadTest extends TestCase
     }
 
     /**
-     * The server bundle's ad-hoc signature covers the macOS FrankenPHP, the bundle's Info.plist
-     * byte for byte, comment included, and its icon. A Mac keeps a folder or network answer only
-     * while that signature stays the same, so a change to any of them asks every Mac user again,
-     * once per protected place.
+     * The ad-hoc server bundle run-app.sh builds for a program folder that ships no signed one
+     * covers the macOS FrankenPHP, the bundle's Info.plist byte for byte, comment included, and its
+     * icon. A Mac keeps a folder or network answer to it only while that signature stays the same,
+     * so a change to any of them asks again, once per protected place. A release's bundle carries
+     * the Developer ID, which keys every answer to the Team ID instead.
      */
     public function testEveryInputOfTheServerBundlesSignatureIsPinned(): void
     {
@@ -183,9 +184,9 @@ final class MacosPayloadTest extends TestCase
                 'desktop/icons/icon.icns'                        => '4a271ed6bfb88cac7d905d62321ff5099c4a2d71a449a22300a05dbe0f7335af',
             ],
             $inputs,
-            'This change gives the Mac server bundle a new signature, so after the upgrade macOS asks every Mac user '
-            . 'again before Tabularr reads the Desktop, Documents, Downloads, a removable or network volume, or the local '
-            . 'network. Ship it when that is worth one more round of prompts, put it in the changelog, and update the hash here.',
+            'This change gives an ad-hoc Mac server bundle a new signature, so after the upgrade macOS asks again before '
+            . 'a Tabularr without the Developer ID reads the Desktop, Documents, Downloads, a removable or network volume, or '
+            . 'the local network. Ship it when that is worth one more round of prompts, and update the hash here.',
         );
     }
 
