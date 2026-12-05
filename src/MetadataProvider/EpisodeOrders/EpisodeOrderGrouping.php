@@ -42,7 +42,7 @@ final class EpisodeOrderGrouping
         $fits = 'o.media_title_id = mt.id AND o.service = :tmdb AND o.at_number > 0 AND o.at_another = 0 AND o.needs_review = 0 AND o.without_match = 0';
 
         return "SELECT mt.id, mt.title, mt.release_year, mt.title_path, d.status,
-                       p.connection_id, p.episode_order, p.episode_order_name, p.episode_order_request, p.episode_order_fell_back, p.episodes_fit, p.episodes_at_number, p.episodes_at_another, p.episodes_without_match, p.episodes_to_review,
+                       p.connection_id, p.episode_order, p.episode_order_name, p.episode_order_request, p.episode_order_source, p.episode_order_fell_back, p.episodes_fit, p.episodes_at_number, p.episodes_at_another, p.episodes_without_match, p.episodes_to_review,
                        p.newest_episode_fits, p.episode_lists_fetched_at, p.provider_id AS tmdb_provider_id, p.episodes_fetched_at,
                        v.episode_order AS tvdb_order, v.episode_order_name AS tvdb_order_name, v.provider_id AS tvdb_provider_id, v.episodes_fit AS tvdb_fit,
                        v.episodes_at_number AS tvdb_at_number, v.episodes_at_another AS tvdb_at_another, v.episodes_without_match AS tvdb_without_match, v.episodes_to_review AS tvdb_to_review, v.order_randomized AS tvdb_randomized,

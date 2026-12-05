@@ -80,7 +80,7 @@ The page groups its subtitles by title, and a show's subtitles by season, in the
 | The search box | The subtitles whose title or file path holds what you type |
 | *Status* | *Waiting*, the subtitles nobody has checked, then *Checked* and *Ignored*, each with its count |
 
-The list shows 25 subtitles a page, and the menu of subtitles per page, beside the page numbers under the list, shows 50 or 100 instead, which keeps your filters and goes back to the first page. The page remembers your choices of *Show*, *Origin*, and *Language* the next time you open it, and the address in the browser holds every choice and the page size, so a bookmark opens the same list.
+The filters and the search box stay pinned under the top bar while you scroll down the list, so you can change them from anywhere on the page. The list shows 25 subtitles a page, and the menu of subtitles per page, beside the page numbers under the list, shows 50 or 100 instead, which keeps your filters and goes back to the first page. The page remembers your choices of *Show*, *Origin*, and *Language* the next time you open it, and the address in the browser holds every choice and the page size, so a bookmark opens the same list.
 
 The list follows what changes while it is open, whatever *Status* shows. When you check or ignore a subtitle in *Edit Subtitles* or in another window, its row on the page changes at once, in its place, even while you have checked boxes: a checked row is crossed out with the *Checked* label, and an ignored row is crossed out with the *Ignored* label and says "Ignored just now". Such a row leaves the list the next time the list is drawn again, as it would after a reload.
 

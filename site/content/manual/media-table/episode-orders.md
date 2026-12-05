@@ -75,15 +75,27 @@ The search field above the list keeps the series of the group you are on whose n
 
 ### The season table
 
-The line under a series' name gives its status, how many seasons and episodes you have, and the order Plex shows it in, such as "Plex: The Movie Database (Intended Order)". A series that sets no order of its own follows its library's default, and the line names it, such as "Plex: the library's default, The Movie Database (Aired)". Tabularr reads each library's default order when it reads your Plex server's libraries, so until the next scan of that library that reads Plex the line says "the library's default order".
+The line under a series' name gives its status, how many seasons and episodes you have, the order Plex shows it in, and the order Tabularr numbers it by, with where Tabularr's order came from, such as "Plex: the library's default, The Movie Database (Aired) · Tabularr: TMDB Aired, from Sonarr". Tabularr's order says "your choice" when you chose it with *Use in Tabularr*, and otherwise names where it came from, such as the media manager that names the files, the media server, or the library path.
+
+A series that sets no order of its own in Plex follows its library's default, and the line names that order, such as "Plex: the library's default, The Movie Database (Aired)". A Plex library of shows offers two orders, *The Movie Database* and *Alternate*, and the line calls Alternate "Alternate, which is TVDB Aired", because a series on its library's default in an Alternate library follows TVDB's aired order. Plex follows exactly the order its library names, and does not choose an order by your files. Tabularr reads each library's default order when it reads every library of your Plex server, such as in *Get Latest from Plex*, and when it reads a series for [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex). A first scan and a scan of selected folders don't read it, so until one of those reads it, the line says "the library's default order".
 
 Each row has a table of the episodes in each season, with a column for each season and *Specials* first. Its rows are *On Disk*, which counts your files, each TMDB order Tabularr has counted, and *TVDB Aired*. The order that fits best says *Fits Best* beside its name. A series with more seasons than fit across the page scrolls sideways inside its table, and the names of the rows stay in place.
 
-*Compare* above the list chooses what the tables mark. Its first menu is what each table is compared against, and its second is the row whose seasons are marked in teal where they differ from the first. The button between them swaps the two. The choice starts on *TVDB Aired* against *TMDB Order That Fits Best*, applies to every table on the page at once, and is remembered in your browser for the next visit. The row compared against says *Compared Against*, and the marked row says *Marked*.
+*Compare* above the list chooses what the tables mark. Its first menu is the baseline each table is compared against, and its second is the order compared with it. A line under each menu says how its choice shows in the tables: the first menu's row is tagged *Baseline*, and the second menu's row is tagged *Compared*, with its seasons that differ from the baseline in blue. The button between the menus swaps the two. The choice starts on *TVDB Aired* against *TMDB Order That Fits Best*, applies to every table on the page at once, and is remembered in your browser for the next visit. The toolbar that holds *Compare* stays pinned under the top bar while you scroll down the list, so you can change the comparison from anywhere on the page.
 
 The marks above each table count the seasons that differ, such as “2 of 40 seasons differ,” and say *The specials differ* when the specials do. A mark beside them says which seasons hold your files. When one of the two choices is *On Disk*, a season is marked only where it holds more files than the order lists, because a file you don't have is no difference in the order, and the marks say which seasons hold more files than the order lists. Specials are left out of how many episodes fit.
 
-Beside the seasons, *Files at Their Own Numbers* says how many of your files each order holds at their own number, such as "89 of 89", in teal when it holds all of them, and *In Plex* says whether Plex offers the order for the series. *TVDB Aired* says until when Plex offers TVDB's orders.
+The order Tabularr numbers the series by is tagged *Used in Tabularr*. Beside the seasons, *Files at Their Own Numbers* says how many of your files each order holds at their own number, such as "89 of 89", in teal when it holds all of them, and *In Plex* says whether Plex offers the order for the series:
+
+| *In Plex* says | Which means |
+|---|---|
+| "Offered (Current)" | The series is set to this order in Plex. |
+| "Offered (Library Default)" | The series follows its library's default, which is this order. |
+| *Offered* | Plex offers the order, and the series is not set to it. |
+| *Not offered* | Plex doesn't list the order for the series. |
+| "Current until" and a day | The series is set to TVDB's order, which Plex offers until that day. "Library Default until" and a day say the same of a series that follows its library's default. |
+
+*TVDB Aired* says until when Plex offers TVDB's orders.
 
 The name of each order opens a menu, which the arrow beside the name points to, and a note above the table says so until you close it with its X. The menu has three choices:
 
@@ -108,7 +120,7 @@ Under *Ready to Switch*, when every Plex server still shows every file as the ri
 | *Use* the order that fits in Tabularr and in Plex | *Use* numbers TMDB's episodes by that order in Tabularr, and *Set in Plex…* sets the same order on the series in Plex, after which Plex shows every file as the right episode. It can't help when no TMDB order fits, or when Plex doesn't offer the order |
 | *Write .plexmatch Files* | Starts [Write .plexmatch Files](/manual/metadata-tasks/write-plexmatch-files) on the series. The hints in those files tell Plex the right episode of each file, whatever order Plex uses. Only Plex reads them, and the way isn't needed once Plex can use an order that fits. *Remove*, beside the .plexmatch line on the series' *Order* tab, takes the files out again |
 | Add an episode group on TMDB | *TMDB's Episode Groups* opens the series' episode groups on TMDB, where you can add an order with the seasons of TVDB. The next scan offers it here as an order. When the seasons already agree, the way names the episodes to correct on TMDB instead |
-| *Rename to Episode Order…* | Starts {task:3b3ffe32} on the series once you confirm. It can't help while Sonarr or another media manager manages the series, because the manager would rename the files back |
+| *Rename Files to Episode Order…* | Starts {task:3b3ffe32} on the series once you confirm. It can't help while Sonarr or another media manager manages the series, because the manager would rename the files back |
 
 A line under the button says whether the task was started.
 

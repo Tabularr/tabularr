@@ -19,6 +19,80 @@
     width: 100%;
 }
 
+/* Each step of the dialog for several stacks its parts as the dialog's body does. */
+.so-step:not([hidden]) {
+    display: grid;
+    gap: var(--space-7);
+}
+
+.so-step > * {
+    min-width: 0;
+}
+
+/* The crumb over the episodes of one series leads back to the list of every series. */
+.so-crumb {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    min-width: 0;
+}
+
+.so-crumb > i {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.so-crumb__here {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-emphasis);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The arrow before a series' name, which opens its episodes, is a bare arrow without a border. */
+.so-expand {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.so-expand:hover,
+.so-expand:focus-visible {
+    background: var(--bg-hover);
+    color: var(--accent-text);
+}
+
+/* Order Now takes up to two lines, so a long order wraps where it was cut before. */
+.so-now__text {
+    display: -webkit-box;
+    overflow: hidden;
+    line-height: 1.3;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* An order's name in step two breaks only before its parenthesis, so "The Movie Database" stands
+   over "(Production Seasons)" where the whole does not fit. */
+.so-order {
+    line-height: 1.3;
+}
+
+.so-order-name,
+.so-order-kind {
+    white-space: nowrap;
+}
+
 /* Scoped to the toolbar, so it outranks the full width every list in a dialog has. The menu is as
    wide as its longest order, and its text stops as far from the arrow's cell as it starts from the
    menu's left edge, so Best Fit of Each Series does not run into the arrow. */
@@ -132,26 +206,36 @@
     }
 
     .so-series__name {
-        width: 18%;
+        width: 24%;
     }
 
     .so-series__now {
-        width: 16%;
+        width: 24%;
     }
 
     .so-series__new {
-        width: 22%;
+        width: 30%;
     }
 
-    .so-series__libraries {
-        width: 10%;
+    .so-confirm__name {
+        width: 30%;
     }
 
-    .so-series__episodes {
-        width: 14%;
+    .so-confirm__order {
+        width: 15rem;
     }
 
-    /* Only the name is cut, beside the button that opens the episodes, because a cell that
+    .so-confirm__libraries {
+        width: 20%;
+    }
+
+    /* Every row of both steps is 50 pixels tall, so two lines of Order Now or of a new order fit
+       and the rows keep one height from series to series. */
+    .so-series > tbody > tr > td {
+        height: 50px;
+    }
+
+    /* Only the name is cut, beside the arrow that opens the episodes, because a cell that
        clipped would scroll sideways when a button in it takes the focus. */
     .so-series > tbody > tr > .so-name {
         white-space: normal;
@@ -164,12 +248,6 @@
         text-overflow: ellipsis;
         white-space: nowrap;
         vertical-align: middle;
-    }
-
-    .so-series > tbody > tr > .so-now {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 
     /* Each library stands on a line of its own and is cut as Order Now is, so a name such as
@@ -329,35 +407,6 @@
     }
 }
 
-/* The button that opens a series' episodes turns its chevron down while they show. */
-.so-expand > i {
-    transition: transform 0.12s;
-}
-
-.so-expand[aria-expanded="true"] > i {
-    transform: rotate(90deg);
-}
-
-.so-open > td {
-    padding: 0;
-    background: var(--bg-surface);
-}
-
-.so-inner {
-    display: grid;
-    gap: var(--space-5);
-    padding: var(--space-6) var(--space-8) var(--space-8);
-}
-
-/* An opened series of the list stands inset under its row, past the column of boxes, with a line
-   of the accent down its left, so its episodes read as part of the series above them and not as
-   rows of the list. */
-.so-series .so-inner {
-    margin: 0 0 var(--space-4) 2.75rem;
-    padding: var(--space-5) 0 var(--space-5) var(--space-6);
-    border-left: 3px solid var(--accent);
-}
-
 /* Where the columns do not fit, a row is a block with the name of each column before its value. */
 @container (width < 960px) {
     .so-list,
@@ -379,7 +428,7 @@
         display: none;
     }
 
-    .so-list > tbody > tr:not([hidden], .so-open) {
+    .so-list > tbody > tr:not([hidden]) {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr);
         column-gap: var(--space-4);
@@ -387,12 +436,8 @@
         border-bottom: 1px solid var(--border);
     }
 
-    .so-list > tbody > .so-open:not([hidden]),
     .so-list > tbody > tr > td {
         display: block;
-    }
-
-    .so-list > tbody > tr > td {
         grid-column: 1 / -1;
         width: auto;
         min-width: 0;
@@ -426,10 +471,6 @@
         content: attr(data-so-label);
         font-family: var(--font-ui);
         font-size: var(--text-caption);
-    }
-
-    .so-list .so-inner {
-        padding-inline: 0;
     }
 }
 

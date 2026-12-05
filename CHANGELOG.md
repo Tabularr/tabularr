@@ -154,6 +154,42 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Internal — Every index of the media, MediaInfo, media server, and metadata provider tables
+  that a statement reads is held by a test of that statement's plan.** 67 of them now have a test
+  that plans the statement the app runs on a large library's statistics and fails when the index
+  leaves the plan, and two that serve only a foreign key's cascade are kept with that reason, so
+  the list of indexes no plan test names lost 69 rows. Five stay on it, because no statement of
+  the app reads them on a large library.
+- **UI — An Episode Matching card says which order Plex shows a series in and which order Tabularr
+  numbers it by.** The line under a series' name reads, for example, *Plex: the library's default,
+  The Movie Database (Aired) · Tabularr: TMDB Aired, from Sonarr*, naming where Tabularr's order came
+  from, and *your choice* for one you chose. A library set to Alternate reads *Alternate, which is
+  TVDB Aired*. The row of the order Tabularr uses is tagged *Used in Tabularr*, and *In Plex* says
+  *Offered (Current)* on the order the series is set to in Plex, *Offered (Library Default)* on its
+  library's order where the series follows its library, and *Current until December 3* on TVDB's.
+
+- **UI — The comparison of Episode Matching names its Baseline and Compared choices, and stays in
+  sight.** A line under each menu of *Compare* says how its choice shows in the season tables, in
+  the color of its tag: the first menu's row is tagged *Baseline*, where it said *Compared Against*,
+  and the second menu's row *Compared*, where it said *Marked*, with its seasons that differ from
+  the baseline in blue rather than teal. The toolbar that holds *Compare* stays pinned under the top
+  bar while the page scrolls, on every view of Metadata Matches, and the filters of New Subtitles
+  stay pinned the same way.
+
+- **Tasks — Rename to Episode Order is named Rename Files to Episode Order.** Presets, schedules,
+  and triggers that Tabularr named after the task take the new name, a settings file exported
+  before takes it when imported, and its manual page moves to
+  `/manual/rename-tasks/rename-files-to-episode-order`.
+
+- **UI — Set Episode Order in Plex for several series goes in two steps.** You choose each series'
+  order in the first step, where *Result* sums up each series in rows 50 pixels tall and *Order
+  Now* takes up to two lines, and *Review*, which names how many series are checked, lists only the
+  checked series with their new order, their libraries, and their watch history before *Dry Run*
+  and *Set Order*. The arrow before a series' name opens its episodes in place of the list, under
+  *All Series > the series' name*, with the series' *New Order* menu above them, so you can try an
+  order and see what it does, and *Back* returns to the list at the same place with every check
+  and choice kept.
+
 - **Library — Shorten Long Filenames is now Shorten Long Paths for Windows.** Its key stays
   `180674e4`, so saved runs, schedules, triggers, and the API keep working, and the system schedule,
   presets, and triggers Tabularr named after the old name take the new one, while a name you gave
@@ -774,6 +810,22 @@ All notable changes to this project are documented here. The format follows
   Stable as an update channel, and Triggers said to paste a password where the calling app takes
   the token in its Password field. The Keyboard page now lists *Copy Rows as Text*, and Media
   Tools says how a Mac gets its tools and where `config.json` is.
+- **Desktop — On KDE Plasma, opening Tabularr again brings its open window to the front.** A second
+  launch from the application menu or from a terminal left the window behind the one in front and
+  only marked its button in the taskbar, because the window was raised without the launch's
+  activation. The later launch now hands its activation to the running window, which raises
+  itself with it, as GNOME and the Mac already did.
+
+- **Desktop — The search box keeps its room in a narrow desktop window with large counts.** In a
+  window about 1024 pixels wide with a count in the thousands on every page in the top bar, the
+  search box shrank below 280 pixels once every other control had given way. Back, Forward, and
+  Reload now leave the top bar last, as they do in a window under 960 pixels, and Alt+Left,
+  Alt+Right, and F5 still go back, go forward, and reload.
+- **Connections — A card names the order a Plex library follows soon after a first scan.**
+  Tabularr reads a library's default order only when it reads every library of the Plex server,
+  which a first scan and a scan of selected folders don't do, so a card said only *the library's
+  default order* until the next such reading. Reading a series in Set Episode Order in Plex now
+  stores the order of each library that holds it too.
 
 - **UI — The button that copies a title shows wherever the pointer is beside the title.** On the
   detail band of the Media page, the copy button showed only while the pointer was on the title's

@@ -186,7 +186,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
     </div>
 <?php endif; ?>
 <?php if ($review['error'] === ''): ?>
-    <div class="list-toolbar pm-toolbar">
+    <div class="list-toolbar list-toolbar--pinned pm-toolbar">
         <?php if ($titlesView || $hiddenFiles): ?>
             <div class="pm-toolbar__start">
                 <?php if ($hidden): ?>

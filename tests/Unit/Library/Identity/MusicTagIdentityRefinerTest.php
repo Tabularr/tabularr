@@ -19,6 +19,7 @@ use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MusicTagIdentityRefiner;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Database\LiveLibraryStatistics;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -65,6 +66,40 @@ final class MusicTagIdentityRefinerTest extends TestCase
         self::assertSame('Everything', $this->scalar("SELECT name FROM media_entries WHERE id = {$entry5}"));
         self::assertSame('rec-5', $this->scalar("SELECT musicbrainz_recording_id FROM media_entries WHERE id = {$entry5}"));
         self::assertSame('Bonus Disc', $this->scalar('SELECT name FROM media_volumes WHERE id = 5'), 'disc_subtitle fills the volume name.');
+    }
+
+    /**
+     * The album's links of items to tracks are read through the index of the album's entry items,
+     * on the statistics of a large library, see {@see LiveLibraryStatistics}, so removing
+     * `idx_media_entry_items_title` fails here. Each statement the refinement ran is planned with
+     * EXPLAIN QUERY PLAN.
+     */
+    public function testTheAlbumsTrackLinksAreReadThroughTheIndexOfItsEntryItems(): void
+    {
+        $db = $this->libraryDb->getDb();
+        $db->exec("INSERT INTO media_items (id, media_title_id, part_number, created_at, updated_at) VALUES (1, 1, 1, '{$this->now}', '{$this->now}')");
+        $db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (100, 5, 1, 1, '{$this->now}', '{$this->now}')");
+        $this->linkItemEntry(100, 1, 1);
+        $this->seedFile(10, 1, '/lib/Artist/Album/01 - Everything.flac', 'flac');
+        $this->seedMusic(10, disc: 1, track: 5, title: 'Everything');
+        LiveLibraryStatistics::installOn($db);
+
+        [$refined, $texts] = $db->recordingStatements(fn(): bool => $this->refiner()->refineFiles([10])->isSuccess());
+        self::assertTrue($refined);
+        $plans = [];
+        foreach ($texts as $sql) {
+            if (!str_contains($sql, 'FROM media_entry_items WHERE media_title_id')) {
+                continue;
+            }
+            $rows = $db->query('EXPLAIN QUERY PLAN ' . $sql);
+            self::assertNotFalse($rows, $db->lastErrorMsg());
+            while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
+                $plans[] = Cast::toString($row['detail'] ?? null);
+            }
+        }
+
+        self::assertNotSame([], $plans, 'The refinement read no album links.');
+        self::assertStringContainsString('USING INDEX idx_media_entry_items_title (media_title_id=?)', implode("\n", $plans));
     }
 
     /**

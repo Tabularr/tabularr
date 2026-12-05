@@ -240,7 +240,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
     {
         $this->server->silent = ['1', '2'];
 
-        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show']], 'Rename to Episode Order');
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show']], 'Rename Files to Episode Order');
 
         self::assertTrue($begun->isFailure());
         self::assertSame([], $this->ledgers()->waiting());
@@ -266,7 +266,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
     {
         $this->server->unread = [new UnreadWatchAccount('Home users and friends', 'plex.tv could not be reached.', failed: true, everyone: true)];
 
-        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show']], 'Rename to Episode Order');
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show']], 'Rename Files to Episode Order');
 
         self::assertTrue($begun->isFailure());
         self::assertSame('Plex was not saved. Home users and friends on Plex could not be read. plex.tv could not be reached. Run this again later, or run it without keeping watch history, and nobody\'s marks are put back.', $begun->getMessage());
@@ -311,7 +311,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $this->server->mark('1', '5201', new WatchState(true, 1, 100));
         $this->paused = 'Plex answers as another server.';
 
-        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show']], 'Rename to Episode Order');
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show']], 'Rename Files to Episode Order');
         self::assertTrue($begun->isFailure());
         self::assertSame(['Plex answers as another server. Nothing was renamed.', []], [$begun->getMessage(), $this->ledgers()->waiting()]);
 
@@ -381,7 +381,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $this->server->add('7001', '/data/Other/Other S01E01.mkv', 1, 1, 'Other', series: '901');
         unset($this->server->items['7001']);
 
-        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show', '901' => 'Other']], 'Rename to Episode Order');
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show', '901' => 'Other']], 'Rename Files to Episode Order');
 
         self::assertTrue($begun->isFailure());
         self::assertSame('Plex did not list the series. It shows no episode of Other yet.', $begun->getMessage());
@@ -394,14 +394,14 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $this->server->gone = ['901'];
         $this->server->mark('1', '5201', new WatchState(true, 1, 100));
 
-        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show', '901' => 'Other']], 'Rename to Episode Order');
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show', '901' => 'Other']], 'Rename Files to Episode Order');
 
         self::assertTrue($begun->isSuccess(), $begun->getMessage());
         self::assertNotNull($begun->getValue()->ledger);
         $begun->getValue()->ledger->finish();
 
         $this->server->gone = ['900', '901'];
-        $none = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show', '901' => 'Other']], 'Rename to Episode Order');
+        $none = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show', '901' => 'Other']], 'Rename Files to Episode Order');
         self::assertTrue($none->isSuccess(), $none->getMessage());
         self::assertNull($none->getValue()->ledger, 'Nothing is owed to a server that holds none of it.');
     }
@@ -516,7 +516,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
 
     private function begin(): WatchPutBackStart
     {
-        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show']], 'Rename to Episode Order');
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show']], 'Rename Files to Episode Order');
         self::assertTrue($begun->isSuccess(), $begun->getMessage());
 
         return $begun->getValue();
@@ -621,7 +621,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
     {
         $this->server->silent = ['2'];
 
-        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show']], 'Rename to Episode Order');
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show']], 'Rename Files to Episode Order');
 
         self::assertTrue($begun->isFailure());
         self::assertSame("Plex was not saved. Sam on Plex could not be read. The server went away. Run this again later. If it stays so, disable or remove the account on the server, or run this without keeping watch history, and nobody's marks are put back.", $begun->getMessage());
@@ -711,7 +711,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
 
     private function beginBoth(): WatchPutBackStart
     {
-        $begun = $this->service()->begin([self::SHOW, self::OTHER], ['plex-1' => ['900' => 'Some Show', '901' => 'Other']], 'Rename to Episode Order');
+        $begun = $this->service()->begin([self::SHOW, self::OTHER], ['plex-1' => ['900' => 'Some Show', '901' => 'Other']], 'Rename Files to Episode Order');
         self::assertTrue($begun->isSuccess(), $begun->getMessage());
 
         return $begun->getValue();
