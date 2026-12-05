@@ -21,7 +21,7 @@ final class LibraryDefaultViewHelpTest extends TestCase
     {
         $source = (string) file_get_contents(dirname(__DIR__, 4) . '/src/Web/Views/' . $view);
 
-        self::assertStringContainsString('The Media Table switches to this view when you pick this library.', $source);
+        self::assertStringContainsString("The <?= OptionName::html('Media Table') ?> switches to this view when you pick this library.", $source);
         self::assertStringNotContainsString('The Media page switches', $source);
     }
 
