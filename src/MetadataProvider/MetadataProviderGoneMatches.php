@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MetadataProvider;
 
 use App\Config\Model\MediaKind;
+use App\Connections\Registry\ConnectionRole;
 use App\Core\Utils\ResultHandler;
 use App\MetadataProvider\Repositories\MetadataProviderConversionAbsenceRepository;
 
@@ -56,6 +57,60 @@ final readonly class MetadataProviderGoneMatches
         }
 
         return $out;
+    }
+
+    /**
+     * The IDs among the given that TMDB or TheTVDB answered it no longer holds, which the
+     * matches pages mark beside each. Only an answer of the provider whose own scheme the ID is
+     * counts, because a TMDB connection that holds nothing under a TheTVDB or IMDb ID says only
+     * that TMDB links no record to it. Nothing is asked of a provider.
+     *
+     * @param array<int, array{kind: MediaKind, ids: array<string, string>}> $titles Each title's kind and IDs keyed by column, such as `tmdb_id`, keyed by title id.
+     * @return array<int, array<string, string>> Each title's gone IDs keyed by column, keyed by title id, for the titles that hold any.
+     */
+    public function goneIds(array $titles): array
+    {
+        /** @var array<string, array<string, list<array{int, string, string}>>> $asked by provider type and key, each title, column, and ID it stands for */
+        $asked = [];
+        foreach (ConnectionRole::MetadataProvider->types() as $type) {
+            $scheme = $this->titlesRegistry->forType($type)?->idScheme();
+            if ($scheme === null) {
+                continue;
+            }
+            $column = $scheme->value . '_id';
+            foreach ($titles as $titleId => $title) {
+                $id = trim($title['ids'][$column] ?? '');
+                if ($id !== '' && $id !== '0') {
+                    $asked[$type][MetadataProviderAnchors::conversionKey($title['kind'], $scheme, $id)][] = [$titleId, $column, $id];
+                }
+            }
+        }
+        $out = [];
+        foreach ($asked as $type => $keys) {
+            $misses = $this->absences->missesOfType($type, array_map(strval(...), array_keys($keys)))->log($this->resultHandler, __METHOD__);
+            if ($misses->isFailure()) {
+                continue;
+            }
+            foreach ($keys as $key => $holders) {
+                if (!isset($misses->getValue()[$key])) {
+                    continue;
+                }
+                foreach ($holders as [$titleId, $column, $id]) {
+                    $out[$titleId][$column] = $id;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** What the matches pages say beside an ID its provider answered it no longer holds. */
+    public const string ID_GONE = 'No longer exists';
+
+    /** The hover of {@see self::ID_GONE}, which says why a record of the provider is gone. */
+    public static function idGoneHover(string $label): string
+    {
+        return $label . ' deleted this record or merged it into the record of another title';
     }
 
     /** What to do about a confirmed match whose record the provider no longer holds. */

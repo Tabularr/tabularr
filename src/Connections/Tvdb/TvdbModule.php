@@ -91,6 +91,9 @@ final class TvdbModule implements ConnectionModule
                 // slowly because TheTVDB does not cache it. Checked on 2026-12-03.
                 seasonsPage: self::SITE_URL . '/dereferrer/series/{id}#seasons-official',
                 slugSeasonsPage: self::SITE_URL . '/series/{slug}#seasons',
+                // TheTVDB lists a TMDB and an IMDb ID for a movie and for a series alike, as its
+                // title pages link them, checked 2026-12-05.
+                takesIds: ['movie' => ['tmdb', 'imdb'], 'series' => ['tmdb', 'imdb']],
             ),
         ];
     }

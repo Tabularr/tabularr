@@ -20,7 +20,7 @@ const SCRIPT = SOURCE.slice(START, SOURCE.indexOf('</script>', START));
  * whose width a count may change by `extra`. It holds the three-dot button, with the names the
  * server gives it for a bar that folded only the idle alerts and for one that folded them all.
  *
- * @param {number[]} widths the search box's width after 0, 1, ... 7 steps
+ * @param {number[]} widths the search box's width after 0, 1, ... 8 steps
  */
 function bar(widths) {
     document.body.innerHTML = '<header class="topbar"><div class="top-search-shell"></div>'
@@ -74,9 +74,21 @@ describe('the top bar fit', () => {
     });
 
     it('takes every step when nothing leaves the search box its room', () => {
-        const {header} = bar([0, 0, 0, 0, 0, 0, 0, 10]);
+        const {header} = bar([0, 0, 0, 0, 0, 0, 0, 0, 10]);
         run();
-        expect(steps(header)).toBe('idle-folded alert-icons mark-icons alerts-folded control-icons brand-mark memory-icon');
+        expect(steps(header)).toBe('idle-folded alert-icons mark-icons alerts-folded control-icons brand-mark memory-icon history-keys');
+    });
+
+    /**
+     * A desktop window 1024 pixels wide with a four-digit count on every alert page left the search
+     * box 254 pixels once the memory widget showed its icon alone, and 370 once Back, Forward, and
+     * Reload left.
+     */
+    it('lets Back, Forward, and Reload leave last in the desktop app, whose keys still do what they do', () => {
+        document.documentElement.className = 'is-desktop-shell has-app-title-bar';
+        const {header} = bar([0, 0, 0, 0, 0, 0, 0, 254, 370]);
+        run();
+        expect(steps(header)).toBe('idle-folded alert-icons mark-icons alerts-folded control-icons brand-mark memory-icon history-keys');
     });
 
     /** A count that appears takes room, and the bar measures again before the next paint. */
