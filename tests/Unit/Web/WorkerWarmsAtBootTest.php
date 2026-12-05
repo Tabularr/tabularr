@@ -45,6 +45,23 @@ final class WorkerWarmsAtBootTest extends TestCase
         self::assertStringContainsString('FrankenPhpRuntime::extensionAvailable()', $body);
     }
 
+    /**
+     * The warm builds the router with every controller once the worker has booted, which took about
+     * 550 ms of a new worker's first page on Windows, and a request reads the router it built.
+     */
+    public function testTheKernelBuildsTheRouterInTheWarm(): void
+    {
+        $warm = self::body('warmWorker');
+        $handle = self::body('dispatchRequest');
+        $router = self::body('router');
+
+        self::assertMatchesRegularExpression('/if \(\$this->booted\) \{\s*\$this->router\(\$this->bootstrap->getContainer\(\)\);/', $warm);
+        self::assertStringContainsString('$router = $this->router($container);', $handle);
+        self::assertStringNotContainsString('RouteTable::register(', $handle);
+        self::assertStringContainsString('RouteTable::register(', $router);
+        self::assertStringContainsString('if ($this->cachedRouter !== null) {', $router);
+    }
+
     /** After the warm, a title in Han characters folds without compiling or loading anything. */
     public function testTheWarmCompilesTheTransliterator(): void
     {
@@ -52,5 +69,14 @@ final class WorkerWarmsAtBootTest extends TestCase
 
         self::assertTrue(TitleNormalizer::isWarm());
         self::assertSame('kongno jing jie', TitleNormalizer::normalize("\u{7A7A}\u{306E}\u{5883}\u{754C}"));
+    }
+
+    private static function body(string $name): string
+    {
+        $method = new \ReflectionMethod(WebKernel::class, $name);
+        $file = $method->getFileName();
+        self::assertIsString($file);
+
+        return implode('', array_slice((array) file($file), $method->getStartLine() - 1, $method->getEndLine() - $method->getStartLine() + 1));
     }
 }

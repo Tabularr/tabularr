@@ -52,6 +52,8 @@ use App\Web\Security\SessionAuthenticator;
 use App\Web\Services\KeyboardShortcuts\KeyboardShortcutBindings;
 use App\Web\Services\TrackEditor\TrackTemplateCopyUpgrade;
 use App\Web\Templating\ViewRenderer;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\SystemMonotonicClock;
 
 class WebRuntimeBootstrapper
 {
@@ -99,6 +101,7 @@ class WebRuntimeBootstrapper
         private readonly TrackTemplateCopyUpgrade      $trackTemplateCopies,
         private readonly StarterRuleCopyUpgrade        $starterRuleCopies,
         private readonly DesktopOpener                 $desktopOpener,
+        private readonly MonotonicClock                $clock = new SystemMonotonicClock(),
     ) {}
 
     /**
@@ -119,7 +122,13 @@ class WebRuntimeBootstrapper
         // which runs after this boot in the same request.
         $this->recoveryAccount->install()->log($this->resultHandler, __METHOD__);
 
-        $this->libraryConfigSyncService->syncFromConfigIfNeeded()->log($this->resultHandler, __METHOD__);
+        // A sync that runs writes config.json's libraries and connections into the database, which
+        // can take seconds on a large library, so its time is logged with the first page it delays.
+        $syncBegan = $this->clock->now();
+        $synced = $this->libraryConfigSyncService->syncFromConfigIfNeeded()->log($this->resultHandler, __METHOD__);
+        if (!$synced->isNoOp()) {
+            $this->logger->debug(sprintf('The sync of config.json took %d ms of this boot.', (int) round(($this->clock->now() - $syncBegan) * 1000)), LogCategory::forClass(self::class));
+        }
 
         // Seed the system presets. The seed is idempotent and safe against a worker-boot
         // race. See UiPresetRepository::seedSystemPresetsIfMissing().

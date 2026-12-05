@@ -691,7 +691,8 @@ class WebKernel
      * loads a table for the whole process, which is rare after a start.
      *
      * It compiles the title transliterator and loads ICU's tables for it, which took 84 ms of the
-     * first Title Matching page from a newly started worker. See {@see TitleNormalizer::warm()}.
+     * first Title Matching page from a newly started worker, see {@see TitleNormalizer::warm()}, and
+     * builds the router with every controller, see {@see router()}.
      */
     public function warmWorker(): void
     {
@@ -705,6 +706,11 @@ class WebKernel
                 return;
             }
             TitleNormalizer::warm();
+            // The router is built here too, once the boot is done, because a worker that waits
+            // for a migration boots on its first request instead.
+            if ($this->booted) {
+                $this->router($this->bootstrap->getContainer());
+            }
             // @phpstan-ignore catch.swallowedException
         } catch (\Throwable) {
             // It runs before the worker loop, where anything thrown would stop the worker before
@@ -1057,144 +1063,7 @@ class WebKernel
         // it forever. It runs below, past releaseSessionLockForSafeMethod(). See
         // ensureBackgroundRunner().
 
-        // Build and cache the Router on the very first request.  On subsequent
-        // requests the same Router (and its captured controller instances) is
-        // reused, avoiding route closure and controller allocations on every
-        // poll or status-check request.
-        if ($this->cachedRouter === null) {
-            $router = $this->resolve($container, Router::class);
-            RouteTable::register(
-                $router,
-                $this->resolve($container, MediaTableController::class),
-                $this->resolve($container, MediaDetailController::class),
-                $this->resolve($container, MediaTreeController::class),
-                $this->resolve($container, MediaTablePresetController::class),
-                $this->resolve($container, LibraryController::class),
-                $this->resolve($container, \App\Web\Controllers\ConnectionsController::class),
-                $this->resolve($container, \App\Web\Controllers\LibraryStatsController::class),
-                $this->resolve($container, LibraryMaintenanceController::class),
-                $this->resolve($container, ImportController::class),
-                $this->resolve($container, UploadController::class),
-                $this->resolve($container, ReceivedSubtitleController::class),
-                $this->resolve($container, SettingsController::class),
-                $this->resolve($container, \App\Web\Controllers\SettingsSaveController::class),
-                $this->resolve($container, \App\Web\Controllers\SettingsToolsController::class),
-                $this->resolve($container, \App\Web\Controllers\SettingsDirectoryController::class),
-                $this->resolve($container, VersionTagSettingsController::class),
-                $this->resolve($container, SettingsBackupController::class),
-                $this->resolve($container, ExtensionGroupsController::class),
-                $this->resolve($container, \App\Web\Controllers\OpeningRulesController::class),
-                $this->resolve($container, \App\Web\Controllers\WatchHistoryController::class),
-                $this->resolve($container, TasksController::class),
-                $this->resolve($container, TaskPartialsController::class),
-                $this->resolve($container, \App\Web\Controllers\MediaArtworkController::class),
-                $this->resolve($container, \App\Web\Controllers\PersonPhotoController::class),
-                $this->resolve($container, \App\Web\Controllers\IconProxyController::class),
-                $this->resolve($container, \App\Web\Controllers\ConnectionPathMappingController::class),
-                $this->resolve($container, FileActionsController::class),
-                $this->resolve($container, FileServeController::class),
-                $this->resolve($container, FileStreamController::class),
-                $this->resolve($container, FileSubtitleController::class),
-                $this->resolve($container, \App\Web\Controllers\FileCompareController::class),
-                $this->resolve($container, FileMediaInfoController::class),
-                $this->resolve($container, FileDialogController::class),
-                $this->resolve($container, SelectionTrashController::class),
-                $this->resolve($container, FolderPickerController::class),
-                $this->resolve($container, PathNavController::class),
-                $this->resolve($container, PathListController::class),
-                $this->resolve($container, PathActionController::class),
-                $this->resolve($container, TitleActionController::class),
-                $this->resolve($container, \App\Web\Controllers\TriggerHookController::class),
-                $this->resolve($container, ApiTokenController::class),
-                $this->resolve($container, \App\Web\Controllers\ScheduleController::class),
-                $this->resolve($container, \App\Web\Controllers\TaskPresetPageController::class),
-                $this->resolve($container, \App\Web\Controllers\TriggerController::class),
-                $this->resolve($container, \App\Web\Controllers\ScriptTaskController::class),
-                $this->resolve($container, \App\Web\Controllers\TrackEditorController::class),
-                $this->resolve($container, \App\Web\Controllers\TrackPresetController::class),
-                $this->resolve($container, ReleaseInfoController::class),
-                $this->resolve($container, \App\Web\Controllers\SubtitleManagerController::class),
-                $this->resolve($container, \App\Web\Controllers\AuthController::class),
-                $this->resolve($container, \App\Web\Controllers\PowerController::class),
-                $this->resolve($container, \App\Web\Controllers\DesktopOpenController::class),
-                $this->resolve($container, \App\Web\Controllers\TrayActivityController::class),
-                $this->resolve($container, \App\Web\Controllers\SecurityController::class),
-                $this->resolve($container, \App\Web\Controllers\SettingsLogsController::class),
-                $this->resolve($container, \App\Web\Controllers\SettingsEventsController::class),
-                $this->resolve($container, \App\Web\Controllers\SettingsTrashController::class),
-                $this->resolve($container, \App\Web\Controllers\SettingsStatusController::class),
-                $this->resolve($container, \App\Web\Controllers\SettingsSearchController::class),
-                $this->resolve($container, \App\Web\Controllers\SettingsKeyboardController::class),
-                $this->resolve($container, \App\Web\Controllers\SystemMemoryApiController::class),
-                $this->resolve($container, \App\Web\Controllers\SystemMemoryController::class),
-                $this->resolve($container, \App\Web\Controllers\PlayerPreferencesController::class),
-                $this->resolve($container, TitleTagController::class),
-                $this->resolve($container, \App\Web\Controllers\TitleTagPageController::class),
-                $this->resolve($container, \App\Web\Controllers\TitleTagSyncController::class),
-                $this->resolve($container, \App\Web\Controllers\TitleTagEditorController::class),
-                $this->resolve($container, \App\Web\Controllers\StagedFilesController::class),
-                $this->resolve($container, \App\Web\Controllers\StagedFilesPageController::class),
-                $this->resolve($container, \App\Web\Services\MigrationGate::class),
-                $this->resolve($container, \App\Web\Controllers\SubtitleApplyController::class),
-                $this->resolve($container, \App\Web\Controllers\SubtitlePreviewController::class),
-                $this->resolve($container, \App\Web\Controllers\WorkFolderController::class),
-                $this->resolve($container, \App\Web\Controllers\ValueCatalogController::class),
-                $this->resolve($container, \App\Web\Controllers\StyleRangeController::class),
-                $this->resolve($container, \App\Web\Controllers\TaskPinsController::class),
-                $this->resolve($container, \App\Web\Controllers\MediaTitleFolderChoicesController::class),
-                $this->resolve($container, \App\Web\Controllers\MatcherCalibrationController::class),
-                $this->resolve($container, \App\Web\Controllers\NoticeController::class),
-                $this->resolve($container, \App\Web\Controllers\MediaLocationController::class),
-                $this->resolve($container, \App\Web\Api\V1\Controllers\SpecController::class),
-                $this->resolve($container, \App\Web\Api\V1\Controllers\SystemController::class),
-                $this->resolve($container, \App\Web\Api\V1\Controllers\TasksController::class),
-                $this->resolve($container, \App\Web\Api\V1\Controllers\JobsController::class),
-                $this->resolve($container, \App\Web\Api\V1\Controllers\TriggersController::class),
-                $this->resolve($container, \App\Web\Api\V1\Controllers\JobOutputController::class),
-                $this->resolve($container, \App\Web\Api\V1\Controllers\LibraryController::class),
-                $this->resolve($container, \App\Web\Api\V1\Controllers\TitleController::class),
-                $this->resolve($container, \App\Web\Api\V1\Controllers\VolumeController::class),
-                $this->resolve($container, \App\Web\Api\V1\Controllers\FileController::class),
-                $this->resolve($container, \App\Web\Api\V1\Controllers\TagController::class),
-                $this->resolve($container, \App\Web\Api\V1\Controllers\EventController::class),
-                $this->resolve($container, \App\Web\Api\V1\Controllers\ConnectionController::class),
-                $this->resolve($container, \App\Web\Api\V1\Controllers\TaskPresetsController::class),
-                $this->resolve($container, \App\Web\Api\V1\Controllers\FilterPresetController::class),
-                $this->resolve($container, \App\Web\Controllers\HelpController::class),
-                $this->resolve($container, \App\Web\Controllers\NotificationController::class),
-                $this->resolve($container, \App\Web\Controllers\ProviderMatchController::class),
-                $this->resolve($container, \App\Web\Controllers\EpisodeOrderController::class),
-                $this->resolve($container, \App\Web\Controllers\MetadataChoicesController::class),
-                $this->resolve($container, \App\Web\Controllers\SetEpisodeOrderController::class),
-                $this->resolve($container, \App\Web\Controllers\LibraryPathMetadataController::class),
-                $this->resolve($container, \App\Web\Controllers\ClaimController::class),
-                $this->resolve($container, \App\Web\Controllers\ConnectionAutofillController::class),
-                $this->resolve($container, \App\Web\Controllers\ConnectionDataController::class),
-                $this->resolve($container, \App\Web\Controllers\SetupController::class),
-                $this->resolve($container, \App\Web\Controllers\SetupConnectionsController::class),
-                $this->resolve($container, \App\Web\Controllers\SetupFirstScanController::class),
-                $this->resolve($container, \App\Web\Controllers\SetupLibrariesController::class),
-                $this->resolve($container, \App\Web\Controllers\FolderEventsController::class),
-                $this->resolve($container, \App\Web\Controllers\OnlinePresetController::class),
-                $this->resolve($container, \App\Web\Controllers\PresetBrowserController::class),
-                $this->resolve($container, \App\Web\Controllers\PresetFlowController::class),
-                $this->resolve($container, \App\Web\Controllers\ExclusionPreviewController::class),
-                $this->resolve($container, \App\Web\Controllers\NewSubtitlesSettingsController::class),
-                $this->resolve($container, \App\Web\Controllers\MetadataLockController::class),
-                $this->resolve($container, \App\Web\Controllers\PlexProviderController::class),
-                $this->resolve($container, \App\Web\Controllers\PlexProviderSettingsController::class),
-                $this->resolve($container, \App\Web\Controllers\PlexmatchController::class),
-                $this->resolve($container, \App\Web\Controllers\MetadataSettingsController::class),
-                $this->resolve($container, \App\Web\Controllers\TitleTagStarterController::class),
-                $this->resolve($container, \App\Web\Controllers\TitleTagSetController::class),
-                $this->resolve($container, \App\Web\Setup\NewInstallLanding::class),
-                $this->resolve($container, \App\Web\Controllers\NewSubtitlesController::class),
-                $this->resolve($container, \App\Web\Controllers\TopbarController::class),
-            );
-
-            $this->cachedRouter = $router;
-        }
-        $router = $this->cachedRouter;
+        $router = $this->router($container);
 
         // The claim gate, before access control
         // A fresh install answers only its claim page until the claim code is entered, so a
@@ -1754,6 +1623,160 @@ class WebKernel
             // Mercure is not configured, so skip.
             $this->resolve($container, \App\Core\Logging\LoggerInterface::class)->debug('Failed to publish memory summary via Mercure', LogCategory::forClass(self::class));
         }
+    }
+
+    /**
+     * The router with every controller, built once in a worker and reused for each request after,
+     * so a poll or a status check makes no route closures and no controllers.
+     *
+     * Building it resolves every controller from the container, which took about 550 ms of a new
+     * worker's first page on Windows and is the same for every request, so a worker in worker mode
+     * builds it in {@see warmWorker()} before it takes a request. A process that serves one request,
+     * and a worker that booted while a migration was pending, build it on their first request.
+     */
+    private function router(Container $container): Router
+    {
+        if ($this->cachedRouter !== null) {
+            return $this->cachedRouter;
+        }
+        $began = hrtime(true);
+        $router = $this->resolve($container, Router::class);
+        RouteTable::register(
+            $router,
+            $this->resolve($container, MediaTableController::class),
+            $this->resolve($container, MediaDetailController::class),
+            $this->resolve($container, MediaTreeController::class),
+            $this->resolve($container, MediaTablePresetController::class),
+            $this->resolve($container, LibraryController::class),
+            $this->resolve($container, \App\Web\Controllers\ConnectionsController::class),
+            $this->resolve($container, \App\Web\Controllers\LibraryStatsController::class),
+            $this->resolve($container, LibraryMaintenanceController::class),
+            $this->resolve($container, ImportController::class),
+            $this->resolve($container, UploadController::class),
+            $this->resolve($container, ReceivedSubtitleController::class),
+            $this->resolve($container, SettingsController::class),
+            $this->resolve($container, \App\Web\Controllers\SettingsSaveController::class),
+            $this->resolve($container, \App\Web\Controllers\SettingsToolsController::class),
+            $this->resolve($container, \App\Web\Controllers\SettingsDirectoryController::class),
+            $this->resolve($container, VersionTagSettingsController::class),
+            $this->resolve($container, SettingsBackupController::class),
+            $this->resolve($container, ExtensionGroupsController::class),
+            $this->resolve($container, \App\Web\Controllers\OpeningRulesController::class),
+            $this->resolve($container, \App\Web\Controllers\WatchHistoryController::class),
+            $this->resolve($container, TasksController::class),
+            $this->resolve($container, TaskPartialsController::class),
+            $this->resolve($container, \App\Web\Controllers\MediaArtworkController::class),
+            $this->resolve($container, \App\Web\Controllers\PersonPhotoController::class),
+            $this->resolve($container, \App\Web\Controllers\IconProxyController::class),
+            $this->resolve($container, \App\Web\Controllers\ConnectionPathMappingController::class),
+            $this->resolve($container, FileActionsController::class),
+            $this->resolve($container, FileServeController::class),
+            $this->resolve($container, FileStreamController::class),
+            $this->resolve($container, FileSubtitleController::class),
+            $this->resolve($container, \App\Web\Controllers\FileCompareController::class),
+            $this->resolve($container, FileMediaInfoController::class),
+            $this->resolve($container, FileDialogController::class),
+            $this->resolve($container, SelectionTrashController::class),
+            $this->resolve($container, FolderPickerController::class),
+            $this->resolve($container, PathNavController::class),
+            $this->resolve($container, PathListController::class),
+            $this->resolve($container, PathActionController::class),
+            $this->resolve($container, TitleActionController::class),
+            $this->resolve($container, \App\Web\Controllers\TriggerHookController::class),
+            $this->resolve($container, ApiTokenController::class),
+            $this->resolve($container, \App\Web\Controllers\ScheduleController::class),
+            $this->resolve($container, \App\Web\Controllers\TaskPresetPageController::class),
+            $this->resolve($container, \App\Web\Controllers\TriggerController::class),
+            $this->resolve($container, \App\Web\Controllers\ScriptTaskController::class),
+            $this->resolve($container, \App\Web\Controllers\TrackEditorController::class),
+            $this->resolve($container, \App\Web\Controllers\TrackPresetController::class),
+            $this->resolve($container, ReleaseInfoController::class),
+            $this->resolve($container, \App\Web\Controllers\SubtitleManagerController::class),
+            $this->resolve($container, \App\Web\Controllers\AuthController::class),
+            $this->resolve($container, \App\Web\Controllers\PowerController::class),
+            $this->resolve($container, \App\Web\Controllers\DesktopOpenController::class),
+            $this->resolve($container, \App\Web\Controllers\TrayActivityController::class),
+            $this->resolve($container, \App\Web\Controllers\SecurityController::class),
+            $this->resolve($container, \App\Web\Controllers\SettingsLogsController::class),
+            $this->resolve($container, \App\Web\Controllers\SettingsEventsController::class),
+            $this->resolve($container, \App\Web\Controllers\SettingsTrashController::class),
+            $this->resolve($container, \App\Web\Controllers\SettingsStatusController::class),
+            $this->resolve($container, \App\Web\Controllers\SettingsSearchController::class),
+            $this->resolve($container, \App\Web\Controllers\SettingsKeyboardController::class),
+            $this->resolve($container, \App\Web\Controllers\SystemMemoryApiController::class),
+            $this->resolve($container, \App\Web\Controllers\SystemMemoryController::class),
+            $this->resolve($container, \App\Web\Controllers\PlayerPreferencesController::class),
+            $this->resolve($container, TitleTagController::class),
+            $this->resolve($container, \App\Web\Controllers\TitleTagPageController::class),
+            $this->resolve($container, \App\Web\Controllers\TitleTagSyncController::class),
+            $this->resolve($container, \App\Web\Controllers\TitleTagEditorController::class),
+            $this->resolve($container, \App\Web\Controllers\StagedFilesController::class),
+            $this->resolve($container, \App\Web\Controllers\StagedFilesPageController::class),
+            $this->resolve($container, \App\Web\Services\MigrationGate::class),
+            $this->resolve($container, \App\Web\Controllers\SubtitleApplyController::class),
+            $this->resolve($container, \App\Web\Controllers\SubtitlePreviewController::class),
+            $this->resolve($container, \App\Web\Controllers\WorkFolderController::class),
+            $this->resolve($container, \App\Web\Controllers\ValueCatalogController::class),
+            $this->resolve($container, \App\Web\Controllers\StyleRangeController::class),
+            $this->resolve($container, \App\Web\Controllers\TaskPinsController::class),
+            $this->resolve($container, \App\Web\Controllers\MediaTitleFolderChoicesController::class),
+            $this->resolve($container, \App\Web\Controllers\MatcherCalibrationController::class),
+            $this->resolve($container, \App\Web\Controllers\NoticeController::class),
+            $this->resolve($container, \App\Web\Controllers\MediaLocationController::class),
+            $this->resolve($container, \App\Web\Api\V1\Controllers\SpecController::class),
+            $this->resolve($container, \App\Web\Api\V1\Controllers\SystemController::class),
+            $this->resolve($container, \App\Web\Api\V1\Controllers\TasksController::class),
+            $this->resolve($container, \App\Web\Api\V1\Controllers\JobsController::class),
+            $this->resolve($container, \App\Web\Api\V1\Controllers\TriggersController::class),
+            $this->resolve($container, \App\Web\Api\V1\Controllers\JobOutputController::class),
+            $this->resolve($container, \App\Web\Api\V1\Controllers\LibraryController::class),
+            $this->resolve($container, \App\Web\Api\V1\Controllers\TitleController::class),
+            $this->resolve($container, \App\Web\Api\V1\Controllers\VolumeController::class),
+            $this->resolve($container, \App\Web\Api\V1\Controllers\FileController::class),
+            $this->resolve($container, \App\Web\Api\V1\Controllers\TagController::class),
+            $this->resolve($container, \App\Web\Api\V1\Controllers\EventController::class),
+            $this->resolve($container, \App\Web\Api\V1\Controllers\ConnectionController::class),
+            $this->resolve($container, \App\Web\Api\V1\Controllers\TaskPresetsController::class),
+            $this->resolve($container, \App\Web\Api\V1\Controllers\FilterPresetController::class),
+            $this->resolve($container, \App\Web\Controllers\HelpController::class),
+            $this->resolve($container, \App\Web\Controllers\NotificationController::class),
+            $this->resolve($container, \App\Web\Controllers\ProviderMatchController::class),
+            $this->resolve($container, \App\Web\Controllers\EpisodeOrderController::class),
+            $this->resolve($container, \App\Web\Controllers\MetadataChoicesController::class),
+            $this->resolve($container, \App\Web\Controllers\SetEpisodeOrderController::class),
+            $this->resolve($container, \App\Web\Controllers\LibraryPathMetadataController::class),
+            $this->resolve($container, \App\Web\Controllers\ClaimController::class),
+            $this->resolve($container, \App\Web\Controllers\ConnectionAutofillController::class),
+            $this->resolve($container, \App\Web\Controllers\ConnectionDataController::class),
+            $this->resolve($container, \App\Web\Controllers\SetupController::class),
+            $this->resolve($container, \App\Web\Controllers\SetupConnectionsController::class),
+            $this->resolve($container, \App\Web\Controllers\SetupFirstScanController::class),
+            $this->resolve($container, \App\Web\Controllers\SetupLibrariesController::class),
+            $this->resolve($container, \App\Web\Controllers\FolderEventsController::class),
+            $this->resolve($container, \App\Web\Controllers\OnlinePresetController::class),
+            $this->resolve($container, \App\Web\Controllers\PresetBrowserController::class),
+            $this->resolve($container, \App\Web\Controllers\PresetFlowController::class),
+            $this->resolve($container, \App\Web\Controllers\ExclusionPreviewController::class),
+            $this->resolve($container, \App\Web\Controllers\NewSubtitlesSettingsController::class),
+            $this->resolve($container, \App\Web\Controllers\MetadataLockController::class),
+            $this->resolve($container, \App\Web\Controllers\PlexProviderController::class),
+            $this->resolve($container, \App\Web\Controllers\PlexProviderSettingsController::class),
+            $this->resolve($container, \App\Web\Controllers\PlexmatchController::class),
+            $this->resolve($container, \App\Web\Controllers\MetadataSettingsController::class),
+            $this->resolve($container, \App\Web\Controllers\TitleTagStarterController::class),
+            $this->resolve($container, \App\Web\Controllers\TitleTagSetController::class),
+            $this->resolve($container, \App\Web\Setup\NewInstallLanding::class),
+            $this->resolve($container, \App\Web\Controllers\NewSubtitlesController::class),
+            $this->resolve($container, \App\Web\Controllers\TopbarController::class),
+        );
+
+        $this->cachedRouter = $router;
+        $this->resolve($container, \App\Core\Logging\LoggerInterface::class)->debug(
+            sprintf('Built the router and its controllers in %d ms.', intdiv(hrtime(true) - $began, 1_000_000)),
+            LogCategory::forClass(self::class),
+        );
+
+        return $router;
     }
 
     /**
