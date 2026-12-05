@@ -39,7 +39,6 @@ final class HeldLibrariesConfirmTest extends HeldLibrariesTestCase
             'app_table_changes.changes' => 'a cache version',
             'cache_episode_order_groups' => 'a cache, which marks each series the write can move as owed a new grouping',
             'library_paths.updated_at' => 'a timestamp',
-            'media_files.library_id' => 'the library a file belongs to, read again from its path',
         ]);
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'), 'Titles stay.');
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_title_tags'), 'Tags stay.');

@@ -50,7 +50,7 @@ foreach ($tags as $tag) {
         </div>
         <?php if ($connection === null || $row === null): ?>
             <div class="modal-body">
-                <?= Callout::html(ViewEscape::escape($loadError !== '' ? $loadError : 'This app tag no longer waits for review.'), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
+                <?= Callout::html(ViewEscape::escape($loadError !== '' ? $loadError : 'This connection tag no longer waits for review.'), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
             </div>
         <?php else: ?>
             <form class="modal-form" hx-post="/ui/tags/review" hx-include="#ttag-pane-state, #ttag-pane-search" hx-target="#ttag-pane" hx-swap="outerHTML" method="post">

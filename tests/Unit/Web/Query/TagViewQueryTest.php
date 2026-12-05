@@ -519,7 +519,7 @@ final class TagViewQueryTest extends TestCase
         self::assertTrue($link->isSuccess(), $link->getMessage());
         self::assertSame(['faraway', 1], [$link->getValue()['row']->remoteName, $link->getValue()['assignments']]);
 
-        self::assertSame('This app tag is not linked.', $this->query->importedLink(2, '7')->getMessage());
+        self::assertSame('This connection tag is not linked.', $this->query->importedLink(2, '7')->getMessage());
         // A Plex link keys by the label name without case, and shows the catalog's spelling.
         self::assertSame('NETFLIX', $this->query->importedLink(3, 'netflix')->getValue()['row']->remoteName);
     }
@@ -596,7 +596,7 @@ final class TagViewQueryTest extends TestCase
         yield 'definition count' => ['definitions', 'tag_definitions', null];
         yield 'definition rows' => ['definitions', 'tag_definitions', 'name'];
         yield 'definition tags' => ['definitions', 'tag_definition_tags', null];
-        yield 'app imported rows' => ['app', 'tag_mappings', null];
+        yield 'connection imported rows' => ['app', 'tag_mappings', null];
         yield 'imported link' => ['importedLink', 'tag_mappings', null];
         yield 'unlinked rows' => ['unlinked', 'tag_remote_skips', null];
         yield 'linkable tags' => ['linkableTags', 'tags', null];

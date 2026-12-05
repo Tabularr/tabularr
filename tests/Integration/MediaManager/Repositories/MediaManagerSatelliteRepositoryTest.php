@@ -88,7 +88,7 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
         self::assertTrue($this->repository->upsertMediaTags(1, [['id' => 1, 'label' => 'decoy'], ['id' => 2, 'label' => 'other']])->isSuccess());
 
         self::assertSame(
-            ['The Remux HQ link to Sonarr stopped sending and pulling, because Sonarr now names tag 1 “decoy” instead of “remux”. Keep the link under the new name or link another app tag in the tag editor.'],
+            ['The Remux HQ link to Sonarr stopped sending and pulling, because Sonarr now names tag 1 “decoy” instead of “remux”. Keep the link under the new name or link another connection tag in the tag editor.'],
             $warnings(),
         );
     }
@@ -111,7 +111,7 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
         self::assertTrue($this->repository->pruneMediaTags(1, ['2'])->isSuccess());
 
         self::assertSame(
-            ['The Remux link to Sonarr stopped sending and pulling, because Sonarr no longer has tag 1 “remux”. Link another app tag in the tag editor, or unlink it there.'],
+            ['The Remux link to Sonarr stopped sending and pulling, because Sonarr no longer has tag 1 “remux”. Link another connection tag in the tag editor, or unlink it there.'],
             $warnings(),
         );
     }

@@ -49,8 +49,8 @@ final class TagConfirm
         $list = [];
         if ($connections !== []) {
             $pushing = array_filter($editor->links, TagEditorTag::pushes(...)) !== [];
-            $list[] = 'It is unlinked from ' . ListWords::joined($connections) . ', whose titles keep the app tag' . ($pushing ? ' unless you remove it below' : '')
-                . '. The next sync leaves those app tags out until you restore them under Skipped.';
+            $list[] = 'It is unlinked from ' . ListWords::joined($connections) . ', whose titles keep the connection tag' . ($pushing ? ' unless you remove it below' : '')
+                . '. The next sync leaves those connection tags out until you restore them under Skipped.';
         }
         if ($impact->rulesDeleted !== []) {
             $list[] = count($impact->rulesDeleted) === 1
@@ -139,6 +139,41 @@ final class TagConfirm
     }
 
     /**
+     * The Unlink confirm of the links selected on a connection's Imported list, which says what
+     * the confirm of one link says for all of them and lists the connection's tags it unlinks.
+     * Only the links that push are cleared when its box is checked.
+     *
+     * @param non-empty-list<TagViewRemoteRow> $rows
+     * @return array<string, mixed>
+     */
+    public static function unlinkMany(TagSyncConnection $connection, array $rows, int $assignments): array
+    {
+        $app = ConnectionTypeCatalog::label($connection->type);
+        $labels = array_values(array_unique(array_map(static fn(TagViewRemoteRow $row): string => $row->tagLabel ?? '', $rows)));
+        $pushes = array_filter($rows, static fn(TagViewRemoteRow $row): bool => in_array($row->direction, ['outbound', 'bidirectional'], true));
+
+        return [
+            'title' => 'Unlink ' . CountFormatter::format(count($rows)) . ' ' . ucfirst(ConnectionTypeCatalog::tagNoun($connection->type, count($rows))) . ' from ' . $connection->name,
+            'message' => (count($labels) <= 3 ? ListWords::joined($labels) : 'The ' . CountFormatter::format(count($labels)) . ' tags here')
+                . (count($labels) === 1 ? ' stays, with its other links.' : ' stay, with their other links.'),
+            'detail' => match ($assignments) {
+                0 => 'No title has them from ' . $connection->name . ' yet, and the next sync leaves',
+                1 => 'The one assignment ' . $connection->name . ' gave them is removed, and the next sync leaves',
+                default => 'The ' . CountFormatter::format($assignments) . ' assignments ' . $connection->name . ' gave them are removed, and the next sync leaves',
+            } . ' these ' . $app . ' ' . ConnectionTypeCatalog::tagNoun($connection->type, count($rows)) . ' out until you restore them under ' . $connection->name . ' → Skipped.',
+            'list' => array_map(static fn(TagViewRemoteRow $row): string => $row->remoteName, $rows),
+            'variant' => 'warning',
+            'okLabel' => 'Unlink',
+            'helpDialog' => HelpDialog::UnlinkTag->value,
+            'checkbox' => $pushes === [] ? null : [
+                'label' => 'Also remove them from the titles in ' . $app,
+                'help' => (count($pushes) === count($rows) ? 'These links push' : CountFormatter::withNoun(count($pushes), 'of these links pushes', 'of these links push'))
+                    . ' to ' . $app . ', so they can first take their tags off every title there that this library holds. The tags stay in ' . $app . '.',
+            ],
+        ];
+    }
+
+    /**
      * The Unlink confirm of one link in the tag editor, which says what the editor's own row
      * shows: the titles the app tagged lose the tag here.
      *
@@ -146,7 +181,7 @@ final class TagConfirm
      */
     public static function editorUnlink(TagEditorTag $editor, TagViewLink $link): array
     {
-        // A held link's id names another app tag now, which is the one the skip leaves out and
+        // A held link's id names another connection tag now, which is the one the skip leaves out and
         // the one a clear would take off, so the confirm names it and offers no clear. A link
         // whose number the app no longer has offers no clear either, because nothing holds it.
         $remote = match (true) {

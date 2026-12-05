@@ -6,11 +6,14 @@ namespace App\Library\Scanner;
 
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionScanWeights;
 use App\Library\Extensions\FileTypeService;
 use App\Library\ValueObjects\ScanPhase;
 use App\Library\ValueObjects\ScanPlan;
 use App\Library\ValueObjects\ScanWorkload;
 use App\MediaInfo\MediaInfoParseSpeed;
+use App\MediaManager\MediaManagerReadPace;
+use App\MetadataProvider\MetadataProviderRateLimiter;
 
 /**
  * What each step of a scan that walks the files costs in seconds, from the costs production's
@@ -158,30 +161,52 @@ final readonly class ScanCostModel
      * passes by at {@see SettingsRegistry::SCAN_PROVIDER_HELD_TITLE_COST_MICROSECONDS}, which is
      * most of a repeat scan's count. A pass with titles to count adds its opening reads.
      */
-    public function providerSeconds(ScanPhase $phase, int $titles, int $owed, float $seriesShare = 0.0): float
+    public function providerSeconds(ScanPhase $phase, int $titles, int $owed, float $seriesShare = 0.0, bool $everyTitle = false): float
     {
         if ($titles <= 0) {
             return 0.0;
         }
         $fetched = min($titles, max(0, $owed));
         $share = min(1.0, max(0.0, $seriesShare));
-        $weights = $phase->scanWeights();
+        [$series, $other] = self::providerTitleCosts($phase, $everyTitle);
 
         return self::seconds(
-            $fetched * ($share * $weights->seriesTitleCost() + (1.0 - $share) * $weights->titleMicroseconds)
+            $fetched * ($share * $series + (1.0 - $share) * $other)
             + ($titles - $fetched) * SettingsRegistry::SCAN_PROVIDER_HELD_TITLE_COST_MICROSECONDS,
         ) + $this->fixedSeconds($phase);
     }
 
     /**
      * Seconds a metadata provider's pass takes to fetch `$series` series and `$others` other
-     * titles that are not music.
+     * titles that are not music. `$everyTitle` says the pass asks about every title in scope.
      */
-    private function providerFetchSeconds(ScanPhase $phase, int $series, int $others): float
+    private function providerFetchSeconds(ScanPhase $phase, int $series, int $others, bool $everyTitle = false): float
+    {
+        [$seriesCost, $otherCost] = self::providerTitleCosts($phase, $everyTitle);
+
+        return self::seconds(max(0, $series) * $seriesCost + max(0, $others) * $otherCost);
+    }
+
+    /**
+     * The microseconds a metadata provider's pass takes to fetch a series and another title. A
+     * pass that fetches only the titles due takes its type's measured costs. A pass that asks
+     * about every title in scope, as a deep scan's does, takes as long as its rate limiter spaces
+     * out its requests, which are {@see ConnectionScanWeights::$recheckRequestsPerSeries} and
+     * {@see ConnectionScanWeights::$recheckRequestsPerTitle} at
+     * {@see MetadataProviderRateLimiter::REQUESTS_PER_SECOND}: on the lab's large copy 50 ms a
+     * movie and about 200 ms a series, where the due costs price a TheTVDB series at 123 ms.
+     *
+     * @return array{float, float}
+     */
+    private static function providerTitleCosts(ScanPhase $phase, bool $everyTitle): array
     {
         $weights = $phase->scanWeights();
+        if (!$everyTitle) {
+            return [(float) $weights->seriesTitleCost(), (float) $weights->titleMicroseconds];
+        }
+        $request = 1_000_000 / MetadataProviderRateLimiter::REQUESTS_PER_SECOND;
 
-        return self::seconds(max(0, $series) * $weights->seriesTitleCost() + max(0, $others) * $weights->titleMicroseconds);
+        return [$weights->recheckRequestsPerSeries * $request, $weights->recheckRequestsPerTitle * $request];
     }
 
     /**
@@ -325,13 +350,19 @@ final readonly class ScanCostModel
      * A media manager or media server phase is sized by the music albums it walks after media
      * info, which is all the time it adds while media info is the long pole. A forced lane's
      * first pass beside media info is {@see forcedFirstPassSeconds()}. A metadata provider owes
-     * every new title that is not music. The unlisted-file check and each provider add the time
-     * their opening reads take.
+     * every new title that is not music, and one whose pass asks about every title, as a deep
+     * scan's does, the database's movies and series in scope too, at its requests a title. The
+     * unlisted-file check and each provider add the time their opening reads take.
+     *
+     * A media manager with a pace in `$paces`, keyed by phase value, reads the new albums at it:
+     * each new artist folder, each new album, and the artist list once, which a pace that never
+     * read the list prices at the type's constant.
      *
      * @param array<string, int> $knownTitles The database's titles in scope by {@see MediaKind} value.
+     * @param array<string, MediaManagerReadPace> $paces
      * @return array<string, float>
      */
-    public function estimates(ScanPlan $plan, ScanWorkload $workload, array $knownTitles = []): array
+    public function estimates(ScanPlan $plan, ScanWorkload $workload, array $knownTitles = [], array $paces = []): array
     {
         $serverWindow = self::serverWindow($this->forcedFirstPassSeconds($plan, $workload, $knownTitles));
         $estimates = [];
@@ -339,9 +370,23 @@ final readonly class ScanCostModel
             $estimates[$phase->value] = match (true) {
                 $phase === ScanPhase::reconcile() => $this->reconcileSeconds($workload),
                 $phase === ScanPhase::mediaInfo() => $this->mediaInfoSeconds($plan, $workload, $serverWindow),
-                $phase->metadataProviderType() !== null => $this->providerFetchSeconds($phase, $workload->newSeriesTitles, $workload->newOtherTitles - $workload->newSeriesTitles),
+                // A pass that asks about every title fetches the database's titles in scope too.
+                $phase->metadataProviderType() !== null => $plan->forces($phase)
+                    ? $this->providerFetchSeconds(
+                        $phase,
+                        ($knownTitles[MediaKind::Series->value] ?? 0) + $workload->newSeriesTitles,
+                        ($knownTitles[MediaKind::Movie->value] ?? 0) + $workload->newOtherTitles - $workload->newSeriesTitles,
+                        true,
+                    )
+                    : $this->providerFetchSeconds($phase, $workload->newSeriesTitles, $workload->newOtherTitles - $workload->newSeriesTitles),
                 // A walk finds out how many it owes, and the pass counts them before it reads one.
                 $phase === ScanPhase::nfo() => 0.0,
+                $phase->isLaneable() && isset($paces[$phase->value]) => $paces[$phase->value]->seconds(
+                    $workload->newMusicArtists,
+                    $workload->newMusicTitles,
+                    $workload->newMusicTitles > 0,
+                    $phase->scanWeights()->owedArtistListMicroseconds,
+                ),
                 $phase->isLaneable() => self::seconds($workload->newMusicTitles * $phase->scanWeights()->heldAlbumMicroseconds),
                 $phase === ScanPhase::unlisted() => $workload->newFiles() * ($this->unitSeconds($phase) ?? 0.0),
                 default => $workload->newTitles() * ($this->unitSeconds($phase) ?? 0.0),

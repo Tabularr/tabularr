@@ -27,14 +27,14 @@ final class TitleTagMappingExclusionService
     public function setExclusion(int $mappingId, int $mediaTitleId, bool $excluded): Result
     {
         if ($mappingId <= 0 || $mediaTitleId <= 0) {
-            return Result::invalidArgumentFailure('Choose a title and app tag link.');
+            return Result::invalidArgumentFailure('Choose a title and connection tag link.');
         }
         $exists = $this->exclusions->pairExists($mappingId, $mediaTitleId);
         if ($exists->isFailure()) {
             return $exists;
         }
         if (!$exists->getValue()) {
-            return Result::invalidArgumentFailure('The title or app tag link no longer exists.');
+            return Result::invalidArgumentFailure('The title or connection tag link no longer exists.');
         }
         if (!$excluded) {
             return $this->show($mappingId, $mediaTitleId);
@@ -56,7 +56,7 @@ final class TitleTagMappingExclusionService
 
         return $outcome instanceof Result
             ? $outcome
-            : Result::databaseFailure('The app tag could not be hidden on this title.')->withFailureReason(MessageAudience::Reader);
+            : Result::databaseFailure('The connection tag could not be hidden on this title.')->withFailureReason(MessageAudience::Reader);
     }
 
     /**
@@ -76,6 +76,6 @@ final class TitleTagMappingExclusionService
             return $pulled;
         }
 
-        return Result::successWithInt($pulled->getValue()['added'], 'The app tag is shown on this title.');
+        return Result::successWithInt($pulled->getValue()['added'], 'The connection tag is shown on this title.');
     }
 }

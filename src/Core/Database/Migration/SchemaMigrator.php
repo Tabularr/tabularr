@@ -88,7 +88,7 @@ class SchemaMigrator
      * The current main-database schema version. Every {@see migrate()} call compares it against
      * the header's `PRAGMA user_version`, and a header at or above it skips the whole block.
      */
-    public const int SCHEMA_VERSION = 297;
+    public const int SCHEMA_VERSION = 299;
 
     /**
      * The oldest `user_version` that can be brought current, which is the oldest install's
@@ -126,6 +126,9 @@ class SchemaMigrator
 
     /** Whether this walk made its own backup, which the progress page counts as step 1. */
     private bool $backupStep = false;
+
+    /** Whether this walk made no backup because the data root holds throwaway data. */
+    private bool $backupSkipped = false;
 
     /** Free space the forward walk added to the file, measured by {@see applyPendingSteps()}. */
     private int $upgradeFreedBytes = 0;
@@ -389,6 +392,8 @@ class SchemaMigrator
             new Steps\V295MediaInfoGeneralJournal(),
             new Steps\V296LibraryEpisodeOrder(),
             new Steps\V297MediaInfoTrackJournal(),
+            new Steps\V298NfoFilledIndex(),
+            new Steps\V299FileNameSearchIndex(),
         ];
     }
 
@@ -434,7 +439,8 @@ class SchemaMigrator
     {
         $currentVersion = (int) $this->db->querySingle('PRAGMA user_version');
         // A walk handed no backup makes its own first, so the page names that step from the start.
-        $backsUp = $updateBackup === '' && $this->updateBackup !== null;
+        $skipped = $updateBackup === '' && $this->updateBackup !== null && $this->updateBackup->skippedBecause() !== '';
+        $backsUp = $updateBackup === '' && $this->updateBackup !== null && !$skipped;
         // A retry hands back the backup the failed run made and counted, so the page keeps
         // counting it and a step keeps the number the failed page showed for it.
         $previous = $this->state->read();
@@ -446,6 +452,7 @@ class SchemaMigrator
             $backsUp ? self::BACKUP_STEP_LABEL : $this->firstPendingLabel($currentVersion),
             $updateBackup,
             $backsUp || $counted,
+            $skipped,
         )->log($this->resultHandler, __METHOD__);
     }
 
@@ -754,7 +761,7 @@ class SchemaMigrator
             return;
         }
         $this->updateBackupPath = $backup;
-        $this->state->markRunning($fromVersion, self::SCHEMA_VERSION, $this->firstPendingLabel($currentVersion), $backup, $this->backupStep)->log($this->resultHandler, __METHOD__);
+        $this->state->markRunning($fromVersion, self::SCHEMA_VERSION, $this->firstPendingLabel($currentVersion), $backup, $this->backupStep, $this->backupSkipped)->log($this->resultHandler, __METHOD__);
 
         // Read before the first step, so what {@see upgradeFreedBytes()} reports is this
         // walk's own doing rather than a freelist an earlier upgrade or a large delete left.
@@ -811,6 +818,7 @@ class SchemaMigrator
                 $this->firstPendingLabel($currentVersion),
                 $backup,
                 $this->backupStep,
+                $this->backupSkipped,
             )->log($this->resultHandler, __METHOD__);
         }
 
@@ -860,7 +868,7 @@ class SchemaMigrator
     /** Records a walk that stopped at `$currentVersion` and attaches the sibling databases. */
     private function failWalk(string $stepLabel, string $error, int $fromVersion, int $currentVersion): void
     {
-        $this->state->markFailed($fromVersion, $currentVersion, self::SCHEMA_VERSION, $stepLabel, $error, $this->updateBackupPath, $this->backupStep)->log($this->resultHandler, __METHOD__);
+        $this->state->markFailed($fromVersion, $currentVersion, self::SCHEMA_VERSION, $stepLabel, $error, $this->updateBackupPath, $this->backupStep, $this->backupSkipped)->log($this->resultHandler, __METHOD__);
         $this->attachSiblingDatabases();
     }
 
@@ -882,6 +890,9 @@ class SchemaMigrator
      *
      * A refusal records {@see MigrationStatus::NotBackedUp} and the reason, which the Updating the
      * Database page shows, and the update is tried again after the hold a failed step gets.
+     *
+     * A data root of throwaway data makes no backup, as {@see UpdateBackup::skippedBecause()}
+     * says, and the walk goes on with one line in the log that says why.
      */
     private function backUpBeforeTheFirstStep(int $currentVersion): ?string
     {
@@ -897,6 +908,13 @@ class SchemaMigrator
         ) {
             $this->backupStep = $previous->backupStep;
             return $previous->updateBackup;
+        }
+        $skipped = $this->updateBackup->skippedBecause();
+        if ($skipped !== '') {
+            $this->backupSkipped = true;
+            $this->logger->info('No backup was made before the update, because ' . $skipped . '.', LogCategory::forClass(self::class));
+
+            return '';
         }
 
         $this->state->markRunning($currentVersion, self::SCHEMA_VERSION, self::BACKUP_STEP_LABEL, '', true)->log($this->resultHandler, __METHOD__);

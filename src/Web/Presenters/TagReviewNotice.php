@@ -34,8 +34,8 @@ final class TagReviewNotice
             $assignments = $titlesTagged === 0 ? '' : ' They make ' . CountFormatter::withNoun($titlesTagged, 'assignment', 'assignments') . '.';
 
             return $created === 0
-                ? sprintf('%s app tags linked to tags here.', $count) . $assignments
-                : sprintf('%s app tags imported, %s as new tags.', $count, CountFormatter::format($created)) . $assignments;
+                ? sprintf('%s connection tags linked to tags here.', $count) . $assignments
+                : sprintf('%s connection tags imported, %s as new tags.', $count, CountFormatter::format($created)) . $assignments;
         }
 
         $landing = $landings[0];
@@ -52,7 +52,7 @@ final class TagReviewNotice
 
     public static function skipped(int $count): string
     {
-        return CountFormatter::withNoun($count, 'app tag', 'app tags')
+        return CountFormatter::withNoun($count, 'connection tag', 'connection tags')
             . ($count === 1
                 ? ' skipped. The sync leaves it out until you restore it.'
                 : ' skipped. The sync leaves them out until you restore them.');

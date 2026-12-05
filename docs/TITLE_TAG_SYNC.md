@@ -135,7 +135,7 @@ off turns it on first.
 
 ## Sending a rule's tags
 
-The rule dialog's Send to Apps lists each output tag with each enabled Sonarr, Radarr, and
+The rule dialog's Send to Connections lists each output tag with each enabled Sonarr, Radarr, and
 Lidarr connection. `RuleTagSendService` reads them, and a checked one becomes the link the tag
 editor makes, Both Ways, through `TagLinkService`. A tag the app lacks is created on the first
 push, and a link that only pulled or was off is turned to send. A cleared box sets a link that
@@ -326,6 +326,12 @@ remote key is remembered as unlinked, so a later sync does not recreate the link
 removes the saved skip and imports the app tag in the same request. A tag left out by a
 filter can also be imported explicitly. Unlink can clear the tag from remote titles when
 the link pushes to the app; a failed remote delivery keeps the link for retry.
+
+The Imported list of a connection unlinks the links checked there after one confirmation, and
+`TitleTagPageController` then unlinks each of them in turn the way one link is unlinked, so it
+stops at the first link the review service refuses and says which. Its Direction menu sets each
+checked link to Pull or Both Ways through `TagLinkService`, the same change the tag editor makes
+for one link.
 
 Deleting a tag here unlinks each of its links the same way, so the next sync leaves those
 app tags out until they are restored. The app tags themselves stay.

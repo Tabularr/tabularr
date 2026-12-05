@@ -6,6 +6,7 @@ namespace App\Library\ValueObjects;
 
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionScanWeights;
+use App\MetadataProvider\Models\MetadataProviderPassKind;
 
 /**
  * The phase signature of one scan: which {@see ScanPhase}s a given {@see ScanGates}
@@ -48,8 +49,9 @@ final readonly class ScanPlan
 
     /**
      * The phases whose pass reads every title in scope rather than what the walk changed,
-     * keyed by phase value: the media managers and media servers a force gate names. A metadata
-     * provider's pass fetches only the titles due, whatever its kind counts. See {@see forces()}.
+     * keyed by phase value: the media managers and media servers a force gate names, and each
+     * metadata provider whose pass asks about every title, as a deep scan's does. Any other
+     * provider pass fetches only the titles due, whatever its kind counts. See {@see forces()}.
      *
      * @var array<string, true>
      */
@@ -206,9 +208,11 @@ final readonly class ScanPlan
         $forced = [];
         foreach ($phases as $phase) {
             $server = $phase->mediaServerType();
+            $provider = $phase->metadataProviderType();
             $reads = match (true) {
                 $phase->mediaManagerType() !== null => $gates->forcePopulateServarr,
                 $server !== null => $gates->forcesMediaServer($server),
+                $provider !== null => $gates->metadataProviderPass($provider) === MetadataProviderPassKind::Every,
                 default => false,
             };
             if ($reads) {
@@ -221,7 +225,7 @@ final readonly class ScanPlan
 
     /**
      * Whether the phase's pass reads every title in scope, as Scan & Update's and a deep scan's
-     * media managers and media servers do.
+     * media managers and media servers do, and a deep scan's metadata providers.
      */
     public function forces(ScanPhase $phase): bool
     {

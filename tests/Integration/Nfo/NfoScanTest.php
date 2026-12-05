@@ -1429,6 +1429,40 @@ final class NfoScanTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * A path that reads no NFO values still notes a file Tabularr wrote that somebody changed, and
+     * keeps only the episodes it is of. Deep Scan & Update reads it again each time, and leaves it
+     * unwritten and uncounted while its bytes stay the ones the scan read, in two rechecks in a row.
+     * An edit in place that keeps the file's size and time is still found.
+     */
+    public function testARecheckLeavesAnUnchangedFileWhoseValuesAreNotReadUnwritten(): void
+    {
+        $this->movie('Alien (1979)', 'Alien (1979).mkv');
+        $bytes = NfoMark::marked(NfoXml::DECLARATION, "<movie>\n  <title>Alien</title>\n  <tagline>In space.</tagline>\n</movie>\n", FixedInstallationId::ID);
+        $path = $this->write($this->movies . '/Alien (1979)/Alien (1979).nfo', $bytes);
+        self::assertSame(1, $this->scan());
+        $this->readsMovies = $this->readsSeries = false;
+        $this->write($path, str_replace('space', 'spaces', $bytes));
+        self::assertSame(1, $this->scan(changed: []));
+
+        foreach (['first', 'second'] as $run) {
+            $this->opened = [];
+            $writes = MainDatabaseWrites::count($this->db);
+
+            self::assertSame(['checked' => 1, 'corrected' => 0], $this->recheck(), 'The ' . $run . ' recheck counted an unchanged file.');
+
+            self::assertSame([$path], $this->opened);
+            self::assertSame([], $writes->byTable(), 'The ' . $run . ' recheck wrote an unchanged file.');
+        }
+
+        $mtime = (int) filemtime($path);
+        file_put_contents($path, str_replace('spaces', 'spacer', (string) file_get_contents($path)));
+        touch($path, $mtime);
+        self::assertSame(0, $this->scan(changed: []), 'A scan reads no file whose size and time stayed.');
+        self::assertSame(['checked' => 1, 'corrected' => 1], $this->recheck());
+        self::assertSame(['checked' => 1, 'corrected' => 0], $this->recheck());
+    }
+
+    /**
      * A file whose bytes are the ones read before keeps its values on a scan. Get Latest reads it whole
      * again, so what an earlier reader stored wrong, as the live server's first scan dropped the joiner
      * after a Malayalam virama, is mended there, and the title owes the merge that shows it.

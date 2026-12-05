@@ -11,6 +11,7 @@ use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Identity\MediaTitleMovePairRepository;
 use App\MediaTable\Fields\MediaTableMetadata;
+use App\Nfo\Source\NfoSource;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\FolderGroupQueryBuilder;
 use App\Web\Query\MediaTableQueryBuilder;
@@ -40,19 +41,7 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
     protected function setUp(): void
     {
         $this->bootTheApp('hot-plans');
-        $db = $this->appDb();
-        self::assertTrue($db->exec('ANALYZE'), $db->lastErrorMsg());
-        self::assertTrue($db->exec('DELETE FROM sqlite_stat1'), $db->lastErrorMsg());
-        $insert = $db->prepare('INSERT INTO sqlite_stat1 (tbl, idx, stat) VALUES (:tbl, :idx, :stat)');
-        self::assertNotFalse($insert, $db->lastErrorMsg());
-        foreach (LiveLibraryStatistics::ROWS as [$table, $index, $stat]) {
-            $insert->bindValue(':tbl', $table, SQLITE3_TEXT);
-            $insert->bindValue(':idx', $index, $index === null ? SQLITE3_NULL : SQLITE3_TEXT);
-            $insert->bindValue(':stat', $stat, SQLITE3_TEXT);
-            self::assertNotFalse($insert->execute(), $db->lastErrorMsg());
-        }
-        // Loads the statistics into this connection's planner.
-        self::assertTrue($db->exec('ANALYZE sqlite_schema'), $db->lastErrorMsg());
+        LiveLibraryStatistics::installOn($this->appDb());
     }
 
     protected function tearDown(): void
@@ -146,6 +135,36 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $block = $this->explain($this->appDb(), 'SELECT id, matches FROM ' . SharedTitleSets::table(7) . ' ORDER BY position LIMIT 200 OFFSET 200');
         self::assertStringContainsString('USING PRIMARY KEY (set_id=?)', $block);
         self::assertStringNotContainsString('TEMP B-TREE', $block);
+    }
+
+    /**
+     * SPEED-HUNT 1: the check of whether any NFO file was filled reads the partial index of the
+     * filled files, which holds none on most libraries, where it read all 383,871 rows of
+     * `nfo_files`: 0.01 ms against 110 ms warm and 2.3 s cold on a large library, two or three
+     * times for every click on a row and every title page.
+     */
+    public function testTheCheckOfWhetherAnyNfoFileWasFilledReadsOnlyTheFilledFilesIndex(): void
+    {
+        $plans = $this->plansOfWhatRuns(fn(): bool => !$this->service(NfoSource::class)->isFilled());
+
+        $plan = $this->naming($plans, 'nfo_files');
+        self::assertStringContainsString('USING INDEX idx_nfo_files_filled', $plan);
+        self::assertDoesNotMatchRegularExpression('/SCAN nfo_files(?! USING)/', $plan);
+    }
+
+    /**
+     * SPEED-HUNT 1: the check of whether Tabularr wrote or filled any NFO file reads the partial
+     * index of the written files and that of the filled files, each for its half, where one
+     * condition joined by OR read every row of `nfo_files`.
+     */
+    public function testTheCheckOfWhetherAnyNfoFileWasWrittenOrFilledReadsOnlyTheTwoPartialIndexes(): void
+    {
+        $plans = $this->plansOfWhatRuns(fn(): bool => !$this->service(NfoSource::class)->isWritten());
+
+        $plan = $this->naming($plans, 'nfo_files');
+        self::assertStringContainsString('USING COVERING INDEX idx_nfo_files_written', $plan);
+        self::assertStringContainsString('USING INDEX idx_nfo_files_filled', $plan);
+        self::assertDoesNotMatchRegularExpression('/SCAN nfo_files(?! USING)/', $plan);
     }
 
     /**

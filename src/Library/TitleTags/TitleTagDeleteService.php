@@ -209,7 +209,7 @@ final class TitleTagDeleteService
     private function clearRemote(int $tagId, array $linkIds): Result
     {
         if ($linkIds === []) {
-            return Result::successWithInt(0, 'No app tag to clear.', LogLevel::Debug);
+            return Result::successWithInt(0, 'No connection tag to clear.', LogLevel::Debug);
         }
         $links = $this->tags->linksOfTag($tagId);
         if ($links->isFailure()) {
@@ -227,7 +227,7 @@ final class TitleTagDeleteService
                 return $pushes;
             }
             if (!$pushes->getValue()) {
-                return Result::invalidArgumentFailure('Only a link that pushes to the linked app can clear its app titles.');
+                return Result::invalidArgumentFailure('Only a link that pushes to the linked connection can clear its titles there.');
             }
             $queued = $this->integration->queueRemoteClear($linkId);
             if ($queued->isFailure()) {
@@ -235,7 +235,7 @@ final class TitleTagDeleteService
             }
         }
         if ($chosen === []) {
-            return Result::successWithInt(0, 'No app tag to clear.', LogLevel::Debug);
+            return Result::successWithInt(0, 'No connection tag to clear.', LogLevel::Debug);
         }
 
         $drained = $this->drainer->drainAll();
@@ -252,11 +252,11 @@ final class TitleTagDeleteService
         }
         if ($pending > 0) {
             return Result::invalidArgumentFailure(sprintf(
-                '%s did not reach the linked app, so the tag was kept. Try again once it answers.',
+                '%s did not reach the linked connection, so the tag was kept. Try again once it answers.',
                 CountFormatter::withNoun($pending, 'tag removal', 'tag removals'),
             ), LogLevel::Error);
         }
 
-        return Result::successWithInt(count($chosen), 'App titles cleared.', LogLevel::Debug);
+        return Result::successWithInt(count($chosen), 'Connection titles cleared.', LogLevel::Debug);
     }
 }

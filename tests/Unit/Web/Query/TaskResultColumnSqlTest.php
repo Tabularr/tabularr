@@ -90,6 +90,7 @@ final class TaskResultColumnSqlTest extends TestCase
             $cache,
             $handler,
             $memo,
+            self::createStub(\App\Web\Repositories\SearchFileEstimate::class),
         );
 
         $this->seedTitle(1, 'Show', '/lib/Show');

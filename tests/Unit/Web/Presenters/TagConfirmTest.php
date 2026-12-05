@@ -33,7 +33,7 @@ final class TagConfirmTest extends TestCase
             $confirm['title'], $confirm['message'], $confirm['variant'], $confirm['okLabel'], $confirm['helpDialog'],
         ]);
         self::assertSame([
-            'It is unlinked from Sonarr Main and Plex, whose titles keep the app tag unless you remove it below. The next sync leaves those app tags out until you restore them under Skipped.',
+            'It is unlinked from Sonarr Main and Plex, whose titles keep the connection tag unless you remove it below. The next sync leaves those connection tags out until you restore them under Skipped.',
             'The rule Anime rule adds only this tag, so it is deleted.',
             'Its workspace is deleted.',
         ], $confirm['list']);

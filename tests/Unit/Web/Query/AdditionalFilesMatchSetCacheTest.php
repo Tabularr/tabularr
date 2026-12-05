@@ -84,6 +84,7 @@ final class AdditionalFilesMatchSetCacheTest extends TestCase
             $cache,
             $handler,
             new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($database, new SqliteRunnerFactory(), $this->logger, new ResultHandler($this->logger))),
+            self::createStub(\App\Web\Repositories\SearchFileEstimate::class),
         );
 
         $this->seedTitle(1, 'Show', '/lib/Show');

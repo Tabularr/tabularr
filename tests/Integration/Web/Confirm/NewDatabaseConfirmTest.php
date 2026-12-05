@@ -30,6 +30,7 @@ final class NewDatabaseConfirmTest extends ControllerDatabaseTest
         'connection_versions' => 'the next check of each connection fills it',
         'connections' => 'written from config.json at the next start',
         'fts5_search_entries' => 'the search index, built from the rows',
+        'fts5_search_file_names' => 'the search index, built from the rows',
         'fts5_search_people' => 'the search index, built from the rows',
         'fts5_search_title_names' => 'the search index, built from the rows',
         'fts5_search_titles' => 'the search index, built from the rows',

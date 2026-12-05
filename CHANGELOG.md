@@ -14,6 +14,12 @@ All notable changes to this project are documented here. The format follows
   it keeps and the one you asked for. It says to close every Tabularr window, or on Linux and macOS
   to quit Tabularr from its icon in the tray or the menu bar, and then to open Tabularr again with
   `--port=N`.
+- **Settings — A connection's Imported list on the Title Tags page shows each link's direction and
+  sets it for several links at once.** The *Imported* list of a connection on *Settings*, *Title
+  Tags* has a *Direction* column that says *Pull* or *Both Ways*. Checking links there shows the
+  same selection bar as *All tags*, with *Set Group*, *Set Appearance…*, *Archive*, and *Clear*,
+  and adds *Direction*, whose two choices each say what they do, and *Unlink…*, which asks once
+  and then unlinks every checked link. The message afterward names what changed.
 
 - **UI — The Templates view of the preset builders links to the page where you share a preset.**
   *Share a Preset on presets.tabularr.com*, beside *Back* at the bottom of *Templates* in the
@@ -73,6 +79,62 @@ All notable changes to this project are documented here. The format follows
   table's card under the path bar with its tint and text and no border or rounded corners, so two
   of them read as one strip.
 
+- **Library — Setup shows each new library's *Default View*, which you can change before it is
+  added.** Setup's *Add Library* dialog has the *Default View* of *Settings*, *Libraries* under
+  *Media Type*, and choosing a media type chooses its view: *Flat* for a movie library, *Folder*
+  for a TV library, and *Last Used* for any other. Each library Setup suggests from Sonarr, Radarr,
+  Lidarr, or a media server shows its *Default View* too, chosen the same way, and the step adds
+  each library with the view its card shows.
+
+- **Settings — *New Group* on the Title Tags page starts with no color, as *New Tag* does.** A group
+  gets a color only when you choose one, and *No Color* takes a chosen color away again.
+
+- **Settings — The tags in the lists of the Title Tags page sit on a fainter gray in the light
+  theme.** A column of tags reads as tags rather than as buttons, and its names are easier to read.
+  The dark theme keeps its gray.
+
+- **Settings — Every list of tags on the Title Tags page has the same menu for a tag.** The menu
+  of a tag in *All tags* is now the menu of a tag in every list of the page, and a row of a
+  connection's *Imported* list holds it too, with *Direction* and *Unlink…* for the link in place of
+  the lone *Unlink* button. An action from a connection's list answers with that list, and its
+  counts and the left column stay current.
+
+- **Settings — The Title Tags page calls Sonarr, Radarr, Lidarr, and Plex connections, as
+  *Settings*, *Connections* does.** The left column's heading, the page header, the rule dialog's
+  *Send to Connections*, the tag editor's *Linked connection tags*, and the other texts of the
+  page and its manual page say connection where they said app.
+
+- **Settings — Four connection cards fit on a row of the Title Tags page, and a card's footer shows
+  the Sync Now icon in place of the word Synced.** A card that syncs reads *50 minutes ago* after
+  the icon, and its tooltip and a screen reader still say *Synced 50 minutes ago*. A card's footer
+  stays on one line at every supported window width.
+- **Performance — A click on a row and the title page no longer read every NFO file.** Each click
+  on a row of the Media page and each title page asked whether any NFO file had been filled by
+  reading every NFO file Tabularr lists, two or three times. A new index of the filled files answers
+  that at once, so the panel of a file took 0.07 s warm on a library of 1,072,115 files instead of
+  0.31 to 0.37 s, and 0.22 s instead of 2.1 s the first time, and the title page 0.11 s instead of
+  0.34 to 0.46 s.
+- **UI — The Active Now cards on the Task Dashboard show after 2 seconds and go oldest first.** A
+  run's card shows once the run has existed for 2 seconds instead of 5, and stays 3 seconds after
+  the run ends instead of 10. The cards now go in the order the runs were queued, so the run that
+  has been going longest has the first card on the left, a new run's card is added at the end, and
+  when a card goes, the cards after it move left. A burst of short runs, such as several updates of
+  the library statistics, still shows no card.
+- **Performance — The file count on the Scanning page, the Preview of a style or filter, and the
+  list of extensions in the filter builder no longer count the library each time.** Each kept a
+  count of the whole library that Tabularr counted again on every load. They now read stored counts,
+  which every change to the library brings up to date, as the top bar's counts do, so the list of
+  extensions took 8 ms the first time instead of 0.87 s on a library of 1,072,115 files.
+- **Performance — The Search box of the Media page finds files without reading every file.** A
+  search tested each file's name and title in turn, so `batman` took 0.65 to 0.77 s to show its
+  rows on a library of 1,072,115 files, *the office* 1.1 s, and *dark knight* 1.5 s, and the first
+  search after a while took several seconds. Tabularr now keeps an index of the parts of every
+  file's name and looks a word up there and in the index of the titles' names, so those searches
+  took 0.10 s. A word most files hold, such as `x265`, still walks the table in its order, which
+  fills a page of them at once. The index takes about 240 bytes for each file, 254 MB for that
+  library, and the update builds it in about 20 seconds there. A scan that adds a file writes
+  about 14 more pages to the database's journal for it, and a scan of files Tabularr already
+  knows writes nothing more.
 - **Settings — The paths card on *Settings*, *Libraries* has no *Paths* title in its head.**
   *Select Multiple* stands at the left of the head and *Add Path* at the right, both for one
   library and for *All Libraries*.
@@ -109,32 +171,44 @@ All notable changes to this project are documented here. The format follows
   bulleted list in which each choice is said once, and the path of `config.json` and the command to
   run each stand on a line of their own in a monospace font. The same message reads in paragraphs in
   the startup problem dialog of the Windows tray, in Setup, and in the log.
+
 - **Performance — A Flat View that the table's indexes cannot page scrolls in milliseconds after its
   first 200 rows.** Tabularr keeps the order of such a view, such as one filtered to series or sorted
   by Audio Bit Depth, from its first block, and brings it up to date from the change journal, so each
   later block reads 200 files by their place in it instead of sorting the view again. On a library of
-  a million files a later block of the series took 0.8 to 1.9 seconds and now takes about 2 ms, and
-  one sorted by Audio Bit Depth took 1.2 to 11 seconds and now takes 2 to 5 ms. The first block
-  builds the order: 1.3 seconds for the series, against 0.8 before, and 2.4 seconds by Audio Bit
-  Depth, against 8.4 before.
+  a million files a later block of the series took 0.3 to 0.7 seconds and now takes 10 to 35 ms, and
+  one sorted by Audio Bit Depth took 0.8 to 4.1 seconds and now takes 13 to 75 ms. The first block
+  builds the order, so it takes longer than before: 0.7 seconds for the series, against 0.55, and
+  1.3 to 1.4 seconds by Audio Bit Depth, against 0.8.
 
-- **Performance — A folder of a Folder View sorted by Path opens in milliseconds.** Its files were read
-  through the index of every path in the library, 1 to 6 seconds for a folder on a library of a million
-  files, and now come from the folder's own place in an index, in about 4 ms. A sort by a column
+- **Performance — A Folder View sorted by Path shows its folders in milliseconds.** Its first block
+  read through the index of every path in the library, about 5 seconds on a library of a million
+  files, and now reads each folder from its own place in an index, in under 20 ms. A sort by a column
   Tabularr no longer knows, which falls back to Path, reads the same index.
-
-- **Performance — A Folder View filtered on a file's video, audio, or subtitle tracks stays fast while a
-  library scan reads MediaInfo.** Each new file's tracks are now recorded in the change journal, as
-  its general MediaInfo is, so such a view, such as 4K Video or HDR Metadata, is kept up to date
-  from the files that changed instead of being counted again for each batch of the scan. A view
-  whose filter Tabularr reads into a set first, as it does for a narrow rule on a file's tracks, is
-  kept too. During a scan's writes on a library of a million files, the slowest first block of
-  those two views went from 4.3 and 5.8 seconds to under a second.
 
 - **UI — Every list with bullets or numbers stands at the same indent.** The gate pages, dialogs, help
   pages, confirmations, and notes in Settings each set their own room before a list's markers, from
   10 to 24 pixels, so the bullets of one page stood elsewhere than another's. Every such list now
   stands two characters in from its text.
+- **Backup — A data root of throwaway data can skip the backup before an update.** The new
+  `skip_update_backup` key in `config.json` makes an update skip the backup it takes before it
+  changes the database, which saves minutes on a large test database. It counts only while
+  `development_mode` is on too, so an ordinary install always backs up, and only a person editing
+  `config.json` can set it. An update that skips the backup writes the reason to the log, and the
+  Updating the Database page says that no backup was made. The development tools' scratch data
+  roots and a preview's new private data root turn it on.
+- **Backup — The page that offers the backup from before an update is wider.** When this version
+  of Tabularr finds data that a newer version changed, the page that offers to restore the backup
+  from before the update showed the backup's file name and its folder broken over two lines. The
+  page is wider now, so a usual name and folder fit on one line each, and a longer one wraps inside
+  the page with the backup's size kept whole.
+- **Performance — The first scan of a large library takes about half as long.** A library scan
+  wrote each new file it found in a write of its own, so the first scan of a large library spent
+  most of its time saving. It now writes the new files of a folder together, up to 100 at once,
+  and a group that fails to save is written again one file at a time, so one bad file costs only
+  itself. On a large test library the first scan took half the time it did. While such a scan
+  runs, a setting saved or another change can wait up to about a second and a half for the
+  group being written.
 
 - **UI — The Episode Matching area of Metadata Matches names the order a series follows through its
   Plex library.** A series that sets no order of its own in Plex follows its library's default, and
@@ -431,6 +505,10 @@ All notable changes to this project are documented here. The format follows
   *Storage* on *Settings*, *Status*, stood in the middle of the header. They now stand on a line of
   their own under the description, lined up with its text.
 
+- **Connections — Moving the webhooks to a new port waits long enough for a slow Sonarr, Radarr, or
+  Lidarr.** Moving a webhook reads the app five times and sends two tests, which can take up to
+  105 seconds, but the step's time limit allowed for four reads, so a slow app could have the
+  step ended before it answered. The limit now allows for all five reads.
 - **Settings — The tag dialogs show no color or icon that nobody chose.** The sync settings of a
   connection on *Settings*, *Title Tags* showed violet and the tag icon as selected while *New Tag
   Color* and *New Tag Icon* said *None*, *Random*, or *Follow Group*, and a color or an icon you
@@ -474,6 +552,41 @@ All notable changes to this project are documented here. The format follows
   NUL. Each now checks the text it decodes, refuses it, and writes a line to the log, as the
   request's own check does.
 
+- **Backup — A backup whose settings or jobs hold a backslash followed by the text u0000 can be
+  restored.** A restore refuses a backup that holds a path with a NUL byte, which JSON writes as
+  `\u0000`, and it also refused a backup whose path held a backslash followed by the letters u0000,
+  which holds no such byte. It now counts the backslashes before each match and refuses only the
+  real byte.
+- **Library — Deep Scan & Update leaves an unchanged NFO file alone where its values are not
+  read.** In a library path that does not read NFO files, Tabularr still notes a file it wrote that
+  somebody changed, and every Deep Scan & Update wrote that file's record again and counted it as
+  corrected, thousands of files on a large library in each run. Such a file is now written and counted
+  only when its content changed. The first Deep Scan & Update after the update writes each one
+  once more.
+- **Performance — An update that changes the database opens Tabularr again sooner.** Before it
+  changes the database, an update copies it and checks the copy, and it then compressed the copy
+  too while Tabularr showed its update page, which took minutes for a large database. Tabularr now
+  compresses that backup once the update has finished and its pages are open again. The backup is
+  still made and checked before the update changes anything.
+- **Performance — Moving a large library path to another library no longer holds up other
+  changes.** After *Move to Library…* answers, Tabularr points every file under the path at its
+  new library, and it did that in one write, so another change made meanwhile, such as a setting
+  saved or a task started, waited for the whole write, which takes seconds for a path that holds a
+  large share of a library. It now writes the files in parts of at most 500 folders, and such a
+  change waits at most about 0.3 seconds.
+- **Library — The progress bar times the Lidarr step by how fast that Lidarr answers.** A scan
+  that found new albums, or had albums to read again from Lidarr, priced that step at the pace
+  of a Lidarr with thousands of artists, so on a small Lidarr the bar ran far behind the time
+  and then jumped to the end: 46 new albums were priced at 3.3 seconds and took half a second.
+  Each scan that reads a Lidarr connection's artists now measures that connection's own pace,
+  per artist, per album, and for its artist list, and the next scan's bar uses it. A connection
+  that has no earlier scan keeps the old estimate.
+- **Library — The progress bar of Deep Scan & Update keeps to the time while TMDB and TheTVDB are
+  asked again.** Deep Scan & Update asks TMDB and TheTVDB about every movie and series in its
+  scope, but its bar priced those steps by the new titles the file scan found, which in a library
+  with nothing new is none. Over a large library of movies the bar read about half when the file
+  scan ended and then crept to 98% for the rest of the run, most of its time. The bar now prices
+  each of those steps by every title in scope and the requests each title takes.
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
   When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`

@@ -125,6 +125,43 @@ final class BackupStagingTest extends TestCase
         self::assertStringContainsString('1 in ' . $named . '.', $refusal->getMessage());
     }
 
+    /**
+     * Each value is the JSON text itself, written in PHP's single quotes, where two backslashes
+     * stand for one.
+     *
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function backslashesBeforeTheEscape(): iterable
+    {
+        yield 'the escape alone' => ['{"folder":"/m\\u0000"}', true];
+        yield 'a literal backslash, then the text u0000' => ['{"folder":"/m\\\\u0000"}', false];
+        yield 'a literal backslash, then the escape' => ['{"folder":"/m\\\\\\u0000"}', true];
+        yield 'two literal backslashes, then the text u0000' => ['{"folder":"/m\\\\\\\\u0000"}', false];
+        yield 'the text u0000 in a key after a literal backslash' => ['{"a\\\\u0000b":"/m"}', false];
+        yield 'the text first, then the escape later in the value' => ['{"a":"\\\\u0000","b":"/m\\u0000"}', true];
+    }
+
+    /**
+     * A JSON column holds the byte as the escape `\u0000`, whose backslash starts an escape only
+     * when an even number of backslashes stands before it. A path with a literal backslash followed
+     * by the text u0000 is written by JSON as `\u0000`, holds no NUL byte, and is restored.
+     */
+    #[DataProvider('backslashesBeforeTheEscape')]
+    public function testAJsonColumnIsRefusedOnlyForTheEscapeOfANulByte(string $json, bool $refused): void
+    {
+        $staging = $this->stagedDatabase(['/media/c.mkv'], $json);
+        $staged = new BackupStaging(self::createStub(LoggerInterface::class), new PrivateDataFile());
+
+        $refusal = $staged->contentRefusal($this->dir . '/backup_v0.1.0_20261204_120000.db', $staging);
+
+        if ($refused) {
+            self::assertNotNull($refusal, 'The JSON ' . $json . ' holds a NUL byte and was let in.');
+            self::assertStringContainsString('1 in app_settings.setting_value.', $refusal->getMessage());
+        } else {
+            self::assertNull($refusal, 'The JSON ' . $json . ' holds no NUL byte and was refused.');
+        }
+    }
+
     /** The control: the same backup without the byte may be restored. */
     public function testABackupWithNoNulByteIsNotRefused(): void
     {

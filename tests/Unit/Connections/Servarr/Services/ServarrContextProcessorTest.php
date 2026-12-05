@@ -221,6 +221,31 @@ final class ServarrContextProcessorTest extends TestCase
         self::assertSame([], $processor->assignedLibraryPaths('lidarr'));
     }
 
+    /**
+     * The usable connections of one type give their database ids, which key a connection's
+     * stored read pace, and a connection the database does not hold yet gives none.
+     */
+    public function testUsableConnectionIdsAreTheDatabaseIdsOfOneTypesUsableConnections(): void
+    {
+        $this->connectionRegistry->method('getConnections')->willReturn([
+            new Connection('lidarr_main', 'Lidarr', 'lidarr', true, 'lidarr.test', 8686, false, '', 'key', ''),
+            new Connection('lidarr_new', 'Lidarr New', 'lidarr', true, 'lidarr.test', 8687, false, '', 'key', ''),
+            new Connection('lidarr_off', 'Lidarr Off', 'lidarr', false, 'lidarr.test', 8688, false, '', 'key', ''),
+            new Connection('radarr_main', 'Radarr', 'radarr', true, 'radarr.test', 7878, false, '', 'key', ''),
+        ]);
+        $this->mediaRepository->method('getConnectionIdByConfigKey')->willReturnCallback(
+            static fn(string $key): Result => match ($key) {
+                'lidarr_main' => Result::successWithInt(4),
+                'radarr_main' => Result::successWithInt(2),
+                'lidarr_off' => Result::successWithInt(9),
+                default => Result::successWithInt(0, 'No connection for this config key.'),
+            },
+        );
+
+        self::assertSame([4], $this->processor()->usableConnectionIds('lidarr'));
+        self::assertSame([2], $this->processor()->usableConnectionIds('radarr'));
+    }
+
     public function testExtractExternalIdReturnsTvdbId(): void
     {
         $path = '/media/Series/Example Show (2024) {tvdb-123456}';

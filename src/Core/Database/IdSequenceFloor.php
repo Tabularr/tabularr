@@ -85,6 +85,7 @@ final class IdSequenceFloor
         'connections' => [
             'mediamanager_artist_folders'          => ['connection_id'],
             'mediamanager_library_fills'           => ['connection_id'],
+            'mediamanager_read_paces'              => ['connection_id'],
             'mediaserver_file_absences'            => ['connection_id'],
             'mediaserver_library_fills'            => ['connection_id'],
             'mediaserver_library_fill_tries'       => ['connection_id'],

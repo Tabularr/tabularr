@@ -108,7 +108,8 @@ final class PreviewServer
      * The default port is an installed app's. The runner's idle memory release connects to the
      * port a worker mode server has, so a private root without this reaches that install. It is
      * read only, as a new install's template is, so the preview starts where a stranger does and
-     * no config migration takes it for an upgrade.
+     * no config migration takes it for an upgrade. It holds throwaway data, so `development_mode`
+     * and `skip_update_backup` are on and an update on it makes no backup first.
      *
      * @param list<string> $command
      * @return array{schema_version: int, global_config: array<string, int|bool|string>}|null null when the command names no port
@@ -122,6 +123,9 @@ final class PreviewServer
                     'server.port' => (int) $match[1],
                     'server.worker_mode' => false,
                     'library_read_only' => true,
+                    // The root holds throwaway data, so an update on it makes no backup first.
+                    'development_mode' => true,
+                    'skip_update_backup' => true,
                 ]];
             }
         }

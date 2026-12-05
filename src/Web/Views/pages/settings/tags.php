@@ -41,7 +41,7 @@ require __DIR__ . '/../../partials/settings/tags/_header-sub.php';
     <header class="settings-action-bar">
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">Title Tags</h1>
-            <p id="ttag-header-sub" class="settings-header-sub"><?= $summary !== null ? ViewEscape::escape($headerSub($summary)) : 'Tags for titles, kept in step with your apps.' ?></p>
+            <p id="ttag-header-sub" class="settings-header-sub"><?= $summary !== null ? ViewEscape::escape($headerSub($summary)) : 'Tags for titles, kept in step with your connections.' ?></p>
         </div>
         <div class="settings-action-bar-actions">
             <button data-setting-key="tags.import" type="button" class="btn btn--ghost" data-ttag-import>

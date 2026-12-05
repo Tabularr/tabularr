@@ -38,14 +38,15 @@ final class SearchIndexCompactorTest extends TestCase
         // production.
         $this->db = new SqliteConnection(':memory:');
 
-        // The canonical tables the four indexes take their content from. Only the
+        // The canonical tables the five indexes take their content from. Only the
         // columns the FTS triggers read are needed.
         $this->db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY, title_normalized TEXT, artist TEXT, imdb_id TEXT)');
         $this->db->exec('CREATE TABLE media_entries (id INTEGER PRIMARY KEY, name TEXT)');
         $this->db->exec('CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT)');
         $this->db->exec('CREATE TABLE media_title_names (id INTEGER PRIMARY KEY, name_normalized TEXT)');
+        $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, filename TEXT)');
 
-        foreach (GeneralSearchIndexSchema::ddl() as $statement) {
+        foreach ([...GeneralSearchIndexSchema::ddl(), ...GeneralSearchIndexSchema::fileNameDdl()] as $statement) {
             $this->db->exec($statement);
         }
     }
@@ -176,7 +177,7 @@ final class SearchIndexCompactorTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertSame(
-            ['fts5_search_titles' => 'none', 'fts5_search_title_names' => 'none', 'fts5_search_entries' => 'optimize', 'fts5_search_people' => 'none'],
+            ['fts5_search_titles' => 'none', 'fts5_search_title_names' => 'none', 'fts5_search_entries' => 'optimize', 'fts5_search_people' => 'none', 'fts5_search_file_names' => 'none'],
             $result->getValue(),
         );
         self::assertLessThan($grown, $this->shadowBytes('fts5_search_entries'), 'The merge drops the delete markers.');

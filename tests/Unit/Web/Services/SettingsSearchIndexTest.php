@@ -59,6 +59,8 @@ final class SettingsSearchIndexTest extends TestCase
         'tools.trusted_folders',
         // config.json deployment config, edited on the Developer page alone.
         'development_mode',
+        // Edited in config.json alone, and it counts only while development_mode is on too.
+        'skip_update_backup',
         'main_log_filename',
         'tdarr_cache_ttl',
         'updates.feed_url',

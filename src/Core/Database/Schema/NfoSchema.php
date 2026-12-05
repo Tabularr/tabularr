@@ -83,6 +83,12 @@ final class NfoSchema
     /** The files Tabularr wrote, which a writer finds by their bytes. */
     public const string WRITTEN_INDEX = 'CREATE INDEX IF NOT EXISTS idx_nfo_files_written ON nfo_files(written_hash) WHERE written_hash IS NOT NULL';
 
+    /**
+     * The files Fill Missing Tags filled, which the check of whether any file was filled reads, so
+     * it reads none of the other files. See V298NfoFilledIndex.
+     */
+    public const string FILLED_INDEX = 'CREATE INDEX IF NOT EXISTS idx_nfo_files_filled ON nfo_files(id) WHERE filled_json IS NOT NULL';
+
     /** The files Tabularr wrote, which a scan finds by their size and time where they moved. */
     public const string WRITTEN_STAT_INDEX = 'CREATE INDEX IF NOT EXISTS idx_nfo_files_written_stat ON nfo_files(file_size, file_mtime) WHERE written_hash IS NOT NULL';
 
@@ -244,6 +250,7 @@ final class NfoSchema
             'CREATE INDEX IF NOT EXISTS idx_nfo_files_title ON nfo_files(media_title_id) WHERE media_title_id IS NOT NULL',
             self::WRITTEN_INDEX,
             self::WRITTEN_STAT_INDEX,
+            self::FILLED_INDEX,
             'CREATE INDEX IF NOT EXISTS idx_nfo_files_owed ON nfo_files(file_path) WHERE read_owed = 1 AND deleted_at IS NULL',
             'CREATE INDEX IF NOT EXISTS idx_nfo_titles_title ON nfo_titles(media_title_id) WHERE media_title_id IS NOT NULL',
             'CREATE UNIQUE INDEX IF NOT EXISTS idx_nfo_titles_winner ON nfo_titles(media_title_id) WHERE is_winner = 1',

@@ -166,7 +166,7 @@ describe("the rule dialog", () => {
         expect(fileExtensions()).toEqual([]);
     });
 
-    /** Send to Apps follows the output tags, and the boxes the open dialog shows keep their check marks. */
+    /** Send to Connections follows the output tags, and the boxes the open dialog shows keep their check marks. */
     it("lists the sends of the rule's tags when it opens, and again with the checked boxes", async () => {
         page(RULE_MODAL.replace("<div id=\"ttag-rule-tags\"></div>", "<div id=\"ttag-rule-tags\"></div><div id=\"ttag-rule-sends\"></div>") + row("rule", 3, {
             "data-ttag-rule-id": "3",

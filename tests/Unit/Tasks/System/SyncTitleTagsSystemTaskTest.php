@@ -622,7 +622,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertTrue($outcome->notable());
         self::assertSame(
             'Title tag sync completed. The Anime link to Sonarr stopped sending and pulling, because Sonarr no longer has tag 208 “anime”. '
-            . 'Link another app tag in the tag editor, or unlink it there. 1 title tag push of this link waits until you do.',
+            . 'Link another connection tag in the tag editor, or unlink it there. 1 title tag push of this link waits until you do.',
             $outcome->terminalMessage(),
         );
     }
@@ -649,7 +649,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame('completed', $outcome->terminalStatus());
         self::assertSame(
             'Title tag sync completed. The Anime link to Sonarr stopped sending and pulling, because Sonarr no longer has tag 208 “anime”. '
-            . 'Link another app tag in the tag editor, or unlink it there. 1 title tag push of this link waits until you do.',
+            . 'Link another connection tag in the tag editor, or unlink it there. 1 title tag push of this link waits until you do.',
             $outcome->terminalMessage(),
         );
     }

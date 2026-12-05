@@ -8,6 +8,7 @@ use App\Config\Model\Library;
 use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
 use App\Config\Model\MetadataSource;
+use App\Config\SettingsRegistry;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
@@ -938,6 +939,16 @@ class LibraryRepository
      * The affinity recompute over the live files `$scope` leaves in, an `AND` clause on
      * `media_files` or the empty string for every file.
      *
+     * It reads the directories whose files hold another library than the one their directory
+     * resolves to, with the number of files each holds, and then writes them in chunks of about
+     * {@see SettingsRegistry::LIBRARY_AFFINITY_CHUNK_FILES} files, one statement and so one short
+     * write transaction each, because one statement over every file kept the write lock for as long as it ran: 2.6 s for
+     * the 317,117 files of a moved path on a copy of a library with 1,076,730 files, and 10.1 s on
+     * a loaded computer, while a person's own write waited. A directory with more files than a
+     * chunk is written alone. A recompute stopped between two chunks leaves the rest of its files
+     * in their old library, which the next recompute over them writes, because it reads what
+     * differs rather than what it was asked to change.
+     *
      * @param array<string, array{0: mixed, 1: int}> $bindings
      * @return Result<array<mixed>>
      */
@@ -949,31 +960,48 @@ class LibraryRepository
 
         $resolvedLibrarySql = LibraryPathAffinitySql::resolvedLibraryIdSubquery('scoped.directory');
 
-        $updateSql = "
-            WITH stale AS (
-                SELECT DISTINCT scoped.directory AS directory, {$resolvedLibrarySql} AS library_id
-                FROM (
-                    SELECT DISTINCT directory, library_id
-                    FROM media_files
-                    WHERE deleted_at IS NULL{$scope}
-                ) scoped
-                WHERE COALESCE(scoped.library_id, -1) != COALESCE({$resolvedLibrarySql}, -1)
-            )
-            UPDATE media_files
-            SET library_id = stale.library_id
-            FROM stale
-            WHERE media_files.directory = stale.directory
-              AND media_files.deleted_at IS NULL
-              AND COALESCE(media_files.library_id, -1) != COALESCE(stale.library_id, -1)
+        $staleSql = "
+            SELECT scoped.directory AS directory, {$resolvedLibrarySql} AS library_id, SUM(scoped.files) AS files
+            FROM (
+                SELECT directory, library_id, COUNT(*) AS files
+                FROM media_files
+                WHERE deleted_at IS NULL{$scope}
+                GROUP BY directory, library_id
+            ) scoped
+            WHERE COALESCE(scoped.library_id, -1) != COALESCE({$resolvedLibrarySql}, -1)
+            GROUP BY scoped.directory
         ";
 
-        /* sql-identifier: $updateSql is assembled above from this class's own SQL, and $scope holds only placeholders it binds */
-        $updated = $this->sqliteStatementRunner->execute($updateSql, $bindings, $context, LogCategory::forClass(self::class));
-        if ($updated->isFailure()) {
-            return Result::databaseFailure('Failed updating media file library affinity: ' . $updated->getMessage())->withCategory(LogCategory::forClass(self::class));
+        /* sql-identifier: $staleSql is assembled above from this class's own SQL, and $scope holds only placeholders it binds */
+        $stale = $this->sqliteStatementRunner->fetchAll($staleSql, $bindings, $context . ' stale', LogCategory::forClass(self::class));
+        if ($stale->isFailure()) {
+            return Result::databaseFailure('Failed reading the files whose library changed: ' . $stale->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
 
-        $updatedRows = $updated->getValue();
+        $updatedRows = 0;
+        $chunks = 0;
+        foreach (self::affinityChunks($stale->getValue()) as [$libraryId, $directories]) {
+            $in = SqlFragment::placeholders($directories, new SqlPlaceholderAllocator('d'), SQLITE3_TEXT);
+            $updated = $this->sqliteStatementRunner->execute(
+                'UPDATE media_files SET library_id = :library_id
+                  WHERE directory IN (' . $in->sql . ')
+                    AND deleted_at IS NULL
+                    AND library_id IS NOT :library_id',
+                array_merge([':library_id' => [$libraryId, $libraryId === null ? SQLITE3_NULL : SQLITE3_INTEGER]], $in->bindings),
+                $context,
+                LogCategory::forClass(self::class),
+            );
+            if ($updated->isFailure()) {
+                return Result::databaseFailure(sprintf(
+                    'Failed updating media file library affinity after %s: %s',
+                    CountFormatter::withNoun($updatedRows, 'file', 'files'),
+                    $updated->getMessage(),
+                ))->withCategory(LogCategory::forClass(self::class));
+            }
+            $updatedRows += $updated->getValue();
+            $chunks++;
+        }
+
         $durationMs = ($this->monotonicClock->now() - $startedAt) * 1000;
 
         // The counts belong in the message rather than only in the value. A caller that
@@ -982,12 +1010,58 @@ class LibraryRepository
         // reconstructed from the gap between two neighboring lines.
         return Result::successWithArray([
             'updated_rows' => $updatedRows,
+            'chunks'       => $chunks,
             'duration_ms'  => $durationMs,
         ], sprintf(
-            'Recomputed media file library affinity: %s row(s) in %.0f ms.',
+            'Recomputed media file library affinity: %s row(s) in %s, %.0f ms.',
             CountFormatter::format($updatedRows),
+            CountFormatter::withNoun($chunks, 'write', 'writes'),
             $durationMs,
         ), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The stale directories packed into writes: each names one library and directories that
+     * together hold at most {@see SettingsRegistry::LIBRARY_AFFINITY_CHUNK_FILES} files and
+     * {@see SettingsRegistry::LIBRARY_AFFINITY_CHUNK_DIRECTORIES} directories, or one larger
+     * directory alone.
+     *
+     * @param list<array<string, mixed>> $staleRows
+     * @return list<array{0: int|null, 1: non-empty-list<string>}>
+     */
+    public static function affinityChunks(array $staleRows): array
+    {
+        /** @var array<string, list<array{string, int}>> $byLibrary */
+        $byLibrary = [];
+        foreach ($staleRows as $row) {
+            $libraryId = $row['library_id'] ?? null;
+            $byLibrary[$libraryId === null ? '' : (string) RowCast::int($libraryId)][] = [RowCast::string($row['directory'] ?? ''), RowCast::int($row['files'] ?? 0)];
+        }
+
+        $chunks = [];
+        foreach ($byLibrary as $key => $directories) {
+            $libraryId = $key === '' ? null : (int) $key;
+            $chunk = [];
+            $files = 0;
+            foreach ($directories as [$directory, $count]) {
+                if ($count >= SettingsRegistry::LIBRARY_AFFINITY_CHUNK_FILES) {
+                    $chunks[] = [$libraryId, [$directory]];
+                    continue;
+                }
+                if ($chunk !== [] && ($files + $count > SettingsRegistry::LIBRARY_AFFINITY_CHUNK_FILES || count($chunk) >= SettingsRegistry::LIBRARY_AFFINITY_CHUNK_DIRECTORIES)) {
+                    $chunks[] = [$libraryId, $chunk];
+                    $chunk = [];
+                    $files = 0;
+                }
+                $chunk[] = $directory;
+                $files += $count;
+            }
+            if ($chunk !== []) {
+                $chunks[] = [$libraryId, $chunk];
+            }
+        }
+
+        return $chunks;
     }
 
     /**

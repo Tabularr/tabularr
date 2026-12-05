@@ -29,9 +29,9 @@ final class TitleTagImportTally
         self::GROUPS => ['%s group', '%s groups'],
         self::DEFINITIONS => ['%s rule or policy', '%s rules and policies'],
         self::LINKS => ['%s link', '%s links'],
-        self::FORMER_LINKS => ['the earlier tag of %s app tag', 'the earlier tags of %s app tags'],
+        self::FORMER_LINKS => ['the earlier tag of %s connection tag', 'the earlier tags of %s connection tags'],
         self::SETTINGS => ['the sync settings of %s connection', 'the sync settings of %s connections'],
-        self::SKIPS => ['%s skipped app tag', '%s skipped app tags'],
+        self::SKIPS => ['%s skipped connection tag', '%s skipped connection tags'],
     ];
 
     /** How a refusal names one row of a section that belongs to a connection. */
@@ -39,7 +39,7 @@ final class TitleTagImportTally
         self::LINKS => 'a link',
         self::FORMER_LINKS => 'an earlier tag',
         self::SETTINGS => 'sync settings',
-        self::SKIPS => 'a skipped app tag',
+        self::SKIPS => 'a skipped connection tag',
     ];
 
     /** @var array<string, int> */
@@ -105,7 +105,7 @@ final class TitleTagImportTally
         sort($keys);
 
         return $message . sprintf(
-            ' Left out %s for %s, because no connection here of the same app has the same ID.',
+            ' Left out %s for %s, because no connection here of the same kind has the same ID.',
             self::phrases($this->leftOut),
             ListWords::joined($keys),
         );

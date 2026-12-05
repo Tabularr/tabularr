@@ -43,14 +43,14 @@ final class TagReviewNoticeTest extends TestCase
         $created = $this->planned('anime', TagNameResolution::created('Anime', false, null));
         $linked = $this->planned('kids', TagNameResolution::label(4, 'Kids', false));
 
-        self::assertSame('2 app tags imported, 1 as new tags. They make 1,204 assignments.', TagReviewNotice::imported([$created, $linked], 1204));
-        self::assertSame('2 app tags linked to tags here.', TagReviewNotice::imported([$linked, $linked], 0));
+        self::assertSame('2 connection tags imported, 1 as new tags. They make 1,204 assignments.', TagReviewNotice::imported([$created, $linked], 1204));
+        self::assertSame('2 connection tags linked to tags here.', TagReviewNotice::imported([$linked, $linked], 0));
     }
 
     public function testSkippedSaysTheTagsStayOut(): void
     {
-        self::assertSame('1 app tag skipped. The sync leaves it out until you restore it.', TagReviewNotice::skipped(1));
-        self::assertSame('3 app tags skipped. The sync leaves them out until you restore them.', TagReviewNotice::skipped(3));
+        self::assertSame('1 connection tag skipped. The sync leaves it out until you restore it.', TagReviewNotice::skipped(1));
+        self::assertSame('3 connection tags skipped. The sync leaves them out until you restore them.', TagReviewNotice::skipped(3));
     }
 
     private function planned(string $remoteName, TagNameResolution $resolution): TagReviewLanding
@@ -63,7 +63,7 @@ final class TagReviewNoticeTest extends TestCase
     public function testLinkedBatchesKeepTheirTitleCountAndChosenResolutions(): void
     {
         $linked = $this->planned('kids', TagNameResolution::label(4, 'Kids', false));
-        self::assertSame('2 app tags linked to tags here. They make 3 assignments.', TagReviewNotice::imported([$linked, $linked], 3));
+        self::assertSame('2 connection tags linked to tags here. They make 3 assignments.', TagReviewNotice::imported([$linked, $linked], 3));
         self::assertSame('kids is linked to Kids.', TagReviewNotice::imported([$this->planned('kids', TagNameResolution::chosen(4, 'Kids', false))], 0));
     }
 }

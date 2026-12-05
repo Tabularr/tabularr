@@ -2,11 +2,13 @@
    The panes' own tables are data tables. The rules for the catalog,
    rules, policies and mappings sections stay in settings-title-tags.css. */
 
-/* The app cards, each a `card card--sm`, in columns of one width on every line, so one or two
-   cards do not stretch across the page. Its edge takes the color of the sync mode. */
+/* The connection cards, each a `card card--sm`, in columns of one width on every line, so one or
+   two cards do not stretch across the page. A card is never narrower than its footer on one
+   line, which holds four to a row at the default window width. Its edge takes the color of the
+   sync mode. */
 .ttag-apps {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     gap: var(--space-5);
     margin-bottom: var(--space-7);
     padding-bottom: var(--space-6);
@@ -72,11 +74,12 @@
     flex: 1;
 }
 
-/* When the last sync does not fit beside the count, it wraps to a line of its own, since
-   the date format setting can make it as long as a full timestamp. */
+/* The count and the last sync share one line. A last sync longer than the room left, which the
+   date format setting can make as long as a full timestamp, ends in an ellipsis, and its
+   tooltip says it in full. */
 .ttag-sync-app-foot {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: space-between;
     gap: var(--space-1) var(--space-4);
     color: var(--text-muted);
@@ -95,6 +98,12 @@
     text-align: end;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* The Sync Now icon stands in for the word Synced, muted like the time beside it. */
+.ttag-sync-app-when--synced > .fa-solid {
+    margin-inline-end: var(--space-2);
+    font-size: var(--text-micro);
 }
 
 a.ttag-sync-app-when--review {
@@ -290,6 +299,12 @@ a.ttag-sync-app-when--review:hover {
     font-size: var(--text-caption);
 }
 
+/* The tags of the page's lists sit on the theme's quiet fill, which in a light theme is fainter
+   than a chip's fill elsewhere, so a column of tags reads as tags rather than as buttons. */
+.ttag-list {
+    --title-tag-chip-ground: var(--title-tag-quiet-fill);
+}
+
 /* The linked tags column keeps room for its heading and a chip. Without a floor the fill
    column gives up all its width in a narrow pane. */
 .settings-page .ttag-list .data-table__fill {
@@ -394,11 +409,25 @@ a.ttag-sync-app-when--review:hover {
     opacity: 0.7;
 }
 
-/* The Set group popup, a `menu--fixed` under its button, because the table card clips what
-   overflows it. */
+/* The Set group and Direction menus, each a `menu--fixed` under its button, because the table
+   card clips what overflows it. */
 .ttag-bulk .menu {
     width: 270px;
     max-width: none;
+}
+
+/* The Direction menu's choices each say what they do under their name, and `menu--wrap`
+   wraps that line to this width rather than cut it off. */
+.ttag-bulk .ttag-direction-menu {
+    width: 340px;
+}
+
+/* A line between the bar's tag actions and the link actions of a connection's Imported list. */
+.ttag-bulk-divider {
+    align-self: stretch;
+    width: 1px;
+    margin-block: var(--space-2);
+    background: var(--border);
 }
 
 /* The group cell, a link's direction, and an app's deletion on an archived row. */

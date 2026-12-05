@@ -143,7 +143,7 @@ final class TitleTagSetControllerTest extends TestCase
     {
         $data = self::data($this->controller->preview(self::post('/ui/tags/sets/preview', ['source' => 'file', 'set_json' => self::set(['links' => [['remote_key' => '7']]])])));
 
-        self::assertSame('Tag 1 holds “links”. A tag set never carries a link to an app.', $data['refused']);
+        self::assertSame('Tag 1 holds “links”. A tag set never carries a link to a connection.', $data['refused']);
         self::assertNull($data['plan']);
     }
 
@@ -192,7 +192,7 @@ final class TitleTagSetControllerTest extends TestCase
         $answer = $this->controller->import(self::post('/ui/tags/sets/import', ['view' => 'rules', 'set_json' => self::set(['sends' => [['connection' => 1]]]), 'choices_json' => '{}']));
 
         self::assertSame(422, $answer->getStatusCode());
-        self::assertSame('Tag 1 holds “sends”. A tag set never sends to an app.', self::data($answer)['error'] ?? null);
+        self::assertSame('Tag 1 holds “sends”. A tag set never sends to a connection.', self::data($answer)['error'] ?? null);
         self::assertSame(0, $this->number('SELECT COUNT(*) FROM tags'));
     }
 

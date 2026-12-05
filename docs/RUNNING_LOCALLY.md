@@ -129,7 +129,8 @@ default one.
    on another port needs its own `--stand-in` option.
 5. Stop both servers. Delete the worktree's folder under `tabularr-preview-data` to start over
    as a new install. A new root's `config.json` names the preview's port and starts read only, as
-   a new install does.
+   a new install does, and it turns on `development_mode` and `skip_update_backup`, because the
+   root holds throwaway data, so an update on it makes no backup first.
 
 The stand-in also answers a path under `/3/` as TMDB and one under `/v4/` as TheTVDB: a title,
 its seasons and episodes, an ID search, a name search, TheTVDB's login, and the connection test
@@ -151,7 +152,9 @@ its events to the Mercure hub at the port its `config.json` names, and a `config
 none takes the default, 7676, which is the port of the Tabularr installed on the same computer, so
 a script that boots Tabularr on a copied root would send its task events to that install's hub.
 `App\Config\ScratchDataRoot::config()` sets the port, and a benchmark snapshot of
-`tools/table-bench.php` and the root a test boots Tabularr on are written through it. A script of
+`tools/table-bench.php` and the root a test boots Tabularr on are written through it. It also turns
+on `development_mode` and `skip_update_backup`, so an update on such a root makes no backup first,
+as [Skipping the backup before an update](#skipping-the-backup-before-an-update) says. A script of
 your own that copies a `config.json` onto a scratch root runs it through that method too.
 
 The runner's schedules run on a private root too, and so do the media tools' version checks. A
@@ -601,6 +604,33 @@ The route gate is not access control. `AuthGuard` has already rejected a request
 before the router runs, and this decides only whether the feature exists here. The route stays
 registered either way, so `RouteAuthCoverageTest` keeps seeing it and it stays gated like every
 other route.
+
+## Skipping the backup before an update
+
+An update that changes the database copies it and checks the copy before its first schema step,
+which takes minutes for a large database, and on throwaway data that time buys nothing. A data
+root whose `config.json` turns on both keys skips the backup:
+
+```json
+"global_config": { "development_mode": true, "skip_update_backup": true }
+```
+
+`skip_update_backup` alone does nothing, so an install whose owner turned on development mode by
+hand still backs up, and no file Tabularr ships sets it, which `ShippedFilesSkipNoUpdateBackupTest`
+holds. Like `development_mode`, only a person editing `config.json` changes it, and a settings
+import or a database restore never carries it. `App\Backup\PreUpdateBackup::skippedBecause()`
+reads both, and an update that skips writes one line to the log at Info that says why, and the
+Updating the Database page says that no backup was made, while the update runs and if it fails.
+
+These roots set it, because each holds throwaway data:
+
+| Root | Set by |
+|---|---|
+| A preview's private root, `--data-root` on a new folder | `PreviewServer::privateConfig()` in `tools/preview-server-core.php` |
+| A benchmark snapshot and the root a test boots Tabularr on | `App\Config\ScratchDataRoot::config()` |
+
+The main checkout's data root is left out, because its database is the maintainer's working copy
+of real data, and a preview on it backs up before an update as an install does.
 
 ## Startup banner — what the app logs when it boots
 
