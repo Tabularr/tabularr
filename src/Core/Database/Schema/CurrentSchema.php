@@ -1521,6 +1521,7 @@ final class CurrentSchema
         $this->ddl->addColumnIfMissing('media_title_details', 'metadata_sources_json', self::METADATA_SOURCES_COLUMN);
         // Why a folder name is kept, and the files Shorten Long Paths for Windows shortened. See V301ShortenLongPaths.
         $this->ddl->addColumnIfMissing('media_title_folder_choices', 'reason', self::FOLDER_CHOICE_REASON);
+        /* sql-identifier: mediaFileShortenedNamesDdl() returns only literal DDL */
         $this->db->exec(self::mediaFileShortenedNamesDdl());
     }
 

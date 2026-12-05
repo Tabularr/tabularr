@@ -762,6 +762,7 @@ final class SupportExportSanitizerTest extends TestCase
         'media_file_trash_entries.trashed_reason'  => 'An enum value.',
         'media_file_releases.source'               => 'A release source such as WEB.',
         'media_title_tags.reason'                  => 'Why a tag rule matched, written by a person.',
+        'media_title_folder_choices.reason'        => 'An enum value.',
         'tag_definition_titles.reason'             => 'Why a title is left out, written by a person.',
         'staged_output_rejections.review_reason'    => 'A sentence of fixed words.',
         'staged_outputs.review_reason'             => 'A sentence of fixed words.',
