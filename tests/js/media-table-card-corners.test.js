@@ -20,4 +20,11 @@ describe("the rows of the media table's card", () => {
         expect(rule(".virtual-table-shell")).not.toMatch(/border/);
         expect(rule(".task-result-context")).not.toMatch(/radius|max-width|margin/);
     });
+
+    it("draw a notice inside the table as a tinted strip with no border and square corners", () => {
+        const notice = rule(".media-table-frame > :where(#media-table-wrapper) > .callout");
+        expect(notice).toMatch(/(?:^|\s)border: none;/);
+        expect(notice).toMatch(/(?:^|\s)border-radius: 0;/);
+        expect(notice).not.toMatch(/background/);
+    });
 });

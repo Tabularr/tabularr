@@ -594,13 +594,56 @@ final class WindowsTrayProgramTest extends TestCase
                 $failure = [InvalidOperationException]::new('no', [ComponentModel.Win32Exception]::new($case[1]))
                 "$(Invoke-Internal Supervisor Outcome @([bool] $case[0], [Exception] $failure, [string] $case[2]))"
             }
-            Invoke-Internal TrayIcon FailureText @('stopped', 'The service did not respond.')
+            Invoke-Internal TrayIcon FailureHeading @(,'stopped')
             PS1);
 
         self::assertSame(
-            "Requested\nRequested\nFailed\nFailed\nDenied\nRequested\nFailed\nFailed\nTabularr Server could not be stopped.\n\nThe service did not respond.",
+            "Requested\nRequested\nFailed\nFailed\nDenied\nRequested\nFailed\nFailed\nTabularr Server could not be stopped",
             $result,
         );
+    }
+
+    /**
+     * The tray's dialog wraps a paragraph itself, so a paragraph whose last line would hold one word
+     * alone takes a word down from the line above when the two fit, and keeps a line of its own for
+     * each path or command, which the report indents by four spaces.
+     */
+    public function testTheTraysDialogEndsNoParagraphWithAWordAlone(): void
+    {
+        $result = $this->trayCode(<<<'PS1'
+            $measure = [Func[string, int]] { param([string] $text) $text.Length }
+            function Wrap([string] $text, [int] $width) { (Invoke-Internal TrayDialog Wrap @($text, $width, $measure)) -join '|' }
+            Wrap 'aaa bbb' 15
+            Wrap 'aaa bbb ccc ddd eee' 15
+            Wrap 'aaaaaa bbbbbb ccc' 13
+            Wrap 'aa bb ccccccccccccc dddddd' 19
+            Wrap 'aaaaaaaaaaaaaaaaaaaa bb' 10
+            Wrap '  1. aaa bbb ccc ddd' 13
+            $body = "Another program is using port 7676, so Tabularr cannot start:`r`n    C:\Tools\a & b\python.exe (pid 4242)`r`n`r`nTo start Tabularr, do one of these:`n- Close that program.`n  1. Restore the file."
+            Invoke-Internal TrayDialog Parts @(,$body) | ForEach-Object { $_[0] + ':' + $_[1] }
+            PS1);
+
+        self::assertSame(<<<'TEXT'
+            aaa bbb
+            aaa bbb ccc|ddd eee
+            aaaaaa bbbbbb|ccc
+            aa bb ccccccccccccc|dddddd
+            aaaaaaaaaaaaaaaaaaaa|bb
+              1. aaa bbb|  ccc ddd
+            text:Another program is using port 7676, so Tabularr cannot start:
+            code:C:\Tools\a & b\python.exe (pid 4242)
+            gap:
+            text:To start Tabularr, do one of these:
+            item:Close that program.
+            text:  1. Restore the file.
+            TEXT, $result);
+
+        $sources = dirname(__DIR__, 3) . '/deploy/windows/shell/tray/';
+        foreach ((array) glob($sources . '*.cs') as $source) {
+            self::assertStringNotContainsString('MessageBox.Show(', (string) file_get_contents((string) $source), basename((string) $source) . ' draws a message box of its own.');
+        }
+        $icon = (string) file_get_contents($sources . 'TrayIcon.cs');
+        self::assertSame(6, substr_count($icon, 'TrayDialog.Tell('), 'Every message of the tray is drawn by its own dialog.');
     }
 
     /** An account that has no part in an install is told so, and not that the install stopped partway. */

@@ -23,6 +23,12 @@ final class TopicDocReferencesTest extends TestCase
 
     private const array EXTENSIONS = ['php', 'md', 'js', 'mjs', 'cjs', 'ps1', 'sh', 'py', 'rs', 'css', 'iss', 'json5', 'neon', 'toml', 'service', 'template', 'yml'];
 
+    /**
+     * The upstream crates the desktop window takes in place of the published ones, whose text cites
+     * none of these docs, as when a `Cargo.toml` puts `readme = "README.md"` above a quoted value.
+     */
+    private const string VENDORED_CRATES = 'desktop/crates/';
+
     /** A quoted `README.md` section is the repository README's, since `docs/README.md` is an index. */
     private const string ROOT_README = 'README.md';
 
@@ -191,7 +197,8 @@ final class TopicDocReferencesTest extends TestCase
                 && !in_array($relative, ['CLAUDE.md', 'AGENTS.md'], true)) {
                 continue;
             }
-            if ($relative === self::SELF || $tree->isRecord($relative) || str_ends_with($relative, '.min.js')) {
+            if ($relative === self::SELF || $tree->isRecord($relative) || str_ends_with($relative, '.min.js')
+                || str_starts_with($relative, self::VENDORED_CRATES)) {
                 continue;
             }
             $text = @file_get_contents(self::ROOT . '/' . $relative);

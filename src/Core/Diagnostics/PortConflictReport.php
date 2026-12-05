@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Core\Diagnostics;
 
 use App\Core\AppVersion;
-use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 
 /**
@@ -48,18 +47,21 @@ final class PortConflictReport
         string $appRoot = '',
     ): array {
         $ownCopy = $listeners !== [] && array_all($listeners, static fn(PortListener $listener): bool => self::runsFrom($listener->path, $appRoot));
-        $first = $ownCopy
-            ? sprintf('Another copy of %s is using port %d, so this one cannot start.', AppVersion::NAME, $port)
-            : sprintf('Another program is using port %d, so Tabularr cannot start.', $port);
         // One program usually holds a port on two addresses, IPv4 and IPv6, and is named once.
         $holders = array_values(array_unique(array_map(
             static fn(PortListener $listener): string => $listener->program(),
             $listeners,
         )));
-        if ($holders !== []) {
-            $first .= sprintf(' %s %s.', count($holders) === 1 ? 'It is' : 'They are', ListWords::joined($holders));
-        }
-        $lines = [$first];
+        $first = match (true) {
+            $ownCopy => sprintf('Another copy of %s is using port %d, so this one cannot start', AppVersion::NAME, $port),
+            count($holders) > 1 => sprintf('Other programs are using port %d, so Tabularr cannot start', $port),
+            default => sprintf('Another program is using port %d, so Tabularr cannot start', $port),
+        };
+        // Each program stands on a line of its own, as the path and the command below do, because a
+        // program is named by its full path, which a reader would otherwise see broken mid-sentence.
+        $lines = $holders === []
+            ? [$first . '.']
+            : [$first . ':', ...array_map(static fn(string $holder): string => '    ' . $holder, $holders)];
         foreach ($listeners as $listener) {
             if (strcasecmp($listener->processName, 'wslrelay.exe') === 0) {
                 array_push(
