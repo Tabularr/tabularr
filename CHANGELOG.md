@@ -133,6 +133,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Docs — The manual's task pages are shorter and say what a newcomer needs.** The rename pages
+  give the long pitfalls about a stopped run and the folders beside a video in two sentences and
+  link to the whole text on Rename from Template, and Edit Tracks, Shorten Long Paths for Windows,
+  Rename to Episode Order, Fix Audio Sync Delay, Check Browser Stream Skips, Write NFO Files, and
+  Rename from MediaInfo say the same in fewer, plainer words. The pages write FFmpeg and FFprobe
+  as Settings does, put another program's labels in quotes, and say what Tabularr does rather
+  than what a test once showed.
+
 - **Library — Shorten Long Filenames is now Shorten Long Paths for Windows.** Its key stays
   `180674e4`, so saved runs, schedules, triggers, and the API keep working, and the system schedule,
   presets, and triggers Tabularr named after the old name take the new one, while a name you gave
@@ -709,6 +717,13 @@ All notable changes to this project are documented here. The format follows
   `docs/PACKAGING.md`, and the README points a NAS owner to the Install with Docker guide.
 
 ### Fixed
+
+- **Docs — Seven task pages of the manual give the right names and examples.** Find Mixed Audio
+  Language quotes the line the task writes, Find Renamed Title Folders filters on `ID changed`,
+  Add Titles Back to Media Manager names the *Files to List* option, Fix AAC 5.1 Channel Layout's
+  second example uses a layout the task fixes at its defaults, Rename from MediaInfo's first
+  example names the *Language-Tag Folders* it needs, Fix Subtitle Files' French example is in
+  French, and Convert Embedded VTT to SRT shows its own VTT track.
 
 - **UI — The button that copies a title shows wherever the pointer is beside the title.** On the
   detail band of the Media page, the copy button showed only while the pointer was on the title's

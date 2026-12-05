@@ -18,7 +18,7 @@ Use it after a conversion, a remux, or a track edit, when a name still says `[x2
 
 Sonarr and Radarr write the codec, the resolution, and the audio into a name when they import a file. When the file changes later, the name does not: an episode converted to HEVC still says `[x264]`, and one whose English dub was removed still says `[EN+JA]`.
 
-The task reads the file's media information and puts the right values into the tags the name already has. This example has *HEVC Filename Label* set to `x265`:
+The task reads the file's media information and puts the right values into the tags the name already has. This example has *HEVC Filename Label* set to `x265` and the show's folder in *Language-Tag Folders*:
 
 | Before | After |
 |---|---|
@@ -29,7 +29,9 @@ The task reads the file's media information and puts the right values into the t
 <!-- task:summary fa5b0d84 -->
 
 1. It reads the file's media information from the library, or reads the file itself when no scan has.
-2. With *Update Video Codec Tag* on and an *HEVC Filename Label* set, such as `x265`, an HEVC file's codec tag, such as `[x264]` or `[h264]`, becomes that label. The label is empty until you set it. While it is empty, a codec tag that names another codec, such as `[x264]` on an HEVC file, becomes `[HEVC]`, a tag that already names HEVC, such as `[x265]`, stays, and no tag is added to a name without one. With a label set, an HEVC file whose name has no codec tag gets one after its bit depth tag, such as `[10bit]`, and gets none when there is no bit depth tag either. Only HEVC is written. A file with another codec keeps its tag, and when its name carries the *HEVC Filename Label*, the log shows an error.
+2. With *Update Video Codec Tag* on, the codec tag of an HEVC file changes. Only HEVC is written, so a file with another codec keeps its tag, and when its name carries the *HEVC Filename Label*, the log shows an error. What an HEVC file's tag becomes depends on *HEVC Filename Label*, which is empty until you set it:
+   - With a label set, such as `x265`, a codec tag such as `[x264]` or `[h264]` becomes that label. A name with no codec tag gets one after its bit depth tag, such as `[10bit]`, and none when it has no bit depth tag either.
+   - With the label empty, a tag that names another codec, such as `[x264]`, becomes `[HEVC]`, a tag that already names HEVC, such as `[x265]`, stays, and a name without a codec tag gets none.
 3. With *Update Resolution Tag* on, a `480p`, `576p`, `720p`, `1080p`, or `2160p` in the name becomes the video's resolution. The resolution comes from the frame size, so a 1920 by 800 film reads as 1080p.
 4. With *Update Audio Tag* on, an audio tag such as `[AAC 2.0]` or `[DTS-HD MA 5.1]` becomes the codec and channels of the track *Track for Audio Tag* picks. A name with no audio tag does not get one.
 5. For a file in one of the *Language-Tag Folders* and outside every *Folders Without Language Tags* folder, the language tag, such as `[JA+EN]`, becomes the file's audio languages in track order. When the only audio is in the *Language Left Untagged* language, the tag is removed. The language tag is the last tag whose codes are all languages, of two letters or three, so a platform tag such as `[CR]`, `[NF]`, or `[DVD]` stays. A changed tag is replaced where it stands, and a missing one is added right after the audio tag.
@@ -90,19 +92,19 @@ The audio tag is replaced only when it looks like `[CODEC 5.1]` with a codec the
 
 ### A file can wait for its Detailed MediaInfo
 
-With *Track for Audio Tag* set, this task writes the audio codec of a track into the name. A library scan that finds more than 100 new files reads them with a fast MediaInfo read, which can leave the commercial name of a DTS, TrueHD, or Dolby Digital track empty, so this task checks each file before it acts on it. A file whose stored values a detailed read could change is left out, with a line that says why, until {task:344efb6d} has read it. A run that a trigger started reads the file in detail itself and then acts on it. A run you started that left files out this way offers *Read Detailed MediaInfo and Run Again* on the {page:Tasks} and in [the task monitor](/manual/tasks/task-monitor), which reads those files in detail and runs the task on them again. A file with only AAC, Opus, or FLAC audio never waits. The page of {task:344efb6d} has the whole rule.
+With *Track for Audio Tag* set, this task writes the audio codec of a track into the name. A library scan that finds more than 100 new files reads them with a fast MediaInfo read, which can leave the commercial name of a DTS, TrueHD, or Dolby Digital track empty, so this task leaves out a file whose stored values a detailed read could change until {task:344efb6d} has read it, and a run that a trigger started reads such a file in detail itself. A file with only AAC, Opus, or FLAC audio never waits. The page of {task:344efb6d} has the whole rule and the button that reads the files left out and runs the task again.
 
 ### Folders beside a video
 
-A folder with the video's name and `.trickplay` after it, where Jellyfin keeps its seek previews, is renamed with the video, and so is a folder with the video's name inside `Subs`, such as `Subs/Lanternfish - S02E01 - Deep Water`, as {task:3b3ffe32} renames them. A folder that two videos with the same name share, such as an `.mkv` and an `.mp4`, stays. A folder is renamed completely or not at all, so one that a program has a file open in keeps its name until a later run can rename it. On Windows, a folder inside `Subs` keeps its name when the video's new name ends in a dot or a space, because Windows keeps no folder name that ends in one.
+A folder with the video's name and `.trickplay` after it, where Jellyfin keeps its seek previews, and a folder with the video's name inside `Subs` are renamed with the video, as {task:3b3ffe32} renames them. [Folders beside a video](/manual/rename-tasks/rename-from-template#folders-beside-a-video) on the page of Rename from Template says when such a folder keeps its name.
 
 ### A run stopped between a video and its subtitles
 
-The task renames the video first and its subtitles, NFO file, and pictures after it. When Tabularr or the computer stops in between, the video already has its new name and the files beside it still have the old one. Tabularr writes those files down before it renames the video, so the next run of any task that changes files gives each of them the video's new name before it starts on its own files. A file whose new name another file already has keeps its name, because nothing is overwritten. A file that another program holds open, or a file on a network share that is away at that moment, keeps its old name until a later run can move it, and the log of the first run that cannot move it names the file and says why. When Tabularr still cannot move it after 30 days, it stops trying, and the log of that run names each file it leaves at the old name. Tabularr also changes the names in its library, so the next library scan has nothing to correct. With *Ask Connections to Rescan* on, that run asks the media servers to read the folder, as a finished rename does. A run that starts while another run moves those files leaves them out of its own files and says so in its log, and a dry run names each move the real run would make first, in its log, and changes nothing.
+The task renames the video first and its subtitles, NFO file, and pictures after it. When Tabularr or the computer stops in between, the next run of any task that changes files gives those files the video's new name before it starts on its own files. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of Rename from Template says what happens to a file that another program holds open or whose new name is taken.
 
 ## Examples
 
-Each example is the name the task gives a file whose media information holds what the *Before* block lists, with *Language-Tag Folders* set to `ANIME`, *HEVC Filename Label* set to `x265`, and the other options at their defaults. A test holds these examples to the task.
+Each example is the name the task gives a file whose media information holds what the *Before* block lists, with *Language-Tag Folders* set to `ANIME`, *HEVC Filename Label* set to `x265`, and the other options at their defaults.
 
 An episode from Crunchyroll, converted to HEVC, whose English dub was removed in a track edit. The `[CR]` platform tag stays, and the languages are written once.
 

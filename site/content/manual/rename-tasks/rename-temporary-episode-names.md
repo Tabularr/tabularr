@@ -83,11 +83,11 @@ Sonarr and Radarr leave a folder with the video's name and `.trickplay` after it
 
 ### A run stopped between a video and its subtitles
 
-Tabularr renames the files beside the video that Sonarr does not track after the video. When Tabularr or the computer stops in between, the video already has its new name and those files still have the old one. Tabularr writes them down before it asks for the rename, so the next run of any task that changes files gives each of them the video's new name before it starts on its own files. A file whose new name another file already has keeps its name, because nothing is overwritten. A file that another program holds open, or a file on a network share that is away at that moment, keeps its old name until a later run can move it, and the log of the first run that cannot move it names the file and says why. When Tabularr still cannot move it after 30 days, it stops trying, and the log of that run names each file it leaves at the old name. Tabularr also changes the names in its library, so the next library scan has nothing to correct. With *Ask Connections to Rescan* on, that run asks the media servers to read the folder, as a finished rename does. A run that starts while another run moves those files leaves them out of its own files and says so in its log, and a dry run names each move the real run would make first, in its log, and changes nothing.
+Tabularr renames the files beside the video that Sonarr does not track after the video. When Tabularr or the computer stops in between, the next run of any task that changes files gives those files the video's new name before it starts on its own files. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of Rename from Template says what happens to a file that another program holds open or whose new name is taken.
 
 ## Examples
 
-Sonarr has learned the titles of three episodes. The last has no placeholder in its name.
+Sonarr has learned the titles of four episodes. The first three names hold a placeholder, and the fourth has its title already.
 
 | Before | After |
 |---|---|

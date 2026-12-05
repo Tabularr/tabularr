@@ -21,8 +21,8 @@ The same tags {task:49f1f2b8} removes from a file reach the SRT tracks inside a 
 
 <!-- task:summary f57a4307 -->
 
-1. It looks in the library database for videos with an SRT or MP4 timed text track. The run's file types, MKV by default, narrow that list.
-2. It reads the video's subtitle tracks and keeps the ones the *Tracks* options select. A Matroska file is read with mkvmerge. An MP4 is read from ffprobe's subtitle streams, with the track names from the stored media information.
+1. It looks in the library database for MKV files with an SRT track. A run whose file types include MP4 also takes an MP4's timed text track, and [What overrides it](#what-overrides-it) says why the file types start at MKV alone.
+2. It reads the video's subtitle tracks and keeps the ones the *Tracks* options select. A Matroska file is read with mkvmerge. An MP4 is read from FFprobe's subtitle streams, with the track names from the stored media information.
 3. It extracts each selected SRT track and converts its tags. A track that holds no tag stays as it is.
 4. It writes every changed track back in one pass and checks the new video before it goes further. When no track changes, the video is not rewritten, and it is left with "No ASS tags".
 5. It keeps the original video and installs the new one in its place, or holds it in *Staged Files*.
@@ -31,7 +31,7 @@ The task monitor's line says "Removed ASS tags", with rows that count each kind 
 
 ### Undo
 
-With *Auto-accept Output* off, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs it, and *Reject* moves it to the trash.
+With *Auto-accept Output* off, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs it, and *Reject* moves it to the trash, so nothing has changed.
 
 With *Auto-accept Output* on, the original video moves to [the trash](/manual/tasks/trash) and the new one takes its path. [File History](/manual/tasks/file-history) records the new video as the next version, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back while the trash keeps it.
 
@@ -63,7 +63,7 @@ The run's file types start at MKV alone, because writing an MP4's text track con
 
 ### Media information older than the file skips an MP4
 
-An MP4's tracks are numbered from ffprobe's subtitle streams and named from the stored media information. When the file changed after that information was read, as a share can show for a minute after a write, the video is skipped with "The stored media information is older than the file", because the stored tracks may not be the file's. A later run reads it again.
+An MP4's tracks are numbered from FFprobe's subtitle streams and named from the stored media information. When the file changed after that information was read, as a share can show for a minute after a write, the video is skipped with "The stored media information is older than the file", because the stored tracks may not be the file's. A later run reads it again.
 
 ### The pitfalls of the file task apply here
 

@@ -20,7 +20,7 @@ help:
 
 Use it when a series on disk is numbered one way and Plex, Jellyfin, or Emby numbers it another, such as three seasons on disk that TMDB lists as one. It does not need Sonarr, and it leaves alone any series Sonarr holds.
 
-*Episode Matching* on {page:ReviewMatches} offers it among the ways out of a series under *Ready to Switch* or *Needs You*, as [Episode orders](/manual/media-table/episode-orders#ways-out-in-the-order-to-try-them) describes. *Rename to Episode Order…* there starts it on that series once you confirm, with the options set for the task on {page:Tasks}. It renames the files to the TMDB order Tabularr uses for the series, so the way asks you to use an order first when Tabularr uses none. The way says it can't help while Sonarr or another media manager manages the series, and that it isn't needed when a TMDB order fits.
+*Episode Matching* on {page:ReviewMatches} offers it among the ways out of a series under *Ready to Switch* or *Needs You*, as [Episode orders](/manual/media-table/episode-orders#ways-out-in-the-order-to-try-them) describes. *Rename to Episode Order…* there starts it on that series once you confirm, with the options set for the task on {page:Tasks}. It renames the files to the TMDB order Tabularr uses for the series, so the way asks you to use an order first when Tabularr uses none. The way says it cannot help while Sonarr or another media manager manages the series, and that it is not needed when a TMDB order fits.
 
 ## What it does
 
@@ -56,7 +56,7 @@ At any moment, every file has either its old name or its new one. When you cance
 
 A file waits for each file that holds its new name or its new number, and keeps its own name when that file was not renamed, for whatever reason, so two files never end up at one number.
 
-A run that is stopped after a video moved and before its sidecars followed, because Tabularr or the computer stopped, leaves them at the old name only until the next run of any task that changes files, which gives them the video's new name before it starts on its own files, because Tabularr writes them down before the video moves. A subtitle or another sidecar that could not move with its video, such as when a network share went away between the two, stays at the old name, and the video that would take that name keeps its own name, so the subtitle never becomes another video's. The next run moves such a sidecar to its video, when Tabularr's record of the earlier renames shows which video left that name and that video is now a file of the series at its new number. The next video then takes the name. A subtitle written at the old name after the earlier run, such as one that a video deleted since left behind, is not that video's, so it stays where it is, and the next video keeps its own name.
+A subtitle or another sidecar that could not move with its video, such as when a network share went away between the two, stays at the old name, and the video that would take that name keeps its own, so the subtitle never becomes another video's. The next run moves the sidecar to its video and then gives the next video that name. [A run stopped between a video and its subtitles](#a-run-stopped-between-a-video-and-its-subtitles) covers a run that stopped between a video and its sidecars.
 
 ### Undo
 
@@ -109,7 +109,7 @@ With *Ask Connections to Rescan* off, the media servers are not asked to scan ri
 
 ### Folders beside a video
 
-A folder with the video's name and `.trickplay` after it, where Jellyfin can keep its seek previews, goes along. So does a folder with the video's name inside `Subs`, such as `Subs/Lanternfish - S02E01 - Deep Water`. A folder that two videos with the same name share, such as an `.mkv` and an `.mp4`, stays. A folder is renamed completely or not at all, so one that a program has a file open in stays, and the result names it. No other video gets the name of a folder that stayed, because a media server would show that folder's contents for it.
+A folder with the video's name and `.trickplay` after it, where Jellyfin can keep its seek previews, and a folder with the video's name inside `Subs` go along with the video, as [Folders beside a video](/manual/rename-tasks/rename-from-template#folders-beside-a-video) on the page of Rename from Template describes. A folder that stays because a program has a file open in it is named in the result, and no other video gets its name, because a media server would show that folder's contents for it.
 
 ### A series with a .plexmatch
 
@@ -147,9 +147,11 @@ Between the rename and the end of {task:6f3d725e}, the media server shows the ol
 
 ### A run stopped between a video and its subtitles
 
-The task renames the video first and its subtitles, NFO file, pictures, and folders after it. When Tabularr or the computer stops in between, the video already has its new name and the files beside it still have the old one. Tabularr writes those files down before it renames the video, so the next run of any task that changes files gives each of them the video's new name before it starts on its own files. A file whose new name another file already has keeps its name, because nothing is overwritten. A file that another program holds open, or a file on a network share that is away at that moment, keeps its old name until a later run can move it, and the log of the first run that cannot move it names the file and says why. When Tabularr still cannot move it after 30 days, it stops trying, and the log of that run names each file it leaves at the old name. Tabularr also changes the names in its library, so the next library scan has nothing to correct. With *Ask Connections to Rescan* on, that run asks the media servers to read the folder, as a finished rename does. A run that starts while another run moves those files leaves them out of its own files and says so in its log, and a dry run names each move the real run would make first, in its log, and changes nothing. *Undo Rename* of the stopped run puts these files back with the video too, also when you press it before another run moved them.
+The task renames the video first and its subtitles, NFO file, pictures, and folders after it. When Tabularr or the computer stops in between, the next run of any task that changes files gives those files the video's new name before it starts on its own files, and *Undo Rename* of the stopped run puts them back with the video. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of Rename from Template says what happens to a file that another program holds open or whose new name is taken.
 
 ## Examples
+
+Each line is what a run can say of one series. The first is a series it renamed, and the other three are series it skipped for one of the checks in step 4 or because a media manager manages them.
 
 ```text title="What a run says of a series"
 36 of 36 files stand in TMDB Aired. 24 changed their numbers, and 24 moved from Season 02 and Season 03 to Season 01.

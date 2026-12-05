@@ -26,7 +26,7 @@ Most ASS tracks hold plain dialogue in one style, and convert to SRT with nothin
 <!-- task:summary 5ae46524 -->
 
 1. It looks in the library database for videos with an ASS or SSA track in a language of *Track Languages to Convert*. A video the scan has not read yet is missed, unless the run reads the disk: a run a trigger or an API call starts, or one with *File List Source* set to *Disk*.
-2. It reads the video's subtitle tracks and keeps the ones the *Tracks* options select. A Matroska file is read with mkvmerge. An MP4 is read from ffprobe's subtitle streams, with the track names from the stored media information.
+2. It reads the video's subtitle tracks and keeps the ones the *Tracks* options select. A Matroska file is read with mkvmerge. An MP4 is read from FFprobe's subtitle streams, with the track names from the stored media information.
 3. It extracts each ASS track in a language of *Track Languages to Convert* to a working copy. With *Clean Subtitles After Conversion* on, it extracts every SRT track in those languages too.
 4. It reads each ASS track. A track is styled, and stays as it is unless *Convert Styled ASS Tracks* is on, when it:
    - uses effects SRT has no form for
@@ -50,7 +50,7 @@ With *Auto-accept Output* on, the original video moves to [the trash](/manual/ta
 
 <!-- task:needs 5ae46524 -->
 
-It needs mkvmerge and mkvextract for a Matroska file, and ffmpeg for the MP4 family. Each video needs the tools of its own container, so a video whose tool cannot run is skipped with "A tool it needs cannot run", and the run goes on. {page:Settings.Tools} shows where Tabularr finds each tool.
+It needs mkvmerge and mkvextract for a Matroska file, and FFmpeg for the MP4 family. Each video needs the tools of its own container, so a video whose tool cannot run is skipped with "A tool it needs cannot run", and the run goes on. {page:Settings.Tools} shows where Tabularr finds each tool.
 
 A run that reads the library database needs the media information a library scan reads, both to find the video and, for an MP4, to read its tracks.
 
@@ -86,15 +86,15 @@ A run from *Edit Subtitles* names its tracks, which replace *Track Languages to 
 
 ### Media information older than the file skips an MP4
 
-An MP4's tracks are numbered from ffprobe's subtitle streams and named from the stored media information. When the file changed after that information was read, as a share can show for a minute after a write, the video is skipped with "The stored media information is older than the file", because the stored tracks may not be the file's. A later run reads it again.
+An MP4's tracks are numbered from FFprobe's subtitle streams and named from the stored media information. When the file changed after that information was read, as a share can show for a minute after a write, the video is skipped with "The stored media information is older than the file", because the stored tracks may not be the file's. A later run reads it again.
 
 ### A styled track stays ASS by default
 
 A track counts as styled for any font, color, or margin of its own, even when its lines read as plain dialogue. Such a video is left with "1 ASS subtitle is styled; Convert Styled ASS Tracks is off". Turn the option on for a run over a show whose ASS styling only sets a font.
 
-### A script the parser cannot read converts through ffmpeg
+### A script the parser cannot read converts through FFmpeg
 
-An ASS track Tabularr cannot read, such as one with a damaged Events section, cannot be checked for styling. With *Convert Styled ASS Tracks* on, ffmpeg converts it as it converts a styled track. With the option off, the video is left with the parse failure.
+An ASS track Tabularr cannot read, such as one with a damaged Events section, cannot be checked for styling. With *Convert Styled ASS Tracks* on, FFmpeg converts it as it converts a styled track. With the option off, the video is left with the parse failure.
 
 ### An ASS track with no dialogue is empty
 

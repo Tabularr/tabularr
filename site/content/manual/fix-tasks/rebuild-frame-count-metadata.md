@@ -71,7 +71,7 @@ A file whose remux still gives MediaInfo no frame count, such as one with no vid
 
 ### A file can wait for its Detailed MediaInfo
 
-This task looks for videos whose frame count is missing. A library scan that finds more than 100 new files reads them with a fast MediaInfo read, which can leave the frame count of a video empty that a detailed read fills, so this task checks each file before it acts on it. A file whose stored values a detailed read could change is left out, with a line that says why, until {task:344efb6d} has read it. A run that a trigger started reads the file in detail itself and then acts on it. A run you started that left files out this way offers *Read Detailed MediaInfo and Run Again* on the {page:Tasks} and in [the task monitor](/manual/tasks/task-monitor), which reads those files in detail and runs the task on them again. A file whose fast read stored a frame count never waits. The page of {task:344efb6d} has the whole rule.
+This task looks for videos whose frame count is missing. A library scan that finds more than 100 new files reads them with a fast MediaInfo read, which can leave the frame count of a video empty that a detailed read fills, so this task leaves out a file whose stored values a detailed read could change until {task:344efb6d} has read it, and a run that a trigger started reads such a file in detail itself. A file whose fast read stored a frame count never waits. The page of {task:344efb6d} has the whole rule and the button that reads the files left out and runs the task again.
 
 ## Examples
 

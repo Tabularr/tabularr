@@ -38,12 +38,12 @@ A track the fix does not change stays as it was, and when no track changes, the 
 <!-- task:summary 2b024fe0 -->
 
 1. It looks in the library database for videos with an SRT track, which in an MP4 is a timed text track, and the run's file filters narrow that list. A video the scan has not read yet is missed, unless the run reads the disk: a run a trigger or an API call starts, or one with *File List Source* set to *Disk*.
-2. It reads the video's subtitle tracks and keeps the SRT tracks the *Tracks* options select. A Matroska file is read with mkvmerge. An MP4 is read from ffprobe's subtitle streams, with the track names from the stored media information.
-3. It extracts each selected track to a working copy, with mkvextract for Matroska and ffmpeg for MP4.
+2. It reads the video's subtitle tracks and keeps the SRT tracks the *Tracks* options select. A Matroska file is read with mkvmerge. An MP4 is read from FFprobe's subtitle streams, with the track names from the stored media information.
+3. It extracts each selected track to a working copy, with mkvextract for Matroska and FFmpeg for MP4.
 4. It fixes each track as the Fix step of *Edit Subtitles* previews it, with this task's options, so the track it writes is the *After* text the preview shows. The track's language tag decides whether *Subtitle Cleaning* cleans it and whether the English OCR repairs run, as a file's name does for {task:dca621c0}.
 5. A track whose cues all stay as they were is kept as it is and listed under *No fix needed*, with its reason on hover. So is a track the fix would leave with no cue at all. A track of one cue, such as a forced track of one sign, is fixed like any other.
 6. In an MP4, it checks that no two cues of a fixed track overlap. [MP4 shows one cue at a time](#mp4-shows-one-cue-at-a-time) says why.
-7. It writes every fixed track back in one pass: mkvmerge for Matroska, which copies every other track as it is and keeps each track's ID, or ffmpeg for MP4. It then checks that the new video holds the same tracks in the same positions with the same properties, its chapters and attachments included, before it goes further.
+7. It writes every fixed track back in one pass: mkvmerge for Matroska, which copies every other track as it is and keeps each track's ID, or FFmpeg for MP4. It then checks that the new video holds the same tracks in the same positions with the same properties, its chapters and attachments included, before it goes further.
 8. It keeps the original video and installs the new one in its place, or holds it in *Staged Files*.
 
 The task monitor's line says "Fixed 2 subtitles", with a tag for each fixed track such as "Track 3 · eng · SRT", a *No fix needed* tag for each track left as it was, and an *Empty* tag for each empty track.
@@ -60,7 +60,7 @@ With {setting:tasks.version_tag.enabled} on {page:Settings.FileNaming}, the new 
 
 <!-- task:needs 2b024fe0 -->
 
-It needs mkvmerge and mkvextract for a Matroska file, and ffmpeg for an MP4. Each video needs only the tools of its own container, so a video whose tool cannot run is skipped with "A tool it needs cannot run", and the run goes on. {page:Settings.Tools} shows where Tabularr finds each tool.
+It needs mkvmerge and mkvextract for a Matroska file, and FFmpeg for an MP4. Each video needs only the tools of its own container, so a video whose tool cannot run is skipped with "A tool it needs cannot run", and the run goes on. {page:Settings.Tools} shows where Tabularr finds each tool.
 
 It needs the media information of each video, which a library scan reads, both to find the video and, for an MP4, to read its tracks.
 
@@ -96,7 +96,7 @@ A track outside *Subtitle Languages to Clean* is not skipped. Only its cleaning 
 
 ### Media information older than the file skips an MP4
 
-An MP4's tracks are numbered from ffprobe's subtitle streams and named from the stored media information. When the file changed after that information was read, as a share can show for a minute after a write, the video is skipped with "The stored media information is older than the file", because the stored tracks may not be the file's. A later run reads it again.
+An MP4's tracks are numbered from FFprobe's subtitle streams and named from the stored media information. When the file changed after that information was read, as a share can show for a minute after a write, the video is skipped with "The stored media information is older than the file", because the stored tracks may not be the file's. A later run reads it again.
 
 ### The quirks of the fix apply here
 
@@ -116,7 +116,7 @@ Changing one track means writing the whole video: the task needs room for a seco
 
 ### An MP4's chapters are written again
 
-ffmpeg writes the chapter track of an MP4 again from its chapter list, so the chapter names and times stay while the track's own bytes may differ.
+FFmpeg writes the chapter track of an MP4 again from its chapter list, so the chapter names and times stay while the track's own bytes may differ.
 
 ## Examples
 
