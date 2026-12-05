@@ -3311,13 +3311,26 @@ final class SettingsRegistry
     public const int SCAN_UNLISTED_FILE_COST_MICROSECONDS = 56;
 
     /**
-     * Time in microseconds the unlisted-file check takes before any file. It took 3.7 s for 213
-     * files on production's repeat scan of 2026-11-20.
+     * Time in microseconds the unlisted-file check takes before any file for each media server the
+     * scan reads, which it opens to find the files that server has not listed. Production's repeat
+     * scan of 2026-11-20 read three media servers and took 3.7 s for 213 files, and guest 949's
+     * check with no media server took 5 ms.
      */
-    public const int SCAN_UNLISTED_FIXED_COST_MICROSECONDS = 3_700_000;
+    public const int SCAN_UNLISTED_SERVER_COST_MICROSECONDS = 1_230_000;
 
     /** Time in microseconds the final merge takes per title. Production merged 13,800 in about 15.7 s on 2026-11-20. */
     public const int SCAN_MERGE_TITLE_COST_MICROSECONDS = 1_130;
+
+    /**
+     * Time in microseconds the final merge takes for each title a source changed this run, which it
+     * writes again, besides its files, which {@see SCAN_MERGE_CHANGED_FILE_COST_MICROSECONDS} prices.
+     * Guest 941's Deep Scan & Update of 2026-12-05 merged 938 series whose provider data every one
+     * changed, 34,923 files, in about 5.5 s, about five times what a title no source changed costs.
+     */
+    public const int SCAN_MERGE_CHANGED_TITLE_COST_MICROSECONDS = 5_000;
+
+    /** Time in microseconds the final merge takes for each file of a title a source changed this run. See the title's cost above. */
+    public const int SCAN_MERGE_CHANGED_FILE_COST_MICROSECONDS = 25;
 
     /**
      * Time in microseconds a metadata provider's scan pass takes per title it fetches that is not

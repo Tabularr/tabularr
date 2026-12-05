@@ -302,6 +302,118 @@ final class ScanProgressReporterScanAndUpdateReplayTest extends TestCase
         self::assertSame(100, $this->listener->last()[1]);
     }
 
+    /**
+     * Guest 941's Deep Scan & Update over DOCUMENTARY and DOCUMENTARY-LQ on 2026-12-05, 938 series
+     * and 34,923 files, from its log and its bar sampled every 10 s
+     * (verify/scan-and-update-speed-2026-12-05, runs/deep/deep-after.*): a walk of 22.4 s, the NFO
+     * files 2.5 s, the managers and servers about a second, the unlisted check 2.3 s, both provider
+     * lanes 179.2 s, each correcting every series it checked, and a merge of 89.4 s, the 938 series
+     * in about 5.5 s and then the repayment of the merges a connection turned on owed, about 69,500
+     * titles, as many as guest 951 counted on the same copy. The bar keeps within 10 points of the
+     * time. Priced by its own titles alone, the merge held the bar at 99% for its 89 s, 29 points
+     * ahead of the time.
+     */
+    public function testADeepScanThatRepaysOwedMergesKeepsToItsElapsedTime(): void
+    {
+        $titles = 938;
+        $owed = 69_529;
+        $this->start(ScanGates::deepScanAndUpdate(), ['sonarr', 'plex', 'jellyfin', 'emby', ...self::PROVIDERS]);
+        $reporter = $this->reporter;
+        $providers = array_map(static fn(string $type): ScanPhase => ScanPhases::of($type), self::PROVIDERS);
+        $reporter->laneProviders($providers);
+
+        $reporter->beginPhase(ScanPhase::reconcile(), 0, 'building file list…');
+        $reporter->expectTitles(['series' => $titles]);
+        $reporter->sizeWorkload(new ScanWorkload(knownOtherFiles: 34_923));
+        $this->walk(22.4, static fn(float $share) => $reporter->advance((int) round($share * 34_923), 34_923));
+        $reporter->endPhase();
+        $reporter->expectOwedMerges($owed);
+        foreach ([ScanPhase::companions(), ScanPhase::nfo()] as $phase) {
+            if ($reporter->plan()->includes($phase)) {
+                $this->step($phase, $phase === ScanPhase::nfo() ? 2.5 : 0.001, $titles);
+            }
+        }
+        foreach ($providers as $provider) {
+            $reporter->expectProviderFetches($provider, $titles, $titles, $titles);
+        }
+
+        $lanesStart = $this->clock->now;
+        $reporter->beginConcurrentGroup($reporter->plan()->enrichmentPhases(), ScanPhase::mediaInfo(), 'starting');
+        $reporter->sizeMediaInfo(0, 0);
+        $this->moveTo($lanesStart + 1.0);
+        $reporter->endConcurrentGroup();
+        $this->step(ScanPhase::unlisted(), 2.3, 0);
+        $lanesDone = static fn(float $now): int => (int) round(min(1.0, ($now - $lanesStart) / 179.2) * $titles);
+        foreach ($reporter->plan()->phases as $stage) {
+            if ($stage->metadataProviderType() === null) {
+                continue;
+            }
+            $reporter->beginPhase($stage, 0, 'finishing the titles the sources answered last');
+            while ($this->clock->now < $lanesStart + 179.2) {
+                $this->moveTo(min($lanesStart + 179.2, $this->clock->now + 10.0));
+                $done = $lanesDone($this->clock->now);
+                foreach ($providers as $provider) {
+                    if ($provider === $stage) {
+                        $reporter->advance($done, $titles);
+                    } else {
+                        $reporter->advanceProviderLane($provider, $done, $titles);
+                    }
+                    // Each series a provider checked, it corrected.
+                    $reporter->countProviderChanges($provider, $done, $done);
+                }
+            }
+            $reporter->endPhase();
+        }
+
+        $reporter->expectMerge($titles);
+        $reporter->expectOwedMerges($owed);
+        $reporter->beginPhase(ScanPhase::merge(), 0, 'finding the titles to merge');
+        $this->walk(5.5, static fn(float $share) => $reporter->advance((int) round($share * $titles), $titles));
+        $this->walk(83.9, static fn(float $share) => $reporter->advanceOwedMerges((int) round($share * $owed)));
+        $reporter->endPhase();
+        $this->samples[] = [$this->clock->now - $this->startedAt, $this->listener->last()[1]];
+
+        [$lead, $lag] = $this->worst($this->clock->now - $this->startedAt);
+        self::assertLessThanOrEqual(10.0, $lead, sprintf('The bar ran %.1f points ahead of the elapsed time.', $lead));
+        self::assertLessThanOrEqual(10.0, $lag, sprintf('The bar ran %.1f points behind the elapsed time.', $lag));
+        self::assertSame(100, $this->listener->last()[1]);
+    }
+
+    /**
+     * A provider that changes the titles it checks makes the merge after it longer, because the
+     * merge writes each changed title again, so a deep scan of 35,790 movies whose providers change
+     * every one leaves more of the bar to its merge when the providers end than one whose providers
+     * change none.
+     */
+    public function testWhatTheProvidersChangeLeavesMoreOfTheBarToTheMerge(): void
+    {
+        $atMerge = [];
+        foreach ([0, 1] as $changedShare) {
+            $this->start(ScanGates::deepScanAndUpdate(), self::PROVIDERS);
+            $reporter = $this->reporter;
+            $reporter->beginPhase(ScanPhase::reconcile(), 0, 'building file list…');
+            $reporter->expectTitles(['movie' => 35_790]);
+            $reporter->sizeWorkload(new ScanWorkload(knownOtherFiles: 71_705));
+            $this->walk(10.0, static fn(float $share) => $reporter->advance((int) round($share * 71_705), 71_705));
+            $reporter->endPhase();
+            foreach ($reporter->plan()->phases as $phase) {
+                if ($phase->metadataProviderType() === null) {
+                    continue;
+                }
+                $reporter->beginPhase($phase);
+                $this->walk(1_790.0, static function (float $share) use ($reporter, $phase, $changedShare): void {
+                    $done = (int) round($share * 35_790);
+                    $reporter->advance($done, 35_790);
+                    $reporter->countProviderChanges($phase, $done * $changedShare, $done);
+                });
+                $reporter->endPhase();
+            }
+            $atMerge[$changedShare] = $this->listener->last()[1];
+        }
+
+        self::assertLessThanOrEqual($atMerge[0] - 3, $atMerge[1], sprintf('The bar read %d%% when the merge began after providers that changed every movie, against %d%% after providers that changed none.', $atMerge[1], $atMerge[0]));
+    }
+
     /** @return iterable<string, array{string, int, int, float, array<string, float>, float}> */
     public static function deepScansOfAnUnchangedLibrary(): iterable
     {
