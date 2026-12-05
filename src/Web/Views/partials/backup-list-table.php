@@ -27,7 +27,8 @@ use App\Web\Presenters\ViewEscape;
  * shell's table (docs/SETTINGS_UI.md): one row per past backup, Download and Restore on each
  * one that finished, and a foot line with the count of finished backups and the space all rows take. Created leaves
  * below 1200px and Status below 960px, so the narrow row is the name, the size, Download, and
- * Restore. A row still being written or stopped before it finished has neither button. Download
+ * Restore. A row still being written or stopped before it finished has neither button, and the
+ * row of a backup that runs shows no size, because its file is not in the folder yet. Download
  * opens the Download Backup dialog, which `app/settings-database` fills in from the row's data.
  *
  * A row's Restore is a button carrying its own post rather than a form, because the
@@ -103,7 +104,11 @@ foreach ($items as $item) {
         </thead>
         <tbody>
         <?php foreach ($items as $item): ?>
-            <tr>
+            <?php // A backup that runs has no file in the backup folder until its copy is done, so
+                  // its row shows no size, and it is marked, so `app/settings-database` knows the
+                  // list already shows the backup and refreshes it when the run ends.
+            $running = $item->status === BackupStatus::Creating->value && $item->backupSizeBytes === 0; ?>
+            <tr<?= $running ? ' data-backup-creating' : '' ?>>
                 <td class="data-table__fill">
                     <span<?= ValueTitle::attribute($item->backupName) ?>><?= ViewEscape::escape($item->backupName) ?></span>
                     <?php if (str_ends_with($item->backupPath, GzipFile::SUFFIX)): ?>
@@ -113,7 +118,7 @@ foreach ($items as $item) {
                         <?= Badge::html('gz', BadgeTone::Muted, attributes: ['data-tooltip' => 'Compressed with gzip']) ?>
                     <?php endif; ?>
                 </td>
-                <td class="data-table__num"><?= ViewEscape::escape($formatBytes($item->backupSizeBytes)) ?></td>
+                <td class="data-table__num"><?= $running ? '' : ViewEscape::escape($formatBytes($item->backupSizeBytes)) ?></td>
                 <td class="data-table__num data-table__muted settings-col-wide"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($item->createdAt) : ViewEscape::escape($item->createdAt) ?></td>
                 <?php $status = BackupStatus::tryFrom($item->status); ?>
                 <?php // The name cell cuts a long name short, so the mark that says why this

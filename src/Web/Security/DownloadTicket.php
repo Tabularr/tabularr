@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
-use App\Core\Files\FolderListing;
-
 /**
  * The ticket that lets a browser download one file it was allowed to download a moment ago.
  *
@@ -15,21 +13,25 @@ use App\Core\Files\FolderListing;
  * on a large one. The answer is the address of the file with this ticket, and the browser then saves
  * the file from that address as it saves any download, a piece at a time.
  *
- * The ticket names what it opens, such as one backup, and the session it was issued to, and it is
- * accepted for a minute and opens its file only once, though a HEAD request, which carries no file,
- * is answered without using it up. It is the expiry, a nonce, and an HMAC of both, the name, and
- * a hash of the session ID under a key in the runtime directory, so any worker checks it. A ticket
- * that opened its file leaves an empty file named by its expiry and nonce in {@see USED_DIRECTORY},
- * which an exclusive create makes, so a second use in any worker or process finds it and is
- * refused. The marks are swept once their tickets have expired, because a ticket past its expiry
- * opens nothing anyway. The address alone still needs a signed-in browser, as every page does.
+ * The ticket names what it opens, such as one backup, and the session it was issued to, and it
+ * opens that file for every request of that session for a minute. A download manager asks for the
+ * file again a moment after the browser, often in several requests at once that each ask for a
+ * range of bytes, and a download that broke off asks for the rest, so a ticket that opened its file
+ * once would refuse them. The ticket is the expiry, a nonce, and an HMAC of both, the name, and a
+ * hash of the session ID under a key in the runtime directory, so any worker checks it and nothing
+ * is written when it is used. The address alone still needs the signed-in browser it was issued
+ * to, and it opens nothing after its minute.
  */
 class DownloadTicket
 {
     /** The file name of the signing key under the runtime directory. */
     public const string KEY_FILE = 'download-ticket.key';
 
-    /** The folder under the runtime directory that holds a mark for each ticket that was used. */
+    /**
+     * The folder under the runtime directory where a version that opened a file once for each
+     * ticket left a mark for each ticket used. Nothing writes it now, and the Windows data
+     * deletion still removes the folder an install of such a version has.
+     */
     public const string USED_DIRECTORY = 'download-tickets-used';
 
     /** How long a ticket is accepted, in seconds. */
@@ -37,7 +39,7 @@ class DownloadTicket
 
     private readonly RuntimeKeyFile $keyFile;
 
-    public function __construct(string $keyPath, private readonly string $usedDirectory)
+    public function __construct(string $keyPath)
     {
         $this->keyFile = new RuntimeKeyFile($keyPath);
     }
@@ -59,65 +61,17 @@ class DownloadTicket
     }
 
     /**
-     * Whether `$ticket` is one this install signed for `$subject` and the session `$sessionId`,
-     * has not expired, and was not used before, and marks it used when it opens the file.
-     *
-     * A ticket that cannot be marked opens nothing, so a runtime folder that cannot be written
-     * refuses every download rather than let one ticket open its file twice.
+     * Whether `$ticket` is one this install signed for `$subject` and the session `$sessionId`
+     * and has not expired, so it opens its file for this request.
      */
-    public function redeem(#[\SensitiveParameter] string $ticket, string $subject, #[\SensitiveParameter] string $sessionId, ?int $now = null): bool
+    public function opens(#[\SensitiveParameter] string $ticket, string $subject, #[\SensitiveParameter] string $sessionId, ?int $now = null): bool
     {
-        $now ??= time();
-        $parts = $this->signedParts($ticket, $subject, $sessionId, $now);
-
-        return $parts !== null && $this->markUsed($parts[0], $parts[1], $now);
-    }
-
-    /**
-     * Whether `$ticket` would open its file now, without using it up, for a request that carries
-     * no file, such as the HEAD request a download manager sends before the download.
-     */
-    public function admits(#[\SensitiveParameter] string $ticket, string $subject, #[\SensitiveParameter] string $sessionId, ?int $now = null): bool
-    {
-        $parts = $this->signedParts($ticket, $subject, $sessionId, $now ?? time());
-
-        return $parts !== null && !is_file($this->usedDirectory . '/' . $parts[0] . '.' . $parts[1]);
-    }
-
-    /**
-     * The expiry and the nonce of `$ticket` when this install signed it for `$subject` and the
-     * session `$sessionId` and it has not expired, or null.
-     *
-     * @return array{string, string}|null
-     */
-    private function signedParts(#[\SensitiveParameter] string $ticket, string $subject, #[\SensitiveParameter] string $sessionId, int $now): ?array
-    {
-        if (preg_match('/\A(\d{1,12})\.([a-f0-9]{32})\.([a-f0-9]{64})\z/', trim($ticket), $parts) !== 1 || (int) $parts[1] < $now) {
-            return null;
+        if (preg_match('/\A(\d{1,12})\.([a-f0-9]{32})\.([a-f0-9]{64})\z/', trim($ticket), $parts) !== 1 || (int) $parts[1] < ($now ?? time())) {
+            return false;
         }
         $key = $this->keyFile->key(false);
 
-        return $key !== null && hash_equals(self::sign($subject, $sessionId, $parts[1], $parts[2], $key), $parts[3]) ? [$parts[1], $parts[2]] : null;
-    }
-
-    /** Leaves the mark of a ticket, and says whether it is the first; it sweeps the expired marks first. */
-    private function markUsed(string $expires, string $nonce, int $now): bool
-    {
-        if (!is_dir($this->usedDirectory) && !@mkdir($this->usedDirectory, 0700, true) && !is_dir($this->usedDirectory)) {
-            return false;
-        }
-        foreach (FolderListing::scan($this->usedDirectory) ?: [] as $name) {
-            if (preg_match('/\A(\d{1,12})\.[a-f0-9]{32}\z/', $name, $mark) === 1 && (int) $mark[1] < $now) {
-                @unlink($this->usedDirectory . '/' . $name);
-            }
-        }
-        $handle = @fopen($this->usedDirectory . '/' . $expires . '.' . $nonce, 'x');
-        if ($handle === false) {
-            return false;
-        }
-        fclose($handle);
-
-        return true;
+        return $key !== null && hash_equals(self::sign($subject, $sessionId, $parts[1], $parts[2], $key), $parts[3]);
     }
 
     /**

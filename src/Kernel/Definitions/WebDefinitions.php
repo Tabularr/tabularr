@@ -360,7 +360,7 @@ final class WebDefinitions
             \App\MediaTable\OnlinePresets\OnlinePresetTurn::class => static fn(): \App\MediaTable\OnlinePresets\OnlinePresetTurn => \App\MediaTable\OnlinePresets\OnlinePresetTurn::atDefaultPath(),
             \App\Web\PresetBrowser\LibraryDrawTurn::class => static fn(): \App\Web\PresetBrowser\LibraryDrawTurn => \App\Web\PresetBrowser\LibraryDrawTurn::atDefaultPath(),
             \App\Web\Security\PresetSourceSeal::class            => factory(static fn(): \App\Web\Security\PresetSourceSeal => new \App\Web\Security\PresetSourceSeal(AppDataRoot::runtimeDir() . '/' . \App\Web\Security\PresetSourceSeal::KEY_FILE)),
-            \App\Web\Security\DownloadTicket::class              => factory(static fn(): \App\Web\Security\DownloadTicket => new \App\Web\Security\DownloadTicket(AppDataRoot::runtimeDir() . '/' . \App\Web\Security\DownloadTicket::KEY_FILE, AppDataRoot::runtimeDir() . '/' . \App\Web\Security\DownloadTicket::USED_DIRECTORY)),
+            \App\Web\Security\DownloadTicket::class              => factory(static fn(): \App\Web\Security\DownloadTicket => new \App\Web\Security\DownloadTicket(AppDataRoot::runtimeDir() . '/' . \App\Web\Security\DownloadTicket::KEY_FILE)),
             \App\Web\Security\LoginFormToken::class              => factory(function (): \App\Web\Security\LoginFormToken {
                 return new \App\Web\Security\LoginFormToken(AppDataRoot::runtimeDir() . '/' . \App\Web\Security\LoginFormToken::KEY_FILE);
             }),

@@ -519,7 +519,11 @@ renamed away. Restoring that backup makes the frozen row the live one, showing 0
 `healIndexedBackupRows()` corrects a row from what is on disk. An existing file settles the
 size, and a `<path>.gz` beside a missing `<path>` repoints the row. A row whose file is gone is
 hidden rather than deleted, because the file may be on a share that is unmounted, and the row
-holds that backup's only config snapshot.
+holds that backup's only config snapshot. A row still at `creating` is listed whether or not its
+file is there, because once the settle below has run it belongs to a backup that runs, whose file
+reaches the backup folder only when its copy is done, and Backup History shows it as Creating with
+no size rather than leave the previous backup on top. The page fetches the list again when a
+backup runs or ends that it did not start, so the row turns to Created without a reload.
 
 ### A stopped backup's row
 
