@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {blocksOf, render} from '../../desktop/assets/splash-message.js';
 
@@ -77,5 +78,15 @@ describe('the start screen message', () => {
         render(box, report);
 
         expect(box.firstChild).toBe(first);
+    });
+
+    // A failure message is wide enough that a typical program path in the monospace font stands on
+    // one line, as the report puts it on a line of its own. C:\Windows\System32\WindowsPowerShell's
+    // powershell.exe with its pid wrapped its "(pid" at 64 characters.
+    it('is wide enough for a program path on one line when it reports a failure', () => {
+        const page = readFileSync('desktop/assets/index.html', 'utf8');
+        const rule = /#message\.is-failure \{([^}]*)\}/.exec(page);
+
+        expect(rule?.[1]).toContain('max-width: 72ch;');
     });
 });
