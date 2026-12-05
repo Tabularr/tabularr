@@ -18,12 +18,13 @@ use App\Library\ValueObjects\ScanScope;
 use App\Library\ValueObjects\ScanStart;
 use App\Web\Query\MediaTableSearchCandidates;
 use App\Web\Query\SearchQueryParser;
+
+use function DI\autowire;
+
 use Override;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\RecordingScanProgressListener;
 use Tests\Support\Web\ControllerDatabaseTest;
-
-use function DI\autowire;
 
 /**
  * A library scan that adds more new files than the limit, five here, writes them without the
