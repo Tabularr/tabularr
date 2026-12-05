@@ -3221,8 +3221,8 @@ task monitor, and the task log.
   `list-toolbar__end` pushes a group, usually the search, to the end of the row, and its
   controls keep their size.
 - `list-toolbar--pinned` keeps the row under the top bar while its page scrolls a long list,
-  on the page's own `--bg-main` and over the list that passes under it, as Metadata Matches and
-  New Subtitles do. A page whose list scrolls in a box of its own, such as the task dashboard's
+  on the page's own `--bg-main` and over the list that passes under it, as Metadata Matches,
+  New Subtitles, and Staged Files do. A page whose list scrolls in a box of its own, such as the task dashboard's
   history, a Settings section that already pins its action bar at the top, and a dialog leave
   the row unpinned. `PinnedListToolbarTest` lists the views that pin it.
 - Controls in a dialog header, such as the log viewer's file, level, and search, are the

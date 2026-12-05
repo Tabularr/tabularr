@@ -180,7 +180,7 @@ All notable changes to this project are documented here. The format follows
   and the second menu's row *Compared*, where it said *Marked*, with its seasons that differ from
   the baseline in blue rather than teal. The toolbar that holds *Compare* stays pinned under the top
   bar while the page scrolls, on every view of Metadata Matches, and the filters of New Subtitles
-  stay pinned the same way.
+  and the chips, *All Runs*, and the search box of Staged Files stay pinned the same way.
 
 - **Tasks — Rename to Episode Order is named Rename Files to Episode Order.** Presets, schedules,
   and triggers that Tabularr named after the task take the new name, a settings file exported

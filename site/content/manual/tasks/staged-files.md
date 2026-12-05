@@ -66,7 +66,7 @@ A split that {task:0dd0c39e} installs straight away records itself here first, a
 
 ![Staged Files with the outputs of four tasks waiting](shot:staged "Each original with its new file, their sizes, and what the task changed.")
 
-The top of the page adds up what is waiting: the number of files, the size of the originals and of the new files, and the difference. The chips under it show one task's files, or the ones that need a look. *All Runs* narrows the list to one run, the search box finds a file by name, and the column headings sort the list.
+The top of the page adds up what is waiting: the number of files, the size of the originals and of the new files, and the difference. The chips under it show one task's files, or the ones that need a look. *All Runs* narrows the list to one run, the search box finds a file by name, and the column headings sort the list. The chips, *All Runs*, and the search box stay pinned under the top bar while you scroll down the list, so you can change them from anywhere on the page.
 
 Each row shows the task and its run, the file, what the task changed, and the size before and after.
 

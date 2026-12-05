@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * A list toolbar stays pinned under the top bar while its page scrolls a long list, on Metadata
- * Matches and New Subtitles. The Task Dashboard's history scrolls in a box of its own, so its page
+ * Matches, New Subtitles, and Staged Files. The Task Dashboard's history scrolls in a box of its own, so its page
  * never moves, and each Settings section already pins its own action bar at the top, so neither
  * pins its toolbar. A dialog scrolls inside itself and pins nothing.
  */
@@ -18,6 +18,7 @@ final class PinnedListToolbarTest extends TestCase
         'src/Web/Views/partials/new-subtitles-content.php',
         'src/Web/Views/partials/review-matches-compare.php',
         'src/Web/Views/partials/review-matches-content.php',
+        'src/Web/Views/partials/staged-files-content.php',
     ];
 
     public function testOnlyThePagesThatScrollALongListPinTheirToolbar(): void
