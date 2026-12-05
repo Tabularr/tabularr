@@ -625,6 +625,59 @@ describe('responsive database action state', () => {
     });
 });
 
+/**
+ * Backup History follows every backup, also one another tab, a schedule, or a reload started,
+ * because a page that did not start the backup holds no action of its own to finish.
+ */
+describe('Backup History follows a backup it did not start', () => {
+    /** Counts the refreshes the history table receives. */
+    function countRefreshes() {
+        const counted = {refreshes: 0};
+        document.getElementById('backup-list-table').addEventListener('refresh', () => {
+            counted.refreshes++;
+        });
+
+        return counted;
+    }
+
+    /** @param {string} taskKey @param {string} status */
+    function progress(taskKey, status) {
+        mod.handleDatabaseTaskProgressEvent(new CustomEvent('task-progress-event', {
+            detail: JSON.stringify({task_job_id: 77, task_key: taskKey, status}),
+        }));
+    }
+
+    it('refreshes the list when such a backup ends, so its row stops saying Creating', () => {
+        mod.initDatabasePage();
+        const counted = countRefreshes();
+
+        progress('back-up-database', 'completed');
+
+        expect(counted.refreshes).toBe(1);
+    });
+
+    it('refreshes the list once when such a backup runs and the list shows no running backup yet', () => {
+        mod.initDatabasePage();
+        const counted = countRefreshes();
+
+        progress('back-up-database', 'running');
+        document.getElementById('backup-list-table').insertAdjacentHTML('beforeend', '<table data-backup-creating></table>');
+        progress('back-up-database', 'running');
+
+        expect(counted.refreshes).toBe(1);
+    });
+
+    it('leaves the list alone for the runs of other tasks', () => {
+        mod.initDatabasePage();
+        const counted = countRefreshes();
+
+        progress('optimize-databases', 'completed');
+        progress('optimize-databases', 'running');
+
+        expect(counted.refreshes).toBe(0);
+    });
+});
+
 describe('database size card', () => {
     /** Drive one action from launch to a terminal Mercure event. */
     function runAction(buttonId, taskKey, jobId, status = 'completed') {

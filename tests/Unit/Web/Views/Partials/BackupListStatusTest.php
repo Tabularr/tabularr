@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views\Partials;
 
 use App\Backup\SystemBackup;
+use App\Core\Utils\ByteFormatter;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
@@ -54,5 +55,36 @@ final class BackupListStatusTest extends TestCase
         $buttons = $xpath->query('//button[@data-database-action="restore"]');
         self::assertNotFalse($buttons);
         self::assertSame($restore ? 1 : 0, $buttons->length, $status . ($restore ? ' lost its Restore.' : ' offers Restore.'));
+    }
+
+    /**
+     * Reported on 2026-12-05: a backup that runs has no file yet, so its row shows no size
+     * rather than 0 B, and the row is marked so the page knows the list already shows it.
+     */
+    public function testTheRowOfABackupThatRunsShowsNoSizeAndIsMarked(): void
+    {
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views');
+        $html = $renderer->render('partials/backup-list-table.php', [
+            'items' => [
+                new SystemBackup(4, 'backup_v0.1.0_20261205_205221', '/backups/backup_v0.1.0_20261205_205221.db', 0, 'creating', [], null, null, [], '2026-12-05 20:52:21'),
+                new SystemBackup(3, 'backup_v0.1.0_20261204_101500', '/backups/backup_v0.1.0_20261204_101500.db', 4096, 'created', [], null, null, [], '2026-12-04 10:15:00'),
+            ],
+            'byteFormatter' => new ByteFormatter(),
+        ]);
+
+        $document = new DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="UTF-8">' . $html);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        $xpath = new DOMXPath($document);
+
+        $marked = $xpath->query('//tr[@data-backup-creating]');
+        self::assertNotFalse($marked);
+        self::assertSame(1, $marked->length, 'Only the running backup\'s row is marked.');
+        $sizes = $xpath->query('//tbody/tr/td[2]');
+        self::assertNotFalse($sizes);
+        self::assertSame('', trim((string) $sizes->item(0)?->textContent), 'A backup with no file yet shows no size.');
+        self::assertSame('4.00 KB', trim((string) $sizes->item(1)?->textContent));
     }
 }
