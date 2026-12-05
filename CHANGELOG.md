@@ -802,8 +802,9 @@ All notable changes to this project are documented here. The format follows
 - **Docs — The guides on connections, your library, tasks, and scripts are easier to follow.**
   Triggers from Sonarr and Radarr is now Triggers from other apps, because Lidarr, Bazarr, and
   scripts call triggers too, and Names and Episode Numbers in Each App is now Names and episode
-  numbers in each app, with the same addresses as before. On the triggers page, Let Setup add it
-  for you follows the steps for a script or another app. The rules for which changes ask Sonarr
+  numbers in each app, with the same addresses as before, and the Connections step of Setup names
+  the guide by its new title. On the triggers page, Let Setup add it for you follows the steps for
+  a script or another app. The rules for which changes ask Sonarr
   to rescan are told once, on the Sonarr page, and Scan and update links to them. Long paragraphs
   on Tabularr Metadata Provider and Libraries on network storage became lists, the Sonarr page
   says that Metadata Priority needs Show advanced, and the Bazarr page asks for the API key after
