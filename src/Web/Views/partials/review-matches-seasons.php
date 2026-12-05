@@ -28,9 +28,10 @@ use App\Web\Presenters\ViewEscape;
  * chevron that opens a menu to use the order in Tabularr, set it in Plex, or compare its episodes,
  * and each row that cannot do one says why. A tip over the table says so until a person hides it.
  * Two columns after the names say how many files each order holds at their own numbers and
- * whether Plex offers it, so a person sees why the best one wins.
+ * whether Plex offers it, so a person sees why the best one wins, and which order Plex shows the
+ * series in now. The TMDB order Tabularr numbers the series by is tagged Used in Tabularr.
  *
- * @var array{seasons: list<int>, rows: list<array{label: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, fit?: string, fits?: bool, inPlex?: string, tvdb?: bool, inUse?: bool, service?: string, value?: string}>} $seasonTable
+ * @var array{seasons: list<int>, rows: list<array{label: string, keys: list<string>, best: bool, cells: list<int>, wish?: string, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, tvdb?: bool, inUse?: bool, used?: bool, service?: string, value?: string}>} $seasonTable
  * @var string $filesIn The line that says which seasons hold the files, or ''.
  * @var list<array{text: string, tone: \App\Web\Presenters\BadgeTone}> $seasonChips The series' fit chips, which lead the line of the marks, or none.
  * @var int $seasonTitleId The series the orders belong to, which a row that names an order opens the dialog for.
@@ -41,7 +42,7 @@ $seasonTitleId ??= 0;
 $seasonOrderMenus ??= false;
 $menus = $seasonOrderMenus && $seasonTitleId > 0;
 $plexColumn = $menus && array_any($seasonTable['rows'], static fn(array $line): bool => ($line['inPlex'] ?? '') !== '');
-$tvdbUntil = EpisodeOrderLine::offeredUntil(isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter());
+$seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
 ?>
 <div class="pm-season-block" data-season-block data-on-mount="review-matches.seasons-mount">
     <p class="pm-season-marks">
@@ -82,12 +83,12 @@ $tvdbUntil = EpisodeOrderLine::offeredUntil(isset($dateFormatter) && $dateFormat
                         <?php else: ?>
                             <span class="pm-seasons__label"><?= ViewEscape::escape($line['label']) ?></span>
                         <?php endif; ?>
-                        <?php if ($line['best']): ?> <small>Fits Best</small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small>
+                        <?php if ($line['best']): ?> <small>Fits Best</small><?php endif; ?><?php if ($menus && ($line['used'] ?? false)): ?> <small class="pm-seasons__used">Used in Tabularr</small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small>
                     </th>
                     <?php if ($menus): ?>
                         <td class="pm-seasons__fit<?= ($line['fits'] ?? false) ? ' is-all' : '' ?>"><?= ViewEscape::escape($line['fit'] ?? '') ?></td>
                         <?php if ($plexColumn): ?>
-                            <td class="pm-seasons__plex"><?= ViewEscape::escape($tvdbRow ? $tvdbUntil : ($line['inPlex'] ?? '')) ?></td>
+                            <td class="pm-seasons__plex<?= ($line['plexNow'] ?? '') !== '' ? ' is-now' : '' ?>"><?= ViewEscape::escape($tvdbRow ? EpisodeOrderLine::tvdbInPlexText($seasonDates, $line['plexNow'] ?? '') : ($line['inPlex'] ?? '')) ?></td>
                         <?php endif; ?>
                     <?php endif; ?>
                     <?php foreach ($line['cells'] as $index => $count): ?>

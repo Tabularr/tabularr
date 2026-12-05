@@ -7,7 +7,7 @@ namespace App\Tasks\User\Rename;
 use App\Core\Utils\Cast;
 
 /**
- * What Rename to Episode Order says of one series, kept as a group of the job for the line the
+ * What Rename Files to Episode Order says of one series, kept as a group of the job for the line the
  * task monitor draws above the series' files.
  */
 final readonly class SeriesRenameGroup

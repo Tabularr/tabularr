@@ -25,6 +25,7 @@ use App\Core\Database\Migration\Steps\V254TaskCatalogNames;
 use App\Core\Database\Migration\Steps\V271LockTaskNames;
 use App\Core\Database\Migration\Steps\V274TvdbTaskName;
 use App\Core\Database\Migration\Steps\V302ShortenLongPaths;
+use App\Core\Database\Migration\Steps\V303RenameFilesTaskName;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -1734,7 +1735,7 @@ class SettingsBundleService
                 return $row;
             }
             $prefix = Trigger::sourceLabel(Cast::toString($row['source'] ?? '')) . ': ';
-            foreach ([V254TaskCatalogNames::LABELS, V271LockTaskNames::LABELS, V274TvdbTaskName::LABELS, V302ShortenLongPaths::LABELS] as $renames) {
+            foreach ([V254TaskCatalogNames::LABELS, V271LockTaskNames::LABELS, V274TvdbTaskName::LABELS, V302ShortenLongPaths::LABELS, V303RenameFilesTaskName::LABELS] as $renames) {
                 $labels = $renames[Cast::toString($row['task_key'] ?? '')] ?? null;
                 if ($labels !== null && preg_match('/^' . preg_quote($prefix . $labels[0], '/') . '((?: [2-9]| [1-9][0-9]+)?)$/', Cast::toString($row['name'] ?? ''), $number) === 1) {
                     $row['name'] = $prefix . $labels[1] . $number[1];

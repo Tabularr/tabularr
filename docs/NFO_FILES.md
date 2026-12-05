@@ -383,7 +383,7 @@ later, writes, fills, replaces, or deletes one.
 - A path is an NFO file by its name in any case, with the dots and spaces Windows drops from the end of a name and a
   `:stream` after it, and a link counts when its target is one, because a write through the link changes the target.
 - A move, a rename, or a copy to a free name keeps the file's bytes, so a video that is moved or renamed still takes
-  its NFO file along, as Rename Files and Rename to Episode Order do. A file a person uploads, sends to the trash,
+  its NFO file along, as Rename Files and Rename Files to Episode Order do. A file a person uploads, sends to the trash,
   or restores from it moves the same way and is not refused.
 - A task that implements `WritesNfoFiles`, which Write NFO Files does, is refused by `TaskNfoPreflight` at every launch
   door, Run Task, a schedule, a trigger, a retry, the API, and `bin/run.php`, before a job exists, a dry run too. Run

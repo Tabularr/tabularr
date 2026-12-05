@@ -11,8 +11,14 @@ use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * The series of the dialog for several, each in a table part of its own that Plex's answer replaces,
- * shown a page at a time.
+ * The series of the dialog for several, in three panes of which one shows at a time. Step one lists
+ * the series a page at a time, each in a table part of its own that Plex's answer replaces, and a
+ * person chooses each one's order there. A series' arrow opens its episodes in the pane of one
+ * series, in place of the list, and Review moves to step two, which lists only the checked series
+ * with their new order, their libraries, and what happens to their watch history.
+ *
+ * `app/set-episode-order` shows the pane of the step the dialog is at, by `data-set-order-on`, as it
+ * shows the buttons at the dialog's foot, and fills the pane of one series and the list of step two.
  *
  * A series whose read was kept from an earlier open carries what the dialog drew of it then, so the
  * filters count it and Set Order sends it while its page is not shown. `app/set-episode-order` draws
@@ -36,7 +42,9 @@ $count = static fn(string $filter): int => match ($filter) {
     'mixes'     => count(array_filter($kept, static fn(KeptOrderSummary $summary): bool => $summary->mixes > 0)),
     default     => count(array_filter($kept, static fn(KeptOrderSummary $summary): bool => $summary->blocked)),
 };
+$orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New Order';
 ?>
+<div class="so-step" data-set-order-on="choose">
 <div class="list-toolbar">
     <?php if ($mode === SetEpisodeOrderController::SET): ?>
         <select class="control control--sm so-wish" aria-label="Order for every series" data-action-change="set-episode-order.wish" data-set-order-all>
@@ -61,8 +69,8 @@ $count = static fn(string $filter): int => match ($filter) {
 </div>
 <div class="so-table" data-set-order-table>
 <table class="data-table data-table--sm so-list so-series">
-    <colgroup><col class="so-series__check"><col class="so-series__name"><col class="so-series__now"><col class="so-series__new"><col class="so-series__libraries"><col class="so-series__episodes"><col class="so-series__watch"></colgroup>
-    <thead><tr><th class="data-table__fit so-check"><input type="checkbox" id="set-episode-order-select-all" aria-label="Check every series the filter shows" data-tooltip="Checks or unchecks every series the filter shows, on every page." data-set-order-check-all data-action-change="set-episode-order.check-all"></th><th>Series</th><th>Order Now</th><th><?= $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New Order' ?></th><th>Libraries</th><th>Episodes</th><th>Watch History</th></tr></thead>
+    <colgroup><col class="so-series__check"><col class="so-series__name"><col class="so-series__now"><col class="so-series__new"><col class="so-series__episodes"></colgroup>
+    <thead><tr><th class="data-table__fit so-check"><input type="checkbox" id="set-episode-order-select-all" aria-label="Check every series the filter shows" data-tooltip="Checks or unchecks every series the filter shows, on every page." data-set-order-check-all data-action-change="set-episode-order.check-all"></th><th>Series</th><th>Order Now</th><th><?= $orderLabel ?></th><th>Result</th></tr></thead>
     <?php foreach ($targets as $index => $target): ?>
         <?php
         $summary = $kept[$target->titleId] ?? null;
@@ -74,13 +82,13 @@ $count = static fn(string $filter): int => match ($filter) {
                     data-set-order-not-right="<?= (int) $summary->notRight ?>" data-set-order-mixes="<?= (int) $summary->mixes ?>"<?= $summary->preserve ? ' data-set-order-preserve' : '' ?><?= $summary->blocked ? ' data-set-order-blocked' : '' ?>>
                     <td class="data-table__fit so-check"><input type="checkbox"<?= $summary->blocked ? ' disabled' : ($isChecked ? ' checked' : '') ?> aria-label="<?= ViewEscape::escape($target->name) ?>" data-set-order-check data-action-change="set-episode-order.checked"></td>
                     <td class="so-name"><span class="so-name__text"<?= ValueTitle::attribute($target->name) ?>><?= ViewEscape::escape($target->name) ?></span></td>
-                    <td colspan="5"><span class="data-table__muted" data-set-order-waiting="Reading…">Kept from an earlier read.</span></td>
+                    <td colspan="3"><span class="data-table__muted" data-set-order-waiting="Reading…">Kept from an earlier read.</span></td>
                 </tr>
             <?php else: ?>
                 <tr>
                     <td class="data-table__fit so-check"><input type="checkbox"<?= $isChecked ? ' checked' : '' ?> aria-label="<?= ViewEscape::escape($target->name) ?>" data-set-order-check data-action-change="set-episode-order.checked"></td>
                     <td class="so-name"><span class="so-name__text"<?= ValueTitle::attribute($target->name) ?>><?= ViewEscape::escape($target->name) ?></span></td>
-                    <td colspan="5"><span class="data-table__muted" data-set-order-waiting="Reading…">Not read from Plex yet.</span></td>
+                    <td colspan="3"><span class="data-table__muted" data-set-order-waiting="Reading…">Not read from Plex yet.</span></td>
                 </tr>
             <?php endif; ?>
         </tbody>
@@ -88,3 +96,24 @@ $count = static fn(string $filter): int => match ($filter) {
 </table>
 </div>
 <div data-set-order-pager><?php require __DIR__ . '/pager.php'; ?></div>
+</div>
+<?php // The episodes of one series, which its arrow opens in place of the list, under a crumb back to it.?>
+<div class="so-step so-detail" data-set-order-on="detail" data-set-order-detail hidden>
+    <nav class="so-crumb" aria-label="Where you are">
+        <button type="button" class="btn btn--link" data-action="set-episode-order.back">All Series</button>
+        <?= Icon::PathSeparator->html() ?>
+        <span class="so-crumb__here" data-set-order-crumb></span>
+    </nav>
+    <div class="so-detail__body" data-set-order-detail-body></div>
+</div>
+<?php // Step two lists only the checked series, which app/set-episode-order fills from each row's template.?>
+<div class="so-step" data-set-order-on="confirm" hidden>
+    <p class="modal-description" data-set-order-confirm-text></p>
+    <div class="so-table">
+        <table class="data-table data-table--sm data-table--sticky so-list so-series so-confirm">
+            <colgroup><col class="so-confirm__name"><col class="so-confirm__order"><col class="so-confirm__libraries"><col></colgroup>
+            <thead><tr><th>Series</th><th><?= $orderLabel ?></th><th>Libraries</th><th>Watch History</th></tr></thead>
+            <tbody data-set-order-confirm-rows></tbody>
+        </table>
+    </div>
+</div>
