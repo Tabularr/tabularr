@@ -136,6 +136,16 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         return null;
     }
 
+    /**
+     * Why the file keeps the name it has although the media manager suggests another, or null when
+     * the task renames it. Rename Files in Media Manager keeps a name Shorten Long Paths for
+     * Windows gave the file.
+     */
+    protected function keepsItsName(TaskRunFile $taskRunFile): ?TaskSkip
+    {
+        return null;
+    }
+
     /** Whether the file is one this task renames. */
     protected function selects(TaskRunFile $taskRunFile): bool
     {
@@ -218,6 +228,10 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         $rename = $this->plan[$taskRunFile->getRealPath()] ?? null;
         if ($rename === null) {
             return ItemResult::unchanged(TaskSkip::of(self::ALREADY_NAMED, manager: $this->source()));
+        }
+        $kept = $this->keepsItsName($taskRunFile);
+        if ($kept !== null) {
+            return ItemResult::unchanged($kept);
         }
         if ($rename->skipReason !== null) {
             $this->logger->warning($rename->skipReason);
