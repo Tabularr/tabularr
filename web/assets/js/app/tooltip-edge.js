@@ -4,12 +4,34 @@
  * The CSS centers a tooltip on its chip, and a chip near the viewport's edge then overflows
  * it. This module sets the horizontal position on a hover or a click, so the tooltip stays
  * inside the viewport with an 8px margin.
+ *
+ * Before it measures, it holds the last two words of each text in the tooltip together, as
+ * app/tooltip-lines says, so a value that wraps in a table cell never leaves one word alone on its
+ * last line.
  */
 import {registerPageInit} from "app/page-init";
 import {openMenu} from "app/menu-controller";
+import {glueLastWords} from "app/tooltip-lines";
 
 const MARGIN = 8;
 let documentListenersBound = false;
+
+/**
+ * Holds the last two words of each text in a tooltip together. Holding them again changes nothing,
+ * so a tooltip whose content a swap replaced gets its new texts held on the next hover.
+ *
+ * @param {HTMLElement} tooltip
+ */
+export function glueTooltipTexts(tooltip) {
+    const walker = document.createTreeWalker(tooltip, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        const text = node.nodeValue ?? "";
+        const glued = glueLastWords(text);
+        if (glued !== text) {
+            node.nodeValue = glued;
+        }
+    }
+}
 
 /**
  * @param {HTMLElement} chip  the .chip-tooltip-host element
@@ -19,6 +41,7 @@ function repositionTooltip(chip) {
     if (!tooltip) {
         return;
     }
+    glueTooltipTexts(tooltip);
 
     const chipRect = chip.getBoundingClientRect();
     // Make the tooltip visible, so it can be measured.
