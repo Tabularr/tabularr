@@ -218,8 +218,8 @@ All notable changes to this project are documented here. The format follows
   first 200 rows.** Tabularr keeps the order of such a view, such as one filtered to series or sorted
   by Audio Bit Depth, and brings it up to date from the change journal, so each later block reads 200
   files by their place in it instead of sorting the view again. On a library of a million files a
-  later block of the series took 0.2 to 0.5 seconds and now takes 9 to 21 ms, and one sorted by Audio
-  Bit Depth took 0.6 to 4.6 seconds and now takes 10 to 34 ms. The first block is read as before and
+  later block of the series took 0.2 to 0.5 seconds and now takes 8 to 21 ms, and one sorted by Audio
+  Bit Depth took 0.6 to 4.6 seconds and now takes 10 to 38 ms. The first block is read as before and
   Tabularr builds the order once that block is sent, so the first block takes as long as it did
   before: about 0.2 seconds for the series and 0.6 seconds by Audio Bit Depth.
 
