@@ -280,7 +280,7 @@ final class FlatSortPlanOrderingTest extends TestCase
 
     private function rollups(MediaTableQueryBuilder $builder): CalculatedRollupMaterializer
     {
-        return new CalculatedRollupMaterializer(new \App\Core\Utils\SystemMonotonicClock(), $this->library, new SqliteRunnerFactory(), $this->logger, self::createStub(ResultHandler::class), $builder, new \App\Core\Database\Changes\ConnectionChangeProbe($this->library, new SqliteRunnerFactory(), $this->logger, new ResultHandler($this->logger)));
+        return new CalculatedRollupMaterializer(new \App\Core\Utils\SystemMonotonicClock(), $this->library, new SqliteRunnerFactory(), $this->logger, self::createStub(ResultHandler::class), $builder, new \App\Core\Database\Changes\ConnectionChangeProbe($this->library, new SqliteRunnerFactory(), $this->logger, new ResultHandler($this->logger)), \Tests\Support\Web\SharedQuerySetsFixture::store($this->library, $this->logger));
     }
 
     private function repository(MediaTableQueryBuilder $builder, ?CalculatedRollupMaterializer $rollups = null): MediaTableRepository

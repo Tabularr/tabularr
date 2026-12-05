@@ -113,6 +113,8 @@ Nothing is written into a library path that is read only, or while {setting:libr
 
 ## Pitfalls and quirks
 
+### A paused Plex connection
+
 No file is written for a series while a Plex connection that holds it is paused because it answers as another server, as [Connections](../settings/connections.md#a-media-server-that-answers-as-another-server) says, and the result says why.
 
 ### Posters and locks set by hand on moved episodes are lost
@@ -121,7 +123,7 @@ An episode that moves to another season or number is a new episode to Plex. A po
 
 ### Sonarr can replace the file
 
-Sonarr can write `.plexmatch` files of its own. When Series Plex Match File is on there, under *Settings → Metadata*, Sonarr replaces Tabularr's file at its next refresh of the series. The options say so when it is on. Sonarr's own lines take the second episode of a double file away in Plex.
+Sonarr can write `.plexmatch` files of its own. When "Series Plex Match File" is on there, on Sonarr's "Settings" page under "Metadata", Sonarr replaces Tabularr's file at its next refresh of the series. The options say so when it is on. Sonarr's own lines take the second episode of a double file away in Plex.
 
 ### A library that reads NFO files gets none
 
@@ -137,7 +139,7 @@ A series in two Plex libraries has one file, so both have to show it in the same
 
 ### Home users and friends
 
-The save holds the server's own account, every Home user, and every friend who accepted your invitation. When one of them could not be read, as when plex.tv is away, nothing is written, and the result names that account and says what to do. One Plex gives Tabularr no access for is named by the run. [Save Watch History](/manual/system-tasks/save-watch-history) says more.
+The save holds the server's own account, every Home user, and every friend who accepted your invitation. When one of them could not be read, as when plex.tv is away, nothing is written, and the result names that account and says what to do. A friend who has not accepted your invitation, whose watch history Plex gives Tabularr no access to, is left out, and the run names that friend. [Save Watch History](/manual/system-tasks/save-watch-history) says more.
 
 ## Examples
 

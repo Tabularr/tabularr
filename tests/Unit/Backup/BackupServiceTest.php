@@ -16,6 +16,7 @@ use App\Backup\RestoreLock;
 use App\Backup\RestoreOutcome;
 use App\Backup\RestoreReportService;
 use App\Backup\StoppedBackups;
+use App\Backup\SystemBackup;
 use App\Config\AppDataRoot;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
@@ -2800,6 +2801,29 @@ final class BackupServiceTest extends TestCase
         self::assertSame('creating', $backups[0]->status);
         self::assertTrue($restore->isFailure(), 'A backup still being written is not restored.');
         self::assertStringContainsString('still being written', $restore->getMessage());
+    }
+
+    /**
+     * Reported on 2026-12-05: while Back Up Database ran, Backup History showed the previous
+     * backup on top, because the running backup's row names a file that reaches the backup
+     * folder only when the copy is done, and the list hid every row whose file was not there.
+     * The row of a backup that runs is listed at `creating`, and once no backup runs it is
+     * settled and hidden like any row whose file is gone.
+     */
+    public function testTheRowOfABackupThatRunsIsListedBeforeItsFileArrives(): void
+    {
+        mkdir($this->backupDir, 0777, true);
+        $this->insertBackup('previous', $this->presentFile1);
+        $this->insertRowAt('running', $this->backupDir . '/backup_v0.1.0_20261205_205221.db', 'creating');
+        $service = $this->createService($this->backupDir);
+
+        $whileItRuns = $this->runLock->whileRunning(static fn(): array => $service->listBackups(50)->getValue());
+        $afterItStopped = $service->listBackups(50)->getValue();
+
+        self::assertSame(['running', 'previous'], array_map(static fn(SystemBackup $backup): string => $backup->backupName, $whileItRuns));
+        self::assertSame('creating', $whileItRuns[0]->status);
+        self::assertFalse($whileItRuns[0]->isRestorable());
+        self::assertSame(['previous'], array_map(static fn(SystemBackup $backup): string => $backup->backupName, $afterItStopped), 'A run that is gone leaves a stopped row with no file, which stays hidden.');
     }
 
     /**

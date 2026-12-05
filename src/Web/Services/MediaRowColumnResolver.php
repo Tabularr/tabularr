@@ -366,7 +366,7 @@ class MediaRowColumnResolver
             }
             foreach ($nameLists as $rowKey => $origin) {
                 if (array_key_exists($rowKey, $row->extra)) {
-                    $row->extra[$rowKey] = $this->resolveTextArrayToString($row->extra[$rowKey], $origin['table'], $origin['column'], 'winning row for media_file_id=' . $row->id, $origin['keys']);
+                    $row->extra[$rowKey] = $this->resolveTextArrayToString($row->extra[$rowKey], $origin['table'], $origin['column'], 'winning row for media_file_id=' . $row->id);
                 }
             }
         }
@@ -376,10 +376,10 @@ class MediaRowColumnResolver
 
     /**
      * The visible columns that hold a JSON array of names, or an object whose keys are names, keyed by row key, with the table
-     * and column a decode warning names, and whether the names are an object's keys.
+     * and column a decode warning names.
      *
      * @param string[] $visibleColumnKeys
-     * @return array<string, array{table: string, column: string, keys: bool}>
+     * @return array<string, array{table: string, column: string}>
      */
     private static function visibleJsonNameLists(array $visibleColumnKeys): array
     {
@@ -398,7 +398,6 @@ class MediaRowColumnResolver
             $lists[Cast::toString($column['row_key'] ?? '')] = [
                 'table'  => MediaColumnReferenceCatalog::fieldTable($group, $field),
                 'column' => MediaColumnReferenceCatalog::physicalColumn($group, $field),
-                'keys'   => MediaColumnReferenceCatalog::holdsJsonNameKeys($group, $field),
             ];
         }
 
@@ -439,11 +438,9 @@ class MediaRowColumnResolver
 
     /**
      * Decodes a JSON text array and formats it as a string separated by the ' | '
-     * multi-track separator, so each element is styled independently. The keys of an object
-     * whose keys are names are the sources of a title's details, which show each media
-     * manager's upstream after it, as the band's Metadata line does.
+     * multi-track separator, so each element is styled independently.
      */
-    private function resolveTextArrayToString(mixed $raw, string $table, string $column, int|string $recordId, bool $sourceKeys = false): string
+    private function resolveTextArrayToString(mixed $raw, string $table, string $column, int|string $recordId): string
     {
         if ($raw === null || $raw === '' || $raw === '[]') {
             return '';
@@ -459,8 +456,9 @@ class MediaRowColumnResolver
         }
 
         $labels = [];
-        // An object's names are its keys, such as the sources of `{"radarr":14,"plex":2}`.
-        foreach (array_is_list($values) ? $values : array_keys($values) as $value) {
+        // An object's names are its keys, such as the sources of `{"radarr":14,"plex":2}`, the one
+        // such column, whose names follow each media manager with its upstream as the band does.
+        foreach (array_is_list($values) ? $values : MetadataSourceCounts::withUpstreams(array_map(strval(...), array_keys($values))) as $value) {
             $name = mb_trim(Cast::toString($value));
             if ($name !== '') {
                 $labels[] = $name;
@@ -472,9 +470,6 @@ class MediaRowColumnResolver
         }
 
         $labels = array_values(array_unique($labels));
-        if ($sourceKeys) {
-            $labels = MetadataSourceCounts::shownKeys($labels);
-        }
         return implode(' | ', $labels);
     }
 }

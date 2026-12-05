@@ -261,10 +261,6 @@ form from [feedback/](feedback/).
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the tests, the static analysis, the changelog rule,
 the sign-off every commit needs, and where a question or a bug goes.
 
-## AI disclosure
-
-AI assistance was used to build Tabularr.
-
 ## Thank you
 
 <!-- credits:start. tools/export-site-credits.php writes the lists below from the app. -->
@@ -345,3 +341,7 @@ The additional terms keep the credit with the original:
 - The license grants no rights to the Tabularr name or logo, so a modified version you
   distribute or host takes a name of its own. The [brand page](https://tabularr.com/brand)
   has the terms for both.
+
+## AI disclosure
+
+AI assistance was used to build Tabularr.

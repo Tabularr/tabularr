@@ -115,7 +115,7 @@ A Sonarr or Radarr import names the video it imported, so a trigger on import fi
 | *Standard Fix* | Nothing. Text errors and plain timing mistakes are repaired, advertisements are removed, only a row longer than *Wrap Length Threshold* is wrapped, and every credit stays. No cue is merged, split, or extended. |
 | *Advanced One-Line Reshape* | Shapes each subtitle toward one wide row and rewrites its style: *Keep Line Breaks* off, *Wrap Length Threshold* 50, and *Merge and Split Cues*, *Extend Short Cues*, *Unwrap Short Lines*, *Merge Fast Cues*, *Merge Duplicate Cues*, *Split Long Cues*, *Separate Lyrics*, *Separate SDH Cues*, *Move Lyrics to Top*, *Move SDH to Top*, *Lower Uncrowded Cues*, *Restyle Punctuation and Capitals*, *Remove Subtitle Credits*, and *Score Credit Words* on |
 
-*Safe Text Normalization* and *Standard Fix* suit a subtitle from a disc or a streaming service, and both were run over hundreds of them: neither changed a word, a punctuation mark, or a time that was not a mistake. *Advanced One-Line Reshape* suits a subtitle made by OCR or by a fan, and it changes nearly every cue of any subtitle.
+*Safe Text Normalization* and *Standard Fix* suit a subtitle from a disc or a streaming service, and neither changes a word, a punctuation mark, or a time that is not a mistake. *Advanced One-Line Reshape* suits a subtitle made by OCR or by a fan, and it changes nearly every cue of any subtitle.
 
 [Task presets](/guides/tasks/task-presets) covers saving your own.
 
@@ -182,7 +182,7 @@ A subtitle of more than 10 cues whose fix would keep less than half of them is l
 
 ### A second fix can still change a few cues
 
-With *Merge Fast Cues* and *Split Long Cues* both on, a cue that reads too fast can be split in two, and a second fix then joins the two halves and splits them again at a slightly different time. *Merge Duplicate Cues* can also join two repeats on a second fix when a later step shortened one of them. Each case moves a time, a cue boundary, a row break, or a speaker dash, and changes no word. Of 400 made-up subtitles fixed twice with *Advanced One-Line Reshape*, 10 changed on the second fix.
+With *Merge Fast Cues* and *Split Long Cues* both on, a cue that reads too fast can be split in two, and a second fix then joins the two halves and splits them again at a slightly different time. *Merge Duplicate Cues* can also join two repeats on a second fix when a later step shortened one of them. Each case moves a time, a cue boundary, a row break, or a speaker dash, and changes no word. Most subtitles stay as they are on a second fix.
 
 ### The defaults repair, and the shaping choices are off
 
@@ -384,7 +384,7 @@ At the defaults the task leaves it as it is, with *The subtitle needs no fix*. W
 
 ### A French subtitle
 
-`Show - S01E01.fr.srt` keeps its `l'` and its lone `i`, because its name says French. *Subtitle Cleaning* passes it over, since French is outside *Subtitle Languages to Clean*, and at the defaults the task leaves it with *The subtitle needs no fix*:
+`Show - S01E01.fr.srt` keeps its `l'`, which an English subtitle would have read as a misread `I`, because its name says French. *Subtitle Cleaning* passes it over, since French is outside *Subtitle Languages to Clean*, and at the defaults the task leaves it with *The subtitle needs no fix*:
 
 ```srt
 1
@@ -393,7 +393,7 @@ C'est l'homme. L'heure est venue.
 
 2
 00:00:04,000 --> 00:00:06,000
-Dove sono i ragazzi?
+Les enfants sont partis.
 ```
 
 With *Extend Short Cues* on, the fix extends the first cue to fit its reading time, so it ends at 03,200, and every word stays as written.

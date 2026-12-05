@@ -59,7 +59,7 @@ The default is 15 seconds. A longer gap between keyframes makes playback start l
 
 ### A limit under 10 seconds lists many good files
 
-Below 10 seconds, a file encoded with the encoder's default keyframe distance is listed whenever a scene runs long without a cut. Raise *Keyframe Gap Limit* above 10 seconds before you treat a long list as a problem.
+Below 10 seconds, a file that x264 or x265 encoded at its default keyframe distance is listed whenever a scene runs long without a cut, as [Keyframe Gap Limit](#keyframe-gap-limit) explains. Keep the limit above 10 seconds.
 
 ### A library on a network share reads slowly
 
@@ -77,7 +77,7 @@ An episode encoded with a 20-second keyframe distance.
 |---|---|
 | *Long gap* | Longest keyframe gap 20.0 s, over 15.0 s |
 
-Below it, "Longest gap starts at 0:21:14", "Keyframes: 206", "Keyframe gap limit: 15.0 s" and "4 gaps over 15.0 s".
+Below it, "Longest gap starts at 0:21:14", "Keyframes: 206", "Keyframe gap limit: 15.0 s", and "4 gaps over 15.0 s".
 
 An episode with a keyframe every 2 seconds.
 

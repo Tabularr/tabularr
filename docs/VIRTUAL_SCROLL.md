@@ -349,13 +349,14 @@ that moves a collapsed folder moves its run with it.
 A filtered Folder view by name finds its folders with a structure query that walks the grouping
 index from the first folder and tests each file against the filter, which costs hundreds of
 milliseconds on a large library for every block. `FolderStructureKeeper` keeps the folders read so
-far in a TEMP table of the worker's connection, with where each folder's rows end, so a later block
-and a return to an earlier one read their folders from the table. A block past the folders read so
+far in `runtime.db`, with where each folder's rows end, so a later block and a return to an earlier
+one, on either web worker, read their folders from there, as CACHING.md "Shared Media table sets"
+describes. A block past the folders read so
 far reads on from the last of them with a bound on the grouping key that seeks the index. A view
 with Natural sorting, and a statement that leaves the index to the planner, group every match
 before they answer the first, so their tables are filled whole at once, and so is a table whose
 read on took longer than 40 ms. A table holds while none of the change counts of what it read has
-moved, which is checked again after each read on, and a worker keeps two.
+moved, which is checked again after each read on, and two are kept.
 
 Collapse All asks `GET /ui/media/folders` for every folder of the view, one `[path, file count]`
 pair per folder in the order of the pages. `FolderInterleavedPaginator::outline()` reads them
@@ -610,7 +611,9 @@ folder with no value comes last both ways, by name.
 
 - `FolderSetMaterializer` keeps the folders' values and their order in TEMP tables of a worker's
   connection. The order's key is the position of each folder's header, so a block is a seek. It is
-  kept and dropped as a title set is. The other direction reads no value again.
+  kept and dropped as a title set is. The other direction reads no value again. An order whose
+  values were read at change counts is also stored in `runtime.db`, so the other worker reads it
+  while none of those counts moved, and one worker puts the folders in order while the other waits.
 - The size and the duration are read by the request that sorts. Every other column that is read file
   by file is prepared as a slow title sort is, `FOLDER_VALUES_STEP` files at a time, so the other
   worker's first block reads the file rather than the library.

@@ -37,7 +37,7 @@ The task monitor's line says "Converted 1 VTT subtitle to SRT", with a *Converte
 
 ### Undo
 
-With *Auto-accept Output* off, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs it, and *Reject* moves it to the trash.
+With *Auto-accept Output* off, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs it, and *Reject* moves it to the trash, so nothing has changed.
 
 With *Auto-accept Output* on, the original video moves to [the trash](/manual/tasks/trash) and the new one takes its path. [File History](/manual/tasks/file-history) records the new video as the next version, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back while the trash keeps it.
 
@@ -45,7 +45,7 @@ With *Auto-accept Output* on, the original video moves to [the trash](/manual/ta
 
 <!-- task:needs 4f522198 -->
 
-It needs mkvmerge and mkvextract for a Matroska file, and ffmpeg for the MP4 family and for extracting a WebVTT track from Matroska. A run that reads the library database needs the media information a library scan reads.
+It needs mkvmerge and mkvextract for a Matroska file, and FFmpeg for the MP4 family and for extracting a WebVTT track from Matroska. A run that reads the library database needs the media information a library scan reads.
 
 ## Options
 
@@ -69,7 +69,7 @@ A run from *Edit Subtitles* names its tracks, which replace *Track Languages to 
 
 ### Media information older than the file skips an MP4
 
-An MP4's tracks are numbered from ffprobe's subtitle streams and named from the stored media information. When the file changed after that information was read, as a share can show for a minute after a write, the video is skipped with "The stored media information is older than the file", because the stored tracks may not be the file's. A later run reads it again.
+An MP4's tracks are numbered from FFprobe's subtitle streams and named from the stored media information. When the file changed after that information was read, as a share can show for a minute after a write, the video is skipped with "The stored media information is older than the file", because the stored tracks may not be the file's. A later run reads it again.
 
 ### Cue settings are lost
 
@@ -83,4 +83,26 @@ Changing one track means writing the whole video, as for {task:5ae46524}: the ta
 
 ### A streaming release
 
-`Movie (2024).mkv` holds an English WebVTT track with the two cues of the VTT file in [the first example of Convert Subtitle Files](/manual/subtitle-tasks/convert-subtitle-files#an-ass-subtitle-to-srt). With the defaults, the track becomes the SRT shown there, in the same position, and is cleaned. The task monitor's line says "Converted 1 VTT subtitle to SRT".
+`Movie (2024).mkv` holds an English WebVTT track with two cues, the second in italics and placed near the top:
+
+```vtt
+00:00:01.000 --> 00:00:03.500
+Where were you last night?
+
+00:00:04.000 --> 00:00:06.000 line:10%
+<i>At the lake.</i>
+With Sam.
+```
+
+With the defaults, the track becomes this SRT track in the same position, and is cleaned. The cue's place on the screen is dropped, so it shows at the bottom. The task monitor's line says "Converted 1 VTT subtitle to SRT".
+
+```srt
+1
+00:00:01,000 --> 00:00:03,500
+Where were you last night?
+
+2
+00:00:04,000 --> 00:00:06,000
+<i>At the lake.</i>
+With Sam.
+```

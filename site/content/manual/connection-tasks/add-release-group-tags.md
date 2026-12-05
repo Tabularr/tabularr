@@ -26,14 +26,14 @@ The task reads the release group Sonarr or Radarr records for a file and adds it
 
 The tag only marks the title. Sonarr and Radarr keep downloading from any group until you add a release profile that requires the group for that tag. To keep a title to the group MARK:
 
-1. In Sonarr, open the **Settings** page, then the **Profiles** tab, and click the plus button in the **Release Profiles** section.
-2. In **Must Contain**, type the group as release names write it, with its hyphen, such as `-MARK`.
-3. In **Tags**, pick the tag this task added, such as `-mark`, and save the profile.
+1. In Sonarr, open the "Settings" page, then the "Profiles" tab, and click the plus button in the "Release Profiles" section.
+2. In "Must Contain", type the group as release names write it, with its hyphen, such as `-MARK`.
+3. In "Tags", pick the tag this task added, such as `-mark`, and save the profile.
 
-Every title that carries the tag `-mark` then downloads only releases whose names contain `-MARK`. A title without the tag is not affected. Radarr has the same **Release Profiles** section in the same place. Tabularr does not write the release profile for you, so you add one profile for each group you list.
+Every title that carries the tag `-mark` then downloads only releases whose names contain `-MARK`. A title without the tag is not affected. Radarr has the same "Release Profiles" section in the same place. Tabularr does not write the release profile for you, so you add one profile for each group you list.
 
 <!-- fold What is a release profile? -->
-A release profile is a rule in Sonarr or Radarr about which releases a title may download. **Must Contain** lists words a release name has to hold, and **Tags** limits the rule to the titles that carry one of the tags, so one profile can lock many titles to one group while other titles download as before.
+A release profile is a rule in Sonarr or Radarr about which releases a title may download. "Must Contain" lists words a release name has to hold, and "Tags" limits the rule to the titles that carry one of the tags, so one profile can lock many titles to one group while other titles download as before.
 <!-- /fold -->
 
 ## How it works
@@ -73,7 +73,7 @@ The default, `dont-auto-tag`, lets you exclude a title from Sonarr or Radarr its
 
 ### Remove Duplicate Group Tags
 
-A title locked to two groups by two release profiles can download from neither, because no release name holds both groups. With this option on, a title keeps only the first of the listed release group tags it carries, in the order of *Release Groups to Tag*. If ReleaseGroup1 and ReleaseGroup2 are both listed and a title carries both tags, the second is removed. The option starts off, because it removes tags, which a person may have set by hand.
+A title locked to two groups by two release profiles can download from neither, because no release name holds both groups. With this option on, a title keeps only the first of the listed release group tags it carries, in the order of *Release Groups to Tag*. If `MARK` and `GROUP` are listed in that order and a title carries both tags, `-group` is removed. The option starts off, because it removes tags, which a person may have set by hand.
 
 ## What it skips
 

@@ -1,0 +1,498 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Query;
+
+use App\Core\Database\Changes\ConnectionChangeProbe;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\CacheSchema;
+use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\Schema\MediaChangeJournal;
+use App\Core\Database\Schema\SchemaDdlOperations;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Models\LogLevel;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
+use App\Core\Utils\SystemMonotonicClock;
+use App\Library\Libraries\FolderGroupCountCacheRepository;
+use App\Web\Models\MediaQueryState;
+use App\Web\Models\MediaTableRow;
+use App\Web\Query\AdditionalFilesMaterializer;
+use App\Web\Query\CalculatedRollupMaterializer;
+use App\Web\Query\FilterConditionBuilder;
+use App\Web\Query\FilterSetMaterializer;
+use App\Web\Query\FolderCountLock;
+use App\Web\Query\FolderGroupQueryBuilder;
+use App\Web\Query\FolderSetMaterializer;
+use App\Web\Query\FolderStructureKeeper;
+use App\Web\Query\KeptFolderViews;
+use App\Web\Query\MediaTableQueryBuilder;
+use App\Web\Query\PreparedSortFiles;
+use App\Web\Query\SharedQuerySets;
+use App\Web\Query\TransientCountMemo;
+use App\Web\Repositories\FolderInterleavedPaginator;
+use App\Web\Repositories\MediaTableRepository;
+use App\Web\Repositories\SearchFileEstimate;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\RowHydratorFactory;
+use Tests\Support\Web\SeedsMediaTableRows;
+use Tests\Support\Web\SharedQuerySetsFixture;
+
+/**
+ * Mirrors: src/Web/Query/SharedQuerySets.php
+ *
+ * Two web workers, each with a connection of its own to one database file and one runtime.db, as
+ * FrankenPHP's workers hold them. A filter set, a rule over its key cap, and a rollup that one
+ * worker built are read by the other, which builds none of them again; a worker that cannot get
+ * the lock of a set another worker is building reads its rule without the set and builds nothing;
+ * a restore's new journal token, or a write to what a set read, makes the next worker build it again.
+ *
+ * Files 101 and 102 run under thirty seconds, in two season folders of one title. Files 103 and
+ * 201 run longer. Files 101 and 102 share a signature, so a rule on Duplicate Group Size reads them.
+ */
+final class SharedQuerySetsTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+    use SeedsMediaTableRows;
+
+    private SqliteConnection $db;
+    private SqliteConnection $other;
+    private string $path;
+    private string $runtimePath;
+    private string $locks;
+    private float $now = 1000.0;
+
+    protected function setUp(): void
+    {
+        $this->path = $this->createTemporaryFile('shared-sets', 'library.db');
+        $this->runtimePath = $this->createTemporaryFile('shared-sets', 'runtime.db');
+        $this->locks = $this->createTemporaryDirectory('shared-sets-locks');
+        $this->db = $this->connection();
+        $logger = new SpyLogger();
+        (new CurrentSchema($this->main($this->db), new SchemaDdlOperations($this->main($this->db), $logger)))->create();
+        foreach (MediaChangeJournal::statements() as $sql) {
+            $this->db->exec($sql);
+        }
+        self::assertTrue((new CacheSchema($logger))->ensure($this->db)->isSuccess());
+
+        $this->seedTitle(1, 'Show', '/lib/Show');
+        $this->seedFile(101, 1, '/lib/Show/Season 01/S01E01.mkv');
+        $this->seedGeneral(101, 'Matroska', 10.0);
+        $this->seedFile(102, 1, '/lib/Show/Season 02/S02E01.mkv');
+        $this->seedGeneral(102, 'Matroska', 20.0);
+        $this->seedFile(103, 1, '/lib/Show/Season 02/S02E02.mkv');
+        $this->seedGeneral(103, 'Matroska', 600.0);
+        $this->seedTitle(2, 'Other', '/lib/Other');
+        $this->seedFile(201, 2, '/lib/Other/Other.mkv');
+        $this->seedGeneral(201, 'Matroska', 900.0);
+        self::assertTrue($this->db->exec("UPDATE media_files SET edge_hash = x'aa', file_size = 7 WHERE id IN (101, 102)"));
+        self::assertTrue($this->db->exec("UPDATE media_files SET edge_hash = x'bb', file_size = 8 WHERE id = 103"));
+        self::assertTrue($this->db->exec("UPDATE media_files SET edge_hash = x'cc', file_size = 9 WHERE id = 201"));
+
+        $this->other = $this->connection();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->other->close();
+        $this->db->close();
+    }
+
+    public function testASetOneWorkerBuiltIsReadByTheOtherWorker(): void
+    {
+        [$first, $firstLog] = $this->worker($this->db);
+        [$second, $secondLog] = $this->worker($this->other);
+
+        self::assertSame([101, 102], $this->ids($first, self::shortFiles()));
+        self::assertSame([101, 102], $this->ids($second, self::shortFiles()));
+
+        self::assertSame(['filled'], self::setEvents($firstLog));
+        self::assertSame(['reused'], self::setEvents($secondLog), 'The second worker built the set again.');
+        self::assertSame(1, $this->stored(SharedQuerySets::FILTER));
+    }
+
+    public function testARuleOverItsCapOnOneWorkerIsKnownToTheOther(): void
+    {
+        [$first, $firstLog] = $this->worker($this->db, maxKeys: 1);
+        [$second, $secondLog] = $this->worker($this->other, maxKeys: 1);
+
+        self::assertSame([101, 102], $this->ids($first, self::shortFiles()));
+        self::assertSame([101, 102], $this->ids($second, self::shortFiles()));
+
+        self::assertSame(['over'], self::setEvents($firstLog));
+        self::assertSame(['known'], self::setEvents($secondLog), 'The second worker read the rule past its cap again.');
+    }
+
+    public function testARollupOneWorkerBuiltIsReadByTheOtherWorker(): void
+    {
+        [$first, $firstLog] = $this->worker($this->db);
+        [$second, $secondLog] = $this->worker($this->other);
+
+        self::assertSame([101, 102], $this->ids($first, self::duplicates()));
+        self::assertSame([101, 102], $this->ids($second, self::duplicates()));
+
+        self::assertSame([0], self::rollupsFound($firstLog));
+        self::assertSame([1], self::rollupsFound($secondLog), 'The second worker built the rollup again.');
+        self::assertSame(['reused'], self::setEvents($secondLog));
+    }
+
+    /**
+     * A worker that finds another holding the lock of a set it needs waits up to the lock's limit,
+     * and then reads the rule in its correlated form, so the set is never built twice.
+     */
+    public function testAWorkerThatWaitedPastTheLimitReadsWithoutTheSetAndBuildsNothing(): void
+    {
+        [$second, $secondLog] = $this->worker($this->other, waitSeconds: 0.05);
+        $state = self::shortFiles();
+        $rules = (new FilterConditionBuilder())->collectFilterSetSources($state->filterRules, false);
+        $key = hash('sha256', (string) json_encode([$rules[0]->keyColumn, $rules[0]->keySelectSql, $rules[0]->bindings, $rules[0]->negated], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        $held = (new FolderCountLock($this->locks))->hold('shared ' . SharedQuerySets::FILTER . ' ' . $key);
+        self::assertNotNull($held);
+        self::assertTrue($held->locked);
+
+        self::assertSame([101, 102], $this->ids($second, self::shortFiles()));
+        $held->release();
+
+        self::assertMatchesRegularExpression('/^Filter sets: 0 reused, 0 filled, 0 over their key cap, 0 known to be over it, 1 read without a set /', self::decisions($secondLog)[0] ?? '');
+        self::assertSame(0, $this->stored(SharedQuerySets::FILTER));
+    }
+
+    public function testAWriteToWhatASetReadMakesTheOtherWorkerBuildItAgain(): void
+    {
+        [$first] = $this->worker($this->db);
+        [$second, $secondLog] = $this->worker($this->other);
+        self::assertSame([101, 102], $this->ids($first, self::shortFiles()));
+
+        self::assertTrue($this->db->exec('UPDATE mediainfo_general_tracks SET duration = 5 WHERE media_file_id = 201'));
+
+        self::assertSame([201, 101, 102], $this->ids($second, self::shortFiles()));
+        self::assertSame(['dropped', 'filled'], self::setEvents($secondLog));
+    }
+
+    /** A Folder view by name reads the folders one worker read, and reads none of them again. */
+    public function testAFolderStructureOneWorkerReadIsReadByTheOtherWorker(): void
+    {
+        [$first, $firstLog] = $this->worker($this->db, folders: true);
+        [$second, $secondLog] = $this->worker($this->other, folders: true);
+
+        $ids = $this->ids($first, self::folders(self::shortFiles(), ''));
+        self::assertSame([101, 102], $ids);
+        self::assertSame($ids, $this->ids($second, self::folders(self::shortFiles(), '')));
+
+        self::assertGreaterThan(0, self::structureReadNow($firstLog));
+        self::assertSame(0, self::structureReadNow($secondLog), 'The second worker read the folders again.');
+        self::assertSame(1, $this->stored(SharedQuerySets::STRUCTURE));
+    }
+
+    /**
+     * A Folder view by a column reads the order one worker put its folders in, until a write to a
+     * table the order read makes the next worker put them in order again.
+     */
+    public function testAFolderOrderOneWorkerFilledIsReadByTheOtherWorker(): void
+    {
+        [$first, $firstLog] = $this->worker($this->db, folders: true);
+        [$second, $secondLog] = $this->worker($this->other, folders: true);
+
+        $ids = $this->ids($first, self::folders(self::shortFiles(), 'file.file_size'));
+        self::assertSame([101, 102], $ids);
+        self::assertSame($ids, $this->ids($second, self::folders(self::shortFiles(), 'file.file_size')));
+        self::assertSame(1, self::logged($firstLog, 'Folder order of 2 folders in'));
+        self::assertSame(0, self::logged($secondLog, 'Folder order of 2 folders in'), 'The second worker put the folders in order again.');
+        self::assertSame(1, self::logged($secondLog, 'Folder order of 2 folders read from runtime.db'));
+        self::assertSame(1, $this->stored(SharedQuerySets::FOLDER_ORDER));
+
+        self::assertTrue($this->db->exec('UPDATE media_files SET file_size = 99 WHERE id = 102'));
+        self::assertSame([102, 101], $this->ids($second, self::folders(self::shortFiles(), 'file.file_size')));
+        self::assertSame(1, self::logged($secondLog, 'Folder order of 2 folders in'));
+    }
+
+    /**
+     * A worker reads a set the other stored on every request that finds it, so each statement that
+     * finds a set and reads its rows searches the set tables by their indexes, and none reads every
+     * set the store holds.
+     */
+    public function testAWorkerReadsAStoredSetWithoutScanningTheSetTables(): void
+    {
+        [$first] = $this->worker($this->db, folders: true);
+        [$second] = $this->worker($this->other, folders: true);
+        $this->ids($first, self::shortFiles());
+        $this->ids($first, self::folders(self::shortFiles(), 'file.file_size'));
+
+        [, $statements] = $this->other->recordingStatements(function () use ($second): void {
+            $this->ids($second, self::shortFiles());
+            $this->ids($second, self::folders(self::shortFiles(), 'file.file_size'));
+        });
+
+        $read = 0;
+        $scans = [];
+        foreach ($statements as $sql) {
+            if (preg_match('/^\s*(SELECT|WITH)\b/i', $sql) !== 1) {
+                continue;
+            }
+            $plan = $this->other->query('EXPLAIN QUERY PLAN ' . $sql);
+            self::assertNotFalse($plan, $sql);
+            while (is_array($line = $plan->fetchArray(SQLITE3_ASSOC))) {
+                $detail = RowCast::string($line['detail'] ?? null);
+                if (preg_match('/^(SCAN|SEARCH) runtime\.cache_query_set/', $detail) === 1) {
+                    $read++;
+                }
+                if (preg_match('/^SCAN runtime\.cache_query_set/', $detail) === 1) {
+                    $scans[] = $detail . ' in ' . $sql;
+                }
+            }
+        }
+        self::assertGreaterThan(0, $read, 'No statement of the second worker read the set tables.');
+        self::assertSame([], $scans, 'A read of a stored set scanned a set table.');
+    }
+
+    /**
+     * The browser asks for a view's first two blocks at once, one on each worker. A count of a
+     * filtered Flat view that one worker runs while the other waits for its lock is read by the
+     * other from `cache_folder_counts`, which never counts it too.
+     */
+    public function testAFlatCountOneWorkerRunsWhileTheOtherWaitsIsReadByTheOther(): void
+    {
+        [$first] = $this->worker($this->db);
+        $whileWaiting = function () use ($first): void {
+            self::assertSame(2, $first->countRows(self::shortFiles())->getValue());
+        };
+        $lock = new class ($this->locks, $whileWaiting) extends FolderCountLock {
+            /** @param \Closure(): void $whileWaiting */
+            public function __construct(string $directory, private readonly \Closure $whileWaiting)
+            {
+                parent::__construct($directory);
+            }
+
+            public function run(string $countKey, \Closure $work): mixed
+            {
+                ($this->whileWaiting)();
+
+                return parent::run($countKey, $work);
+            }
+        };
+        [$second, $secondLog] = $this->worker($this->other, countLock: $lock);
+
+        [$count, $statements] = $this->other->recordingStatements(static fn() => $second->countRows(self::shortFiles()));
+        self::assertSame(2, $count->getValue());
+        self::assertSame(1, self::logged($secondLog, 'Flat count read in'), 'The second worker did not wait for the count.');
+        self::assertSame([], array_values(array_filter($statements, static fn(string $sql): bool => str_starts_with(ltrim($sql), 'SELECT COUNT('))), 'The second worker counted the view too.');
+    }
+
+    /** A restore gives the change journal a new token, and a set stored under the old one is not read. */
+    public function testASetStoredBeforeARestoreIsBuiltAgain(): void
+    {
+        [$first] = $this->worker($this->db);
+        [$second, $secondLog] = $this->worker($this->other);
+        self::assertSame([101, 102], $this->ids($first, self::shortFiles()));
+
+        self::assertTrue($this->db->exec(MediaChangeJournal::RENEW_TOKEN));
+
+        self::assertSame([101, 102], $this->ids($second, self::shortFiles()));
+        self::assertSame(['filled'], self::setEvents($secondLog));
+    }
+
+    /**
+     * A newer build of a key leaves the older one in runtime.db until nobody read it for the
+     * grace, so a request of another worker that read the older one reads its rows to the end.
+     */
+    public function testAnOlderBuildStaysUntilNobodyReadItForTheGrace(): void
+    {
+        [$first] = $this->worker($this->db);
+        [$second] = $this->worker($this->other);
+        self::assertSame([101, 102], $this->ids($first, self::shortFiles()));
+        self::assertTrue($this->db->exec('UPDATE mediainfo_general_tracks SET duration = 5 WHERE media_file_id = 201'));
+        self::assertSame([201, 101, 102], $this->ids($second, self::shortFiles()));
+        self::assertSame(2, $this->stored(SharedQuerySets::FILTER), 'The older build went while a request may still read it.');
+        self::assertSame('101,102', $this->db->querySingle('SELECT GROUP_CONCAT(id) FROM (SELECT id FROM tbr_filter_set_id_s1 ORDER BY id)'));
+
+        $this->now += SharedQuerySets::GRACE_SECONDS + 1;
+        self::assertTrue($this->db->exec('UPDATE mediainfo_general_tracks SET duration = 6 WHERE media_file_id = 103'));
+        self::assertSame([201, 101, 102, 103], $this->ids($first, self::shortFiles()));
+        self::assertSame(1, $this->stored(SharedQuerySets::FILTER));
+    }
+
+    private function connection(): SqliteConnection
+    {
+        $db = new SqliteConnection($this->path);
+        $db->exec('PRAGMA journal_mode = WAL');
+        $db->busyTimeout(5000);
+        SharedQuerySetsFixture::attach($db, $this->runtimePath);
+
+        return $db;
+    }
+
+    private function main(SqliteConnection $db): MainDatabase
+    {
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($db);
+        $main->method('getDatabasePath')->willReturn($this->path);
+
+        return $main;
+    }
+
+    /**
+     * The Media table of a web worker that reads `$db`, with its log.
+     *
+     * @return array{0: MediaTableRepository, 1: SpyLogger}
+     */
+    private function worker(SqliteConnection $db, int $maxKeys = 20000, float $waitSeconds = FolderCountLock::WAIT_SECONDS, bool $folders = false, ?FolderCountLock $countLock = null): array
+    {
+        $main = $this->main($db);
+        $logger = new SpyLogger();
+        $clock = new SystemMonotonicClock();
+        $builder = new MediaTableQueryBuilder();
+        $factory = new SqliteRunnerFactory();
+        $cache = new FolderGroupCountCacheRepository($main, $logger, $factory);
+        $handler = new ResultHandler($logger);
+        $hydrator = RowHydratorFactory::withoutDiskCheck();
+        $probe = new ConnectionChangeProbe($main, $factory, $logger, $handler);
+        $now = self::createStub(MonotonicClock::class);
+        $now->method('now')->willReturnCallback(fn(): float => $this->now);
+        $shared = SharedQuerySetsFixture::store($main, $logger, $this->locks, $now, fn(): int => (int) $this->now, $waitSeconds);
+        $memo = new TransientCountMemo($probe);
+        $folderSets = $folders
+            ? new FolderSetMaterializer($now, $main, $factory, $logger, $handler, $builder, $probe, $cache, new PreparedSortFiles($this->createTemporaryDirectory('shared-sets-sorts'), $logger, $cache, $now), $shared)
+            : self::createStub(FolderSetMaterializer::class);
+        $structures = $folders
+            ? new FolderStructureKeeper($now, $main, $factory, $logger, $handler, $probe, $shared)
+            : self::createStub(FolderStructureKeeper::class);
+
+        $repository = new MediaTableRepository(
+            $clock,
+            $main,
+            $logger,
+            $builder,
+            $factory,
+            $hydrator,
+            new FolderInterleavedPaginator($clock, $main, $logger, $builder, new FolderGroupQueryBuilder(), $factory, $cache, $handler, $hydrator, $memo, $folderSets, $structures, new FolderCountLock($this->locks), self::createStub(KeptFolderViews::class)),
+            new CalculatedRollupMaterializer($clock, $main, $factory, $logger, $handler, $builder, $probe, $shared),
+            new FilterSetMaterializer($clock, $main, $factory, $logger, $handler, new FilterConditionBuilder(), $probe, $shared, $maxKeys),
+            new AdditionalFilesMaterializer($clock, $main, $factory, $logger, $handler, $builder, $probe, $shared),
+            $cache,
+            $handler,
+            $memo,
+            self::createStub(SearchFileEstimate::class),
+            countLock: $countLock ?? new FolderCountLock($this->locks),
+        );
+
+        return [$repository, $logger];
+    }
+
+    /** @return list<int> */
+    private function ids(MediaTableRepository $repository, MediaQueryState $state): array
+    {
+        $result = $repository->fetchRows($state);
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+
+        return array_map(static fn(MediaTableRow $row): int => $row->id, $result->getValue()['rows']);
+    }
+
+    private function stored(string $kind): int
+    {
+        return RowCast::int($this->db->querySingle("SELECT COUNT(*) FROM runtime.cache_query_sets WHERE kind = '" . $kind . "'"));
+    }
+
+    private static function shortFiles(): MediaQueryState
+    {
+        return self::flat([['source' => 'general', 'field' => 'duration', 'operator' => 'lt', 'values' => ['30'], 'enabled' => true]]);
+    }
+
+    private static function duplicates(): MediaQueryState
+    {
+        return self::flat([['source' => 'calc_file', 'field' => 'duplicate_group_size', 'operator' => 'gt', 'values' => ['1'], 'enabled' => true]]);
+    }
+
+    /** The Folder view of `$state`'s filter, by name when `$sort` is empty, else by that column, largest first. */
+    private static function folders(MediaQueryState $state, string $sort): MediaQueryState
+    {
+        $state->view = 'folder';
+        $state->folderSort = $sort;
+        $state->folderDirection = 'desc';
+
+        return $state;
+    }
+
+    /** How many folders the requests read for the kept structure, by what their log lines say. */
+    private static function structureReadNow(SpyLogger $logger): int
+    {
+        $read = 0;
+        foreach ($logger->messagesAt(LogLevel::Debug) as $message) {
+            if (preg_match('/^Folder structure kept \([\d,]+ folders, ([\d,]+) read now/', $message, $match) === 1) {
+                $read += (int) $match[1];
+            }
+        }
+
+        return $read;
+    }
+
+    private static function logged(SpyLogger $logger, string $start): int
+    {
+        return count(array_filter($logger->messagesAt(LogLevel::Debug), static fn(string $message): bool => str_starts_with($message, $start)));
+    }
+
+    /** @param list<array<string, mixed>> $rules */
+    private static function flat(array $rules): MediaQueryState
+    {
+        $state = MediaQueryState::forFilterRules($rules);
+        $state->perPage = 100;
+        $state->mode = 'virtual';
+        $state->view = 'flat';
+
+        return $state;
+    }
+
+    /** @return list<string> */
+    private static function decisions(SpyLogger $logger): array
+    {
+        return array_values(array_filter($logger->messagesAt(LogLevel::Debug), static fn(string $message): bool => str_starts_with($message, 'Filter sets: ')));
+    }
+
+    /**
+     * What each request did with its filter sets, one word per nonzero count: filled, reused,
+     * over, known, and dropped when what a stored set read changed.
+     *
+     * @return list<string>
+     */
+    private static function setEvents(SpyLogger $logger): array
+    {
+        $events = [];
+        foreach ($logger->messagesAt(LogLevel::Debug) as $message) {
+            if (str_starts_with($message, 'Filter sets dropped')) {
+                $events[] = 'dropped';
+                continue;
+            }
+            if (preg_match('/^Filter sets: (\d+) reused, (\d+) filled, (\d+) over their key cap, (\d+) known/', $message, $match) !== 1) {
+                continue;
+            }
+            foreach (['reused' => 1, 'filled' => 2, 'over' => 3, 'known' => 4] as $event => $group) {
+                if ((int) $match[$group] > 0) {
+                    $events[] = $event;
+                }
+            }
+        }
+
+        return $events;
+    }
+
+    /**
+     * How many rollups each request found built, by this worker or another.
+     *
+     * @return list<int>
+     */
+    private static function rollupsFound(SpyLogger $logger): array
+    {
+        $found = [];
+        foreach ($logger->messagesAt(LogLevel::Debug) as $message) {
+            if (preg_match('/^Materialized \d+ rollup\(s\) \([^)]*\), (\d+) of them (?:found stored|kept from earlier)/', $message, $match) === 1) {
+                $found[] = (int) $match[1];
+            }
+        }
+
+        return $found;
+    }
+}

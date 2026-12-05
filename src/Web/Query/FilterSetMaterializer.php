@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Web\Query;
 
 use App\Config\SettingsRegistry;
-use App\Core\Database\Changes\ConnectionChangeMarks;
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlIdentifier;
@@ -22,9 +21,8 @@ use App\Core\Utils\RowCast;
 use App\Web\Models\MediaQueryState;
 
 /**
- * Reads each filter rule's matching file, item or title keys into a TEMP table on this
- * worker's connection, which the request's queries then test membership against, and keeps
- * the table for the requests that follow.
+ * Reads each filter rule's matching file, item or title keys once, which the request's queries
+ * then test membership against, and keeps them for every web worker's later requests.
  *
  * A filter whose predicate lives on a child table has two plans. The correlated EXISTS
  * asks the child table once per candidate file: a page of a filter most files match
@@ -58,26 +56,29 @@ use App\Web\Models\MediaQueryState;
  * from either side without a library-sized fixture. PHP-DI leaves defaulted scalars
  * alone, so production always reads the registry.
  *
- * A kept set lives in the slot table `tbr_filter_set_<key column>_<slot>` and answers a later
- * request whose rule compiles to the same key statement and bindings. A rule that came back
- * over the cap is remembered, so a later request skips the read it would discard.
+ * A set is read into a TEMP table of this worker's connection and, when every table and column
+ * its statement reads is counted by `app_table_changes`, stored in runtime.db for every worker,
+ * see {@see SharedQuerySets}, so a set one worker built is the other's too. A later request whose
+ * rule compiles to the same key statement and bindings reads the stored set through the TEMP view
+ * `tbr_filter_set_<key column>_s<id>` while none of those counts moved, so a scan's or a task's
+ * commit to any other table keeps it. A rule that came back over the cap is stored as well, so no
+ * worker reads again what it would discard. When two workers need one set at once, one builds it
+ * and the other waits for it, or reads its rule in the correlated form once the wait passes the
+ * lock's limit. At most {@see SettingsRegistry::FILTER_SET_KEPT_SETS} sets and
+ * {@see SettingsRegistry::FILTER_SET_KEPT_OVER_CAP_RULES} rules over their cap are kept, and the
+ * ones read longest ago make room. A set whose statement reads what no count covers is a TEMP
+ * table for its request alone, because no other worker could tell whether it still holds.
  *
  * A rule whose statement reads only tables of one row per file or per track, see
  * {@see self::FILE_GRAIN_TABLES}, and whose keys are files or items, loses at most one key for
  * each row a write changes, so its fill reads up to twice its cap, and its verdict over the cap is
  * kept while the changes counted since the fill stay under the keys it read past the cap. A writer
  * such as Read Detailed MediaInfo then moves the counts without the rule being read again for each
- * request. Any other remembered rule is kept only while its counts have not moved. When
- * {@see ConnectionChangeProbe} says the database changed since {@see self::closeRequest()}
- * released them, a set or a remembered rule whose statement reads only tables and columns that
- * `app_table_changes` counts is kept while none of those counts moved, so a scan's or a task's
- * commit to any other table keeps it, and every other one is dropped. A connection that was
- * opened again has lost its TEMP tables, so every set is dropped then. Each kept set's table is
- * recorded with {@see ConnectionChangeProbe::keepTempSet()}, so a count or a set that reads it is
- * kept on the same counts.
+ * request. Each set's view is recorded with {@see ConnectionChangeProbe::keepTempSet()}, so a count
+ * or a set that reads it is kept on the same counts.
  *
- * Failure is soft: a statement that fails drops every kept set and leaves every rule
- * in the correlated form, which is correct and merely slower.
+ * Failure is soft: a statement that fails leaves every rule of the request in the correlated
+ * form, which is correct and merely slower.
  */
 class FilterSetMaterializer
 {
@@ -93,15 +94,6 @@ class FilterSetMaterializer
     private readonly SqliteStatementRunner $sqliteStatementRunner;
 
     /**
-     * Kept sets by key, least recently used first. `slot` numbers the set's table name, and
-     * `watched` holds the change counts of what the set's statement read, read before the fill,
-     * or null when no count covers one of those reads.
-     *
-     * @var array<string, array{slot: int, table: string, watched: array<string, int>|null}>
-     */
-    private array $keptSets = [];
-
-    /**
      * The tables of one row per file or per track, by name. A write of one row of them changes
      * whether one file matches a rule, so a rule that reads only these loses at most one key a row.
      */
@@ -114,25 +106,28 @@ class FilterSetMaterializer
         'mediainfo_music_tags' => true,
     ];
 
-    /**
-     * Keys of the rules that came back over their cap, least recently asked first, each with the
-     * change counts of what its statement read, as a kept set has them, and how many keys past
-     * the cap the fill read when every row a write changes can drop at most one key, or 0.
-     *
-     * @var array<string, array{watched: array<string, int>|null, margin: int}>
-     */
-    private array $overCapKeys = [];
+    /** @var list<string> The TEMP tables of the open request's sets that are not stored, which closeRequest() drops. */
+    private array $requestTables = [];
 
-    /** @var array<string, true> Keys of the kept sets the open request reads, which no fill may evict. */
-    private array $requestKeys = [];
+    /** @var list<string> The views of stored sets the open request reads. */
+    private array $requestViews = [];
 
     private bool $requestOpen = false;
 
-    /** The data version {@see self::openRequest()} read, which every kept set was filled at or after. */
-    private ?int $dataVersion = null;
+    /** Numbers the TEMP tables this worker fills. */
+    private int $fills = 0;
 
-    /** This connection's change count when {@see self::closeRequest()} last released the kept sets. */
-    private ?int $totalChanges = null;
+    /** How many rules of a request each answer had before the request read any. */
+    private const array NO_TALLY = ['reused' => 0, 'filled' => 0, 'over' => 0, 'known' => 0, 'waited' => 0, 'without' => 0, 'dropped' => 0];
+
+    /**
+     * How many rules of the request being read were reused, filled, over their cap, known to be
+     * over it, found after waiting for another worker, read without a set, and dropped, which
+     * {@see logDecision()} logs.
+     *
+     * @var array{reused: int, filled: int, over: int, known: int, waited: int, without: int, dropped: int}
+     */
+    private array $tally = self::NO_TALLY;
 
     public function __construct(
         private readonly MonotonicClock $monotonicClock,
@@ -142,6 +137,7 @@ class FilterSetMaterializer
         private readonly ResultHandler       $resultHandler,
         private readonly FilterConditionBuilder $filterConditionBuilder,
         private readonly ConnectionChangeProbe $connectionChangeProbe,
+        private readonly SharedQuerySets $sharedQuerySets,
         private readonly int $maxKeys = SettingsRegistry::FILTER_SET_MAX_KEYS,
         private readonly int $maxTitleKeys = SettingsRegistry::TITLE_FILTER_SET_MAX_KEYS,
         private readonly int $maxNegatedKeys = SettingsRegistry::NEGATED_FILTER_SET_MAX_KEYS,
@@ -154,68 +150,11 @@ class FilterSetMaterializer
         );
     }
 
-    /**
-     * Starts a request, and drops every kept set and remembered rule when the database changed
-     * since {@see self::closeRequest()} released them. A fetch calls it before its own TEMP
-     * writes, because they move this connection's change count too.
-     */
+    /** Starts a request. A fetch calls it before its other work. */
     public function openRequest(): void
     {
         $this->requestOpen = true;
-        $this->requestKeys = [];
-
-        $marks = $this->connectionChangeProbe->read(self::TABLE_PREFIX);
-        if ($marks === null) {
-            $this->dataVersion = null;
-            $this->dropKeptSets();
-            return;
-        }
-
-        if ($marks->changedSince($this->dataVersion, $this->totalChanges, count($this->keptSets))) {
-            $this->keepWhatHolds($marks);
-        }
-        $this->dataVersion = $marks->dataVersion;
-    }
-
-    /**
-     * Keeps each set and each rule over its cap whose change counts have not moved, and drops
-     * the rest. A connection that was opened again, or a TEMP table no set records, which a
-     * failed drop leaves and which would fail the count every time, drops every set.
-     */
-    private function keepWhatHolds(ConnectionChangeMarks $marks): void
-    {
-        $sets = count($this->keptSets);
-        $rules = count($this->overCapKeys);
-        $now = $this->dataVersion === null || $marks->tables !== $sets ? null : $this->connectionChangeProbe->changeCounts();
-        if ($now === null) {
-            if ($sets > 0 || $marks->tables > 0) {
-                $this->dropKeptSets();
-            }
-            $this->overCapKeys = [];
-        } else {
-            foreach ($this->keptSets as $key => $set) {
-                if ($set['watched'] === null || !ConnectionChangeProbe::unchanged($set['watched'], $now)) {
-                    $this->dropTable($set['table']);
-                    unset($this->keptSets[$key]);
-                }
-            }
-            foreach ($this->overCapKeys as $key => $rule) {
-                if (!self::stillOverCap($rule, $now)) {
-                    unset($this->overCapKeys[$key]);
-                }
-            }
-        }
-        $dropped = $sets - count($this->keptSets);
-        $forgotten = $rules - count($this->overCapKeys);
-        if ($dropped + $forgotten > 0) {
-            $this->logger->debug(sprintf(
-                'Filter sets dropped %s of %s kept sets and %s of %s rules over their key cap, because the database changed.',
-                CountFormatter::format($dropped),
-                CountFormatter::format($sets),
-                CountFormatter::format($forgotten),
-                CountFormatter::format($rules),
-            ), LogCategory::forClass(self::class));
-        }
+        $this->requestViews = [];
     }
 
     /**
@@ -223,22 +162,22 @@ class FilterSetMaterializer
      * or fewer rows changed since than the keys it read past its cap, because each changed row
      * drops at most one of its keys.
      *
-     * @param array{watched: array<string, int>|null, margin: int} $rule
-     * @param array<string, array{count: int, columns: list<string>|null}> $now
+     * @param array<string, int> $watched
+     * @param array<string, array{count: int, columns: list<string>|null}>|null $now
      */
-    private static function stillOverCap(array $rule, array $now): bool
+    private static function stillOverCap(array $watched, int $margin, ?array $now): bool
     {
-        if ($rule['watched'] === null) {
+        if ($now === null) {
             return false;
         }
-        if (ConnectionChangeProbe::unchanged($rule['watched'], $now)) {
+        if (ConnectionChangeProbe::unchanged($watched, $now)) {
             return true;
         }
-        if ($rule['margin'] <= 0) {
+        if ($margin <= 0) {
             return false;
         }
         $changed = 0;
-        foreach ($rule['watched'] as $table => $count) {
+        foreach ($watched as $table => $count) {
             $moved = ($now[$table]['count'] ?? null);
             if ($moved === null || $moved < $count) {
                 return false;
@@ -246,15 +185,15 @@ class FilterSetMaterializer
             $changed += $moved - $count;
         }
 
-        return $changed < $rule['margin'];
+        return $changed < $margin;
     }
 
     /**
-     * Records on `$state` a TEMP table for every filter rule narrow enough to be worth one,
-     * kept from an earlier request or filled now, so each query the builder emits for this
+     * Records on `$state` a set for every filter rule narrow enough to be worth one, stored by
+     * an earlier request of any worker or filled now, so each query the builder emits for this
      * request tests membership instead of re-running the rule's correlated subquery.
      *
-     * Returns true when `$state` names at least one table. The caller calls
+     * Returns true when `$state` names at least one set. The caller calls
      * {@see self::closeRequest()} once the request's fetching is done.
      */
     public function materializeForRequest(MediaQueryState $state): bool
@@ -268,55 +207,57 @@ class FilterSetMaterializer
         }
 
         $startedAt = $this->monotonicClock->now();
+        $keys = array_map(self::setKey(...), $sources);
+        $stored = $this->sharedQuerySets->find(SharedQuerySets::FILTER, $keys);
+        $overCap = $this->sharedQuerySets->find(SharedQuerySets::OVER_CAP, $keys);
+        $now = $stored === [] && $overCap === [] ? null : $this->connectionChangeProbe->changeCounts();
         /** @var array<string, string> $sets */
         $sets = [];
-        $counts = ['reused' => 0, 'filled' => 0, 'over' => 0, 'known' => 0, 'unslotted' => 0];
+        $this->tally = self::NO_TALLY;
 
-        foreach ($sources as $source) {
-            $key = self::setKey($source);
-            if (array_key_exists($key, $this->overCapKeys)) {
-                $rule = $this->overCapKeys[$key];
-                unset($this->overCapKeys[$key]);
-                $this->overCapKeys[$key] = $rule;
-                $counts['known']++;
-                continue;
-            }
-
-            $set = $this->keptSets[$key] ?? null;
-            // Most files match a negated rule, so a page stops early on its own, and only a
-            // count earns the read.
-            if ($set === null && $source->negated && $state->knownTotalRows !== null) {
-                continue;
-            }
-            if ($set !== null) {
-                unset($this->keptSets[$key]);
-                $counts['reused']++;
-            } else {
-                $slot = $this->freeSlot();
-                if ($slot === null) {
-                    $counts['unslotted']++;
+        foreach ($sources as $i => $source) {
+            $key = $keys[$i];
+            $outcome = $this->held($key, $stored[$key] ?? null, $overCap[$key] ?? null, $now);
+            if ($outcome === null) {
+                // Most files match a negated rule, so a page stops early on its own, and only a
+                // count earns the read.
+                if ($source->negated && $state->knownTotalRows !== null) {
                     continue;
                 }
-                $set = $this->fill($source, $slot);
-                if ($set === null) {
-                    $this->dropKeptSets();
-                    $this->logger->debug('Filter sets failed, so every rule runs its correlated form.', LogCategory::forClass(self::class));
-                    return false;
-                }
-                if (!isset($set['table'])) {
-                    $this->rememberOverCap($key, $set['watched'], $set['margin']);
-                    $counts['over']++;
-                    continue;
-                }
-                $counts['filled']++;
-            }
+                $outcome = $this->sharedQuerySets->alone(
+                    SharedQuerySets::FILTER,
+                    $key,
+                    function () use ($source, $key): string|false|null {
+                        $again = $this->held($key, $this->sharedQuerySets->find(SharedQuerySets::FILTER, [$key])[$key] ?? null, $this->sharedQuerySets->find(SharedQuerySets::OVER_CAP, [$key])[$key] ?? null, $this->connectionChangeProbe->changeCounts());
+                        if ($again !== null) {
+                            $this->tally['waited']++;
 
-            $this->keptSets[$key] = $set;
-            $this->requestKeys[$key] = true;
-            $sets[$source->fingerprint] = $set['table'];
+                            return $again;
+                        }
+
+                        return $this->build($source, $key);
+                    },
+                    function (): false {
+                        $this->tally['without']++;
+
+                        return false;
+                    },
+                );
+            }
+            if ($outcome === null) {
+                $this->logDecision($startedAt);
+                $this->logger->debug('Filter sets failed, so every rule runs its correlated form.', LogCategory::forClass(self::class));
+                $this->closeRequest();
+                $this->requestOpen = true;
+
+                return false;
+            }
+            if ($outcome !== false) {
+                $sets[$source->fingerprint] = $outcome;
+            }
         }
 
-        $this->logDecision($startedAt, $counts);
+        $this->logDecision($startedAt);
         if ($sets === []) {
             return false;
         }
@@ -326,9 +267,123 @@ class FilterSetMaterializer
     }
 
     /**
-     * Ends the request and keeps its sets and remembered rules for the next one. It records
-     * this connection's change count after the request's own TEMP writes, so only a later
-     * write drops them. It does nothing without an open request.
+     * The view of the stored set of `$key` when it still holds, false when its rule is stored as
+     * over its cap and still is, or null when neither holds, and the rule must be read.
+     *
+     * @param array{id: int, watched: array<string, int>, meta: array<string, mixed>, read_at: int}|null $set
+     * @param array{id: int, watched: array<string, int>, meta: array<string, mixed>, read_at: int}|null $over
+     * @param array<string, array{count: int, columns: list<string>|null}>|null $now
+     */
+    private function held(string $key, ?array $set, ?array $over, ?array $now): string|false|null
+    {
+        if ($over !== null) {
+            if (self::stillOverCap($over['watched'], RowCast::int($over['meta']['margin'] ?? null), $now)) {
+                $this->sharedQuerySets->touch($over['id']);
+                $this->tally['known']++;
+
+                return false;
+            }
+            $this->tally['dropped']++;
+        }
+        if ($set === null) {
+            return null;
+        }
+        if (!SharedQuerySets::holds($set['watched'], $now)) {
+            $this->tally['dropped']++;
+
+            return null;
+        }
+        $view = $this->viewOf($set['id'], RowCast::string($set['meta']['column'] ?? null), $set['watched']);
+        if ($view === null) {
+            return null;
+        }
+        $this->sharedQuerySets->touch($set['id']);
+        $this->tally['reused']++;
+
+        return $view;
+    }
+
+    /**
+     * Reads the rule of `$source` and stores what it read for every worker: its set, or that it
+     * came back over its cap. Returns the name the request reads the set by, false when the rule
+     * stays in its correlated form, or null when a statement failed.
+     *
+     */
+    private function build(FilterSetSource $source, string $key): string|false|null
+    {
+        $set = $this->fill($source);
+        if ($set === null) {
+            return null;
+        }
+        if (!isset($set['table'])) {
+            $this->tally['over']++;
+            if ($set['watched'] !== null) {
+                $this->sharedQuerySets->store(SharedQuerySets::OVER_CAP, $key, $set['watched'], ['margin' => $set['margin']], null, SettingsRegistry::FILTER_SET_KEPT_OVER_CAP_RULES);
+            }
+
+            return false;
+        }
+        $this->tally['filled']++;
+        $table = $set['table'];
+        if ($set['watched'] === null) {
+            // No count covers what the set read, so no other worker could tell whether it still
+            // holds, and it serves this request alone.
+            $this->requestTables[] = $table;
+
+            return $table;
+        }
+        $watched = $set['watched'];
+        $id = $this->sharedQuerySets->store(
+            SharedQuerySets::FILTER,
+            $key,
+            $watched,
+            ['column' => self::keyColumnOf($table), 'keys' => $set['keys']],
+            fn(int $id): bool => $this->sqliteStatementRunner->execute(
+                /* sql-identifier: the TEMP table's name is this class's prefix and a number */
+                'INSERT INTO "runtime"."cache_query_set_keys" (set_id, id) SELECT :id, id FROM temp.' . SqlIdentifier::quote($table)->quoted,
+                [':id' => [$id, SQLITE3_INTEGER]],
+                'store filter set',
+                LogCategory::forClass(self::class),
+            )->log($this->resultHandler, __METHOD__)->isSuccess(),
+            SettingsRegistry::FILTER_SET_KEPT_SETS,
+        );
+        $view = $id === null ? null : $this->viewOf($id, self::keyColumnOf($table), $watched);
+        if ($view === null) {
+            // The set could not be stored, so this request reads its TEMP table.
+            $this->connectionChangeProbe->keepTempSet($table, $watched);
+            $this->requestTables[] = $table;
+
+            return $table;
+        }
+        $this->dropTable($table);
+
+        return $view;
+    }
+
+    /**
+     * The TEMP view a request reads the stored set `$id` by, made now when this connection has
+     * none, and recorded with the counts it was built at, or null when it could not be made.
+     *
+     * @param array<string, int> $watched
+     */
+    private function viewOf(int $id, string $keyColumn, array $watched): ?string
+    {
+        if (!in_array($keyColumn, ['id', 'media_item_id', 'media_title_id'], true)) {
+            return null;
+        }
+        $view = self::TABLE_PREFIX . $keyColumn . '_s' . $id;
+        if (!$this->sharedQuerySets->view($view, 'SELECT id FROM "runtime"."cache_query_set_keys" WHERE set_id = ' . $id, $this->requestViews)) {
+            return null;
+        }
+        $this->requestViews[] = $view;
+        $this->connectionChangeProbe->keepTempSet($view, $watched);
+
+        return $view;
+    }
+
+    /**
+     * Ends the request, and drops the TEMP tables of its sets that are not stored. It does
+     * nothing without an open request.
      */
     public function closeRequest(): void
     {
@@ -336,43 +391,38 @@ class FilterSetMaterializer
             return;
         }
         $this->requestOpen = false;
-        $this->requestKeys = [];
-        if ($this->keptSets === [] && $this->overCapKeys === []) {
-            return;
+        $this->requestViews = [];
+        foreach ($this->requestTables as $table) {
+            $this->dropTable($table);
         }
-
-        $totalChanges = $this->connectionChangeProbe->totalChanges();
-        if ($this->dataVersion === null || $totalChanges === null) {
-            $this->dropKeptSets();
-            return;
-        }
-        $this->totalChanges = $totalChanges;
+        $this->requestTables = [];
     }
 
-    /** Drops every filter set table on the connection and forgets every remembered rule. */
+    /**
+     * Drops every filter set TEMP table and view on this connection, so none is left on it. The
+     * sets stored in runtime.db stay, and the next request reads them through a new view.
+     */
     public function dropKeptSets(): void
     {
         $result = $this->sqliteStatementRunner
             ->fetchAll(
-                "SELECT name FROM temp.sqlite_master WHERE type = 'table' AND name GLOB :pattern",
+                "SELECT name, type FROM temp.sqlite_master WHERE type IN ('table', 'view') AND name GLOB :pattern",
                 [':pattern' => [self::TABLE_PREFIX . '*', SQLITE3_TEXT]],
                 'filter set tables',
                 LogCategory::forClass(self::class),
             )
             ->log($this->resultHandler, __METHOD__);
-        $names = array_column($this->keptSets, 'table');
-        if ($result->isSuccess()) {
-            foreach ($result->getValue() as $row) {
-                $names[] = RowCast::string($row['name'] ?? '');
+        foreach ($result->isSuccess() ? $result->getValue() : [] as $row) {
+            $name = RowCast::string($row['name'] ?? '');
+            $this->connectionChangeProbe->forgetTempSet($name);
+            if (RowCast::string($row['type'] ?? '') === 'view') {
+                $this->sharedQuerySets->dropView($name);
+            } else {
+                $this->dropTable($name);
             }
         }
-        foreach (array_unique($names) as $name) {
-            $this->dropTable($name);
-        }
-
-        $this->keptSets = [];
-        $this->overCapKeys = [];
-        $this->requestKeys = [];
+        $this->requestTables = [];
+        $this->requestViews = [];
     }
 
     /**
@@ -387,15 +437,15 @@ class FilterSetMaterializer
         return $lastUnderscore === false ? $body : substr($body, 0, $lastUnderscore);
     }
 
-    /** The TEMP table name of a set keyed on `$keyColumn` in `$slot`. */
-    private static function tableName(string $keyColumn, int $slot): string
+    /** The TEMP table name of a set keyed on `$keyColumn` that this worker fills now. */
+    private function tableName(string $keyColumn): string
     {
-        return self::TABLE_PREFIX . $keyColumn . '_' . $slot;
+        return self::TABLE_PREFIX . $keyColumn . '_t' . (++$this->fills);
     }
 
     /**
      * The key a kept set answers. The statement carries what the rule compiles to now, such as
-     * a relative date or a rollup table, and the key column names the grain it reads. A negated
+     * a relative date or a rollup, and the key column names the grain it reads. A negated
      * rule keeps its own set, because its cap is its own.
      */
     private static function setKey(FilterSetSource $source): string
@@ -406,14 +456,14 @@ class FilterSetMaterializer
     }
 
     /**
-     * Fills `$slot` with the keys of `$source`. Returns the set with the change counts of what
-     * it read, read before the fill, the counts and the keys read past the cap that a write may
-     * take away when the keys came back over the cap and the table was dropped, or null when a
-     * statement failed.
+     * Fills a TEMP table with the keys of `$source`. Returns the table with the change counts of
+     * what it read, read before the fill, and how many keys it holds, the counts and the keys read
+     * past the cap that a write may take away when the keys came back over the cap and the table
+     * was dropped, or null when a statement failed.
      *
-     * @return array{slot: int, table: string, watched: array<string, int>|null}|array{watched: array<string, int>|null, margin: int}|null
+     * @return array{table: string, watched: array<string, int>|null, keys: int}|array{watched: array<string, int>|null, margin: int}|null
      */
-    private function fill(FilterSetSource $source, int $slot): ?array
+    private function fill(FilterSetSource $source): ?array
     {
         $texts = [$source->keySelectSql];
         if ($source->keyColumn === 'media_title_id') {
@@ -427,10 +477,11 @@ class FilterSetMaterializer
             $source->negated => $this->maxNegatedKeys,
             default => $this->maxKeys,
         };
-        $name = self::tableName($source->keyColumn, $slot);
+        $name = $this->tableName($source->keyColumn);
         $fileGrain = $watched !== null && $this->readsFileGrainOnly($source, $texts);
         $keys = $this->fillTable($name, $source, $cap, $fileGrain ? 2 * $cap : $cap);
         if ($keys === null) {
+            $this->dropTable($name);
             return null;
         }
         if ($keys > $cap) {
@@ -439,14 +490,14 @@ class FilterSetMaterializer
         }
 
         if ($source->keyColumn === 'media_title_id' && $keys <= $this->maxKeys) {
-            $name = $this->expandTitleSet($name, $slot);
-            if ($name === null) {
+            $expanded = $this->expandTitleSet($name);
+            if ($expanded === null) {
                 return null;
             }
+            $name = $expanded;
         }
-        $this->connectionChangeProbe->keepTempSet($name, $watched);
 
-        return ['slot' => $slot, 'table' => $name, 'watched' => $watched];
+        return ['table' => $name, 'watched' => $watched, 'keys' => $keys];
     }
 
     /**
@@ -538,9 +589,9 @@ class FilterSetMaterializer
      * all 134,000 items of the reference library per query. Reading the set first loses only
      * past about 8,000 titles.
      */
-    private function expandTitleSet(string $titleTable, int $slot): ?string
+    private function expandTitleSet(string $titleTable): ?string
     {
-        $itemTable = self::tableName('media_item_id', $slot);
+        $itemTable = $this->tableName('media_item_id');
         $this->connectionChangeProbe->forgetTempSet($itemTable);
         $statements = [
             'DROP TABLE IF EXISTS temp.' . SqlIdentifier::quote($itemTable),
@@ -556,6 +607,9 @@ class FilterSetMaterializer
                 ->execute($sql, [], 'filter set ' . $itemTable, LogCategory::forClass(self::class))
                 ->log($this->resultHandler, __METHOD__);
             if ($result->isFailure()) {
+                $this->dropTable($titleTable);
+                $this->dropTable($itemTable);
+
                 return null;
             }
         }
@@ -563,46 +617,6 @@ class FilterSetMaterializer
         $this->dropTable($titleTable);
 
         return $itemTable;
-    }
-
-    /**
-     * The lowest slot no kept set holds. With every slot taken, the least recently used set
-     * the open request does not read gives up its slot, and with none of those the rule gets
-     * no slot and runs its correlated form.
-     */
-    private function freeSlot(): ?int
-    {
-        $taken = array_column($this->keptSets, 'slot');
-        for ($slot = 0; $slot < SettingsRegistry::FILTER_SET_KEPT_SETS; $slot++) {
-            if (!in_array($slot, $taken, true)) {
-                return $slot;
-            }
-        }
-
-        foreach ($this->keptSets as $key => $set) {
-            if (!isset($this->requestKeys[$key])) {
-                $this->dropTable($set['table']);
-                unset($this->keptSets[$key]);
-                return $set['slot'];
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Remembers `$key` as over its cap with the change counts of what it read and the keys a
-     * write may take away before it could be under the cap, forgetting the least recently asked
-     * rule past the limit.
-     *
-     * @param array<string, int>|null $watched
-     */
-    private function rememberOverCap(string $key, ?array $watched, int $margin): void
-    {
-        $this->overCapKeys[$key] = ['watched' => $watched, 'margin' => $margin];
-        if (count($this->overCapKeys) > SettingsRegistry::FILTER_SET_KEPT_OVER_CAP_RULES) {
-            unset($this->overCapKeys[(string) array_key_first($this->overCapKeys)]);
-        }
     }
 
     private function dropTable(string $name): void
@@ -618,16 +632,23 @@ class FilterSetMaterializer
             ->log($this->resultHandler, __METHOD__);
     }
 
-    /** @param array{reused: int, filled: int, over: int, known: int, unslotted: int} $counts */
-    private function logDecision(float $startedAt, array $counts): void
+    private function logDecision(float $startedAt): void
     {
+        $counts = $this->tally;
+        if ($counts['dropped'] > 0) {
+            $this->logger->debug(sprintf(
+                'Filter sets dropped %s stored sets and rules over their key cap, because the database changed since they were read.',
+                CountFormatter::format($counts['dropped']),
+            ), LogCategory::forClass(self::class));
+        }
         $this->logger->debug(sprintf(
-            'Filter sets: %d reused, %d filled, %d over their key cap, %d known to be over it, %d without a free slot (default cap %d, title %d, negated %d), in %.1fms.',
+            'Filter sets: %d reused, %d filled, %d over their key cap, %d known to be over it, %d read without a set while another worker built it, %d found after waiting for another worker (default cap %d, title %d, negated %d), in %.1fms.',
             $counts['reused'],
             $counts['filled'],
             $counts['over'],
             $counts['known'],
-            $counts['unslotted'],
+            $counts['without'],
+            $counts['waited'],
             $this->maxKeys,
             $this->maxTitleKeys,
             $this->maxNegatedKeys,

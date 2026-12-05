@@ -233,16 +233,14 @@ describes.
   one, the path's value after a source's data went, and a value only a file Tabularr wrote gives
   count for no source.
 - A title no source gave a counted field stores nothing, so the band shows no line.
-- What a person reads adds each media manager's upstream right after its manager where the title
-  stores none of its own, so `{"sonarr":12,"plex":3}` reads Sonarr, TheTVDB, and Plex, Radarr is
-  followed by TMDB, and Lidarr by MusicBrainz, because a manager's details are its upstream's.
-  `MetadataSourceCounts::shownKeys()` builds that list from the stored keys, and the band's
-  Metadata line, the column, the filter's values, and the file name templates all show it, so the
-  column and the band read the same. The upstream is added when a page or a template reads the
-  value and is never stored, so a row whose stored sources already name the upstream does not
-  change. The filter matches an upstream on the titles that store it and on the titles that store
-  one of its managers, through `MetadataSourceCounts::storedKeysShowing()`, so filtering by TheTVDB
-  finds the series whose details came through Sonarr.
+- A media manager's details are its upstream's, so wherever the stored sources are named,
+  `MetadataSourceCounts::withUpstreams()` puts Sonarr's TheTVDB, Radarr's TMDB, and Lidarr's
+  MusicBrainz right after the manager, as in "Sonarr, TheTVDB, and Plex": the band's Metadata line,
+  the Media Table's Metadata Sources column, a template's value of the column, and the filter's list
+  of values, which offers MusicBrainz where a title stores Lidarr. A title that stores the upstream
+  keeps it in its own place. The filter matches an upstream on the titles that store it and on the
+  titles that store its manager, through `MetadataSourceCounts::keysNaming()`. Nothing about the
+  upstream is stored, so the stored counts stay the merge's own.
 - The count rides on the picks the merge makes anyway, and the value is written by the statement
   that writes the title's other details, so it adds no read and no statement. A merge of a library
   of 69,529 titles with every kind of source ran 188,524 statements before and after it. The first

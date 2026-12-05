@@ -157,9 +157,9 @@ use Site\View\Html;
         <p>Rubik belongs to the logo alone. Set headings in IBM Plex Sans, Tabularr's own typeface.</p>
 
         <h2 id="keep-it-as-drawn">Keep it as drawn</h2>
+        <p>Beyond the terms under <a href="#using-the-logo">Using the logo</a>:</p>
         <ul class="brand-terms">
-            <li>Don't stretch, squash, rotate, or recolor it.</li>
-            <li>Don't retype the wordmark, and don't add shadows, glows, or outlines.</li>
+            <li>Don't squash it, and don't add shadows, glows, or outlines.</li>
             <li>Don't use the light version on a dark ground, or any version on a ground that hides its tiles.</li>
             <li>Don't rearrange the lockup.</li>
         </ul>

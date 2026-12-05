@@ -185,7 +185,8 @@ class DistinctFilterValueRepository
             return $this->fetchDistinctJsonTextArrayValues($table, $column, $limit, $q, $sourceScope);
         }
 
-        // An object whose keys are the names offers every key any row holds.
+        // An object whose keys are the names offers every key any row holds, and the upstream of each
+        // media manager among them, which the Metadata Sources column names after the manager.
         if (MediaColumnReferenceCatalog::holdsJsonNameKeys($source, $safeField)) {
             return $this->fetchDistinctJsonObjectKeys($table, $column, $limit);
         }
@@ -549,8 +550,7 @@ class DistinctFilterValueRepository
     }
 
     /**
-     * Every key the JSON objects of one column hold, such as the sources of `metadata_sources_json`,
-     * with each media manager's upstream, which the column shows beside its manager.
+     * Every key the JSON objects of one column hold, such as the sources of `metadata_sources_json`.
      *
      * The keys come from a short, closed list, so the whole column is read rather than a sample of
      * its first rows, which could leave out a key only later rows hold. A whole library of 69,529
@@ -583,7 +583,7 @@ class DistinctFilterValueRepository
                 $values[] = $value;
             }
         }
-        $values = MetadataSourceCounts::shownKeys($values);
+        $values = MetadataSourceCounts::withUpstreams($values);
         usort($values, [self::class, 'compareDistinctFilterValues']);
 
         $overLimit = count($values) > $limit;

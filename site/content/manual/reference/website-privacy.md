@@ -21,7 +21,7 @@ covers:
   - site/public/assets/theme.js
 ---
 
-The website runs no analytics, shows no advertising, and loads nothing from other hosts. You don't need an account to read it, search it, or download from it. Last changed on 2026-11-27.
+The website runs no analytics, shows no advertising, and loads nothing from other hosts. You don't need an account to read it, search it, or download from it. Last changed on 2026-12-05.
 
 The website is three addresses: tabularr.com, presets.tabularr.com, and feedback.tabularr.com. Christian Malazarte, the maintainer of Tabularr, runs them. Write to contact@tabularr.com about anything on this page. What Tabularr itself sends is on [Privacy](privacy.md), and what a message to the maintainer holds is under [The feedback form](privacy.md#the-feedback-form).
 
@@ -89,7 +89,7 @@ The form at feedback.tabularr.com needs no account. Only the maintainer reads wh
 | Kept | Why | Until |
 |---|---|---|
 | The kind, the message, Tabularr Details, your reply address if you give one, and the time it arrived. Not your internet address | So that the maintainer can read it, and reply if you asked for that | 12 months after it arrived |
-| A scrambled form of the internet address a message came from, with the count of that day's messages | To hold each address to 10 messages a day | The day is over in UTC, and the first visit after that deletes it |
+| A scrambled form of the internet address a message came from, with the count of that day's messages | To hold each address to 10 messages a day, and the widest IPv6 network one customer is given to 20 | The day is over in UTC, and the first visit after that deletes it |
 
 Once an hour at most, an email tells the maintainer how many messages arrived. It holds no message and no address.
 

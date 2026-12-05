@@ -10,7 +10,6 @@ use App\Core\Utils\Cast;
 use App\Library\Exclusions\ScanExclusionPolicy;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Extensions\FileTypeName;
-use App\Library\Merge\MetadataSourceCounts;
 use App\MediaTable\Fields\CalculatedFieldCatalog;
 use App\MediaTable\Fields\FieldComparisonCatalog;
 use App\MediaTable\Fields\FieldComparisonRuleValidator;
@@ -659,10 +658,9 @@ class FilterConditionBuilder
         // JSON name lists: eq/neq are array-contains checks; contains/starts/ends flatten the
         // list first. The media-server and metadata provider title grains reach theirs through
         // a filter set, so only the plain file and title grains land here.
-        // The sources a title's details came from are the keys of a JSON object, matched by key, and
-        // a media manager's upstream matches the titles that store it or its manager.
+        // The sources a title's details came from are the keys of a JSON object, matched by key.
         if ($source === 'title' && MediaColumnReferenceCatalog::holdsJsonNameKeys($source, $field)) {
-            return FilterValueConditions::buildJsonObjectKeyCondition(FilterColumns::qualifiedColumn($alias, $source, $field), $operator, MetadataSourceCounts::storedKeysShowing(Cast::toStringList(array_values($values))), $alloc);
+            return FilterValueConditions::buildJsonObjectKeyCondition(FilterColumns::qualifiedColumn($alias, $source, $field), $operator, FilterValueConditions::metadataSourceKeys($values), $alloc);
         }
         if (in_array($source, ['title', 'mediamanager_title', 'mediamanager_file'], true) && MediaColumnReferenceCatalog::holdsJsonNameList($source, $field)) {
             return FilterValueConditions::buildJsonTextArrayCondition(FilterColumns::qualifiedColumn($alias, $source, $field), $operator, $values, $alloc);

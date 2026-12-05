@@ -33,7 +33,7 @@ The task reads each episode's streaming platform from its file name and compares
 4. In a mixed season, it finds the most common platform. Each file with another platform is marked *Different*, and the rest are marked *Majority*.
 5. When two platforms tie for the most common, every file of the season is marked *Different*.
 
-The run's link to the results opens the *Media Table* on the files of the mixed seasons, with the columns *Platform*, *Release Group* and, for each season, *Distinct Platforms*.
+The run's link to the results opens the *Media Table* on the files of the mixed seasons, with the columns *Platform*, *Release Group*, and, for each season, *Distinct Platforms*.
 
 ### Undo
 

@@ -74,8 +74,8 @@ The task does its renaming through {task:ee3206ea}, so it skips files for the sa
 
 | Reason | When |
 |---|---|
-| The file is not in the library | The file has no library record, so the template has no title, season, or episode to fill in |
-| No library record for this file | The task found no library record to fill the template from, so every token would render empty |
+| The file is not in the library | No library scan has found the file yet, so the template has no title, season, or episode to fill in |
+| No library record for this file | The file was in the library when the run started, but its record was gone by the time the task read the values for the template, so every token would render empty |
 | A disc's own files keep their names | A file of a disc tree, such as a Blu-ray's `.m2ts` |
 | An extra keeps its own name | A trailer, a featurette, or another extra |
 | Each part of a multi-part film keeps its name | One part of a film split over files such as `cd1` and `cd2` |
@@ -128,7 +128,7 @@ The task renames the video first and its subtitles, NFO file, and pictures after
 
 ## Examples
 
-Each example fills in the template with the values the library holds for the file, and shows the name the task gives it. A test holds these examples to the task.
+Each example fills in the template with the values the library holds for the file, and shows the name the task gives it.
 
 ```text title="Before"
 Template:      {Series Title} ({Series Year}) - S{season:00}E{episode:00} - {Episode Title} {[Quality Full]}{-Release Group}

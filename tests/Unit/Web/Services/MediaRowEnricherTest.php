@@ -714,21 +714,24 @@ final class MediaRowEnricherTest extends TestCase
         self::assertSame('radarr | themoviedb | plex', $result[0]->extra['col_title_metadata_sources']);
     }
 
-    /** A media manager's upstream follows the manager where the title stores none of its own, as the band's Metadata line places it. */
-    public function testMetadataSourcesNameAManagersUpstreamAfterIt(): void
+    /**
+     * A media manager's details are its upstream's, so the column names the upstream right after
+     * its manager, as the detail band's Metadata line does, unless the title stores the upstream.
+     */
+    public function testMetadataSourcesNameAManagersUpstreamRightAfterIt(): void
     {
         $enricher = $this->makeEnricher(self::createStub(MediaRowEnrichmentRepository::class), self::createStub(MediaManagerLookupRepository::class));
         $rows = [
-            $this->makeRowWithExtra(1, ['media_title_id' => 100, 'col_title_metadata_sources' => '{"sonarr":12,"plex":3}']),
-            $this->makeRowWithExtra(2, ['media_title_id' => 200, 'col_title_metadata_sources' => '{"lidarr":5,"mediainfo":1}']),
-            $this->makeRowWithExtra(3, ['media_title_id' => 300, 'col_title_metadata_sources' => '{"plex":9,"radarr":6,"themoviedb":1}']),
+            $this->makeRowWithExtra(1, ['media_title_id' => 100, 'col_title_metadata_sources' => '{"sonarr":14,"plex":2}']),
+            $this->makeRowWithExtra(2, ['media_title_id' => 101, 'col_title_metadata_sources' => '{"lidarr":9,"mediainfo":3}']),
+            $this->makeRowWithExtra(3, ['media_title_id' => 102, 'col_title_metadata_sources' => '{"plex":5,"sonarr":4,"thetvdb":1}']),
         ];
 
         $result = $enricher->resolveMediaManagerLookupColumns($rows, ['title.metadata_sources'], [], []);
 
         self::assertSame('sonarr | thetvdb | plex', $result[0]->extra['col_title_metadata_sources']);
         self::assertSame('lidarr | musicbrainz | mediainfo', $result[1]->extra['col_title_metadata_sources']);
-        self::assertSame('plex | radarr | themoviedb', $result[2]->extra['col_title_metadata_sources']);
+        self::assertSame('plex | sonarr | thetvdb', $result[2]->extra['col_title_metadata_sources']);
     }
 
     /**

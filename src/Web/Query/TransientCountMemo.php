@@ -30,7 +30,15 @@ use App\Core\Utils\Json;
  * request, which the other worker takes, does not count the view again. The key is in the stamp
  * because it holds the times a filter's dates name now, see
  * {@see \App\Web\Models\MediaQueryState::keptKey()}, so the caller stores one row for each view
- * under the view's own key, and a row stored for another time is never found.
+ * under the view's own key, and a row stored for another time is never found. The caller counts
+ * such a view while it holds the view's {@see FolderCountLock}, so when both workers ask for the
+ * count at once, one counts and the other waits and reads what it stored.
+ *
+ * A count kept only by this connection's marks stays this worker's, because the marks say only
+ * that nothing was written since this connection read them, which says nothing to another
+ * connection. That is a count whose statement reads what no change count covers, such as a TEMP
+ * table a request filled for itself or a table without the triggers of `app_table_changes`, and a
+ * count stored without its statements.
  */
 class TransientCountMemo
 {

@@ -271,6 +271,23 @@ final class DistinctFilterValueRepositoryTest extends TestCase
         }
     }
 
+    /** Metadata Sources offers each media manager's upstream, which the column names after it, MusicBrainz included. */
+    public function testMetadataSourcesSuggestTheUpstreamOfEachStoredManager(): void
+    {
+        $db = $this->createInMemoryDb();
+        try {
+            $db->exec('CREATE TABLE media_title_details (media_title_id INTEGER PRIMARY KEY, metadata_sources_json TEXT)');
+            $db->exec("INSERT INTO media_title_details VALUES (1, '{\"sonarr\":14,\"plex\":2}'), (2, '{\"lidarr\":9}')");
+
+            $result = $this->makeRepo($db)->fetchDistinctFilterValues('title', 'metadata_sources', 10);
+
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            self::assertSame(['lidarr', 'musicbrainz', 'plex', 'sonarr', 'thetvdb'], $result->getValue()['values']);
+        } finally {
+            $db->close();
+        }
+    }
+
     /** A names column suggests the names of its own kind, narrowed by the typed text. */
     public function testTitleNameSuggestionsReadOneKindOfName(): void
     {

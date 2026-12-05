@@ -308,6 +308,7 @@ function matchesActiveAction(payload) {
  */
 export function handleDatabaseTaskProgressEvent(event) {
     const payload = parsePayload(/** @type {CustomEvent} */ (event).detail);
+    followBackupHistory(payload);
     if (!matchesActiveAction(payload)) {
         const status = String(payload?.status || "").toLowerCase();
         const payloadJobId = String(payload?.task_job_id || "");
@@ -322,6 +323,36 @@ export function handleDatabaseTaskProgressEvent(event) {
     }
 
     applyTaskProgressPayload(payload);
+}
+
+/**
+ * Keeps Backup History in step with a backup that this page did not start, such as one another
+ * tab, a schedule, or the page before a reload started, which no action of this page finishes.
+ * The list fetches itself again when such a backup ends, so its row stops saying Creating, and
+ * once while it runs when the list does not show it yet, which a backup that started after the
+ * list was drawn needs. The list marks a running backup's row with `data-backup-creating`, so the
+ * events of one run refresh it once. A backup this page started is finished by its own action,
+ * which refreshes the list on success.
+ *
+ * @param {any} payload
+ */
+function followBackupHistory(payload) {
+    const list = document.getElementById("backup-list-table");
+    const backupKey = String(document.getElementById("backup-create-btn")?.dataset.taskKey || "");
+    if (!list || backupKey === "" || !payload || String(payload.task_key || "") !== backupKey) {
+        return;
+    }
+    if (activeAction && matchesActiveAction(payload)) {
+        return;
+    }
+    const status = String(payload.status || "").toLowerCase();
+    if (TERMINAL_STATUSES.has(status)) {
+        list.dispatchEvent(new Event("refresh"));
+        return;
+    }
+    if (status === "running" && !list.querySelector("[data-backup-creating]")) {
+        list.dispatchEvent(new Event("refresh"));
+    }
 }
 
 /** @param {any} payload */

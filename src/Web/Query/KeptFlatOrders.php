@@ -40,7 +40,9 @@ use App\Core\Utils\RowCast;
  * move. When one of them is, its place in the order is not known without its sort value compared
  * with those of every file around it, so the order is built again. An order whose query reads a
  * table the journal does not cover is kept on that table's change count, and built again once the
- * count moves. A query that reads what neither covers, such as a TEMP table, is never kept.
+ * count moves. A query that reads a filter set or a rollup the request materialized is kept on the
+ * counts it was filled at, see {@see SharedQuerySets}, and a query that reads what no count covers,
+ * such as a TEMP table a request filled for itself, is never kept.
  *
  * At most {@see SettingsRegistry::KEPT_FLAT_ORDERS_MAX} orders are kept, and the one read longest
  * ago makes room. {@see KeptFolderViews::prune()} drops an order no page read for a week, or that
@@ -108,6 +110,12 @@ class KeptFlatOrders
         ));
 
         return $ids === null ? null : ['ids' => array_map(RowCast::int(...), array_values($ids)), 'total_files' => RowCast::int($kept['total_files'] ?? null)];
+    }
+
+    /** Whether this worker found that the order of `$full` cannot be kept, see {@see KeptFolderViews::fixedTables()}. */
+    public function refuses(BuiltQuery $full): bool
+    {
+        return isset($this->refused[self::hashOf($full)]);
     }
 
     /**
