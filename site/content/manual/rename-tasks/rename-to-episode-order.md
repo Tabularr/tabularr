@@ -109,7 +109,7 @@ With *Ask Connections to Rescan* off, the media servers are not asked to scan ri
 
 ### Folders beside a video
 
-A folder with the video's name and `.trickplay` after it, where Jellyfin can keep its seek previews, and a folder with the video's name inside `Subs` go along with the video, as [Folders beside a video](/manual/rename-tasks/rename-from-template#folders-beside-a-video) on the page of Rename from Template describes. A folder that stays because a program has a file open in it is named in the result, and no other video gets its name, because a media server would show that folder's contents for it.
+A folder with the video's name and `.trickplay` after it, where Jellyfin can keep its seek previews, and a folder with the video's name inside `Subs` go along with the video, as [Folders beside a video](/manual/rename-tasks/rename-from-template#folders-beside-a-video) on the page of {task:edf12298} describes. A folder that stays because a program has a file open in it is named in the result, and no other video gets its name, because a media server would show that folder's contents for it.
 
 ### A series with a .plexmatch
 
@@ -147,7 +147,7 @@ Between the rename and the end of {task:6f3d725e}, the media server shows the ol
 
 ### A run stopped between a video and its subtitles
 
-The task renames the video first and its subtitles, NFO file, pictures, and folders after it. When Tabularr or the computer stops in between, the next run of any task that changes files gives those files the video's new name before it starts on its own files, and *Undo Rename* of the stopped run puts them back with the video. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of Rename from Template says what happens to a file that another program holds open or whose new name is taken.
+The task renames the video first and its subtitles, NFO file, pictures, and folders after it. When Tabularr or the computer stops in between, the next run of any task that changes files gives those files the video's new name before it starts on its own files, and *Undo Rename* of the stopped run puts them back with the video. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of {task:edf12298} says what happens to a file that another program holds open or whose new name is taken.
 
 ## Examples
 

@@ -96,11 +96,11 @@ A curly apostrophe becomes `'`, and so does a straight double quote, which Windo
 
 ### Folders beside a video
 
-A folder with the video's name and `.trickplay` after it, where Jellyfin keeps its seek previews, and a folder with the video's name inside `Subs` are renamed with the video, as {task:3b3ffe32} renames them. [Folders beside a video](/manual/rename-tasks/rename-from-template#folders-beside-a-video) on the page of Rename from Template says when such a folder keeps its name.
+A folder with the video's name and `.trickplay` after it, where Jellyfin keeps its seek previews, and a folder with the video's name inside `Subs` are renamed with the video, as {task:3b3ffe32} renames them. [Folders beside a video](/manual/rename-tasks/rename-from-template#folders-beside-a-video) on the page of {task:edf12298} says when such a folder keeps its name.
 
 ### A run stopped between a video and its subtitles
 
-The task renames the video first and its subtitles, NFO file, and pictures after it. When Tabularr or the computer stops in between, the next run of any task that changes files gives those files the video's new name before it starts on its own files. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of Rename from Template says what happens to a file that another program holds open or whose new name is taken.
+The task renames the video first and its subtitles, NFO file, and pictures after it. When Tabularr or the computer stops in between, the next run of any task that changes files gives those files the video's new name before it starts on its own files. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of {task:edf12298} says what happens to a file that another program holds open or whose new name is taken.
 
 ## Examples
 

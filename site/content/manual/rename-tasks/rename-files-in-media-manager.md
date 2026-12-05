@@ -94,7 +94,7 @@ Sonarr and Radarr leave a folder with the video's name and `.trickplay` after it
 
 ### A run stopped between a video and its subtitles
 
-Tabularr renames the files beside the video that Sonarr or Radarr does not track after the video. When Tabularr or the computer stops in between, the next run of any task that changes files gives those files the video's new name before it starts on its own files. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of Rename from Template says what happens to a file that another program holds open or whose new name is taken.
+Tabularr renames the files beside the video that Sonarr or Radarr does not track after the video. When Tabularr or the computer stops in between, the next run of any task that changes files gives those files the video's new name before it starts on its own files. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of {task:edf12298} says what happens to a file that another program holds open or whose new name is taken.
 
 ## Examples
 

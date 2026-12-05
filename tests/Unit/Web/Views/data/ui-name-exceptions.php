@@ -310,11 +310,6 @@ return [
         'why' => 'The words name the source and the field a rule reads, which names no control.',
     ],
     [
-        'name' => 'Metadata',
-        'sentence' => 'Metadata savers',
-        'why' => 'Metadata savers is a Jellyfin and Emby setting written as they write it, which the names of the help pages do not hold.',
-    ],
-    [
         'name' => 'Forget',
         'sentence' => 'Forget this address',
         'why' => 'Forget this address is a button of the website, which is no part of Tabularr.',
