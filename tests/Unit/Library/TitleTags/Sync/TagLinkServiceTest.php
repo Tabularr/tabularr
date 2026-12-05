@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\TagSyncFixture;
 
 /**
- * Linking a tag here to an app tag by hand, and a link's direction, with two Sonarr instances
+ * Linking a tag here to a connection tag by hand, and a link's direction, with two Sonarr instances
  * whose tag 7 is a different tag on each.
  */
 final class TagLinkServiceTest extends TestCase
@@ -222,7 +222,7 @@ final class TagLinkServiceTest extends TestCase
     }
 
     /**
-     * Linking another app tag in place of a held link removes the held one with what it pulled,
+     * Linking another connection tag in place of a held link removes the held one with what it pulled,
      * and queues nothing for the tag that took its id.
      */
     public function testLinkingAnotherAppTagReplacesTheHeldLink(): void

@@ -697,7 +697,7 @@ final class TitleTagPartialsTest extends TestCase
     }
 
     /**
-     * The link to an app's tag settings names the app, in the teal of a reference link, on a line
+     * The link to a connection's tag settings names the connection, in the teal of a reference link, on a line
      * of its own under the section's note, because "in Sonarr" does not fit beside the note.
      */
     public function testTheTagSettingsLinkNamesItsAppOnALineOfItsOwn(): void

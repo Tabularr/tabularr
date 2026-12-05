@@ -668,7 +668,7 @@ final class TitleTagConfigurationTransferTest extends TestCase
         self::assertSame(0, $this->scalar($target, 'SELECT COUNT(*) FROM tags'));
     }
 
-    /** An unknown app would steer the sync's SQL at no satellite, so the file is refused and rolled back. */
+    /** An unknown kind of connection would steer the sync's SQL at no satellite, so the file is refused and rolled back. */
     public function testALinkForAnUnknownAppRefusesTheFile(): void
     {
         [$target, $transfer] = $this->installation(self::TARGET_CONNECTIONS);

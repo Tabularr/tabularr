@@ -181,7 +181,7 @@ final class TagConfirm
      */
     public static function editorUnlink(TagEditorTag $editor, TagViewLink $link): array
     {
-        // A held link's id names another app tag now, which is the one the skip leaves out and
+        // A held link's id names another connection tag now, which is the one the skip leaves out and
         // the one a clear would take off, so the confirm names it and offers no clear. A link
         // whose number the app no longer has offers no clear either, because nothing holds it.
         $remote = match (true) {

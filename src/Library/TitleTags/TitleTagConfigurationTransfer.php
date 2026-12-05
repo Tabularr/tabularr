@@ -783,7 +783,7 @@ final class TitleTagConfigurationTransfer
             }
             // A Sonarr, Radarr, or Lidarr link keeps the name the file gives it, so a catalog
             // that names the number otherwise holds the link until a person keeps the new name
-            // or links another app tag, as HeldTagLink says. A Plex link is keyed by its name
+            // or links another connection tag, as HeldTagLink says. A Plex link is keyed by its name
             // and takes the catalog's spelling of it, and a link with no name in the file takes
             // the catalog's name.
             $known = $this->integrationService->remoteNameFor($type, $connectionId, $key);

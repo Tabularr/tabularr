@@ -1478,7 +1478,7 @@ final class TitleTagControllerTest extends TestCase
         self::assertSame([], $this->publishedTopics);
     }
 
-    /** App tag changes write to the app and the trigger carries what it kept. */
+    /** Connection tag changes write to the connection, and the trigger carries what it kept. */
     public function testSavingAppTagChangesWritesToTheAppAndReportsWhatItKept(): void
     {
         $this->seedTitle(1, 'movie');

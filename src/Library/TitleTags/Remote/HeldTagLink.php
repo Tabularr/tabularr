@@ -15,7 +15,7 @@ use App\Core\Utils\RowCast;
  * number, and also when the number is gone from a catalog that still lists other tags, because
  * an app at the same address that lacks the number is as likely another app as one that deleted
  * the tag. A held link sends and pulls nothing until a person keeps it under the new name, links
- * another app tag, or unlinks it. An empty catalog holds no link while it may be a catalog not
+ * another connection tag, or unlinks it. An empty catalog holds no link while it may be a catalog not
  * read yet or an app that was not ready, and the pull takes that first empty answer as unread, so
  * a title keeps a tag it had only from the app. Once two tag refreshes in a row read the app with
  * no tags at all, which `mediamanager_empty_tag_catalogs` counts, the app has lost every tag, so
