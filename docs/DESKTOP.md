@@ -71,6 +71,8 @@ the window label `main`, and the Startup shortcuts `Tabularr Server.lnk` and `Ta
 | `desktop/src/main.rs` | The windows, the start path, the close contract, and the commands' registration |
 | `desktop/src/args.rs` | The command line: `--port=N`, `--focus`, `--server-stopped`, `--server-restarting`, `--tray`, `--selftest`, and the notification button's URI, and a refusal of anything else |
 | `desktop/src/endpoint.rs` | Which port the Server answers on, starting it, and writing the stop intent |
+| `desktop/src/listener.rs` | Which program holds the Server's port, and whether the window trusts it |
+| `desktop/src/signature.rs` | On macOS, the Developer ID team the window trusts and the check of a program's signature against it |
 | `desktop/src/shape.rs` | The install shape, looked up on every ask |
 | `desktop/src/settings.rs` | The Desktop app's own settings, the Startup shortcut, and the Linux autostart entry |
 | `desktop/src/title_bar.rs` | Whether a window shows the system's title bar for the page in view |
@@ -211,7 +213,9 @@ program, because while the Server is stopped any program of the account can answ
 with a health answer that names Tabularr, such as a Python server or, on a Mac, Docker Desktop's
 port publisher, and the window would load its page. A developer's window, opened with `--port=N`,
 trusts every program of its account, because a checkout serves with `php -S` or a FrankenPHP of
-its own.
+its own. On Windows and Linux the installed Server is known by where its program lies, in a folder
+only an administrator may change, and on macOS by its signature, because a Mac Server's folder
+belongs to the account that runs it.
 
 - On Linux the server side of the connection and every listening socket on the port, in
   `/proc/net/tcp` and `tcp6`, must belong to root or to `tabularr`, the unit's user. The
@@ -228,11 +232,23 @@ its own.
   no right on the process. The walk stops at a parent created after its child, because Windows
   gives a dead process's ID to later processes.
 - On macOS the server side of the connection and every listener on the port among the sockets
-  of the window's own account must be held by the FrankenPHP the supervisor runs, which the
-  kernel names with `proc_pidpath`: the bundle `run-app.sh` builds in the data root,
-  `runtime/frankenphp/<key>.noindex/Tabularr.app/Contents/MacOS/frankenphp`, or the program's
-  own `runtime/frankenphp/frankenphp`, in a copy of the app's Server, in the folder the agent's
-  plist names, or in Homebrew's cellar. The window asks the kernel about each socket of the
+  of the window's own account must be held by a program whose running code carries a valid
+  Developer ID signature of Tabularr's own team. `signature.rs` reads the team from the window's
+  own signature once, with `SecCodeCopySigningInformation`, and checks that signature against the
+  same requirement before it trusts the team. It checks the holder's running code with
+  `SecCodeCheckValidity` against `anchor apple generic`, the Developer ID intermediate and leaf
+  fields, and that team as the leaf's `subject.OU`. The Server in the app, the copy of it in the
+  data root, and the bundle `run-app.sh` builds there carry that signature wherever they lie, and so
+  does a Homebrew Server when its tarball's `frankenphp` is signed the same way, while a program
+  that Tabularr did not sign is refused in any of their folders, so a file put where a stopped
+  Server's program lies gets neither the page nor the commands. Such a program on the port gets
+  the splash, which names it and the file it runs, says that the window opens only a Server that
+  carries Tabularr's signature, and lists the ways out. A window without a Developer ID signature,
+  which is every development build unless it was compiled with the team in
+  `TABULARR_DEV_TEAM_ID`, trusts no program on the port, and its splash says so and that
+  `--port=N` opens a server of the developer's own. A release build always carries the signature,
+  and the team comes from that signature rather than from the build, so no build setting widens
+  what a release trusts. The window asks the kernel about each socket of the
   account's processes with `proc_pidfdinfo`, and about nothing else, because a question about a
   file on a share whose server has gone silent waits in the kernel until macOS unmounts the
   share, up to ten minutes later, and `lsof` asks about every open file. macOS shows an account
@@ -305,7 +321,12 @@ and on macOS one whose connection the Server did not accept within 2 s.
    account's processes and its own report could not name the program. The window finds it as
    `ss -p` does: the listening socket's inode comes from `/proc/net/tcp`, and the process is the
    one of the account's own whose `/proc/<pid>/fd` holds that socket. Reading those links opens
-   no file, so a share that stopped answering cannot hold the walk.
+   no file, so a share that stopped answering cannot hold the walk. The report calls the program
+   another copy of Tabularr only when `/proc/<pid>/exe` is the package's own
+   `/opt/tabularr/runtime/frankenphp/frankenphp`, with or without the ` (deleted)` an upgrade
+   leaves on a program that still runs, because any program can be called frankenphp, and it
+   calls every other program another program. Each program stands on a line of its own,
+   indented by four spaces, as in the Server's own report.
 
 Neither Windows branch goes through `start-app.ps1`. That script is a dispatcher above the
 window, and nothing it dispatches to may call back into it.
@@ -367,6 +388,13 @@ apps, in Task Manager, in the taskbar's list of icons, and on each notification.
 - An account that has nothing to control the server with gets no controls, and Exit asks it nothing.
   Exit in the middle of a restart closes the icon once the service is started again. What the menu
   was asked to do and could not is said in a dialog, but for a declined prompt.
+- Every dialog of the icon, its questions, its messages, and the startup problem, is drawn by
+  `TrayDialog.cs` in the shape of a Windows task dialog, with a heading, the text, and a strip of
+  buttons. The dialog wraps the text itself, so no paragraph ends with one word alone on its last
+  line, draws a line that starts with `- ` as an item of a list, and shows a line indented by four
+  spaces, a path or a command, on a line of its own in a monospace font, with the text at least as
+  wide as the widest such line, so the startup problem's program path stays whole. It stays light on
+  a dark desktop, as Windows' own message boxes do.
 - Libraries come from System32 and the framework's folders, and its icons are compiled in. It starts
   the shell and `start-app.ps1` from the program folder, which only an administrator may change, and
   `powershell.exe` by its full path.
@@ -511,6 +539,23 @@ window closed to the tray. Linux and macOS bring the open window forward at ever
 as their docks and app menus do, and `what_a_later_launch_asks` in `main.rs` reads a launch for
 both. One process is required, because the process owns the close contract and two processes
 would each believe they held the last window.
+
+One process shows one server, so a later launch with `--port=N` for another port still opens its
+window on the running process's server, and that window shows the dialog Tabularr Kept Its Port,
+which names the port kept and the one asked for, and says to close every Tabularr window and then
+open Tabularr again with `--port=N`. On Linux and macOS the dialog says to quit Tabularr from its
+icon in the tray or the menu bar instead.
+
+A later launch reaches the running process through `tauri-plugin-single-instance`, a named mutex
+and a hidden window that receives `WM_COPYDATA`. The plugin is a copy of 2.4.3 in
+`desktop/crates/tauri-plugin-single-instance`, which `[patch.crates-io]` in `desktop/Cargo.toml`
+puts in place of the published one, because the published one joins the arguments with `|`, so an
+argument that holds one arrived as two, and a launch that found the mutex before the running
+process had made its hidden window exited with its arguments lost. The copy sends the working
+folder and each argument with its length, and a later launch waits up to 10 s for the hidden
+window, becoming the first instance itself if the running process ends meanwhile. Its own tests
+send an argument that holds `|`, an empty argument, and one in another script, and refuse a
+message cut short.
 
 - The window process takes the app ID `com.tabularr.tabularr.shell`, which the Start menu
   shortcut declares, before its first window opens, so a window opened from the desktop icon

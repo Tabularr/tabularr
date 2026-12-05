@@ -220,6 +220,25 @@ impl Endpoint {
         }
     }
 
+    /// What the splash says when a program of this account holds the port without the signature of
+    /// Tabularr's team, or None when none does. A developer's window trusts every program of its
+    /// account, so it says nothing.
+    #[cfg(target_os = "macos")]
+    pub fn unsigned_holder_report(&self) -> Option<String> {
+        if self.port_overridden {
+            return None;
+        }
+        let (holder, program) = crate::listener::unsigned_listener(self.port())?;
+
+        Some(crate::unsigned_holder_report(
+            self.port(),
+            &holder,
+            &program,
+            &self.data_dir.join("config.json"),
+            crate::signature::trusted().is_some(),
+        ))
+    }
+
     /// Is Tabularr answering?
     ///
     /// The health response identifies the app before this window opens the port. It is a 200

@@ -39,6 +39,23 @@ final class SettingsLayoutPicksTest extends TestCase
         self::assertStringNotContainsString('flex: none;', $body);
     }
 
+    /**
+     * Below 960 px a section's actions stand on a line of their own under the description, lined up
+     * with its text, so the narrow rule lifts the wide rule's half-width limit. With the limit the box
+     * never took the whole line, and its indent pushed Status's Measure Now to the middle of the head.
+     */
+    #[Test]
+    public function aSectionsActionsTakeTheirOwnLineBelow960Pixels(): void
+    {
+        preg_match('/@media \(width < 960px\) \{(?:(?!@media).)*?\n    \.settings-section-actions \{([^}]*)\}/s', $this->sheet('settings-shell.css'), $rule);
+        $body = $rule[1] ?? '';
+
+        self::assertStringContainsString('flex-basis: 100%;', $body);
+        self::assertStringContainsString('max-width: none;', $body);
+        self::assertStringContainsString('justify-content: flex-start;', $body);
+        self::assertStringContainsString('padding-left: calc(30px + var(--space-6));', $body);
+    }
+
     /** Field Order's Not Used line shows only while a source stands under it. */
     #[Test]
     public function theNotUsedLineHidesWhileNothingIsUnderIt(): void

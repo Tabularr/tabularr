@@ -1053,8 +1053,11 @@
         flex-wrap: wrap;
     }
 
+    /* The actions take a line of their own under the description, lined up with its text after
+       the icon tile, so the wide rule's half-width limit goes, which would keep them beside it. */
     .settings-section-actions {
         flex-basis: 100%;
+        max-width: none;
         justify-content: flex-start;
         padding-left: calc(30px + var(--space-6));
     }

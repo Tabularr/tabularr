@@ -99,7 +99,8 @@ final class AmericanSpellingTest extends TestCase
     /**
      * Directory prefixes exempt for the same reason as {@see EXEMPT_FILES}.
      *
-     * `shaka/` and `libbitsub/` are vendored upstream builds, the fonts carry their own licenses, and
+     * `shaka/` and `libbitsub/` are vendored upstream builds, `desktop/crates/` holds upstream Rust
+     * crates the desktop window takes in place of the published ones, the fonts carry their own licenses, and
      * `deploy/notices/` holds the license texts of the programs a package bundles, as each wrote it, carried so that an upgrade is
      * a file copy. `PlayerVendoringTest` holds them to what they are, and respelling a
      * minified bundle would be an unreviewable diff against a file nobody here wrote.
@@ -107,6 +108,7 @@ final class AmericanSpellingTest extends TestCase
     private const array EXEMPT_DIRS = [
         'brand/logo/fonts/',
         'deploy/notices/',
+        'desktop/crates/',
         'web/assets/fontawesome/',
         'web/assets/shaka/',
         'web/assets/js/libbitsub/',
