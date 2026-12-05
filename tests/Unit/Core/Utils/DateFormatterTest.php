@@ -93,6 +93,25 @@ final class DateFormatterTest extends TestCase
         self::assertSame('until soon', $relative->untilDay('soon'));
     }
 
+    /**
+     * A day that has passed, after "on", keeps its whole date in every format, because "on 2 days
+     * ago" is no sentence, and today is the configured zone's today.
+     */
+    public function testAPassedDayKeepsItsDate(): void
+    {
+        self::assertSame('on 2026-12-03', (new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC'))->onPassedDay('2026-12-03'));
+        if (class_exists(\IntlDateFormatter::class)) {
+            self::assertSame('on Dec 3, 2026', (new DateFormatter(DateFormatter::FORMAT_LOCALE, 'UTC', 'en_US'))->onPassedDay('2026-12-03'));
+        }
+        $relative = new DateFormatter(DateFormatter::FORMAT_RELATIVE, 'UTC');
+        self::assertSame('on December 3, 2025', $relative->onPassedDay('2025-12-03'));
+        $today = new \DateTimeImmutable('today', new \DateTimeZone('UTC'));
+        $passed = $today->modify('-3 days');
+        self::assertSame('on ' . $passed->format('F j, Y'), $relative->onPassedDay($passed->format('Y-m-d')));
+        self::assertSame($today->format('Y-m-d'), $relative->today());
+        self::assertSame((new \DateTimeImmutable('now', new \DateTimeZone('Pacific/Kiritimati')))->format('Y-m-d'), (new DateFormatter(DateFormatter::FORMAT_ISO, 'Pacific/Kiritimati'))->today());
+    }
+
     /** A value that is no `YYYY-MM-DD` day is shown as it came. */
     public function testATextThatIsNoDayStaysAsItIs(): void
     {

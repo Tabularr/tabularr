@@ -172,7 +172,9 @@ All notable changes to this project are documented here. The format follows
   from, and *your choice* for one you chose. A library set to Alternate reads *Alternate, which is
   TVDB Aired*. The row of the order Tabularr uses is tagged *Used in Tabularr*, and *In Plex* says
   *Offered (Current)* on the order the series is set to in Plex, *Offered (Library Default)* on its
-  library's order where the series follows its library, and *Current until December 3* on TVDB's.
+  library's order where the series follows its library, and on TVDB's, where it said *Until
+  December 3, 2026* after that day had passed, *Plex stopped offering it on December 3, 2026*, as
+  the warning of Set Episode Order in Plex now says too.
 
 - **UI — The comparison of Episode Matching names its Baseline and Compared choices, and stays in
   sight.** A line under each menu of *Compare* says how its choice shows in the season tables, in
