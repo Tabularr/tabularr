@@ -235,6 +235,79 @@ final class ScanProgressReporterScanAndUpdateReplayTest extends TestCase
         $this->step(ScanPhase::merge(), 78.3, self::OTHER_TITLES);
     }
 
+    /**
+     * A deep scan of a library nothing changed in, as the lab's guest ran it over the large copy's
+     * movies and over its series on 2026-12-04: the walk finds nothing new, and the TMDB and
+     * TheTVDB lanes ask about every title again side by side, one request a movie and three to
+     * four a series at the limiter's 20 a second. The bar keeps within 10 points of the time.
+     * Priced by the walk's new titles, of which there are none, the movies' bar read 48% when the
+     * walk ended and crept to 98% over the next 29 minutes.
+     *
+     * @param array<string, float> $laneSeconds Each provider lane's time, from the guest's run.
+     */
+    #[DataProvider('deepScansOfAnUnchangedLibrary')]
+    public function testADeepScanOfAnUnchangedLibraryKeepsToItsElapsedTime(string $kind, int $files, int $titles, float $walkSeconds, array $laneSeconds, float $mergeSeconds): void
+    {
+        $this->start(ScanGates::deepScanAndUpdate(), self::PROVIDERS);
+        $reporter = $this->reporter;
+        $providers = array_map(static fn(string $type): ScanPhase => ScanPhases::of($type), self::PROVIDERS);
+        $reporter->laneProviders($providers);
+
+        $reporter->beginPhase(ScanPhase::reconcile(), 0, 'building file list…');
+        $reporter->expectTitles([$kind => $titles]);
+        $reporter->sizeWorkload(new ScanWorkload(knownOtherFiles: $files));
+        $this->walk($walkSeconds, static fn(float $share) => $reporter->advance((int) round($share * $files), $files));
+        $this->atWalkEnd = $this->listener->last()[1];
+        $reporter->endPhase();
+        foreach ([ScanPhase::companions(), ScanPhase::nfo()] as $phase) {
+            if ($reporter->plan()->includes($phase)) {
+                $this->step($phase, 10.0, $titles);
+            }
+        }
+        foreach ($providers as $provider) {
+            $reporter->expectProviderFetches($provider, $titles, $titles, $kind === 'series' ? $titles : 0);
+        }
+
+        // The lanes start with the group, which has no file to read, and run on into their stages.
+        $lanesStart = $this->clock->now;
+        $reporter->beginConcurrentGroup($reporter->plan()->enrichmentPhases(), ScanPhase::mediaInfo(), 'starting');
+        $reporter->sizeMediaInfo(0, 0);
+        $this->moveTo($lanesStart + 1.0);
+        $reporter->endConcurrentGroup();
+        $lanesDone = static fn(ScanPhase $phase, float $now): int => (int) round(min(1.0, ($now - $lanesStart) / $laneSeconds[$phase->value]) * $titles);
+        foreach ($reporter->plan()->phases as $stage) {
+            if ($stage->metadataProviderType() === null) {
+                continue;
+            }
+            $reporter->beginPhase($stage, 0, 'finishing the titles the sources answered last');
+            $end = max($this->clock->now, $lanesStart + $laneSeconds[$stage->value]);
+            while ($this->clock->now < $end) {
+                $this->moveTo(min($end, $this->clock->now + 30.0));
+                foreach ($providers as $provider) {
+                    if ($provider === $stage) {
+                        $reporter->advance($lanesDone($provider, $this->clock->now), $titles);
+                    } else {
+                        $reporter->advanceProviderLane($provider, $lanesDone($provider, $this->clock->now), $titles);
+                    }
+                }
+            }
+            $reporter->endPhase();
+        }
+        $this->step(ScanPhase::merge(), $mergeSeconds, $titles);
+
+        [$lead, $lag] = $this->worst($this->clock->now - $this->startedAt);
+        self::assertLessThanOrEqual(10.0, $lead, sprintf('The bar ran %.1f points ahead of the elapsed time, and read %d%% when the walk ended.', $lead, $this->atWalkEnd));
+        self::assertLessThanOrEqual(10.0, $lag, sprintf('The bar ran %.1f points behind the elapsed time.', $lag));
+        self::assertSame(100, $this->listener->last()[1]);
+    }
+
+    /** @return iterable<string, array{string, int, int, float, array<string, float>, float}> */
+    public static function deepScansOfAnUnchangedLibrary(): iterable
+    {
+        yield 'the movies, one request a title' => ['movie', 71_707, 35_792, 10.0, ['thetvdb' => 1_733.0, 'themoviedb' => 1_796.0], 58.0];
+        yield 'the series, three to four requests a title' => ['series', 683_291, 10_761, 104.0, ['thetvdb' => 2_159.0, 'themoviedb' => 2_123.0], 19.0];
+    }
+
     /** @param list<string> $types */
     private function start(ScanGates $gates, array $types): void
     {

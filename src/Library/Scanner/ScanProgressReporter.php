@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
+use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
@@ -1058,12 +1059,20 @@ final class ScanProgressReporter implements WorkProgressListener
      */
     private function providerSecondsFor(ScanPhase $phase, int $total): float
     {
+        $everyTitle = $this->plan->forces($phase);
         $counted = $this->providerDue[$phase->value] ?? null;
         if ($counted !== null) {
-            return $this->costs->providerSeconds($phase, max($total, $counted['due']), $counted['due'], $counted['due'] > 0 ? $counted['dueSeries'] / $counted['due'] : 0.0);
+            return $this->costs->providerSeconds($phase, max($total, $counted['due']), $counted['due'], $counted['due'] > 0 ? $counted['dueSeries'] / $counted['due'] : 0.0, $everyTitle);
         }
         $newSeries = $this->workload->newSeriesTitles ?? 0;
         $newOther = $this->workload->newOtherTitles ?? 0;
+        if ($everyTitle) {
+            // A pass that asks about every title fetches each one it counts, the database's too.
+            $series = ($this->knownTitles[MediaKind::Series->value] ?? 0) + $newSeries;
+            $titles = $series + ($this->knownTitles[MediaKind::Movie->value] ?? 0) + $newOther - $newSeries;
+
+            return $this->costs->providerSeconds($phase, $total, $total, $titles > 0 ? $series / $titles : 0.0, true);
+        }
 
         return $this->costs->providerSeconds($phase, $total, $this->workload->newOtherTitles ?? $total, $newOther > 0 ? $newSeries / $newOther : 0.0);
     }

@@ -331,6 +331,12 @@ All notable changes to this project are documented here. The format follows
   new library, and it did that in one write, so another change made meanwhile, such as a setting
   saved or a task started, waited up to 2.4 seconds for a path of 317,000 files. It now writes the
   files in parts of at most 500 folders, and such a change waits at most about 0.3 seconds.
+- **Library — The progress bar of Deep Scan & Update keeps to the time while TMDB and TheTVDB are
+  asked again.** Deep Scan & Update asks TMDB and TheTVDB about every movie and series in its
+  scope, but its bar priced those steps by the new titles the file scan found, which in a library
+  with nothing new is none. Over a library of 35,792 movies the bar read about half when the file
+  scan ended after 30 seconds and crept to 98% over the next 29 minutes. The bar now prices each of
+  those steps by every title in scope and the requests each title takes.
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
   When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`
