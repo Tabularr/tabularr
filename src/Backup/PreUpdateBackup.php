@@ -41,7 +41,9 @@ final readonly class PreUpdateBackup implements UpdateBackup
         // needs its room.
         $this->copies->removeStoppedRuns($dbPath, $this->runLock);
         $stem = PreUpdateBackupName::stem(AppVersion::display(), $fromVersion, time());
-        $made = $this->runLock->whileRunning(fn(): WaitingCopyOutcome => $this->copies->make($db, $dbPath, $stem, intoTheFolder: true));
+        // The copy is made and checked before any schema step, and compressed once the update has
+        // finished, by PreUpdateBackupCompression, so Tabularr is not held back while it is.
+        $made = $this->runLock->whileRunning(fn(): WaitingCopyOutcome => $this->copies->make($db, $dbPath, $stem, intoTheFolder: true, compressLater: true));
         if ($made->path !== '') {
             $this->logger->info('Backed up the database before the update to ' . $made->path
                 . (dirname($made->path) === $made->backupFolder ? '.' : '. Tabularr moves it to ' . $made->backupFolder . ' once the update finishes.'), LogCategory::forClass(self::class));

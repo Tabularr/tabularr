@@ -321,6 +321,11 @@ All notable changes to this project are documented here. The format follows
   corrected, 36,758 files on a large library in each run. Such a file is now written and counted
   only when its content changed. The first Deep Scan & Update after the update writes each one
   once more.
+- **Performance — An update that changes the database opens Tabularr again sooner.** Before it
+  changes the database, an update copies it and checks the copy, and it then compressed the copy
+  too while Tabularr showed its update page, about two minutes for a database of 7 GB. Tabularr now
+  compresses that backup once the update has finished and its pages are open again. The backup is
+  still made and checked before the update changes anything.
 - **Performance — Moving a large library path to another library no longer holds up other
   changes.** After *Move to Library…* answers, Tabularr points every file under the path at its
   new library, and it did that in one write, so another change made meanwhile, such as a setting

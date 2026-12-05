@@ -8,6 +8,7 @@ use App\Backup\BackupRoom;
 use App\Backup\BackupRunLock;
 use App\Backup\BackupWorkingFolder;
 use App\Backup\PreUpdateBackup;
+use App\Backup\PreUpdateBackupCompression;
 use App\Backup\WaitingCopy;
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
@@ -248,16 +249,33 @@ final class SchemaMigratorUpdateBackupTest extends TestCase
      * The real backup lands in the backup folder on the database's disk, under a name that says
      * an update made it, and holds the database as it was before the update.
      */
+    /**
+     * The update waits only for the copy and its check, and the copy is compressed after the update
+     * has finished, because compressing a large database kept Tabularr on its update page for 97 s
+     * more. The copy holds the old schema either way.
+     */
     public function testThePreUpdateBackupIsInTheBackupFolderAndHoldsTheOldSchema(): void
     {
         $backups = $this->tempDir . '/backups';
         mkdir($backups);
+        $backup = $this->preUpdateBackup($backups);
 
-        $this->migrator($this->preUpdateBackup($backups))->migrate();
+        $this->migrator($backup)->migrate();
 
         self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
+        $plainCopies = glob($backups . '/pre_update_*_from_v' . MigrationV81Fixture::VERSION . '_*.db') ?: [];
+        self::assertCount(1, $plainCopies, 'The update compressed its backup before it went on: ' . implode(', ', glob($backups . '/*') ?: []));
+        $copy = new SqliteConnection($plainCopies[0]);
+        self::assertSame(MigrationV81Fixture::VERSION, (int) $copy->querySingle('PRAGMA user_version'));
+        $copy->close();
+
+        $compressed = $this->compression($backups)->compressWaiting();
+
+        self::assertSame(1, $compressed->getValue());
+        self::assertFileDoesNotExist($plainCopies[0]);
         $files = glob($backups . '/pre_update_*_from_v' . MigrationV81Fixture::VERSION . '_*.db' . GzipFile::SUFFIX) ?: [];
         self::assertCount(1, $files, 'One compressed backup in the backup folder: ' . implode(', ', glob($backups . '/*') ?: []));
+        self::assertSame(0, $this->compression($backups)->compressWaiting()->getValue(), 'A compressed backup is compressed once.');
         $plain = $this->tempDir . '/inflated.db';
         self::assertTrue(GzipFile::decompress($files[0], $plain));
         $copy = new SqliteConnection($plain);
@@ -300,7 +318,7 @@ final class SchemaMigratorUpdateBackupTest extends TestCase
         self::assertSame('', $this->state->read()->error);
         self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
         self::assertDirectoryDoesNotExist($stopped);
-        self::assertCount(1, glob($backups . '/pre_update_*.db' . GzipFile::SUFFIX) ?: []);
+        self::assertCount(1, glob($backups . '/pre_update_*.db') ?: []);
     }
 
     /** A backup that still runs in another process holds the lock, so its working copy is left alone. */
@@ -347,15 +365,39 @@ final class SchemaMigratorUpdateBackupTest extends TestCase
     private function preUpdateBackup(string $backups, ?BackupRoom $room = null): PreUpdateBackup
     {
         $logger = self::createStub(LoggerInterface::class);
+
+        return new PreUpdateBackup(
+            $this->waitingCopy($backups, $room),
+            BackupRunLock::in($this->tempDir . '/runtime'),
+            $logger,
+        );
+    }
+
+    private function compression(string $backups): PreUpdateBackupCompression
+    {
+        return new PreUpdateBackupCompression(
+            $this->config($backups),
+            $this->library,
+            $this->waitingCopy($backups),
+            BackupRunLock::in($this->tempDir . '/runtime'),
+            self::createStub(LoggerInterface::class),
+        );
+    }
+
+    private function waitingCopy(string $backups, ?BackupRoom $room = null): WaitingCopy
+    {
+        $logger = self::createStub(LoggerInterface::class);
+
+        return new WaitingCopy($this->config($backups), new SqliteIntegrityCheck(new SqliteRunnerFactory(), $logger), new SqliteRunnerFactory(), $logger, room: $room ?? new BackupRoom());
+    }
+
+    private function config(string $backups): Config
+    {
         $config = self::createStub(Config::class);
         $config->method('getDbBackupDir')->willReturn($backups);
         $config->method('getConfigJsonPath')->willReturn($this->tempDir . '/config.json');
 
-        return new PreUpdateBackup(
-            new WaitingCopy($config, new SqliteIntegrityCheck(new SqliteRunnerFactory(), $logger), new SqliteRunnerFactory(), $logger, room: $room ?? new BackupRoom()),
-            BackupRunLock::in($this->tempDir . '/runtime'),
-            $logger,
-        );
+        return $config;
     }
 
     /** Every schema row and the header, which a step or the walk's own tables would change. */
