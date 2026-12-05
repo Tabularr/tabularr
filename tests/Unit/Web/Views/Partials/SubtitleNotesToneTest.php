@@ -23,7 +23,9 @@ final class SubtitleNotesToneTest extends TestCase
             'outOfBand' => false,
         ]);
 
-        self::assertSame(1, preg_match('#<p class="([^"]*)">Only the first 2,000#', $html, $match), 'The note is drawn.');
+        // The text is one flow container, because a callout lays its children out in a row, and a
+        // bare text with the option name beside it would stand in three columns.
+        self::assertSame(1, preg_match('#<p class="([^"]*)"><span>Only the first 2,000(?:(?!</span>).)*<span class="option-name">Edit Subtitles</span>(?:(?!</span>).)*fewer\.</span></p>#s', $html, $match), 'The note is drawn as one span.');
         $classes = $match[1] ?? '';
         self::assertStringContainsString('callout--info', $classes);
         self::assertStringNotContainsString('callout--warning', $classes);
