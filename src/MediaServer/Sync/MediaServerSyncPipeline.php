@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Progress\NullWorkProgress;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\FolderRoots;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\MusicTagIdentityRefiner;
@@ -681,10 +682,8 @@ final class MediaServerSyncPipeline
             if ($library->id === '' || $library->kind === null) {
                 continue;
             }
-            $held = array_values(array_filter(
-                $paths,
-                fn(string $path): bool => self::overlapsAnyPath($library->locations, $run->pathMapper, [$path]),
-            ));
+            $folders = self::libraryFolders($library, $run->pathMapper);
+            $held = array_values(array_filter($paths, static fn(string $path): bool => $folders->overlaps($path)));
             if ($held !== []) {
                 $state = $adapter->libraryState($run, $library);
                 $scan = $state === null ? '' : $adapter->libraryScanStamp($run, $state);
@@ -1027,12 +1026,16 @@ final class MediaServerSyncPipeline
             return [[], $stats];
         }
         $resolved = [];
+        $libraryFolders = [];
+        foreach ($libraries->getValue() as $library) {
+            $libraryFolders[$library->id] = self::libraryFolders($library, $run->pathMapper);
+        }
         foreach ($wanted as $titleId => [$ids, $kind]) {
             $path = (string) $candidates[$titleId]['title_path'];
             $holding = array_values(array_filter(
                 $libraries->getValue(),
                 static fn(MediaServerLibrary $library): bool => $library->id !== '' && ($kind === null || $library->kind === $kind)
-                    && self::overlapsAnyPath($library->locations, $run->pathMapper, [$path]),
+                    && $libraryFolders[$library->id]->overlaps($path),
             ));
             $libraryKind = count($holding) === 1 ? $holding[0]->kind : null;
             if ($libraryKind !== null && in_array($libraryKind, self::TARGETABLE_KINDS, true)) {
@@ -1925,6 +1928,29 @@ final class MediaServerSyncPipeline
         }
 
         return array_map(strval(...), array_keys($folders));
+    }
+
+    /**
+     * The library's folders on this machine, as {@see overlapsAnyPath()} compares them, keyed once so a
+     * caller can ask about many title paths at the cost of a few lookups each. Asking
+     * {@see overlapsAnyPath()} about each path maps and spells every location again for each one, which
+     * made a lab scan's library marks for one Jellyfin take minutes with 25 library folders.
+     */
+    public static function libraryFolders(MediaServerLibrary $library, PathMapper $pathMapper): FolderRoots
+    {
+        $folders = [];
+        foreach ($library->locations as $location) {
+            foreach ($pathMapper->toLocalCandidates($location) as $candidate) {
+                $local = PathNormalizer::normalize($candidate);
+                // A location at the root of a filesystem normalizes to nothing and overlaps no
+                // path, as in overlapsAnyPath().
+                if ($local !== '') {
+                    $folders[] = $local;
+                }
+            }
+        }
+
+        return FolderRoots::of($folders);
     }
 
     /**

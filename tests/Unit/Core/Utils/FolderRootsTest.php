@@ -47,6 +47,40 @@ final class FolderRootsTest extends TestCase
         self::assertFalse(FolderRoots::of(['/media/TV'], HostPlatform::Linux)->holds('/media/tv/Show/a.mkv'));
     }
 
+    /** @return iterable<string, array{list<string>, string, bool}> */
+    public static function overlaps(): iterable
+    {
+        yield 'the folder itself' => [['/media/Series'], '/media/Series', true];
+        yield 'a folder under it' => [['/media/Series'], '/media/Series/Show', true];
+        yield 'the folder above, which holds it' => [['/media/Series'], '/media', true];
+        yield 'a folder two above' => [['/media/Series/Kids'], '/media', true];
+        yield 'a sibling whose name starts the same' => [['/media/Series'], '/media/Series-LQ', false];
+        yield 'a folder that holds only a sibling' => [['/media/Series'], '/media/Ser', false];
+        yield 'another folder' => [['/media/Series'], '/elsewhere/Show', false];
+        yield 'a Windows drive that holds it' => [['D:/TV/Kids'], 'D:\\TV', true];
+        yield 'the host of a network share' => [['//nas/media/Series'], '//nas/media', true];
+        yield 'the filesystem root as a folder' => [['/'], '/anything', true];
+        yield 'no folders' => [[], '/media', false];
+    }
+
+    /**
+     * A path overlaps the set when it is one of the folders, lies under one, or holds one, as a
+     * scan's folder overlaps a media server library that holds it or that it holds.
+     *
+     * @param list<string> $folders
+     */
+    #[DataProvider('overlaps')]
+    public function testOverlapsAPathThatIsUnderOrAboveOneOfItsFolders(array $folders, string $path, bool $overlaps): void
+    {
+        self::assertSame($overlaps, FolderRoots::of($folders, HostPlatform::Linux)->overlaps($path));
+    }
+
+    public function testComparesTheFoldersAboveAsTheHostDoes(): void
+    {
+        self::assertTrue(FolderRoots::of(['D:/TV/Kids'], HostPlatform::Windows)->overlaps('d:/tv'));
+        self::assertFalse(FolderRoots::of(['/media/TV/Kids'], HostPlatform::Linux)->overlaps('/media/tv'));
+    }
+
     public function testASetOfBlankFoldersIsEmpty(): void
     {
         self::assertTrue(FolderRoots::of(['', ' '])->isEmpty());

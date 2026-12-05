@@ -153,6 +153,11 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             return [];
         }
         $located = [];
+        // Each library's folders are keyed once for every title, see MediaServerSyncPipeline::libraryFolders().
+        $libraryFolders = [];
+        foreach ($listing->getValue() as $library) {
+            $libraryFolders[$library->id] = MediaServerSyncPipeline::libraryFolders($library, $run->pathMapper);
+        }
         foreach ($titles as $titleId => $title) {
             $kind = MediaKind::fromTitleKind($title['kind']);
             if ($kind !== MediaKind::Movie && $kind !== MediaKind::Series) {
@@ -161,7 +166,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             $libraries = array_filter(
                 $listing->getValue(),
                 static fn(MediaServerLibrary $library): bool => $library->id !== '' && $library->kind === $kind
-                    && MediaServerSyncPipeline::overlapsAnyPath($library->locations, $run->pathMapper, [$title['title_path']]),
+                    && $libraryFolders[$library->id]->overlaps($title['title_path']),
             );
             // Each library searched is a read of it, which a scan's settle needs to close a first
             // fill, see MediaServerLibraryFills::close().
