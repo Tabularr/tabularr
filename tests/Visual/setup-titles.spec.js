@@ -7,6 +7,9 @@ const PAGES = ["/setup/welcome", "/setup/connections", "/setup/libraries", "/set
 
 for (const [width, height] of [[720, 580], [950, 800], [1440, 900]]) {
     test(`setup titles stand in one place at ${width}`, async ({page}) => {
+        // Nine pages in one test take the time of three, because each page boots Tabularr again
+        // under the fixture's `php -S`, which a machine busy with other work makes slower.
+        test.slow();
         await page.setViewportSize({width, height});
         const places = [];
         for (const path of PAGES) {
