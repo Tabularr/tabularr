@@ -228,6 +228,8 @@ final class ViewEchoScanner
         'SettingsUnitChip::html' => \App\Web\Presenters\SettingsUnitChip::class,
         // A chip whose 0 means something of its own escapes its unit, that meaning, and the one it shows.
         'SettingsUnitChip::withZeroLabel' => \App\Web\Presenters\SettingsUnitChip::class,
+        // A view's icon escapes the classes of the one view it is given inside a fixed tag.
+        'MediaViewIcon::html' => \App\Web\Presenters\MediaViewIcon::class,
         // A name's mark escapes the one name it is given inside a fixed span.
         'OptionName::html' => \App\Web\Presenters\OptionName::class,
         // A text's marks escape the text around each mark and the name inside it.

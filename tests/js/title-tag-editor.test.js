@@ -45,6 +45,41 @@ describe("title tag editor", () => {
         expect(chip?.querySelector("i.fa-star")).not.toBeNull();
     });
 
+    it("shows No Color only while a color is chosen, and clears the color with it", () => {
+        const form = renderEditor();
+        form.insertAdjacentHTML("beforeend", '<button type="button" data-ttag-editor-no-color data-action="ttag-editor.no-color">No Color</button>');
+        const noColor = /** @type {HTMLButtonElement} */ (form.querySelector("[data-ttag-editor-no-color]"));
+
+        noColor.click();
+
+        expect(/** @type {HTMLInputElement} */ (form.querySelector("[data-ttag-editor-color]")).value).toBe("");
+        expect(form.querySelector(".ttag-swatch.is-selected")).toBeNull();
+        expect(noColor.hidden).toBe(true);
+        expect(document.querySelector("[data-ttag-editor-tag] .title-tag-chip")?.textContent).toContain("Keep forever");
+
+        setEditorColor(form, "style-teal");
+        expect(noColor.hidden).toBe(false);
+    });
+
+    it("clears a bulk color or icon when its action leaves Choose", () => {
+        document.body.innerHTML = `
+            <form>
+                <input type="hidden" name="color" data-ttag-editor-color value="style-red">
+                <input type="hidden" name="icon" data-ttag-editor-icon value="fa-star">
+                <input type="hidden" name="color_action" value="keep" data-action-change="ttag-editor.bulk-appearance">
+                <input type="hidden" name="icon_action" value="clear" data-action-change="ttag-editor.bulk-appearance">
+                <div data-ttag-bulk-appearance-picker="color"><button type="button" class="ttag-swatch is-selected" data-color="style-red"></button></div>
+                <div data-ttag-bulk-appearance-picker="icon"></div>
+            </form>`;
+        const form = /** @type {HTMLFormElement} */ (document.querySelector("form"));
+
+        form.querySelector('input[name="color_action"]')?.dispatchEvent(new Event("change", {bubbles: true}));
+
+        expect(/** @type {HTMLInputElement} */ (form.querySelector('input[name="color"]')).value).toBe("");
+        expect(/** @type {HTMLInputElement} */ (form.querySelector('input[name="icon"]')).value).toBe("");
+        expect(form.querySelector(".ttag-swatch.is-selected")).toBeNull();
+    });
+
     /** New Group… carries the tag's unsaved fields to the group dialog, with the group it had. */
     it("opens the group dialog from New Group with the tag's fields", () => {
         document.body.innerHTML = `

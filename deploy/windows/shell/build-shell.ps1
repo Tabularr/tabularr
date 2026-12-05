@@ -176,11 +176,21 @@ if (-not $SkipWindow) {
 
     Write-Log "building TabularrShell.exe (cargo --release, $desktopDir)"
 
+    # Only rustup's cargo reads desktop\rust-toolchain.toml. A cargo installed another way compiles
+    # with its own version and says nothing, so the version it answers in desktop\ is compared with
+    # the pin before anything compiles.
+    $pinned = [regex]::Match((Get-Content -Raw -LiteralPath (Join-Path $desktopDir 'rust-toolchain.toml')), '(?m)^channel\s*=\s*"([0-9][0-9.]*)"').Groups[1].Value
+
     $previousPreference = $ErrorActionPreference
     $previousLocation = Get-Location
     $ErrorActionPreference = 'Continue'
     try {
         Set-Location -LiteralPath $desktopDir
+        $cargoVersion = (& $Cargo --version) -join ' '
+        if ($cargoVersion -notmatch ("^cargo " + [regex]::Escape($pinned) + " ")) {
+            throw ("The cargo at $Cargo answers '$cargoVersion' in $desktopDir, and desktop\rust-toolchain.toml " +
+                "pins Rust $pinned. Only rustup's cargo follows the pin, so put rustup's cargo first on the PATH, or pass it as -Cargo.")
+        }
         & $Cargo rustc --release --locked -- -D warnings
         $cargoExit = $LASTEXITCODE
     } finally {

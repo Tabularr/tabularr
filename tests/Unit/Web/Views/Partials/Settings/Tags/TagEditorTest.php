@@ -37,7 +37,8 @@ final class TagEditorTest extends TestCase
 
         $chipHtml = $expectedLabel === '' ? '' : TitleTagChip::render([
             'label' => $expectedLabel,
-            'color' => 'style-violet',
+            // A new tag starts with no color, and an existing one shows its saved color.
+            'color' => $existing ? 'style-violet' : '',
             'icon' => $existing ? 'fa-star' : '',
         ]);
         self::assertStringContainsString(

@@ -78,7 +78,7 @@ function speed_run_get(string $url): array
 {
     $context = stream_context_create(['http' => [
         'method' => 'GET',
-        'header' => "Accept: text/html,application/json\r\nX-Requested-With: XMLHttpRequest\r\n",
+        'header' => SpeedRunHeaders::of((string) parse_url($url, PHP_URL_PATH)),
         'ignore_errors' => true,
         'timeout' => 300,
     ]]);

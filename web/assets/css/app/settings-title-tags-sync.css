@@ -13,10 +13,6 @@
     margin-top: var(--space-3);
 }
 
-.ttag-sync-appearance > .ttag-custom-color {
-    justify-self: start;
-}
-
 .ttag-sync-appearance .icon-picker-actions {
     margin-top: 0;
 }

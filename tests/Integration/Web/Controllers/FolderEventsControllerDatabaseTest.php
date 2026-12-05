@@ -56,6 +56,18 @@ final class FolderEventsControllerDatabaseTest extends ControllerDatabaseTest
         $this->db->exec('UPDATE media_files SET media_item_id = ' . (100 + $volume) . ' WHERE id = ' . (100 + $volume));
     }
 
+    /**
+     * A NUL byte encoded twice reaches the controller as `%00`, which the second decode refuses
+     * with a log line, so the folder reads as not named rather than as outside every library.
+     */
+    public function testAPathWithANulByteEncodedTwiceIsRefusedAndLogged(): void
+    {
+        \App\Core\Http\InputNulByteRefusals::take();
+
+        $this->assertHtml($this->events(path: $this->title . '%00'), 400, ['Folder path is required.']);
+        self::assertCount(1, \App\Core\Http\InputNulByteRefusals::take());
+    }
+
     public function testATitlesEventsReadNewestFirst(): void
     {
         $this->row(11, $this->title . '/a.mkv', '2026-09-01 10:00:00', '2026-09-05 10:00:00', 'renamed', 'h1');

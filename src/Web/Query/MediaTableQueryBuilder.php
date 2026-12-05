@@ -51,7 +51,7 @@ class MediaTableQueryBuilder
             $where = $this->whereBuilder->buildWhere($state, $dependencies, $alloc);
             return new BuiltQuery(
                 self::withSql($rollups)
-                . $this->baseSelectSql($state, $selectColumnKeys, $dependencies, false, rollups: $rollups)
+                . $this->baseSelectSql($state, $selectColumnKeys, $dependencies, false, rollups: $rollups, byRowid: true)
                 . $where->sql . ' AND mf.id IN (' . $ids . ')'
                 . MediaTableOrdering::buildOrderBy($state),
                 $where->bindings,
@@ -322,6 +322,37 @@ class MediaTableQueryBuilder
                 FROM media_files mf
                 ' . MediaTableJoins::buildJoinSql($dependencies) . $where->sql
             . ' LIMIT ' . max(0, $limit),
+            $where->bindings,
+        );
+    }
+
+    /**
+     * Every file id a Flat view shows, as `id`, in the view's order, with only the joins its
+     * filter and its sort read, for the order {@see KeptFlatOrders} keeps, or null when the filter
+     * or the sort reads a calculated rollup, which no kept order holds. No index is forced, because
+     * the statement reads every file it shows and SQLite then picks the narrowest one. With `$changedOnly` the
+     * files are those whose ids {@see KeptFolderViews::CHANGED_TABLE} holds, each sought by its id.
+     */
+    public function buildKeptOrderQuery(MediaQueryState $state, bool $changedOnly = false): ?BuiltQuery
+    {
+        $alloc = new SqlPlaceholderAllocator();
+        // A sort by a column of the file's own row joins only what the filter reads, as a count
+        // does, so the order reads each journaled table once and can be kept.
+        $sortKeys = MediaTableOrdering::expandVisibleColumnKeysForSort([], $state);
+        $ownRow = MediaTableOrdering::sortsByFileColumn($state);
+        $dependencies = MediaTableJoins::resolveDependencies($state, $ownRow ? [] : $sortKeys, $ownRow);
+        if (Cast::toStringList($dependencies['calc_derived']) !== []) {
+            return null;
+        }
+        $where = $this->whereBuilder->buildWhere($state, $dependencies, $alloc, everyFile: true, knownFiles: $changedOnly);
+        $changed = $changedOnly ? ' AND mf.id IN (SELECT id FROM temp.' . KeptFolderViews::CHANGED_TABLE . ')' : '';
+        $joinSql = MediaTableJoins::buildJoinSql($dependencies);
+
+        return new BuiltQuery(
+            'SELECT mf.id AS id FROM media_files mf '
+            . ($ownRow ? FolderGroupQueryBuilder::joinsTheConditionsRead($joinSql, $where->sql) : $joinSql)
+            . $where->sql . $changed
+            . MediaTableOrdering::buildOrderBy($state),
             $where->bindings,
         );
     }
@@ -628,6 +659,33 @@ class MediaTableQueryBuilder
     }
 
     /**
+     * Every file {@see buildTitleMatchSetQuery()} counts, one row each with its id as `file_id` and
+     * its title's id as `directory`, or an empty text for a file of no title, so
+     * {@see KeptFolderViews} keeps a Posters view's matches as it keeps a Folder view's folders,
+     * each title a folder of its files.
+     *
+     * With `$changedOnly` the rows are those of the files whose ids {@see KeptFolderViews} put in
+     * the TEMP table it names, sought by their ids, and each rule tests the row of each file, as
+     * {@see FolderGroupQueryBuilder::buildMembershipQuery()} does.
+     */
+    public function buildTitleMembershipQuery(MediaQueryState $state, bool $changedOnly = false): BuiltQuery
+    {
+        $alloc = new SqlPlaceholderAllocator();
+        $dependencies = MediaTableJoins::resolveDependencies($state, [], true);
+        $where = $this->whereBuilder->buildWhere($state, $dependencies, $alloc, everyFile: !$changedOnly, knownFiles: $changedOnly);
+        $scopeIndex = $changedOnly ? null : MediaTableIndexHints::scopeSeekIndex($state, $where->sql);
+        $changed = $changedOnly ? ' AND mf.id IN (SELECT id FROM temp.' . KeptFolderViews::CHANGED_TABLE . ')' : '';
+
+        return new BuiltQuery(
+            "SELECT /* plan-audit-allow */ mf.id AS file_id, COALESCE(mi_ts.media_title_id, '') AS directory
+                FROM media_files mf" . ($scopeIndex !== null ? ' INDEXED BY ' . $scopeIndex : '') . '
+                LEFT JOIN media_items mi_ts ON mi_ts.id = mf.media_item_id
+                ' . MediaTableJoins::buildJoinSql($dependencies) . $where->sql . $changed,
+            $where->bindings,
+        );
+    }
+
+    /**
      * The files Folder view lists under the request's filter, each with its folder `d`, its item,
      * extension, and size, and the projection of the columns whose value is read from one.
      *
@@ -818,7 +876,7 @@ class MediaTableQueryBuilder
      * @param array<string, mixed> $dependencies
      * @param array{with: list<string>, joins: list<string>} $rollups
      */
-    private function baseSelectSql(MediaQueryState $state, array $visibleColumnKeys, array $dependencies, bool $applyIndexHint = true, string $whereSql = '', array $rollups = ['with' => [], 'joins' => []]): string
+    private function baseSelectSql(MediaQueryState $state, array $visibleColumnKeys, array $dependencies, bool $applyIndexHint = true, string $whereSql = '', array $rollups = ['with' => [], 'joins' => []], bool $byRowid = false): string
     {
         $rootLabelSelect = MediaTableOrdering::resolveGroupLabelExpression($state);
 
@@ -841,7 +899,9 @@ class MediaTableQueryBuilder
             ? 'COALESCE(mi.media_title_id, 0)'
             : 'COALESCE((SELECT mi2.media_title_id FROM media_items mi2 WHERE mi2.id = mf.media_item_id LIMIT 1), 0)';
 
-        $indexHint = $applyIndexHint ? MediaTableIndexHints::buildIndexHint($state, $whereSql) : '';
+        // A query for named ids reaches each file by its rowid, which NOT INDEXED leaves open, so
+        // no sort index can tempt the planner into walking every file for the order of a page.
+        $indexHint = $byRowid ? ' NOT INDEXED' : ($applyIndexHint ? MediaTableIndexHints::buildIndexHint($state, $whereSql) : '');
 
         return "SELECT
                     mf.id,

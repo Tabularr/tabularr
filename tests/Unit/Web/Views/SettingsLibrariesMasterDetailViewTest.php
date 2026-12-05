@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Core\Utils\ByteFormatter;
+use App\Web\Presenters\MediaViewIcon;
 use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
@@ -61,6 +62,54 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
                 . '//*[@id="' . $controlId . '"]',
             ));
         }
+    }
+
+    /**
+     * The dialog's Default View is five radios in a segmented control, each with the icon of its view
+     * button on the Media page and its name, under a description that leads with the effect.
+     */
+    public function testLibraryEditorOffersTheFiveDefaultViews(): void
+    {
+        $xpath = $this->xpath($this->renderer->render('partials/settings/libraries/library-modal.php'));
+
+        $row = '//*[@id="library-form"]/div[contains(@class, "modal-form-row")][.//*[@id="library-default-view-label"][normalize-space()="Default View"]]';
+        self::assertSame(
+            ['The Media page switches to this view when you pick this library. Flat suits movies and Folder suits TV shows.'],
+            $this->texts($xpath, $row . '//p[contains(@class, "modal-form-desc")]'),
+        );
+        $group = $row . '//div[contains(@class, "segmented-control")][@role="radiogroup"][@aria-labelledby="library-default-view-label"]';
+        self::assertSame(['last_used', 'flat', 'folder', 'tree', 'posters'], $this->attributes($xpath, $group . '/input[@type="radio"][@name="default_view"]', 'value'));
+        self::assertSame(['Last Used', 'Flat', 'Folder', 'Tree', 'Posters'], $this->texts($xpath, $group . '/label[contains(@class, "segmented-control__item")]'));
+        self::assertSame(
+            [MediaViewIcon::classNames('last_used'), MediaViewIcon::classNames('flat'), MediaViewIcon::classNames('folder'), MediaViewIcon::classNames('tree'), MediaViewIcon::classNames('posters')],
+            $this->attributes($xpath, $group . '/label/i', 'class'),
+        );
+        self::assertSame(['last_used'], $this->attributes($xpath, $group . '/input[@checked]', 'value'), 'A new library starts on Last Used.');
+    }
+
+    /** The head that opens the Edit Library dialog carries the library's Default View, which the dialog checks. */
+    public function testTheLibraryHeadCarriesItsDefaultView(): void
+    {
+        $libraries = $this->fourLibraries();
+        $libraries[1]['default_view'] = 'flat';
+        $xpath = $this->xpath($this->renderer->render('pages/settings/libraries.php', $this->payload($libraries)));
+
+        self::assertSame(['last_used', 'flat', 'last_used', 'last_used'], $this->attributes($xpath, '//span[contains(@class, "library-detail-name")]', 'data-lib-default-view'));
+    }
+
+    /**
+     * The paths card's head has no title. Select Multiple leads it on the left and Add Path stands
+     * on the right, in the head of All Libraries and in each library's.
+     */
+    public function testThePathsHeadLeadsWithSelectMultipleAndEndsWithAddPath(): void
+    {
+        $xpath = $this->xpath($this->renderer->render('pages/settings/libraries.php', $this->payload($this->fourLibraries())));
+
+        $heads = '//div[contains(@class, "library-paths")]/div[contains(@class, "library-paths-head")]';
+        self::assertSame(5, $this->nodeCount($xpath, $heads));
+        self::assertSame(0, $this->nodeCount($xpath, $heads . '//strong'), 'The head names no Paths title.');
+        self::assertSame(5, $this->nodeCount($xpath, $heads . '/*[1][self::button][@data-paths-select-toggle]'), 'Select Multiple comes first.');
+        self::assertSame(4, $this->nodeCount($xpath, $heads . '[contains(@class, "library-detail-single")]/*[last()][self::button][contains(@class, "add-path-btn")]'), 'Add Path comes last in each library.');
     }
 
     public function testPathEditorShowsTheDepthPreviewAndLibraryAccessLink(): void

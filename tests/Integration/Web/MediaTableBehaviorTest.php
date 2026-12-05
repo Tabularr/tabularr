@@ -1764,5 +1764,14 @@ final class MediaTableBehaviorTest extends TestCase
             self::assertMatchesRegularExpression('/data-style-notice>.*' . preg_quote('Not connected: Sonarr. The styles on the media manager columns mark none of its files.', '/') . '\s*</s', self::readable($page));
         }
         self::assertStringNotContainsString('data-style-notice', $controller->index($this->request(['style_preset_ids' => $query['style_preset_ids'], 'column_draft' => '__none__:file.filename']))->getBody());
+
+        // With both, one notice names the manager once and says what the filter and the styles miss.
+        $both = $styled + $this->presetQuery([['source' => 'mediamanager_title', 'field' => 'year', 'operator' => 'eq', 'values' => ['2001']]]);
+        foreach ([[], ['HX-Request' => 'true']] as $headers) {
+            $page = self::readable($controller->index($this->request($both, $headers)));
+            self::assertMatchesRegularExpression('/data-filter-notice>.*' . preg_quote('Not connected: Sonarr. The filter\'s conditions on the media manager columns match none of its files, and the styles on those columns mark none of them.', '/') . '\s*</s', $page);
+            self::assertStringNotContainsString('data-style-notice', $page, 'The styles\' notice showed beside the joined one.');
+            self::assertSame(1, substr_count($page, 'Not connected: Sonarr.'), 'The manager was named twice.');
+        }
     }
 }

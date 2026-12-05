@@ -114,6 +114,31 @@ final class RestoreSettlementTest extends TestCase
         }
     }
 
+    /**
+     * A stored Posters set holds while the files' stamp, the sum of the library generations and
+     * the newest file id, stands. Every library of the restored file, the one with no generation
+     * yet among them, and the files outside every library rise past any stamp the replaced
+     * database could have reached.
+     */
+    public function testEveryLibraryGenerationRisesAboveEveryStampTheReplacedDatabaseReached(): void
+    {
+        $path = $this->createTemporaryDirectory('settle-generations') . '/generations.db';
+        $db = new SqliteConnection($path);
+        $db->exec('CREATE TABLE libraries (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)');
+        $db->exec("INSERT INTO libraries (id, name) VALUES (1, 'Movies'), (2, 'Music')");
+        $db->exec('CREATE TABLE library_file_generations (library_id INTEGER PRIMARY KEY, generation INTEGER NOT NULL)');
+        $db->exec('INSERT INTO library_file_generations (library_id, generation) VALUES (1, 40)');
+        $db->close();
+
+        $settled = RestoreSettlement::settle($path, []);
+        self::assertTrue($settled->isSuccess(), $settled->getMessage());
+
+        foreach ([0 => 0, 1 => 40, 2 => 0] as $library => $before) {
+            $after = Cast::toInt($this->read($path, 'SELECT generation FROM library_file_generations WHERE library_id = ' . $library));
+            self::assertGreaterThanOrEqual($before + 1_000_000_000_000, $after, 'Library ' . $library . ' could keep a stamp the replaced database reached.');
+        }
+    }
+
     public function testABackupWithoutChangeCountsIsSettledWithoutError(): void
     {
         $path = $this->createTemporaryDirectory('settle-no-counts') . '/no-counts.db';

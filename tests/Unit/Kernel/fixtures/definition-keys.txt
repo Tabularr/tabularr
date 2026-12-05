@@ -493,6 +493,7 @@ App\Web\Query\MediaTableTitleTagRuleMatcher
 App\Web\Query\PreparedSortFiles
 App\Web\Query\StyleWhenQueryBuilder
 App\Web\Query\TransientCountMemo
+App\Web\Repositories\MediaTableRepository
 App\Web\Repositories\TreeRepository
 App\Web\Routing\Router
 App\Web\Security\ApiTokenFingerprint

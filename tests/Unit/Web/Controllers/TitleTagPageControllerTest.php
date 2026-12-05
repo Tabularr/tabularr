@@ -607,6 +607,8 @@ final class TitleTagPageControllerTest extends TestCase
         $dialog = $this->controller->appearanceDialog($this->selection('/partials/tags/appearance', [2], []))->getBody();
         self::assertStringContainsString('ttag-appearance-panel-action', $dialog);
         self::assertStringContainsString('Keep Current', $dialog);
+        self::assertStringContainsString('<input type="hidden" name="color" value="" data-ttag-editor-color>', $dialog);
+        self::assertStringNotContainsString('ttag-swatch is-selected', $dialog);
 
         $response = $this->controller->setAppearance($this->selection('/ui/tags/appearance', [2], [
             'color_action' => 'keep', 'icon_action' => 'keep', 'panel_action' => 'hidden',

@@ -41,7 +41,7 @@ $isNew = $tag === null;
 // refused save posted, are something to save already.
 $holdCommit = !$isNew && $error === '' && $posted === [];
 $label = $posted['label'] ?? ($tag === null ? '' : $tag->label);
-$color = $posted['color'] ?? ($tag === null ? 'style-violet' : (string) $tag->color);
+$color = $posted['color'] ?? (string) $tag?->color;
 $icon = $posted['icon'] ?? (string) $tag?->icon;
 $description = $posted['description'] ?? ($tag === null ? '' : $tag->description);
 $showInMediaPanel = $posted['show_in_media_panel'] ?? ($tag === null ? true : $tag->showInMediaPanel);

@@ -598,6 +598,34 @@ final class ResponseHeaderPolicyTest extends TestCase
         );
     }
 
+    /**
+     * A 304 names no policy and no cache rule of its own, so the copy the browser kept keeps its own.
+     *
+     * A cache that gets a 304 writes the 304's headers over the copy it kept. A picture's 304 has
+     * no `Content-Type`, so it read as a page and carried the page's policy, and the desktop
+     * window's wider one when the window asked. The picture the browser kept then lost the
+     * `sandbox` of {@see ResponseHeaderPolicy::CONTENT_CSP} and took a page's policy in its place.
+     */
+    public function testANotModifiedAnswerLeavesTheKeptCopysPolicyAlone(): void
+    {
+        $headers = (new ResponseHeaderPolicy())->apply(
+            new Response('', 304, ['ETag' => '"abc"', 'Cache-Control' => 'public, no-cache']),
+            false,
+            'nonce',
+            'http://ipc.localhost',
+        )->getHeaders();
+
+        self::assertArrayNotHasKey(ResponseHeaderPolicy::CSP_HEADER, $headers);
+        self::assertSame('public, no-cache', $headers['Cache-Control']);
+        foreach (ResponseHeaderPolicy::ALWAYS as $name => $value) {
+            self::assertSame($value, $headers[$name] ?? null, $name . ' is missing on a 304.');
+        }
+
+        $bare = (new ResponseHeaderPolicy())->apply(new Response('', 304, ['ETag' => '"abc"']), false, 'nonce')->getHeaders();
+        self::assertArrayNotHasKey(ResponseHeaderPolicy::CSP_HEADER, $bare);
+        self::assertArrayNotHasKey('Cache-Control', $bare, 'A 304 that names no cache rule changes none.');
+    }
+
     /** The source of one `WebKernel` method. */
     private static function methodBody(string $method): string
     {

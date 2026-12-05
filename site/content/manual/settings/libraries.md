@@ -32,7 +32,9 @@ While {setting:scan.read_mediainfo} on {page:Settings.Scanning} is off, a notice
 
 ## The libraries
 
-The list has *All Libraries* and a chip for each library, with a dot when one of its paths can't be opened. The filter box narrows the chips, and *Add Library* creates one. Its dialog asks for a name and a description, and Tabularr makes the library's ID in the settings file from the name, with a number added when another library has that ID. Each library needs a name of its own, which no work folder has either, so a name that is taken is refused before anything is saved. With three libraries or fewer, the chips are in a row above the library, with no filter box.
+The list has *All Libraries* and a chip for each library, with a dot when one of its paths can't be opened. The filter box narrows the chips, and *Add Library* creates one. Its dialog asks for a name, a description, and a *Default View*, and Tabularr makes the library's ID in the settings file from the name, with a number added when another library has that ID. Each library needs a name of its own, which no work folder has either, so a name that is taken is refused before anything is saved. With three libraries or fewer, the chips are in a row above the library, with no filter box.
+
+*Default View* is the view the Media page switches to when you pick the library: *Last Used*, *Flat*, *Folder*, *Tree*, or *Posters*, each with the icon of its view button on the Media page. *Flat* suits movies, because a movie library holds one file in each folder, and *Folder* suits TV shows, whose episodes stand under their season folders. *Last Used*, which every library starts on, leaves the Media page in your own view. [A library's own view](../media-table/views.md#a-librarys-own-view) explains how the Media page uses it. A library added in [Setup](../../guides/getting-started/your-first-hour.md) with its *Add Library* dialog takes *Flat* for movies, *Folder* for TV shows, and *Last Used* for any other type.
 
 The icon beside a library shows what its paths contain:
 
@@ -61,7 +63,7 @@ Clicking a library's name, or its chip, shows just that library.
 | Part | What it shows or does |
 |---|---|
 | The heading | The library's name, its media manager, its paths, and when its statistics were counted |
-| *Edit* | Changes the library's *Library Name* and *Description* |
+| *Edit* | Changes the library's *Library Name*, *Description*, and *Default View* |
 | *Add Path* | Opens *Add Library Path* for a new folder |
 | *Scan* | Scans this library, and its arrow offers the other scans for this library |
 | The tiles | Titles, files, folders, size, files added in the last 30 days, and files with no MediaInfo yet |
@@ -93,7 +95,7 @@ A library is a group of folders that Tabularr shows and scans together, and a pa
 
 ### Several paths at once
 
-*Select Multiple*, at the top of the list of paths, puts a checkbox before each path. The checkbox on a library's row in *All Libraries* selects every path of that library, and the one in the table's heading selects every path shown. With a path selected, a bar at the bottom of the page says how many are selected, and its *Edit* button opens one dialog for all of them. With only one path selected, *Edit* opens that path's own dialog. Press *Select Multiple* again to hide the checkboxes and clear the selection. Picking another library also clears it, and a path whose library the filter box hides leaves the selection, so *Edit* only changes paths you can see.
+*Select Multiple*, at the left of the bar above the list of paths, puts a checkbox before each path. With one library picked, *Add Path* stands at the right of the same bar. The checkbox on a library's row in *All Libraries* selects every path of that library, and the one in the table's heading selects every path shown. With a path selected, a bar at the bottom of the page says how many are selected, and its *Edit* button opens one dialog for all of them. With only one path selected, *Edit* opens that path's own dialog. Press *Select Multiple* again to hide the checkboxes and clear the selection. Picking another library also clears it, and a path whose library the filter box hides leaves the selection, so *Edit* only changes paths you can see.
 
 The dialog for several paths lists the selected paths and has the settings that make sense for many paths at once: *Metadata*, *Access*, and *Monitoring*. What belongs to one folder alone, such as the path itself, its media type, its media manager and media servers, and where its title folders sit, stays in each path's own dialog.
 

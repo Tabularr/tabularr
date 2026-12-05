@@ -149,7 +149,7 @@ final class TitleBackdropTest extends TestCase
         $images = TitleBackdrop::fromDetail(['kind' => 'movie', 'banner' => '/art/banner.jpg'], 'banner')->stamped($stamp);
 
         self::assertSame(['url' => '/art/banner.jpg', 'look' => TitleBackdrop::LOOK_ART], $images[0]);
-        self::assertMatchesRegularExpression('~^' . preg_quote(TitleBackdrop::PLACEHOLDER, '~') . '\?v=\d+$~', $images[1]['url']);
+        self::assertMatchesRegularExpression('~^' . preg_quote(TitleBackdrop::PLACEHOLDER, '~') . '\?v=[0-9a-f]{16}$~', $images[1]['url']);
         self::assertSame(TitleBackdrop::LOOK_PLACEHOLDER, $images[1]['look']);
     }
 

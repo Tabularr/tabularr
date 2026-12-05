@@ -31,7 +31,9 @@ use App\Tasks\Execution\Models\JobLifecycle;
  * replaced database's with no journal row for any of them, so every Folder view runtime.db keeps
  * of the replaced database is built again rather than read, see {@see MediaChangeJournal}. Its
  * change counts move past every count the replaced database reached, so no count runtime.db stored
- * of the replaced database is read as current, see {@see TableChangeCounts::JUMP_AFTER_RESTORE}.
+ * of the replaced database is read as current, see {@see TableChangeCounts::JUMP_AFTER_RESTORE}. Its
+ * library generations move the same way, so no set stored under the stamp of the replaced
+ * database's files is read as current, see {@see jumpGenerations()}.
  *
  * It works on the file and takes no service, because the start that lands a parked restore runs
  * it before the app has opened its database. Every way a backup lands calls it: Settings →
@@ -90,6 +92,15 @@ final class RestoreSettlement
             // and gets counts of their own when the update creates them.
             if (isset(self::columns($db, 'app_table_changes')['changes']) && !$db->exec(TableChangeCounts::JUMP_AFTER_RESTORE)) {
                 $failure = self::failure($db, 'Could not move the change counts of the restored database');
+                $db->exec('ROLLBACK');
+
+                return $failure;
+            }
+            // A stored set of the Posters view, a Folder view's set, and a prepared sort each hold
+            // while the files' stamp stands, and the backup can reach a stamp the replaced database
+            // stored one under with other files.
+            if (isset(self::columns($db, 'library_file_generations')['generation']) && !self::jumpGenerations($db)) {
+                $failure = self::failure($db, 'Could not move the library generations of the restored database');
                 $db->exec('ROLLBACK');
 
                 return $failure;
@@ -289,6 +300,25 @@ final class RestoreSettlement
         }
 
         return Result::successWithInt($waiting, 'Ended the unfinished runs.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Gives every library of the restored file a generation, and moves every generation up as
+     * {@see TableChangeCounts::JUMP_AFTER_RESTORE} moves the change counts, so the stamp of every
+     * scope of libraries, which {@see \App\Library\Libraries\FolderGroupCountCacheRepository::stamp()}
+     * sums from them, is one no set stored of the replaced database names. A library a view names
+     * after the restore is one of the restored file or one with an id no database gave out before,
+     * because the id sequences were raised, so no scope is left out.
+     */
+    private static function jumpGenerations(SqliteConnection $db): bool
+    {
+        $libraries = self::columns($db, 'libraries') === [] ? true : $db->exec(
+            'INSERT INTO library_file_generations (library_id, generation) SELECT id, 0 FROM libraries WHERE true ON CONFLICT(library_id) DO NOTHING',
+        );
+
+        return $libraries
+            && $db->exec('INSERT INTO library_file_generations (library_id, generation) VALUES (0, 0) ON CONFLICT(library_id) DO NOTHING')
+            && $db->exec('UPDATE library_file_generations SET generation = generation + 1000000000000 + abs(random() % 1000000000000)');
     }
 
     /** @return array<string, true> The columns of `$table`, none when it does not exist. */

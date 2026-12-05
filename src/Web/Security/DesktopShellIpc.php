@@ -17,8 +17,9 @@ namespace App\Web\Security;
  * carries it from this computer, by the rule {@see LoopbackRelay::isOnThisComputer()} holds, is the
  * shell's. In a plain browser `http://ipc.localhost` is a web server on this computer like any
  * other, so a browser, here or on another computer, keeps the strict policy, and so does a request
- * that carries the word from another computer or through a relay on this one. A browser that sends
- * the word on purpose widens only its own page's policy, which it could change anyway.
+ * that carries the word from another computer or through a relay on this one that LoopbackRelay
+ * spots. A browser that sends the word on purpose widens only its own page's policy, which it could
+ * change anyway.
  */
 final class DesktopShellIpc
 {

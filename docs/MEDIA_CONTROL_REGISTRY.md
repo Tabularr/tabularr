@@ -5,6 +5,8 @@ covers:
   - src/Web/Controllers/MediaTableController.php
   - src/Web/Presenters/JumpLinks.php
   - web/assets/js/app/control-registry.js
+  - web/assets/js/app/library-view.js
+  - src/Web/Services/LibraryViews.php
   - web/assets/js/app/bootstrap.js
   - web/assets/js/app/filters.js
   - web/assets/js/app/presets.js
@@ -369,6 +371,25 @@ sets the library to All, and a new library empties a folder outside it.
   `#column-preset-id` holds the preset of what is on screen. `parkShownColumnPreset()` writes it into the control of that view before a
   request reads the controls, and `followShownColumnPreset()` puts the other one in the field when a
   table swap goes from titles to files or back.
+
+- `view` follows the library selection too. Each library can name a Default View, which config.json
+  keeps as the library's `default_view` and `App\Config\Model\LibraryDefaultView` reads. When one
+  library is picked and it names a view, or several are picked and every one names the same view,
+  the table shows that view. Otherwise it shows the person's own view, which is the gate's view when
+  `ui.default_view_mode` names one and the remembered `media_table.last_view` when it is
+  `last_used`. `App\Web\Services\LibraryViews::forSelection()` holds the rule, and
+  `MediaTableController::index()` applies it after `applyUiSettingsToState()` on a full page load
+  that names no `view`, so a view the address names wins. `app/library-view` applies the same rule
+  in the browser with the map `mediaUiBootstrap.libraryView` carries: `fetchTable()` calls
+  `settleLibraryView()` before every request, so every way the selection changes reaches it, and it
+  changes the view only when the selection differs from the one it last settled. A library's view
+  is never the person's own. While one is in force, `holdPersistedValue("view", ownView)` in
+  `app/control-registry` puts the person's own view in `collectPersistedPayload()` in place of the
+  one on screen, so `saveRememberedState()` never writes a library's view to `media_table.last_view`,
+  and `rememberedState()` is the only server write of the key. A view picked by hand inside a
+  library's view counts until the next selection and changes nothing remembered, and one picked
+  outside becomes the person's own view for the tab, which the gate then remembers or not. The view
+  buttons' frame takes the `--modified` edge while a library's view shows.
 
 - `view` defaults to `folder`, and that value is load-bearing rather than cosmetic. The gate
   ships as `last_used`, so a first visit has nothing saved to restore and falls through to

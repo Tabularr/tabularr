@@ -287,8 +287,8 @@ $filterRows = $settings->filters->filters();
                             require __DIR__ . '/_sync-segment.php';
                             ?>
                             <div class="ttag-sync-appearance" data-ttag-sync-appearance="color">
-                                <input type="hidden" name="color" value="<?= ViewEscape::escape($settings->color ?? 'style-violet') ?>" data-ttag-editor-color>
-                                <?php $color = $settings->color ?? 'style-violet';
+                                <input type="hidden" name="color" value="<?= ViewEscape::escape($settings->color ?? '') ?>" data-ttag-editor-color>
+                                <?php $color = $settings->color ?? '';
                                 require __DIR__ . '/_color-grid.php'; ?>
                             </div>
                         </div>
@@ -310,7 +310,7 @@ $filterRows = $settings->filters->filters();
                             require __DIR__ . '/_sync-segment.php';
                             ?>
                             <div class="ttag-sync-appearance" data-ttag-sync-appearance="icon">
-                                <input type="hidden" name="icon" value="<?= ViewEscape::escape($settings->icon ?? Icon::Tag->glyph()) ?>" data-ttag-editor-icon>
+                                <input type="hidden" name="icon" value="<?= ViewEscape::escape($settings->icon ?? '') ?>" data-ttag-editor-icon>
                                 <div class="icon-picker-quick-grid icon-picker-quick-grid--capped" data-ttag-editor-icon-grid role="group" aria-label="Common tag icons"></div>
                                 <div class="icon-picker-actions">
                                     <button type="button" class="btn btn--ghost btn--sm icon-picker-more" data-ttag-editor-icon-more>

@@ -386,25 +386,36 @@ class FolderInterleavedPaginator
      * Whether {@see KeptFolderViews} may keep the view: a Folder view of every file its filter
      * keeps, in the libraries it names, with no search, folder, path, task results, Also Show mode,
      * or list of removed files, each of which makes a view of its own that a person opens once.
+     * A filter whose rules this request read into sets is kept too, because the kept view reads
+     * those rules without their sets, see {@see keptTotals()}.
      */
     private static function keepsAcrossWrites(MediaQueryState $state): bool
     {
         return $state->view === 'folder' && $state->folderSort === '' && $state->q === '' && $state->path === ''
             && !$state->directChildrenOnly && $state->titleExtentPath === null && $state->taskResultJobId === null
-            && $state->filterMembership === null && $state->materializedFilterSets === [] && !$state->listsRemovedFiles();
+            && $state->filterMembership === null && !$state->listsRemovedFiles();
     }
 
     /**
      * The totals {@see KeptFolderViews} keeps of the view, read while this worker holds the view's
      * count lock, or null when it keeps none.
      *
+     * The view's files are read with each rule in its own form, never through a set
+     * {@see \App\Web\Query\FilterSetMaterializer} keeps or a rollup
+     * {@see \App\Web\Query\CalculatedRollupMaterializer} made, because those are TEMP tables of
+     * this worker's connection, which the change journal does not see, so a view that read one was
+     * counted in full for each batch of a scan. A set holds the same files its rule matches, so the
+     * view's files and folders are the same either way, and the files that changed are few, so
+     * testing each rule on them costs less than any set.
+     *
      * @return array{total_files: int, total_dirs: int}|null
      */
     private function keptTotals(MediaQueryState $state, string $rowKey, bool $keep): ?array
     {
+        $rules = $state->withoutTempTables();
         $kept = $this->folderCountLock->run($rowKey, fn(): ?array => $this->keptFolderViews->totals(
             $rowKey,
-            fn(bool $changedOnly): BuiltQuery => $this->folderGroupQueryBuilder->buildMembershipQuery($state, [], null, $changedOnly),
+            fn(bool $changedOnly): BuiltQuery => $this->folderGroupQueryBuilder->buildMembershipQuery($rules, [], null, $changedOnly),
             $keep,
         ));
 

@@ -16,6 +16,7 @@ import {getCombobox} from "app/combobox";
 import {normalizeServerPath} from "app/client-paths";
 import {clearTitlePlace, getTitlePlace, setTitlePlace, titlePlaceHistoryEntry} from "app/title-place";
 import {returnToPostersPlace} from "app/posters-view";
+import {noteViewPicked} from "app/library-view";
 
 const submitLog = createLogger("filters", "Filter submission and path context");
 
@@ -680,6 +681,8 @@ function chooseView(view) {
     document.querySelectorAll(".view-toggle-btn[data-view]").forEach((/** @type {Element} */ b) => {
         b.classList.toggle("is-active", /** @type {HTMLElement} */ (b).dataset.view === view);
     });
+    // A view picked inside a library's view counts until the next library selection.
+    noteViewPicked(view);
     submitFilters();
 }
 

@@ -48,6 +48,7 @@ use App\Web\Presenters\ViewEscape;
 use App\Web\Repositories\PathNavRepository;
 use App\Web\Security\CsrfService;
 use App\Web\Services\FileIconService;
+use App\Web\Services\LibraryViews;
 use App\Web\Services\MediaDiskCheck;
 use App\Web\Services\MediaTableService;
 use App\Web\Services\MediaTreeService;
@@ -87,6 +88,7 @@ class MediaTableController
         private readonly DateFormatterFactory    $dateFormatterFactory,
         private readonly MediaDiskCheck          $diskCheck,
         private readonly TitleCards              $titleCards,
+        private readonly LibraryViews            $libraryViews,
     ) {}
 
     /** Returns the shared condition catalog to an authenticated builder request. */
@@ -152,6 +154,12 @@ class MediaTableController
             $this->applyUiSettingsToState($state, $queryParams);
             if (!$multipleLibrarySelection) {
                 $state->activeLibraryIds = array_slice($state->activeLibraryIds, 0, 1);
+            }
+            // The picked libraries show the view they name, which is never remembered as the
+            // person's own. A view the address names wins, as it wins over every remembered one.
+            $libraryView = $this->libraryViewOf($state, $queryParams);
+            if ($libraryView !== null) {
+                $state->applyControl('view', $libraryView['view']);
             }
         }
 
@@ -454,6 +462,60 @@ class MediaTableController
     {
         $dir = strtolower(trim(Cast::toString($rawValue ?? 'asc')));
         return in_array($dir, ['asc', 'desc'], true) ? $dir : null;
+    }
+
+    /**
+     * The view the picked libraries name and the libraries that name it, or null when the
+     * person's own view applies: a view the address names, a work folder, and libraries that do
+     * not agree on one view all leave it. See {@see LibraryViews::forSelection()}.
+     *
+     * @param array<string, mixed> $queryParams
+     * @param array<int, array{view: string, name: string}>|null $byId
+     * @return array{view: string, libraries: list<string>}|null
+     */
+    private function libraryViewOf(MediaQueryState $state, array $queryParams, ?array $byId = null): ?array
+    {
+        if (isset($queryParams['view']) || $state->workFolderId !== null || $state->activeLibraryIds === []) {
+            return null;
+        }
+
+        return LibraryViews::forSelection(array_values($state->activeLibraryIds), $byId ?? $this->libraryViews->byId());
+    }
+
+    /**
+     * What `app/library-view` needs to show each library's view and to keep it from the person's
+     * own: the view and name of each library that names one, by id, the person's own view, and
+     * whether the page shows a library's view.
+     *
+     * @return array{by_id: array<int, array{view: string, name: string}>, own: string, shown: bool}
+     */
+    private function libraryViewBootstrap(Request $request, MediaQueryState $state): array
+    {
+        $byId = $this->libraryViews->byId();
+        $named = $request->isHtmx() || $request->wantsJson() ? null : $this->libraryViewOf($state, $request->getQueryParams(), $byId);
+
+        return [
+            'by_id' => $byId,
+            'own'   => $this->ownView(),
+            'shown' => $named !== null && $named['view'] === $state->viewName(),
+        ];
+    }
+
+    /**
+     * The person's own view: Settings, Media Table, Default View when it names a view, and
+     * otherwise the last view they picked themselves, as {@see applyUiSettingsToState()} reads it
+     * for a page with no library view.
+     */
+    private function ownView(): string
+    {
+        $descriptor = MediaControlRegistry::descriptor('view');
+        $default = $descriptor['default'] ?? 'folder';
+        $gate = $this->webSettings->string('ui.default_view_mode');
+        $view = $gate === 'last_used'
+            ? $this->webSettings->operationalString((string) ($descriptor['settingKey'] ?? ''), $default)
+            : $gate;
+
+        return array_key_exists($view, MediaControlRegistry::VIEWS) ? $view : $default;
     }
 
     /**
@@ -1551,6 +1613,7 @@ class MediaTableController
             'task_result_context'     => $payload['task_result_context'] ?? null,
             'gridBlock'               => $this->tableGridBlock($request, $payload, $extraTableVars, $fileIconMap, $allLibPaths2),
             'controlGates'            => $controlGates,
+            'libraryView'             => $this->libraryViewBootstrap($request, $state),
             'defaultSort'             => $this->savedDefaultSort(),
             'enabledProviderServices' => $this->providerAvailability->sourceKeys(),
             'favoritePaths'           => array_column($this->pathNavRepository->loadFavorites(), 'path'),

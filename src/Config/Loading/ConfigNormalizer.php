@@ -6,6 +6,7 @@ namespace App\Config\Loading;
 
 use App\Config\Model\ClientFilesystem;
 use App\Config\Model\Library;
+use App\Config\Model\LibraryDefaultView;
 use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
 use App\Config\Model\MediaKind;
@@ -342,7 +343,7 @@ final class ConfigNormalizer
                 return Result::invalidArgumentFailure('The work folder ' . $id . ' must have exactly one path.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }
 
-            $normalized[] = new Library($id, $name, trim(Cast::toString($definition['description'] ?? '')), $paths, $kind, $refusedPaths);
+            $normalized[] = new Library($id, $name, trim(Cast::toString($definition['description'] ?? '')), $paths, $kind, $refusedPaths, LibraryDefaultView::fromConfig($definition['default_view'] ?? null));
             $seenIds[$id] = true;
         }
 

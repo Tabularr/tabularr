@@ -188,6 +188,11 @@
     --space-13: 40px;
     --space-14: 48px;
 
+    /* The room before the text of every item in a list that shows bullets or numbers, which
+       base.css gives each ul and ol. It is set in em, so the markers keep the same room beside
+       text of any size, and every such list in Tabularr stands at the same indent. */
+    --list-indent: 2em;
+
     /* Standardized modal widths */
     --modal-sm: 480px;
     --modal-md: 640px;

@@ -7,6 +7,7 @@ namespace App\Backup\SettingsBundle;
 use App\Backup\ConnectionServingSave;
 use App\Config\Config;
 use App\Config\Model\Library;
+use App\Config\Model\LibraryDefaultView;
 use App\Config\Model\LibraryKind;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
@@ -473,6 +474,7 @@ class ConfigBundleSection
                 'name'        => $name !== '' ? $name : $id,
                 'description' => Cast::toString($row['description'] ?? ''),
                 'kind'        => Cast::toString($row['kind'] ?? ''),
+                'default_view' => LibraryDefaultView::fromConfig($row['default_view'] ?? null)->value,
                 'paths'       => $paths,
             ];
             $imported++;

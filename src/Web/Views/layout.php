@@ -136,8 +136,10 @@ $__titleTagStyle = ($titleTagStyle ?? 'simple') === 'colorful' ? 'colorful' : 's
         $cascade[] = ['href' => $href, 'layer' => $layer];
     };
 
-    // Every same-origin asset URL carries ?v=<filemtime> so that the Caddyfile can
-    // hand it an immutable, never-revalidated year (a changed file is a changed URL).
+    // Every same-origin asset URL carries ?v=<hash of the file's bytes> so that the Caddyfile
+    // can hand it an immutable, never-revalidated year, because a changed file is a changed
+    // URL, and a file an update leaves as it was keeps its URL and stays in the browser's cache.
+    // See AssetVersionStamp.
     //
     // No player CSS here. Plyr is not loaded at all, and shaka's own controls.min.css
     // is loaded into this same `vendor` layer by app/player-runtime when a video
@@ -208,7 +210,7 @@ $__titleTagStyle = ($titleTagStyle ?? 'simple') === 'colorful' ? 'colorful' : 's
     // fixture roughly one navigation in twenty never reached domcontentloaded
     // (docs/TESTING.md "The visual suite").
     //
-    // Same ?v=<filemtime> stamp as every other same-origin asset, so the Caddyfile can
+    // Same ?v=<hash> stamp as every other same-origin asset, so the Caddyfile can
     // hand it the immutable year. The integrity hash is kept even though it is
     // same-origin, because it is what makes a corrupted or half-written vendored file
     // fail loudly instead of disabling every hx-* attribute in the app.
@@ -974,8 +976,8 @@ $__pageLayout = match (true) {
 <?php
 // The video-player runtime is not loaded here. app/player-runtime fetches it on
 // first open, for a player only the video preview modal can show. This list is
-// only the URLs. Versioning stays server-owned, because only PHP can read
-// filemtime and only a ?v= stamp earns the immutable year the Caddyfile grants.
+// only the URLs. Versioning stays server-owned, because only PHP reads the files a
+// stamp is a hash of, and only a ?v= stamp earns the immutable year the Caddyfile grants.
 // libbitsub and libpgs-js are optional.
 //
 // Shaka Player 5.1.12 is vendored under web/assets/shaka/ rather than fetched from
@@ -1017,7 +1019,7 @@ $playerAssets = [
 ];
 ?>
 <?php
-$mods = ['count-formatter', 'list-words', 'option-reason', 'byte-formatter', 'import-limit', 'shared', 'core', 'icons', 'client-paths', 'state', 'selection-model', 'selection-summary', 'selection-count-text', 'dom', 'dom-morph', 'live-morph', 'control-registry', 'title-place', 'mercure-stream', 'mercure-worker', 'mercure', 'bootstrap', 'presets', 'preset-lists', 'preset-list-sync', 'preset-hide', 'preset-check', 'preset-collection', 'preset-review', 'preset-share', 'preset-source', 'preset-description', 'preset-merge', 'preset-merge-rules', 'template-add', 'template-preview', 'scroll-edges', 'online-preset-link', 'online-presets', 'preset-browser-list', 'preset-browser-cards', 'preset-browser-details', 'preset-browser', 'tried-again',
+$mods = ['count-formatter', 'list-words', 'option-reason', 'byte-formatter', 'import-limit', 'shared', 'core', 'icons', 'client-paths', 'state', 'selection-model', 'selection-summary', 'selection-count-text', 'dom', 'dom-morph', 'live-morph', 'control-registry', 'library-view', 'title-place', 'mercure-stream', 'mercure-worker', 'mercure', 'bootstrap', 'presets', 'preset-lists', 'preset-list-sync', 'preset-hide', 'preset-check', 'preset-collection', 'preset-review', 'preset-share', 'preset-source', 'preset-description', 'preset-merge', 'preset-merge-rules', 'template-add', 'template-preview', 'scroll-edges', 'online-preset-link', 'online-presets', 'preset-browser-list', 'preset-browser-cards', 'preset-browser-details', 'preset-browser', 'tried-again',
         'settings-watch-history', 'settings-plex-provider', 'settings-task-option-values',
         'set-episode-order',
         'actions', 'builder-actions', 'builder-keys', 'task-monitor-actions',
@@ -1124,7 +1126,7 @@ foreach ($mods as $m) {
         /**
          * The script app/mercure-stream hands to `new SharedWorker`, which is where the
          * browser's one Mercure socket lives. Nothing imports it, and it sits in `$mods`
-         * only to take the same `?v=<filemtime>` stamp every other asset URL carries. That
+         * only to take the same `?v=<hash>` stamp every other asset URL carries. That
          * stamp is what lets the Caddyfile promise the file an immutable year, because a
          * changed worker is then a changed URL. A worker fetched from an unstamped URL
          * would be served from cache after an upgrade, and the tabs would keep talking to

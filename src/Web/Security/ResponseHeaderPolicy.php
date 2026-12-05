@@ -195,6 +195,12 @@ final class ResponseHeaderPolicy
             $response = self::addMissing($response, 'Strict-Transport-Security', self::HSTS);
         }
 
+        // A 304 has no body and no type of its own, and a cache writes its headers over the copy it
+        // kept, so a policy or cache rule added here would replace the copy's own.
+        if ($response->getStatusCode() === 304) {
+            return $response;
+        }
+
         if (self::isNoStoreType($response)) {
             $response = self::addMissing($response, 'Cache-Control', 'no-store');
         }

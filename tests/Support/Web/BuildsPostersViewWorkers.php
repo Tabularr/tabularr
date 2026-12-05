@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support\Web;
 
 use App\Core\Database\Changes\ConnectionChangeProbe;
+use App\Core\Database\Changes\RunningWriters;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\SqliteConnection;
@@ -15,6 +16,8 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\FolderGroupCountCacheRepository;
 use App\Web\Models\MediaQueryState;
+use App\Web\Query\FolderCountLock;
+use App\Web\Query\KeptFolderViews;
 use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Query\PreparedSortFiles;
 use App\Web\Query\SharedTitleSets;
@@ -65,6 +68,13 @@ trait BuildsPostersViewWorkers
             $stamps,
             new TitleSortValues(new PreparedSortFiles($sortsFolder, $logger, $stamps, $clock), $probe, $main, $factory, $logger),
             new SharedTitleSets($main, $factory, $logger, $results, fn(): int => (int) $this->now),
+            new KeptFolderViews($main, $factory, $logger, $results, $probe, new class implements RunningWriters {
+                public function anyRunning(): bool
+                {
+                    return false;
+                }
+            }, $clock, new FolderCountLock($sortsFolder)),
+            new FolderCountLock($sortsFolder),
         );
         $table = $this->createStub(MediaTableRepository::class);
         $table->method('inFilterRequest')->willReturnCallback(static fn(MediaQueryState $state, \Closure $read): mixed => $read($state));
@@ -87,7 +97,7 @@ trait BuildsPostersViewWorkers
     private function attachRuntimeOf(SqliteConnection $db, string $runtimePath): void
     {
         Assert::assertTrue($db->exec("ATTACH DATABASE '" . $runtimePath . "' AS runtime"), $db->lastErrorMsg());
-        foreach (RuntimeSchema::sharedTitleSetStatements() as $sql) {
+        foreach ([...RuntimeSchema::sharedTitleSetStatements(), ...RuntimeSchema::keptFolderViewStatements(), ...RuntimeSchema::keptFolderViewReadStatements()] as $sql) {
             Assert::assertTrue($db->exec($sql), $db->lastErrorMsg());
         }
     }
