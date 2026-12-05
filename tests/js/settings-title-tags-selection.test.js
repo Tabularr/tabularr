@@ -24,7 +24,7 @@ describe("title tag selection", () => {
             <section id="ttag-pane" data-view="${view}"${options.clear ? " data-selection=\"clear\"" : ""} hx-get="/partials/tags/view">
                 <div data-ttag-bulk>
                     <span data-ttag-bulk-count></span>
-                    <button type="button" data-ttag-set-group aria-expanded="false" disabled>Set Group</button>
+                    <button type="button" data-ttag-set-group data-ttag-popup="ttag-set-group" aria-expanded="false" disabled>Set Group</button>
                     <div id="ttag-set-group" hidden>
                         <div data-ttag-set-group-title>Set Group</div>
                         <input type="search" data-ttag-group-filter>
@@ -216,6 +216,65 @@ describe("title tag selection", () => {
         document.getElementById("outside")?.dispatchEvent(new MouseEvent("click", {bubbles: true}));
         expect(popup().hidden).toBe(true);
         expect(button.getAttribute("aria-expanded")).toBe("false");
+    });
+
+    /**
+     * A connection's Imported list reduced to its selection markup: each row checks its link and,
+     * in a hidden box, its tag.
+     *
+     * @param {Array<[string, string]>} links each link's id and its tag's id
+     */
+    function renderLinks(links) {
+        const rows = links.map(([link, tag]) => `
+            <tr data-tag-id="${link}">
+                <td class="ttag-col-select"><input type="checkbox" data-ttag-select name="mapping_ids[]" value="${link}"><input type="checkbox" data-ttag-select name="tag_ids[]" value="${tag}" hidden></td>
+            </tr>`).join("");
+        document.body.innerHTML = `
+            <section id="ttag-pane" data-view="app:1" hx-get="/partials/tags/view">
+                <div data-ttag-bulk>
+                    <span data-ttag-bulk-count></span>
+                    <button type="button" data-ttag-set-group data-ttag-popup="ttag-set-group" aria-expanded="false" disabled>Set Group</button>
+                    <div id="ttag-set-group" hidden><div data-ttag-set-group-title>Set Group</div></div>
+                    <button type="button" data-ttag-set-direction data-ttag-popup="ttag-set-direction" aria-expanded="false" disabled>Direction</button>
+                    <div id="ttag-set-direction" hidden>
+                        <div data-ttag-set-direction-title>Set Direction</div>
+                        <button type="button" class="menu-item">Pull</button>
+                    </div>
+                    <button type="button" data-ttag-unlink-selected disabled>Unlink</button>
+                    <button type="button" data-ttag-clear-selection disabled>Clear</button>
+                </div>
+                <table data-ttag-selectable="1"><tbody>${rows}</tbody></table>
+                <h2 id="outside">Sonarr</h2>
+            </section>`;
+        syncTagSelection();
+    }
+
+    it("checks a link and its tag together, so the bar's tag and link actions both reach the row", () => {
+        renderLinks([["10", "1"], ["11", "2"]]);
+
+        click(/** @type {Element} */ (document.querySelector("input[name='mapping_ids[]'][value='11']")));
+
+        expect(checked()).toEqual(["11", "2"]);
+        for (const selector of ["[data-ttag-set-group]", "[data-ttag-set-direction]", "[data-ttag-unlink-selected]"]) {
+            expect(/** @type {HTMLButtonElement} */ (document.querySelector(selector)).disabled).toBe(false);
+        }
+        expect(document.querySelector("[data-ttag-set-direction-title]")?.textContent).toBe("Set Direction for 1 link");
+    });
+
+    it("opens the Direction menu with its first choice focused, and Set Group closes it", () => {
+        renderLinks([["10", "1"]]);
+        click(/** @type {Element} */ (document.querySelector("input[name='mapping_ids[]']")));
+        const direction = /** @type {Element} */ (document.querySelector("[data-ttag-set-direction]"));
+        const menu = /** @type {HTMLElement} */ (document.getElementById("ttag-set-direction"));
+
+        click(direction);
+        expect(menu.hidden).toBe(false);
+        expect(direction.getAttribute("aria-expanded")).toBe("true");
+        expect(document.activeElement?.textContent).toBe("Pull");
+
+        click(/** @type {Element} */ (document.querySelector("[data-ttag-set-group]")));
+        expect(menu.hidden).toBe(true);
+        expect(/** @type {HTMLElement} */ (document.getElementById("ttag-set-group")).hidden).toBe(false);
     });
 
     it("checks nothing on a view without a selection column", () => {

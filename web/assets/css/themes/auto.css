@@ -443,6 +443,8 @@
            draws the icon at the icon lightness. The fills are balanced to one chroma, so no hue
            reads louder than another. */
         --title-tag-neutral-fill: color-mix(in oklch, var(--text-emphasis) 10%, var(--bg-elevated));
+        /* A dark theme's neutral fill is already quiet enough in a long list. */
+        --title-tag-quiet-fill: var(--title-tag-neutral-fill);
         --title-tag-fill-l: 0.34;
         --title-tag-fill-c: 0.10;
         --title-tag-icon-l: 0.82;

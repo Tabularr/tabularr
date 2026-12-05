@@ -93,7 +93,7 @@ final class TagSyncSettingsServiceTest extends TestCase
         $missingFilters = $this->service->candidate(3, ['scope' => 'only']);
         self::assertTrue($missingFilters->isFailure(), 'Only matching needs a filter');
         self::assertSame(TagSyncSettingsRefusal::MissingFilters, $missingFilters->getFailureReason());
-        self::assertTrue($this->service->candidate(7, ['mode' => 'review'])->isFailure(), 'Tdarr is no tag app');
+        self::assertTrue($this->service->candidate(7, ['mode' => 'review'])->isFailure(), 'Tdarr is no tag connection');
     }
 
     public function testSpecificAppearancePersistsAndOtherSourcesClearIt(): void
@@ -286,7 +286,7 @@ final class TagSyncSettingsServiceTest extends TestCase
         yield 'unknown key' => [['mode' => 'review', 'titlecase' => '1'], 'Unknown tag sync setting: titlecase.'];
         yield 'mode' => [['mode' => 'on'], 'Choose Off, Review, or Automatic for the mode.'];
         yield 'direction' => [['direction' => 'push'], 'Choose Pull or Both Ways for the direction.'];
-        yield 'schedule' => [['schedule' => 'daily'], 'Choose the linked app\'s sync or Own Schedule for the schedule.'];
+        yield 'schedule' => [['schedule' => 'daily'], 'Choose the sync of the connection or Own Schedule for the schedule.'];
         yield 'interval zero' => [['interval_minutes' => 0], 'The interval must be a whole number of minutes above 0.'];
         yield 'interval text' => [['interval_minutes' => '6h'], 'The interval must be a whole number of minutes above 0.'];
         yield 'interval fraction' => [['interval_minutes' => 1.5], 'The interval must be a whole number of minutes above 0.'];
@@ -298,7 +298,7 @@ final class TagSyncSettingsServiceTest extends TestCase
         ];
         yield 'switch' => [['random_icons' => 'maybe'], 'Random icons must be on or off.'];
         yield 'switch array' => [['smart_case' => []], 'Smart Case must be on or off.'];
-        yield 'remote delete' => [['remote_delete' => 'purge'], 'Choose Archive, Keep, or Delete for a tag deleted in the linked app.'];
+        yield 'remote delete' => [['remote_delete' => 'purge'], 'Choose Archive, Keep, or Delete for a tag deleted in the linked connection.'];
         yield 'only with no filters' => [['scope' => 'only'], 'Only Matching needs at least one filter.'];
         yield 'own schedule below the minimum' => [
             ['schedule' => 'own', 'interval_minutes' => 10],

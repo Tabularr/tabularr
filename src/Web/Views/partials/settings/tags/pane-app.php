@@ -7,10 +7,13 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Library\TitleTags\Sync\TagSyncConnection;
 use App\Library\TitleTags\Sync\TagSyncMode;
+use App\MediaTable\Presets\UiPreset;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\TagFilterText;
+use App\Web\Presenters\TagLinkDirections;
+use App\Web\Presenters\TagRowMenu;
 use App\Web\Presenters\TitleTagChip;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Query\TagPageSummary;
@@ -22,8 +25,12 @@ use App\Web\Query\TagViewRemoteRow;
  * state the request names, Imported, Skipped or All. `pane.php` draws the switch between
  * them with the count of each.
  *
- * An Imported row shows the tag it links to here and unlinks through a dialog. A skipped row
- * says why the sync leaves it out and, when a hand can bring it in, imports or restores it.
+ * An Imported row shows the tag it links to here and the link's direction, and ends in the
+ * tag's row menu of {@see TagRowMenu}, which also sets the link's direction and unlinks it. The
+ * Imported list carries the selection bar of `_selection-bar.php`, and each row checks its link
+ * and its tag at once, so the bar's tag actions and its link actions both reach the row. A
+ * skipped row says why the sync leaves it out and, when a hand can bring it in, imports or
+ * restores it.
  * An Off connection shows the card that turns it on above the rows, because a link made by
  * hand keeps syncing while the connection is Off.
  *
@@ -43,6 +50,7 @@ use App\Web\Query\TagViewRemoteRow;
  * @param string $activeDir
  * @param bool $sortChanged
  * @param DateFormatter $dateFormatter template global
+ * @param array<string, UiPreset> $workspaces each tag's workspace, by tag key, which the row menu offers
  */
 
 /** @var TagViewPage<TagViewRemoteRow> $rows */
@@ -89,11 +97,6 @@ $chipTag = static fn(TagViewRemoteRow $row): array => array_filter([
 ], static fn(?string $value): bool => $value !== null && $value !== '');
 $action = static function (TagViewRemoteRow $row): string {
     $keys = ['connection_id' => (string) $row->connectionId, 'remote_key' => $row->remoteKey];
-    if ($row->state === 'imported') {
-        return '<button type="button" class="btn btn--ghost btn--xs" data-action="ttag.unlink"'
-            . ' data-connection-id="' . (int) $row->connectionId . '" data-remote-key="' . ViewEscape::escape($row->remoteKey) . '"'
-            . ' aria-label="' . ViewEscape::escape('Unlink ' . $row->remoteName) . '">' . Icon::UnlinkAppTag->html() . ' Unlink</button>';
-    }
     $kind = $row->skipAction();
     if ($kind === null) {
         return '';
@@ -104,6 +107,21 @@ $action = static function (TagViewRemoteRow $row): string {
         . ' hx-include="#ttag-pane-state, #ttag-pane-search" hx-target="#ttag-pane" hx-swap="outerHTML"'
         . ' aria-label="' . ViewEscape::escape($label . ' ' . $row->remoteName) . '">' . $icon->html() . ' ' . $label . '</button>';
 };
+$workspaces = is_array($workspaces ?? null) ? $workspaces : [];
+$workspaceOf = static fn(TagViewRemoteRow $row): ?UiPreset => ($workspaces[$row->tagKey ?? ''] ?? null) instanceof UiPreset ? $workspaces[$row->tagKey ?? ''] : null;
+/** The row attributes of a link: its tag, which the row menu reads, and the link that the menu unlinks. */
+$linkAttributes = static fn(TagViewRemoteRow $row): string => TagRowMenu::attributeHtml(
+    TagRowMenu::attributes((int) $row->tagId, $row->tagKey ?? '', $row->tagLabel ?? '', $workspaceOf($row)) + [
+        'data-mapping-id' => (string) $row->mappingId,
+        'data-connection-id' => (string) $row->connectionId,
+        'data-remote-key' => $row->remoteKey,
+    ],
+);
+$linkMenu = static fn(TagViewRemoteRow $row): string => TagRowMenu::html(
+    'ttag-link-menu-' . (int) $row->mappingId,
+    TagRowMenu::LINK,
+    TagRowMenu::config($workspaceOf($row), link: $row),
+);
 $counts = $rows->counts;
 // The Off card already says that nothing is linked here, so an empty Imported list adds no line.
 $offAndEmpty = $rows->rows === [] && $mode === TagSyncMode::Off && $state === 'imported' && $search === '';
@@ -113,6 +131,7 @@ $headHtml = $state === 'imported'
         . '<th class="data-table__fit data-table__icon" aria-hidden="true"></th>'
         . $sortHeader('Tag here', 'tag', 'asc', 'data-table__fill')
         . $sortHeader('Group', 'group', 'asc', 'data-table__fit')
+        . $sortHeader('Direction', 'direction', 'asc', 'data-table__fit')
         . $sortHeader('Titles', 'titles', 'desc', 'data-table__num')
     : $sortHeader($remoteNoun, 'remote', 'asc', 'data-table__fit')
         . $sortHeader('Titles', 'titles', 'desc', 'data-table__num')
@@ -151,19 +170,8 @@ $headHtml = $state === 'imported'
         }) ?></p>
     <?php else: ?>
         <?php if ($state === 'imported'): ?>
-            <div class="ttag-bulk" data-ttag-bulk>
-                <span class="ttag-bulk-count" data-ttag-bulk-count aria-live="polite"></span>
-                <button type="button" class="btn btn--sm" data-ttag-link-direction disabled
-                        hx-post="/ui/tags/links/direction-many" hx-vals="<?= ViewEscape::jsonAttribute(['connection_id' => $connectionId, 'direction' => 'inbound']) ?>"
-                        hx-include="#ttag-pane-state, #ttag-pane-search, #ttag-pane input[data-ttag-select]:checked"
-                        hx-target="#ttag-pane" hx-swap="outerHTML">Pull</button>
-                <button type="button" class="btn btn--sm btn--ghost" data-ttag-link-direction disabled
-                        hx-post="/ui/tags/links/direction-many" hx-vals="<?= ViewEscape::jsonAttribute(['connection_id' => $connectionId, 'direction' => 'bidirectional']) ?>"
-                        hx-include="#ttag-pane-state, #ttag-pane-search, #ttag-pane input[data-ttag-select]:checked"
-                        hx-target="#ttag-pane" hx-swap="outerHTML">Both Ways</button>
-                <span class="ttag-tool-spacer"></span>
-                <button type="button" class="btn btn--sm btn--ghost" data-ttag-clear-selection disabled>Clear</button>
-            </div>
+            <?php $linkConnection = $connection; ?>
+            <?php require __DIR__ . '/_selection-bar.php'; ?>
         <?php endif; ?>
         <div class="data-table-stack"><table class="data-table data-table--share data-table--lg data-table--inset data-table--stack ttag-list<?= $state === 'imported' ? ' data-table--stack-select ttag-list--select' : '' ?>" data-ttag-selectable="<?= $state === 'imported' ? '1' : '0' ?>">
             <thead>
@@ -180,10 +188,12 @@ $headHtml = $state === 'imported'
                 <?php
                 $whyHtml = $row->state === 'imported' ? TitleTagChip::render($chipTag($row)) : $why($row);
                 $actionHtml = $action($row);
+                $rowAttributesHtml = $row->state === 'imported' ? $linkAttributes($row) : '';
+                $menuHtml = $row->state === 'imported' ? $linkMenu($row) : '';
                 ?>
                 <?php if ($state === 'imported'): ?>
-                    <tr data-tag-id="<?= (int) $row->mappingId ?>">
-                        <td class="ttag-col-select data-table__select"><label class="checkbox-hit-area"><input type="checkbox" data-ttag-select name="mapping_ids[]" value="<?= (int) $row->mappingId ?>" aria-label="Select <?= ViewEscape::escape($row->remoteName) ?> link"><span class="checkbox-hit-area__ring"></span></label></td>
+                    <tr data-tag-id="<?= (int) $row->mappingId ?>"<?= $rowAttributesHtml ?>>
+                        <td class="ttag-col-select data-table__select"><label class="checkbox-hit-area"><input type="checkbox" data-ttag-select name="mapping_ids[]" value="<?= (int) $row->mappingId ?>" aria-label="Select the <?= ViewEscape::escape($row->remoteName) ?> link"><span class="checkbox-hit-area__ring"></span></label><input type="checkbox" data-ttag-select name="tag_ids[]" value="<?= (int) $row->tagId ?>" hidden tabindex="-1" aria-hidden="true"></td>
                         <td class="data-table__fit data-table__main"><code class="code-token"><?= ViewEscape::escape($row->remoteName) ?></code></td>
                         <td class="data-table__fit data-table__icon data-table__muted data-table__blank"><?= Icon::ChangedTo->html() ?></td>
                         <td class="data-table__fill" data-label="Tag Here"><?= TitleTagChip::render($chipTag($row)) ?></td>
@@ -194,15 +204,16 @@ $headHtml = $state === 'imported'
                                 <span class="ttag-group-ref"><span class="ttag-group-dot" style="--ttag-group-color:<?= ViewEscape::escape($groupColors[$row->groupId] ?? 'var(--neutral)') ?>" aria-hidden="true"></span><?= ViewEscape::escape($row->groupName) ?></span>
                             <?php endif; ?>
                         </td>
+                        <td class="data-table__fit ttag-link-dir" data-label="Direction"><?= ViewEscape::escape(TagLinkDirections::label($row->direction)) ?></td>
                         <td class="data-table__num" data-label="Titles"><?= ViewEscape::escape(CountFormatter::format($row->titleCount)) ?></td>
-                        <td class="data-table__actions ttag-row-actions"><?= $actionHtml ?></td>
+                        <td class="data-table__actions"><?= $menuHtml ?></td>
                     </tr>
                 <?php else: ?>
-                    <tr<?= $row->state === 'imported' ? '' : ' class="ttag-row--dim"' ?>>
+                    <tr<?= $row->state === 'imported' ? $rowAttributesHtml : ' class="ttag-row--dim"' ?>>
                         <td class="data-table__fit data-table__main"><code class="code-token"><?= ViewEscape::escape($row->remoteName) ?></code></td>
                         <td class="data-table__num" data-label="Titles"><?= ViewEscape::escape(CountFormatter::format($row->titleCount)) ?></td>
                         <td class="data-table__fill<?= $row->state === 'imported' ? '' : ' data-table__muted' ?>"><span class="ttag-why"><?= $whyHtml ?></span></td>
-                        <td class="data-table__actions ttag-row-actions"><?= $actionHtml ?></td>
+                        <td class="data-table__actions ttag-row-actions"><?= $row->state === 'imported' ? $menuHtml : $actionHtml ?></td>
                     </tr>
                 <?php endif; ?>
             <?php endforeach; ?>

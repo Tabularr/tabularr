@@ -47,21 +47,21 @@ final readonly class AppTagChange
     public static function listFromPayload(mixed $payload): Result
     {
         if (!is_array($payload) || !array_is_list($payload)) {
-            return Result::invalidArgumentFailure('App tag changes must be a list.');
+            return Result::invalidArgumentFailure('Connection tag changes must be a list.');
         }
 
         $changes = [];
         $seen = [];
         foreach ($payload as $entry) {
             if (!is_array($entry)) {
-                return Result::invalidArgumentFailure('Each app tag change must be an object.');
+                return Result::invalidArgumentFailure('Each connection tag change must be an object.');
             }
             $connectionId = Cast::toInt($entry['connection_id'] ?? 0);
             if ($connectionId < 1) {
-                return Result::invalidArgumentFailure('Each app tag change names a connection.');
+                return Result::invalidArgumentFailure('Each connection tag change names a connection.');
             }
             if (isset($seen[$connectionId])) {
-                return Result::invalidArgumentFailure('Each connection appears once in the app tag changes.');
+                return Result::invalidArgumentFailure('Each connection appears once in the connection tag changes.');
             }
             $seen[$connectionId] = true;
 

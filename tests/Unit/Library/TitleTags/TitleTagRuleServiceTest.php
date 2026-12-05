@@ -1338,7 +1338,7 @@ final class TitleTagRuleServiceTest extends TestCase
 
     /**
      * An app tag pulled in the same second as the rule's tag, before it, is the app's own, and one
-     * pulled after it is the echo. A scan pulls a new title's app tags and runs the rules on it
+     * pulled after it is the echo. A scan pulls a new title's connection tags and runs the rules on it
      * within one second.
      */
     public function testAPullInTheSameSecondBeforeTheRulesTagIsTheAppsOwn(): void

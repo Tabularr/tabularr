@@ -191,13 +191,13 @@ final class TitleTagDeleteServiceTest extends TestCase
 
         $pull = $this->service->delete($tagId, [$linkId]);
         self::assertTrue($pull->isFailure());
-        self::assertSame('Only a link that pushes to the linked app can clear its app titles.', $pull->getMessage());
+        self::assertSame('Only a link that pushes to the linked connection can clear its titles there.', $pull->getMessage());
 
         $this->exec("UPDATE tag_mappings SET direction = 'bidirectional'");
         $both = $this->service->delete($tagId, [$linkId]);
 
         self::assertTrue($both->isFailure());
-        self::assertStringContainsString('did not reach the linked app, so the tag was kept', $both->getMessage());
+        self::assertStringContainsString('did not reach the linked connection, so the tag was kept', $both->getMessage());
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tags'));
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tag_mappings'));
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tag_owed_pushes'));

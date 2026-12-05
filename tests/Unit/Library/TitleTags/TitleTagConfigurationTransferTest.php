@@ -152,7 +152,7 @@ final class TitleTagConfigurationTransferTest extends TestCase
         $import = $targetTransfer->import($export->getValue());
         self::assertTrue($import->isSuccess(), $import->getMessage());
         self::assertSame(
-            'Imported 3 tags, 2 groups, 3 links, the sync settings of 1 connection, and 1 skipped app tag.'
+            'Imported 3 tags, 2 groups, 3 links, the sync settings of 1 connection, and 1 skipped connection tag.'
             . ' Anything already here was left as it is.',
             $import->getMessage(),
         );
@@ -269,8 +269,8 @@ final class TitleTagConfigurationTransferTest extends TestCase
 
         self::assertTrue($import->isSuccess(), $import->getMessage());
         self::assertSame(
-            'Imported 3 tags, 2 groups, 3 links, the earlier tags of 3 app tags, the sync settings of 1'
-            . ' connection, and 1 skipped app tag. Anything already here was left as it is.',
+            'Imported 3 tags, 2 groups, 3 links, the earlier tags of 3 connection tags, the sync settings of 1'
+            . ' connection, and 1 skipped connection tag. Anything already here was left as it is.',
             $import->getMessage(),
         );
         self::assertSame(
@@ -327,8 +327,8 @@ final class TitleTagConfigurationTransferTest extends TestCase
 
         self::assertTrue($import->isSuccess(), $import->getMessage());
         self::assertSame(
-            'Imported 1 tag. Anything already here was left as it is. Left out the earlier tag of 1 app tag'
-            . ' for sonarr_4k, because no connection here of the same app has the same ID.',
+            'Imported 1 tag. Anything already here was left as it is. Left out the earlier tag of 1 connection tag'
+            . ' for sonarr_4k, because no connection here of the same kind has the same ID.',
             $import->getMessage(),
         );
         self::assertSame([[30, 'Waiting', 1]], $this->rows($target, 'SELECT connection_id, remote_name, tag_id FROM tag_former_links'));
@@ -338,7 +338,7 @@ final class TitleTagConfigurationTransferTest extends TestCase
             'tag_former_links' => [$formerLink('sonarr_main', ' ')],
         ]));
         self::assertTrue($refused->isFailure());
-        self::assertSame('The export contains an earlier tag with no app tag name.', $refused->getMessage());
+        self::assertSame('The export contains an earlier tag with no connection tag name.', $refused->getMessage());
     }
 
     /** Unicode former links keep the first spelling and tag on each connection. */
@@ -360,7 +360,7 @@ final class TitleTagConfigurationTransferTest extends TestCase
 
         $imported = $transfer->import($payload);
         self::assertTrue($imported->isSuccess(), $imported->getMessage());
-        self::assertStringContainsString('earlier tags of 2 app tags', $imported->getMessage());
+        self::assertStringContainsString('earlier tags of 2 connection tags', $imported->getMessage());
         $expected = [[20, 'ÉTÉ', 'second'], [30, 'Été', 'first']];
         $sql = 'SELECT f.connection_id, f.remote_name, t.tag_key FROM tag_former_links f
                 JOIN tags t ON t.id = f.tag_id ORDER BY f.connection_id';
@@ -477,8 +477,8 @@ final class TitleTagConfigurationTransferTest extends TestCase
         self::assertSame(
             'Imported 3 tags, 2 groups, 1 link, and the sync settings of 1 connection.'
             . ' Anything already here was left as it is.'
-            . ' Left out 2 links and 1 skipped app tag for plex_main and sonarr_anime,'
-            . ' because no connection here of the same app has the same ID.',
+            . ' Left out 2 links and 1 skipped connection tag for plex_main and sonarr_anime,'
+            . ' because no connection here of the same kind has the same ID.',
             $import->getMessage(),
         );
         self::assertSame([[10, '5']], $this->rows($target, 'SELECT connection_id, remote_key FROM tag_mappings'));
@@ -668,7 +668,7 @@ final class TitleTagConfigurationTransferTest extends TestCase
         self::assertSame(0, $this->scalar($target, 'SELECT COUNT(*) FROM tags'));
     }
 
-    /** An unknown app would steer the sync's SQL at no satellite, so the file is refused and rolled back. */
+    /** An unknown kind of connection would steer the sync's SQL at no satellite, so the file is refused and rolled back. */
     public function testALinkForAnUnknownAppRefusesTheFile(): void
     {
         [$target, $transfer] = $this->installation(self::TARGET_CONNECTIONS);
@@ -679,7 +679,7 @@ final class TitleTagConfigurationTransferTest extends TestCase
         ]));
 
         self::assertTrue($import->isFailure());
-        self::assertSame('The export contains a link for an unknown app "whatnot".', $import->getMessage());
+        self::assertSame('The export contains a link for an unknown kind of connection, "whatnot".', $import->getMessage());
         self::assertSame(0, $this->scalar($target, 'SELECT COUNT(*) FROM tags'));
     }
 

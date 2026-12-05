@@ -297,7 +297,7 @@ final class TagSyncSettingsService
         if (array_key_exists('schedule', $input)) {
             $schedule = TagSyncSchedule::tryFrom(self::text($input['schedule']));
             if ($schedule === null) {
-                return self::refuse('Choose the linked app\'s sync or Own Schedule for the schedule.');
+                return self::refuse('Choose the sync of the connection or Own Schedule for the schedule.');
             }
         }
         $interval = $current->intervalMinutes;
@@ -329,7 +329,7 @@ final class TagSyncSettingsService
         if (array_key_exists('remote_delete', $input)) {
             $remoteDelete = TagRemoteDeleteAction::tryFrom(self::text($input['remote_delete']));
             if ($remoteDelete === null) {
-                return self::refuse('Choose Archive, Keep, or Delete for a tag deleted in the linked app.');
+                return self::refuse('Choose Archive, Keep, or Delete for a tag deleted in the linked connection.');
             }
         }
 

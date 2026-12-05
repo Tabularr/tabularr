@@ -12,6 +12,10 @@
  * shape a suggestion posts. The step's commit or Save creates it with the suggestions, so until
  * then the person can uncheck it or remove it like a suggestion. A folder that is no folder, that
  * Tabularr cannot open, or that overlaps a library keeps the dialog open with its reason.
+ *
+ * Every card and the dialog show the library's Default View. Choosing a media type in the dialog
+ * chooses that type's view, and a view the person chooses on a card is written into the plan its
+ * checkbox posts, so the step adds the view each card shows.
  */
 
 import {registerActions} from "app/actions";
@@ -83,9 +87,55 @@ export function dialogPlan(form) {
     if (folder === "") {
         return {missing: "Enter the full path of the folder that holds the library."};
     }
-    return {plan: {name, paths: [{
+    return {plan: {name, default_view: String(fields.get("default_view") ?? ""), paths: [{
         key: "new", folder: "", local: folder, media_type: String(fields.get("media_type") ?? ""), manager: "", servers: [], mapping: "",
     }]}};
+}
+
+/**
+ * Chooses, in the dialog's Default View, the view of the media type the dialog holds, from the
+ * views by type the control's container carries.
+ *
+ * @param {HTMLFormElement} form
+ */
+export function chooseViewOfKind(form) {
+    const container = form.querySelector("[data-setup-library-views]");
+    if (!(container instanceof HTMLElement)) {
+        return;
+    }
+    /** @type {Record<string, string>} */
+    let views = {};
+    try {
+        views = JSON.parse(container.dataset.viewsByKind ?? "{}");
+    } catch {
+        views = {};
+    }
+    const view = views[String(new FormData(form).get("media_type") ?? "")];
+    container.querySelectorAll('input[name="default_view"]').forEach((input) => {
+        if (input instanceof HTMLInputElement) {
+            input.checked = input.value === view;
+        }
+    });
+}
+
+/**
+ * Writes the view a card's Default View shows into the plan its checkbox posts.
+ *
+ * @param {HTMLElement} card
+ */
+export function keepCardView(card) {
+    const checkbox = card.querySelector('input[name="library[]"]');
+    const chosen = card.querySelector("input[data-setup-view]:checked");
+    if (!(checkbox instanceof HTMLInputElement) || !(chosen instanceof HTMLInputElement)) {
+        return;
+    }
+    try {
+        const plan = JSON.parse(checkbox.value);
+        plan.default_view = chosen.value;
+        checkbox.value = JSON.stringify(plan);
+    } catch {
+        // A plan that does not read as JSON is the server's to refuse.
+    }
 }
 
 /**
@@ -116,7 +166,7 @@ async function checkFolder(folder) {
 /**
  * The card of a library the dialog adds, built from the step's template, or null without one.
  *
- * @param {{name: string, paths: Array<{local: string, media_type: string}>}} plan
+ * @param {{name: string, default_view?: string, paths: Array<{local: string, media_type: string}>}} plan
  * @param {string} checkHtml The folder's check line.
  * @returns {HTMLElement | null}
  */
@@ -145,6 +195,17 @@ export function addedCard(plan, checkHtml) {
         checkbox.value = JSON.stringify(plan);
     }
     card.querySelector("label.setup-lib__head")?.setAttribute("for", id);
+    // The Default View's ids and name follow the card's, and its choice follows the plan's.
+    card.querySelector(".setup-lib__view-label")?.setAttribute("id", id + "-view-label");
+    card.querySelector(".setup-lib__view [role=radiogroup]")?.setAttribute("aria-labelledby", id + "-view-label");
+    card.querySelectorAll("input[data-setup-view]").forEach((input) => {
+        if (input instanceof HTMLInputElement) {
+            input.id = id + "-view-" + input.value;
+            input.name = id + "-view";
+            input.checked = input.value === plan.default_view;
+            input.nextElementSibling?.setAttribute("for", input.id);
+        }
+    });
     const fill = (selector, text) => {
         const element = card.querySelector(selector);
         if (element) {
@@ -251,6 +312,20 @@ registerActions({
             setInlineStatus(document.getElementById("setup-library-message"), "");
             openModal(dialog);
             document.getElementById("setup-library-name")?.focus();
+        }
+    },
+    // The dialog's media type changed: its Default View follows it.
+    "setup.library-kind": (element) => {
+        const form = element.closest("form");
+        if (form instanceof HTMLFormElement) {
+            chooseViewOfKind(form);
+        }
+    },
+    // A card's Default View changed: its plan takes the view, and the step counts it as unsaved.
+    "setup.library-view": (element) => {
+        const card = element.closest("[data-setup-library]");
+        if (card instanceof HTMLElement) {
+            keepCardView(card);
         }
     },
     "setup.close-library": () => {

@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Settings — A connection's Imported list on the Title Tags page shows each link's direction and
+  sets it for several links at once.** The *Imported* list of a connection on *Settings*, *Title
+  Tags* has a *Direction* column that says *Pull* or *Both Ways*. Checking links there shows the
+  same selection bar as *All tags*, with *Set Group*, *Set Appearance…*, *Archive*, and *Clear*,
+  and adds *Direction*, whose two choices each say what they do, and *Unlink…*, which asks once
+  and then unlinks every checked link. The message afterward names what changed.
+
 - **UI — The Templates view of the preset builders links to the page where you share a preset.**
   *Share a Preset on presets.tabularr.com*, beside *Back* at the bottom of *Templates* in the
   column, filter, and style builders, opens presets.tabularr.com's form for sending a preset in a
@@ -45,6 +52,35 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — Setup shows each new library's *Default View*, which you can change before it is
+  added.** Setup's *Add Library* dialog has the *Default View* of *Settings*, *Libraries* under
+  *Media Type*, and choosing a media type chooses its view: *Flat* for a movie library, *Folder*
+  for a TV library, and *Last Used* for any other. Each library Setup suggests from Sonarr, Radarr,
+  Lidarr, or a media server shows its *Default View* too, chosen the same way, and the step adds
+  each library with the view its card shows.
+
+- **Settings — *New Group* on the Title Tags page starts with no color, as *New Tag* does.** A group
+  gets a color only when you choose one, and *No Color* takes a chosen color away again.
+
+- **Settings — The tags in the lists of the Title Tags page sit on a fainter gray in the light
+  theme.** A column of tags reads as tags rather than as buttons, and its names are easier to read.
+  The dark theme keeps its gray.
+
+- **Settings — Every list of tags on the Title Tags page has the same menu for a tag.** The menu
+  of a tag in *All tags* is now the menu of a tag in every list of the page, and a row of a
+  connection's *Imported* list holds it too, with *Direction* and *Unlink…* for the link in place of
+  the lone *Unlink* button. An action from a connection's list answers with that list, and its
+  counts and the left column stay current.
+
+- **Settings — The Title Tags page calls Sonarr, Radarr, Lidarr, and Plex connections, as
+  *Settings*, *Connections* does.** The left column's heading, the page header, the rule dialog's
+  *Send to Connections*, the tag editor's *Linked connection tags*, and the other texts of the
+  page and its manual page say connection where they said app.
+
+- **Settings — Four connection cards fit on a row of the Title Tags page, and a card's footer shows
+  the Sync Now icon in place of the word Synced.** A card that syncs reads *50 minutes ago* after
+  the icon, and its tooltip and a screen reader still say *Synced 50 minutes ago*. A card's footer
+  stays on one line at every supported window width.
 - **Performance — A click on a row and the title page no longer read every NFO file.** Each click
   on a row of the Media page and each title page asked whether any NFO file had been filled by
   reading every NFO file Tabularr lists, two or three times. A new index of the filled files answers

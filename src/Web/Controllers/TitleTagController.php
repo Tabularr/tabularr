@@ -186,7 +186,7 @@ final class TitleTagController
             if ($applied->isFailure()) {
                 return $this->pane->answer($request, 'Rule saved, but its sends were not changed. ' . ReaderMessage::of($applied));
             }
-            $sendNote = $applied->getValue()['started'] > 0 ? ' Its tags reach the apps you checked at the same run.' : '';
+            $sendNote = $applied->getValue()['started'] > 0 ? ' Its tags reach the connections you checked at the same run.' : '';
         }
 
         return $this->pane->answer($request, $request->getBoolInput('enabled', true)
@@ -206,7 +206,7 @@ final class TitleTagController
         $tagIds = Cast::toUniquePositiveIntListFromScalarOrArray($request->getQueryParam('tag_ids', []));
         $sends = $this->ruleTagSends->sends($tagIds)->log($this->resultHandler, __METHOD__);
         if ($sends->isFailure()) {
-            return Response::html(StatusCallout::error('The apps could not be listed. ' . ReaderMessage::of($sends)));
+            return Response::html(StatusCallout::error('The connections could not be listed. ' . ReaderMessage::of($sends)));
         }
 
         return Response::html($this->viewRenderer->render('partials/settings/tags/rule-sends.php', [
@@ -788,7 +788,7 @@ final class TitleTagController
         }
         $decoded = RequestJson::decodeValue($raw, $jsonError);
         if ($jsonError !== null) {
-            return Result::invalidArgumentFailure('App tag changes must be a JSON list.');
+            return Result::invalidArgumentFailure('Connection tag changes must be a JSON list.');
         }
 
         return AppTagChange::listFromPayload($decoded);

@@ -26,8 +26,8 @@ use App\Web\Templating\ViewRenderer;
  *
  * The request's `view`, `sort`, `dir`, `q`, `page`, `per`, `state` and `app` pick the rows,
  * from the query of a GET or the body of an action. An action's outcome shows above the
- * rows. A tag view also carries each tag's workspace and saved-preset references, which its
- * row menu offers and words.
+ * rows. A tag view and a connection's view also carry each tag's workspace, which the row menu
+ * offers and words.
  */
 final readonly class TagPaneIsland
 {
@@ -59,10 +59,12 @@ final readonly class TagPaneIsland
     /**
      * The pane an action was taken on with its outcome, and the nav and the cards out of
      * band, so their counts follow in the same response.
+     *
+     * @param bool $afterAction the pane answers a selection action, which clears the selection
      */
-    public function answer(Request $request, string $notice, bool $closeDialog = false, bool $noticeIsError = false): Response
+    public function answer(Request $request, string $notice, bool $closeDialog = false, bool $noticeIsError = false, bool $afterAction = false): Response
     {
-        [$html, $query] = $this->render($request, $notice, $noticeIsError);
+        [$html, $query] = $this->render($request, $notice, $noticeIsError, $afterAction);
         $summary = $this->summaryQuery->summary()->log($this->resultHandler, __METHOD__);
         if ($summary->isSuccess()) {
             $html .= $this->viewRenderer->render('partials/settings/tags/nav.php', [
@@ -116,7 +118,7 @@ final readonly class TagPaneIsland
             $defaultSort = ['titles', 'desc'];
             [$sort, $dir] = [$sort ?: $defaultSort[0], $dir ?: $defaultSort[1]];
             $fetch = fn(int $at): Result => $this->viewQuery->app($connectionId, $state, $sort, $dir, $q, $at, $per);
-            $data += ['kind' => 'app', 'connection' => $connection->getValue()];
+            $data += ['kind' => 'app', 'connection' => $connection->getValue()] + $this->tagMenuData();
         } elseif ($view === 'review') {
             $defaultSort = ['titles', 'desc'];
             [$sort, $dir] = [$sort ?: $defaultSort[0], $dir ?: $defaultSort[1]];
@@ -244,7 +246,8 @@ final readonly class TagPaneIsland
     }
 
     /**
-     * Each tag's workspace, keyed by tag key, for the row menu. A failure leaves the menu
+     * Each tag's workspace, keyed by tag key, for the row menu of a tag view and of a
+     * connection's Imported list. A failure leaves the menu
      * without it rather than the pane without rows.
      *
      * @return array{workspaces: array<string, UiPreset>}

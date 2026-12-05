@@ -13,11 +13,11 @@ $headerSub = static function (TagPageSummary $summary): string {
     $tags = CountFormatter::withNoun($summary->tagCount, 'tag', 'tags');
     $syncing = $summary->syncingCount();
     if ($summary->connections === []) {
-        return $tags . ' · no app turned on';
+        return $tags . ' · no connection turned on';
     }
     if ($syncing === 0) {
-        return $tags . ' · no app looking for new tags';
+        return $tags . ' · no connection looking for new tags';
     }
 
-    return $tags . ' · ' . CountFormatter::withNoun($syncing, 'app looking for new tags', 'apps looking for new tags');
+    return $tags . ' · ' . CountFormatter::withNoun($syncing, 'connection looking for new tags', 'connections looking for new tags');
 };

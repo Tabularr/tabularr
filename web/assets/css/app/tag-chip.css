@@ -15,7 +15,9 @@
 
    A chip carries `--title-tag-color`, and a palette color also carries its
    `--title-tag-fill`. The fill of any other color is derived below from the theme's fill
-   lightness and chroma.
+   lightness and chroma. A surface that sets `--title-tag-chip-ground` gives a chip with no
+   color fill of its own that ground in place of the theme's neutral fill, as the lists of
+   the Title Tags page do.
 
    The markup has one writer per language: App\Web\Presenters\TitleTagChip and
    web/assets/js/app/tag-chip.js. */
@@ -36,7 +38,7 @@
     overflow: hidden;
     border: 0;
     border-radius: var(--radius-md);
-    background: var(--title-tag-neutral-fill);
+    background: var(--title-tag-chip-ground, var(--title-tag-neutral-fill));
     color: var(--text-emphasis);
     font-size: var(--text-sm);
     line-height: 1.2;
@@ -65,7 +67,7 @@
 [data-tag-style="colorful"] .title-tag-chip {
     --title-tag-ink: oklch(from var(--title-tag-color) var(--title-tag-icon-l) calc(c * 1.1) h);
 
-    background: var(--title-tag-fill, var(--title-tag-neutral-fill));
+    background: var(--title-tag-fill, var(--title-tag-chip-ground, var(--title-tag-neutral-fill)));
 }
 
 [data-tag-style="colorful"] .title-tag-chip-dot {

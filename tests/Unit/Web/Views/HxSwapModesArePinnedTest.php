@@ -48,7 +48,7 @@ use Tests\Support\Web\HxSwapInventory;
  * every one of them failed this test. An Infection run's three surviving mode mutants are among
  * them.
  *
- * All 334 attributes are literal today, so all 334 are pinned. The open-log buttons carry
+ * All 333 attributes are literal today, so all 333 are pinned. The open-log buttons carry
  * theirs through `TaskLogLink`, which `TaskLogLinkTest` pins. A mode assembled at render
  * time would come back as `(php)` and would need the island's own rendered-HTML test; there
  * are none, and {@see self::testEveryModeIsALiteralTheTemplateCanBePinnedOn} fails the
@@ -513,6 +513,18 @@ final class HxSwapModesArePinnedTest extends TestCase
             // A sort header loads the whole pane sorted by its column.
             ['hx-target=#ttag-pane', 'outerHTML'],
         ],
+        'partials/settings/tags/_selection-bar.php' => [
+            // Set group for each group and Set group to none answer with the pane they were taken on.
+            ['hx-target=#ttag-pane', 'outerHTML'],
+            ['hx-target=#ttag-pane', 'outerHTML'],
+            // New group in the Set group menu opens the group dialog.
+            ['hx-target=#ctx-dialog-anchor', 'innerHTML'],
+            // Set appearance opens a dialog for the selected tags.
+            ['hx-target=#ctx-dialog-anchor', 'innerHTML'],
+            // Archive, and each direction of a connection's Imported list, answer with the pane.
+            ['hx-target=#ttag-pane', 'outerHTML'],
+            ['hx-target=#ttag-pane', 'outerHTML'],
+        ],
         'partials/settings/tags/appearance-dialog.php' => [
             ['id=ttag-appearance-form', 'outerHTML'],
         ],
@@ -556,9 +568,6 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#ttag-pane', 'outerHTML'],
             ['hx-target=#ttag-apps', 'outerHTML'],
             ['hx-target=#ttag-apps', 'outerHTML'],
-            // Pull and Both Ways update selected links in this app's Imported view.
-            ['hx-target=#ttag-pane', 'outerHTML'],
-            ['hx-target=#ttag-pane', 'outerHTML'],
         ],
         'partials/settings/tags/pane-definitions.php' => [
             // Starter Rules in the empty Auto Tagging view opens the starters.
@@ -573,16 +582,7 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#ttag-pane', 'outerHTML'],
         ],
         'partials/settings/tags/pane-tags.php' => [
-            // Set group for each group, Set group to none, Archive and Restore, which each
-            // answer with the pane they were taken on.
-            ['hx-target=#ttag-pane', 'outerHTML'],
-            ['hx-target=#ttag-pane', 'outerHTML'],
-            // New group in the Set group popup opens the group dialog.
-            ['hx-target=#ctx-dialog-anchor', 'innerHTML'],
-            // Set appearance opens a dialog for the selected tags.
-            ['hx-target=#ctx-dialog-anchor', 'innerHTML'],
-            ['hx-target=#ttag-pane', 'outerHTML'],
-            // A tag's chip opens the tag editor.
+            // A tag's chip opens the tag editor, and an archived tag's Restore answers with the pane.
             ['hx-target=#ctx-dialog-anchor', 'innerHTML'],
             ['hx-target=#ttag-pane', 'outerHTML'],
             // The Titles count opens its list.

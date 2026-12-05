@@ -32,6 +32,7 @@ use App\Web\Controllers\TitleTagPageController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\TagAppsIsland;
+use App\Web\Presenters\TagRowMenu;
 use App\Web\Query\TagPageSummaryQuery;
 use App\Web\Query\TagViewQuery;
 use App\Web\Security\CsrfService;
@@ -203,13 +204,13 @@ final class TitleTagPageControllerTest extends TestCase
     /** @return iterable<string, array{string, array<string, mixed>, string}> */
     public static function invalidSkipActions(): iterable
     {
-        yield 'restore missing' => ['restoreSkip', [], 'Choose an app tag.'];
-        yield 'unblock missing' => ['unblockSkip', [], 'Choose an app tag to unblock.'];
-        yield 'unblock stale' => ['unblockSkip', ['connection_id' => '1', 'remote_key' => '7'], 'This app tag is no longer unlinked.'];
+        yield 'restore missing' => ['restoreSkip', [], 'Choose a connection tag.'];
+        yield 'unblock missing' => ['unblockSkip', [], 'Choose a connection tag to unblock.'];
+        yield 'unblock stale' => ['unblockSkip', ['connection_id' => '1', 'remote_key' => '7'], 'This connection tag is no longer unlinked.'];
         foreach (['restoreSkip', 'unblockSkip'] as $method) {
             foreach (['malformed' => 'bad', 'unknown' => '999'] as $kind => $id) {
                 yield $method . ' ' . $kind => [$method, ['connection_id' => $id, 'remote_key' => '7'],
-                    $id === 'bad' && $method === 'restoreSkip' ? 'Choose an app tag.'
+                    $id === 'bad' && $method === 'restoreSkip' ? 'Choose a connection tag.'
                         : 'Connection ' . ($id === '999' ? '999' : '0') . ' is not an enabled Sonarr, Radarr, Lidarr, or Plex connection.'];
             }
         }
@@ -223,7 +224,7 @@ final class TitleTagPageControllerTest extends TestCase
         $before = $this->databaseRows($this->db);
         $response = $this->controller->unlink(new Request('POST', '/tags', body: ['connection_id' => '1', 'remote_key' => '7']));
 
-        self::assertSame([200, ['This app tag is not linked.'], null], [
+        self::assertSame([200, ['This connection tag is not linked.'], null], [
             $response->getStatusCode(), $this->responseErrors($response),
             $response->getHeaders()['HX-Retarget'] ?? null,
         ]);
@@ -238,7 +239,7 @@ final class TitleTagPageControllerTest extends TestCase
         /** @var Response $response */
         $response = $this->controller->{$method}(new Request('POST', '/tags', body: ['connection_id' => $id, 'remote_key' => '7']));
 
-        $message = $method === 'reviewLinkDialog' ? 'This app tag no longer waits for review.'
+        $message = $method === 'reviewLinkDialog' ? 'This connection tag no longer waits for review.'
             : 'Connection ' . ($id === '999' ? '999' : '0') . ' is not an enabled Sonarr, Radarr, Lidarr, or Plex connection.';
         self::assertSame([$method === 'unlinkPreview' ? 404 : 200, [$message]], [
             $response->getStatusCode(), $this->responseErrors($response),
@@ -327,8 +328,8 @@ final class TitleTagPageControllerTest extends TestCase
     /** @return iterable<string, array{array<string, mixed>, string}> */
     public static function invalidDirections(): iterable
     {
-        yield 'wrong view' => [['view' => 'all', 'mapping_ids' => ['10']], 'Choose links from one app’s Imported view.'];
-        yield 'wrong state' => [['state' => 'skipped', 'mapping_ids' => ['10']], 'Choose links from one app’s Imported view.'];
+        yield 'wrong view' => [['view' => 'all', 'mapping_ids' => ['10']], 'Choose links from the Imported list of one connection.'];
+        yield 'wrong state' => [['state' => 'skipped', 'mapping_ids' => ['10']], 'Choose links from the Imported list of one connection.'];
         yield 'no ids' => [[], 'Choose links and Pull or Both Ways.'];
         yield 'malformed id' => [['mapping_ids' => ['bad']], 'Choose links and Pull or Both Ways.'];
         yield 'direction' => [['mapping_ids' => ['10'], 'direction' => 'bad'], 'Choose links and Pull or Both Ways.'];
@@ -357,7 +358,7 @@ final class TitleTagPageControllerTest extends TestCase
     public static function invalidReviews(): iterable
     {
         foreach ([null, 'bad', ['0:7', '1:', 'bad', []]] as $i => $rows) {
-            yield 'rows ' . $i => [['rows' => $rows, 'action' => 'import'], 'No app tag waits for review here.'];
+            yield 'rows ' . $i => [['rows' => $rows, 'action' => 'import'], 'No connection tag waits for review here.'];
         }
         yield 'action' => [['rows' => ['2:7'], 'action' => 'bad'], 'Choose Import or Skip.'];
         yield 'connection' => [['rows' => ['999:7'], 'action' => 'import'], 'Connection 999 is not an enabled Sonarr, Radarr, Lidarr, or Plex connection.'];
@@ -391,7 +392,7 @@ final class TitleTagPageControllerTest extends TestCase
         $html = $response->getBody();
         self::assertStringContainsString('id="ttag-apps"', $html);
         self::assertStringContainsString('id="ttag-nav"', $html);
-        self::assertStringContainsString('id="ttag-header-sub" class="settings-header-sub">2 tags · no app looking for new tags', $html);
+        self::assertStringContainsString('id="ttag-header-sub" class="settings-header-sub">2 tags · no connection looking for new tags', $html);
         self::assertMatchesRegularExpression('/class="section-nav-item ttag-nav-item is-off is-active"[^>]*data-view="app:2" aria-current="page"/', $html);
         self::assertSame(1, preg_match_all('/ is-active"/', $html));
         self::assertStringContainsString('id="ttag-pane" class="ttag-pane" data-view="app:2"', $html);
@@ -525,7 +526,7 @@ final class TitleTagPageControllerTest extends TestCase
         $pane = $this->controller->view(new Request('GET', '/partials/tags/view', ['view' => 'all']))->getBody();
 
         self::assertStringContainsString('ttag-cell-links-list is-long', $pane);
-        self::assertMatchesRegularExpression('~data-ttag-more-links aria-expanded="false"\s+aria-label="Show \d+ more linked app tags of [^"]+">\d+ More</button>~', $pane);
+        self::assertMatchesRegularExpression('~data-ttag-more-links aria-expanded="false"\s+aria-label="Show \d+ more linked connection tags of [^"]+">\d+ More</button>~', $pane);
         self::assertStringContainsString('many-8', $pane, 'Every link is on the page, so opening the rest asks the server for nothing.');
     }
 
@@ -743,7 +744,7 @@ final class TitleTagPageControllerTest extends TestCase
             self::assertMatchesRegularExpression('/All <span class="ttag-state-count">2<\/span>/', $pane);
         }
         self::assertStringContainsString(
-            'data-action="ttag.unlink" data-connection-id="1" data-remote-key="7"',
+            'data-mapping-id="10" data-connection-id="1" data-remote-key="7"',
             $imported,
         );
         self::assertStringContainsString('Filter 1: name starts with <code class="code-token">-</code>', $skipped);
@@ -836,7 +837,7 @@ final class TitleTagPageControllerTest extends TestCase
         $gone = $this->controller->unlinkPreview(new Request('GET', '/ui/tags/unlink-preview', [
             'connection_id' => '2', 'remote_key' => '7',
         ]));
-        self::assertSame([404, ['This app tag is not linked.']], [$gone->getStatusCode(), $this->responseErrors($gone)]);
+        self::assertSame([404, ['This connection tag is not linked.']], [$gone->getStatusCode(), $this->responseErrors($gone)]);
     }
 
     /** A link that gave no title the tag, or one, says so in words rather than as a count. */
@@ -874,7 +875,7 @@ final class TitleTagPageControllerTest extends TestCase
 
         $html = $response->getBody();
         self::assertArrayNotHasKey('HX-Retarget', $response->getHeaders());
-        self::assertMatchesRegularExpression('/callout--success[^"]* ttag-pane-notice" role="status">.*?<span>App tag unlinked\.<\/span>/s', $html);
+        self::assertMatchesRegularExpression('/callout--success[^"]* ttag-pane-notice" role="status">.*?<span>Connection tag unlinked\.<\/span>/s', $html);
         self::assertStringContainsString('id="ttag-pane" class="ttag-pane" data-view="app:1"', $html);
         self::assertStringContainsString('Unlinked by you', $html);
         self::assertMatchesRegularExpression('/data-view="unlinked"[^>]*>.*?Unlinked<\/span><span class="ttag-nav-count">1<\/span>/s', $html);
@@ -896,7 +897,7 @@ final class TitleTagPageControllerTest extends TestCase
         ]));
 
         self::assertArrayNotHasKey('HX-Retarget', $response->getHeaders());
-        self::assertSame(['Only a link that pushes to the linked app can clear its remote tags.'], $this->responseErrors($response));
+        self::assertSame(['Only a link that pushes to the linked connection can clear its remote tags.'], $this->responseErrors($response));
         self::assertStringContainsString('id="ttag-pane" class="ttag-pane" data-view="app:1"', $response->getBody());
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tag_mappings'));
         self::assertSame([], $this->published);
@@ -912,12 +913,12 @@ final class TitleTagPageControllerTest extends TestCase
         self::assertStringContainsString('>2 waiting</a>', $imported);
 
         $skipped = $this->reviewPost(['action' => 'skip', 'rows' => ['2:8'], 'view' => 'review']);
-        self::assertStringContainsString('1&nbsp;app tag skipped. The&nbsp;sync leaves it out until you restore it.', $skipped);
+        self::assertStringContainsString('1&nbsp;connection tag skipped. The&nbsp;sync leaves it out until you restore it.', $skipped);
         self::assertSame(1, $this->scalarInt("SELECT COUNT(*) FROM tag_remote_skips WHERE skip_kind = 'skipped'"));
 
         $all = $this->reviewPost(['action' => 'import', 'all' => '1', 'view' => 'review']);
         self::assertStringContainsString('hdr is linked to the new tag hdr.', $all);
-        self::assertStringContainsString('No app tag waits for review.', $all);
+        self::assertStringContainsString('No connection tag waits for review.', $all);
         self::assertSame(['7', '9'], $this->column("SELECT remote_key FROM tag_mappings WHERE connection_id = 2 ORDER BY remote_key"));
         self::assertCount(2, $this->published);
     }
@@ -934,7 +935,7 @@ final class TitleTagPageControllerTest extends TestCase
 
         $html = $this->reviewPost(['action' => 'import', 'all' => '1', 'view' => 'review', 'app' => '2', 'q' => 'd']);
 
-        self::assertStringContainsString('2&nbsp;app tags imported, 2&nbsp;as new tags.', $html);
+        self::assertStringContainsString('2&nbsp;connection tags imported, 2&nbsp;as new tags.', $html);
         self::assertSame(['8', '9'], $this->column('SELECT remote_key FROM tag_mappings WHERE connection_id = 2 ORDER BY remote_key'));
         self::assertSame(['7'], $this->column('SELECT remote_key FROM tag_mappings WHERE connection_id = 1'));
         self::assertStringContainsString('data-view="review"', $html);
@@ -981,7 +982,7 @@ final class TitleTagPageControllerTest extends TestCase
         $again = $this->controller->restoreSkip(new Request('POST', '/ui/tags/skips/restore', body: [
             'connection_id' => '1', 'remote_key' => '8', 'view' => 'app:1', 'state' => 'skipped',
         ]))->getBody();
-        self::assertMatchesRegularExpression('/callout--danger[^"]* ttag-pane-notice".*?<span>The app tag &quot;8&quot; is already linked\.<\/span>/s', $again);
+        self::assertMatchesRegularExpression('/callout--danger[^"]* ttag-pane-notice".*?<span>The connection tag &quot;8&quot; is already linked\.<\/span>/s', $again);
         self::assertStringNotContainsString('hx-swap-oob', $again);
     }
 
@@ -1001,7 +1002,7 @@ final class TitleTagPageControllerTest extends TestCase
             'connection_id' => '2', 'remote_key' => '7', 'view' => 'unlinked',
         ]));
         self::assertStringContainsString('Import block removed.', $response->getBody());
-        self::assertStringContainsString('No app tags are unlinked.', $response->getBody());
+        self::assertStringContainsString('No connection tags are unlinked.', $response->getBody());
         self::assertStringContainsString('data-view="unlinked"', $response->getBody());
         self::assertMatchesRegularExpression('/data-view="unlinked"[^>]*>.*?Unlinked<\/span><span class="ttag-nav-count">0<\/span>/s', $response->getBody());
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_remote_skips'));
@@ -1011,14 +1012,14 @@ final class TitleTagPageControllerTest extends TestCase
         $again = $this->controller->unblockSkip(new Request('POST', '/ui/tags/skips/unblock', body: [
             'connection_id' => '2', 'remote_key' => '7', 'view' => 'unlinked',
         ]));
-        self::assertStringContainsString('This app tag is no longer unlinked.', $again->getBody());
+        self::assertStringContainsString('This connection tag is no longer unlinked.', $again->getBody());
 
         $this->write("INSERT INTO tag_remote_skips (connection_id, remote_key, skip_kind, created_at)
             VALUES (2, '7', 'skipped', '" . self::NOW . "')");
         $notUnlinked = $this->controller->unblockSkip(new Request('POST', '/ui/tags/skips/unblock', body: [
             'connection_id' => '2', 'remote_key' => '7', 'view' => 'unlinked',
         ]));
-        self::assertStringContainsString('This app tag is no longer unlinked.', $notUnlinked->getBody());
+        self::assertStringContainsString('This connection tag is no longer unlinked.', $notUnlinked->getBody());
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM tag_remote_skips'));
     }
 
@@ -1034,7 +1035,7 @@ final class TitleTagPageControllerTest extends TestCase
         ]);
 
         self::assertMatchesRegularExpression('/<tr class="ttag-row--error">.*Plex Main.*role="alert">Could not list its tags\. The label catalog could not be read\./s', $html);
-        self::assertStringNotContainsString('No app tag waits for review.', $html);
+        self::assertStringNotContainsString('No connection tag waits for review.', $html);
     }
 
     /** Leaves Sonarr A's tags that start with a dash out, and syncs the rest automatically. */
@@ -1058,6 +1059,184 @@ final class TitleTagPageControllerTest extends TestCase
             $this->write("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
                 VALUES ({$id}, 1, 'integration', 'mapping:10', '{$now}', '{$now}')");
         }
+    }
+
+    /** The Imported list shows each link's direction, and its rows check the tag and the link at once. */
+    public function testTheImportedListShowsEachLinksDirection(): void
+    {
+        $this->secondLink();
+
+        $pane = $this->pane(['view' => 'app:1']);
+
+        self::assertMatchesRegularExpression('/<th class="data-table__fit[^"]*"[^>]*>.*?Direction.*?<\/th>/s', $pane);
+        self::assertMatchesRegularExpression('/<tr data-tag-id="10"[^>]*>.*?<td class="data-table__fit ttag-link-dir" data-label="Direction">Pull<\/td>/s', $pane);
+        self::assertMatchesRegularExpression('/<tr data-tag-id="11"[^>]*>.*?<td class="data-table__fit ttag-link-dir" data-label="Direction">Both Ways<\/td>/s', $pane);
+        self::assertStringContainsString('data-ttag-select name="mapping_ids[]" value="10"', $pane);
+        self::assertStringContainsString('data-ttag-select name="tag_ids[]" value="1" hidden', $pane);
+        self::assertSame(['Both Ways', 'Pull'], $this->directionsInOrder($this->pane(['view' => 'app:1', 'sort' => 'direction', 'dir' => 'asc'])));
+    }
+
+    /**
+     * The Imported list's selection bar is the one All tags draws, with the Direction menu and
+     * Unlink added, and the two buttons that set a direction with no word of it are gone.
+     */
+    public function testTheImportedListSharesTheSelectionBarOfAllTags(): void
+    {
+        $all = $this->pane(['view' => 'all']);
+        $app = $this->pane(['view' => 'app:1']);
+
+        foreach (['data-ttag-set-group', 'data-ttag-appearance', 'data-ttag-archive', 'data-ttag-clear-selection', 'id="ttag-set-group"'] as $control) {
+            self::assertStringContainsString($control, $all, $control);
+            self::assertStringContainsString($control, $app, $control);
+        }
+        self::assertSame($this->setGroupPopup($all), $this->setGroupPopup($app), 'both views draw the same Set Group menu');
+        self::assertStringNotContainsString('data-ttag-link-direction', $app);
+        self::assertStringNotContainsString('data-ttag-set-direction', $all);
+        self::assertStringContainsString('data-ttag-set-direction', $app);
+        self::assertStringContainsString('data-ttag-unlink-selected', $app);
+        self::assertMatchesRegularExpression('/<span class="menu-item-label">Pull<span class="menu-item-description">Reads the tag from Sonarr A\.<\/span><\/span>/', $app);
+        self::assertMatchesRegularExpression(
+            '/<span class="menu-item-label">Both Ways<span class="menu-item-description">Also adds the tag in Sonarr A to each of its titles that has it here from you, a rule, or another connection\.<\/span><\/span>/',
+            $app,
+        );
+    }
+
+    /** A direction set from the bar or a row menu says which links changed and how, and refreshes the nav and the cards. */
+    public function testSettingTheDirectionNamesWhatChanged(): void
+    {
+        $this->secondLink();
+
+        $one = $this->controller->setLinkDirections($this->linkSelection('/ui/tags/links/direction-many', [10], ['direction' => 'bidirectional']));
+        self::assertStringContainsString('The kids link now syncs both ways with Sonarr A.', $one->getBody());
+        self::assertStringContainsString('data-view="app:1" data-selection="clear"', $one->getBody());
+        self::assertStringContainsString('<nav id="ttag-nav" class="ttag-nav" aria-label="Tag views" hx-swap-oob="true"', $one->getBody());
+        self::assertStringContainsString('<div id="ttag-apps" class="ttag-apps" hx-swap-oob="true"', $one->getBody());
+
+        $two = $this->controller->setLinkDirections($this->linkSelection('/ui/tags/links/direction-many', [10, 11], ['direction' => 'inbound']));
+        self::assertStringContainsString('2&nbsp;links now pull from Sonarr A.', $two->getBody());
+        self::assertSame('inbound,inbound', $this->scalar('SELECT group_concat(direction) FROM tag_mappings ORDER BY id'));
+
+        $none = $this->controller->setLinkDirections($this->linkSelection('/ui/tags/links/direction-many', [10, 11], ['direction' => 'inbound']));
+        self::assertStringContainsString('The selected links already pull from Sonarr A.', $none->getBody());
+    }
+
+    /** Unlink for the selected links asks through the unlink confirmation and unlinks each one. */
+    public function testUnlinkingTheSelectedLinksConfirmsThenUnlinksEach(): void
+    {
+        $this->secondLink();
+
+        $one = $this->controller->unlinkPreview(new Request('GET', '/ui/tags/unlink-preview', ['connection_id' => '1', 'mapping_ids' => ['10']]));
+        $single = Json::decodeArrayOrEmpty($one->getBody())['confirm'] ?? null;
+        self::assertIsArray($single);
+        self::assertSame($this->unlinkConfirm('1'), $single, 'one selected link asks the question of its own row');
+
+        $many = Json::decodeArrayOrEmpty($this->controller->unlinkPreview(new Request('GET', '/ui/tags/unlink-preview', [
+            'connection_id' => '1', 'mapping_ids' => ['10', '11'],
+        ]))->getBody())['confirm'] ?? null;
+        self::assertIsArray($many);
+        self::assertSame('Unlink 2 Tags from Sonarr A', $many['title'] ?? null);
+        self::assertSame('Kids and Mine stay, with their other links.', $many['message'] ?? null);
+        self::assertSame(['kids', '-rawr'], $many['list'] ?? null);
+        self::assertSame('Also remove them from the titles in Sonarr', is_array($many['checkbox'] ?? null) ? ($many['checkbox']['label'] ?? null) : null);
+
+        $response = $this->controller->unlink(new Request('POST', '/ui/tags/links/unlink', headers: ['HX-Request' => 'true'], body: [
+            'connection_id' => '1', 'mapping_ids' => ['10', '11'], 'view' => 'app:1',
+        ]));
+        self::assertStringContainsString('Unlinked kids and -rawr from Sonarr A.', $response->getBody());
+        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_mappings'));
+        self::assertSame(2, $this->scalarInt("SELECT COUNT(*) FROM tag_remote_skips WHERE skip_kind = 'unlinked'"));
+        self::assertStringContainsString('<nav id="ttag-nav" class="ttag-nav" aria-label="Tag views" hx-swap-oob="true"', $response->getBody());
+    }
+
+    /**
+     * Every view of the page that lists tags gives each row the one tag menu, and an Imported
+     * row gives its tag that menu with Direction and Unlink for the link itself.
+     */
+    public function testEveryViewThatListsTagsUsesTheOneRowMenu(): void
+    {
+        $this->write('UPDATE tags SET show_in_media_panel = 0 WHERE id = 2');
+        $expected = TagRowMenu::config(null);
+        foreach (['all', 'group:1', 'ungrouped', 'local', 'panel:shown', 'panel:hidden'] as $view) {
+            $menus = $this->rowMenus($this->pane(['view' => $view]));
+            self::assertNotSame([], $menus, $view);
+            foreach ($menus as [$kind, $config]) {
+                self::assertSame(['tag', $expected], [$kind, $config], $view);
+            }
+        }
+        $this->write("UPDATE tags SET is_archived = 1, archive_kind = 'user' WHERE id = 2");
+        self::assertSame([['tag', TagRowMenu::config(null, archived: true)]], $this->rowMenus($this->pane(['view' => 'archived'])));
+
+        $app = $this->pane(['view' => 'app:1']);
+        self::assertStringNotContainsString('data-action="ttag.unlink"', $app);
+        [[$kind, $config]] = $this->rowMenus($app);
+        self::assertSame('link', $kind);
+        $options = is_array($config['options'] ?? null) ? $config['options'] : [];
+        $values = array_column($options, 'value');
+        self::assertSame(array_column(is_array($expected['options'] ?? null) ? $expected['options'] : [], 'value'), array_values(array_filter($values, static fn(mixed $value): bool => !in_array($value, ['direction:inbound', 'direction:bidirectional', 'unlink'], true))));
+        self::assertContains('unlink', $values);
+        self::assertContains('direction:bidirectional', $values);
+        self::assertMatchesRegularExpression('/<tr data-tag-id="10" data-ttag-tag-id="1" data-ttag-key="kids" data-ttag-label="Kids"[^>]* data-connection-id="1" data-remote-key="7"/', $app);
+    }
+
+    /** An action taken from a connection pane answers with that pane, its counts, and the nav. */
+    public function testATagActionFromAConnectionPaneAnswersWithThatPane(): void
+    {
+        $response = $this->controller->assignGroup($this->selection('/ui/tags/groups/assign', [1], ['group_id' => ''], ['view' => 'app:1']));
+
+        $html = $response->getBody();
+        self::assertStringContainsString('1&nbsp;tag is now in no group.', $html);
+        self::assertStringContainsString('id="ttag-pane" class="ttag-pane" data-view="app:1" data-selection="clear"', $html);
+        self::assertMatchesRegularExpression('/Imported <span class="ttag-state-count">1<\/span>/', $html);
+        self::assertStringContainsString('<nav id="ttag-nav" class="ttag-nav" aria-label="Tag views" hx-swap-oob="true"', $html);
+        self::assertMatchesRegularExpression('/data-view="app:1"[^>]* aria-current="page"/', $html, 'the nav marks the connection');
+        self::assertStringContainsString('<div id="ttag-apps" class="ttag-apps" hx-swap-oob="true"', $html);
+    }
+
+    /** Links mapping 11, Sonarr A's "-rawr", to Mine both ways. */
+    private function secondLink(): void
+    {
+        $now = self::NOW;
+        $this->write("INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, enabled, created_at, updated_at)
+            VALUES (11, 'bidirectional', 1, '8', '-rawr', 2, 1, '{$now}', '{$now}')");
+    }
+
+    /**
+     * @param list<int> $mappingIds
+     * @param array<string, string> $values
+     */
+    private function linkSelection(string $path, array $mappingIds, array $values): Request
+    {
+        return new Request('POST', $path, headers: ['HX-Request' => 'true'], body: [
+            'mapping_ids' => array_map('strval', $mappingIds),
+            'connection_id' => '1',
+            'view' => 'app:1',
+        ] + $values);
+    }
+
+    /** @return list<string> the Direction cells of an Imported list, top to bottom */
+    private function directionsInOrder(string $pane): array
+    {
+        preg_match_all('/data-label="Direction">([^<]+)<\/td>/', $pane, $cells);
+
+        return $cells[1];
+    }
+
+    private function setGroupPopup(string $pane): string
+    {
+        self::assertSame(1, preg_match('/<div id="ttag-set-group".*?<\/button>\s*<\/div>/s', $pane, $popup));
+
+        return $popup[0] ?? '';
+    }
+
+    /** @return list<array{string, array<array-key, mixed>}> each row menu's kind and options */
+    private function rowMenus(string $pane): array
+    {
+        preg_match_all('/data-ttag-menu="([a-z]+)"\s+data-ttag-combo="([^"]*)"/', $pane, $menus, PREG_SET_ORDER);
+
+        return array_map(
+            static fn(array $menu): array => [$menu[1], Json::decodeArrayOrEmpty(html_entity_decode($menu[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'))],
+            $menus,
+        );
     }
 
     /** @param array<string, string> $query */

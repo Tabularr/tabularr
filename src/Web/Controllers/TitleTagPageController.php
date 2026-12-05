@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -11,6 +12,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\Sync\TagLinkService;
 use App\Library\TitleTags\Sync\TagReviewService;
@@ -30,6 +32,7 @@ use App\Web\Http\Response;
 use App\Web\Presenters\StatusCallout;
 use App\Web\Presenters\TagAppsIsland;
 use App\Web\Presenters\TagConfirm;
+use App\Web\Presenters\TagLinkDirections;
 use App\Web\Presenters\TagPaneIsland;
 use App\Web\Presenters\TagReviewNotice;
 use App\Web\Query\TagPageSummaryQuery;
@@ -220,21 +223,42 @@ final class TitleTagPageController
         return $response;
     }
 
-    /** Sets Pull or Both Ways on selected links of one app. */
+    /**
+     * POST /ui/tags/links/direction-many
+     *
+     * Sets Pull or Both Ways on the links selected on one connection's Imported list, from its
+     * selection bar or a row's menu, and says which links changed.
+     */
     public function setLinkDirections(Request $request): Response
     {
         $connectionId = $request->getIntInput('connection_id');
         if ($request->getStringInput('view') !== 'app:' . $connectionId
-            || $request->getStringInput('state', 'imported') !== 'imported') {
-            return $this->selectionResponse($request, Result::invalidArgumentFailure('Choose links from one app’s Imported view.'));
+            || !in_array($request->getStringInput('state', 'imported'), ['imported', 'all'], true)) {
+            return $this->selectionResponse($request, Result::invalidArgumentFailure('Choose links from the Imported list of one connection.'));
         }
-        $result = $this->linkService->setDirectionsForConnection(
-            $connectionId,
-            self::selectedIds($request, 'mapping_ids'),
-            $request->getStringInput('direction'),
-        )->log($this->resultHandler, __METHOD__);
+        $mappingIds = self::selectedIds($request, 'mapping_ids');
+        $direction = $request->getStringInput('direction');
+        $connection = $this->settingsService->connection($connectionId)->log($this->resultHandler, __METHOD__);
+        if ($connection->isFailure()) {
+            return $this->selectionResponse($request, $connection);
+        }
+        // Read before the change, so a single link is named by the connection's tag it links.
+        $links = $mappingIds === [] ? null : $this->viewQuery->importedLinks($connectionId, $mappingIds)->log($this->resultHandler, __METHOD__);
+        $result = $this->linkService->setDirectionsForConnection($connectionId, $mappingIds, $direction)
+            ->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure()) {
+            return $this->selectionResponse($request, $result);
+        }
+        $rows = $links !== null && $links->isSuccess() ? $links->getValue()['rows'] : [];
+        $changed = $result->getValue();
+        $notice = TagLinkDirections::changedNotice(
+            $changed,
+            count($mappingIds) === 1 && count($rows) === 1 ? $rows[0]->remoteName : null,
+            $direction,
+            $connection->getValue()->name,
+        );
 
-        return $this->selectionResponse($request, $result);
+        return $this->selectionResponse($request, Result::successWithInt($changed, $notice, $changed > 0 ? LogLevel::Info : LogLevel::Debug));
     }
 
     /**
@@ -296,6 +320,22 @@ final class TitleTagPageController
         if ($connection->isFailure()) {
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($connection)], 404);
         }
+        // The links selected on the Imported list, which one confirm asks about together.
+        $mappingIds = self::selectedIds($request, 'mapping_ids');
+        if ($mappingIds !== []) {
+            $links = $this->viewQuery->importedLinks($connectionId, $mappingIds)->log($this->resultHandler, __METHOD__);
+            if ($links->isFailure()) {
+                return Response::json(['ok' => false, 'error' => ReaderMessage::of($links)], 404);
+            }
+            ['rows' => $rows, 'assignments' => $assignments] = $links->getValue();
+
+            return Response::json([
+                'ok' => true,
+                'confirm' => count($rows) === 1
+                    ? TagConfirm::unlink($connection->getValue(), $rows[0], $assignments)
+                    : TagConfirm::unlinkMany($connection->getValue(), $rows, $assignments),
+            ]);
+        }
         $link = $this->viewQuery->importedLink($connectionId, $request->getStringInput('remote_key'))->log($this->resultHandler, __METHOD__);
         if ($link->isFailure()) {
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($link)], 404);
@@ -315,9 +355,13 @@ final class TitleTagPageController
      */
     public function unlink(Request $request): Response
     {
-        // An unlink that clears the app's tags sends the queued removals before it returns.
+        // An unlink that clears the connection's tags sends the queued removals before it returns.
         self::releaseSessionLock();
         $connectionId = $request->getIntInput('connection_id');
+        $mappingIds = self::selectedIds($request, 'mapping_ids');
+        if ($mappingIds !== []) {
+            return $this->unlinkSelected($request, $connectionId, $mappingIds);
+        }
         $remoteKey = $request->getStringInput('remote_key');
         $unlinked = $this->reviewService->unlink($connectionId, $remoteKey, $request->getBoolInput('clear_remote'))
             ->log($this->resultHandler, __METHOD__);
@@ -362,7 +406,7 @@ final class TitleTagPageController
         }
         $rows = $selection?->getValue() ?? self::reviewRows($request->getInputParam('rows', []));
         if ($rows === []) {
-            return $this->pane->response($request, 'No app tag waits for review here.', true);
+            return $this->pane->response($request, 'No connection tag waits for review here.', true);
         }
 
         $action = $request->getStringInput('action');
@@ -431,7 +475,7 @@ final class TitleTagPageController
         }
         $this->publishCatalogChange(__METHOD__);
 
-        return $this->pane->answer($request, 'Import block removed. The next sync will handle this app tag according to its settings.');
+        return $this->pane->answer($request, 'Import block removed. The next sync will handle this connection tag according to its settings.');
     }
 
     private function renderLinkDialog(int $connectionId, string $remoteKey, string $error = ''): string
@@ -447,7 +491,7 @@ final class TitleTagPageController
         $loadError = match (true) {
             $review->isFailure() => ReaderMessage::of($review),
             $tags->isFailure() => ReaderMessage::of($tags),
-            $item === null => 'This app tag no longer waits for review.',
+            $item === null => 'This connection tag no longer waits for review.',
             default => '',
         };
 
@@ -459,6 +503,49 @@ final class TitleTagPageController
             'error' => $error,
             'csrfToken' => $this->csrfService->ensureSessionToken(),
         ]);
+    }
+
+    /**
+     * Unlinks the links selected on one connection's Imported list one after another, as the
+     * Unlink of one row does, and stops at the first that is refused. Clear Remote reaches only
+     * the links that push, because the others put nothing in the connection to take off.
+     *
+     * @param list<int> $mappingIds
+     */
+    private function unlinkSelected(Request $request, int $connectionId, array $mappingIds): Response
+    {
+        $connection = $this->settingsService->connection($connectionId)->log($this->resultHandler, __METHOD__);
+        $links = $this->viewQuery->importedLinks($connectionId, $mappingIds)->log($this->resultHandler, __METHOD__);
+        if ($connection->isFailure() || $links->isFailure()) {
+            return $this->pane->response($request, ReaderMessage::of($connection->isFailure() ? $connection : $links), true);
+        }
+        $clear = $request->getBoolInput('clear_remote');
+        $unlinked = [];
+        $refusal = '';
+        foreach ($links->getValue()['rows'] as $row) {
+            $pushes = in_array($row->direction, ['outbound', 'bidirectional'], true);
+            $result = $this->reviewService->unlink($connectionId, $row->remoteKey, $clear && $pushes)->log($this->resultHandler, __METHOD__);
+            if ($result->isFailure()) {
+                $refusal = ReaderMessage::of($result);
+                break;
+            }
+            $unlinked[] = $row->remoteName;
+        }
+        if ($unlinked !== []) {
+            $this->publishCatalogChange(__METHOD__);
+        }
+        $name = $connection->getValue()->name;
+        $done = match (true) {
+            $unlinked === [] => '',
+            count($unlinked) <= 3 => 'Unlinked ' . ListWords::joined($unlinked) . ' from ' . $name . '.',
+            default => 'Unlinked ' . CountFormatter::format(count($unlinked)) . ' ' . ConnectionTypeCatalog::label($connection->getValue()->type)
+                . ' ' . ConnectionTypeCatalog::tagNoun($connection->getValue()->type, count($unlinked)) . ' from ' . $name . '.',
+        };
+        if ($refusal !== '') {
+            return $this->pane->answer($request, trim($done . ' ' . $refusal), true, true);
+        }
+
+        return $this->pane->answer($request, $done, true, afterAction: true);
     }
 
     private function publishCatalogChange(string $context): void
@@ -520,8 +607,12 @@ final class TitleTagPageController
         }
         $this->mercurePublisher->publishEvent(MercureTopics::titleTags(), TitleTagsChangedEvent::forCatalog())
             ->log($this->resultHandler, __METHOD__);
+        // A connection's pane counts its links in the nav and on its card, so its answer carries both.
+        $answer = str_starts_with(TagPaneIsland::viewOf($request), 'app:')
+            ? $this->pane->answer($request, ReaderMessage::of($result), afterAction: true)
+            : $this->pane->response($request, ReaderMessage::of($result), false, true);
 
-        return JsonResponseHeader::apply($this->pane->response($request, ReaderMessage::of($result), false, true), [self::TAGS_CHANGED_EVENT => null], $this->logger);
+        return JsonResponseHeader::apply($answer, [self::TAGS_CHANGED_EVENT => null], $this->logger);
     }
 
     /** @return list<int> The selected tag ids a selection action posts as `tag_ids[]`. */

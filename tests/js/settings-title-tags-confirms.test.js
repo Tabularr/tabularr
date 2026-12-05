@@ -85,6 +85,21 @@ describe("Delete Tag", () => {
 });
 
 describe("Unlink", () => {
+    it("asks once about the links selected on the Imported list and posts them together", async () => {
+        answer({ok: true, confirm: {title: "Unlink 2 Tags from Sonarr A"}});
+        confirmModule.confirmAsk.mockResolvedValueOnce({confirmed: true, checkboxChecked: true, toggles: {}});
+
+        await confirms.confirmUnlinkSelected("1", ["10", "11"]);
+
+        expect(global.fetch).toHaveBeenCalledWith("/ui/tags/unlink-preview?connection_id=1&mapping_ids%5B%5D=10&mapping_ids%5B%5D=11", expect.anything());
+        expect(confirmModule.confirmAsk).toHaveBeenCalledWith({title: "Unlink 2 Tags from Sonarr A"});
+        expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/ui/tags/links/unlink", {
+            target: "#ttag-pane",
+            swap: "outerHTML",
+            values: {_csrf: "test-csrf", view: "app:1", state: "all", connection_id: "1", "mapping_ids[]": ["10", "11"], clear_remote: "1"},
+        });
+    });
+
     it("posts the unlink to the pane, with the clear only when it is checked", async () => {
         answer({ok: true, confirm: {title: "Unlink from Sonarr A"}});
         confirmModule.confirmAsk

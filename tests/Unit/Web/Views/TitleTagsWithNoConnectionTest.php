@@ -28,7 +28,7 @@ final class TitleTagsWithNoConnectionTest extends TestCase
     {
         $headerSub = $this->headerSub();
 
-        self::assertSame('0 tags · no app turned on', $headerSub(new TagPageSummary(0, 0, 0, 0, 0, [], [], 0, [], 0, 0, 0)));
+        self::assertSame('0 tags · no connection turned on', $headerSub(new TagPageSummary(0, 0, 0, 0, 0, [], [], 0, [], 0, 0, 0)));
     }
 
     public function testAnEmptyStateTakesTheWholeRowOfAGrid(): void

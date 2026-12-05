@@ -316,7 +316,7 @@ export function initRowMenus(root) {
         }
         const kind = container.dataset.ttagMenu || "";
         // The menu is an icon, so its field is named after the row it acts on.
-        const name = row.querySelector(".ttag-name, .ttag-tag-open")?.textContent?.trim() || "";
+        const name = row.querySelector(".ttag-name, .ttag-tag-open")?.textContent?.trim() || row.dataset.ttagLabel || "";
         createComboBox({
             container: container,
             options: config.options,
