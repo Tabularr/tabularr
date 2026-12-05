@@ -90,6 +90,40 @@ final class RestoreSettlementTest extends TestCase
         self::assertNotSame($before, $this->read($path, 'SELECT token FROM media_change_marks'));
     }
 
+    /**
+     * A stored count names the change counts it was read at. The backup holds the counts of the
+     * day it was made, so without a jump a few writes after the restore reach a count the
+     * replaced database already reached, and runtime.db's count of that moment is read as current.
+     */
+    public function testTheChangeCountsRiseAboveEveryCountTheReplacedDatabaseReached(): void
+    {
+        $path = $this->createTemporaryDirectory('settle-counts') . '/counts.db';
+        $db = new SqliteConnection($path);
+        $db->exec('CREATE TABLE app_table_changes (name TEXT PRIMARY KEY, changes INTEGER NOT NULL DEFAULT 0, columns TEXT)');
+        $db->exec("INSERT INTO app_table_changes (name, changes) VALUES ('media_titles', 100), ('media_title_move_pairs', 40)");
+        $db->close();
+        // The replaced database took five more writes to each table after the backup was made.
+        $replaced = ['media_titles' => 105, 'media_title_move_pairs' => 45];
+
+        $settled = RestoreSettlement::settle($path, []);
+        self::assertTrue($settled->isSuccess(), $settled->getMessage());
+
+        foreach ($replaced as $table => $reached) {
+            $restored = Cast::toInt($this->read($path, "SELECT changes FROM app_table_changes WHERE name = '$table'"));
+            self::assertGreaterThan($reached + 1_000_000, $restored, $table . ' could reach a count the replaced database reached.');
+        }
+    }
+
+    public function testABackupWithoutChangeCountsIsSettledWithoutError(): void
+    {
+        $path = $this->createTemporaryDirectory('settle-no-counts') . '/no-counts.db';
+        $db = new SqliteConnection($path);
+        $db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY AUTOINCREMENT)');
+        $db->close();
+
+        self::assertTrue(RestoreSettlement::settle($path, [])->isSuccess());
+    }
+
     public function testTheFloorsOfTheFilesAreTheHigherOfTheOutgoingSequencesAndTheRuntimeIds(): void
     {
         $dir = $this->createTemporaryDirectory('settle-floors');

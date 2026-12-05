@@ -73,6 +73,37 @@ final class MediaServerGroupVisibilityTest extends TestCase
         self::assertSame('Sonarr or Lidarr is not connected', MediaServerGroupVisibility::missingGroupSentence('mediamanager_volume'));
     }
 
+    /**
+     * While Radarr can be used, a keyless Sonarr and Lidarr and a Radarr with no address are named
+     * per group, and a Season / Disc group names only the managers that hold seasons or discs. A
+     * group no manager can read, a turned-off manager, and any other group name none.
+     */
+    public function testTheManagersThatCannotBeUsedAreNamedPerGroup(): void
+    {
+        $visibility = new MediaServerGroupVisibility(StubConnectionRegistry::of([
+            StubConnectionRegistry::connection('radarr'),
+            StubConnectionRegistry::connection('sonarr', apiKey: ''),
+            StubConnectionRegistry::connection('lidarr', apiKey: ''),
+            new Connection('radarr-4k', '', 'radarr', true, '', 1, false, '', 'test', ''),
+            new Connection('sonarr-off', 'Sonarr Off', 'sonarr', false, 'localhost', 1, false, '', '', ''),
+        ])->providers());
+
+        self::assertSame(['sonarr' => 'Sonarr', 'lidarr' => 'Lidarr', 'radarr-4k' => 'Radarr'], $visibility->unusableConnections('mediamanager_title'));
+        self::assertSame(['sonarr' => 'Sonarr', 'lidarr' => 'Lidarr', 'radarr-4k' => 'Radarr'], $visibility->unusableConnections('mediamanager_file'));
+        self::assertSame([], $visibility->unusableConnections('mediamanager_volume'), 'No manager with seasons can be used, so the group reads nothing already.');
+        self::assertSame([], $visibility->unusableConnections('plex_title'));
+        self::assertSame([], $visibility->unusableConnections('file'));
+
+        $seasons = new MediaServerGroupVisibility(StubConnectionRegistry::of([
+            StubConnectionRegistry::connection('sonarr'),
+            StubConnectionRegistry::connection('lidarr', apiKey: ''),
+            StubConnectionRegistry::connection('radarr', apiKey: ''),
+        ])->providers());
+        self::assertSame(['lidarr' => 'Lidarr'], $seasons->unusableConnections('mediamanager_entry'));
+        self::assertSame(['lidarr' => 'Lidarr', 'radarr' => 'Radarr'], $seasons->unusableConnections('mediamanager_title'));
+        self::assertSame([], $this->visibility(['sonarr', 'radarr'])->unusableConnections('mediamanager_title'));
+    }
+
     public function testEachServiceSeesOnlyItsOwnSubgroups(): void
     {
         $visibility = $this->visibility(['jellyfin']);

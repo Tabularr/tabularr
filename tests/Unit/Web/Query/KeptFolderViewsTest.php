@@ -50,7 +50,7 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         parent::setUp();
         self::assertSucceeded((new CacheSchema($this->logger))->ensure($this->db));
         $this->exec("ATTACH DATABASE ':memory:' AS runtime");
-        foreach (RuntimeSchema::keptFolderViewStatements() as $sql) {
+        foreach ([...RuntimeSchema::keptFolderViewStatements(), ...RuntimeSchema::keptFolderViewReadStatements()] as $sql) {
             $this->exec($sql);
         }
         $this->seedTitle(1, 'Alpha', '/media/Alpha', ['kind' => 'series']);
@@ -173,19 +173,46 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         self::assertSame([], $this->rows('SELECT id FROM runtime.cache_folder_views'));
     }
 
-    /** A view whose filter reads MediaInfo is kept by the change count of the MediaInfo table, and a write to it leaves the view stale. */
+    /** A view whose filter reads a video track is kept by the change count of the video tracks, and a write to them leaves the view stale. */
     public function testAWriteToATableTheJournalDoesNotCoverLeavesTheViewStale(): void
     {
-        $this->seedGeneral(100, 'Matroska', 100.0);
-        $rules = [['source' => 'general', 'field' => 'format', 'operator' => 'eq', 'values' => ['Matroska'], 'enabled' => true]];
+        $this->exec('INSERT INTO mediainfo_video_tracks (media_file_id, width) VALUES (100, 3840)');
+        $rules = [['source' => 'video', 'field' => 'width', 'operator' => 'gte', 'values' => ['3840'], 'enabled' => true]];
         $paginator = $this->paginator();
         self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules));
         self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_folder_views WHERE stale = 0'));
 
-        $this->seedGeneral(200, 'Matroska', 100.0);
+        $this->exec('INSERT INTO mediainfo_video_tracks (media_file_id, width) VALUES (200, 3840)');
 
         self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules));
         self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_folder_views WHERE stale = 1'));
+    }
+
+    /**
+     * The journal names each file whose general MediaInfo row a scan adds, changes, or removes, so a
+     * view whose filter reads that row, such as one of the files with no subtitles, stays kept and
+     * exact across those writes rather than going stale on the first one.
+     */
+    public function testAViewOfTheGeneralMediaInfoStaysKeptAcrossItsWrites(): void
+    {
+        $this->seedGeneral(100, 'Matroska', 100.0);
+        $this->seedGeneral(102, 'AVI', 100.0);
+        $this->exec('DELETE FROM media_changes');
+        $rules = [['source' => 'general', 'field' => 'format', 'operator' => 'eq', 'values' => ['Matroska'], 'enabled' => true]];
+        $paginator = $this->paginator();
+        self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules));
+
+        $writes = [
+            'a new general row' => fn() => $this->seedGeneral(200, 'Matroska', 100.0),
+            'a changed format' => fn() => $this->exec("UPDATE mediainfo_general_tracks SET format = 'Matroska' WHERE media_file_id = 102"),
+            'a format no longer matching' => fn() => $this->exec("UPDATE mediainfo_general_tracks SET format = 'AVI' WHERE media_file_id = 100"),
+            'a removed general row' => fn() => $this->exec('DELETE FROM mediainfo_general_tracks WHERE media_file_id = 200'),
+        ];
+        foreach ($writes as $write => $apply) {
+            $apply();
+            self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules), 'After ' . $write);
+            self::assertCount(1, $this->rows('SELECT id FROM runtime.cache_folder_views WHERE stale = 0'), 'Still kept after ' . $write);
+        }
     }
 
     public function testAFilterThatReadsAnotherFilesRowIsNeverKept(): void
@@ -230,6 +257,60 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         $this->exec(MediaChangeJournal::RENEW_TOKEN);
 
         self::assertSame($this->fullCount([]), $this->pageCount($paginator, []));
+    }
+
+    /**
+     * A view a page read with no run running is counted the usual way and kept by none, and the run
+     * that starts next builds it before its writes, from the queries the page wrote, so its pages
+     * bring it up to date from the files that changed and build none of it again.
+     *
+     * @param list<array<string, mixed>> $rules
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('filters')]
+    public function testARunBuildsTheViewsAPageReadAsItStartsSoItsPagesBuildNone(array $rules): void
+    {
+        $this->running = false;
+        $paginator = $this->paginator();
+        self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules));
+        self::assertSame([], $this->rows('SELECT id FROM runtime.cache_folder_views'), 'With no run the page keeps no view.');
+        self::assertCount(1, $this->rows('SELECT view_key FROM runtime.cache_folder_view_reads'), 'The page wrote that it read the view.');
+
+        $this->running = true;
+        $this->keptViews()->buildBeforeRun();
+
+        self::assertSame([$this->fullCount($rules)['files']], array_map(static fn(array $row): int => RowCast::int($row['total_files'] ?? null), $this->rows('SELECT total_files FROM runtime.cache_folder_views')), 'The run built the view before its writes.');
+        $this->exec('UPDATE runtime.cache_folder_views SET built_at = 0');
+        $this->seedFile(300, 1, '/media/Alpha/Season 03/a3.srt');
+        $this->exec("UPDATE media_files SET deleted_at = 'now' WHERE id = 102");
+
+        self::assertSame($this->fullCount($rules), $this->pageCount($paginator, $rules));
+        self::assertSame([0], array_map(static fn(array $row): int => RowCast::int($row['built_at'] ?? null), $this->rows('SELECT built_at FROM runtime.cache_folder_views')), 'The page built nothing.');
+    }
+
+    /** A run builds only the views a page read in the last day. */
+    public function testARunBuildsNoViewAPageReadMoreThanADayAgo(): void
+    {
+        $this->running = false;
+        $this->pageCount($this->paginator(), []);
+        $this->exec('UPDATE runtime.cache_folder_view_reads SET read_at = read_at - 90000');
+
+        $this->keptViews()->buildBeforeRun();
+
+        self::assertSame([], $this->rows('SELECT id FROM runtime.cache_folder_views'));
+    }
+
+    /** A view whose filter the journal cannot keep is forgotten by the run, so no later run tries it again. */
+    public function testARunForgetsAReadViewTheJournalCannotKeep(): void
+    {
+        $query = new BuiltQuery('SELECT mf.id AS file_id, mf.directory AS directory FROM media_files mf WHERE EXISTS (SELECT 1 FROM media_files other WHERE other.directory = mf.directory AND other.id <> mf.id)', []);
+        $this->running = false;
+        self::assertNull($this->keptViews()->totals('other files', static fn(bool $changedOnly): BuiltQuery => $query));
+        self::assertCount(1, $this->rows('SELECT view_key FROM runtime.cache_folder_view_reads'));
+
+        $this->keptViews()->buildBeforeRun();
+
+        self::assertSame([], $this->rows('SELECT id FROM runtime.cache_folder_views'));
+        self::assertSame([], $this->rows('SELECT view_key FROM runtime.cache_folder_view_reads'));
     }
 
     /** The run end builds the view it counts, so the next run's pages find it kept. */
@@ -326,6 +407,6 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         };
         $results = new ResultHandler($this->logger);
 
-        return new KeptFolderViews($this->main, $this->factory, $this->logger, $results, new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results), $writers, new SystemMonotonicClock());
+        return new KeptFolderViews($this->main, $this->factory, $this->logger, $results, new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $results), $writers, new SystemMonotonicClock(), new FolderCountLock(sys_get_temp_dir()));
     }
 }

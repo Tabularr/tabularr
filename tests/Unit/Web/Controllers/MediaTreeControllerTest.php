@@ -50,7 +50,7 @@ final class MediaTreeControllerTest extends TestCase
         $this->libraryRepository = self::createStub(LibraryRepository::class);
         $mediaFilterRuleResolver = self::createStub(MediaFilterRuleResolver::class);
         $mediaFilterRuleResolver->method('resolveFilterRulesWithErrorsFromContext')
-            ->willReturn(['rules' => [], 'errors' => [], 'missing' => [], 'missing_details' => [], 'unreadable' => []]);
+            ->willReturn(['rules' => [], 'errors' => [], 'missing' => [], 'missing_details' => [], 'unreadable' => [], 'unusable_managers' => []]);
         $logger = self::createStub(LoggerInterface::class);
         $resultHandler = new ResultHandler($logger);
 

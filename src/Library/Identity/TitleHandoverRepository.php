@@ -118,6 +118,47 @@ class TitleHandoverRepository
     }
 
     /**
+     * Whether the emptied title went whole to the new title: every file row the emptied title
+     * still holds, a deleted one included, lies in the new title's folder, and no title other than
+     * these two holds a live file in the emptied title's folder. A relink names only the files one
+     * scan moved, so a title split by two scans, or one whose other files a removed library took
+     * away, would otherwise look as if it went whole to the title one scan saw.
+     *
+     * @return Result<bool>
+     */
+    public function wentWholeTo(int $fromTitleId, int $toTitleId): Result
+    {
+        $read = $this->runner->fetchOne(
+            "SELECT
+               (SELECT title_path FROM media_titles WHERE id = :from) AS from_path,
+               (SELECT title_path FROM media_titles WHERE id = :to) AS to_path,
+               EXISTS (SELECT 1 FROM media_items i JOIN media_files f ON f.media_item_id = i.id
+                        JOIN media_titles nt ON nt.id = :to
+                        WHERE i.media_title_id = :from
+                          AND NOT (f.file_path > nt.title_path || '/' AND f.file_path < nt.title_path || '0')) AS outside,
+               EXISTS (SELECT 1 FROM media_titles ft JOIN media_titles ot
+                          ON ot.title_path > ft.title_path || '/' AND ot.title_path < ft.title_path || '0'
+                        JOIN media_items i ON i.media_title_id = ot.id
+                        JOIN media_files f ON f.media_item_id = i.id AND f.deleted_at IS NULL
+                        WHERE ft.id = :from AND ot.id NOT IN (:from, :to)) AS shared",
+            [':from' => [$fromTitleId, SQLITE3_INTEGER], ':to' => [$toTitleId, SQLITE3_INTEGER]],
+            'findWhetherATitleWentWhole',
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $row = $read->getValue() ?? [];
+        // A title with no folder cannot say which titles lie in it, so it goes whole to none.
+        $whole = RowCast::string($row['from_path'] ?? null) !== ''
+            && RowCast::string($row['to_path'] ?? null) !== ''
+            && RowCast::int($row['outside'] ?? null) === 0
+            && RowCast::int($row['shared'] ?? null) === 0;
+
+        return Result::successWithBool($whole);
+    }
+
+    /**
      * Gives the new title a copy of each media manager row of the emptied title, a Sonarr, Radarr,
      * or Lidarr match, for each connection the new title holds no row of.
      *

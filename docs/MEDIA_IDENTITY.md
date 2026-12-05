@@ -565,14 +565,15 @@ for its files, so the artist's matches do not stay on a title nothing shows.
 |---|---|
 | The media manager rows, a Sonarr, Radarr, or Lidarr match, copied | For each connection |
 | The hidings from Metadata Matches and the episode orders of the provider choices, the metadata choices, the manual tags with the pushes they owe, the hidden tag links, and the tag rules taken off | For each part, as a fold carries them |
-| The TMDB and TheTVDB records, copied, and the match decision of the provider choices, which is a person's chosen match with its confirmation or the decision that the provider does not hold the title | For each provider, as a fold carries them, and only when every file of the emptied title went to this one title, because a record and a chosen match name one work |
-| The media server rows, moved | For each connection, and only when every file of the emptied title went to this one title, because a server keys its row by the one item it holds |
+| The TMDB and TheTVDB records, copied, and the match decision of the provider choices, which is a person's chosen match with its confirmation or the decision that the provider does not hold the title | For each provider, as a fold carries them, and only when the emptied title went whole to this one title, because a record and a chosen match name one work |
+| The media server rows, moved | For each connection, and only when the emptied title went whole to this one title, because a server keys its row by the one item it holds |
 
 | Rule | Why |
 |---|---|
 | Only a title made by the scan that relinked files to it takes anything | A title that already had its own matches keeps them, as when a title depth goes back |
 | A new title that took files from several emptied titles takes from the one that gave it the most files first | A connection's row is one per title, and the first one copied stays |
 | A collection's folder split into a title per film leaves each film without the collection's TMDB or TheTVDB record, and without the match a person confirmed or the "not on the provider" decided for the collection | The provider searches each film, rather than counting every film as answered with one work's record until Scan & Update, and its pass would fetch a chosen ID for every film. No film holds part of a match decision, such as a confirmation without its ID |
+| An emptied title went whole to a new title when its relinks name that title alone, every file row it still holds, a deleted one included, lies in the new title's folder, and no other title holds a live file in its folder, `TitleHandoverRepository::wentWholeTo()` | The relinks name only the files one scan moved. A title split by two scans that ran apart, or one whose other files a removed library took away, would otherwise give its match to the title the last scan saw |
 | Nothing is deleted, and the emptied title keeps every row | It stays for the usual offer to purge it |
 | It runs after the identity pass, and again after a walk of the folders that changed during the scan, both before the connections read | A source that answers about a new title replaces the copy with its own answer |
 

@@ -561,6 +561,10 @@ class TaskWorkerService
         }
         $this->logger->debug('Validation passes for task run #' . $jobId . ', executing...', LogCategory::forClass(self::class));
 
+        // The Folder views a page read in the last day are built now, before the task's first
+        // write, so a page opened while the run writes reads them rather than builds them, see
+        // KeptFolderViews::buildBeforeRun().
+        $this->sharedCounts->prepareBeforeRun();
         if ($definition->isSystemTask()) {
             $this->deadline->beginSystemRun(Cast::toInt($options['run_time_limit_seconds'] ?? 0));
         }

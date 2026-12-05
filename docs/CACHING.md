@@ -166,16 +166,23 @@ highest the view saw, runs only those files through the view's filter again with
 it, or moved to another folder, so the totals equal those of a full count. The page then reads its
 folders from the kept view as well, so it reads none of the view's other files.
 
-A view is built the first time it is counted while a task run is running, and as a run ends for
+A view is built as a task run starts, before the run's first write, when a page read it in the
+last day, the first time it is counted while a task run is running otherwise, and as a run ends for
 the default Folder view, because a build reads every file of the view once, about 1 to 5 seconds on
-a library of a million files, and with no run writing, the stored counts answer as fast. A build
+a library of a million files, and with no run writing, the stored counts answer as fast. A page
+writes down that it read a view, at most once an hour for each worker, in
+`cache_folder_view_reads` with the two membership queries, and
+`KeptFolderViews::buildBeforeRun()` builds or brings up to date each view read within a day, the
+newest first and at most as many as are kept, while holding the view's lock as a page does. A
+view whose filter the journal cannot keep is forgotten there, so no later run tries it. A build
 fills TEMP tables in one read, so its files and its journal mark agree, and copies them to
 `runtime.db` in a short write. The view's `FolderCountLock` lets one worker build or update a view
 at a time. A view is also built again after a restore, because the restored change journal has
 a token other than the one the view keeps.
 
 A view is kept only when its filter reads the journaled tables once each, for the file's own row,
-its media item, its title, and its entry link, and reads only the columns the journal watches. The
+its general MediaInfo row, its media item, its title, and its entry link, and reads only the
+columns the journal watches. The
 clause that leaves out hidden work folders is the one second read of `media_files` that is allowed,
 because it tests only the file's own row. Any other table the filter reads, such as a MediaInfo
 track table, is followed by its change count, and a write to it marks the view stale, so pages
@@ -183,7 +190,8 @@ count it the usual way until the next build. A Folder view with a search, a path
 a task result, or files that were removed is not kept.
 
 `KeptFolderViews` runs at the end of each task run after the default view's count, and then
-removes the views nobody read for `SettingsRegistry::KEPT_FOLDER_VIEW_KEEP_DAYS`, 7 days, and the
+removes the views, and the reads written down, that nobody read for
+`SettingsRegistry::KEPT_FOLDER_VIEW_KEEP_DAYS`, 7 days, and the
 views more than `SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES`, 100,000 rows, behind the journal,
 and deletes the journal rows every kept view has applied, or all of them when none is kept. At most
 `SettingsRegistry::KEPT_FOLDER_VIEWS_MAX`, 12 views, are kept, and a build past that removes the

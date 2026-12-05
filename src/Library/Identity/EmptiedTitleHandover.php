@@ -22,10 +22,12 @@ use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
  * (its Sonarr, Radarr, or Lidarr match), its hidings from Metadata Matches and its episode orders,
  * its metadata choices, its manual tags with the pushes they owe, its hidden tag links, and the tag
  * rules taken off it. A TMDB or TheTVDB record names one work, as a person's chosen match with its
- * confirmation and "not on the provider" do, so a new title takes a copy of them only when every
- * file of the emptied title went to that one title, and a collection's folder split into a title
- * per film leaves the provider to search each film. A media server keys its row by the item it holds, so
- * that row moves rather than copies, and only in the same case. A tag a connection's sync put on
+ * confirmation and "not on the provider" do, so a new title takes a copy of them only when the
+ * emptied title went whole to it: every file row the emptied title holds lies in the new title's
+ * folder, and no other title holds a live file in the emptied title's folder. A collection's
+ * folder split into a title per film leaves the provider to search each film, as a title split by
+ * two scans, or one whose other files a removed library took, does. A media server keys its row by
+ * the item it holds, so that row moves rather than copies, and only in the same case. A tag a connection's sync put on
  * the emptied title is read again by that sync.
  *
  * Only a title made by the scan that relinked files to it takes anything, so a title that already
@@ -244,7 +246,13 @@ class EmptiedTitleHandover
             $carried = $this->transaction->run(function () use ($targetId, $sources, $titleMoves, $now): Result {
                 $tagIds = [];
                 foreach (array_keys($sources) as $sourceId) {
-                    $one = $this->carry($sourceId, $targetId, count($titleMoves[$sourceId]) === 1, $now);
+                    $whole = count($titleMoves[$sourceId]) === 1
+                        ? $this->handovers->wentWholeTo($sourceId, $targetId)
+                        : Result::successWithBool(false);
+                    if ($whole->isFailure()) {
+                        return $whole;
+                    }
+                    $one = $this->carry($sourceId, $targetId, $whole->getValue() === true, $now);
                     if ($one->isFailure()) {
                         return $one;
                     }
@@ -278,7 +286,7 @@ class EmptiedTitleHandover
      *
      * @return Result<list<int>> The manual tags carried, which owe pushes.
      */
-    private function carry(int $sourceId, int $targetId, bool $wentToOneTitle, string $now): Result
+    private function carry(int $sourceId, int $targetId, bool $wentWhole, string $now): Result
     {
         $steps = [
             fn(): Result => $this->folds->carryHiddenLinks($sourceId, $targetId),
@@ -287,7 +295,7 @@ class EmptiedTitleHandover
             // A person's chosen TMDB or TheTVDB match and "not on the provider" name one work, as
             // the record does, so a title that took only some files takes the hidings and the
             // episode order alone.
-            $wentToOneTitle
+            $wentWhole
                 ? fn(): Result => $this->folds->carryProviderChoices($sourceId, $targetId)
                 : fn(): Result => $this->folds->carryProviderChoicesButTheMatch($sourceId, $targetId),
             fn(): Result => $this->handovers->carryMediaManagerRows($sourceId, $targetId, $now),
@@ -295,7 +303,7 @@ class EmptiedTitleHandover
         // A TMDB or TheTVDB record names one work, as a media server's row names one item, so it
         // goes only to a title that took every file. A collection's folder split into a title per
         // film leaves each film without it, and the provider searches each one.
-        if ($wentToOneTitle) {
+        if ($wentWhole) {
             $steps[] = fn(): Result => $this->handovers->carryProviderRecords($sourceId, $targetId, $now);
             $steps[] = fn(): Result => $this->handovers->moveMediaServerRows($sourceId, $targetId, $now);
         }

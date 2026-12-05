@@ -419,6 +419,9 @@ class FilterConditionBuilder
         if (array_key_exists('compare_to', $rule)) {
             return $this->buildFieldComparison($rule, $alloc);
         }
+        if (MediaManagerGate::isGate($rule)) {
+            return MediaManagerGate::condition($rule, $alloc, $onePage);
+        }
         $source = Cast::toString($rule['source'] ?? '');
         $field = Cast::toString($rule['field'] ?? '');
         $operator = Cast::toString($rule['operator'] ?? '');

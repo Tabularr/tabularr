@@ -141,9 +141,12 @@ All notable changes to this project are documented here. The format follows
   of a million files a filtered Folder View, such as one that shows only series, took 1 to 2.5
   seconds a page for as long as the scan ran. Tabularr now keeps the files and folders of each
   Folder View opened during a scan and counts again only the files that changed since, so every
-  page after the first opens in about 300 ms and shows the same counts a full count does. The
-  first page of each view during a scan takes 1 to 5 seconds, because it reads the whole view
-  once.
+  page after the first opens in about 300 ms and shows the same counts a full count does. A task
+  run that starts reads, before its first write, each Folder View opened in the last day, so the
+  first page of those views opens in about 300 ms too, and only a view nobody opened that day
+  takes 1 to 5 seconds on its first page during a scan. A view whose filter reads a file's general
+  MediaInfo, such as one of the files with no subtitles, is kept the same way rather than counted
+  in full for each batch.
 - **UI — The slim band covers the library band too, so the media table stays where it is.** With
   Band Height set to Slim, the band above the media table was one 44 px line for a file or a
   selection but went back to the 122 px library band whenever nothing was selected, so the table
@@ -238,7 +241,10 @@ All notable changes to this project are documented here. The format follows
   from that condition's own table, such as the Plex episodes added this week or the series with no
   TVDB ID, and counts the files those rows belong to, with the same count as before. The update
   adds an index on the date each media server and Sonarr, Radarr, or Lidarr added a title, a season,
-  an episode, or a file, which takes a few seconds on a large library.
+  an episode, or a file, which takes a few seconds on a large library. A series episode's details
+  still open in about a third of a second, because the lookup of an episode's media server rows
+  reads them by the episode rather than by that index, which on a database without statistics for
+  the new index read every Plex episode for each one and took about a minute.
 - **Deploy — The third-party notices no longer name libedit and ncurses as part of the Linux
   runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
   Kerberos used them and it already left that runtime, so the build no longer makes them and the
@@ -270,6 +276,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Performance — TMDB and TheTVDB are read at the whole 20 requests a second.** A provider pass
+  sends its requests in batches, and two batches of 12 never fit one second under the limit of 20,
+  so every pass, those of Scan & Update and Deep Scan & Update included, sent 12 requests a second.
+  A pass now sends batches of 10, so a Deep Scan & Update checks a library of 35,000 movies against
+  each provider in about 30 minutes rather than 47.
+
+- **UI — A media manager column in the Media Table is read for each file by the file's own
+  manager.** While one media manager can be used and another one is turned on but cannot be,
+  because its API key or address is blank, the other manager's files take no style marks and match
+  no filter condition from what it stored earlier, and a notice above the table names it, as in
+  "Not connected: Sonarr. The styles on the media manager columns mark none of its files." The
+  files of the manager that can be used keep their marks, and a style and a filter read the same
+  values.
 - **Internal — The container image passes its install check again.** The check's artifact row
   expects the status line sender the image keeps on purpose, and its PUID and PGID rows turn on
   Merge and Split Cues, which Merge Duplicate Cues needs, so the three rows no longer fail an image
@@ -305,6 +324,21 @@ All notable changes to this project are documented here. The format follows
   runner's memory, so a restart within the five minutes asked again straight away and the tooltip
   lost the time. It is now kept in the runtime database until a pass stores an answer.
 
+- **Performance — Pages are fast right after an update, without a restart.** The web workers that
+  showed the "Updating" page kept the database statistics they read before the update, so after an
+  update from 0.1.0-beta on a large library a file's detail panel in the Flat view took 7 to 25
+  seconds, and some reached the 15-second limit, until Tabularr restarted. The update now tells
+  every open connection to read the statistics it wrote, and the panel opens in under a quarter of
+  a second.
+- **Library — A title split by two scans gives its confirmed match to neither part.** When a new
+  library inside a removed one split a title into two, and one scan was stopped or the two halves
+  were scanned apart, the last part a scan relinked took the whole title's TMDB or TheTVDB record,
+  the match a person confirmed, and the media server's row. A part now takes them only when it
+  holds every file of the title, as when one scan relinks them all.
+- **Backup — Counts are right after a restore.** A restored backup could reach again a count of
+  changes that the replaced database had already passed, and a stored count of the replaced
+  database, such as the moved titles that wait for a decision, then showed until a later write.
+  The restore now moves the restored database's counts past every count the replaced one reached.
 - **UI — The feedback website's notice of one message says "Read it in the Inbox:".** It said
   "Read them" for one message too.
 - **Library — A video's `.trickplay` folder and its folder in `Subs` follow it in every task that
