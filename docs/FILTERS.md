@@ -383,6 +383,16 @@ because each reads few files already. The index takes about 240 bytes for each f
 written alone adds about 14 pages to the journal, which a rescan of known files never does, because
 no statement but an INSERT writes a file's name.
 
+A scan that adds more than `SCAN_FILE_NAME_INDEX_ASIDE_FILES` (20,000) files sets the index's three
+triggers aside before its next write of new files, and builds the index once when its walk ends,
+because one build costs far less than a write of the index for each file. Meanwhile the set holds
+every file with a higher id than the last one the index holds, so a search during the scan still
+finds the files the walk added. A scan that stops, fails, or whose process dies leaves the triggers
+aside, and the next scan's walk, or the background runner's start while no scan runs, finds them
+missing and builds the index. `FileNameIndexPause` does all of it, and
+[LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#a-large-scan-builds-the-index-of-the-file-names-once)
+has the times.
+
 ### The season and episode number
 
 `entry.volume_plus_entry` is one number per file, `volume * 1000 + entry`, so 1005 is S01E05.

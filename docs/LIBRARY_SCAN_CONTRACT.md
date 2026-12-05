@@ -2198,6 +2198,24 @@ follow then plan from real counts, which matters most on a first scan.
 [PLANNER_STATISTICS.md](PLANNER_STATISTICS.md#inside-a-scan) states the thresholds and their
 cost. This reads no file and fetches nothing, so it is neither a fill nor a sweep.
 
+## A large scan builds the index of the file names once
+
+The index of the file names, `fts5_search_file_names`, which the Media page's Search box reads, is
+written by three triggers on `media_files`, and a trigger writes it for each new file in that file's
+own write. A scan whose walk adds more than `SettingsRegistry::SCAN_FILE_NAME_INDEX_ASIDE_FILES`
+(20,000) new files drops the three triggers before its next write of new files, writes the rest of
+its files without them, and when its walk ends rebuilds the index from `media_files` and creates the
+triggers again, in one write transaction. A smaller scan keeps the triggers, because a rebuild reads
+every file of the library. `FileNameIndexPause` decides and does both, and `ScannedFilePipeline`
+calls it around its walk, so a scan that stops partway or fails still rebuilds when its walk returns.
+
+A process that dies with the triggers dropped leaves the index short of the files written since, so
+each walk and the background runner's start while no library scan runs look for the triggers first,
+and either one that finds them missing rebuilds the index. A search reads the files the index does
+not hold yet straight from `media_files`, those whose id is higher than the last id the index holds,
+so a search during or after such a scan finds every file. This reads no file and asks no source, so
+it is neither a fill nor a sweep.
+
 ## The title folder warning records two facts
 
 A scan records what the title folder health item reads, and the item never calls a service or
@@ -3331,7 +3349,9 @@ MediaInfo and the force passes that do not walk keep the calibrated weights.
 | A forced media server's first pass | every file in scope at its type's walk cost, its music left for wave 2 when the walk found new music |
 | A media server reading an unsettled library | every file of the library at its type's walk cost, 1.94 ms for Plex, 2.71 ms for Emby, and 5.34 ms for Jellyfin and an unmeasured server, plus one request per library |
 | A metadata provider | every new series at its `ConnectionScanWeights::$seriesTitleMicroseconds`, 174 ms for TMDB and an unmeasured provider and 123 ms for TheTVDB, every other new title that is not music at its `$titleMicroseconds`, 45 ms for TMDB and 63 ms for TheTVDB and an unmeasured provider, and 220 µs every other title it holds. A deep scan's pass asks about every movie and series in scope, the database's too, so it is priced at its requests a title at the rate limiter's 20 a second, which `ConnectionScanWeights` holds: 1 request a movie for both, and 3.42 a series for TMDB and 3.67 for TheTVDB, measured on the lab's large copy, where a movie took 50 ms and a series about 200 ms |
-| Companions, the unlisted check, and the merge | 18 µs a title, 56 µs a file, and 1.13 ms a title |
+| Companions and the unlisted check | 18 µs a title and 56 µs a file |
+| The merge | every title in scope after a forced pass and the walk's new titles otherwise, at 1.13 ms a title no source changed, and 5 ms a title a source changed plus 25 µs for each of its files. Until the scan counts the changed titles as the merge starts, the largest share any provider's pass has found changed so far stands for them. Guest 941 merged 938 series whose provider data had all changed, 34,923 files, in about 5.5 s |
+| The merges owed | 1.13 ms for each title `media_title_owed_merges` holds, which the merge step repays after its own titles and counts as part of its step. A connection turned on or off owes a merge of every title it touches, and on guest 941 the repayment of about 69,500 of them took 84 s of a Deep Scan & Update's 296 s while the bar stood at 99% |
 | Media info beside the media servers' lanes | 4 times its cost while their first pass runs, which takes 20 s and 30 ms a title of the largest server lane's own list |
 | A media manager's owed reads in wave 2 | each owed title at its type's cost, 139 ms for Lidarr, which the lab measured for 14 albums whose artist Tabularr stored, in 1.62 and 2.26 s, and 21 ms for Radarr, Sonarr, and an unmeasured type. A pass that holds an album with no stored artist also reads Lidarr's artist list once, priced once at 1.45 s, the gap the lab measured between 1.59 s an album with the list and 139 ms without it. Those costs were measured on a Lidarr of 3,160 artists and stand only for a Lidarr connection that has no pace of its own yet. Each pass that walks a Lidarr connection's artists times it in three parts, the artist list, the tracks of each album, and the rest, which is the artists' part, and `MediaManagerReadPaces` keeps that pace in `runtime.mediamanager_read_paces`. The next scan prices the connection's owed reads at it: one artist for each stored artist of an owed album and one for each album with none, each album, and the list once when an album has no stored artist, at the slowest pace of the type's connections. A walk that failed keeps no pace |
 | The fixed reads after the group | 3.7 s for the unlisted check and 3.5 s for each metadata provider, before their first unit |

@@ -20,7 +20,10 @@ grows by the mediainfo processes alone while it reads.
 `MediaInfoService` hands the files to `MediaInfoReadPool::run()`, which keeps up to
 `mediainfo_workers` reads running, or as many as the run's `MediaInfoReadPace` allows when the
 setting is Automatic, and hands each answer back as it arrives. The service
-applies each answer in the scan's own process, as before.
+applies each answer in the scan's own process, as before. The pool starts the next reads in the
+slots of the reads that ended before it hands their answers over, because writing an answer can
+wait while an enrichment lane of the same scan holds the database's writer, and the slots stood
+empty for that wait when the answers were written first.
 
 The service checks the size and the modified time of its files as the pool asks for them, and
 hands the pool the stale ones. The pool asks for `SettingsRegistry::MEDIAINFO_STAT_TOP_UP_FILES`,
