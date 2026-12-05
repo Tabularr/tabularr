@@ -288,9 +288,9 @@ a column's Posters view sort values. A rollup's table is keyed on its join colum
 because a rollup groups by exactly those columns, so its rows are written once, in the B-tree the
 joins seek, rather than as a table and an index of it, and no index is built for its TEMP table,
 which the request reads only when the rollup cannot be stored. A group whose key is empty is left
-out, because a join on it matches no file. On the large library's 692,000 groups of Duplicate Group
-Size the build and the store take about 230 ms, where a TEMP table with its index, a copy, and an
-index of the copy took 400 ms. A request
+out, because a join on it matches no file. On a large library the build and the store of Duplicate
+Group Size take about 40 percent less time than a TEMP table with its index, a copy, and an index
+of the copy took. A request
 reads a set through a TEMP view on its own connection, named with the set's ID, so the statements
 that read a set are the ones that read a TEMP table, and `ConnectionChangeProbe` counts a
 read through the view as a read of the counts the set was built at. A rollup's view keeps the

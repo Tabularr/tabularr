@@ -286,9 +286,8 @@ class CalculatedRollupMaterializer
      * `$id`, inside the write {@see SharedQuerySets::store()} opens, and says whether it did.
      *
      * The table is keyed on the rollup's join columns, without a rowid, so its rows are written
-     * once, in the B-tree the joins seek, rather than as a table and an index of it: on the large
-     * library's 692,000 groups of Duplicate Group Size that took the copy and its commit from about 220 to
-     * 130 ms. A rollup groups by exactly its join columns, so each key is one row. The TEMP table
+     * once, in the B-tree the joins seek, rather than as a table and an index of it, which on a large
+     * library takes about 40 percent off the copy and its commit. A rollup groups by exactly its join columns, so each key is one row. The TEMP table
      * holds its rows in the order of its GROUP BY, which is the key's, so each insert adds to the
      * end of the B-tree. A group of no key is left out, because a join on it matches no file.
      */
