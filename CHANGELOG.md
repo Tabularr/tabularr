@@ -788,8 +788,28 @@ All notable changes to this project are documented here. The format follows
   package updated from a checkout, and the reasons behind running it on a NAS moved to
   `docs/PACKAGING.md`, and the README points a NAS owner to the Install with Docker guide.
 
+- **Docs — The manual's Media Table and Settings pages are easier to find your way in.** Episode
+  orders and Compare providers sit under Metadata Matches in the menu, the table's own pages come
+  first, and Metadata Matches opens on its overview. The Views page describes the table options
+  menu, Columns lists the title's own fields and the columns Tabularr works out, Filters keeps the
+  rules about empty values together, and New subtitles says which subtitles it lists before how to
+  read a row. The settings pages open with what you come to them for and end with their pitfalls,
+  the settings rows give their default and their range, and long paragraphs on Backups,
+  Connections, Scanning, Status, Title Tags, and New subtitles became lists and tables. The pages
+  name tasks, pages, and settings as links, the Edit Subtitles page links to Checking a subtitle
+  rather than repeat it, and the history of changes made before the first release is gone.
+
 ### Fixed
 
+- **Docs — The manual's Media Table and Settings pages say what the app does.** Schedules said the
+  scheduler rules were on System Schedules, which are on Settings, Tasks. Filters and Title Tags
+  named a General source the column picker calls Container. The media panel page said Settings,
+  Status credits TMDB and TVDB, which Settings, About does, and Compare providers named the
+  Episodes area, now Episode Matching. File Naming read as if the version tag were on by default,
+  the Database pitfall named a button *Optimize*, which is *Optimize Databases*, General gave
+  Stable as an update channel, and Triggers said to paste a password where the calling app takes
+  the token in its Password field. The Keyboard page now lists *Copy Rows as Text*, and Media
+  Tools says how a Mac gets its tools and where `config.json` is.
 - **Desktop — On KDE Plasma, opening Tabularr again brings its open window to the front.** A second
   launch from the application menu or from a terminal left the window behind the one in front and
   only marked its button in the taskbar, because the window was raised without the launch's

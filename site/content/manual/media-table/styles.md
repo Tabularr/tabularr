@@ -52,7 +52,7 @@ A style changes how a value looks, not which files the table shows. The table op
 |---|---|
 | *Columns* | The columns the style marks, from the same list as the [column sources](columns.md#sources-and-fields) |
 | *Track* | *Any* track, one numbered track, or the *Last* one. Only video, audio, and subtitle columns have it |
-| *Operator* and *Value* | The test a value must pass, using the [operators of a filter rule](filters.md#how-rules-combine) |
+| *Operator* and *Value* | The test a value must pass, using the [operators of a filter rule](../reference/filter-conditions.md#operators) |
 | *When* | *Always*, or *Only When* other conditions match the file |
 | *Style* | The icon and colors a matching value gets |
 
@@ -226,20 +226,20 @@ The icon's color comes from the color control, not from its name.
 
 *Templates* in the preset menu opens [the preset browser](columns.md#browse-presets) on the style presets that come with Tabularr, such as colors for each video codec, bars for file sizes, stars for ratings, and flags for languages and countries. Each card shows a preset's first styles as the table draws them. Open one to see every style, and *Preview* draws it on your own files. *Import Template* saves the open one as your own preset, and *Customize* opens it as a draft to change before you save it. With *Select Multiple* on, *Import Selected* saves every template you check. *Add to Preset* adds the template you choose, or every one you check, to the end of the preset in the builder, and nothing is saved until you save the preset. The preset's own styles come first, so they win when both match a value. *Online* in *Templates* shows [presets from the website](columns.md#presets-from-the-website).
 
-A template in the Packs category styles several kinds of column in one preset. Essentials has rating stars, file size bars, language flags, and a completion meter. Video Quality, Audio and Subtitles, and Collection Health each do the same for one job, and Tabularr Default combines all four, with colors for certifications, pills for tags, and meters for match scores. Neither puts an icon before a file's extension, and the File Type Icons template adds one.
+A template in the Packs category styles several kinds of column in one preset. Essentials has rating stars, file size bars, language flags, and a completion meter. Video Quality, Audio and Subtitles, and Collection Health each do the same for one job, and Tabularr Default combines all four, with colors for certifications, pills for tags, and meters for match scores. None of them puts an icon before a file's extension, and the File Type Icons template adds one.
 
 A new install starts with Tabularr Default saved as a preset and turned on. It is yours like any other preset: change it, or delete it and it stays deleted, and *Templates* can add it again. It follows its template until you change it, as [the column presets a new install starts with](columns.md#the-presets-a-new-install-starts-with) do. A table that uses a deleted preset loses that preset's styles, and the delete can't be undone. With no style preset on, *Styles* says *None*.
 
 An install that was updated keeps its own presets, and can only get Tabularr Default from *Templates*.
 
-Tabularr Default once put an icon before a file's extension, and an install made then saved it with that icon. An update takes that one style out of a Tabularr Default that nobody has changed, so it matches the one a new install saves, and leaves a Tabularr Default that you changed in any way as it is, icon included. To get the icon back:
+To put an icon before a file's extension in Tabularr Default:
 
 1. Open *Edit style presets* at the bottom of the *Styles* menu.
 2. Choose *Templates* in the menu beside *Preset*.
 3. Open File Type Icons and use *Add to Preset*.
 4. Save the preset.
 
-Tabularr Default draws the bars of the *File Size* and *Overall Bit Rate* columns as *Under Number*, a thin bar under the number, and the number keeps the row's own text color, as the numbers beside it do. Its marks for a forced track, a commentary track, an interlaced video, a variable frame rate, and a missing ID are a deeper orange, and its mark for a subtitle for the deaf and hard of hearing is blue, because the lighter amber, orange, and cyan are hard to see on the light theme's white rows. An update gives these bars and colors to a Tabularr Default that nobody has changed, and leaves a Tabularr Default that you changed in any way with the bars and colors it has. To draw a bar of your own under its number:
+Tabularr Default draws the bars of the *File Size* and *Overall Bit Rate* columns as *Under Number*, a thin bar under the number, and the number keeps the row's own text color, as the numbers beside it do. Its marks for a forced track, a commentary track, an interlaced video, a variable frame rate, and a missing ID are a deeper orange, and its mark for a subtitle for the deaf and hard of hearing is blue, because the lighter amber, orange, and cyan are hard to see on the light theme's white rows. To draw a bar of your own under its number:
 
 1. Open *Edit style presets*.
 2. Click the *Show As* button in the row of the bar's style.

@@ -17,7 +17,7 @@ help:
   - subject:script-task-states#script-tasks
 ---
 
-A script task that is switched on appears in [Run Task](../tasks/run-task.md) with a *Script* badge, and can run from a preset, a schedule, a trigger, or the API like any other task. [Write a script task](../../guides/scripts/writing-a-script-task.md) walks through one.
+Come here to add a script of your own as a task, switch one on or off, or see why one cannot run. A script task that is switched on appears in [Run Task](../tasks/run-task.md) with a *Script* badge, and can run from a preset, a schedule, a trigger, or the API like any other task. [Write a script task](../../guides/scripts/writing-a-script-task.md) walks through one.
 
 > [!CAUTION]
 > **A script task runs as Tabularr's own account.** It can read, change, or delete anything Tabularr can. Add only files you trust.

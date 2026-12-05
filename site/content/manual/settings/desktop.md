@@ -24,6 +24,8 @@ help:
   - dialog:opening-rule#default-apps
 ---
 
+Come here to choose what opens a file when you double-click it in Tabularr, to name the programs on this computer that can open files, and to set what the desktop app's window and server do when you close the window or sign in.
+
 A tag beside each section's name says where the setting applies. *Every computer* is *Default Apps*: one list, kept on the server, for every computer and browser that opens Tabularr. *This computer* is *Your Apps*, *Window*, and *Title Bar*: each computer that runs the desktop app keeps its own. In a browser that tag says *Desktop app only*, and those sections show every setting at its default and can't be changed, because a browser can't know what any computer has set. A note above them says so.
 
 Changes to *Default Apps* and *Your Apps* take effect at once. Window and *Title Bar* wait for *Save*.
@@ -38,7 +40,7 @@ An extension is the end of a file's name, after the last dot, such as `mkv` in `
 
 Select *Edit…* on a rule to change it, or *Add Rule…* to add one above *Everything Else*. The dialog asks for these, and nothing changes until you select *Save*, or *Add* for a new rule:
 
-1. *Files* is the group the rule opens. The line under it lists the extensions the rule actually opens after the rules above have taken theirs, and names any *Settings → Scanning* setting that uses the group too.
+1. *Files* is the group the rule opens. The line under it lists the extensions the rule actually opens after the rules above have taken theirs, and names any setting on {page:Settings.Scanning} that uses the group too.
 2. *Opens With* is what opens them:
 
    | Choice | What it does |
@@ -60,7 +62,7 @@ Two groups can include the same extension, and then the higher rule opens it. A 
 
 When the rule's app isn't on the computer you are using, a line under the rule says so, and what its files do there instead.
 
-These are the same groups you manage under Settings → Scanning → Extension Groups.
+These are the same groups you manage in the [Extension Groups](scanning.md#extension-groups) section of {page:Settings.Scanning}.
 
 ### What each choice can open
 
@@ -70,8 +72,7 @@ extension, shows "Tabularr can't open this kind of file", because opening a prog
 So does a folder that is really a program, such as a Mac `.app`. Show in File Manager still
 finds it.
 
-On Linux the Open With chooser is your desktop's own, and for a file it doesn't recognize, such
-as a PGS subtitle, it may only offer the software center.
+On Linux the Open With chooser is your desktop's own.
 
 On Linux a browser can only open files in programs when the server runs inside your desktop session.
 A server installed from a package runs outside it, so a browser on the server's own computer
@@ -119,9 +120,9 @@ out.
 
 | Setting | What it does |
 |---|---|
-| *Keep Running When I Close the Window* | Closing the last window leaves the server running, so scans, tasks, and schedules carry on and the window reopens instantly. When this setting is off, closing the last window stops the server too, and Tabularr asks first if a task is running. It is on after an install. |
-| *Show the Still-Running Notification* | Closing the last window shows a Windows notification saying Tabularr is still running in the background, and that the tray icon or the Start menu opens it again. The notification's own Don't Show Again button turns this off too. The tray icon appears either way. On after an install. |
-| *Start the Server When I Sign In* | The server starts in the background when you sign in to the computer, without a window. When this setting is off, you start the server from Tabularr or from its tray icon. |
+| {setting:desktop.keep_running} | Closing the last window leaves the server running, so scans, tasks, and schedules carry on and the window reopens instantly. When this setting is off, closing the last window stops the server too, and Tabularr asks first if a task is running. It is on after an install. |
+| {setting:desktop.running_notification} | Closing the last window shows a Windows notification saying Tabularr is still running in the background, and that the tray icon or the Start menu opens it again. The notification's own Don't Show Again button turns this off too. The tray icon appears either way. On after an install. |
+| {setting:desktop.start_at_sign_in} | The server starts in the background when you sign in to the computer, without a window. When this setting is off, you start the server from Tabularr or from its tray icon. |
 
 The tray icon's menu has the same switch as a checkmark, with the same name. Checking either one checks the other. Turning Tabularr off under Startup in Windows Settings or in Task Manager unchecks both, and checking either one again turns it back on there.
 
@@ -167,7 +168,9 @@ The menu bar is the strip along the top of a Mac's screen. Its left end has the 
 
 | Setting | What it does |
 |---|---|
-| *Title Bar* | Which title bar the window has. *App* puts the minimize, maximize, and close buttons at the right end of Tabularr's top bar, and dragging the top bar's empty space moves the window. Double-clicking that space maximizes the window. While a dialog is open, the strip it dims at the top still moves the window, and its minimize, maximize, and close buttons still work, while the top bar's other buttons wait for the dialog to close. The help panel opens below the top bar. *System* keeps the title bar Windows or your Linux desktop draws, above the top bar. *App* is the default after an install. |
+| *Title Bar* | Which title bar the window has. *App* puts the minimize, maximize, and close buttons at the right end of Tabularr's top bar, and dragging the top bar's empty space moves the window. Double-clicking that space maximizes the window. *System* keeps the title bar Windows or your Linux desktop draws, above the top bar. *App* is the default after an install. |
+
+With *App*, while a dialog is open, the strip it dims at the top still moves the window, and its minimize, maximize, and close buttons still work, while the top bar's other buttons wait for the dialog to close. The help panel opens below the top bar.
 
 *App* puts the window's own buttons and *Back*, *Forward*, and *Reload* in the top bar, so the bar has less room than it has in a browser. When the search field would get too narrow, the bar's buttons give way one step at a time:
 
@@ -189,4 +192,14 @@ The title bar is the strip along the top of a window that you drag to move it, w
 
 ## Save
 
-*Save* writes the *Window* and *Title Bar* settings to this computer, and the page then shows what the computer reports back. If starting at sign-in couldn't be set up, it shows as off after saving. *Reset Defaults* fills in their defaults, which take effect once you save. Neither button changes a rule or an app. If the desktop app couldn't read this computer's settings, a note says so, and its *Try Again* reads them again.
+*Save* writes the *Window* and *Title Bar* settings to this computer, and the page then shows what the computer reports back. *Reset Defaults* fills in their defaults, which take effect once you save. Neither button changes a rule or an app. If the desktop app couldn't read this computer's settings, a note says so, and its *Try Again* reads them again.
+
+## Pitfalls
+
+### Open With offers only the software center
+
+On Linux the Open With chooser is your desktop's own, and for a file it doesn't recognize, such as a PGS subtitle, it may only offer the software center. Add the program under [Your Apps](#your-apps) and choose *One of Your Apps* for the rule instead.
+
+### The sign-in switch shows off after Save
+
+The computer couldn't set up starting at sign-in, and the page shows what the computer reports back after *Save*. On Windows, look under Startup in Windows Settings or in Task Manager, where turning Tabularr off unchecks the switch.

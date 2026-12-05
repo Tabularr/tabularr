@@ -57,7 +57,7 @@ Tabularr comes with some field orders of its own. TMDB comes first for a title's
 |---|---|
 | {setting:metadata.provider_language} | The language TVDB and TMDB use, picked from a list such as English (United States) or French (Canada). Type in the list to search it. After a change, the next {task:dd26fdf5} fetches every title again. |
 | {setting:metadata.certification_country} | The country whose age rating TVDB and TMDB report, such as United States for TV-14 or United Kingdom for 12A. A change fetches every title again, as a language change does. |
-| {setting:metadata.use_original_title} | Gives every movie and series the name it was released under, from the first source in your order that has an original title, and leaves the others as they are. Off until you turn it on. A library path's [Metadata](libraries.md#metadata-of-a-path) and a title's [Metadata Choices](../media-table/metadata-choices.md) can say otherwise. Saving a change queues {task:ea85805a}, which applies it to every title. *Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use the new titles from their next run. |
+| {setting:metadata.use_original_title} | Gives every movie and series the name it was released under, from the first source in your order that has an original title, and leaves the others as they are. Off until you turn it on. A library path's [Metadata](libraries.md#metadata-of-a-path) and a title's [Metadata Choices](../media-table/metadata-choices.md) can say otherwise. Saving a change queues {task:ea85805a}, which applies it to every title. {task:ee3206ea}, {task:79c42c09}, and templates use the new titles from their next run. |
 
 ## Title Matching
 
@@ -65,11 +65,11 @@ These settings choose how Tabularr matches each movie and series to its record o
 
 | Setting | What it does |
 |---|---|
-| {setting:metadata.match_titles} | Searches TVDB and TMDB by the folder name and year of each movie and series that no connected app, folder name, or NFO file names an ID for, and lists each one it is not sure of on {page:ReviewMatches}. When it is off, Tabularr searches neither provider by name, and *To Decide* and *Not Found* list nothing. The top bar and its *Pages* menu still show {page:ReviewMatches} whenever something waits in one of its areas, because the titles that lack a match, the series under *Episode Matching*, and the files under *Media Server Episodes* need you whether matching is on or off. The number beside {page:ReviewMatches} in the top bar counts what waits in the area its overview suggests, which can be far more than *To Decide* held. A title that no app names an ID for then gets no plot, artwork, cast, or episode order from TVDB or TMDB, while a title that an app names an ID for is fetched as before and a title matched earlier keeps its match. Turning it on again searches those titles in the next scan. The top bar of every open Tabularr page follows as soon as the setting is saved. On unless you turn it off, here or on the Features step of {page:Setup}. |
+| {setting:metadata.match_titles} | Searches TVDB and TMDB by the folder name and year of each movie and series that no connected app, folder name, or NFO file names an ID for, and lists each one it is not sure of on {page:ReviewMatches}. When it is off, Tabularr searches neither provider by name, and *To Decide* and *Not Found* list nothing. {page:ReviewMatches} still shows in the top bar whenever something waits in one of its areas, as [Metadata Matches](../media-table/metadata-matches.md) explains. A title that no app names an ID for then gets no plot, artwork, cast, or episode order from TVDB or TMDB, while a title that an app names an ID for is fetched as before and a title matched earlier keeps its match. Turning it on again searches those titles in the next scan. The top bar of every open Tabularr page follows as soon as the setting is saved. On unless you turn it off, here or on the Features step of {page:Setup}. |
 | {setting:metadata.required_movie_providers} | The provider a movie must be matched on, TMDB unless you change it, or *Both*. {page:ReviewMatches} only asks you about a movie for these providers, and a saved change shows there at once. |
 | {setting:metadata.required_series_providers} | The same for a series, TVDB unless you change it. |
-| {setting:episode_guard.another_episode} | Lists the files that a media server shows as a different episode than the file holds |
-| {setting:episode_guard.not_matched} | Lists the files that a media server hasn't matched to any episode |
+| {setting:episode_guard.another_episode} | Lists the files that a media server shows as a different episode than the file holds On unless you turn it off. |
+| {setting:episode_guard.not_matched} | Lists the files that a media server hasn't matched to any episode On unless you turn it off. |
 
 The last two switches, which Tabularr calls *Media Server Episodes*, decide which wrong episodes Tabularr tells you about. Each one applies to the views of *Media Server Episodes* in {page:ReviewMatches}, the notice on a series' *Order* tab, and the *Media Server Shows the Wrong Episode* event, and [Episode orders](/manual/media-table/episode-orders#media-server-episodes) says how a file gets there. Both start on, and a change applies once you save the page. The number beside {page:ReviewMatches} in the top bar counts these files while the overview suggests *Media Server Episodes*, so the top bar of every open Tabularr page follows a saved change at once. The Features step of {page:Setup} shows the same two switches.
 
@@ -94,3 +94,13 @@ The section is marked Experimental, because Plex calls its custom providers expe
 | *Last Asked* | How many seasons Tabularr has answered since the address was made, and each Plex that asked and when, with *Show Recent Requests*, or, while none has, *Add It Manually* with the steps to add it in Plex by hand. When none of a server's requests of the last seven days got text, its line is a warning that says how many got nothing and the most common reason, and, when that reason is a file Tabularr does not know while the first scan of a library has not finished, that the scan has to finish first. Requests for pictures and extras are not counted, because Tabularr answers them with nothing on purpose |
 | *Left Out* | The text that isn't passed on and why, with a button that opens the connection that needs a key |
 | *Recent Requests* | What each Plex server asked in the last seven days, newest first, with the name Plex asked for or the ID it asked by, and what Tabularr answered or why it answered nothing. A request from the address of a Plex that Tabularr has a connection to is listed under that connection's name. It can show one connected Plex, every other caller, one server name, or one answer |
+
+## Pitfalls
+
+### A new language does not show yet
+
+After a change of {setting:metadata.provider_language} or {setting:metadata.certification_country}, the titles keep their text until the next {task:dd26fdf5} fetches every title again. Start it with *Run Task* to fetch them sooner.
+
+### Plex never asks the Tabularr Metadata Provider
+
+*Last Asked* shows *Add It Manually* while no Plex has asked. Plex asks only after the address is added to it, with *Add to Plex* or by hand, and only for a library switched to *Plex Series* or *Plex Movie* behind it. *Recent Requests* says why a request got no text.

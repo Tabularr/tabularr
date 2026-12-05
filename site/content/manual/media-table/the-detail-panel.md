@@ -101,7 +101,7 @@ A metadata provider's facts on the *Sources* tab end with its lists, such as TVD
 
 A connection you turned off on {page:Settings.Connections} stays on the *Sources* tab, with the note *Turned Off* beside its name and the line "This connection is turned off, so its values are not used." above its facts. Its overview stays among the names above the summary on the *Overview* tab, with the same line under it. Tabularr uses none of its values until you turn it on again.
 
-A Sonarr series that Sonarr gets from another source than TVDB, such as TMDB, has no TVDB ID, so Sonarr's source shows *None* in its *TVDB ID* row and a line below that says why. [When Sonarr gets its series from TMDB](/guides/connections/sonarr-radarr-and-lidarr#when-sonarr-gets-its-series-from-tmdb) explains it.
+A Sonarr series that Sonarr gets from another source than TVDB, such as TMDB, has no TVDB ID, so Sonarr's source shows *None* in its *TVDB ID* row and a line below that says why. [When Sonarr gets its series from TMDB](../../guides/connections/sonarr-radarr-and-lidarr.md#when-sonarr-gets-its-series-from-tmdb) explains it.
 
 A media server's source shows the episode order the series uses there, such as `TheTVDB (DVD)`, and the TVDB, TMDB, and IMDb IDs the server has for the file's episode. They show which episode the server matched, and an unmatched episode has none.
 
@@ -113,7 +113,15 @@ TMDB's source shows:
 - whether the sources disagree on its TMDB ID
 - how many of your episodes have a different number there, need a review, or have no match
 
-When a title's [NFO file](/manual/settings/libraries#nfo-files) gives a different ID from one of your services, that service's source shows both as *ID Conflict*, and the NFO file's ID isn't used. When no service has that ID and the NFO file disagrees with the folder's name, the match you confirmed, or the record TMDB or TVDB found by another ID, the *TMDB*, *TVDB*, and *NFO Files* sources show both, and the NFO file's ID isn't used. The folder's ID is tried first. A movie's *Collection* is the one TMDB puts it in. When TMDB's data is based on a different ID from the one Sonarr or Radarr has, the *ID Conflict* line names the media manager's ID, and once the manager's other IDs confirm it, the panel's TMDB link and the *TMDB ID* column show the ID the data is based on. Its link opens the title's page on TMDB. When TMDB or TVDB answers that it no longer has the record of a match you confirmed, the last line of that provider's source says so, such as “TMDB no longer has this record. Use Search Match to choose another.”, with the first sentence in orange and the advice in the ordinary text color, in place of the *Fetch Failure* line, and Tabularr keeps your match until you choose another. When you marked a title as not on TMDB or TVDB, the ID at the top of the panel is the one Sonarr or Radarr holds, so it is labeled as theirs, such as “Sonarr's TMDB”, because it is not a match. Once you rename the title's folder, your mark no longer holds, and the ID is TMDB's or TVDB's own again. Below the match, TMDB's and TVDB's sources show what Tabularr keeps of the title for the media table, such as its networks, its vote count, and its next episode, and, for a connection that keeps *Detailed*, lists such as its keywords and other names. A list shows its first 20 names, and a button under them shows the rest.
+When a title's [NFO file](../settings/libraries.md#nfo-files) gives a different ID from one of your services, that service's source shows both as *ID Conflict*, and the NFO file's ID isn't used. When no service has that ID and the NFO file disagrees with the folder's name, the match you confirmed, or the record TMDB or TVDB found by another ID, the *TMDB*, *TVDB*, and *NFO Files* sources show both, and the NFO file's ID isn't used. The folder's ID is tried first.
+
+A movie's *Collection* is the one TMDB puts it in. When TMDB's data is based on a different ID from the one Sonarr or Radarr has, the *ID Conflict* line names the media manager's ID, and once the manager's other IDs confirm it, the panel's TMDB link and the *TMDB ID* column show the ID the data is based on. Its link opens the title's page on TMDB.
+
+When TMDB or TVDB answers that it no longer has the record of a match you confirmed, the last line of that provider's source says so, such as “TMDB no longer has this record. Use Search Match to choose another.”, in place of the *Fetch Failure* line, and Tabularr keeps your match until you choose another.
+
+When you marked a title as not on TMDB or TVDB, the ID at the top of the panel is the one Sonarr or Radarr holds, so it is labeled as theirs, such as “Sonarr's TMDB”, because it is not a match. Once you rename the title's folder, your mark no longer holds, and the ID is TMDB's or TVDB's own again.
+
+Below the match, TMDB's and TVDB's sources show what Tabularr keeps of the title for the media table, such as its networks, its vote count, and its next episode, and, for a connection that keeps *Detailed*, lists such as its keywords and other names. A list shows its first 20 names, and a button under them shows the rest.
 
 If {task:20c92dd9} locked the titles or summaries of a series or a movie, Plex's source says what it locked and when, with *Unlock*.
 
@@ -123,6 +131,10 @@ If you chose a first source for the title, the *Sources* tab marks it and says w
 
 The TVDB and TMDB switches on the *Overview* tab show *Matched* while that provider has a match for the movie or series, and *Metadata Matches…* beside them opens a dialog with each provider's match, where *Search Match* finds the right one for a wrong one. [Metadata Matches](metadata-matches.md#in-the-media-panel) covers it.
 
+On the *Tags* tab, *Edit* changes the tags you set by hand. Below your tags, each connection's group says how its tags sync with yours.
+
+Clicking another row closes the sheet. The pin beside the sheet's close button keeps it open as the selection changes, on the tab you used last, and across page loads.
+
 ### Episode order
 
 On a series' *Order* tab, a table shows how your episodes fit each order, and *Compare* opens them side by side. [Episode orders](episode-orders.md) explains both, and the notice above the table when a media server shows the wrong episode.
@@ -131,13 +143,9 @@ Beside it, an episode order for each metadata provider decides which order that 
 
 TVDB offers its own DVD and Absolute orders and any alternate order a series has, such as a streaming service's, under the name Sonarr uses for it. TMDB offers the episode groups its community has made.
 
-Choosing an order saves it and runs {task:92a9f0b3} or {task:2522e26c} on the series' folder in the background. It also makes the order's provider the series' first source, so the names come from it, and *Undo First Source* in the note takes that back. *Automatic* doesn't change the first source. [Metadata choices](metadata-choices.md) sets both in one dialog. [Get Latest from TVDB](/manual/system-tasks/get-latest-from-tvdb#episode-orders) covers the orders.
+Choosing an order saves it and runs {task:92a9f0b3} or {task:2522e26c} on the series' folder in the background. It also makes the order's provider the series' first source, so the names come from it, and *Undo First Source* in the note takes that back. *Automatic* doesn't change the first source. [Metadata choices](metadata-choices.md) sets both in one dialog. [Get Latest from TVDB](../system-tasks/get-latest-from-tvdb.md#episode-orders) covers the orders.
 
-The choice here changes nothing in Plex. [Plex after TVDB](/guides/connections/plex-after-thetvdb) explains how to set a show's order there, and which of your shows Plex numbers by TVDB.
-
-On the *Tags* tab, *Edit* changes the tags you set by hand. Below your tags, each connection's group says how its tags sync with yours.
-
-Clicking another row closes the sheet. The pin beside the sheet's close button keeps it open as the selection changes, on the tab you used last, and across page loads.
+The choice here changes nothing in Plex. [Plex after TVDB](../../guides/connections/plex-after-thetvdb.md) explains how to set a show's order there, and which of your shows Plex numbers by TVDB.
 
 ## A folder
 
@@ -193,7 +201,7 @@ The form shows the connection's answer, so a connection that is off or doesn't h
 
 ### Tool output
 
-A file's *Details* can show what a tool such as MediaInfo reports about it. *Plain Text* and *JSON* switch the format, *Pretty* indents the JSON, and the copy button copies it. It only reads the file, and the file has to be on disk.
+*MediaInfo*, *mkvmerge*, and *FFprobe* under *View* in a file's right-click menu show what that tool reports about the file. *Plain Text* and *JSON* switch the format, *Pretty* indents the JSON, and the copy button copies it. It only reads the file, and the file has to be on disk.
 
 ## File Preview
 
@@ -227,7 +235,7 @@ When Plex, Sonarr, Radarr, Jellyfin, and Emby have no poster, backdrop, or banne
 
 A season folder shows the season's own poster, and an episode file shows its season's poster with the episode's still behind the band. They come from Plex, Jellyfin, or Emby when one of them has the season or episode, and from TVDB or TMDB otherwise. When neither has one, the title's poster and artwork show instead.
 
-For a title with data from TVDB, the band's first line ends with a credit linking to TVDB's site, because TVDB's terms ask for one wherever its data shows. The images have no separate credit, as in Sonarr and Plex, and {page:Settings.Status} credits both providers.
+For a title with data from TVDB, the band's first line ends with a credit linking to TVDB's site, because TVDB's terms ask for one wherever its data shows. The images have no separate credit, as in Sonarr and Plex, and {page:Settings.About} credits both providers.
 
 ## Columns in the panel
 
@@ -245,7 +253,7 @@ A short column, such as *Folder*, *Size*, or *Modified*, is as wide as its value
 
 ## With nothing selected
 
-The library band shows the selected library's titles, files, and size on disk, and a shelf of the titles added in the last 30 days. Rest the pointer on a poster for a card about its title, and click it to open the title in the table. Once a card is open, sliding along the shelf shows the next poster's card at once, and sliding sideways from one poster into the next opens the first card too. Passing over the shelf on the way to the table opens nothing, however slowly. A title with no poster shows its initials. A title that only TVDB or TMDB has artwork for still appears on the shelf and behind the band. The band draws the same placeholder picture as a title with no artwork when no title of the library has artwork, when the chosen background is *None*, or when every picture fails to load. When no title has artwork and no connection could supply any, the shelf says so and links to *Settings → Connections*. *Explore Library* opens a drawer of the library's statistics, by resolution, codec, language, and more, with a history of what was added. With the band set to *Slim*, the library band is one line with the library's name, its counts, the titles added in the last 30 days, and *Explore Library*, and it leaves out the shelf, so the table stays where it is when you click a row or clear the selection.
+The library band shows the selected library's titles, files, and size on disk, and a shelf of the titles added in the last 30 days. Rest the pointer on a poster for a card about its title, and click it to open the title in the table. Once a card is open, sliding along the shelf shows the next poster's card at once, and sliding sideways from one poster into the next opens the first card too. Passing over the shelf on the way to the table opens nothing, however slowly. A title with no poster shows its initials. A title that only TVDB or TMDB has artwork for still appears on the shelf and behind the band. The band draws the same placeholder picture as a title with no artwork when no title of the library has artwork, when the chosen background is *None*, or when every picture fails to load. When no title has artwork and no connection could supply any, the shelf says so and links to {page:Settings.Connections}. *Explore Library* opens a drawer of the library's statistics, by resolution, codec, language, and more, with a history of what was added. With the band set to *Slim*, the library band is one line with the library's name, its counts, the titles added in the last 30 days, and *Explore Library*, and it leaves out the shelf, so the table stays where it is when you click a row or clear the selection.
 
 ![The Explore Library drawer on its overview](shot:stats-overview "Explore Library. A value opens the files it counts.")
 
