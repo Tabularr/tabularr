@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Web;
 
+use App\Config\Model\MetadataSource;
 use App\Core\Database\SqliteConnection;
 use App\Core\Utils\RowCast;
 use App\Library\Artwork\ArtworkSourceRepository;
 use App\Library\MetadataChoices\TitleMetadataChoiceRepository;
-use App\Config\Model\MetadataSource;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
 use App\Library\TitleTags\TitleTagMappingExclusionRepository;
+use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use App\MediaProcessing\Metadata\Cache\MkvMergeMetadataCache;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Repositories\MediaServerNfoEchoRepository;
-use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use App\MetadataProvider\Repositories\MetadataProviderEpisodeRepository;
 use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
 use App\Web\Models\MediaQueryState;

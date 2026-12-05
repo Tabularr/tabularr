@@ -136,6 +136,8 @@ class MediaTableController
     /**
      * The Media page, or the part of it a partial fetch asks for, with the table's state it read
      * left in `$state` for {@see index()}.
+     *
+     * @param-out MediaQueryState $state
      */
     private function page(Request $request, ?MediaQueryState &$state): Response
     {

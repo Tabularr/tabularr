@@ -46,7 +46,7 @@ final class EveryIndexIsNamedByAPlanTestTest extends TestCase
 
     public function testEveryIndexIsNamedByAPlanTestOrKeptForAReason(): void
     {
-        foreach (self::KEPT_WITHOUT_PLAN as $index => $reason) {
+        foreach (self::keptWithoutPlan() as $index => $reason) {
             self::assertFalse($this->indexes()[$index] ?? true, $index . ' is on KEPT_WITHOUT_PLAN but the schema does not hold it, or it is unique and needs no entry.');
             self::assertNotSame('', $reason);
         }
@@ -62,13 +62,24 @@ final class EveryIndexIsNamedByAPlanTestTest extends TestCase
         self::assertSame([], $stale, "These indexes have a plan test now, are kept for a reason, or the schema no longer holds them. Take them off tests/Unit/Meta/fixtures/indexes-without-plan-tests.txt, and when the schema no longer holds one, be sure that no statement read it:\n" . implode("\n", $stale));
     }
 
+    /**
+     * {@see KEPT_WITHOUT_PLAN}, read through a method so the checks of its entries stay in place while
+     * the list is empty.
+     *
+     * @return array<string, string>
+     */
+    private static function keptWithoutPlan(): array
+    {
+        return self::KEPT_WITHOUT_PLAN;
+    }
+
     /** @return list<string> */
     private function indexesWithoutPlanTest(): array
     {
         $planTests = implode("\n", $this->planTestSources());
         $found = [];
         foreach ($this->indexes() as $index => $unique) {
-            if ($unique || isset(self::KEPT_WITHOUT_PLAN[$index]) || preg_match('/\b' . preg_quote($index, '/') . '\b/', $planTests) === 1) {
+            if ($unique || isset(self::keptWithoutPlan()[$index]) || preg_match('/\b' . preg_quote($index, '/') . '\b/', $planTests) === 1) {
                 continue;
             }
             $found[] = $index;
