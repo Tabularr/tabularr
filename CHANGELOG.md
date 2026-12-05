@@ -310,6 +310,13 @@ All notable changes to this project are documented here. The format follows
   files stayed in the library they left on the Media page and in its figures until a scan was
   started from the page. The next start of Tabularr now points them at their library.
 
+- **Settings — Two changes to the libraries saved at the same moment are both kept.**
+  When Settings, Libraries was open in two browser tabs, or on two computers, and a change was
+  saved in each at nearly the same moment, such as a path moved with Move to Library in one and
+  another path moved in the other, both pages said that their change was saved, but the later save
+  put back what the earlier one had changed. A save now waits for one that is under way and starts
+  from the libraries it saved.
+
 - **Library — A sidecar renamed with its video takes the place of a record whose file is gone.**
   When Rename Files in Media Manager or Rename Temporary Episode Names ran again on an episode or a
   movie, or a run that was stopped before it finished was carried on, a sidecar such as an `.edl`
