@@ -283,8 +283,9 @@ final class ShortenTitleFolderTest extends TestCase
         $outcome = $batch->getOutcome($three);
         self::assertTrue($outcome?->wouldChange, $this->text($batch, $three));
         self::assertFalse($outcome->isFailed());
-        self::assertStringStartsWith('The path would be ', $outcome->report?->summary ?? '');
-        self::assertStringContainsString(' in the shorter title folder, within the limit of ' . $this->limit() . '.', $outcome->report->summary);
+        $summary = $outcome->report === null ? '' : $outcome->report->summary;
+        self::assertStringStartsWith('The path would be ', $summary);
+        self::assertStringContainsString(' in the shorter title folder, within the limit of ' . $this->limit() . '.', $summary);
         self::assertStringContainsString('The title folder "' . self::FOLDER . '" would be renamed to "' . self::SHORTER . '" through Main, which would let the file fit.', $this->text($batch, $three));
         self::assertSame([], $outcome->outputs, 'a dry run moves nothing');
         self::assertStringEndsWith('which would let 3 files of this run fit.', $this->task?->closingNote() ?? '');
@@ -305,7 +306,7 @@ final class ShortenTitleFolderTest extends TestCase
         self::assertTrue($outcome?->changed, $this->text($batch, $three));
         self::assertFileExists($moved);
         self::assertSame([PathNormalizer::normalize($moved)], array_map(static fn($output): string => PathNormalizer::normalize($output->path), $outcome->outputs));
-        self::assertStringStartsWith('The path is ', $outcome->report?->summary ?? '');
+        self::assertStringStartsWith('The path is ', $outcome->report === null ? '' : $outcome->report->summary);
         self::assertStringContainsString('was renamed to "' . self::SHORTER . '" through Main, which let the file fit.', $this->text($batch, $three));
         self::assertNotContains([PathNormalizer::normalize($moved), self::FITS_WHOLE], $this->recorded, 'the file keeps its own name, so no shortened name is recorded');
         self::assertStringEndsWith('which let 3 files of this run fit.', $this->task?->closingNote() ?? '');
