@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Repositories;
 
 use App\Config\SettingsRegistry;
+use App\Core\Database\BuiltQuery;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteConnection;
@@ -30,6 +31,7 @@ use App\Web\Query\CalculatedRollupMaterializer;
 use App\Web\Query\FilterSetMaterializer;
 use App\Web\Query\FlatSortPlan;
 use App\Web\Query\FlatSortPlanBuilder;
+use App\Web\Query\KeptFlatOrders;
 use App\Web\Query\MediaTableIndexHints;
 use App\Web\Query\MediaTableJoins;
 use App\Web\Query\MediaTableOrdering;
@@ -71,6 +73,7 @@ class MediaTableRepository
         private readonly ResultHandler  $resultHandler,
         private readonly TransientCountMemo $transientCountMemo,
         private readonly int $rowListKeyRows = self::ROW_LIST_KEY_ROWS,
+        private readonly ?KeptFlatOrders $keptFlatOrders = null,
     ) {
         $this->db = $mainDatabase->getDb();
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
@@ -88,6 +91,20 @@ class MediaTableRepository
         if ($state->folderSort !== '') {
             // Looked up before the request writes to TEMP, which a kept order is read against.
             $state->folderSetHeld = $this->folderInterleavedPaginator->holdsOrder($state);
+        }
+
+        // A block of a Flat view whose order is kept reads none of the TEMP sets below, because
+        // the order holds the files the filter shows, so it is read before any is built. Also
+        // Show mode marks each row against a set of its own, so its blocks take the full path.
+        if (!$state->additionalFilesApplies()) {
+            $kept = $this->keptFlatBlock($state, $visibleColumnKeys);
+            if ($kept !== null) {
+                return $kept->isFailure() ? $kept : Result::successWithArray(
+                    $this->withFilterMatches($kept->getValue(), $state, $state),
+                    'Table query complete.',
+                    LogLevel::Verbose,
+                )->withCategory(LogCategory::forClass(self::class));
+            }
         }
 
         return $this->inMaterializedRequest($state, $visibleColumnKeys, function (MediaQueryState $tableState) use ($state, $visibleColumnKeys): Result {
@@ -589,6 +606,82 @@ class MediaTableRepository
         );
 
         return $failure ?? Result::success();
+    }
+
+    /**
+     * The page of a Flat view read from the order {@see KeptFlatOrders} keeps of it, by position, or
+     * null when the view keeps no order or a read failed, and then the page is read as before.
+     *
+     * A view keeps its order when each block of it sorts every file it shows: it has a filter, a
+     * library scope, a natural sort, or a sort no index of `media_files` holds. A view sorted by such
+     * an index with nothing to filter reads its block from the index, which is as fast. A search, a
+     * folder, task results, Also Show, a list of removed files, or a filter whose dates name a time
+     * from now makes a view of its own, which keeps no order. The rows are read for the block's ids
+     * with the request's filter, so a file that stopped matching since the order was read is left
+     * out, and the total is the order's, or the one the grid already holds.
+     *
+     * @param string[] $visibleColumnKeys
+     * @return Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int}>|null
+     */
+    private function keptFlatBlock(MediaQueryState $state, array $visibleColumnKeys): ?Result
+    {
+        if ($this->keptFlatOrders === null || !self::keepsFlatOrder($state)) {
+            return null;
+        }
+        $startedAt = $this->monotonicClock->now();
+        $plain = $state->withoutTempTables();
+        if ($this->mediaTableQueryBuilder->buildKeptOrderQuery($plain) === null) {
+            return null;
+        }
+        $key = sha1(implode(' ', [$state->cacheKey(), $state->sort, $state->dir, $state->naturalSort ? 'natural' : 'binary']));
+        $block = $this->keptFlatOrders->block(
+            $key,
+            fn(bool $changedOnly): BuiltQuery => $this->mediaTableQueryBuilder->buildKeptOrderQuery($plain, $changedOnly) ?? new BuiltQuery('SELECT NULL AS id WHERE 0', []),
+            $state->offset(),
+            $state->perPage ?? 0,
+        );
+        if ($block === null) {
+            return null;
+        }
+        // Every file of the order passes the filter, so its rows are read by id without testing the
+        // rules again, which on a rule over another table costs 175 ms of a 176 ms block.
+        $named = clone $state;
+        $named->filterRules = [];
+        $rows = $this->fetchRowsForIds($named, $block['ids'], $visibleColumnKeys);
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $total = $state->knownTotalRows ?? $block['total_files'];
+        $this->logger->debug(sprintf(
+            'Table generated from the kept Flat view order in %.2fms (fetched_rows=%d total_rows=%s page=%d sort=%s dir=%s).',
+            ($this->monotonicClock->now() - $startedAt) * 1000,
+            count($rows->getValue()['rows']),
+            CountFormatter::format($total),
+            $state->page,
+            $state->sort,
+            $state->dir,
+        ), LogCategory::forClass(self::class));
+
+        /** @var Result<array{rows: list<MediaTableRow>, total_rows: int, total_files: int}> */
+        return Result::successWithArray(
+            ['rows' => $rows->getValue()['rows'], 'total_rows' => $total, 'total_files' => $total],
+            'Table query complete.',
+            LogLevel::Verbose,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** Whether a page of the Flat view `$state` is read from the order {@see KeptFlatOrders} keeps, see {@see keptFlatBlock()}. */
+    private static function keepsFlatOrder(MediaQueryState $state): bool
+    {
+        if ($state->view !== 'flat' || $state->perPage === null || $state->q !== '' || $state->path !== '' || $state->directChildrenOnly
+            || $state->taskResultJobId !== null || $state->filterMembership !== null || $state->onlyFileIds !== null
+            || $state->titleExtentPath !== null || $state->listsRemovedFiles() || $state->keptKey(time()) !== $state->cacheKey()
+        ) {
+            return false;
+        }
+
+        return $state->filterRules !== [] || $state->scopeLibraryIds() !== [] || $state->naturalSort || $state->type !== 'all'
+            || MediaTableIndexHints::buildIndexHint($state) === '';
     }
 
     /** @return list<int>|null */

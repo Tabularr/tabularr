@@ -215,6 +215,37 @@ triggers mark a series in the same transaction as any write that can move it to 
 and the background runner stores the owed series again, as
 [METADATA_PROVIDERS.md "Stored groups"](METADATA_PROVIDERS.md#stored-groups) says.
 
+### Kept Flat view orders
+
+A Flat view that no index of `media_files` pages, such as one filtered to series or sorted by Audio
+Bit Depth, sorted every file it shows again for each block of 200 the grid read, 0.8 to 1.9 seconds
+for the 683,291 series files of a library of a million files and 1.2 to 11 seconds for that
+library by Audio Bit Depth. `KeptFlatOrders` keeps the order instead: `cache_flat_orders` and
+`cache_flat_order_files` in `runtime.db` hold each view's file IDs by position, with the journal
+mark the order was built at, so a later block reads its 200 IDs by position and their rows by ID,
+in about 2 ms. `RuntimeSchema` creates the tables, and R98 adds them to an existing `runtime.db`.
+They are safe to empty, because a view with no kept order builds one at its next block.
+
+The first block builds the order, in one read into a TEMP table that is then copied in a short
+write, so it costs about what sorting the view once costs plus the write: 1.3 seconds for the
+series against 0.8 before, and 2.4 seconds for every file by Audio Bit Depth against 8.4 before,
+because that sort read every file's tracks once per block too. A block reads the files that
+changed since the order was built from the change journal, which DATABASE.md "Change journal"
+describes, and the `media_files` IDs above the highest the order saw. When none of those files is
+in the order or shown by the view now, the order stays and only its mark moves. When one is, the
+order is built again, because putting a file in its place needs its sort value compared with its
+neighbors', which a build does for every file at once. The order is read with each rule in its own
+form, as a kept Folder view is, and the rows of a block are read by ID without the rules, because
+every file of the order passes them. `FolderCountLock` lets one worker build or update an order at
+a time.
+
+A Flat view with a search, a path, a task result, Also Show mode, removed files, or a calculated
+rule is not kept, and neither is one that an index of `media_files` already pages, such as every
+file by name. At most `SettingsRegistry::KEPT_FLAT_ORDERS_MAX`, 6, orders are kept, and a build
+past that removes the order read longest ago. `KeptFolderViews` removes, at the end of each task
+run, the orders nobody read for 7 days and those more than 100,000 journal rows behind, and keeps
+every journal row an order has not applied yet.
+
 ## Materialized results
 
 A result a system task computes in a subprocess, which has to survive restarts and be shared

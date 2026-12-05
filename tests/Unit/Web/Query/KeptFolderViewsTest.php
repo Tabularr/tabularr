@@ -51,7 +51,7 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
         parent::setUp();
         self::assertSucceeded((new CacheSchema($this->logger))->ensure($this->db));
         $this->exec("ATTACH DATABASE ':memory:' AS runtime");
-        foreach ([...RuntimeSchema::keptFolderViewStatements(), ...RuntimeSchema::keptFolderViewReadStatements()] as $sql) {
+        foreach ([...RuntimeSchema::keptFolderViewStatements(), ...RuntimeSchema::keptFolderViewReadStatements(), ...RuntimeSchema::keptFlatOrderStatements()] as $sql) {
             $this->exec($sql);
         }
         $this->seedTitle(1, 'Alpha', '/media/Alpha', ['kind' => 'series']);

@@ -240,6 +240,11 @@ creates them, and R94 adds them to an existing `runtime.db`. `cache_folder_view_
 views a page read, with the queries a task run builds each one from as it starts, and R97 adds it.
 They are safe to empty, because a view that is not kept is counted the usual way.
 
+`cache_flat_orders` and `cache_flat_order_files` in `runtime.db` hold the order of each Flat view
+kept across a scan's writes, its file IDs by position, which CACHING.md "Kept Flat view orders"
+describes. `RuntimeSchema` creates them, and R98 adds them to an existing `runtime.db`. They are
+safe to empty, because a view with no kept order builds one at its next block.
+
 `cache_title_sets` and `cache_title_set_positions` in `runtime.db` hold the titles of the Posters
 view, in their order, stored once for every process by `SharedTitleSets`, with the change counts and
 the stamp each set was built at. `RuntimeSchema` creates them, and R95 adds them to an existing

@@ -307,11 +307,12 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
     /**
      * The change counts of the tables the view reads that the journal does not cover, read now, or
      * null when the view reads a journaled table more than once or reads a column of one the journal
-     * does not watch, reads a TEMP table, or reads a table no change count covers.
+     * does not watch, reads a TEMP table, or reads a table no change count covers. A kept Flat view
+     * order asks the same of its query, see {@see KeptFlatOrders}.
      *
      * @return array<string, int>|null
      */
-    private function fixedTables(BuiltQuery $full): ?array
+    public function fixedTables(BuiltQuery $full): ?array
     {
         // The clause that leaves out the hidden work folders' files reads media_files again, but
         // only the row of the file it tests, see MediaTableWhereBuilder::libraryScopeCondition().
@@ -470,6 +471,36 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
     }
 
     /**
+     * Fills the TEMP table {@see CHANGED_TABLE} with the ids of the files the journal names after
+     * `$journalFrom` up to `$journalTo`, the files of the media items and titles it names, and the
+     * files above `$fileAbove` up to `$fileHighest`, or false when a statement failed. A kept Flat
+     * view order reads the same files, see {@see KeptFlatOrders}.
+     */
+    public function fillChanged(int $journalFrom, int $journalTo, int $fileAbove, int $fileHighest): bool
+    {
+        if (!$this->ensureTempTables()) {
+            return false;
+        }
+        $changedTable = 'temp.' . self::CHANGED_TABLE;
+        $range = [':from' => [$journalFrom, SQLITE3_INTEGER], ':to' => [$journalTo, SQLITE3_INTEGER]];
+        $fills = [
+            ["DELETE FROM {$changedTable}", []],
+            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT ref_id FROM media_changes WHERE seq > :from AND seq <= :to AND kind = " . MediaChangeJournal::FILE, $range],
+            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT mf.id FROM media_changes j JOIN media_files mf ON mf.media_item_id = j.ref_id WHERE j.seq > :from AND j.seq <= :to AND j.kind = " . MediaChangeJournal::ITEM, $range],
+            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT mf.id FROM media_changes j JOIN media_items mi ON mi.media_title_id = j.ref_id JOIN media_files mf ON mf.media_item_id = mi.id WHERE j.seq > :from AND j.seq <= :to AND j.kind = " . MediaChangeJournal::TITLE, $range],
+            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT id FROM media_files WHERE id > :above AND id <= :highest", [':above' => [$fileAbove, SQLITE3_INTEGER], ':highest' => [$fileHighest, SQLITE3_INTEGER]]],
+        ];
+        foreach ($fills as [$sql, $bindings]) {
+            /* sql-identifier: the TEMP table is a class constant */
+            if ($this->ok($this->runner->execute($sql, $bindings, 'kept folder view changed files', LogCategory::forClass(self::class))) === null) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * The files that left the view or moved to another folder, with the folder row they were
      * counted in, and the files that joined it or moved, with their folder now, among the files the
      * journal names after the view's mark and the files above the highest id it saw.
@@ -480,21 +511,10 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
      */
     private function changes(array $view, array $marks, BuiltQuery $changed): ?array
     {
-        $changedTable = 'temp.' . self::CHANGED_TABLE;
-        $range = [':from' => [$view['journal_seq'], SQLITE3_INTEGER], ':to' => [$marks['journal'], SQLITE3_INTEGER]];
-        $fills = [
-            ["DELETE FROM {$changedTable}", []],
-            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT ref_id FROM media_changes WHERE seq > :from AND seq <= :to AND kind = " . MediaChangeJournal::FILE, $range],
-            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT mf.id FROM media_changes j JOIN media_files mf ON mf.media_item_id = j.ref_id WHERE j.seq > :from AND j.seq <= :to AND j.kind = " . MediaChangeJournal::ITEM, $range],
-            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT mf.id FROM media_changes j JOIN media_items mi ON mi.media_title_id = j.ref_id JOIN media_files mf ON mf.media_item_id = mi.id WHERE j.seq > :from AND j.seq <= :to AND j.kind = " . MediaChangeJournal::TITLE, $range],
-            ["INSERT OR IGNORE INTO {$changedTable} (id) SELECT id FROM media_files WHERE id > :above AND id <= :highest", [':above' => [$view['file_seq'], SQLITE3_INTEGER], ':highest' => [$marks['files'], SQLITE3_INTEGER]]],
-        ];
-        foreach ($fills as [$sql, $bindings]) {
-            /* sql-identifier: the TEMP table is a class constant */
-            if ($this->ok($this->runner->execute($sql, $bindings, 'kept folder view changed files', LogCategory::forClass(self::class))) === null) {
-                return null;
-            }
+        if (!$this->fillChanged($view['journal_seq'], $marks['journal'], $view['file_seq'], $marks['files'])) {
+            return null;
         }
+        $changedTable = 'temp.' . self::CHANGED_TABLE;
         $now = $this->ok($this->runner->fetchAll($changed->sql, $changed->bindings, 'kept folder view changed members', LogCategory::forClass(self::class)));
         /* sql-identifier: the TEMP table is a class constant */
         $was = $this->ok($this->runner->fetchAll(
@@ -785,7 +805,7 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
      *
      * @return array{token: string, journal: int, files: int, pruned: int}|null
      */
-    private function journalMarks(): ?array
+    public function journalMarks(): ?array
     {
         $row = $this->ok($this->runner->fetchOne(
             "SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'media_changes'), 0) AS journal,
@@ -859,8 +879,11 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
         return ['total_files' => RowCast::int($value['total_files'] ?? null), 'total_dirs' => RowCast::int($value['total_dirs'] ?? null)];
     }
 
-    /** Creates this connection's TEMP tables once. */
-    private function ensureTempTables(): bool
+    /**
+     * Creates this connection's TEMP tables once. A caller whose transaction may roll back creates
+     * them before it begins, because a rollback takes them away again.
+     */
+    public function ensureTempTables(): bool
     {
         if ($this->tempReady) {
             return true;
@@ -918,8 +941,16 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
             if ($unread === null) {
                 return false;
             }
+            // A kept Flat view order applies the journal too, see KeptFlatOrders, and one no page
+            // read for as long, or as far behind, is dropped with its files.
+            $orders = [':before' => [$now - SettingsRegistry::KEPT_FOLDER_VIEW_KEEP_DAYS * 86_400, SQLITE3_INTEGER], ':behind' => [$marks['journal'] - SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES, SQLITE3_INTEGER]];
+            $orderFiles = $this->ok($this->runner->execute('DELETE FROM "runtime"."cache_flat_order_files" WHERE order_id IN (SELECT id FROM "runtime"."cache_flat_orders" WHERE read_at < :before OR journal_seq < :behind)', $orders, 'kept flat view orders dropped', $category));
+            $orderRows = $this->ok($this->runner->execute('DELETE FROM "runtime"."cache_flat_orders" WHERE read_at < :before OR journal_seq < :behind', $orders, 'kept flat view orders dropped', $category));
+            if ($orderFiles === null || $orderRows === null) {
+                return false;
+            }
             $through = $this->ok($this->runner->fetchScalarInt(
-                'SELECT COALESCE((SELECT MIN(journal_seq) FROM "runtime"."cache_folder_views"), :journal)',
+                'SELECT COALESCE((SELECT MIN(seq) FROM (SELECT journal_seq AS seq FROM "runtime"."cache_folder_views" UNION ALL SELECT journal_seq FROM "runtime"."cache_flat_orders")), :journal)',
                 [':journal' => [$marks['journal'], SQLITE3_INTEGER]],
                 'kept folder views applied through',
                 $category,
