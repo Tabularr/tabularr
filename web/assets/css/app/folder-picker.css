@@ -69,11 +69,14 @@
 }
 
 .folder-picker__crumb {
+    min-width: 0;
     background: transparent;
     border: none;
     padding: 0;
     color: var(--text);
     font-size: var(--text-label);
+    text-align: left;
+    overflow-wrap: anywhere;
     cursor: pointer;
 }
 
@@ -240,12 +243,16 @@
 }
 
 /* A muted note after the name, such as the library of a path whose folder name another path
-   shares. */
+   shares. It takes at most half the row, so a long library name leaves the folder's own name its
+   room, and its title shows it whole. */
 .folder-picker__row-meta {
-    flex-shrink: 0;
+    min-width: 0;
+    max-width: 50%;
+    overflow: hidden;
     color: var(--text-muted);
     font-size: var(--text-caption);
     white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 /* The chevron shows that the row opens the folder. */
@@ -286,9 +293,18 @@
     display: none;
 }
 
+/* At most two lines, so a long library name leaves the list its rows in a small window, and
+   the title holds the whole sentence. */
 .folder-picker__selected-count {
+    display: -webkit-box;
+    min-width: 0;
+    overflow: hidden;
     color: var(--text-muted);
     font-size: var(--text-caption);
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
 }
 
 .folder-picker__selection-summary {
@@ -315,6 +331,8 @@
     display: none;
 }
 
+/* Select All keeps its width beside a long line, which wraps instead. */
 .folder-picker__select-all {
+    flex: none;
     margin-left: auto;
 }

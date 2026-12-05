@@ -314,8 +314,17 @@ export function destroyBitmapSubtitleRenderer(videoEl) {
     videoEl._bitmapSubRenderer = null;
 }
 
-/** @param {HTMLVideoElement} videoEl @param {{rawBitmapSrc?: string, filename?: string}} subtitleTrack */
-export async function createBitmapSubtitleRenderer(videoEl, subtitleTrack) {
+/**
+ * Makes the browser renderer of a bitmap track and puts it on the video, unless `isCurrent` says
+ * by the time it has loaded that another choice or the player's end replaced it. Such a renderer is
+ * destroyed and null comes back, because loading reads the whole stream and a second choice can
+ * finish first, so a renderer kept after it would draw its track over the one chosen last.
+ *
+ * @param {HTMLVideoElement} videoEl
+ * @param {{rawBitmapSrc?: string, filename?: string}} subtitleTrack
+ * @param {() => boolean} [isCurrent] whether the choice that asked for this renderer still stands
+ */
+export async function createBitmapSubtitleRenderer(videoEl, subtitleTrack, isCurrent = () => true) {
     if (!videoEl || !subtitleTrack?.rawBitmapSrc) {
         throw new Error("The subtitle track has no pictures to draw.");
     }
@@ -328,6 +337,13 @@ export async function createBitmapSubtitleRenderer(videoEl, subtitleTrack) {
     });
     if (!renderer || typeof renderer.destroy !== "function") {
         throw new Error("The subtitle renderer did not start.");
+    }
+    if (!isCurrent()) {
+        try {
+            renderer.destroy();
+        } catch {
+        }
+        return null;
     }
     videoEl._bitmapSubRenderer = renderer;
     return renderer;
@@ -618,6 +634,8 @@ export function mountVideoPlayer(host, options) {
     liveHlsStops.add(stopHls);
 
     let destroyed = false;
+    /** The number of the last applySubtitles() call, which its own loads compare with theirs. */
+    let subtitleGeneration = 0;
     /** @type {*} */
     let player = null;
     /** @type {*} */
@@ -738,8 +756,15 @@ export function mountVideoPlayer(host, options) {
         await loadForAudio(audioIndex, resumeTime, wanted.track, wanted.profile, true);
     };
 
-    /** Draws the current sources with the renderer each one needs. */
+    /**
+     * Draws the current sources with the renderer each one needs. Each call is numbered, because a
+     * track loads over the network and a second choice can start before the first has loaded:
+     * whatever an earlier call loads after a later one started, or after the player closed, is
+     * left out, and a bitmap renderer it made is destroyed, so only the last choice draws.
+     */
     const applySubtitles = async () => {
+        const generation = ++subtitleGeneration;
+        const isCurrent = () => !destroyed && generation === subtitleGeneration;
         destroyJassub();
         destroyBitmapSubtitleRenderer(videoEl);
         bitmapError = "";
@@ -749,7 +774,7 @@ export function mountVideoPlayer(host, options) {
             && (activeBurnTrack !== null || wanted.track !== null)) {
             await reloadForBurn();
         }
-        if (destroyed) {
+        if (!isCurrent()) {
             return;
         }
 
@@ -763,13 +788,16 @@ export function mountVideoPlayer(host, options) {
                     : await fetch(String(source.url), {credentials: "same-origin", signal: sessionAbort.signal})
                         .then((r) => r.ok ? r.text() : "")
                         .catch(() => "");
-                if (destroyed) {
+                if (!isCurrent()) {
                     return;
                 }
                 cueLayer.set(source.position === "top" ? "top" : "bottom", parseVttCues(text));
             } else if (renderer === "shaka" && player) {
                 try {
                     const entry = await shakaTextTrack(source);
+                    if (!isCurrent()) {
+                        return;
+                    }
                     selectShakaText(entry.track, entry.native);
                     shakaSelected = true;
                 } catch {
@@ -778,9 +806,14 @@ export function mountVideoPlayer(host, options) {
                 }
             } else if (renderer === "bitmap") {
                 try {
-                    await createBitmapSubtitleRenderer(videoEl, {rawBitmapSrc: source.url, filename: source.fileName});
+                    await createBitmapSubtitleRenderer(videoEl, {rawBitmapSrc: source.url, filename: source.fileName}, isCurrent);
                 } catch (e) {
-                    bitmapError = bitmapFailureText(e);
+                    if (isCurrent()) {
+                        bitmapError = bitmapFailureText(e);
+                    }
+                }
+                if (!isCurrent()) {
+                    return;
                 }
             } else if (renderer === "ass") {
                 jassub = createJassub(videoEl, source);

@@ -950,6 +950,36 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — Fix Subtitle Files and Clean Subtitle Files keep a time that dialogue reads out
+  and remove a timing line written with a tilde.** A line such as "At 00:00:10,000 we leave." lost
+  its time, because a whole time alone was taken for a stray timing line, and a timing line written
+  as "00:01:02,000 ~ 00:01:04,000" left its tilde in the cue's text. A time inside a sentence now
+  stays, and a timing line joined by a tilde is removed whole, as one joined by an arrow is.
+- **UI — The video preview draws one subtitle track after a quick change of bitmap track.** Choosing
+  a VobSub track while a PGS or DVB track was still loading left both drawing over the video, one
+  on top of the other. Only the track chosen last is drawn now, and a track that finishes loading
+  after the preview closed draws nothing.
+- **UI — Pages that follow live updates catch up after the connection drops and comes back.** A
+  restart of Tabularr drops the connection for a moment, and the browser reconnects on its own, but
+  the pages were never told, so what changed meanwhile, such as a check of a script task, waited for
+  a reload. Each page now reads what it shows again when the connection comes back, and Settings →
+  Script Tasks also reads its list when the connection first opens, so a row no longer stays at
+  Checking after its check has ended.
+- **Tasks — The Task Dashboard keeps a finished run's results in its Results cell.** A run sends its
+  last update twice as it ends, and the second one replaced the counts the dashboard had drawn, such
+  as "6 checked" and "No samples", with the word Completed until the page was loaded again. With
+  Active Now off, a run that ended showed Completed without its counts. The row now keeps what the
+  server drew, and a run that ends while its row shows its progress has its results drawn.
+- **UI — Run Task's folder step keeps a long or right-to-left library name in its place.** A library
+  name of 300 characters pushed the folder's own name out of its row, ran the line under the list
+  under Select All, and ran a crumb past the edge of the picker, and a right-to-left name turned the
+  rest of its sentence around. The note after a path now stops at half the row, a crumb and the line
+  under the list break a long name, the line stops at two lines with the whole sentence on hover,
+  and each library name keeps its direction to itself.
+- **UI — An exported episode list's file name loses a backslash and the characters that turn text
+  around.** A series named "AC\DC" was offered as "AC\DC - Aired.csv", which Windows does not save
+  under that name, and a right-to-left override in a name showed the saved file's name back to front.
+  Both are left out of the name now.
 - **UI — The top bar's More Pages menu closes when its button leaves the bar.** Widening the window
   while the menu was open hid the three-dot button but left an empty menu hanging under the bar.
   The menu is also named More Pages for a screen reader, as its button is.

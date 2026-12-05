@@ -509,7 +509,8 @@ describe('the Libraries level of Run Task', () => {
     }
 
     const libraryRow = (id) => container.querySelector(`[data-fp-library="${id}"]`);
-    const countText = () => container.querySelector('[data-fp-count]').textContent;
+    /** The line under the list as a person reads it, without the marks that isolate each name. */
+    const countText = () => container.querySelector('[data-fp-count]').textContent.replace(/[\u2068\u2069]/g, '');
 
     afterEach(() => {
         container?.remove();
@@ -647,6 +648,17 @@ describe('the Libraries level of Run Task', () => {
 
         picker.setSelected([]);
         expect(countText()).toBe('');
+    });
+
+    it('keeps the text direction of each library name to itself', () => {
+        const named = [{id: 7, name: '\u202EFilms', paths: ['/a/Movies']}, {id: 8, name: 'Series', paths: ['/c/Shows']}, {id: 9, name: 'Music', paths: ['/d/Music']}];
+        const picker = libraryPicker(librariesLevelHtml(named), named);
+
+        picker.setSelected(['/a/Movies', '/c/Shows']);
+
+        // A right-to-left name that is not isolated turns every word after it around.
+        expect(container.querySelector('[data-fp-count]').textContent)
+            .toBe('The \u2068\u202EFilms\u2069 and \u2068Series\u2069 libraries are selected.');
     });
 
     it('names four or more checked libraries by their count', () => {

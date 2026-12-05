@@ -993,6 +993,59 @@ describe("mountVideoPlayer()", () => {
         delete window.BitmapSubtitleRendererFactory;
     });
 
+    /**
+     * A track chosen while the one before it is still loading replaces it: the renderer of the
+     * earlier choice is destroyed whenever it finishes loading, so only the last choice draws.
+     */
+    it("keeps only the renderer of the last track chosen when two choices load at once", async () => {
+        /** @type {Array<{resolve: (value: any) => void, renderer: {destroy: any}}>} */
+        const loads = [];
+        window.BitmapSubtitleRendererFactory = {create: vi.fn(() => new Promise((resolve) => {
+            loads.push({resolve, renderer: {destroy: vi.fn()}});
+        }))};
+        const host = newHost();
+        const mounted = mountVideoPlayer(host, {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true});
+        await mounted.ready;
+
+        const first = mounted.setSubtitles([{kind: "bitmap", url: "/ui/files/7/embedded-subtitle?track=1&format=sup", fileName: "track.sup"}]);
+        await vi.waitFor(() => expect(loads).toHaveLength(1));
+        const second = mounted.setSubtitles([{kind: "bitmap", url: "/ui/files/7/embedded-subtitle?track=0&format=mks", fileName: "track.mks"}]);
+        await vi.waitFor(() => expect(loads).toHaveLength(2));
+        loads[1].resolve(loads[1].renderer);
+        await second;
+        loads[0].resolve(loads[0].renderer);
+        await first;
+
+        const video = /** @type {any} */ (host.querySelector("video"));
+        expect(loads[0].renderer.destroy).toHaveBeenCalled();
+        expect(loads[1].renderer.destroy).not.toHaveBeenCalled();
+        expect(video._bitmapSubRenderer).toBe(loads[1].renderer);
+        mounted.destroy();
+        expect(loads[1].renderer.destroy).toHaveBeenCalled();
+        delete window.BitmapSubtitleRendererFactory;
+    });
+
+    /** A renderer that finishes loading after the player closed is destroyed, so it draws on nothing. */
+    it("destroys a bitmap renderer that finishes loading after the player closed", async () => {
+        /** @type {(value: any) => void} */
+        let finish = () => {};
+        const renderer = {destroy: vi.fn()};
+        window.BitmapSubtitleRendererFactory = {create: vi.fn(() => new Promise((resolve) => {
+            finish = resolve;
+        }))};
+        const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true});
+        await mounted.ready;
+
+        const shown = mounted.setSubtitles([{kind: "bitmap", url: "/ui/files/7/embedded-subtitle?track=0&format=mks", fileName: "track.mks"}]);
+        await vi.waitFor(() => expect(window.BitmapSubtitleRendererFactory.create).toHaveBeenCalledTimes(1));
+        mounted.destroy();
+        finish(renderer);
+        await shown;
+
+        expect(renderer.destroy).toHaveBeenCalled();
+        delete window.BitmapSubtitleRendererFactory;
+    });
+
     /** The badge shows the renderer's error, and a burn-in draws what the browser cannot. */
     it("reports why the bitmap renderer failed and suggests a burn-in", async () => {
         window.BitmapSubtitleRendererFactory = {create: vi.fn(() => Promise.reject(new Error("The subtitle track holds no picture that this browser can read.")))};
