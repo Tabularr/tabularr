@@ -801,7 +801,7 @@ A meaning takes one tone on every page. The element decides the tone from this t
 | A delete button, an error, a failed row or task | `danger` | `--ctl-danger-*` or `--ctl-primary-danger-*` on a control, `--danger-text`, `--danger-icon`, `--danger-bg` |
 | A completed task, a healthy check | `success` | `--success-text`, `--success-icon`, `--success-bg` |
 | Something wrong, or something that needs care before acting: a non-fatal problem, a failed or refused check, a run completed with errors, an action that cannot be taken back, a mark such as Experimental, Deprecated, Lossy, or Removes Tracks | `warning` | `--warning-text`, `--warning-icon`, `--warning-bg` |
-| News, a person's own choice, a limit, or an ordinary event: a newer release, an update of a tool, a section shown because developer options are on, an override the person made, a feature the person turned off, a list cut at its limit, a file that moved or was renamed | `info` | `--info-text`, `--info-icon`, `--info-bg` |
+| News, a person's own choice, a limit, or an ordinary event: a newer release, an update of a tool, an override the person made, a feature the person turned off, a list cut at its limit, a file that moved or was renamed | `info` | `--info-text`, `--info-icon`, `--info-bg` |
 | Help: a help tip | `info`, as [Help widgets](#help-widgets) sets | `--info-icon`, `--info-bg` |
 | The help button and every other help question mark | Neither, the text color, as the top bar's help button has | `--ctl-ghost-text`, and `--ctl-ghost-text-hover` under the pointer and on focus |
 | A help icon beside a control | Neither, the muted text gray | `--text-muted`, and `--text-emphasis` under the pointer and on focus |
@@ -1124,7 +1124,7 @@ never builds a copy under its own prefix (CO9).
 | [Drop zone](#drop-zone) | `drop-zone.css` | `drop-zone--sm`, default |
 | [Drop line](#drop-line) | `drop-line.css` | default, `drop-line--x` |
 | [Choice card](#choice-card) | `choice-card.css` | default, `choice-card--roomy` |
-| [Icon tile](#icon-tile) | `icon-tile.css` | `icon-tile--xs`, `icon-tile--sm`, default, `icon-tile--lg`; `icon-tile--info`, `--neutral`, `--tone`, `--empty` |
+| [Icon tile](#icon-tile) | `icon-tile.css` | `icon-tile--xs`, `icon-tile--sm`, default, `icon-tile--lg`; `icon-tile--neutral`, `--tone`, `--empty` |
 | [Logo](#logo) | `logo.css` | default; `logo--mono` |
 | [List head](#list-head) | `list-head.css` | `list-head--sm`, default |
 | [Stat tile](#stat-tile) | `stat-tile.css` | default; `stat-tile--warning`, `stat-tile--mark`, `stat-tile--loading` |
@@ -4153,9 +4153,8 @@ groups, a library's media type, and the audio player.
 
 - The default is the 40px tile of a pane header. `--xs` is 22px inside a line of text, `--sm`
   28px for a section head or a list row, and `--lg` 52px for a player.
-- A tile takes the accent wash and the accent glyph. `--info` takes the info tone, as a developer-only
-  Settings section does, and `--neutral` is the muted bordered tile of the Other media type
-  and of a library that has no path yet.
+- A tile takes the accent wash and the accent glyph. `--neutral` is the muted bordered tile of
+  the Other media type and of a library that has no path yet.
 - `--tone` tints the tile from `--icon-tile-tone`, a color that is data, as a tag group's tile
   does, and stays muted while none is set. `--empty` is the dashed outline of a group with no
   color.
