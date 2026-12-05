@@ -727,7 +727,6 @@ final class MediaServerOwedReadsTest extends TestCase
         $many = $timed([...array_map(static fn(int $n): string => '/elsewhere/Folder ' . $n, range(1, 3_000)), '/m']);
 
         self::assertSame(1_500, $this->rowCount(), 'every file lies under the folder /m, which the server holds');
-", $one / 1e6, $many / 1e6, $this->rowCount()));
         self::assertLessThan(4 * $one, $many, sprintf('1,500 files took %.0f ms against 3,001 folders and %.0f ms against one.', $many / 1e6, $one / 1e6));
     }
 
