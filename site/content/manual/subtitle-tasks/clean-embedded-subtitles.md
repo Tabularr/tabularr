@@ -32,12 +32,12 @@ A track the cleaning does not change stays as it was, and when no track changes,
 <!-- task:summary d306d14d -->
 
 1. It looks in the library database for videos with an SRT, ASS, or MP4 timed text track in a language of *Subtitle Languages to Clean*, and the run's file filters narrow that list. A video the scan has not read yet is missed, unless the run reads the disk: a run a trigger or an API call starts, or one with *File List Source* set to *Disk*.
-2. It reads the video's subtitle tracks and keeps the ones the *Tracks* options select. A Matroska file is read with mkvmerge. An MP4 is read from ffprobe's subtitle streams, with the track names from the stored media information.
-3. Of those, it extracts each track of a type in *Subtitle Formats to Clean* and in a language of *Subtitle Languages to Clean* to a working copy, with mkvextract for Matroska and ffmpeg for MP4. The track's language tag decides, as a file's name does for {task:4b48ea81}.
+2. It reads the video's subtitle tracks and keeps the ones the *Tracks* options select. A Matroska file is read with mkvmerge. An MP4 is read from FFprobe's subtitle streams, with the track names from the stored media information.
+3. Of those, it extracts each track of a type in *Subtitle Formats to Clean* and in a language of *Subtitle Languages to Clean* to a working copy, with mkvextract for Matroska and FFmpeg for MP4. The track's language tag decides, as a file's name does for {task:4b48ea81}.
 4. It cleans each track as the *Clean* step of *Edit Subtitles* previews it. *Advertisements*, the text corrections, the two string lists, and the pattern switches are this task's options. The threshold, the gap, and the grace are always the defaults: 3 points, 1 second, and 2 seconds.
 5. A track that extracts empty, whose every cue scores as an advertisement, or whose cleaning removes nothing and corrects nothing, is kept as it is and listed under a tag that says why, such as *Already clean* or *Every cue scores as an ad*. The other tracks are still cleaned.
 6. When no track changes, the video is not rewritten. It is left with one reason, such as "2 subtitles are already clean", and the details name every track under its own reason.
-7. It writes every cleaned track back in one pass, as {task:2b024fe0} does: mkvmerge for Matroska, which copies every other track as it is, or ffmpeg for MP4. It then checks that the new video holds the same tracks in the same positions with the same properties before it goes further. When no track differs from the one the video holds, it stops, and the video is left with "1 subtitle is the same as in the video" or its count.
+7. It writes every cleaned track back in one pass, as {task:2b024fe0} does: mkvmerge for Matroska, which copies every other track as it is, or FFmpeg for MP4. It then checks that the new video holds the same tracks in the same positions with the same properties before it goes further. When no track differs from the one the video holds, it stops, and the video is left with "1 subtitle is the same as in the video" or its count.
 8. It keeps the original video and installs the new one in its place, or holds it in *Staged Files*.
 
 The task monitor's line says "Cleaned 2 subtitles", with a *Cleaned* tag for each cleaned track such as "Track 3 · eng · SRT", and a tag for each track left as it was.
@@ -56,7 +56,7 @@ With {setting:tasks.version_tag.enabled} on {page:Settings.FileNaming}, the new 
 
 <!-- task:needs d306d14d -->
 
-It needs mkvmerge and mkvextract for a Matroska file, and ffmpeg for an MP4. Each video needs only the tools of its own container, so a video whose tool cannot run is skipped with "A tool it needs cannot run", and the run goes on. {page:Settings.Tools} shows where Tabularr finds each tool.
+It needs mkvmerge and mkvextract for a Matroska file, and FFmpeg for an MP4. Each video needs only the tools of its own container, so a video whose tool cannot run is skipped with "A tool it needs cannot run", and the run goes on. {page:Settings.Tools} shows where Tabularr finds each tool.
 
 It needs the media information of each video, which a library scan reads, both to find the video and, for an MP4, to read its tracks.
 
@@ -99,7 +99,7 @@ The run starts with *Skip Files in Use* on for this task, because it rewrites a 
 
 ### Media information older than the file skips an MP4
 
-An MP4's tracks are numbered from ffprobe's subtitle streams and named from the stored media information. When the file changed after that information was read, as a share can show for a minute after a write, the video is skipped with "The stored media information is older than the file", because the stored tracks may not be the file's. A later run reads it again.
+An MP4's tracks are numbered from FFprobe's subtitle streams and named from the stored media information. When the file changed after that information was read, as a share can show for a minute after a write, the video is skipped with "The stored media information is older than the file", because the stored tracks may not be the file's. A later run reads it again.
 
 ### The quirks of the cleaning apply here
 

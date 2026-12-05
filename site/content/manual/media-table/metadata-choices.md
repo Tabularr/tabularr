@@ -1,7 +1,7 @@
 ---
 title: Metadata choices
 description: Choose, for one title or for many at once, which source its details come from first, the episode order, the language the metadata providers answer in, the country whose certification counts, and whether it has its original title.
-order: 10
+order: 6
 where:
   - Media Table
 covers:
@@ -71,7 +71,8 @@ When you choose an order for a selection, a series whose providers don't have th
 
 Titles change at once where the sources already have the values. A provider that has to be asked again in another language, country, or episode order is asked in the background by {task:2522e26c} or {task:92a9f0b3}, and the titles update again when it answers.
 
-> *Rename Files*, *Rename Title Folders to Match Media Manager*, and templates use the new title from their next run, so a title in another language, or with its original title, also renames its folder the next time one of them runs.
+> [!NOTE]
+> {task:ee3206ea}, {task:79c42c09}, and templates use the new title from their next run, so a title in another language, or with its original title, also renames its folder the next time one of them runs.
 
 The panel's *Sources* tab marks the first source and says which details it left empty. The *Overview* only mentions it when the first source has nothing at all for the title, and lists what was chosen among the title's details. *First Source* and *Metadata Choices* are also table columns and filters.
 

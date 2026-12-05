@@ -1,6 +1,6 @@
 ---
 title: Export Table View as CSV
-description: Export Table View as CSV saves every row of the media table's current view as a CSV file, with the columns, filter, and sort the table shows, for you to download from the run's Task Monitor.
+description: Export Table View as CSV saves every row of the media table's current view as a CSV file, with the columns, filter, and sort the table shows, for you to download from the run's task monitor.
 order: 2
 covers:
   - task:09d9afa7
@@ -86,7 +86,7 @@ Each run saves a file of its own in the `exports` folder, which is `/var/lib/tab
 
 ## Examples
 
-The flat view of a 138,000-file library, sorted by path, with the four columns of the *Simple* preset, written in about 6 seconds.
+The flat view of a library of 138,000 files, sorted by path, with the four columns of the *Simple* preset.
 
 ```text title="Closing line"
 Saved 138,000 rows to media-table-215.csv, 12.24 MB. Download it from this run's Task Monitor.

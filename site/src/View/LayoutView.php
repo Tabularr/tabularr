@@ -43,7 +43,7 @@ final readonly class LayoutView
     public const array DOCS = [
         'guides' => ['Guides', '/guides'],
         'manual' => ['Manual', '/manual'],
-        'api'    => ['API reference', '/api'],
+        'api'    => ['API', '/api'],
     ];
 
     /**

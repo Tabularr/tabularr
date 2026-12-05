@@ -11,7 +11,7 @@ help:
 
 ## When to use it
 
-Use it when picture and sound are out of step from the first second, or a player shows a black or silent start. It reads where each video track starts from the container, so it does not have to decode the file.
+Use it when the picture is out of step with the sound from the first second, so the video opens on a black screen while the sound already plays, or a player shows the first frame frozen until the picture catches up. It reads where each video track starts from the container, so it does not have to decode the file.
 
 ## What it does
 

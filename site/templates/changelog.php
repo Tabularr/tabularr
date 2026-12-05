@@ -16,7 +16,7 @@ use Site\View\SmallCaps;
     <div class="wrap">
         <div class="kicker caps">Changelog</div>
         <h1>What changed</h1>
-        <p>Each version's highlights, grouped as added, changed, fixed, and security. Every version keeps its full list one click away.</p>
+        <p>Each version's highlights, grouped as added, changed, fixed, and security, with what to do before you update first. Every version keeps its full list one click away.</p>
     </div>
 </section>
 

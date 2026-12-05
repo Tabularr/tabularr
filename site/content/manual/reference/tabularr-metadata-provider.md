@@ -1,6 +1,6 @@
 ---
 title: Tabularr Metadata Provider
-description: Tabularr can give Plex what it shows of your TV shows and movies, so Plex fills in the text it has none of, such as the title and summary of an episode Plex cannot match, a tagline, or the directors and writers of an episode. Plex keeps everything it has. What it answers, who can read it, and how to add it to Plex.
+description: Tabularr can give Plex what it shows of your TV shows and movies, so Plex fills in the text it has none of, such as the title and summary of an episode Plex cannot match. Plex keeps everything it already has.
 order: 6
 covers:
   - src/Web/PlexProvider
@@ -75,7 +75,14 @@ Use HTTPS if Plex reaches Tabularr over a network you don't trust. Plex checks t
 2. Check *Address for Plex*. While it is empty, it is the address this page was opened at. If Plex runs elsewhere, such as in a container, enter the address Plex uses to reach Tabularr and choose *Save*. *Address* shows the whole address the saved one makes.
 3. Choose *Add to Plex*, check the libraries of TV shows and of movies, and choose *Add to Plex* again. The connection needs *Allow Changing Library Agents*, a permission under Plex Permissions in its dialog that is off at first.
 
-Tabularr adds itself as the provider *Tabularr Metadata Provider (TV Shows)*, creates the agent *Tabularr Metadata Provider (TV Shows)* with *Plex Series* as its primary provider and the provider *Tabularr Metadata Provider (TV Shows)* behind it, and checks that order before it touches a library. For libraries of movies it adds a second provider at the address with `/movies` after it and a second agent, both named *Tabularr Metadata Provider (Movies)*, with *Plex Movie* as the primary provider, because Plex refuses one provider of movies and shows behind *Plex Series* or *Plex Movie*. An agent an earlier Tabularr made under another name, such as Tabularr, Tabularr Series, or Plex and Tabularr, is found by that name and takes the new name in place, so every library on it stays on it. An agent you renamed keeps your name. An agent of your own that holds Tabularr's provider beside other providers is used only when no agent has one of Tabularr's names. The checked libraries then switch to the agent of their kind, and Plex refreshes all their metadata. *Type* and *Agent* in the dialog show each library's kind and its agent as Plex names it. Only a library on *Plex Series* or *Plex Movie* can be checked, a library already on Tabularr's agent has its box turned off, and a library Plex kept from before its new agents counts as on *Plex Series* or *Plex Movie*.
+*Add to Plex* then does this:
+
+- It adds Tabularr as the provider *Tabularr Metadata Provider (TV Shows)*, and creates the agent *Tabularr Metadata Provider (TV Shows)* with *Plex Series* as its primary provider and the provider *Tabularr Metadata Provider (TV Shows)* behind it. It checks that order before it touches a library.
+- For libraries of movies, it adds a second provider at the address with `/movies` after it and a second agent, both named *Tabularr Metadata Provider (Movies)*, with *Plex Movie* as the primary provider, because Plex refuses one provider of movies and shows behind *Plex Series* or *Plex Movie*.
+- An agent an earlier Tabularr made under another name, such as Tabularr, Tabularr Series, or Plex and Tabularr, is found by that name and takes the new name in place, so every library on it stays on it. An agent you renamed keeps your name. An agent of your own that holds Tabularr's provider beside other providers is used only when no agent has one of Tabularr's names.
+- The checked libraries switch to the agent of their kind, and Plex refreshes all their metadata.
+
+*Type* and *Agent* in the dialog show each library's kind and its agent as Plex names it. Only a library on *Plex Series* or *Plex Movie* can be checked, a library already on Tabularr's agent has its box turned off, and a library Plex kept from before its new agents counts as on *Plex Series* or *Plex Movie*.
 
 The section and its dialogs are marked Experimental, because Plex calls its custom providers experimental. Turning the *Tabularr Metadata Provider* on opens a dialog first that says what Tabularr needs: Plex Media Server 1.43.0 or newer, a Plex connection with *Allow Changing Library Agents* for *Add to Plex*, an address Plex reaches, and for TVDB's episode titles and summaries a TVDB connection with a key of your own followed by one run of *Get Latest from TVDB*. It says which of these is missing here, and *Cancel* leaves the switch off. The key has to be a v4 API key, and TVDB's subscriber PIN is not the key. Tabularr never asks for it.
 
