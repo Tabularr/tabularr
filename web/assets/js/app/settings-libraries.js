@@ -1596,6 +1596,11 @@ function openLibraryModal(cardEl) {
     /** @type {HTMLInputElement} */ (document.getElementById("library-edit-index")).value = isEdit ? (ds.libId || "") : "";
     /** @type {HTMLInputElement} */ (document.getElementById("library-name")).value = ds.libName || "";
     /** @type {HTMLInputElement} */ (document.getElementById("library-description")).value = ds.libDesc || "";
+    // The Default View the library names, and Last Used for a new one.
+    const defaultView = ds.libDefaultView || "last_used";
+    document.querySelectorAll('#library-form input[name="default_view"]').forEach((radio) => {
+        /** @type {HTMLInputElement} */ (radio).checked = /** @type {HTMLInputElement} */ (radio).value === defaultView;
+    });
 
     setModalMessageEl(document.getElementById("library-modal-message"), "", "");
 

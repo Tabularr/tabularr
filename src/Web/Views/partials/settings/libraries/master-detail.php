@@ -61,6 +61,7 @@ declare(strict_types=1);
  * @var \App\Core\Utils\DateFormatter|null $dateFormatter Template global.
  */
 
+use App\Config\Model\LibraryDefaultView;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Files\DirectoryWriteProbe;
@@ -590,6 +591,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                                   data-lib-id="<?= ViewEscape::escape($configKey) ?>"
                                   data-lib-name="<?= ViewEscape::escape($libraryName) ?>"
                                   data-lib-desc="<?= ViewEscape::escape($description) ?>"
+                                  data-lib-default-view="<?= ViewEscape::escape(LibraryDefaultView::fromConfig($library['default_view'] ?? null)->value) ?>"
                                   data-tooltip="Edit library"><?= $libraryName !== '' ? ViewEscape::escape($libraryName) : '<em>Untitled library</em>' ?></span>
                         </h2>
                         <p class="settings-detail-caption"
@@ -650,21 +652,17 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                 . ' data-tooltip="Show a checkbox beside each path, to change the settings of several paths at once">'
                 . '<i class="' . Icon::BulkSelect->classes() . '" aria-hidden="true"></i> Select Multiple</button>';
             ?>
+            <?php // The head leads with Select Multiple. One library's head ends with its Add Path, where All Libraries has one in each group row.?>
             <div class="card__head library-detail-all-only library-paths-head">
-                <strong>Paths</strong>
                 <?= $selectToggle ?>
             </div>
-            <?php // One library's paths are headed Paths, where All Libraries heads them with the group rows.?>
             <?php foreach ($libraries as $library): ?>
                 <div class="card__head library-detail-single library-paths-head"
                      data-library-key="<?= ViewEscape::escape(Cast::toString($library['config_key'] ?? (string) ($library['id'] ?? ''))) ?>">
-                    <strong>Paths</strong>
-                    <span class="library-paths-head-actions">
                     <?= $selectToggle ?>
                     <button class="btn btn--sm btn--ghost add-path-btn" type="button">
                         <i class="<?= Icon::AddItem->classes() ?>" aria-hidden="true"></i> Add Path
                     </button>
-                    </span>
                 </div>
             <?php endforeach; ?>
             <?php

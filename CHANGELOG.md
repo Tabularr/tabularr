@@ -22,7 +22,32 @@ All notable changes to this project are documented here. The format follows
   edited by hand that moves a path from one library to another in one edit is applied at the next
   start too, where the bulk deletion guard held it before.
 
+- **Settings — Each library names the view the Media page switches to when you pick it.** The
+  *Add Library* and *Edit Library* dialogs on *Settings*, *Libraries* have a *Default View* with
+  *Last Used*, *Flat*, *Folder*, *Tree*, and *Posters*, each with the icon of its view button on
+  the Media page. Every library starts on *Last Used*, which leaves the Media page in your own view,
+  and the choice is kept in the library's entry in config.json, so a backup of the settings carries
+  it too.
+
+- **Library — Setup's *Add Library* sets the new library's *Default View* from its media type.** A
+  movie library takes *Flat* and a TV library *Folder*, and any other type takes *Last Used*. A
+  library added on *Settings*, *Libraries* starts on *Last Used* whatever it holds.
+
+- **UI — The Media page shows the view a picked library names.** When you pick one library whose
+  *Default View* is not *Last Used*, or several libraries that all name the same view, the Media
+  page switches to that view, both when you change the libraries and when the page opens with them
+  picked. Otherwise it shows your own view, which is the *Default View* on *Settings*, *Media
+  Table* when that names a view, or else the view you last picked. A library's view is never
+  remembered as yours, and while it shows, the view buttons carry the accent edge that *Filters*
+  carries for an active filter, with a tooltip such as *Flat View, set by the Movies library.* A
+  view you pick by hand while a library's view shows lasts until you pick libraries again, and it
+  leaves your own view as it was.
+
 ### Changed
+
+- **Settings — The paths card on *Settings*, *Libraries* has no *Paths* title in its head.**
+  *Select Multiple* stands at the left of the head and *Add Path* at the right, both for one
+  library and for *All Libraries*.
 
 - **Performance — After an update, a browser fetches only the files of the Media page that changed.**
   Each stylesheet and script address now carries a hash of the file's own contents instead of the
@@ -362,6 +387,15 @@ All notable changes to this project are documented here. The format follows
   or another one, allows no address but Tabularr's own, as before.
 
 ### Fixed
+
+- **Settings — The tag dialogs show no color or icon that nobody chose.** The sync settings of a
+  connection on *Settings*, *Title Tags* showed violet and the tag icon as selected while *New Tag
+  Color* and *New Tag Icon* said *None*, *Random*, or *Follow Group*, and a color or an icon you
+  selected stayed marked after you chose one of those again. The grids now show a selection only
+  while *Color* or *Icon* is chosen, and choosing another option clears it, so a save stores no
+  color or icon. *New Tag* starts with no color, *Set Appearance* shows no color under *Choose*
+  until you select one, and *No Color* beside *Custom Color…* removes a color as *No Icon* removes
+  an icon. Editing a tag still shows its saved color.
 
 - **Settings — The files of a path moved to another library are moved with it after a restart.**
   Move to Library on Settings, Libraries answers first and then points the files under the path at

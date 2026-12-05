@@ -13,6 +13,7 @@ use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\MediaComparisonTable;
 use App\Web\Presenters\MediaFolderFilesTable;
+use App\Web\Presenters\MediaViewIcon;
 use App\Web\Presenters\TitleBackdrop;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Templating\AssetVersionStamp;
@@ -134,6 +135,10 @@ use App\Web\Templating\AssetVersionStamp;
  * @param bool $showFilterChipsInPathBar
  *     The switches of the Filter options menu, each the value of its Filters setting.
  *     `$topSearchAllLibraries` is a layout global.
+ *
+ * @param array{by_id: array<int, array{view: string, name: string}>, own: string, shown: bool}|null $libraryView
+ *     The view each library names, by its id, the person's own view, and whether the page shows
+ *     a library's view, for `app/library-view`.
  *
  * @param array<int, array<string, mixed>> $taskDefinitions
  *     Task type catalog for the task-picker modal.
@@ -301,28 +306,28 @@ $filterLookupData = $filterLookupData ?? [];
                         data-view="flat"
                         data-tooltip="Flat View"
                         aria-label="Flat View">
-                    <i class="fa-solid fa-list" aria-hidden="true"></i>
+                    <?= MediaViewIcon::html('flat') ?>
                 </button>
                 <button type="button"
                         class="segmented-control__item view-toggle-btn <?= (($state['view'] ?? '') === 'folder') ? 'is-active' : ''; ?>"
                         data-view="folder"
                         data-tooltip="Folder View"
                         aria-label="Folder View">
-                    <i class="<?= Icon::GroupedItems->classes() ?>" aria-hidden="true"></i>
+                    <?= MediaViewIcon::html('folder') ?>
                 </button>
                 <button type="button"
                         class="segmented-control__item view-toggle-btn <?= (($state['view'] ?? '') === 'tree') ? 'is-active' : ''; ?>"
                         data-view="tree"
                         data-tooltip="Tree View"
                         aria-label="Tree View">
-                    <i class="fa-solid fa-folder-tree" aria-hidden="true"></i>
+                    <?= MediaViewIcon::html('tree') ?>
                 </button>
                 <button type="button"
                         class="segmented-control__item view-toggle-btn <?= (($state['view'] ?? '') === 'posters') ? 'is-active' : ''; ?>"
                         data-view="posters"
                         data-tooltip="Posters View"
                         aria-label="Posters View">
-                    <i class="<?= Icon::PostersView->classes() ?>" aria-hidden="true"></i>
+                    <?= MediaViewIcon::html('posters') ?>
                 </button>
             </div>
 
@@ -748,6 +753,9 @@ include __DIR__ . '/../partials/tags/tag-modal.php';
             titleGone: <?= $titleGone ? 'true' : 'false'; ?>,
             controlRegistry: <?= ViewEscape::jsonScript(MediaControlRegistry::descriptors()); ?>,
             controlGates: <?= ViewEscape::jsonScript($controlGates ?? []); ?>,
+            // The view each library names, the person's own view, and whether the page shows a
+            // library's view, which app/library-view applies on every library switch.
+            libraryView: <?= ViewEscape::jsonScript($libraryView ?? null); ?>,
             // The saved default sort, applied when the user switches to a column preset that
             // sets no sort of its own.
             defaultSort: <?= ViewEscape::jsonScript($defaultSort ?? null); ?>,

@@ -15,6 +15,9 @@ namespace App\Config\Model;
  */
 final readonly class Library
 {
+    /** The keys of {@see toConfigArray()} that only config.json holds, because the library tables have no column for them. */
+    public const array CONFIG_ONLY_KEYS = ['default_view'];
+
     /**
      * @param string $id Sanitized config key, unique across libraries.
      * @param string $name Human-readable name (falls back to the id).
@@ -26,6 +29,8 @@ final readonly class Library
      *        folder, as they stand there. Nothing reads them as a path, and while there is one,
      *        what is stored of this library stays. See docs/SETTINGS.md "A library path that names
      *        no folder".
+     * @param LibraryDefaultView $defaultView The view the Media page switches to when this
+     *        library is picked. Last Used, the default, names none.
      */
     public function __construct(
         public string      $id,
@@ -34,6 +39,7 @@ final readonly class Library
         public array       $paths,
         public LibraryKind $kind = LibraryKind::Library,
         public array       $refusedPaths = [],
+        public LibraryDefaultView $defaultView = LibraryDefaultView::LastUsed,
     ) {}
 
     public function isWorkFolder(): bool
@@ -71,7 +77,7 @@ final readonly class Library
      * It is the boundary where a normalized model is written back to disk.
      *
      * @return array{
-     *     id: string, name: string, description: string, kind: string,
+     *     id: string, name: string, description: string, kind: string, default_view: string,
      *     paths: list<array{
      *         path: string, media_type: string, title_depth: int,
      *         episode_notations: string, connection_id: string|null, inotify_enabled: bool,
@@ -90,6 +96,7 @@ final readonly class Library
             'name'        => $this->name,
             'description' => $this->description,
             'kind'        => $this->kind->value,
+            'default_view' => $this->defaultView->value,
             'paths'       => array_map(static fn(LibraryPath $p): array => $p->toConfigArray(), $this->paths),
         ];
     }

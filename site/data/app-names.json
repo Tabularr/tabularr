@@ -3340,8 +3340,6 @@
         "Filter options",
         "Find Unrecorded Files",
         "Fix Options",
-        "Flat View",
-        "Folder View",
         "Forget",
         "Forget Files",
         "Forward",
@@ -3599,7 +3597,6 @@
         "Today",
         "Trash All",
         "Trash Selected",
-        "Tree View",
         "Try Again",
         "Turn On",
         "Turn On and Run",
@@ -3656,6 +3653,7 @@
         "titleId . '\">Find a Match",
         "titleId . '\">Metadata Choices",
         "trash",
+        "× No Color",
         "× No Icon"
     ],
     "button_icons": {
@@ -3682,8 +3680,6 @@
         "Edit favorite": "fa-star",
         "Expand all": "fa-square-plus",
         "Filter options": "fa-sliders",
-        "Flat View": "fa-list",
-        "Folder View": "fa-layer-group",
         "Forward": "fa-arrow-right",
         "Go up one folder level": "fa-arrow-up",
         "Hide the list": "fa-angles-left",
@@ -3728,7 +3724,6 @@
         "Title commands": "fa-ellipsis-vertical",
         "Title format": "fa-wand-magic-sparkles",
         "Title tags": "fa-tags",
-        "Tree View": "fa-folder-tree",
         "Unlink": "fa-link-slash",
         "View log": "fa-file-lines"
     },
@@ -3826,11 +3821,15 @@
         "Undo",
         "Update",
         "View",
+        "flat",
+        "folder",
         "hidden",
         "icon",
         "label",
         "lowercase",
-        "sm"
+        "posters",
+        "sm",
+        "tree"
     ],
     "other_controls": [
         "Refresh Metadata",

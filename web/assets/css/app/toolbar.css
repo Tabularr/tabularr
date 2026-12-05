@@ -144,6 +144,14 @@
     padding: 0;
 }
 
+/* While a library's Default View shows, the frame takes the highlight edge the Filters button
+   takes while a filter narrows the table, so the view reads as the library's choice rather than
+   the person's. app/library-view sets the class and takes it away once the person picks a view.
+   The frame draws its border on its `::after` layer, which segmented-control.css explains. */
+.view-toggle-group.is-library-view::after {
+    border-color: var(--modified);
+}
+
 .toolbar-panel-toggle-btn {
     width: var(--ctl-height);
     height: var(--ctl-height);

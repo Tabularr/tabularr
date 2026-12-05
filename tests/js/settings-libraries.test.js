@@ -172,7 +172,7 @@ beforeEach(async () => {
         <div id="library-modal" class="modal-backdrop" hidden>
             <div class="modal-content">
                 <div class="modal-header"><h2 id="library-modal-title">Add Library</h2></div>
-                <form id="library-form" class="modal-body"><input id="library-edit-index" value=""><input id="library-name" value=""><input id="library-description" value=""></form>
+                <form id="library-form" class="modal-body"><input id="library-edit-index" value=""><input id="library-name" value=""><input id="library-description" value="">${['last_used', 'flat', 'folder', 'tree', 'posters'].map((view) => `<input type="radio" name="default_view" value="${view}"${view === 'last_used' ? ' checked' : ''}>`).join('')}</form>
                 <div class="modal-footer">
                     <div id="library-modal-message" class="modal-message" hidden></div>
                     <button id="cancel-library-modal" type="button">Cancel</button>
@@ -200,7 +200,7 @@ beforeEach(async () => {
         <div id="library-list">
             <article class="library-detail" data-library-key="lib1">
                 <header class="library-detail-header">
-                    <span class="library-detail-name" data-lib-id="lib1" data-lib-name="Movies" data-lib-desc="Movie collection">Movies</span>
+                    <span class="library-detail-name" data-lib-id="lib1" data-lib-name="Movies" data-lib-desc="Movie collection" data-lib-default-view="flat">Movies</span>
                     <div class="library-detail-actions">
                         <button class="btn add-path-btn">Add Path</button>
                         <script type="application/json" id="confirm-lines">{"purge":["A purged line"],"remove":["A removed line"]}</script><div id="lib-dropdown-1" class="lib-scan-combo" data-lib-id="1" data-lib-combo='{"icon":"fa-solid fa-bars","closeOnSelect":true,"checkmark":false,"options":[{"value":"edit","label":"Edit","icon":"fa-solid fa-pen","separator":true},{"value":"scan","label":"Scan","icon":"fa-solid fa-arrows-rotate"},{"value":"scan-and-update","label":"Scan & Update","icon":"fa-solid fa-bolt","separator":true},{"value":"force-mediainfo","label":"Re-read MediaInfo","icon":"fa-solid fa-file-lines"},{"value":"force-servarr","label":"Media Managers","icon":"fa-solid fa-database"},{"value":"force-plex","label":"Plex","icon":"fa-solid fa-photo-film"},{"value":"force-jellyfin","label":"Jellyfin","icon":"fa-solid fa-photo-film"},{"value":"force-emby","label":"Emby","icon":"fa-solid fa-photo-film"},{"value":"reread-names","label":"Re-read Names","icon":"fa-solid fa-spell-check","separator":true},{"value":"purge","label":"Purge Scanned Data","icon":"fa-solid fa-eraser"},{"value":"delete","label":"Delete Library","icon":"fa-solid fa-trash-can"}]}'></div>
@@ -1099,6 +1099,18 @@ describe('Library-level "edit" action', () => {
 
         const nameInput = /** @type {HTMLInputElement} */ (document.getElementById('library-name'));
         expect(nameInput.value).toBe('Movies');
+    });
+
+    it("checks the library's Default View, and Add Library starts on Last Used", () => {
+        mod.initLibrariesPage();
+        const checked = () => /** @type {HTMLInputElement | null} */ (document.querySelector('#library-form input[name="default_view"]:checked'))?.value;
+
+        getLibOnChange()('edit');
+        expect(checked()).toBe('flat');
+
+        document.getElementById('add-library-btn').click();
+        expect(document.getElementById('library-modal-title').textContent).toBe('Add Library');
+        expect(checked()).toBe('last_used');
     });
 });
 

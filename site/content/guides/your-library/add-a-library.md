@@ -33,6 +33,8 @@ On a new install, the *Libraries* step of {page:Setup} builds your libraries fro
 
 Open {page:Settings.Libraries} and choose *Add Library*. Give it a *Library Name*, such as Movies or Anime Shows, and *Save*. Tabularr makes the library's ID in config.json from its name, and adds a number when another library already has that ID.
 
+*Default View* in the same dialog is the view the Media page switches to when you pick the library. *Flat* suits movies, because a movie library keeps one file in each folder, and *Folder* suits TV shows, whose episodes stand under their season folders. A new library starts on *Last Used*, which leaves the Media page in your own view, because it has no folder yet to say what it holds. [A library's own view](/manual/media-table/views#a-librarys-own-view) says how the Media page uses it.
+
 ![Settings → Libraries with three libraries](shot:libraries "Add Library at the end of the row of libraries, and Add Path beside the name of each library.")
 
 A library holds nothing until it has a path. Titles match best when each movie or show has its own folder named with its year, as Plex recommends, such as `Movies/Heat (1995)/Heat (1995).mkv`. Both library dialogs say so and link Plex's naming guides for movies, TV shows, and music. A film may also sit loose in a movie path, as [Films kept loose](#films-kept-loose) shows. The library's name is what the library menu above the *Media Table* shows, and one library can hold folders on several disks.
