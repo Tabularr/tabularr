@@ -169,12 +169,19 @@ final class MediaServerWinningRow
     }
 
     /**
-     * The `AND <alias>.service = '<service>'` predicate every winning-row site scopes with.
+     * The `AND +<alias>.service = '<service>'` predicate every winning-row site scopes with.
      * The leading space is included, so it appends straight onto a WHERE body.
+     *
+     * Every caller also names the row's title, season, episode, or file, whose index finds a
+     * handful of rows, where a service matches about a third of the table. The `+` keeps the
+     * planner from reading the rows by an index that leads with the service, as the indexes of
+     * the date added do, which it chose for an index that had no statistics and which made one
+     * episode's lookup read every row of its service: a series episode's detail took 62 s on a
+     * library of a million files.
      */
     public static function servicePredicate(string $alias, MediaServerService $service): string
     {
-        return ' AND ' . $alias . '.service = ' . $service->sqlLiteral();
+        return ' AND +' . $alias . '.service = ' . $service->sqlLiteral();
     }
 
     /**

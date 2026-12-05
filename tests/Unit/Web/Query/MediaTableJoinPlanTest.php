@@ -247,7 +247,7 @@ final class MediaTableJoinPlanTest extends TestCase
                 ['plex_file.remote_id'],
                 [
                     'LEFT JOIN mediaserver_files pf ON pf.id = '
-                        . MediaServerWinningRow::subRowWinningIdSubquery('mediaserver_files', "p.media_file_id = mf.id AND p.service = 'plex'"),
+                        . MediaServerWinningRow::subRowWinningIdSubquery('mediaserver_files', "p.media_file_id = mf.id AND +p.service = 'plex'"),
                 ],
             ],
             'entry grain correlates on the primary entry item' => [
@@ -256,7 +256,7 @@ final class MediaTableJoinPlanTest extends TestCase
                     self::MI,
                     self::MEI,
                     'LEFT JOIN mediaserver_entries pe ON pe.id = '
-                        . MediaServerWinningRow::subRowWinningIdSubquery('mediaserver_entries', "p.media_entry_id = mei_primary.media_entry_id AND p.service = 'plex'"),
+                        . MediaServerWinningRow::subRowWinningIdSubquery('mediaserver_entries', "p.media_entry_id = mei_primary.media_entry_id AND +p.service = 'plex'"),
                 ],
             ],
             'volume grain correlates on the media volume' => [
@@ -267,7 +267,7 @@ final class MediaTableJoinPlanTest extends TestCase
                     self::ME,
                     self::MVO,
                     'LEFT JOIN mediaserver_volumes pvo ON pvo.id = '
-                        . MediaServerWinningRow::subRowWinningIdSubquery('mediaserver_volumes', "p.media_volume_id = me.media_volume_id AND p.service = 'plex'"),
+                        . MediaServerWinningRow::subRowWinningIdSubquery('mediaserver_volumes', "p.media_volume_id = me.media_volume_id AND +p.service = 'plex'"),
                 ],
             ],
             'title grain adds the kind/library-type tiebreak' => [
@@ -276,7 +276,7 @@ final class MediaTableJoinPlanTest extends TestCase
                     self::MI,
                     self::MEI,
                     self::MT,
-                    "LEFT JOIN mediaserver_titles pt ON pt.id = (SELECT p.id FROM mediaserver_titles p JOIN media_titles mtk ON mtk.id = p.media_title_id WHERE p.media_title_id = mt.id AND p.service = 'plex' AND p.matched_another_work = 0 AND +p.connection_id IN (SELECT id FROM connections WHERE enabled = 1 AND deleted_at IS NULL) ORDER BY p.connection_id, (CASE WHEN p.library_type = mtk.kind THEN 0 ELSE 1 END), CAST(p.remote_library_id AS INTEGER), p.remote_library_id, p.id LIMIT 1)",
+                    "LEFT JOIN mediaserver_titles pt ON pt.id = (SELECT p.id FROM mediaserver_titles p JOIN media_titles mtk ON mtk.id = p.media_title_id WHERE p.media_title_id = mt.id AND +p.service = 'plex' AND p.matched_another_work = 0 AND +p.connection_id IN (SELECT id FROM connections WHERE enabled = 1 AND deleted_at IS NULL) ORDER BY p.connection_id, (CASE WHEN p.library_type = mtk.kind THEN 0 ELSE 1 END), CAST(p.remote_library_id AS INTEGER), p.remote_library_id, p.id LIMIT 1)",
                 ],
             ],
             // The service is part of the subquery, not the alias: two services on the same
@@ -287,7 +287,7 @@ final class MediaTableJoinPlanTest extends TestCase
                     self::MI,
                     self::MEI,
                     'LEFT JOIN mediaserver_entries je ON je.id = '
-                        . MediaServerWinningRow::subRowWinningIdSubquery('mediaserver_entries', "p.media_entry_id = mei_primary.media_entry_id AND p.service = 'jellyfin'"),
+                        . MediaServerWinningRow::subRowWinningIdSubquery('mediaserver_entries', "p.media_entry_id = mei_primary.media_entry_id AND +p.service = 'jellyfin'"),
                 ],
             ],
         ];

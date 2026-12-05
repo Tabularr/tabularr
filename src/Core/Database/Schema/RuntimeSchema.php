@@ -521,6 +521,11 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
+        foreach (self::keptFolderViewReadStatements() as $sql) {
+            /* sql-identifier: keptFolderViewReadStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
         // After every table it watches, because a trigger needs its table. See R85TableChangeCounts
         // and R86OwedReadCountsWithoutOldPlexRequests.
         foreach (TableChangeCounts::statements(TableChangeCounts::RUNTIME, 'runtime') as $sql) {
@@ -1632,6 +1637,29 @@ final class RuntimeSchema
                 file_id INTEGER NOT NULL,
                 dir_id  INTEGER NOT NULL,
                 PRIMARY KEY (view_id, file_id)
+            ) WITHOUT ROWID',
+        ];
+    }
+
+    /**
+     * The Folder views a page read, each with the query of every file its filter keeps and of the
+     * files that changed, and when a page last read it, so a task run builds the views read in the
+     * last day as it starts, before its writes do, and no page pays a view's build, see
+     * {@see \App\Web\Query\KeptFolderViews::buildBeforeRun()}. A page writes its view's row once an
+     * hour at most, and the queries keep their bound values as JSON.
+     *
+     * @return list<string>
+     */
+    public static function keptFolderViewReadStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."cache_folder_view_reads" (
+                view_key              TEXT    NOT NULL PRIMARY KEY,
+                full_sql              TEXT    NOT NULL,
+                full_bindings_json    TEXT    NOT NULL,
+                changed_sql           TEXT    NOT NULL,
+                changed_bindings_json TEXT    NOT NULL,
+                read_at               INTEGER NOT NULL
             ) WITHOUT ROWID',
         ];
     }

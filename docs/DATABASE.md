@@ -236,8 +236,9 @@ more, and a key a page still asks for is counted and stored again.
 
 `cache_folder_views`, `cache_folder_view_dirs`, and `cache_folder_view_members` in `runtime.db` hold the Folder
 views kept across a scan's writes, which CACHING.md "Kept Folder views" describes. `RuntimeSchema`
-creates them, and R94 adds them to an existing `runtime.db`. They are safe to empty, because a view
-that is not kept is counted the usual way.
+creates them, and R94 adds them to an existing `runtime.db`. `cache_folder_view_reads` holds the
+views a page read, with the queries a task run builds each one from as it starts, and R97 adds it.
+They are safe to empty, because a view that is not kept is counted the usual way.
 
 `cache_title_sets` and `cache_title_set_positions` in `runtime.db` hold the titles of the Posters
 view, in their order, stored once for every process by `SharedTitleSets`, with the change counts and
@@ -296,8 +297,10 @@ the ID of each file, media item, and title whose row changes in a column a Folde
 read, numbered by an AUTOINCREMENT sequence. A trigger writes a row only when an update gives one
 of those columns a new value, and a delete writes the ID it removes. A new file writes no row,
 because a reader takes every `media_files` ID above the highest it saw, and so a scan's inserts take
-no statement journal for a trigger. V292 creates the table and its triggers, and a fresh database
-gets them from `CurrentSchema`. The journal stays in the main database because a trigger cannot
+no statement journal for a trigger. A file's general MediaInfo row is the exception, because a
+scan writes it after the file's own row, so a new one writes the file's ID as well. V292 creates
+the table and its triggers, V295 adds the triggers of `mediainfo_general_tracks`, and a fresh
+database gets them all from `CurrentSchema`. The journal stays in the main database because a trigger cannot
 write to another one.
 
 `KeptFolderViews` reads the journal and prunes it, as CACHING.md "Kept Folder views" says, and

@@ -141,9 +141,12 @@ All notable changes to this project are documented here. The format follows
   of a million files a filtered Folder View, such as one that shows only series, took 1 to 2.5
   seconds a page for as long as the scan ran. Tabularr now keeps the files and folders of each
   Folder View opened during a scan and counts again only the files that changed since, so every
-  page after the first opens in about 300 ms and shows the same counts a full count does. The
-  first page of each view during a scan takes 1 to 5 seconds, because it reads the whole view
-  once.
+  page after the first opens in about 300 ms and shows the same counts a full count does. A task
+  run that starts reads, before its first write, each Folder View opened in the last day, so the
+  first page of those views opens in about 300 ms too, and only a view nobody opened that day
+  takes 1 to 5 seconds on its first page during a scan. A view whose filter reads a file's general
+  MediaInfo, such as one of the files with no subtitles, is kept the same way rather than counted
+  in full for each batch.
 - **UI — The slim band covers the library band too, so the media table stays where it is.** With
   Band Height set to Slim, the band above the media table was one 44 px line for a file or a
   selection but went back to the 122 px library band whenever nothing was selected, so the table
@@ -238,7 +241,10 @@ All notable changes to this project are documented here. The format follows
   from that condition's own table, such as the Plex episodes added this week or the series with no
   TVDB ID, and counts the files those rows belong to, with the same count as before. The update
   adds an index on the date each media server and Sonarr, Radarr, or Lidarr added a title, a season,
-  an episode, or a file, which takes a few seconds on a large library.
+  an episode, or a file, which takes a few seconds on a large library. A series episode's details
+  still open in about a third of a second, because the lookup of an episode's media server rows
+  reads them by the episode rather than by that index, which on a database without statistics for
+  the new index read every Plex episode for each one and took about a minute.
 - **Deploy — The third-party notices no longer name libedit and ncurses as part of the Linux
   runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
   Kerberos used them and it already left that runtime, so the build no longer makes them and the
