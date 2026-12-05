@@ -40,7 +40,7 @@ The task decides which file it runs on. A task that works on subtitle files runs
 
 ## What each release runs on
 
-Tabularr was tested with Bazarr 1.5.4 and 1.6.2, both as a connection and as the caller of a trigger. Bazarr calls the trigger through its external webhook, on every system. The webhook needs Bazarr 1.5.4 or later.
+Tabularr is tested with Bazarr 1.5.4 and 1.6.2, both as a connection and as the caller of a trigger. Bazarr calls the trigger through its external webhook, on every system. The webhook needs Bazarr 1.5.4 or later.
 
 | Bazarr | Runs on | Starts |
 |---|---|---|
@@ -56,14 +56,14 @@ Bazarr calls the trigger once for each subtitle it saves, so the task runs on th
 
 ## Add the connection
 
-<!-- fold What is an API key? -->
-An API key is a long password that one program uses to talk to another. Bazarr makes one for itself when it is installed, and Tabularr needs a copy of it to read Bazarr's history and settings. Tabularr keeps the key on this machine and never writes it in a log.
-<!-- /fold -->
-
 1. On {page:Settings.Connections}, choose *Add Connection*. A Bazarr that answers on this machine at port 6767 is listed under *Found Services* at the top of the dialog, and choosing it fills in its address and port. Otherwise choose *Subtitle managers*, then *Bazarr*, and type the address of the computer Bazarr runs on.
 2. Copy Bazarr's API key into *API Key*. Bazarr 1.6.1 and later show it under Settings → Application → General → Security → API Key, and earlier releases under Settings → General → Security → API Key. The dialog names both paths, and the link under them opens the page in either.
 3. Choose *Test Connection*. A passing test fills in *Sonarr Connection* and *Radarr Connection* with the connections of yours that Bazarr's own settings name. Until a test fills them in, the connection's *Bound To* column says "As set in Bazarr".
 4. Choose *Save Connection*.
+
+<!-- fold What is an API key? -->
+An API key is a long password that one program uses to talk to another. Bazarr makes one for itself when it is installed, and Tabularr needs a copy of it to read Bazarr's history and settings. Tabularr keeps the key on this machine and never writes it in a log.
+<!-- /fold -->
 
 Bazarr keys every episode by Sonarr's IDs and every movie by Radarr's, so Tabularr finds a subtitle in Bazarr's history by the IDs that the Sonarr or the Radarr connection named in the dialog holds for its video. *As Set in Bazarr* uses the one Bazarr's settings name each time, and *None* finds a subtitle by its file path alone. Tabularr knows the Sonarr or the Radarr that Bazarr's settings name by its API key, or by its address when no key matches. When two of your connections share the key, as a Sonarr copied from another one does, the one whose address matches as well is chosen. When the IDs of a video differ, the subtitle's row says that Bazarr follows another Sonarr or Radarr, and shows no provider and no score.
 
@@ -73,7 +73,7 @@ When Bazarr sees your files by another path, give the connection a path mapping,
 
 With the connection saved, Tabularr writes the trigger's address and its token into Bazarr's settings, so you copy nothing by hand.
 
-- {page:Setup}'s *Automation* step lists Bazarr beside Sonarr and Radarr. Leave it checked and choose *Save and Continue*, and Tabularr makes the trigger Bazarr: *Library Scan* and sets Bazarr's webhook to call it.
+- {page:Setup}'s *Automation* step lists Bazarr beside Sonarr and Radarr. Leave it checked and choose *Save and Continue*, and Tabularr makes a trigger named Bazarr: *Library Scan* and sets Bazarr's webhook to call it.
 - On {page:Settings.Triggers}, the wizard of a Bazarr trigger shows *Set in Bazarr* above the steps that do it by hand.
 
 Bazarr keeps one webhook address. When that address calls something other than Tabularr, such as Autopulse, Tabularr asks before it replaces the address, and names it, so you can keep it. A trigger you already set in Bazarr by hand stays, with its own task, and {page:Setup} leaves it as it is.

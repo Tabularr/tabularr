@@ -1,7 +1,7 @@
 ---
 title: Export Support Database
 description: Export Support Database writes a copy of the database with every credential removed, for sending with a support request.
-order: 30
+order: 52
 covers:
   - task:a7825133
   - src/Tasks/System/CreateSupportExportSystemTask.php
@@ -53,6 +53,15 @@ It changes no media file. It does replace the previous support export.
 <!-- task:needs a7825133 -->
 
 It needs free space in the data folder's `support` folder. There is no download button, so the closing line says where the files are.
+
+The `support` folder is in Tabularr's data folder, which depends on how you installed Tabularr:
+
+| Install | The `support` folder | How to copy the files out |
+|---|---|---|
+| Debian, Ubuntu, Fedora, Rocky, RHEL, openSUSE, and Arch | `/var/lib/tabularr/support` | Open a terminal and run `sudo cp /var/lib/tabularr/support/* ~/`, which asks for your password and copies the files to your home folder, then `sudo chown $USER ~/support-*` so the copies are yours |
+| Windows | `C:\ProgramData\Tabularr\support` | Paste the path into the address bar of File Explorer, and copy the files from there |
+| The Mac app, and Homebrew on a Mac | `~/Library/Application Support/Tabularr/support` | In Finder, press Shift-Command-G, paste the path, press Return, and copy the files from there |
+| Docker | `/data/support`, inside the container | Run `docker cp tabularr:/data/support .` on the computer that runs the container, with your container's name in place of `tabularr` if you gave it another, which copies the folder to the folder you are in |
 
 ## Options
 

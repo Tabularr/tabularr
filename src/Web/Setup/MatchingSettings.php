@@ -15,7 +15,7 @@ use App\Core\Utils\SettingsPath;
  *
  * Each app's answers are its connection type's own, in the descriptor's `titleQuestionAnswers`,
  * so a new type that looks titles up joins the comparison from its module. Tabularr's answers
- * are here. The guide "Names and Episode Numbers in Each App" holds the same answers, and
+ * are here. The guide "Names and episode numbers in each app" holds the same answers, and
  * `MatchingSettingsTest` keeps the two in step.
  */
 final class MatchingSettings

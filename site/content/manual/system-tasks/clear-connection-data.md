@@ -1,7 +1,7 @@
 ---
 title: Clear Connection Data
 description: Clear Connection Data deletes what a deleted or cleared connection supplied, a few rows at a time, and leaves your files, titles, and tags.
-order: 46
+order: 25
 covers:
   - task:c1ea4d0a
   - src/Tasks/System/ConnectionDataClearSystemTask.php
@@ -58,7 +58,7 @@ These stay, whatever supplied them:
 - your tags and tag sync settings
 - the library paths
 - the matches you confirmed
-- the record of what a restore from [the trash](/manual/tasks/trash) should monitor again in Sonarr, Radarr, or Lidarr
+- the record of what a restore from [the trash](../tasks/trash.md) should monitor again in Sonarr, Radarr, or Lidarr
 
 The cast of a title that another Plex connection also holds stays too.
 

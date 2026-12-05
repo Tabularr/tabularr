@@ -1,7 +1,7 @@
 ---
 title: Rebuild Title Metadata
 description: Rebuild Title Metadata reapplies the metadata priority order to every title, from what the library already holds, with no call to any connection.
-order: 12
+order: 21
 covers:
   - task:ea85805a
   - src/Tasks/System/RebuildTitleMetadataSystemTask.php

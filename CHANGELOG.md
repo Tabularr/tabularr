@@ -10,16 +10,26 @@ All notable changes to this project are documented here. The format follows
 
 - **Library — Shorten Long Paths for Windows forgets how many words it kept.** *Fewest Words Kept in
   the Title* and *Fewest Words Kept in the Show's Title* are now *Fewest Characters Kept in the
-  Title* and *Fewest Characters Kept in the Show's Title*, with 20 characters by default. A saved
-  run, preset, schedule, or trigger that set a number of words takes the default of 20 characters,
-  because a count of words is no count of characters, so set the new options again where you
-  changed the old ones. With the default, more files may fail than before, because a title keeps
-  more of itself, and *Shorten the Title Folder* can make room for them.
+  Title* and *Fewest Characters Kept in the Show's Title*, with 12 characters of the episode's or
+  the movie's title and 20 of the show's title by default. A saved run, preset, schedule, or
+  trigger that set a number of words takes these defaults, because a count of words is no count of
+  characters, so set the new options again where you changed the old ones. One that keeps 20
+  characters of the title takes 12, and one that keeps another number keeps it. With the
+  defaults, more files may fail than before, because a title keeps more of itself, and *Shorten the
+  Title Folder* can make room for them.
 - **Deploy — On a Mac that runs Tabularr's server with Homebrew, update it with Homebrew too.** The
   Mac app opens only a server that carries Tabularr's signature, and a Homebrew server from
   0.1.0-beta carries none, so run `brew upgrade tabularr` in Terminal when you update the Mac app.
 
 ### Added
+
+- **Docs — Install with Docker says how to run Tabularr day to day and how to remove it.** Run It Day
+  to Day gives the commands that stop it, start it, and show its log, and Remove It says that
+  `docker compose down` keeps the data volume and which command deletes it as well.
+
+- **Docs — Install on Linux names the systems no package fits.** Gentoo, NixOS, and the rest run
+  Tabularr with Docker or rootless Podman, and the four package guides say what to do when an NFS
+  share's folders belong to a group number this computer has no name for.
 
 - **Library — Shorten Long Paths for Windows can shorten the title folder too.** With the new
   *Shorten the Title Folder* option, off by default, a file that still cannot fit once its own name
@@ -30,9 +40,14 @@ All notable changes to this project are documented here. The format follows
   The folder is cut once for the title, by the most any of its files needs, down to *Fewest
   Characters Kept in the Folder's Title*, 20 by default, and no season folder or library folder
   changes. A title no Sonarr or Radarr holds keeps its folder, and so does a folder Sonarr or
-  Radarr cannot or does not move, and the result says why. The title and its files keep their
-  history in Tabularr at the new folder. A dry run lists each folder it would rename once, with the
-  files the shorter folder lets fit.
+  Radarr cannot or does not move, and the result says why. A folder whose name holds no ID tag that
+  each media server showing its library reads, such as `{tmdb-603}` for Plex or `[tmdbid-603]` for
+  Jellyfin, keeps its name too, because a media server matches a folder without one by its name and
+  could match the shorter name to another work, and the result says how to add the ID through the
+  folder format in Sonarr or Radarr. The title and its files keep their history in Tabularr at the
+  new folder. A dry run lists each folder it would rename once, with the files the shorter folder
+  lets fit, and a file that fits only because its folder is shorter counts as one that would
+  change, or in a real run as one that was renamed, because its path changes.
 
 - **Library — A folder or a file that Shorten Long Paths for Windows shortened stays shortened.**
   *Rename Title Folders to Match Media Manager* skips a folder it shortened while *Rename Kept
@@ -154,6 +169,43 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — A run's sentence stays short however many folders, files, or servers it names.** A
+  run of *Shorten Long Paths for Windows* that failed on 212 folders listed every one of them in the
+  sentence on its Task Dashboard row. Now each list in a run's sentence names at most three, the
+  ones that matter most, and says how many there are in all, as in "Shorten the names of 212
+  folders, such as ... by at least 17 characters; Run Info lists each one." The same holds for the
+  `.plexmatch` files *Rename Files to Episode Order* leaves alone, the media servers *Write NFO Files*
+  asks, and the titles *Ask Connections to Rescan* asks about. A run in which files failed now
+  counts them as the progress column beside it does, as in "3,346 of 65,642 files failed, 62,296
+  were checked, and 3,171 would change." The Task Dashboard row shows a run's sentence in at most
+  two lines, with the whole sentence in its tooltip and in the task monitor, and a chat
+  notification and the desktop app's notification cut a sentence longer than 600 characters.
+- **Docs — The getting-started guides state facts rather than test reports.** The Docker Desktop
+  pages name the versions their steps are for, the rootless Podman table gives the version each
+  system installs, and More Web Workers gives its figures as facts. Both Docker Desktop pages word
+  Docker's terms the same way, and the Mac page's commands show their `$` prompt as every other
+  page's do.
+
+- **Docs — Your First Hour is easier to follow.** Its install step has a tab for the Mac, what
+  Setup does when you leave a step or come back later is in a fold, the Add Library paragraph is
+  shorter, and the Automation step names *Back Up Database* and *Check for Updates*, says that a
+  network share does not report changes made by another computer, and the scan step says what
+  *Fast Scan Only* does.
+
+- **Docs — The Windows installer guide moves Windows Firewall's details into a fold,** and its
+  extras table uses the labels Setup shows. The optional claim code page says how to open
+  PowerShell in a folder on Windows 10 too, has a one-sentence description, and its table says that
+  the Mac app's own window enters the code itself.
+
+- **Docs — The Mac guides say where Shut Down is,** in the menu under the power button at the top
+  right of Tabularr, and mark *Open in the Menu Bar When I Sign In* as the name the app shows.
+
+- **Docs — The rootless Podman guide explains its `Network` line in a fold below the table,** and
+  Sign In and Secure It says that only Podman's slirp4netns network, not the pasta network the
+  guide sets, hides who a visitor is.
+
+- **Docs — Install with Docker says why a rollback needs `.local` and `.config` deleted,** because
+  the container can otherwise restart over and over on the web server's certificate store.
 - **Docs — The manual's task pages are shorter and say what a newcomer needs.** The rename pages
   give the long pitfalls about a stopped run and the folders beside a video in two sentences and
   link to the whole text on Rename from Template, and Edit Tracks, Shorten Long Paths for Windows,
@@ -832,6 +884,28 @@ All notable changes to this project are documented here. The format follows
   package updated from a checkout, and the reasons behind running it on a NAS moved to
   `docs/PACKAGING.md`, and the README points a NAS owner to the Install with Docker guide.
 
+- **Docs — The manual's scan pages say once what every scan shares.** *Include All Libraries*,
+  *Libraries to Cover*, and *Worker Memory Limit*, and the two pitfalls every Get Latest task
+  shares, are on How the scan tasks work, and the twelve scan pages link there. That page names a
+  scan's steps as the task monitor does, and the System group lists its pages by what they do:
+  scans, connections, metadata, MediaInfo, watch history, the trash and restores, maintenance,
+  exports, and updates.
+- **Docs — The manual's task pages are shorter where they explained Tabularr's inner workings.**
+  Library Scan, Get Recent Changes from Managers and Servers, Set Episode Order in Plex, Get Latest
+  from TMDB and from TVDB, and Prune History and Logs keep what a person needs, and long
+  paragraphs on Accept Staged Output, Split Multi-Episode Files, Join Video Parts, Library Scan,
+  and Back Up Database are lists. Pitfalls that several Manage pages repeated are written once on
+  Move Files, Rename Files and Move Files link to the stopped run and the folders beside a video on
+  Rename from Template as the rename pages do, and the right-click menu is written once on the Task
+  Dashboard, and the other pages link there.
+- **Docs — The manual's task pages say what to press instead of a command to run.** The pages of
+  the system tasks that Run Task does not offer point to *Run Now* on the Schedules or System
+  Schedules page, and the descriptions of thirteen system tasks lead with what the task does for
+  you.
+- **Docs — The manual's task pages no longer report what somebody once tried.** Timings and
+  results read as facts of the task rather than as a test, the pages say run instead of job,
+  links between manual pages are written so the site checks them, and the pages drop the history
+  of upgrades that no installation of the released version went through.
 - **Docs — The manual's Media Table and Settings pages are easier to find your way in.** Episode
   orders and Compare providers sit under Metadata Matches in the menu, the table's own pages come
   first, and Metadata Matches opens on its overview. The Views page describes the table options
@@ -843,8 +917,78 @@ All notable changes to this project are documented here. The format follows
   name tasks, pages, and settings as links, the Edit Subtitles page links to Checking a subtitle
   rather than repeat it, and the history of changes made before the first release is gone.
 
+- **Docs — The guides on connections, your library, tasks, and scripts are easier to follow.**
+  Triggers from Sonarr and Radarr is now Triggers from other apps, because Lidarr, Bazarr, and
+  scripts call triggers too, and Names and Episode Numbers in Each App is now Names and episode
+  numbers in each app, with the same addresses as before, and the Connections step of Setup names
+  the guide by its new title. On the triggers page, Let Setup add it for you follows the steps for
+  a script or another app. The rules for which changes ask Sonarr
+  to rescan are told once, on the Sonarr page, and Scan and update links to them. Long paragraphs
+  on Tabularr Metadata Provider and Libraries on network storage became lists, the Sonarr page
+  says that Metadata Priority needs Show advanced, and the Bazarr page asks for the API key after
+  the step that opens the connection dialog. The guides name tasks and the Media Table as links,
+  and the history of changes made before the first release is gone.
+
 ### Fixed
 
+- **Tasks — Run Task's folder step lists Library Paths again each time it opens.** After a run
+  moved a title folder, such as one *Shorten Long Paths for Windows* shortened, the folder step went
+  on listing the folder by its old name until the page was loaded again. It now reads the list
+  again each time the step opens, and a folder picker that lists a folder that is gone opens on the
+  nearest folder above it that is still there.
+- **Library — A media server connected after the first library scan no longer leaves its tables
+  without database statistics until the night's maintenance.** A media server sync that writes
+  many rows outside a library scan, such as the first sync of a newly connected Plex, Jellyfin, or
+  Emby, now refreshes the statistics of the tables it grew, as a library scan does, so the pages
+  that read them stay fast on a new install.
+- **Docs — The getting-started guides no longer describe installs from before the first release.**
+  The Windows installer guide, Sign In and Secure It, the rootless Podman guide, and the optional
+  claim code page dropped the steps for older installs, which no released version needs.
+
+- **Docs — The Linux guides match what the packages do.** The install report puts the command that
+  adds the missing media tools above the lines that say where to open Tabularr, a service waiting
+  for its port moves to a new one within seconds of the save without a restart, and the commands
+  that edit the settings file name `EDITOR=nano`, because Rocky and RHEL otherwise open it in `vi`.
+  Fedora's guide says that `dnf` prints a signature error before it imports the key, and Arch's
+  window command installs `polkit`, which the tray icon needs to start and stop the server.
+
+- **Docs — Your First Hour counts nine steps,** shows the lines `systemctl status tabularr` prints
+  today, and names the switch *List New Subtitles* as Setup shows it.
+
+- **Docs — Every page that sends a container's Sonarr, Radarr, or Bazarr to another address links
+  to Choose the Address,** which lists the address for each kind of install.
+
+- **Docs — macOS settings are named by the path System Settings shows,** such as System Settings →
+  General → Login Items & Extensions, and Windows share paths show their two backslashes.
+
+- **Docs — The Docker Desktop guides say what `127.0.0.1:7676:7676` allows.** This computer and
+  other containers reach Tabularr, nothing reaches it at the computer's network address, and the
+  caution under Reach It from Another Computer says why a password comes first.
+
+- **Docs — Install with Docker matches the image.** The last start line names the volume, the
+  paragraph about publishing on IPv6 is gone, the `stop_grace_period` row says that the 45 seconds
+  cover Tabularr's 30-second wait for tasks and its shutdown, and the sample `stat` output matches
+  the compose file's account.
+
+- **Docs — Sign In and Secure It edits a Docker install's settings inside its volume,** which the
+  Docker guide makes, by copying `config.json` out and back with `docker cp`, and says that *Local
+  Network Only* needs a password on *In My Windows Account* and in the Mac app as well.
+
+- **Docs — Behind a Reverse Proxy tells Arch Linux's nginx to read its `conf.d` folder,** with the
+  `include` line its `nginx.conf` lacks.
+- **Docs — The guides on connections, your library, tasks, and scripts say what the app does.**
+  The field tables for Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby now list *Enabled* and
+  *Use SSL*, the Plex permissions are listed in the dialog's order, and the Sonarr page gains the
+  address for a container on host networking. The Sonarr page gave the wrong reason why the
+  rename tasks skip music: Lidarr has file names to offer, and the tasks work on Sonarr and Radarr
+  titles only. TVDB and TMDB said where the credits are, which is Settings, About, and gave an old
+  time for a full refetch. The triggers page now names the wizard's third choice, for a script or
+  another app, and says that a new Webhook in Sonarr starts with every event checked. Libraries on
+  network storage wrote a Windows share with one backslash, Add a library mentions the optional
+  *Description* and *Move to Library…*, and Scan and update lists *Inactive*, the fourth value of
+  the *Watch* column. Dry runs names the *Deferred* and *All* tabs, Schedules names *Monitor for
+  Changes*, Notifications marks each event's name, and Your first API call shows all three tasks
+  the search for `release` finds, under a tab named Linux and macOS.
 - **Docs — The manual's Media Table and Settings pages say what the app does.** Schedules said the
   scheduler rules were on System Schedules, which are on Settings, Tasks. Filters and Title Tags
   named a General source the column picker calls Container. The media panel page said Settings,
@@ -1440,6 +1584,14 @@ All notable changes to this project are documented here. The format follows
   with.** It asks `xcrun` for the version of the macOS SDK by name, and reads the SDK's
   `SDKSettings.json` when `xcrun` names none. On macOS 27.2, whose `xcrun` names no version unless
   it is asked for an SDK by name, the record held no version.
+- **Docs — The manual's task pages say what Tabularr does today.** How the scan tasks work counts
+  twelve scan tasks and names the steps the task monitor shows. Install Update says how the Mac
+  app updates and names its button, Clean Up Tabularr Data names the files its second step
+  deletes, Find Unrecorded Trash Files names the Trash Folder setting on the Trash page, and the
+  Get Latest from Jellyfin and Emby pages say tags where they said labels. Export Support Database
+  says where the `support` folder is on each kind of install and how to copy a file out of it,
+  Set Episode Order in Plex says what changed for Plex on December 3, 2026, and Matcher
+  Calibration names the option behind each level and explains each name style.
 
 ## [0.1.0-beta] - 2026-12-03
 

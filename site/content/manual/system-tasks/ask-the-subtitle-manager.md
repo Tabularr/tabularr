@@ -1,7 +1,7 @@
 ---
 title: Ask the Subtitle Manager
 description: Ask the Subtitle Manager sends Bazarr what you asked on the New Subtitles page, Delete and Blacklist or Ask Bazarr to Sync, and says on each row how it ended.
-order: 58
+order: 31
 covers:
   - task:86b07fbf
   - src/Tasks/System/AskSubtitleManagerSystemTask.php
@@ -13,7 +13,7 @@ help:
 
 ## When to use it
 
-It is the task behind *Delete and Blacklist* and *Ask Bazarr to Sync* on the [New Subtitles](/manual/media-table/new-subtitles) page and in the strip that *Review* opens across *Edit Subtitles*. Bazarr 1.5 searches for the next subtitle inside the request that blacklists one, and a sync takes about a minute, so the page hands both to this task and answers at once, and the row says that it waits for Bazarr until the task ends.
+It is the task behind *Delete and Blacklist* and *Ask Bazarr to Sync* on the [New Subtitles](../media-table/new-subtitles.md) page and in the strip that *Review* opens across *Edit Subtitles*. Bazarr 1.5 searches for the next subtitle inside the request that blacklists one, and a sync takes about a minute, so the page hands both to this task and answers at once, and the row says that it waits for Bazarr until the task ends.
 
 ## What it does
 
@@ -28,7 +28,7 @@ It is the task behind *Delete and Blacklist* and *Ask Bazarr to Sync* on the [Ne
 1. The page writes one request for each row you asked about, which says that it waits, and starts the task with those requests.
 2. The task sends them to Bazarr one after another, from the worker, so the page never waits for Bazarr.
 3. A blacklist request Bazarr refuses is asked once more 15 seconds later, because Bazarr refuses a subtitle it has not indexed yet, which it does in the seconds after a download. It is not asked again when another subtitle took the file's name in the meantime, because Bazarr 1.5 can save the next subtitle it finds under the same name before it answers, and a second request would delete that one too. The request is then done, and the *New Subtitles* page lists the new subtitle in place of the old one.
-4. A sync is followed every 5 seconds for at most 15 minutes, from Bazarr's history and its list of jobs.
+4. A sync is followed every 5 seconds for at most 15 minutes, from Bazarr's history and its list of running jobs.
 5. Each request ends done or failed, and every open page hears of it at once. A done sync says on its row what it moved. A failed request raises a red toast that says why, and its row shows the alert *Not blacklisted* or *Not synced*, whose tooltip keeps the sentence.
 6. A request Bazarr declined with its own reason, such as a subtitle its history no longer lists or a sync that changed nothing, makes the run complete with a warning on {page:Settings.Events}, because the row already says why. The run fails, and the *Health* list on {page:Settings.Status} says so, only when no request ended as asked and one failed for another reason, such as Bazarr not answering.
 

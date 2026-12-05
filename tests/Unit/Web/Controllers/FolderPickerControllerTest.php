@@ -444,6 +444,23 @@ final class FolderPickerControllerTest extends TestCase
         self::assertNull($this->rendered);
     }
 
+    /**
+     * A folder the picker showed can be moved by a run, as Shorten the Title Folder moves a title
+     * folder, so a request for a folder that is gone lists the nearest folder above it that is
+     * still there, inside the roots, rather than an error.
+     */
+    public function testChildrenOfAFolderThatIsGoneListTheNearestFolderStillThere(): void
+    {
+        $this->roots([$this->lib1]);
+
+        $this->controller()->childrenPartial(new Request('GET', '/partials/folder-picker/children', [
+            'path' => $this->lib1 . DIRECTORY_SEPARATOR . 'Movies' . DIRECTORY_SEPARATOR . 'Gone (2004)' . DIRECTORY_SEPARATOR . 'Season 01',
+        ]));
+
+        self::assertSame('partials/folder-picker-rows.php', $this->renderedTemplate());
+        self::assertSame($this->lib1 . DIRECTORY_SEPARATOR . 'Movies', $this->renderedData()['parentPath']);
+    }
+
     public function testChildrenReportsNoAccessibleRoots(): void
     {
         $this->roots([]);

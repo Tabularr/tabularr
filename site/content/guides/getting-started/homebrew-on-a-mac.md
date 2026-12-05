@@ -73,9 +73,9 @@ $ brew services start tabularr
 ==> Successfully started `tabularr` (label: com.tabularr.tabularr.server)
 ```
 
-Tabularr now runs in the background, starts again each time you sign in, and comes back by itself if it crashes. *Shut Down* in Tabularr stops it until you sign in again or run `brew services start tabularr`.
+Tabularr now runs in the background, starts again each time you sign in, and comes back by itself if it crashes. *Shut Down*, in the menu under the power button at the top right of Tabularr, stops it until you sign in again or run `brew services start tabularr`.
 
-macOS says in a notification that Tabularr can run in the background, and System Settings lists the service under General, Login Items, as Tabularr.
+macOS says in a notification that Tabularr can run in the background, and System Settings → General → Login Items & Extensions lists the service as Tabularr.
 
 ![App Background Activity: "Tabularr" can run in the background](shot:mac-background-notice "The notification macOS shows when the service is set up."){.narrow}
 
@@ -87,7 +87,7 @@ A service is a program that runs with no window. macOS starts a per-user service
 
 <!-- /fold -->
 
-A Mac that sits in a cupboard with no one signed in runs nothing. Turn on automatic sign-in in System Settings, under Users & Groups, and Tabularr starts again after the Mac restarts.
+A Mac that sits in a cupboard with no one signed in runs nothing. Turn on automatic sign-in in System Settings → Users & Groups, and Tabularr starts again after the Mac restarts.
 
 Tabularr keeps working while no one looks: with the browser closed, the display asleep, and the screen locked, schedules start on time, *Monitor for Changes* picks up new files, and tasks run at full speed. A Mac that goes to sleep runs nothing, though. To keep it awake for Tabularr, open System Settings, choose Energy, and turn on Prevent your Mac from automatically sleeping when the display is off.
 

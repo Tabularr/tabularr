@@ -1,7 +1,7 @@
 ---
 title: Get Latest from All Jellyfin Libraries
-description: Get Latest from All Jellyfin Libraries reads every enabled Jellyfin connection whole and reapplies the metadata priority order, with no disk walk.
-order: 17
+description: Get Latest from All Jellyfin Libraries reads every library of each Jellyfin connection that is turned on, without walking your folders, and applies your metadata priority order again.
+order: 15
 covers:
   - task:506e6fc9
   - src/Tasks/System/MediaServerSyncSystemTask.php
@@ -11,7 +11,7 @@ help:
 
 ## When to use it
 
-Give it a schedule to keep Tabularr up to date with Jellyfin on a timetable of its own. [How the Get Latest from All Libraries tasks work](/manual/system-tasks/media-server-sync) covers what it shares with the other two.
+Give it a schedule to keep Tabularr up to date with Jellyfin on a timetable of its own. [How the Get Latest from All Libraries tasks work](media-server-sync.md) covers what it shares with the other two.
 
 ## What it does
 
@@ -33,7 +33,7 @@ It changes no file, so there is nothing to undo.
 
 <!-- task:needs 506e6fc9 -->
 
-*Run Task* does not offer it. Add it as a schedule on {page:Settings.Schedules} and use *Run Now*, or run `bin/run.php --run get-latest-from-all-jellyfin-libraries` on the command line. It needs a Jellyfin connection that is turned on, on {page:Settings.Connections}, and a library path that names it.
+*Run Task* does not offer it. Add it as a schedule on {page:Settings.Schedules} and use *Run Now* on its row there. It needs a Jellyfin connection that is turned on, on {page:Settings.Connections}, and a library path that names it.
 
 ## Options
 

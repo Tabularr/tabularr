@@ -203,3 +203,21 @@ Measured on the 138,000-file copy of 2026-11-14:
 
 The steady state is what every later scan pays, three times. The first refresh holds the write lock
 per table, as the maintenance refresh does, and `media_files` is the longest hold.
+
+## After a media server sync
+
+A media server connected after the first library scan is read outside any scan, by its owed reads,
+by Get Recent Changes from Managers and Servers, or by a full sync of the server, and on a new
+install the tables those reads fill have no statistics until the night's maintenance. So
+`MediaServerSync` hands what each sync outside a scan wrote to `MediaServerSyncStatistics`, which
+calls `refreshOutgrown()` with a scan's thresholds once the sync's connections wrote at least
+`SCAN_STATISTICS_MINIMUM_ROWS` titles, seasons, episodes, and files together. A sync that wrote
+fewer grew no table past the minimum on its own, so it asks nothing, and the maintenance or a
+later sync catches a table that small syncs grew. A scan's own media server pass is refreshed by
+the scan, as "Inside a scan" says, so it does not ask twice.
+
+The readers of `mediaserver_entries` that a person waits on name the service as `+p.service`, or
+join from the episode with `CROSS JOIN`, so their plans hold without statistics too.
+`MediaServerSyncStatisticsPlanTest` writes the rows three media servers' syncs give a fresh
+database, and shows that the sync analyzes the table and that the read of one episode's media
+server row keeps the episode's index on those statistics.

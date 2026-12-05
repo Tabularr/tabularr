@@ -850,9 +850,8 @@ function showTaskPickerFolders() {
 }
 
 /**
- * Loads the folder-picker panel into the folder-selection step once, and lazily. Most
- * dashboard visits never open Run Task, so walking the filesystem on every page load buys
- * nothing.
+ * Loads the folder-picker panel into the folder-selection step once, and lazily. Most dashboard
+ * visits never open Run Task, so walking the filesystem on every page load buys nothing.
  */
 function ensureFoldersPickerLoaded() {
     const container = document.getElementById("task-picker-folders-picker");
@@ -886,15 +885,22 @@ function ensureFoldersPickerLoaded() {
 
 /**
  * Takes the folder step's picker back to Library Paths, the list of every library's paths, when
- * it was left on the Libraries level, on one library, or in a folder. The picker keeps its checks.
+ * it was left on the Libraries level, on one library, or in a folder, and lists Library Paths
+ * again when it was left there, because a run since the last opening may have moved a folder the
+ * list names, as Shorten the Title Folder moves a title folder. The picker keeps its checks.
  */
 function showLibraryPaths() {
     const container = document.getElementById("task-picker-folders-picker");
     const rows = container?.querySelector("[data-fp-rows]");
-    if (!(rows instanceof HTMLElement) || (rows.dataset.level === "" && rows.dataset.parentPath === "")) {
+    if (!(rows instanceof HTMLElement)) {
         return;
     }
-    getFolderPicker("task-picker-folders-picker")?.navigateTo("");
+    const picker = getFolderPicker("task-picker-folders-picker");
+    if (rows.dataset.level === "" && rows.dataset.parentPath === "") {
+        picker?.refresh();
+        return;
+    }
+    picker?.navigateTo("");
 }
 
 /**

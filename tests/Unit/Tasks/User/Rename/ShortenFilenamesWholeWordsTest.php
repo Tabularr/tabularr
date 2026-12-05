@@ -147,10 +147,10 @@ final class ShortenFilenamesWholeWordsTest extends TestCase
         self::assertStringContainsString('The folders take 119 of its characters', $text);
         self::assertStringContainsString('it has to be 249 or fewer', $text);
         self::assertStringContainsString('"' . self::SHOW . '", whose name is 93 characters long', $text);
-        // "Everyone Knows What" has 19 characters, so the floor of 20 keeps "Everyone Knows What Its".
-        self::assertStringContainsString('To keep the first 23 characters of the episode title, it would have to lose 70 characters.', $text);
+        // "Everyone" has 8 characters, so the floor of 12 keeps "Everyone Knows".
+        self::assertStringContainsString('To keep the first 14 characters of the episode title, it would have to lose 61 characters.', $text);
         self::assertStringContainsString('To keep the whole episode title, it would have to lose 113 characters, which is more than its name has.', $text);
-        self::assertStringContainsString('With Shorten the Show\'s Title turned on, the show\'s title could lose words too, and the folder would then have to lose only 14 characters.', $text);
+        self::assertStringContainsString('With Shorten the Show\'s Title turned on, the show\'s title could lose words too, and the folder would then have to lose only 5 characters.', $text);
     }
 
     /**

@@ -1,7 +1,7 @@
 ---
 title: Matcher Calibration
 description: Matcher Calibration measures how well matching by name finds the right TMDB title, by hiding your library's IDs from the matcher and grading its answers by them. It changes nothing in the library.
-order: 43
+order: 57
 covers:
   - task:afd4e3e8
   - src/Tasks/System/MatcherCalibrationSystemTask.php
@@ -50,7 +50,7 @@ It changes no file and writes nothing to the library, so there is nothing to und
 
 <!-- task:needs afd4e3e8 -->
 
-It needs a TMDB connection that is turned on, and `development_mode` set to `true` in `config.json`. *Run Task* does not offer it. Start it from the command line, and read its results on Settings → Developer → Matcher Calibration, where *Rescore* grades a run again.
+It needs a TMDB connection that is turned on, and `development_mode` set to `true` in `config.json`. *Run Task* does not offer it. Start it from the command line, and read its results on {page:Settings.Developer}, where *Rescore* grades a run again.
 
 ```console
 $ php bin/run.php --run matcher-calibration --option sample_size=2000 --option name_styles=as_named,no_year
@@ -64,13 +64,25 @@ $ php bin/run.php --run matcher-calibration --option sample_size=2000 --option n
 
 <!-- task:options afd4e3e8 -->
 
-Level `full` hides every ID from the matcher. Level `folder` hides only the ID in the folder name, so a title Sonarr, Radarr, or a media server already names is answered by them, as it is in a real scan. *Run to Rescore* grades an earlier run again with the current weights and thresholds.
+*ID Hiding Level* set to `full` hides every ID from the matcher. Set to `folder`, it hides only the ID in the folder name, so a title Sonarr, Radarr, or a media server already names is answered by them, as it is in a real scan. *Run to Rescore* grades an earlier run again with the current weights and thresholds.
+
+*Search Name Styles* searches for each title under each style it lists. A style is a way a person names a folder, so the run measures the matcher on names messier than the ones Sonarr and Radarr write:
+
+| Style | What it makes of `The Office (US) (2005)` |
+|---|---|
+| `as_named` | `The Office (US) (2005)` |
+| `no_year` | `The Office (US)` |
+| `release_name` | `The.Office.US.S01-S09.1080p.WEB-DL.x264-GROUP` |
+| `lower_case` | `the office us`, in small letters and without punctuation |
+| `article_moved` | `Office (US), The (2005)`, with The, A, or An moved to the end |
+| `localized` | The title's name in its original language, with its year |
+| `typo` | The name with one letter dropped or two letters swapped |
 
 ## What it skips
 
 <!-- task:skips afd4e3e8 -->
 
-Music is left out, because albums have no TMDB ID. A name style that would not change a title's name, such as Article Moved for a title without an article, skips that title.
+Music is left out, because albums have no TMDB ID. A name style that would not change a title's name, such as `article_moved` for a title that does not start with The, A, or An, skips that title.
 
 ## What overrides it
 
@@ -103,7 +115,7 @@ TMDB hides titles it marks as adult from a search unless it is asked for them. T
 
 ### TMDB's search is exact about spelling
 
-TMDB answers nothing for a name with one letter wrong, so the Typo style leaves most titles with no candidate.
+TMDB answers nothing for a name with one letter wrong, so the `typo` style leaves most titles with no candidate.
 
 ## Examples
 

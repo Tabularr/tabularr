@@ -114,7 +114,7 @@ Tabularr runs as the account `PUID` and `PGID` name, so set them to whoever owns
 
 ```console title="Terminal"
 $ stat -c '%u %g' [[/srv/media]]
-3000 3000
+1000 1000
 ```
 
 The container starts as root only long enough to take that account's IDs and take over `/data`, then runs Tabularr as that account. A mount under `/data` is never taken over, and `PUID: 0` is refused.
@@ -146,7 +146,7 @@ A NAS app form writes only the fields it shows. Copy these three lines into what
 |---|---|
 | `restart: unless-stopped` | Starts Tabularr again after the host reboots |
 | `TABULARR_STAY_DOWN: "1"` | Keeps Tabularr stopped after you shut it down in Tabularr, which the restart line would otherwise undo |
-| `stop_grace_period: 45s` | Gives running tasks the 30 seconds they need to finish before Docker stops the container |
+| `stop_grace_period: 45s` | Gives Tabularr 45 seconds to stop, because it waits up to 30 seconds for running tasks to finish and needs the rest to close down, before Docker stops the container |
 
 The first two work together, so set both or neither.
 
@@ -166,19 +166,17 @@ A start ends with the lines you need: the address and where the data is.
 ```text title="The end of a first start"
 [entrypoint] Tabularr is running, and it listens on port 7676 inside this container. A browser reaches it only at a port of this computer that was published for the container, such as http://localhost:7676 for a container started with `-p 7676:7676` or with the ports line of compose.yaml.
 [entrypoint] A container cannot see which ports were published for it, so if that address does not answer, look in the PORTS column of `docker ps`, which is empty for a container started without a published port.
-[entrypoint] Its settings, databases, and logs are in /data, the folder you mounted there.
+[entrypoint] Its settings, databases, and logs are in /data, the volume tabularr_tabularr-data.
 ```
 
 If the last line is a warning that `/data` is on a volume without a name, or that no folder or volume is mounted there, fix that before you set anything up, as [Keep the data outside the container](#keep-the-data-outside-the-container) says.
 
 Open `http://localhost:7676` in a browser on the host itself. From another computer, use the host's address and port 7676, such as `http://192.168.1.20:7676`. [The computer's address](../monitoring/uptime-monitors.md#the-computers-address) says how to find the host's. A new install opens {page:Setup}, which connects your apps and adds your libraries, as [Your first hour](your-first-hour.md#connect-your-apps) shows. A library's path is the one inside the container, such as `/media/Movies`.
 
-Another program in a container reaches Tabularr at a different address, which [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists.
+When Sonarr, Radarr, or Bazarr runs in a container, it reaches Tabularr at a different address, which [Choose the address](../monitoring/uptime-monitors.md#choose-the-address) lists.
 
 > [!NOTE]
 > **A new install serves your local network only, and asks no one to sign in.** [Sign in and secure it](sign-in-and-secure-it.md) sets a password and opens it to other networks.
-
-The port is published on IPv4 only. Published on every address, Docker hands an IPv6 visitor to Tabularr from a private address, and Tabularr would treat a visitor from anywhere as local. To serve IPv6, create the container's network with IPv6 turned on.
 
 The first person who opens a new install sets up its sign-in in the *Security* step of {page:Setup}, so open Tabularr right after its first start. A new install can ask for a one-time claim code first instead, which the log prints, when you turn that on before the first start, as [The optional claim code](claim-code.md) says.
 
@@ -249,7 +247,7 @@ Tabularr keeps its databases in `/data`, and SQLite cannot run on an SMB share. 
 Give the container at least 256 MB of memory. A first scan of 1,830 files fails under 128 MB and finishes under 256 MB, and below 256 MB {page:Settings.Status} says so. 512 MB or 1 GB is comfortable.
 
 > [!CAUTION]
-> **Stop Tabularr before you roll back a snapshot.** A rollback while Tabularr runs damages its database, and a restart does not repair it. After a rollback, delete `.local` and `.config` in the data folder before you start Tabularr again.
+> **Stop Tabularr before you roll back a snapshot.** A rollback while Tabularr runs damages its database, and a restart does not repair it. After a rollback with Tabularr stopped, the container can restart over and over on the web server's certificate store, which is kept in `.local` and `.config` in the data folder. Delete those two folders before you start Tabularr again, and Tabularr makes them anew.
 
 After a host remount of a library folder, restart the container. A running container keeps seeing the folder as it was, and the next scan finds everything again.
 
@@ -260,4 +258,24 @@ Run these in the folder that holds `compose.yaml`.
 ```console title="Terminal"
 $ docker compose pull
 $ docker compose up -d
+```
+
+The new image replaces the program and keeps the `tabularr-data` volume.
+
+## Run it day to day
+
+Run these in the folder that holds `compose.yaml`. The first stops Tabularr, the second starts it again, and the third shows what it says until you press Ctrl+C.
+
+```console title="Terminal"
+$ docker compose stop
+$ docker compose start
+$ docker compose logs -f
+```
+
+## Remove it
+
+`docker compose down` in the folder removes the container and keeps the volume, so a later `docker compose up -d` picks your data up again. Your library files are never touched. To delete the data as well, remove the volume, which Docker names after the folder:
+
+```console title="Delete the data as well"
+$ docker volume rm tabularr_tabularr-data
 ```

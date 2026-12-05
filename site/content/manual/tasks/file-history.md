@@ -145,7 +145,7 @@ The dialog answers three questions, and you can stop after any one.
 
 1. What changed? The summary under the file names lists the same things [Staged Files](staged-files.md) does: the container, the tracks removed, added, or changed, and the size.
 2. How do the tracks line up? The track map shows General, then *Tags* for a music file, then every track, with the older version on the left and the newer on the right. Each track is named the way the media panel names it, with its language, format, and flags.
-3. What changed on this track? Click a track to open its fields, with the older value beside the newer and the changed ones marked. *All fields* adds every field MediaInfo stored, not just the key ones.
+3. What changed on this track? Click a track to open its fields, with the older value beside the newer and the changed ones marked. *All fields* adds every field MediaInfo stored, not only the key ones.
 
 <!-- fold What is MediaInfo? -->
 MediaInfo is the tool that reads a video or audio file and reports what is inside it: the container, each video, audio, and subtitle track, their formats, languages, and flags. Tabularr runs it on every file it scans and keeps the answer, which the media panel's *Tracks* tab shows.
@@ -172,17 +172,17 @@ The same comparison is on the file's row in [the task monitor](task-monitor.md).
 
 {task:8e1ef84d} follows. It tells Sonarr, Radarr, Lidarr, and your media servers that the file is back, and turns monitoring on again where moving the file to the trash had turned it off.
 
-*Restore* shows on a version a task replaced or trashed, one a restore set aside, and one an upgrade replaced. It stays visible but dimmed when the copy is gone, for example after the trash was emptied or the copy expired, or while {setting:library_read_only} stops writes at the file's path. Its tooltip says why. A restore is also refused if a [safety policy](/manual/settings/title-tags#safety-policies) protects a file it would move to the trash. On Windows, a copy in the trash that has the read-only attribute is not moved back to another drive, because Windows does not let Tabularr delete it after the copy, and the restore's sentence says how to clear the attribute in File Explorer or with `attrib -r`. The same holds for the file the restore would move into a trash on another drive to make room, and the restore checks both before it moves either one. A moved or renamed version has no *Restore*, because the next version is the same file.
+*Restore* shows on a version a task replaced or trashed, one a restore set aside, and one an upgrade replaced. It stays visible but dimmed when the copy is gone, for example after the trash was emptied or the copy expired, or while {setting:library_read_only} stops writes at the file's path. Its tooltip says why. A restore is also refused if a [safety policy](../settings/title-tags.md#safety-policies) protects a file it would move to the trash. On Windows, a copy in the trash that has the read-only attribute is not moved back to another drive, because Windows does not let Tabularr delete it after the copy, and the restore's sentence says how to clear the attribute in File Explorer or with `attrib -r`. The same holds for the file the restore would move into a trash on another drive to make room, and the restore checks both before it moves either one. A moved or renamed version has no *Restore*, because the next version is the same file.
 
 ### Write a track edit back
 
-[Edit Tracks](/manual/edit-tasks/edit-tracks) changes an MKV's languages, titles, and flags inside the file itself, and [Remove Words from Track Titles](/manual/edit-tasks/remove-words-from-track-titles) changes its titles, so no copy goes to the trash. Instead the run stores the values it changed, and *Restore* on the version before the edit writes them back with mkvpropedit. The file keeps its current name, so sidecars and media managers still find it. The result is a new *Live* version, the edit's version shows *Rolled back*, and {task:8e1ef84d} follows as usual.
+{task:c89a360c} changes an MKV's languages, titles, and flags inside the file itself, and {task:247a092a} changes its titles, so no copy goes to the trash. Instead the run stores the values it changed, and *Restore* on the version before the edit writes them back with mkvpropedit. The file keeps its current name, so sidecars and media managers still find it. The result is a new *Live* version, the edit's version shows *Rolled back*, and {task:8e1ef84d} follows as usual.
 
 *Restore* stays visible but dimmed when the file has changed since the edit, or when a later version replaced the one the edit made. Its tooltip says which, and *Restore Original* in the task monitor says the same. The stored values are kept in the library database for as long as the edit's version is the live file, even past {setting:tasks.prune.age_days}. {task:748b6b6d} drops them once a later version replaces it, and purging the file drops them too.
 
 ### No copy was kept
 
-A task that edits a file in place without keeping a copy, such as [Rebuild Track Size Metadata](/manual/fix-tasks/rebuild-track-size-metadata), leaves nothing to put back. That version has no *Restore* and says *No copy was kept*. So does a version a track edit's write-back skipped.
+A task that edits a file in place without keeping a copy, such as {task:aaaae92c}, leaves nothing to put back. That version has no *Restore* and says *No copy was kept*. So does a version a track edit's write-back skipped.
 
 The preview button on a version plays or opens the file on disk, or the copy the trash keeps of an earlier version.
 

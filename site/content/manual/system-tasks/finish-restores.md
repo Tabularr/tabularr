@@ -1,7 +1,7 @@
 ---
 title: Finish Restores
 description: Finish Restores tells the media managers and media servers a restored file is back, and restores the monitoring its trash removed.
-order: 23
+order: 38
 covers:
   - task:8e1ef84d
   - src/Tasks/System/FinishRestoresSystemTask.php
@@ -60,7 +60,7 @@ Nothing overrides it.
 
 ### A failed update does not undo the restore
 
-The file is already back when this runs. A connected app that cannot be reached simply does not know about it until its own next rescan.
+The file is already back when this runs. A connected app that cannot be reached does not know about it until its own next rescan.
 
 ### An episode, movie, or album that stays unmonitored
 

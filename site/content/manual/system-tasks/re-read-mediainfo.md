@@ -1,7 +1,7 @@
 ---
 title: Re-read MediaInfo
-description: Re-read MediaInfo reads the tracks of every live file in the folders you name from scratch, and overwrites what the library holds. It is rarely needed.
-order: 10
+description: Re-read MediaInfo reads the tracks of every file in the folders you name again, and replaces what Tabularr holds about them. It is rarely needed.
+order: 28
 covers:
   - task:3dd385ff
   - src/Tasks/System/RereadMediaInfoSystemTask.php
