@@ -37,7 +37,7 @@ final class StartupIssueWaitingLineReadersTest extends TestCase
         $tray = $this->read('deploy/windows/shell/tray/TrayIcon.cs');
         self::assertStringNotContainsString(self::INDENTED, $tray);
         self::assertMatchesRegularExpression(
-            '/string issue = LastIssue\(\);\s+if \(issue != ""\)\s+\{\s+MessageBox\.Show\(issue, "Tabularr startup problem"/',
+            '/string issue = LastIssue\(\);\s+if \(issue != ""\)\s+\{\s+TrayDialog\.Tell\(AppName, "Tabularr Server could not start", issue,/',
             $tray,
         );
     }

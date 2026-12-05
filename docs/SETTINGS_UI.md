@@ -136,7 +136,7 @@ the Show advanced rule. A piece shared across the app is a component of
 | `.settings-action-bar-actions` | Reset Defaults as `.btn.btn--ghost`, then Save as `.btn.btn--primary`. At most one primary button, and it is the last button. The page's help is the top bar's question mark. |
 | `.settings-page-main` | The sections column. |
 | `.settings-section` | One section, with an `id` the rail points at. |
-| `.settings-section-head`, `.settings-section-text`, `.settings-section-actions` | The header `$sectionHead()` renders: an `icon-tile icon-tile--sm`, the `<h2>` with its tag and the `<p>`, and the section's buttons. The buttons and a save message take at most half the head and wrap there, so neither squeezes the title nor runs over the rail. A section marked `dev` takes `icon-tile--warning`. |
+| `.settings-section-head`, `.settings-section-text`, `.settings-section-actions` | The header `$sectionHead()` renders: an `icon-tile icon-tile--sm`, the `<h2>` with its tag and the `<p>`, and the section's buttons. The buttons and a save message take at most half the head and wrap there, so neither squeezes the title nor runs over the rail. Below 960px they take a line of their own under the description, lined up with its text after the icon tile. A section marked `dev` takes `icon-tile--warning`. |
 | `.card`, `.card--flush` | The card holding the rows, the shared [Card](STYLE_GUIDELINES.md#card). A flush card holds a table. |
 | `.settings-section-rows` | Ordinary rows inside a flush card, above a table or a loaded island. |
 | `.settings-row`, `.settings-row-key`, `.settings-row-desc`, `.settings-row-value` | One row: label and description on the left, the control on the right. |

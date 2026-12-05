@@ -497,28 +497,28 @@ namespace Tabularr.Tray
         {
             if (setupUnfinished)
             {
-                MessageBox.Show(UnfinishedSetupText(), "Tabularr setup did not finish", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                TrayDialog.Tell(AppName, "Tabularr setup did not finish", UnfinishedSetupText(), SystemIcons.Warning);
                 return;
             }
             if (portIsHidden)
             {
-                MessageBox.Show(HiddenPortText, "Tabularr's port is unknown", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                TrayDialog.Tell(AppName, "Tabularr's port is unknown", HiddenPortText, SystemIcons.Information);
                 return;
             }
             if (runsInAnotherAccount)
             {
-                MessageBox.Show(AnotherAccountRunsText(options.Port), "Tabularr Server is running", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                TrayDialog.Tell(AppName, "Tabularr Server is running", AnotherAccountRunsText(options.Port), SystemIcons.Information);
                 return;
             }
             if (ofAnotherAccount)
             {
-                MessageBox.Show(AnotherAccountText, "Tabularr Server is not running", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                TrayDialog.Tell(AppName, "Tabularr Server is not running", AnotherAccountText, SystemIcons.Information);
                 return;
             }
             string issue = LastIssue();
             if (issue != "")
             {
-                MessageBox.Show(issue, "Tabularr startup problem", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                TrayDialog.Tell(AppName, "Tabularr Server could not start", issue, SystemIcons.Error);
             }
         }
 
@@ -564,7 +564,7 @@ namespace Tabularr.Tray
         private void RestartServer()
         {
             const string restart = "Restart Server";
-            string answer = TrayQuestion.Ask(restart, "Restart Tabularr Server?",
+            string answer = TrayDialog.Ask(restart, "Restart Tabularr Server?",
                 "Open pages reconnect once it is back." + RunningTaskNote("the restart"),
                 SystemIcons.Warning, 0, restart, "Cancel");
             if (answer != restart)
@@ -599,7 +599,7 @@ namespace Tabularr.Tray
         private void StopServer()
         {
             const string stop = "Stop Server";
-            string answer = TrayQuestion.Ask(stop, "Stop Tabularr Server?",
+            string answer = TrayDialog.Ask(stop, "Stop Tabularr Server?",
                 "It stays stopped until it is started again " + ComingBackText() + "." + RunningTaskNote("stopping the server"),
                 SystemIcons.Warning, 0, stop, "Cancel");
             if (answer == stop)
@@ -642,7 +642,7 @@ namespace Tabularr.Tray
             {
                 const string stopAndExit = "Stop Server and Exit";
                 const string keepRunning = "Keep Running";
-                string answer = TrayQuestion.Ask("Exit Tabularr", "Stop Tabularr Server too?",
+                string answer = TrayDialog.Ask("Exit Tabularr", "Stop Tabularr Server too?",
                     "If you only close this icon, the server keeps running in the background." + RunningTaskNote("stopping the server"),
                     SystemIcons.Question, 1, stopAndExit, keepRunning, "Cancel");
                 if (answer != stopAndExit && answer != keepRunning)
@@ -917,12 +917,13 @@ namespace Tabularr.Tray
 
         private static void SayItFailed(string asked, string reason)
         {
-            MessageBox.Show(FailureText(asked, reason), AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            TrayDialog.Tell(AppName, FailureHeading(asked), reason, SystemIcons.Error);
         }
 
-        internal static string FailureText(string asked, string reason)
+        /// <summary>The heading of a request the server refused, such as "Tabularr Server could not be stopped".</summary>
+        internal static string FailureHeading(string asked)
         {
-            return "Tabularr Server could not be " + asked + "." + Environment.NewLine + Environment.NewLine + reason;
+            return "Tabularr Server could not be " + asked;
         }
 
         /// <summary>Runs an action that may fail in ways the icon can do nothing about.</summary>
