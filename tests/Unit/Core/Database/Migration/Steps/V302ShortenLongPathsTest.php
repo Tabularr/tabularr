@@ -128,7 +128,7 @@ final class V302ShortenLongPathsTest extends LibraryMutationDatabaseTest
     private function applyTwice(): void
     {
         $step = new V302ShortenLongPaths();
-        self::assertSame([301, true], [$step->targetVersion(), $step->describe() !== '']);
+        self::assertSame([302, true], [$step->targetVersion(), $step->describe() !== '']);
         foreach ([1, 2] as $_) {
             self::assertSucceeded($step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger));
         }
