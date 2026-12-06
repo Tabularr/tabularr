@@ -46,7 +46,7 @@ $formEndpoint = '/partials/ctx-dialog/edit-tracks/preset-builder/form';
         <?= SearchField::close() ?>
         <div id="tpb-sample-hits" class="tpb-sample-hits"></div>
         <span class="field-help">
-            <?= $sampleFile === null ? 'Search for a title or an episode to see the result on its file.' : ViewEscape::escape($sampleFile['name']) . ' is the sample file.' ?>
+            <?= $sampleFile === null ? 'Search for a title or an episode to see the result on its file.' : ViewEscape::name($sampleFile['name']) . ' is the sample file.' ?>
         </span>
     <?php endif; ?>
 </div>

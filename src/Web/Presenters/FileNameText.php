@@ -21,6 +21,15 @@ final class FileNameText
 
     private function __construct() {}
 
+    /**
+     * The file name as {@see html()} writes it, inside an isolating `<bdi>` element, so a name in a
+     * right-to-left script keeps its own direction and leaves the text beside it in its own.
+     */
+    public static function name(string $name): string
+    {
+        return ViewEscape::nameHtml(self::html($name));
+    }
+
     public static function html(string $name): string
     {
         $parts = preg_split(self::BREAK, $name) ?: [$name];

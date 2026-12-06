@@ -61,6 +61,16 @@ final class ViewEscape
     }
 
     /**
+     * A name already made into markup for the page, such as a file name that {@see FileNameText}
+     * lets break, inside the isolating `<bdi>` element that {@see name()} writes, for a place
+     * that needs both.
+     */
+    public static function nameHtml(string $html): string
+    {
+        return self::isolated($html);
+    }
+
+    /**
      * Escaped text inside an isolating `<bdi>` element that holds every direction mark of the text.
      *
      * A text that opens an isolate, with U+2066, U+2067, or U+2068, and never closes it takes the

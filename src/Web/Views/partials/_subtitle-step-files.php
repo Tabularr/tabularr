@@ -61,7 +61,7 @@ $outcomeLabel = $panel['action'] === 'extract' ? 'Saved as' : ($panel['action'] 
                         <td class="sm-ep" data-tooltip="<?= ViewEscape::escape($group['title']) ?>"><?= $index === 0 ? ViewEscape::escape($group['code']) : '' ?></td>
                         <td>
                             <span class="sm-origin<?= $line['external'] ? '' : ' sm-origin--embedded' ?>"><?= $line['external'] ? FileIcon::forFile($line['name']) : Icon::SubtitleEmbedded->html() ?></span>
-                            <span class="<?= $line['external'] ? 'sm-fn' : '' ?>"><?= $line['external'] ? FileNameText::html($line['name']) : ViewEscape::escape($line['name']) ?></span><?php if ($line['number'] !== ''): ?> <span class="sm-muted"><?= ViewEscape::escape($line['number']) ?></span><?php endif; ?>
+                            <span class="<?= $line['external'] ? 'sm-fn' : '' ?>"><?= $line['external'] ? FileNameText::name($line['name']) : ViewEscape::name($line['name']) ?></span><?php if ($line['number'] !== ''): ?> <span class="sm-muted"><?= ViewEscape::escape($line['number']) ?></span><?php endif; ?>
                             <?php if ($line['about'] !== ''): ?><div class="sm-row-note"><?= ViewEscape::escape($line['about']) ?></div><?php endif; ?>
                         </td>
                         <td class="sm-arrow" aria-hidden="true"><?= Icon::Forward->html() ?></td>

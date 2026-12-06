@@ -156,7 +156,7 @@ $headerCellsHtml = ($selectable ? '<th class="ttag-col-select data-table__select
                             <?php if ($row->tag->archiveKind === 'remote_deleted'): ?>
                                 <span class="ttag-archive-why">
                                     <?php if ($row->archiveConnectionType !== null): ?><?= ServiceMark::html($row->archiveConnectionType, 'sm') ?><?php endif; ?>
-                                    <?= $row->archiveConnectionName !== null ? 'Deleted in ' . ViewEscape::escape($row->archiveConnectionName) : 'Deleted in a connection' ?>
+                                    <?= $row->archiveConnectionName !== null ? 'Deleted in ' . ViewEscape::name($row->archiveConnectionName) : 'Deleted in a connection' ?>
                                 </span>
                             <?php else: ?>
                                 Archived by you

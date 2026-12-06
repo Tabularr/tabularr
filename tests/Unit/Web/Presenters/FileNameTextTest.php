@@ -30,4 +30,14 @@ final class FileNameTextTest extends TestCase
         yield 'a cut name' => ['…S01E02 - Low Water', '…S01E02 - Low Water'];
         yield 'markup' => ['<b>&-x.srt', '&lt;b&gt;&amp;-<wbr>x<wbr>' . $ext('.srt')];
     }
+
+    /**
+     * A right-to-left name keeps its own direction inside its isolate, so the number at the end of
+     * "סרטים בעברית 4K" stays with the name, and an isolate opened in it is closed by the element.
+     */
+    public function testANameIsIsolatedAndAnIsolateOpenedInItIsClosed(): void
+    {
+        self::assertSame('<bdi>סרטים בעברית 4K<wbr><span class="text-nowrap">.srt</span></bdi>', FileNameText::name('סרטים בעברית 4K.srt'));
+        self::assertSame("<bdi data-bidi-close=\"\u{2069}\">\u{2067}a<wbr><span class=\"text-nowrap\">.srt</span></bdi>", FileNameText::name("\u{2067}a.srt"));
+    }
 }

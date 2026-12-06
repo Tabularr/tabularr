@@ -44,7 +44,7 @@ foreach ($tags as $tag) {
 <div class="modal-backdrop" data-modal-dismiss="dismissCtxDialog">
     <div class="modal-content modal-size--sm" role="dialog" aria-modal="true" aria-labelledby="ttag-link-title">
         <div class="modal-header">
-            <?= ModalChrome::titleHtml(($connection === null ? '' : ServiceMark::html($connection->type, 'sm')) . ViewEscape::escape($row === null ? 'Link to a tag here' : 'Link ' . $row->remoteName), id: 'ttag-link-title') ?>
+            <?= ModalChrome::titleHtml(($connection === null ? '' : ServiceMark::html($connection->type, 'sm')) . ($row === null ? 'Link to a tag here' : 'Link ' . ViewEscape::name($row->remoteName)), id: 'ttag-link-title') ?>
             <?= ModalChrome::help(HelpDialog::LinkTag, $helpTopics ?? null) ?>
             <?= ModalChrome::close(attributes: ['data-action' => 'ctx.dismiss']) ?>
         </div>
