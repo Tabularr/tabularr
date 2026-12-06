@@ -980,6 +980,36 @@ All notable changes to this project are documented here. The format follows
   Basic Multilingual Plane as two, so a cut there left half a character at the end. It now counts
   and cuts whole characters, as the Task Dashboard row does.
 
+- **Processing — Fix Subtitle Files and Clean Subtitle Files keep a time that dialogue reads out
+  and remove a timing line written with a tilde.** A line such as "At 00:00:10,000 we leave." lost
+  its time, because a whole time alone was taken for a stray timing line, and a timing line written
+  as "00:01:02,000 ~ 00:01:04,000" left its tilde in the cue's text. A time inside a sentence now
+  stays, and a timing line joined by a tilde is removed whole, as one joined by an arrow is.
+- **UI — The video preview draws one subtitle track after a quick change of bitmap track.** Choosing
+  a VobSub track while a PGS or DVB track was still loading left both drawing over the video, one
+  on top of the other. Only the track chosen last is drawn now, and a track that finishes loading
+  after the preview closed draws nothing.
+- **UI — Pages that follow live updates catch up after the connection drops and comes back.** A
+  restart of Tabularr drops the connection for a moment, and the browser reconnects on its own, but
+  the pages were never told, so what changed meanwhile, such as a check of a script task, waited for
+  a reload. Each page now reads what it shows again when the connection comes back, and Settings →
+  Script Tasks also reads its list when the connection first opens, so a row no longer stays at
+  Checking after its check has ended.
+- **Tasks — The Task Dashboard keeps a finished run's results in its Results cell.** A run sends its
+  last update twice as it ends, and the second one replaced the counts the dashboard had drawn, such
+  as "6 checked" and "No samples", with the word Completed until the page was loaded again. With
+  Active Now off, a run that ended showed Completed without its counts. The row now keeps what the
+  server drew, and a run that ends while its row shows its progress has its results drawn.
+- **UI — Run Task's folder step keeps a long or right-to-left library name in its place.** A library
+  name of 300 characters pushed the folder's own name out of its row, ran the line under the list
+  under Select All, and ran a crumb past the edge of the picker, and a right-to-left name turned the
+  rest of its sentence around. The note after a path now stops at half the row, a crumb and the line
+  under the list break a long name, the line stops at two lines with the whole sentence on hover,
+  and each library name keeps its direction to itself.
+- **UI — An exported episode list's file name loses a backslash and the characters that turn text
+  around.** A series named "AC\DC" was offered as "AC\DC - Aired.csv", which Windows does not save
+  under that name, and a right-to-left override in a name showed the saved file's name back to front.
+  Both are left out of the name now.
 - **UI — The top bar's More Pages menu closes when its button leaves the bar.** Widening the window
   while the menu was open hid the three-dot button but left an empty menu hanging under the bar.
   The menu is also named More Pages for a screen reader, as its button is.
@@ -1057,6 +1087,31 @@ All notable changes to this project are documented here. The format follows
   the *Watch* column. Dry runs names the *Deferred* and *All* tabs, Schedules names *Monitor for
   Changes*, Notifications marks each event's name, and Your first API call shows all three tasks
   the search for `release` finds, under a tab named Linux and macOS.
+- **Desktop — The Mac app checks the server's signature as strictly as macOS's own codesign does.**
+  A server program whose file holds anything its signature does not cover is refused like a
+  program that Tabularr did not sign, and the start screen names it.
+
+- **Desktop — Tabularr refuses a launch whose arguments are not text, and says so.** A first
+  launch with such an argument showed nothing and ended at once, on every system, and now it shows
+  the message that names the argument, as it does for any option it does not know. On Windows, a
+  message that hands the open app arguments that are not text no longer opens a window, as on a Mac
+  and on Linux.
+
+- **Desktop — On a Mac, a later launch of Tabularr is answered even while another program holds
+  its way in.** The open app reads each later launch for at most five seconds and refuses one
+  longer than any launch can be, so a program that connects to it and keeps sending can no longer
+  keep every later launch from bringing Tabularr to the front.
+
+- **Desktop — The Linux start screen calls a program another copy of Tabularr only when it runs the
+  package's own file.** A program of your account that runs its own file where its own view of the
+  folders puts the package's path is now called another program, as any other program of the
+  account is.
+
+- **Deploy — A release's Homebrew server is signed by the same team as its Mac app.** The release
+  check reads each Mac signature's team from its Developer ID certificate, and refuses a Homebrew
+  tarball signed by another team than the Mac app's disk image, because the Mac app would refuse
+  that server.
+
 - **Docs — The manual's Media Table and Settings pages say what the app does.** Schedules said the
   scheduler rules were on System Schedules, which are on Settings, Tasks. Filters and Title Tags
   named a General source the column picker calls Container. The media panel page said Settings,

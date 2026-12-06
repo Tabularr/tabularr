@@ -418,9 +418,8 @@ final readonly class DiskImage
             return 'it is not signed';
         }
 
-        $blob = (string) file_get_contents($this->file, false, null, $this->parts['signature'], min($this->parts['signatureLength'], 16_777_216));
-        $slots = self::slots($blob);
-        if (!str_contains($slots[CodeSignature::SLOT_CMS] ?? '', 'Developer ID Application')) {
+        $slots = $this->signatureSlots();
+        if (CodeSignature::signerTeam($slots[CodeSignature::SLOT_CMS] ?? '') === null) {
             return 'its signature names no Developer ID Application certificate';
         }
         if (strlen($slots[self::SLOT_TICKET] ?? '') <= 8) {
@@ -428,6 +427,24 @@ final readonly class DiskImage
         }
 
         return null;
+    }
+
+    /**
+     * The Team ID of the Developer ID Application certificate the image is signed with, or null for
+     * an image signed without one.
+     *
+     * The image's own code directory names no team, so the certificate is what tells it. It is the
+     * team the release's Mac app, and so its window, is signed by.
+     */
+    public function team(): ?string
+    {
+        return $this->parts['signatureLength'] > 0 ? CodeSignature::signerTeam($this->signatureSlots()[CodeSignature::SLOT_CMS] ?? '') : null;
+    }
+
+    /** @return array<int, string> Each slot of the image's signature by its number. */
+    private function signatureSlots(): array
+    {
+        return self::slots((string) file_get_contents($this->file, false, null, $this->parts['signature'], min($this->parts['signatureLength'], 16_777_216)));
     }
 
     /**
@@ -515,6 +532,12 @@ final class CodeSignature
     /** The code directory's flag for the hardened runtime, CS_RUNTIME. */
     public const int RUNTIME = 0x10000;
 
+    /** How the common name of a Developer ID signer's certificate starts. */
+    private const string SIGNER = 'Developer ID Application:';
+
+    /** The common name of the authority that issues every Developer ID signer's certificate. */
+    private const string AUTHORITY = 'Developer ID Certification Authority';
+
     /** @return array<int, string> Each slot's blob by its number, or an empty list for anything but a superblob. */
     public static function slots(string $signature): array
     {
@@ -553,19 +576,75 @@ final class CodeSignature
         if ($fields === false || $fields['magic'] !== 0xfade0c02) {
             return ['team' => null, 'problem' => 'is not signed'];
         }
-        if (!str_contains($slots[self::SLOT_CMS] ?? '', 'Developer ID Application')) {
+        $cms = $slots[self::SLOT_CMS] ?? '';
+        if (strlen($cms) <= 8) {
             return ['team' => null, 'problem' => 'is signed ad hoc, with no Developer ID Application certificate'];
+        }
+        $signer = self::signerTeam($cms);
+        if ($signer === null) {
+            return ['team' => null, 'problem' => 'carries no Developer ID Application certificate'];
         }
         $offset = $fields['version'] >= 0x20200 ? (int) (unpack('N', substr($directory, 48, 4))[1] ?? 0) : 0;
         $team = $offset > 0 ? strstr(substr($directory, $offset, 32), "\0", true) : false;
         if (!is_string($team) || preg_match('/^[A-Z0-9]{10}$/D', $team) !== 1) {
             return ['team' => null, 'problem' => 'carries no Team ID'];
         }
+        if ($team !== $signer) {
+            return ['team' => null, 'problem' => "names the Team ID {$team}, but its certificate is of {$signer}"];
+        }
         if (($fields['flags'] & self::RUNTIME) === 0) {
             return ['team' => null, 'problem' => 'is not signed with the hardened runtime'];
         }
 
         return ['team' => $team, 'problem' => null];
+    }
+
+    /**
+     * The Team ID of the Developer ID Application certificate in a signature's CMS blob, or null
+     * when the blob carries none.
+     *
+     * The blob is its slot's magic and length followed by DER or BER signed data, which carries the
+     * signer's certificate and the authorities above it. The signer's certificate is the one whose
+     * common name starts with "Developer ID Application:" and whose issuer is the Developer ID
+     * Certification Authority, and its organizational unit is the team. The check reads what the
+     * certificates say and does not follow them to Apple's root, because it is there to catch a
+     * file the release's own build signed with another identity, and macOS itself refuses to run a
+     * program whose certificate does not chain to Apple.
+     */
+    public static function signerTeam(string $cms): ?string
+    {
+        $der = substr($cms, 8);
+        $head = strlen($der) >= 2 && $der[0] === "\x30" ? ord($der[1]) : 0;
+        $bytes = $head > 0x80 ? $head - 0x80 : 0;
+        if ($head === 0 || $bytes > 4 || strlen($der) < 2 + $bytes) {
+            return null;
+        }
+        // A definite length ends the blob where it says, before the slot's padding. An indefinite
+        // one, 0x80, which some signers write, ends at its own end marker, so the blob is read whole.
+        $length = $head < 0x80 ? $head : 0;
+        for ($i = 0; $i < $bytes; $i++) {
+            $length = ($length << 8) | ord($der[2 + $i]);
+        }
+        $blob = $head === 0x80 ? $der : substr($der, 0, 2 + $bytes + $length);
+        $certificates = [];
+        $pem = "-----BEGIN PKCS7-----\n" . chunk_split(base64_encode($blob), 64, "\n") . "-----END PKCS7-----\n";
+        if (!@openssl_pkcs7_read($pem, $certificates)) {
+            return null;
+        }
+
+        foreach (is_array($certificates) ? $certificates : [] as $certificate) {
+            $fields = is_string($certificate) ? @openssl_x509_parse($certificate) : false;
+            $subject = is_array($fields) && is_array($fields['subject'] ?? null) ? $fields['subject'] : [];
+            $issuer = is_array($fields) && is_array($fields['issuer'] ?? null) ? $fields['issuer'] : [];
+            $name = $subject['CN'] ?? null;
+            $team = $subject['OU'] ?? null;
+            if (is_string($name) && str_starts_with($name, self::SIGNER) && ($issuer['CN'] ?? null) === self::AUTHORITY
+                && is_string($team) && preg_match('/^[A-Z0-9]{10}$/D', $team) === 1) {
+                return $team;
+            }
+        }
+
+        return null;
     }
 }
 
@@ -592,6 +671,17 @@ final class MacServerTarball
 
     /** Why the tarball cannot be published, or null when both its Mach-O files carry one team's Developer ID signature. */
     public static function signatureProblem(string $file): ?string
+    {
+        return self::signature($file)['problem'];
+    }
+
+    /**
+     * The team both of the tarball's Mach-O files are signed by, or why the tarball cannot be
+     * published.
+     *
+     * @return array{team: string, problem: null}|array{team: null, problem: string}
+     */
+    public static function signature(string $file): array
     {
         $executable = self::BUNDLE . '/Contents/MacOS/frankenphp';
         $read = [self::FRANKENPHP => null, $executable => null];
@@ -628,18 +718,18 @@ final class MacServerTarball
         $teams = [];
         foreach ($read as $name => $signature) {
             if ($signature === null) {
-                return "it carries no {$name}";
+                return ['team' => null, 'problem' => "it carries no {$name}"];
             }
             if ($signature['problem'] !== null) {
-                return "{$name} {$signature['problem']}";
+                return ['team' => null, 'problem' => "{$name} {$signature['problem']}"];
             }
             $teams[$signature['team']] = true;
         }
         if (!$sealed) {
-            return 'its server bundle carries no seal, _CodeSignature/CodeResources';
+            return ['team' => null, 'problem' => 'its server bundle carries no seal, _CodeSignature/CodeResources'];
         }
 
-        return count($teams) === 1 ? null : 'its frankenphp and its server bundle carry two Team IDs';
+        return count($teams) === 1 ? ['team' => (string) array_key_first($teams), 'problem' => null] : ['team' => null, 'problem' => 'its frankenphp and its server bundle carry two Team IDs'];
     }
 
     /**
@@ -1375,6 +1465,9 @@ final class ReleaseInputs
     /** @var array<string, ReleaseInput> */
     public array $found = [];
 
+    /** The team the macOS server tarball is signed by, which the disk image must share. */
+    private ?string $macServerTeam = null;
+
     /**
      * @param list<string> $folders  The folders the built files are in.
      * @param list<string> $standIns The kinds a dry run takes without their proof.
@@ -1579,7 +1672,9 @@ final class ReleaseInputs
 
             return null;
         }
-        $unsignedServer = $kind === 'macos-server' && !$standIn ? MacServerTarball::signatureProblem($path) : null;
+        $serverSignature = $kind === 'macos-server' && !$standIn ? MacServerTarball::signature($path) : null;
+        $this->macServerTeam = $serverSignature['team'] ?? $this->macServerTeam;
+        $unsignedServer = $serverSignature['problem'] ?? null;
         if ($unsignedServer !== null) {
             $this->problems[] = "{$kind}: {$name} cannot be published, because {$unsignedServer}. Build it again with TABULARR_SIGNING_IDENTITY naming the signing file, as docs/PACKAGING.md \"Developer ID signing\" describes, and prepare the release again.";
 
@@ -1669,6 +1764,14 @@ final class ReleaseInputs
             $server = $this->found['macos-server'] ?? null;
             if ($server !== null && $stamp['server'] !== $server->sha256) {
                 $this->problems[] = 'macos: ' . basename($path) . ' was made from another server tarball than ' . basename($server->path) . '.';
+
+                return;
+            }
+            // The Mac window trusts a Server by the team of its own signature, which is the image's.
+            $team = $image->team();
+            if ($server !== null && $this->macServerTeam !== null && $team !== $this->macServerTeam) {
+                $this->problems[] = 'macos: ' . basename($path) . ' is signed by the team ' . $team . ' and ' . basename($server->path) . ' by the team ' . $this->macServerTeam
+                    . ', so the Mac window of this release would refuse the Server that Homebrew installs. Build both with TABULARR_SIGNING_IDENTITY naming the one signing file, as docs/PACKAGING.md "Developer ID signing" describes, and prepare the release again.';
 
                 return;
             }

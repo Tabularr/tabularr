@@ -143,7 +143,7 @@ require __DIR__ . '/_path-display.php';
                     <i class="fa-solid fa-folder folder-picker__row-icon" aria-hidden="true"></i>
                     <span class="folder-picker__row-name"<?= ValueTitle::attribute($childName) ?>><?= ViewEscape::escape($childName) ?></span>
                     <?php if ($childLibraryName !== ''): ?>
-                        <span class="folder-picker__row-meta">in the <?= ViewEscape::escape($childLibraryName) ?> library</span>
+                        <span class="folder-picker__row-meta"<?= ValueTitle::attribute('in the ' . $childLibraryName . ' library') ?>>in the <bdi><?= ViewEscape::escape($childLibraryName) ?></bdi> library</span>
                     <?php endif; ?>
                     <span class="folder-picker__row-enter" aria-hidden="true">
                         <i class="<?= Icon::ExpandFolder->classes() ?>"></i>

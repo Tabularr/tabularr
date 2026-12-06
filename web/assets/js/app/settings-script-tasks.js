@@ -8,11 +8,15 @@
  * on carries `data-script-confirm="1"`, and the switch posts the fingerprint the row shows, so
  * a file that changed since the page rendered stays off. The list is read again after every
  * write and on every `script-tasks-updated` event, which `app/mercure` raises for
- * `script_tasks.updated`, rather than patching rows.
+ * `script_tasks.updated`, rather than patching rows. It is also read each time the live updates
+ * connect, because a stream that opens replays nothing: a check that ends while they are down,
+ * as the check Tabularr runs as it starts after a restart does, would leave a row at Checking
+ * or at the state it had until the page was loaded again.
  */
 
 import {registerActions} from "app/actions";
 import {confirmAsk} from "app/confirm";
+import {onMercureOpen} from "app/mercure-stream";
 import {requestJson} from "app/json-request";
 import {toast} from "app/toast";
 
@@ -169,9 +173,17 @@ export function showSteps(kind) {
     });
 }
 
-export function initScriptTasksPage() {
+/** Removes the open listener the page added last, so a page drawn again keeps one. */
+let removeOpenListener = () => {};
+
+/**
+ * @param {(handler: () => void) => (() => void)} onOpen the live updates' open event, for a test
+ */
+export function initScriptTasksPage(onOpen = onMercureOpen) {
     if (!document.getElementById(LIST_ID)) {
         return;
     }
     document.body.addEventListener("script-tasks-updated", refreshScriptTaskList);
+    removeOpenListener();
+    removeOpenListener = onOpen(refreshScriptTaskList);
 }

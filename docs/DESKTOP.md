@@ -69,7 +69,7 @@ the window label `main`, and the Startup shortcuts `Tabularr Server.lnk` and `Ta
 | Module | Owns |
 |---|---|
 | `desktop/src/main.rs` | The windows, the start path, the close contract, and the commands' registration |
-| `desktop/src/args.rs` | The command line: `--port=N`, `--focus`, `--server-stopped`, `--server-restarting`, `--tray`, `--selftest`, and the notification button's URI, and a refusal of anything else |
+| `desktop/src/args.rs` | The command line: `--port=N`, `--focus`, `--server-stopped`, `--server-restarting`, `--tray`, `--selftest`, and the notification button's URI, and a refusal of anything else, an argument that is not text included |
 | `desktop/src/endpoint.rs` | Which port the Server answers on, starting it, and writing the stop intent |
 | `desktop/src/listener.rs` | Which program holds the Server's port, and whether the window trusts it |
 | `desktop/src/signature.rs` | On macOS, the Developer ID team the window trusts and the check of a program's signature against it |
@@ -237,7 +237,8 @@ belongs to the account that runs it.
   own signature once, with `SecCodeCopySigningInformation`, and checks that signature against the
   same requirement before it trusts the team. It checks the holder's running code with
   `SecCodeCheckValidity` against `anchor apple generic`, the Developer ID intermediate and leaf
-  fields, and that team as the leaf's `subject.OU`. The Server in the app, the copy of it in the
+  fields, and that team as the leaf's `subject.OU`, with the strict validation `codesign --verify`
+  uses, so a program file that holds bytes its signature does not cover is refused. The Server in the app, the copy of it in the
   data root, and the bundle `run-app.sh` builds there carry that signature wherever they lie, and so
   does a Homebrew Server, whose tarball's `frankenphp` and server bundle the release signs the same
   way, while a program
@@ -327,9 +328,12 @@ and on macOS one whose connection the Server did not accept within 2 s.
    one of the account's own whose `/proc/<pid>/fd` holds that socket. Reading those links opens
    no file, so a share that stopped answering cannot hold the walk. The report calls the program
    another copy of Tabularr only when `/proc/<pid>/exe` is the package's own
-   `/opt/tabularr/runtime/frankenphp/frankenphp`, with or without the ` (deleted)` an upgrade
-   leaves on a program that still runs, because any program can be called frankenphp, and it
-   calls every other program another program. Each program stands on a line of its own,
+   `/opt/tabularr/runtime/frankenphp/frankenphp` and the file it runs is that file, the same
+   device and inode, because any program can be called frankenphp and a program in a mount
+   namespace of its own can show the package's path for a file of the account's. A program that
+   still runs after an upgrade replaced its file shows the path with ` (deleted)` and counts as
+   another copy when root owns the file it runs. The report calls every other program another
+   program. Each program stands on a line of its own,
    indented by four spaces, as in the Server's own report.
 
 Neither Windows branch goes through `start-app.ps1`. That script is a dispatcher above the
@@ -558,7 +562,8 @@ for the running process's hidden window, so a launch that found the mutex before
 process had made that window exits with its arguments lost, and because it sends the arguments
 split at NUL under the message tag 1543, which Tabularr's own builds use for fields with their
 lengths, so a window and a later launch of two builds would misread each other. The copy sends the
-working folder and each argument with its length under that tag, reads the "|"-joined text of tag
+working folder and each argument with its length under that tag, refuses a message whose lengths
+do not match its bytes or whose text is not UTF-8, reads the "|"-joined text of tag
 1542 that older builds send, and has a later launch wait up to 10 s for the hidden window, becoming
 the first instance itself if the running process ends meanwhile. Its own tests send an argument
 that holds `|`, an empty argument, and one in another script, refuse a message cut short, and read
@@ -1409,7 +1414,10 @@ arguments to the running one, which then comes to the front, and opens a window 
 open. The single-instance plugin's socket sits in `/tmp`, which every account on a Mac shares, so a
 socket another account left there blocked it and every launch ran as a process of its own. A Mac
 therefore uses `single_instance.rs`, a lock and a socket in the account's own temporary folder,
-which only that account can enter. The running process asks `open` for its own bundle to come to
+which only that account can enter. The running process reads each later launch for up to 5 s and
+up to 1 MiB, the most a Mac passes as arguments, and drops a connection that sends more, sends
+text that is not UTF-8, or is still sending when the 5 s end, so a program that connects and never
+finishes holds the next launch back by those 5 s at most. The running process asks `open` for its own bundle to come to
 the front, because macOS 14 and later leave a window behind the app in front when the app asks for
 focus itself. The Server's agent starts at
 sign-in either way, so Keep in the Tray and the still-running notification do not apply and the
