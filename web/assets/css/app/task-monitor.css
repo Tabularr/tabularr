@@ -1128,9 +1128,12 @@
 /* How long the step has been running, or ran for. Quieter than the detail beside it: it
    is context for the row, not the row's own news, and at full strength it would compete
    with the counter that IS. Tabular figures so the column does not jitter as a live
-   duration ticks. */
+   duration ticks, and room for "59m 59s" from the start, so the state and the counter
+   beside it stay where they are when a step's time passes a minute. */
 .tms-stage-elapsed {
     justify-self: end;
+    min-width: 7ch;
+    text-align: right;
     font-variant-numeric: tabular-nums;
     font-size: var(--text-caption);
     color: var(--text-muted);
