@@ -1180,18 +1180,22 @@ sets it, and takes it back. The manual's
 | `EpisodeOrderPlanner` | Reads the show in every library, answers an `OrderWish` with one of its orders, and plans the change. |
 | `WatchMarkMoves` | Says where the watch marks go in a change. |
 | `EpisodeOrderRunner` | Saves, sets, waits, compares, and puts back, one series after another. A pin in one library saves nothing, because it moves no episode. |
-| `OrderSettler` | Reads a series until it shows the new order. |
+| `OrderSettler` | Waits until a series shows the new order. It asks the port's `updating()` every half second, which Plex answers from the `library.update.item.metadata` activity under `/activities`, reads the episodes only once the server is done, and ends at two equal reads half a second apart in which every episode that was to change did. A server that cannot say keeps two equal reads three seconds apart. |
 | `OrderChangeRepository` | Keeps the last change of each show in `mediaserver_order_changes`, which Undo writes back. |
 | `KeptOrderRepository` | Keeps what the dialog read of each series, and each metadata service listing, in `runtime.db`. |
 | `KeptShowOrders` | Answers the port from a series' kept read, and asks the server only for what the read lacks. |
 
 The dialog for several series goes in two steps, which `app/set-episode-order` switches with
 `data-set-order-on` on each part of the dialog. Step one, `choose`, lists the series a page at a time,
-each a `<tbody>` part of its own. A row's arrow opens the step `detail`, which draws the series as the
-one-series dialog does, with `row=0`, in a part outside `parts()`, and an order tried there reads the
-row of the list again in that order, so the list sends it. Review opens step `confirm`, which lists
-the checked series from the `<template data-set-order-confirm>` each row carries, after it draws a
-checked series kept from an earlier read from that kept read. The list stays in the dialog, hidden,
+each a `<tbody>` part of its own. The dialog starts with `data-set-order-pick` "one", which hides the
+boxes, so Review at the end of a row opens the step `detail`, which draws the series as the one-series
+dialog does, with `row=0`, in a part outside `parts()`, and `data-set-order-one` names that series as
+the one the footer's Review sends. An order tried there reads the row of the list again in that order,
+so the list sends it. Choose Several turns the dialog to "several", which shows the boxes, and Review
+then sends the checked series. Review opens step `confirm`, which lists the series sent from the
+`<template data-set-order-confirm>` each row carries, after it draws a checked series kept from an
+earlier read from that kept read, and Back from it opens the series' page again while the dialog
+chooses one series. The list stays in the dialog, hidden,
 while another step shows, so Back keeps its scroll and every check and choice.
 
 - The order is read from the show's `Preferences`. The item's own `showOrdering` is stale after a change
