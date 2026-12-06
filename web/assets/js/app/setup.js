@@ -97,6 +97,12 @@ const WEBHOOK_UPDATED_EVENT = "setup-webhooks-updated";
 /** What the commit says when an app's webhook job failed and the block gave no line for it. */
 const WEBHOOK_FAILED_TEXT = "An app did not save its webhook, and this step says which and why. Check the app, then press the button again, or press Skip.";
 
+/** Whether a request that draws the webhook results block again runs now. */
+let webhookDrawRuns = false;
+
+/** Whether an update arrived while the webhook results block was being drawn, so it is drawn once more. */
+let webhookDrawMissed = false;
+
 /** Whether the last save started a background job for an app's webhook, so the commit waits for the results. */
 let startedWebhookJobs = false;
 
@@ -1126,6 +1132,43 @@ async function webhookJobsSucceeded(button) {
 }
 
 /**
+ * Notes an update of the webhook results that arrives while the block is being drawn. htmx draws
+ * the block by replacing it, and an update that arrives during the request waits on the block
+ * the request replaces, so htmx drops it. Jobs that end at the same moment send their updates
+ * together, so without this the last job to end would show as running until the job limit.
+ * It listens in the capture phase, so it runs before htmx starts the request for the same update.
+ *
+ * @param {Event} event
+ */
+function noteWebhookUpdate(event) {
+    if (event.type === WEBHOOK_UPDATED_EVENT) {
+        webhookDrawMissed ||= webhookDrawRuns;
+        return;
+    }
+    if (event.target instanceof Element && event.target.matches(WEBHOOK_RESULTS)) {
+        webhookDrawRuns = true;
+    }
+}
+
+/**
+ * Draws the webhook results block once more when an update arrived while it was being drawn.
+ * A request that was answered ends with the settle of the block it drew, and a request that
+ * failed with its own end, because the block it was sent from is still on the page then.
+ *
+ * @param {Event} event
+ */
+function endWebhookDraw(event) {
+    if (!(event.target instanceof Element) || !event.target.matches(WEBHOOK_RESULTS)) {
+        return;
+    }
+    webhookDrawRuns = false;
+    if (webhookDrawMissed) {
+        webhookDrawMissed = false;
+        document.body.dispatchEvent(new CustomEvent(WEBHOOK_UPDATED_EVENT, {bubbles: true}));
+    }
+}
+
+/**
  * Records that the person saved this step, which its rail mark needs. A refusal leaves the
  * mark off and keeps what the step saved, so it never stops the step.
  *
@@ -1253,6 +1296,16 @@ export function initSetupPage() {
     });
     document.removeEventListener("click", onDocumentClick);
     document.addEventListener("click", onDocumentClick);
+    webhookDrawRuns = false;
+    webhookDrawMissed = false;
+    for (const name of [WEBHOOK_UPDATED_EVENT, "htmx:beforeRequest"]) {
+        document.removeEventListener(name, noteWebhookUpdate, true);
+        document.addEventListener(name, noteWebhookUpdate, true);
+    }
+    for (const name of ["htmx:afterSettle", "htmx:afterRequest"]) {
+        document.removeEventListener(name, endWebhookDraw);
+        document.addEventListener(name, endWebhookDraw);
+    }
     for (const failure of ["htmx:responseError", "htmx:sendError", "htmx:timeout"]) {
         page.addEventListener(failure, sayCountFailed);
     }

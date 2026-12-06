@@ -1913,6 +1913,32 @@ describe("a save that starts each app's webhook job", () => {
         expect(commit().disabled).toBe(false);
     });
 
+    /**
+     * htmx draws the block again by replacing it, and an update that arrives while the block's
+     * request runs waits on the block that request replaces, so it is lost. Jobs that end at the
+     * same moment send their updates together, and the last of them would then never show.
+     */
+    it('draws the block once more when a job ended while the block was being drawn', async () => {
+        render();
+        const redraws = vi.fn();
+        document.body.addEventListener('setup-webhooks-updated', redraws);
+
+        commit().click();
+        await flush();
+        expect(redraws).toHaveBeenCalledTimes(1);
+        document.getElementById('results').dispatchEvent(new Event('htmx:beforeRequest', {bubbles: true}));
+        document.body.dispatchEvent(new CustomEvent('setup-webhooks-updated', {bubbles: true}));
+        expect(redraws).toHaveBeenCalledTimes(2);
+        draw('data-setup-webhook-state="running" data-setup-webhook-waits="Radarr" data-setup-webhook-seconds="170"');
+
+        expect(redraws).toHaveBeenCalledTimes(3);
+        draw('data-setup-webhook-state="done"');
+        await flush();
+
+        expect(redraws).toHaveBeenCalledTimes(3);
+        expect(assign).toHaveBeenCalledWith('/setup/features?run=first');
+    });
+
     it('lets Skip leave while the jobs run', async () => {
         render();
 
