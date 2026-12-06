@@ -5034,6 +5034,14 @@ final class SettingsRegistry
     public const float TASK_PROGRESS_EMIT_INTERVAL_SECONDS = 0.35;
 
     /**
+     * The longest time in milliseconds a task's progress write between its milestones waits for
+     * the main database's write lock before it is left out, so a scan's per-file progress never
+     * waits out the whole busy timeout while a media server step writes. The next progress write
+     * carries the same row, and a milestone always waits.
+     */
+    public const int TASK_PROGRESS_WRITE_WAIT_MS = 100;
+
+    /**
      * A file's start is written at once, inside the progress interval, when the file before
      * it was in flight at least this long, in seconds. It caps those writes at 20 a second,
      * and a file that spawns a decoder always clears it, so a long file after a short one
