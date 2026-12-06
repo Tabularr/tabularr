@@ -9,6 +9,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\RowMenu;
 use App\Web\Presenters\StateDot;
@@ -124,7 +125,7 @@ $presetLine = static function (string ...$names): string {
                         <td class="data-table__fit data-table__muted"><?= ViewEscape::escape($row['sourceLabel']) ?></td>
                         <td class="data-table__fill triggers-task settings-col-wide">
                             <span class="data-table__line"<?= ValueTitle::attribute($row['taskLabel']) ?>><?= ViewEscape::escape($row['taskLabel']) ?></span>
-                            <span class="data-table__line data-table__muted" data-tooltip="<?= ViewEscape::escape($presets . ($row['removesTracks'] ? '. ' . TrackPresetLabels::REMOVES_TRACKS_TIP : '')) ?>"><?= ViewEscape::escape($presets) ?><?php if ($row['removesTracks']): ?> <?= Badge::html(TrackPresetLabels::REMOVES_TRACKS, BadgeTone::Warning, small: true) ?><?php endif; ?></span>
+                            <span class="data-table__line data-table__muted" data-tooltip="<?= ViewEscape::escape($presets . ($row['removesTracks'] ? '. ' . TrackPresetLabels::REMOVES_TRACKS_TIP : '')) ?>"><span class="parts parts--cut"><?= LineParts::htmlOf([ViewEscape::escape($presets), $row['removesTracks'] ? Badge::html(TrackPresetLabels::REMOVES_TRACKS, BadgeTone::Warning, small: true) : '']) ?></span></span>
                         </td>
                         <td class="data-table__fit settings-col-standard">
                             <?php if ($latest === null): ?>

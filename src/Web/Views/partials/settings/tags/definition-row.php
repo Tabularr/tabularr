@@ -7,6 +7,7 @@ use App\Core\Utils\DateFormatter;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\TitleTagChip;
 use App\Web\Presenters\ToggleSwitch;
 use App\Web\Presenters\ViewEscape;
@@ -69,7 +70,7 @@ $switchVals = ['enabled' => $row->enabled ? '0' : '1'];
 $switchUrl = ($isRules ? '/ui/tags/rules/' : '/ui/tags/policies/') . $row->id . '/enabled';
 ?>
 <tr class="ttag-row<?= $row->enabled ? '' : ' is-disabled' ?>"<?php foreach ($data as $attribute => $value): ?> <?= ViewEscape::escape($attribute) ?>="<?= ViewEscape::escape($value) ?>"<?php endforeach; ?><?php if ($rule !== null): ?> data-ttag-rule-conditions="<?= ViewEscape::jsonAttribute($rule->conditions, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) ?>"<?php endif; ?>>
-    <td class="data-table__fill data-table__main ttag-col-name"><span class="ttag-name"><?= ViewEscape::name($row->name) ?></span><?php if ($row->stoppedSends !== []): ?> <?= Badge::html('Send Stopped', BadgeTone::Warning, attributes: ['data-tooltip' => implode(' ', $row->stoppedSends)]) ?><?php endif; ?></td>
+    <td class="data-table__fill data-table__main ttag-col-name"><span class="parts"><?= LineParts::htmlOf(['<span class="ttag-name">' . ViewEscape::name($row->name) . '</span>', $row->stoppedSends === [] ? '' : Badge::html('Send Stopped', BadgeTone::Warning, attributes: ['data-tooltip' => implode(' ', $row->stoppedSends)])]) ?></span></td>
     <?php if ($rule !== null): ?>
         <td data-label="Assigns">
             <div class="ttag-chips">

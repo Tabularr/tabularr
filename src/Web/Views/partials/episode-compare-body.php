@@ -11,6 +11,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\EpisodeCompareRow;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -120,7 +121,7 @@ $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => 
                 <?php endif; ?>
             </td>
             <?php if ($shown['orderDate']): ?><td class="data-table__muted eo-date<?= $row->orderDate === '' ? ' data-table__blank' : '' ?>" data-label="Aired"><?= ViewEscape::escape($row->orderDate) ?></td><?php endif; ?>
-            <td class="data-table__end"><?= Badge::html($row->stateLabel(), $row->stateTone(), small: true) ?><?php if ($row->note() !== ''): ?> <span class="eo-note"><?= ViewEscape::escape($row->note()) ?></span><?php endif; ?></td>
+            <td class="data-table__end"><span class="parts eo-state"><?= LineParts::htmlOf([Badge::html($row->stateLabel(), $row->stateTone(), small: true), $row->note() === '' ? '' : '<span class="eo-note">' . ViewEscape::escape($row->note()) . '</span>']) ?></span></td>
             <?php if ($shown['proofs']): ?><td class="data-table__muted eo-proofs<?= $row->proofs === [] ? ' data-table__blank' : '' ?>" data-label="Proofs"<?php if ($row->proofs !== []): ?><?= ValueTitle::attribute(implode(', ', $row->proofs)) ?><?php endif; ?>><span class="eo-clip"><?= ViewEscape::escape(implode(', ', $row->proofs)) ?></span></td><?php endif; ?>
         </tr>
     <?php endforeach; ?>

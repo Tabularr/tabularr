@@ -861,7 +861,8 @@ function refreshExceptionsField() {
             return badgeHtml(entry.folder, {small: true});
         });
         const rest = effective.length - shown.length;
-        folders.innerHTML = shown.join(" ") + (rest > 0 ? " " + badgeHtml("+" + formatCount(rest), {small: true, tone: "muted"}) : "");
+        // The folder chips are a row whose own gap sets them apart.
+        folders.innerHTML = shown.join("") + (rest > 0 ? badgeHtml("+" + formatCount(rest), {small: true, tone: "muted"}) : "");
     }
     refreshExceptionRows();
 }

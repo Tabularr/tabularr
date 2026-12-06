@@ -49,7 +49,7 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
         <td class="so-name"><span class="so-name__text"<?= ValueTitle::attribute($preview->name) ?>><?= ViewEscape::name($preview->name) ?></span></td>
         <td class="so-order" data-so-label="<?= $orderLabel ?>"><span class="so-order-name"><?= ViewEscape::name($orderName) ?></span><?php if ($orderKind !== ''): ?> <span class="so-order-kind"><?= ViewEscape::escape($orderKind) ?></span><?php endif; ?></td>
         <td data-so-label="Libraries"><?php foreach ($preview->libraries() as $library): ?><span class="so-library"<?= ValueTitle::attribute($library) ?>><?= ViewEscape::name($library) ?></span><?php endforeach; ?></td>
-        <td<?= $badges === [] ? '' : ' data-so-label="Watch History"' ?>><?php foreach ($badges as $badge): ?><?= Badge::html($badge['text'], $badge['tone'], small: true) ?> <?php endforeach; ?></td>
+        <td<?= $badges === [] ? '' : ' data-so-label="Watch History"' ?>><?= Badge::parts($badges, small: true) ?></td>
     </template></td>
     <td class="so-name"><div class="so-name__line">
         <?php if ($preview->plan !== null && !$preview->plan->isSame()): ?>
@@ -73,10 +73,10 @@ $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New O
     </td>
     <td class="so-episodes" data-so-label="Result">
         <?php if ($preview->problem !== ''): ?>
-            <?php // The reason is cut to two lines, so a long one never grows its row past the others, and the whole of it shows on hover.?>
-            <?= Badge::open(BadgeTone::Warning, small: true, wrap: true, attributes: ValueTitle::attributes(rtrim($preview->problem, '.'))) ?><span class="so-result__text"><?= ViewEscape::escape(rtrim($preview->problem, '.')) ?></span><?= Badge::close() ?>
+            <?php // The reason is a sentence, so it is muted text and not a chip, cut to two lines so a long one never grows its row past the others, and the whole of it shows on hover.?>
+            <span class="so-result__note"<?= ValueTitle::attribute($preview->problem) ?>><?= ViewEscape::escape($preview->problem) ?></span>
         <?php elseif ($summary !== null): ?>
-            <?= Badge::html($summary['text'], $summary['tone'], small: true) ?><?php if ($summary['of'] !== ''): ?> <span class="data-table__muted"><?= ViewEscape::escape($summary['of']) ?></span><?php endif; ?>
+            <?= Badge::html($summary['text'], $summary['tone'], small: true) ?>
         <?php endif; ?>
     </td>
 </tr>

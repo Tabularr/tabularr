@@ -88,7 +88,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
     <?php endif; ?>
     <?php if ($plan !== null): ?>
         <div class="so-sum">
-            <?php foreach ([...$preview->badges(), ...$preview->markBadges()] as $badge): ?><?= Badge::html($badge['text'], $badge['tone'], small: true) ?> <?php endforeach; ?>
+            <?= Badge::parts([...$preview->badges(), ...$preview->markBadges()], small: true) ?>
         </div>
     <?php endif; ?>
     <?php if ($shown && $plan !== null): ?>

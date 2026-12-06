@@ -12,6 +12,7 @@ use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\FirstSourceUndo;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
@@ -105,7 +106,7 @@ $actions = static function () use ($hasOffers, $canFetch, $titleId): void {
             <?php foreach ($lines as $line): ?>
                 <?php $vals = Json::encodeValue(['from' => 'tab', 'service' => $line->service, 'order' => $line->value]) ?? '{}'; ?>
                 <tr>
-                    <td><?= ViewEscape::name($line->name()) ?><?php if ($marksBest($line)): ?> <?= Badge::html('Best ' . $line->provider . ' fit', BadgeTone::Success, small: true) ?><?php endif; ?></td>
+                    <td><span class="parts"><?= LineParts::htmlOf([ViewEscape::name($line->name()), $marksBest($line) ? Badge::html('Best ' . $line->provider . ' fit', BadgeTone::Success, small: true) : '']) ?></span></td>
                     <td>
                         <div class="eo-fit">
                             <strong><?= ViewEscape::escape($line->sentence()) ?></strong>

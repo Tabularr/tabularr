@@ -111,7 +111,7 @@ $collapsed = $viewState['preview_collapsed'];
                                     data-verb="<?= ViewEscape::escape($action->pastParticiple()) ?>"
                                     data-step-ready="<?= $action->hasStep() ? '1' : '0' ?>"
                                     data-action="subtitles.run-action"
-                                    data-tooltip="Select subtitles first"><?= $actionIconHtml ?> <?= ViewEscape::escape($action->label()) ?> <?= Badge::html('', BadgeTone::Warning, small: true, mono: true, attributes: ['data-subtitle-part' => true, 'hidden' => true]) ?></button>
+                                    data-tooltip="Select subtitles first"><?= $actionIconHtml ?> <?= ViewEscape::escape($action->label()) ?><?= Badge::html('', BadgeTone::Warning, small: true, mono: true, attributes: ['data-subtitle-part' => true, 'hidden' => true]) ?></button>
                         <?php endforeach; ?>
                         <span class="sm-bar-more">
                             <button type="button" class="btn btn--xs btn--ghost" aria-haspopup="menu" aria-expanded="false" disabled

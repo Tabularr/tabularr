@@ -91,6 +91,19 @@
     line-height: 1.3;
 }
 
+/* Why a series cannot be set, a sentence in its Result cell, muted as Order Now's note is and cut
+   to two lines, so a long reason never grows its row past the others. The whole of it shows on hover. */
+.so-result__note {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.3;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
 /* An order's name in step two breaks only before its parenthesis, so "The Movie Database" stands
    over "(Production Seasons)" where the whole does not fit. */
 .so-order {
@@ -251,13 +264,6 @@
 
     /* The reason a series cannot be set is cut to two lines, which the row's 50 pixels hold, and
        its badge carries the whole reason on hover. */
-    .so-series .so-result__text {
-        display: -webkit-box;
-        overflow: hidden;
-        white-space: normal;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-    }
 
     /* Episodes holds one line, the count of files that are not right and of how many, so a badge
        never pushes its row taller than its neighbors. */

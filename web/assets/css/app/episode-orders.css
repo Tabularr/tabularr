@@ -211,6 +211,12 @@
     white-space: nowrap;
 }
 
+/* The state's chip and the note that says why the row is marked, a line of parts kept on one
+   line, so the row keeps the height of the rows that have no note. */
+.eo-state {
+    flex-wrap: nowrap;
+}
+
 /* On a stacked row the episode takes the room its line has left. */
 @container data-table-stack (width < 720px) {
     .eo-compare > tbody > tr > .eo-episode {

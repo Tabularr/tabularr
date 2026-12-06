@@ -17,6 +17,7 @@ use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\HelpIcon;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -131,8 +132,8 @@ foreach ($items as $item) {
                 <?php // The name cell cuts a long name short, so the mark that says why this
                       // backup stays goes in the status cell, where it is always seen.?>
                 <td class="data-table__fit settings-col-standard"><?= $item->id === $keptId
-                    ? Badge::html('Kept', BadgeTone::Info, attributes: ['data-tooltip' => 'Tabularr keeps this backup outside Retention Count until the next update.'])
-                        . ' ' . HelpIcon::popover('Kept Backup', 'This is the newest backup made before an update. Tabularr keeps it outside Retention Count until the next update makes another, because an older version of Tabularr offers to restore it when you go back.')
+                    ? '<span class="parts parts--inline">' . LineParts::htmlOf([Badge::html('Kept', BadgeTone::Info, attributes: ['data-tooltip' => 'Tabularr keeps this backup outside Retention Count until the next update.']),
+                        HelpIcon::popover('Kept Backup', 'This is the newest backup made before an update. Tabularr keeps it outside Retention Count until the next update makes another, because an older version of Tabularr offers to restore it when you go back.')]) . '</span>'
                     : match ($status) {
                     BackupStatus::Creating => Badge::html($status->label(), BadgeTone::Info, attributes: ['data-tooltip' => 'This backup is still being written or checked.', 'data-backup-status' => true]),
                     BackupStatus::Stopped => Badge::html($status->label(), BadgeTone::Warning, attributes: ['data-tooltip' => 'This backup stopped before it finished, so it has no file. Its row goes a day after it stopped.']),

@@ -163,7 +163,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('<span class="pm-way__mark">' . Icon::EpisodeWayUseOrder->html() . '</span>', $html);
         self::assertStringContainsString('<span class="pm-way__mark">' . Icon::EpisodeWayRename->html() . '</span>', $html);
         self::assertStringContainsString(' Use TMDB Seasons in Tabularr</button>', $html);
-        self::assertStringContainsString('<p class="pm-way__name"><bdi>Use TMDB Seasons in Tabularr and in Plex</bdi>', $html);
+        self::assertStringContainsString('<p class="pm-way__name"><span class="parts"><span><bdi>Use TMDB Seasons in Tabularr and in Plex</bdi></span>', $html);
         self::assertStringContainsString('<span class="pm-shows__right">' . Icon::StatusCompleted->html('pm-shows__check') . ' ', $html);
     }
 

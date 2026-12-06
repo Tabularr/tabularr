@@ -39,8 +39,11 @@ final class EpisodeCompareBodyViewTest extends TestCase
             $this->row(EpisodeMatchState::Review, EpisodeOrderFit::Review),
         ]);
 
-        self::assertStringContainsString('<span class="eo-note">Needs Review</span></td>', $html);
+        // The chip and the note are a line of parts, which stand --space-6 apart on one line, so
+        // the note never touches the chip and the row keeps its height.
+        self::assertMatchesRegularExpression('~<td class="data-table__end"><span class="parts eo-state"><span><span class="badge[^"]*">Review</span></span> <span><span class="eo-note">Needs Review</span></span></span></td>~', $html);
         self::assertSame(1, substr_count($html, 'eo-note'));
+        self::assertMatchesRegularExpression('~\.eo-state \{\s*flex-wrap: nowrap;~', (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/episode-orders.css'));
         self::assertSame(1, substr_count($html, 'eo-episode--choice'), 'A sure match shows its episode instead.');
     }
 

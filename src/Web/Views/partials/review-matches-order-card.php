@@ -14,6 +14,7 @@ use App\Web\Presenters\EpisodeOrderWay;
 use App\Web\Presenters\EpisodeOrderWayAction;
 use App\Web\Presenters\EpisodeOrderWayState;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\LineParts;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\RowMenu;
 use App\Web\Presenters\SiteIdLink;
@@ -134,7 +135,7 @@ $placed = $seasonDoneIndex !== null || ($doneAt !== 'menu' && ($wayUndo || $wayU
                         <?php $wayIconHtml = $way->icon->html(); ?>
                         <span class="pm-way__mark"><?= $wayIconHtml ?></span>
                         <div>
-                            <p class="pm-way__name"><?= ViewEscape::name($way->name) ?><?php if ($way->state === EpisodeOrderWayState::Best): ?> <?= Badge::html('Fits this series best', BadgeTone::Accent, small: true) ?><?php elseif ($way->mark !== ''): ?> <?= Badge::html($way->mark, small: true) ?><?php endif; ?></p>
+                            <p class="pm-way__name"><span class="parts"><?= LineParts::htmlOf([ViewEscape::name($way->name), $way->state === EpisodeOrderWayState::Best ? Badge::html('Fits this series best', BadgeTone::Accent, small: true) : ($way->mark !== '' ? Badge::html($way->mark, small: true) : '')]) ?></span></p>
                             <p class="pm-way__why"><?= ViewEscape::escape($way->why()) ?></p>
                         </div>
                         <?php $undoHere = $wayUndo && $way === $useWay; ?>

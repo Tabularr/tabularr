@@ -51,6 +51,20 @@ final readonly class Badge
     }
 
     /**
+     * Several chips as the parts of one line, which stand the gap every line of parts uses apart,
+     * or '' for none.
+     *
+     * @param list<array{text: string, tone: BadgeTone}> $badges
+     * @param bool $small The size for a dense row.
+     */
+    public static function parts(array $badges, bool $small = false): string
+    {
+        $chips = array_map(static fn(array $badge): string => self::html($badge['text'], $badge['tone'], small: $small), $badges);
+
+        return $chips === [] ? '' : '<span class="parts">' . LineParts::htmlOf($chips) . '</span>';
+    }
+
+    /**
      * The start of a badge whose label the view writes, up to `close()`.
      *
      * @param BadgeTone                    $tone       The fill, the edge and the text color.
