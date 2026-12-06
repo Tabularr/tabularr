@@ -77,7 +77,7 @@ The search field above the list keeps the series of the group you are on whose n
 
 The line under a series' name gives its status, how many seasons and episodes you have, the order Plex shows it in, and the order Tabularr numbers it by, with where Tabularr's order came from, such as "Plex: the library's default, The Movie Database (Aired) · Tabularr: TMDB Aired, from Sonarr". Tabularr's order says "your choice" when you chose it with *Use in Tabularr*, and otherwise names where it came from, such as the media manager that names the files, the media server, or the library path.
 
-A series that sets no order of its own in Plex follows its library's default, and the line names that order, such as "Plex: the library's default, The Movie Database (Aired)". A Plex library of shows offers two orders, *The Movie Database* and *Alternate*, and the line calls Alternate "Alternate, which is TVDB Aired", because a series on its library's default in an Alternate library follows TVDB's aired order. Plex follows exactly the order its library names, and does not choose an order by your files. Tabularr reads each library's default order when it reads every library of your Plex server, such as in *Get Latest from Plex*, and when it reads a series for [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex). A first scan and a scan of selected folders don't read it, so until one of those reads it, the line says "the library's default order".
+A series that sets no order of its own in Plex follows its library's default, and the line names that order, such as "Plex: the library's default, The Movie Database (Aired)". A Plex library of shows offers two orders, *The Movie Database* and *Alternate*, and the line calls Alternate "Alternate, which is TVDB Aired", because a series on its library's default in an Alternate library follows TVDB's aired order. Plex follows exactly the order its library names, and does not choose an order by your files. Tabularr reads each library's default order when it reads every library of your Plex server, such as in *Get Latest from Plex*, and when it reads a series for [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex). A first scan and a scan of selected folders read the order of each library of shows they reach whose order Tabularr doesn't know yet, so the line names it right after the first scan. Until a read has stored it, the line says "the library's default order".
 
 Each row has a table of the episodes in each season, with a column for each season and *Specials* first. Its rows are *On Disk*, which counts your files, each TMDB order Tabularr has counted, and *TVDB Aired*. The order that fits best says *Fits Best* beside its name. A series with more seasons than fit across the page scrolls sideways inside its table, and the names of the rows stay in place.
 
@@ -93,9 +93,9 @@ The order Tabularr numbers the series by is tagged *Used in Tabularr*. Beside th
 | "Offered (Library Default)" | The series follows its library's default, which is this order. |
 | *Offered* | Plex offers the order, and the series is not set to it. |
 | *Not offered* | Plex doesn't list the order for the series. |
-| "Current until" and a day | The series is set to TVDB's order, which Plex offers until that day. "Library Default until" and a day say the same of a series that follows its library's default. |
+| "Plex stopped offering it on" and a day | Plex no longer offers TVDB's orders. "Current, but Plex stopped offering it on" and a day says that the series is still set to TVDB's order, and "Library Default, but Plex stopped offering it on" and a day says the same of a series that follows its library's default. |
 
-*TVDB Aired* says until when Plex offers TVDB's orders.
+*TVDB Aired* says on which day Plex stopped offering TVDB's orders.
 
 The name of each order opens a menu, which the arrow beside the name points to, and a note above the table says so until you close it with its X. The menu has three choices:
 

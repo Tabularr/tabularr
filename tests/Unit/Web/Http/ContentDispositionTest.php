@@ -39,4 +39,20 @@ final class ContentDispositionTest extends TestCase
         self::assertSame('episodes.csv', ContentDisposition::fileName(' ..?? ', 'csv', 'episodes'));
         self::assertSame(120, mb_strlen(ContentDisposition::fileName(str_repeat('é', 300), 'csv', 'episodes')) - 4, 'A long name is cut to 120 characters before its extension.');
     }
+
+    /** Windows refuses a backslash in a file name as it refuses a slash, so a browser there would save the file under a name of its own. */
+    public function testAFileNameOfWordsLosesABackslash(): void
+    {
+        self::assertSame('AC DC - Aired.csv', ContentDisposition::fileName('AC\\DC - Aired', 'csv', 'episodes'));
+    }
+
+    /**
+     * A character that only turns the text around, such as a right-to-left override, would show
+     * the saved name with its end first, so the extension a person reads would not be the file's.
+     */
+    public function testAFileNameOfWordsLosesTheCharactersThatTurnTextAround(): void
+    {
+        self::assertSame('Show cod.exe - Aired.csv', ContentDisposition::fileName("Show \u{202E}cod.exe\u{202C} - Aired", 'csv', 'episodes'));
+        self::assertSame('Show - Aired.csv', ContentDisposition::fileName("Show \u{2066}\u{200F} - Aired", 'csv', 'episodes'));
+    }
 }

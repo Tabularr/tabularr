@@ -260,15 +260,30 @@ All notable changes to this project are documented here. The format follows
   that a statement reads is held by a test of that statement's plan.** 67 of them now have a test
   that plans the statement the app runs on a large library's statistics and fails when the index
   leaves the plan, and two that serve only a foreign key's cascade are kept with that reason, so
-  the list of indexes no plan test names lost 69 rows. Five stay on it, because no statement of
-  the app reads them on a large library.
+  the list of indexes no plan test names lost 69 rows. Five more that no statement of the app reads
+  on a large library are kept with the reason each is not read, because no index is removed, so the
+  list lost 74 rows and names only indexes still owed a plan test.
 - **UI — An Episode Matching card says which order Plex shows a series in and which order Tabularr
   numbers it by.** The line under a series' name reads, for example, *Plex: the library's default,
   The Movie Database (Aired) · Tabularr: TMDB Aired, from Sonarr*, naming where Tabularr's order came
   from, and *your choice* for one you chose. A library set to Alternate reads *Alternate, which is
   TVDB Aired*. The row of the order Tabularr uses is tagged *Used in Tabularr*, and *In Plex* says
   *Offered (Current)* on the order the series is set to in Plex, *Offered (Library Default)* on its
-  library's order where the series follows its library, and *Current until December 3* on TVDB's.
+  library's order where the series follows its library, and on TVDB's, where it said *Until
+  December 3, 2026* after that day had passed, *Plex stopped offering it on December 3, 2026*, as
+  the warning of Set Episode Order in Plex now says too.
+
+- **UI — Set Episode Order in Plex calls TMDB by the name the rest of Tabularr uses.** The
+  tooltip of *Look for New Orders*, the line it shows when it is done, and the note over a series
+  whose TMDB orders Plex has not listed yet say TMDB where they said The Movie Database. The note
+  now reads *Plex lists only TMDB's aired order for this series*. The orders in the menus keep the
+  names Plex gives them, such as *The Movie Database (Aired)*.
+
+- **UI — The selection bar of the Title Tags page stays in reach down a long list.** *Set Group*,
+  *Set Appearance…*, *Archive*, *Direction*, *Unlink…*, and *Clear* stay pinned under the page's
+  title while the list of tags or a connection's *Imported* list scrolls, as the toolbars of the
+  Events, Logs, and Trash pages do, where the bar scrolled away with the list and could stop
+  half under the title.
 
 - **UI — The comparison of Episode Matching names its Baseline and Compared choices, and stays in
   sight.** A line under each menu of *Compare* says how its choice shows in the season tables, in
@@ -276,7 +291,9 @@ All notable changes to this project are documented here. The format follows
   and the second menu's row *Compared*, where it said *Marked*, with its seasons that differ from
   the baseline in blue rather than teal. The toolbar that holds *Compare* stays pinned under the top
   bar while the page scrolls, on every view of Metadata Matches, and the filters of New Subtitles
-  stay pinned the same way.
+  and the chips, *All Runs*, and the search box of Staged Files stay pinned the same way. On the
+  Events, Logs, and Trash pages of Settings, the list's filters, search box, and column headings
+  stay pinned under the page's title and *Save* while the list scrolls.
 
 - **Tasks — Rename to Episode Order is named Rename Files to Episode Order.** Presets, schedules,
   and triggers that Tabularr named after the task take the new name, a settings file exported
@@ -311,6 +328,33 @@ All notable changes to this project are documented here. The format follows
   database whose media server files had not been analyzed yet, as on a new install whose media
   server is read outside a library scan until the night's maintenance, read every file of each
   media server for each count.
+
+- **Performance — A library scan's check of the files a media server has not listed yet takes
+  seconds where it took minutes.** The *Unlisted files* step of a scan keys the folders a media
+  server holds once and looks each changed file up among them, where it compared every file with
+  every folder, and it records the reads it owes the server 500 to a transaction. The state of
+  each media server library it reads keys the library's folders once too, where it compared every
+  title with every library again under every library path. On a lab copy of a library of
+  690,831 files read by Plex, Jellyfin, and Emby, the step took 15 s for Emby where it took 252 s
+  on a scan that changed no file, the scan of 10,000 changed files went from 1,090 s to 742 s,
+  and the first scan after a busy week went from 1,818 s to 1,276 s, with Jellyfin's part of it
+  from 479 s to 5 s.
+
+- **Connections — A change to a Plex music library is read by its album.** Get Recent Changes from
+  Managers and Servers, and a scan's later pass over the titles it changed, read the tracks of the
+  changed albums by Plex's ID for each album, 200 albums in a request. Before, they read every
+  album of each artist folder that changed, and the whole music library once more than 50 artist
+  folders changed. A Plex that does not answer with exactly the albums asked for is read by artist
+  folder as before.
+
+- **Tasks — The Monitor dialog of a scan shows each step's state, its own count, and what it waits
+  for on lines of their own.** Each step's row has a column for its state, which is waiting,
+  running, done, nothing to do, stopped, or failed, and a count of the step's own work only, such
+  as the titles the merge step merged of the titles it has to merge, which stays empty until the
+  step starts. A step that waits for another is drawn as waiting and says in a sentence under its
+  name what it waits for, as in "TVDB waits for Sonarr to answer first.", where TVDB and
+  TMDB showed 938 of 938 while they waited, and a note about a step's work has a line of its own
+  under its name rather than sharing the row with the count.
 
 - **Performance — Automatic MediaInfo Workers reaches its number of reads within the first seconds
   of a read.** When MediaInfo Workers is Automatic, the measuring that doubles the reads at the
@@ -950,6 +994,76 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A title folder is never moved onto a folder or file that is already there.** Rename
+  Title Folders to Match Media Manager and the Shorten the Title Folder option of Shorten Long Paths
+  for Windows asked Sonarr or Radarr to move a title folder even when a folder of the new name was
+  already beside it, and the media manager then moved the title's files into that folder and
+  replaced any file of the same name. Such a folder now keeps its name, nothing is asked, and the
+  run's result says which folder is in the way. Two titles of one run whose shorter names would be
+  the same no longer both take it either.
+
+- **Library — A title folder that Sonarr or Radarr moved is followed even when the run could not
+  ask whether the move finished.** When the media manager took the request and then stopped
+  answering, Shorten the Title Folder said the folder kept its name while it was already at its
+  new name, and the title stayed at its old path until the next scan. The run now looks at the
+  folder itself, so the title and its files follow it at once. A reason quoted from the media
+  manager also no longer ends a sentence with two periods.
+
+- **Tasks — A name that holds a direction override no longer turns a run's sentence around.** A
+  folder or file whose name holds a right-to-left override, or a similar invisible direction
+  character, reversed the rest of the sentence on the Task Dashboard row, in Run Info, in a toast,
+  and in a desktop notification. Those characters are now shown as their escape, such as
+  `\u{202e}`, as the Events page and the logs already show them.
+
+- **Backup — A backup's download address is written to the log without its ticket.** The line the
+  log writes for a slow request named a backup download's one-minute ticket in full, and it now
+  shows it as hidden, as it shows the other secrets an address can carry.
+
+- **Desktop — A desktop notification never cuts a character in half.** The notification shortens
+  a long sentence to 600 characters, and it counted an emoji or another character outside the
+  Basic Multilingual Plane as two, so a cut there left half a character at the end. It now counts
+  and cuts whole characters, as the Task Dashboard row does.
+- **Connections — A match confirmed on Metadata Matches right after Add to Plex reaches Plex.**
+  Add to Plex now keeps which libraries hold the Tabularr Metadata Provider in their agent as soon
+  as it gives them the agent, so a title confirmed on Metadata Matches in such a library is
+  refreshed in Plex once its details are fetched, and the line after *Confirm* says so. Until
+  Plex's next sync, such a title was fetched again but never refreshed in Plex, and the line named
+  no Plex.
+
+- **Tasks — The Monitor dialog of a scan drops a step the scan drops.** A scan that finds no folder
+  for a media manager or media server once it has walked the files leaves that step out of its
+  plan, and the Monitor dialog, opened before then, kept the step's row waiting to the end. The
+  row now leaves the list when the scan drops the step.
+- **Processing — Fix Subtitle Files and Clean Subtitle Files keep a time that dialogue reads out
+  and remove a timing line written with a tilde.** A line such as "At 00:00:10,000 we leave." lost
+  its time, because a whole time alone was taken for a stray timing line, and a timing line written
+  as "00:01:02,000 ~ 00:01:04,000" left its tilde in the cue's text. A time inside a sentence now
+  stays, and a timing line joined by a tilde is removed whole, as one joined by an arrow is.
+- **UI — The video preview draws one subtitle track after a quick change of bitmap track.** Choosing
+  a VobSub track while a PGS or DVB track was still loading left both drawing over the video, one
+  on top of the other. Only the track chosen last is drawn now, and a track that finishes loading
+  after the preview closed draws nothing.
+- **UI — Pages that follow live updates catch up after the connection drops and comes back.** A
+  restart of Tabularr drops the connection for a moment, and the browser reconnects on its own, but
+  the pages were never told, so what changed meanwhile, such as a check of a script task, waited for
+  a reload. Each page now reads what it shows again when the connection comes back, and Settings →
+  Script Tasks also reads its list when the connection first opens, so a row no longer stays at
+  Checking after its check has ended.
+- **Tasks — The Task Dashboard keeps a finished run's results in its Results cell.** A run sends its
+  last update twice as it ends, and the second one replaced the counts the dashboard had drawn, such
+  as "6 checked" and "No samples", with the word Completed until the page was loaded again. With
+  Active Now off, a run that ended showed Completed without its counts. The row now keeps what the
+  server drew, and a run that ends while its row shows its progress has its results drawn.
+- **UI — Run Task's folder step keeps a long or right-to-left library name in its place.** A library
+  name of 300 characters pushed the folder's own name out of its row, ran the line under the list
+  under Select All, and ran a crumb past the edge of the picker, and a right-to-left name turned the
+  rest of its sentence around. The note after a path now stops at half the row, a crumb and the line
+  under the list break a long name, the line stops at two lines with the whole sentence on hover,
+  and each library name keeps its direction to itself.
+- **UI — An exported episode list's file name loses a backslash and the characters that turn text
+  around.** A series named "AC\DC" was offered as "AC\DC - Aired.csv", which Windows does not save
+  under that name, and a right-to-left override in a name showed the saved file's name back to front.
+  Both are left out of the name now.
 - **UI — The top bar's More Pages menu closes when its button leaves the bar.** Widening the window
   while the menu was open hid the three-dot button but left an empty menu hanging under the bar.
   The menu is also named More Pages for a screen reader, as its button is.
@@ -1027,6 +1141,31 @@ All notable changes to this project are documented here. The format follows
   the *Watch* column. Dry runs names the *Deferred* and *All* tabs, Schedules names *Monitor for
   Changes*, Notifications marks each event's name, and Your first API call shows all three tasks
   the search for `release` finds, under a tab named Linux and macOS.
+- **Desktop — The Mac app checks the server's signature as strictly as macOS's own codesign does.**
+  A server program whose file holds anything its signature does not cover is refused like a
+  program that Tabularr did not sign, and the start screen names it.
+
+- **Desktop — Tabularr refuses a launch whose arguments are not text, and says so.** A first
+  launch with such an argument showed nothing and ended at once, on every system, and now it shows
+  the message that names the argument, as it does for any option it does not know. On Windows, a
+  message that hands the open app arguments that are not text no longer opens a window, as on a Mac
+  and on Linux.
+
+- **Desktop — On a Mac, a later launch of Tabularr is answered even while another program holds
+  its way in.** The open app reads each later launch for at most five seconds and refuses one
+  longer than any launch can be, so a program that connects to it and keeps sending can no longer
+  keep every later launch from bringing Tabularr to the front.
+
+- **Desktop — The Linux start screen calls a program another copy of Tabularr only when it runs the
+  package's own file.** A program of your account that runs its own file where its own view of the
+  folders puts the package's path is now called another program, as any other program of the
+  account is.
+
+- **Deploy — A release's Homebrew server is signed by the same team as its Mac app.** The release
+  check reads each Mac signature's team from its Developer ID certificate, and refuses a Homebrew
+  tarball signed by another team than the Mac app's disk image, because the Mac app would refuse
+  that server.
+
 - **Docs — The manual's Media Table and Settings pages say what the app does.** Schedules said the
   scheduler rules were on System Schedules, which are on Settings, Tasks. Filters and Title Tags
   named a General source the column picker calls Container. The media panel page said Settings,
@@ -1066,10 +1205,17 @@ All notable changes to this project are documented here. The format follows
   search box shrank below 280 pixels once every other control had given way. Back, Forward, and
   Reload now leave the top bar last, as they do in a window under 960 pixels, and Alt+Left,
   Alt+Right, and F5 still go back, go forward, and reload.
-- **Connections — A card names the order a Plex library follows soon after a first scan.**
-  Tabularr reads a library's default order only when it reads every library of the Plex server,
-  which a first scan and a scan of selected folders don't do, so a card said only *the library's
-  default order* until the next such reading. Reading a series in Set Episode Order in Plex now
+- **UI — A group of Episode Matching lists the series it counts while Tabularr regroups many
+  series.** Just after a connection was turned on or off, or during a first scan, a group counted
+  the series it held before while its list left out each series that had moved, so Ready to Switch
+  could count 135 series and say that no series was in the group. The list now holds the series
+  the count counts until the background runner has stored the new groups.
+- **Connections — A card names the order a Plex library follows right after a first scan.**
+  Tabularr read a library's default order only when it read every library of the Plex server, which
+  a first scan and a scan of selected folders don't do, so a card said only *the library's default
+  order* until the next such reading. A first scan and a scan of selected folders now read the
+  default order of each Plex library of shows they reach whose order Tabularr does not know yet, one
+  request a library, so a later scan asks nothing new. Reading a series in Set Episode Order in Plex
   stores the order of each library that holds it too.
 
 - **UI — The button that copies a title shows wherever the pointer is beside the title.** On the

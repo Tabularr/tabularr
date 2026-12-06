@@ -1123,7 +1123,7 @@ Outside the libraries it holds whole, a scan over selected paths reads what this
 | Source | A scan over selected paths reads |
 |---|---|
 | Jellyfin, Emby | Each title in its paths by the ID the server gave it, else by an ID the change feed gave it, else on Emby by its TheTVDB or TMDB ID through `AnyProviderIdEquals` in the libraries that hold its folder, else by its name there, and then that title's seasons and episodes alone. Jellyfin ignores `AnyProviderIdEquals`, so it is asked by name |
-| Plex | Each title by its rating key, else by an ID the change feed gave it, else by its name in the sections that hold its folder, and then that title's children and leaves alone |
+| Plex | Each title by its rating key, else by an ID the change feed gave it, else by its name in the sections that hold its folder, and then that title's children and leaves alone. A listing of the sections also reads the default episode order of each library of shows its paths lie in whose order no read has stored, one request to the section's `prefs` a library, which a pass over every library reads anyway, so a later scan asks nothing new |
 | Sonarr, Radarr, Lidarr | Each title by the ID stored for it, else by the ID in its folder name, else through the record of the import that wrote its files, else not at all |
 | TMDB, TheTVDB | The titles in its paths that the scan found or that owe a fetch |
 | The change feed of each media server | One listing of the changes, which is the only request it sends that is not about its own titles |
@@ -1718,11 +1718,20 @@ Three read paths bound this work on a plain pass:
   itself, at its folder when it has one, and the titles beside it are still searched for. A title left out that has no path keeps the
   walk of the full scope, as the dispatch gives it. Force passes keep their existing fetch,
   walk, and sweep rules.
-- A plain pass over a Plex music section reads the artist folders in scope rather than paging
-  the section, through `PlexSyncService::readScopedArtists()`. Paging the section for one changed
-  album reads every artist, album, and track, about 1,900 tracks in ten pages on the lab's
-  library. A scope naming the section root, or more artist folders than
-  `SettingsRegistry::MEDIASERVER_MAX_SCOPED_MUSIC_ARTISTS`, still walks it. Plex is asked for
+- A plain pass over a Plex music section reads the albums in scope by their Plex IDs rather than
+  paging the section, through `PlexSyncService::readAlbumsById()`. Paging the section for one
+  changed album reads every artist, album, and track, about 1,900 tracks in ten pages on the lab's
+  library and 296,286 tracks in about 29 s on the large copy. An album's ID is the one Plex's
+  change feed gave for a changed track of it, its `parentRatingKey`, or else the one stored with
+  its Plex row. The pass asks for the tracks of up to `SettingsRegistry::PLEX_ALBUMS_PER_REQUEST`
+  albums at a time, `type=10&album.id=a,b,...`, and checks that the answer holds tracks of every
+  album it asked for and of no other. A Plex that does not know the filter lists every track of
+  the section, and an ID Plex no longer holds lists none, so either answer, an album with no ID
+  yet, an album left out, or a page that fails sends the pass to the artist folders in scope, and
+  the proof below holds for both reads.
+- The artist folders in scope are read through `PlexSyncService::readScopedArtists()`. A scope
+  naming the section root, or more artist folders than
+  `SettingsRegistry::MEDIASERVER_MAX_SCOPED_MUSIC_ARTISTS`, walks the section. Plex is asked for
   the tracks under each folder's path, `type=10&file=`, and never for an artist named as the
   folder, because Plex files a folder under the artist its tags name: on the lab's Plex the
   folder `6ix9ine` belongs to the artist "Tekashi 6ix9ine", and a lookup by name left 4 of 35

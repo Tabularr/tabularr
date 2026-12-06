@@ -335,6 +335,42 @@ describe('updateTaskActivityProgress()', () => {
         expect(window.htmx.trigger).toHaveBeenCalledWith(activeResults, 'refresh');
     });
 
+    it('keeps the results the server drew when a finished run sends its last event again', () => {
+        const historyResults = document.createElement('div');
+        historyResults.id = 'td-history-results';
+        dashboard.appendChild(historyResults);
+        // The refresh after the first completed event already drew the row with its counts, and
+        // the card is gone. A run sends a second completed event as its worker closes.
+        dashboard.insertAdjacentHTML('beforeend', `
+            <div id="td-history-job-42" class="td-row td-is-completed" data-task-status="completed">
+                <span class="td-row-status-text">Completed</span>
+                <span data-task-progress-label><span class="td-summary-line">6 checked</span><span class="td-summary-line">No samples</span></span>
+            </div>`);
+
+        updateTaskActivityProgress({task_job_id: 42, status: 'completed', percent: 100});
+
+        expect(document.querySelector('#td-history-job-42 [data-task-progress-label]')?.textContent).toBe('6 checkedNo samples');
+        expect(window.htmx.trigger).not.toHaveBeenCalled();
+    });
+
+    it('asks the server for the results of a run that ends while Active Now draws no card', () => {
+        const historyResults = document.createElement('div');
+        historyResults.id = 'td-history-results';
+        activeResults.dataset.activeNow = 'off';
+        dashboard.appendChild(historyResults);
+        dashboard.insertAdjacentHTML('beforeend', `
+            <div id="td-history-job-42" class="td-row td-is-running" data-task-status="running">
+                <span class="td-row-status-text">Running</span>
+                <div data-task-progress-fill style="width: 42%"></div>
+                <span data-task-progress-label>42% complete</span>
+            </div>`);
+
+        updateTaskActivityProgress({task_job_id: 42, status: 'completed', percent: 100});
+
+        expect(document.querySelector('#td-history-job-42 .td-row-status-text')?.textContent).toBe('Completed');
+        expect(window.htmx.trigger).toHaveBeenCalledWith(historyResults, 'refresh');
+    });
+
     it('refreshes history when a job finishes that was not yet in the list', () => {
         const historyResults = document.createElement('div');
         historyResults.id = 'td-history-results';

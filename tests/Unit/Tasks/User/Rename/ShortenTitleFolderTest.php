@@ -117,7 +117,7 @@ final class ShortenTitleFolderTest extends TestCase
 
     /**
      * @param array<string, mixed> $options
-     * @param 'moves'|'refuses'|'elsewhere'|null $manager what the media manager does, or null when none holds the title
+     * @param 'moves'|'refuses'|'elsewhere'|'moves unconfirmed'|'unconfirmed'|null $manager what the media manager does, or null when none holds the title
      */
     private function runTask(BatchContext $batch, bool $dryRun, array $options, ?string $manager = 'moves'): void
     {
@@ -227,7 +227,12 @@ final class ShortenTitleFolderTest extends TestCase
         return new MediaServerFolderIds($libraries, $registry);
     }
 
-    /** A media manager that moves the folder on the disk, as Sonarr does, refuses the request, or holds the title at another folder. */
+    /**
+     * A media manager that moves the folder on the disk, as Sonarr does, refuses the request, or
+     * holds the title at another folder. `moves unconfirmed` moves it and then cannot be asked
+     * whether the move finished, and `unconfirmed` accepts the request, moves nothing, and cannot
+     * be asked either.
+     */
     private function renamer(string $does, bool $dryRun): MediaManagerFolderRenamer
     {
         $renamer = self::createStub(MediaManagerFolderRenamer::class);
@@ -240,13 +245,15 @@ final class ShortenTitleFolderTest extends TestCase
                 return Result::noOp('The media manager holds the title at another folder.');
             }
             $newPath = dirname($titlePath) . '/' . $name;
-            if (!$dryRun) {
+            if (!$dryRun && $does !== 'unconfirmed') {
                 rename($titlePath, $newPath);
             }
 
             return Result::successWithObject(new MediaManagerFolderRename($name, MediaManagerFolderRenameState::Requested, newTitlePath: $newPath, itemId: 5, managerId: 'tvdb-442839'));
         });
-        $renamer->method('awaitTitleFolderMove')->willReturn(Result::success());
+        $renamer->method('awaitTitleFolderMove')->willReturn(
+            in_array($does, ['moves unconfirmed', 'unconfirmed'], true) ? Result::commandFailure('Could not read the command queue of Main.') : Result::success(),
+        );
 
         return $renamer;
     }
@@ -486,6 +493,42 @@ final class ShortenTitleFolderTest extends TestCase
     }
 
     /**
+     * A media manager that accepted the move and then could not be asked whether it finished may
+     * have moved the folder anyway, so the disk decides: a folder seen at its new path is moved,
+     * and the title, its files, and the run's closing sentence follow it.
+     */
+    public function testAMoveTheMediaManagerMadeWithoutConfirmingItIsFollowed(): void
+    {
+        [$one, $two, $batch] = $this->twoEpisodes();
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true], manager: 'moves unconfirmed');
+
+        self::assertDirectoryDoesNotExist($this->root . '/' . self::FOLDER);
+        self::assertContains('library ' . self::FOLDER . ' > ' . self::SHORTER, $this->asked, 'the title and its files keep their rows at the new folder');
+        self::assertTrue($batch->getOutcome($one)?->changed, $this->text($batch, $one));
+        self::assertTrue($batch->getOutcome($two)?->changed, $this->text($batch, $two));
+        self::assertSame('The title folder "' . self::FOLDER . '" was renamed to "' . self::SHORTER . '" through Main, which let 2 files of this run fit.', $this->task?->closingNote());
+    }
+
+    /**
+     * A move the media manager accepted, did not make, and could not be asked about keeps the
+     * folder, and the reason ends with one period, not with the period of the media manager's
+     * message and another of the sentence around it.
+     */
+    public function testAMoveNeitherMadeNorConfirmedKeepsTheFolderAndEndsItsReasonOnce(): void
+    {
+        [, $two, $batch] = $this->twoEpisodes();
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true], manager: 'unconfirmed');
+
+        self::assertDirectoryExists($this->root . '/' . self::FOLDER);
+        self::assertTrue($batch->getOutcome($two)?->isFailed());
+        self::assertStringContainsString('because Main was asked to move it, and did not finish: Could not read the command queue of Main.', $this->text($batch, $two));
+        self::assertStringNotContainsString('of Main..', $this->text($batch, $two));
+        self::assertStringNotContainsString('of Main..', $this->task?->closingNote() ?? '');
+    }
+
+    /**
      * A folder name a person kept before the run comes back when the media manager refuses the
      * move, because the folder never moved and the shortened name kept for it names no folder.
      */
@@ -512,6 +555,56 @@ final class ShortenTitleFolderTest extends TestCase
         self::assertDirectoryExists($this->root . '/' . self::FOLDER);
         self::assertTrue($batch->getOutcome($one)?->isFailed());
         self::assertSame(['keep ' . self::SHORTER . ' ', 'move ' . self::SHORTER, 'forget ' . self::SHORTER], $this->asked);
+    }
+
+    /**
+     * A folder already beside the title folder under its shorter name keeps the title folder
+     * where it is and asks the media manager nothing, in a dry run and in a real run, because
+     * Sonarr and Radarr move a folder onto one that is there by moving the files into it and
+     * replacing any file of the same name, and on a lab guest Radarr 6 replaced one that way.
+     */
+    public function testAShorterNameAlreadyBesideTheFolderKeepsTheFolderAndAsksNothing(): void
+    {
+        foreach ([true, false] as $dryRun) {
+            [$one, , $batch] = $this->twoEpisodes();
+            mkdir($this->root . '/' . self::SHORTER . '/Season 01', 0o777, true);
+            $kept = $this->root . '/' . self::SHORTER . '/Season 01/' . self::episode(1);
+            file_put_contents($kept, 'a file a person keeps');
+            $this->asked = [];
+
+            $this->runTask($batch, $dryRun, ['shorten_title_folder' => true]);
+
+            self::assertTrue($batch->getOutcome($one)?->isFailed());
+            self::assertStringContainsString('Shorten the Title Folder leaves the folder "' . self::FOLDER . '" as it is, because a folder or file named "' . self::SHORTER . '" is already beside it, and Main would move the files into that folder and replace any file of the same name.', $this->text($batch, $one));
+            self::assertSame([], $this->asked, 'nothing is kept or asked');
+            self::assertSame('a file a person keeps', file_get_contents($kept));
+            self::assertDirectoryExists($this->root . '/' . self::FOLDER);
+        }
+    }
+
+    /**
+     * Two title folders of one run whose shorter names are the same do not both take it: the
+     * first planned keeps the name and the second keeps its folder, in a dry run too, where the
+     * first does not move and so cannot show the second that the name is taken.
+     */
+    public function testTwoTitlesOfOneRunWhoseShorterNamesAreTheSameDoNotBothTakeIt(): void
+    {
+        [$one, $two] = $this->twoEpisodes();
+        $other = 'A Journey Through Another World - Raising Kids X... (2024) {tvdb-442839}';
+        mkdir($this->root . '/' . $other . '/Season 01', 0o777, true);
+        $files = [$one, $two];
+        foreach ([1, 2] as $number) {
+            file_put_contents($this->root . '/' . $other . '/Season 01/' . self::episode($number), 'other ' . $number);
+            $files[] = new TaskRunFile($this->root . '/' . $other . '/Season 01/' . self::episode($number));
+        }
+        $batch = new BatchContext($files);
+
+        $this->runTask($batch, true, ['shorten_title_folder' => true]);
+
+        self::assertFalse($batch->getOutcome($one)?->isFailed(), $this->text($batch, $one));
+        self::assertTrue($batch->getOutcome($files[2])?->isFailed());
+        self::assertStringContainsString('because the title folder "' . self::FOLDER . '" of this run would take the same shorter name "' . self::SHORTER . '", and two titles cannot share a folder.', $this->text($batch, $files[2]));
+        self::assertSame(['move ' . self::SHORTER], $this->asked, 'only the first title is asked about');
     }
 
     /** A floor the cut cannot keep leaves the folder, and says so. */

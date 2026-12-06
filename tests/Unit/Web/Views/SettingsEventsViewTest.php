@@ -52,14 +52,14 @@ final class SettingsEventsViewTest extends TestCase
         $html = $this->renderPage();
 
         self::assertMatchesRegularExpression(
-            '/<div id="events-filters" class="card card--flush" data-settings-form-exclude>/',
+            '/<div id="events-filters" class="card card--flush card--clip" data-settings-form-exclude>/',
             $html,
         );
         self::assertStringNotContainsString('<form id="events-filters"', $html);
         self::assertStringNotContainsString('>Apply<', $html);
         self::assertSame(2, substr_count($html, 'hx-trigger="change"'), 'both comboboxes reload the table on change');
         self::assertStringContainsString('hx-trigger="input changed delay:400ms, search"', $html);
-        self::assertStringContainsString('class="list-toolbar list-toolbar--inset"', $html);
+        self::assertStringContainsString('class="list-toolbar list-toolbar--inset list-toolbar--pinned"', $html);
     }
 
     /**
@@ -117,7 +117,7 @@ final class SettingsEventsViewTest extends TestCase
         self::assertStringContainsString('Failed to load config document.', $html);
         self::assertStringContainsString('<span class="badge badge--warning">Warning</span>', $html);
         self::assertStringContainsString('<span class="badge">Health</span>', $html);
-        self::assertStringContainsString('<table class="data-table data-table--share data-table--log data-table--inset">', $html);
+        self::assertStringContainsString('<table class="data-table data-table--share data-table--log data-table--inset data-table--sticky">', $html);
         self::assertStringContainsString('event-detail-3', $html);
         self::assertStringContainsString('href="/tasks?job=7"', $html);
         self::assertStringContainsString('Task #7', $html);

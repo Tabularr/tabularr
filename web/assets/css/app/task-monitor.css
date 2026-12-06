@@ -326,36 +326,39 @@
     padding: 0;
 }
 
-.tm-side .tms-stage-count {
-    grid-column: 3;
-    grid-row: 2;
-}
-
+/* The side panel is narrow, so a row takes two lines: the name with its note and the
+   duration on the first, and the state and the counter on the second. */
 .tm-side .tms-stage-icon {
     grid-column: 1;
     grid-row: 1;
     padding-top: 2px;
 }
 
-.tm-side .tms-stage-label {
+.tm-side .tms-stage-name {
     grid-column: 2;
     grid-row: 1;
+}
+
+.tm-side .tms-stage-label {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.tm-side .tms-stage-detail {
-    grid-column: 2;
-    grid-row: 2;
-    font-family: inherit;
-    text-align: left;
-    color: var(--text-muted);
-}
-
 .tm-side .tms-stage-elapsed {
     grid-column: 3;
     grid-row: 1;
+}
+
+.tm-side .tms-stage-state {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+}
+
+.tm-side .tms-stage-count {
+    grid-column: 3;
+    grid-row: 2;
 }
 
 /* A file-mode run's stages happen one after another, so a line joins each icon to the
@@ -1000,17 +1003,16 @@
     margin: 0;
     padding: var(--space-5) var(--tm-gutter);
     display: grid;
-    /* The columns are the icon, the label, the message, the counter and the duration.
+    /* The columns are the icon, the name, the state, the counter, and the duration.
 
-       The label is sized to its content and does not shrink. With minmax(0, 1fr) on
-       the label a long detail stole its track until MediaInfo and Reconcile were
-       unreadable, in the row that exists to name the stage. The detail takes the
-       leftover and ellipsizes. The counter and the duration are content-sized columns
-       of their own, so a note changing length never moves the counter and ticking
-       seconds never move either. The shared tracks, which are one grid with subgrid
-       rows, keep every counter and every duration on the same x. The icon column is
-       fixed, so that a spinner becoming a check mark never shifts the label. */
-    grid-template-columns: 20px max-content minmax(0, 1fr) max-content max-content;
+       The name holds the step's label and its note on a muted line under it, and takes
+       the leftover width, so a long note wraps there and never pushes the cells beside
+       it. The state, the counter, and the duration are content-sized columns of their
+       own, so a note changing length never moves them and ticking seconds never move
+       either. The shared tracks, which are one grid with subgrid rows, keep every state,
+       counter, and duration on the same x. The icon column is fixed, so that a spinner
+       becoming a check mark never shifts the label. */
+    grid-template-columns: 20px minmax(0, 1fr) max-content max-content max-content;
     /* No row gap: the rows carry their own padding, so a gap would double the spacing
        between them and leave the active row's tint floating clear of its neighbors. */
     gap: 0 var(--space-10);
@@ -1021,7 +1023,9 @@
     display: grid;
     grid-template-columns: subgrid;
     grid-column: 1 / -1;
-    align-items: center;
+    /* The icon and the cells line up with the label, the first line of a row whose note
+       takes a second one. */
+    align-items: baseline;
     padding: var(--space-3);
     margin: 0 calc(-1 * var(--space-3));
     border-radius: var(--radius-sm);
@@ -1075,29 +1079,32 @@
 }
 
 .tms-stage.is-pending .tms-stage-label,
-.tms-stage.is-pending .tms-stage-detail {
+.tms-stage.is-pending .tms-stage-state {
     color: var(--text-muted);
 }
 
-/* Right-aligned so the details form a column of their own rather than trailing whatever
-   length the labels happen to be. On a checklist whose stored snapshot predates stage
-   timing there is no duration beside it, and this is then the only thing giving the row
-   a right-hand edge. */
-.tms-stage-detail {
-    font-size: var(--text-caption);
-    font-variant-numeric: tabular-nums;
-    color: var(--text);
-    text-align: right;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+.tms-stage-name {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
 }
 
-/* A finished row's detail wraps rather than ellipsizes, because it no longer changes under a
-   reader and its end is the news: a Deep Scan & Update row ends with the titles its source
-   could not check, which an ellipsis hid. */
-.tms-stage.is-done .tms-stage-detail {
-    white-space: normal;
+/* What the counter cannot say, in whole sentences, such as what a waiting step waits for or
+   what a recheck corrected. It wraps, because its end is often the news. */
+.tms-stage-note {
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+/* The state in a word or two, on one line, right-aligned so the states form a column of their
+   own rather than trailing whatever length the names happen to be. */
+.tms-stage-state {
+    justify-self: end;
+    font-size: var(--text-caption);
+    color: var(--text);
+    white-space: nowrap;
 }
 
 /* The counter, right-aligned in a column shared by every row, with tabular figures, so the
@@ -1121,9 +1128,12 @@
 /* How long the step has been running, or ran for. Quieter than the detail beside it: it
    is context for the row, not the row's own news, and at full strength it would compete
    with the counter that IS. Tabular figures so the column does not jitter as a live
-   duration ticks. */
+   duration ticks, and room for "59m 59s" from the start, so the state and the counter
+   beside it stay where they are when a step's time passes a minute. */
 .tms-stage-elapsed {
     justify-self: end;
+    min-width: 7ch;
+    text-align: right;
     font-variant-numeric: tabular-nums;
     font-size: var(--text-caption);
     color: var(--text-muted);

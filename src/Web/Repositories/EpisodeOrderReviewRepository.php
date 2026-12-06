@@ -101,7 +101,9 @@ class EpisodeOrderReviewRepository
      *
      * The stored groups name the series of the page through an index, and only their rows are
      * read, 500 at a time for a whole group, which Export Table as CSV and a group's titles read.
-     * A series a write moved to another group since the snapshot was read is left out.
+     * A series a write moved to another group since the snapshot was read is left out, but while the
+     * snapshot did not work out every owed series, the page lists the series the stored groups put
+     * in the group, as the counts count them, until the background runner has stored the new groups.
      *
      * @return Result<list<array<string, mixed>>>
      */
@@ -129,7 +131,7 @@ class EpisodeOrderReviewRepository
                 $rows[RowCast::int($row['id'] ?? null)] = $row;
             }
             foreach ($shown as $id) {
-                if (isset($rows[$id]) && RowCast::string($rows[$id]['grp'] ?? null) === $group->value) {
+                if (isset($rows[$id]) && (!$snapshot->complete || RowCast::string($rows[$id]['grp'] ?? null) === $group->value)) {
                     $page[] = $rows[$id];
                 }
             }

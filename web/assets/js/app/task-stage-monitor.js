@@ -54,6 +54,17 @@ function runIsOver() {
 }
 
 /**
+ * Whether the run this panel describes failed, which the shell's `data-run-failed` says. The
+ * server stamps it on the first paint and {@link applyOverall} keeps it, as with `data-run-over`.
+ *
+ * @returns {boolean}
+ */
+function runFailed() {
+    const modal = document.getElementById("task-monitor-modal");
+    return modal !== null && modal.dataset.runFailed === "1";
+}
+
+/**
  * The icon for one state. The shapes differ rather than the colors alone, so the difference
  * survives a monochrome glance and a color-blind reader. It mirrors the server-rendered first
  * paint in task-monitor-stages.php, and the two agree, or a row changes appearance the
@@ -80,6 +91,9 @@ function iconFor(state) {
 }
 
 /**
+ * The row's state in a word or two, which its own column holds on one line. It mirrors
+ * task-monitor-stages.php.
+ *
  * @param {string} state
  * @returns {string}
  */
@@ -87,8 +101,12 @@ function wordFor(state) {
     const over = runIsOver();
     switch (state) {
         case "active":
-            // The present tense promises something the run no longer has.
-            return over ? "stopped" : "working…";
+            // The present tense promises something the run no longer has, and a row still
+            // active on a run that failed is where it failed.
+            if (over) {
+                return runFailed() ? "failed" : "stopped";
+            }
+            return "running";
         case "done":
             return "done";
         case "skipped":
@@ -163,21 +181,14 @@ function countFor(stage) {
 }
 
 /**
- * One row's message, which sits in its own cell before the counter so a note that changes
- * length never moves the counter.
+ * One row's counter cell: what {@link countFor} says, or nothing for a step that has not
+ * started, because a step counts nothing before it starts. It mirrors task-monitor-stages.php.
  *
- * It is the note where the stage has one and the bare state word where it does not. An
- * active row with a counter needs no word, because the counter says it is working.
- *
- * @param {{done: ?number, total: ?number, note: string, state: string, figure?: string}} stage
+ * @param {{done: ?number, total: ?number, state: string, figure?: string}} stage
  * @returns {string}
  */
-function detailFor(stage) {
-    let detail = stage.note;
-    if (detail === "") {
-        detail = countFor(stage) !== "" && stage.state === "active" ? "" : wordFor(stage.state);
-    }
-    return stage.state === "done" && detail !== "done" ? `${detail} · done` : detail;
+function countCellFor(stage) {
+    return stage.state === "pending" ? "" : countFor(stage);
 }
 
 /**
@@ -230,14 +241,23 @@ function buildRow(raw) {
     icon.className = `tms-stage-icon ${iconFor(state)}`;
     icon.setAttribute("data-stage-icon", "");
 
+    // The name holds the step's label and, on a muted line under it, the note that says in
+    // whole sentences what the counter cannot.
+    const name = document.createElement("span");
+    name.className = "tms-stage-name";
     const label = document.createElement("span");
     label.className = "tms-stage-label";
     label.textContent = String(raw.label || key);
     setValueTitle(label, label.textContent);
+    const note = document.createElement("span");
+    note.className = "tms-stage-note";
+    note.setAttribute("data-stage-note", "");
+    note.hidden = true;
+    name.append(label, note);
 
-    const detail = document.createElement("span");
-    detail.className = "tms-stage-detail";
-    detail.setAttribute("data-stage-detail", "");
+    const stateCell = document.createElement("span");
+    stateCell.className = "tms-stage-state";
+    stateCell.setAttribute("data-stage-state", "");
 
     const count = document.createElement("span");
     count.className = "tms-stage-count";
@@ -250,7 +270,7 @@ function buildRow(raw) {
     elapsed.className = "tms-stage-elapsed";
     elapsed.setAttribute("data-stage-elapsed", "");
 
-    item.append(icon, label, detail, count, elapsed);
+    item.append(icon, name, stateCell, count, elapsed);
 
     return item;
 }
@@ -292,12 +312,33 @@ function addNewRows(list, stages) {
 }
 
 /**
+ * Removes the rows a checklist no longer names, such as the Radarr step of a scan that found
+ * no movie folder in its scope once it had walked the files and dropped that step from its
+ * plan. A payload with no stages names nothing about the list, so it removes nothing.
+ *
+ * @param {Element} list
+ * @param {Array<*>} stages
+ */
+function removeDroppedRows(list, stages) {
+    if (stages.length === 0) {
+        return;
+    }
+    const named = new Set(stages.map((raw) => String(raw?.key || "")));
+    list.querySelectorAll("[data-stage-key]").forEach((item) => {
+        if (!named.has(/** @type {HTMLElement} */ (item).dataset.stageKey || "")) {
+            item.remove();
+        }
+    });
+}
+
+/**
  * Applies a checklist to the rendered rows.
  *
  * It patches by key. It builds every row where the list is empty, which {@link buildRows}
- * does, and after that adds only a row the payload names and the list does not have, in the
- * place the payload gives it, which {@link addNewRows} does. It removes and reorders none,
- * because the steps of the plan are declared before the run starts and keep their order.
+ * does, and after that adds a row the payload names and the list does not have, in the place
+ * the payload gives it, which {@link addNewRows} does, and removes a row the payload no longer
+ * names, which {@link removeDroppedRows} does. It reorders none, because the steps of the plan
+ * are declared before the run starts and keep their order.
  *
  * @param {{stages?: Array<*>, tail?: string}} payload
  */
@@ -311,6 +352,7 @@ export function applyStageSnapshot(payload) {
     if (stages.length > 0 && list.querySelector("[data-stage-key]") === null) {
         buildRows(list, stages);
     } else {
+        removeDroppedRows(list, stages);
         addNewRows(list, stages);
     }
 
@@ -345,15 +387,16 @@ export function applyStageSnapshot(payload) {
         };
         const count = row.querySelector("[data-stage-count]");
         if (count) {
-            count.textContent = countFor(stage);
+            count.textContent = countCellFor(stage);
         }
-        const detail = row.querySelector("[data-stage-detail]");
-        if (detail) {
-            const text = detailFor(stage);
-            detail.textContent = text;
-            // The column ellipsizes, so the full text stays reachable as a tooltip. It
-            // mirrors the server-rendered first paint.
-            setValueTitle(detail, text);
+        const stateCell = row.querySelector("[data-stage-state]");
+        if (stateCell) {
+            stateCell.textContent = wordFor(state);
+        }
+        const note = /** @type {HTMLElement | null} */ (row.querySelector("[data-stage-note]"));
+        if (note) {
+            note.textContent = stage.note;
+            note.hidden = stage.note === "";
         }
 
         const elapsed = row.querySelector("[data-stage-elapsed]");
@@ -416,9 +459,9 @@ export function applyStageSnapshot(payload) {
  * its terminal emit, so a finished checklist is not overwritten by an empty one. Without
  * this the panel keeps the rows it had, spinner and all, for as long as it is left open.
  *
- * It touches the icon, and the detail only where the detail is the live word. A row showing
- * a counter and a note is where the run stopped, which is worth keeping, and a row showing
- * the working word is a claim that is no longer true.
+ * It touches the icon and the state word of the rows still active or waiting, because a
+ * spinner and the words running and waiting are claims that are no longer true. Their notes
+ * and counters stay, because they say where the run stopped.
  */
 function freezeStoppedRows() {
     document.querySelectorAll("[data-stage-key].is-active").forEach((row) => {
@@ -426,17 +469,13 @@ function freezeStoppedRows() {
         if (icon) {
             icon.className = `tms-stage-icon ${iconFor("active")}`;
         }
-        const detail = row.querySelector("[data-stage-detail]");
-        if (detail && detail.textContent === "working…") {
-            detail.textContent = wordFor("active");
-            setValueTitle(detail, detail.textContent);
+        const stateCell = row.querySelector("[data-stage-state]");
+        if (stateCell) {
+            stateCell.textContent = wordFor("active");
         }
     });
-    document.querySelectorAll("[data-stage-key].is-pending [data-stage-detail]").forEach((detail) => {
-        if (detail.textContent === "waiting") {
-            detail.textContent = wordFor("pending");
-            setValueTitle(detail, detail.textContent);
-        }
+    document.querySelectorAll("[data-stage-key].is-pending [data-stage-state]").forEach((stateCell) => {
+        stateCell.textContent = wordFor("pending");
     });
 }
 
@@ -471,6 +510,7 @@ function applyOverall(payload) {
     const modal = document.getElementById("task-monitor-modal");
     if (modal && status !== "") {
         modal.dataset.runOver = ACTIVE_STATUSES.has(status) ? "0" : "1";
+        modal.dataset.runFailed = status === "failed" ? "1" : "0";
     }
     const loading = document.getElementById("tms-loading");
     if (loading && status !== "") {

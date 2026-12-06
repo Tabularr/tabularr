@@ -28,6 +28,7 @@ use App\Library\Identity\PeopleRepository;
 use App\MediaServer\ProviderSetup\ProviderAgentLibraries;
 use App\MediaServer\Repositories\MediaServerEntryRepository;
 use App\MediaServer\Repositories\MediaServerFileRepository;
+use App\MediaServer\Repositories\MediaServerLibraryRepository;
 use App\MediaServer\Repositories\MediaServerTagRepository;
 use App\MediaServer\Repositories\MediaServerTargetRepository;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
@@ -92,6 +93,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         private readonly \App\MediaServer\ProviderSetup\ProviderPrimaryLibraries $providerPrimary,
         private readonly PlexProviderAgentLibraries $agentLibraries,
         private readonly ProviderAgentLibraries $providerAgent,
+        private readonly MediaServerLibraryRepository $libraryRepository,
     ) {}
 
     // The adapter.
@@ -112,6 +114,11 @@ final class PlexSyncService implements MediaServerSyncAdapter
             return [];
         }
         $located = [];
+        // Each library's folders are keyed once for every title, see MediaServerSyncPipeline::libraryFolders().
+        $libraryFolders = [];
+        foreach ($listing->getValue() as $library) {
+            $libraryFolders[$library->id] = MediaServerSyncPipeline::libraryFolders($library, $run->pathMapper);
+        }
         foreach ($titles as $titleId => $title) {
             $kind = MediaKind::fromTitleKind($title['kind']);
             if ($kind !== MediaKind::Movie && $kind !== MediaKind::Series) {
@@ -120,7 +127,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
             $libraries = array_filter(
                 $listing->getValue(),
                 static fn(MediaServerLibrary $library): bool => $library->id !== '' && $library->kind === $kind
-                    && MediaServerSyncPipeline::overlapsAnyPath($library->locations, $run->pathMapper, [$title['title_path']]),
+                    && $libraryFolders[$library->id]->overlaps($title['title_path']),
             );
             // Each library searched is a read of it, which a scan's settle needs to close a first
             // fill, see MediaServerLibraryFills::close().
@@ -336,16 +343,34 @@ final class PlexSyncService implements MediaServerSyncAdapter
             $this->providerAgent->record($run->connection, $holding->getValue());
         }
         $libraries = [];
+        /** @var list<string>|false|null $ordersStored read once, at the first library of shows the scan reaches without holding it whole, false when the read failed */
+        $ordersStored = null;
         foreach ($sectionsResult->getValue() as $section) {
             $sectionId = Cast::toIntOrNull($section['key'] ?? null);
             $sectionType = strtolower(Cast::toString($section['type'] ?? ''));
             $title = Cast::toString($section['title'] ?? '');
             // A library of series names the order its series follow when they set none in its own
             // settings, one request a library, which the Episode Matching area of Metadata Matches
-            // names. A library that cannot say keeps the order stored before, and so does a library
-            // the scan does not hold whole, because a scan reads nothing outside what it covers.
+            // names. A scan that holds the library whole reads it again. A scan that only reaches
+            // it, such as a first scan or a scan over selected folders, reads it while no read has
+            // stored one, so a later scan asks nothing new. A library that cannot say, and a library
+            // the scan does not reach, keep the order stored before.
             $episodeOrder = null;
-            if ($sectionType === 'show' && $sectionId !== null && $sectionId > 0 && self::holdsWholeLibrary($run, self::sectionLocations($section))) {
+            $locations = self::sectionLocations($section);
+            $readsOrder = false;
+            if ($sectionType === 'show' && $sectionId !== null && $sectionId > 0) {
+                if (self::holdsWholeLibrary($run, $locations)) {
+                    $readsOrder = true;
+                } elseif ($run->scopePaths !== null && MediaServerSyncPipeline::overlapsAnyPath($locations, $run->pathMapper, $run->scopePaths)) {
+                    if ($ordersStored === null) {
+                        $stored = $this->libraryRepository->librariesWithEpisodeOrder($run->connectionId)->log($this->resultHandler, __METHOD__);
+                        // A store that cannot say reads as one that holds every order, so a failed read asks Plex nothing.
+                        $ordersStored = $stored->isSuccess() ? $stored->getValue() : false;
+                    }
+                    $readsOrder = is_array($ordersStored) && !in_array((string) $sectionId, $ordersStored, true);
+                }
+            }
+            if ($readsOrder) {
                 $order = $this->plexApiClient->getSectionEpisodeOrder($run->baseUrl, $run->token, (string) $sectionId)->log($this->resultHandler, __METHOD__);
                 $episodeOrder = $order->isSuccess() ? $order->getValue() : null;
             }
@@ -360,7 +385,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
                     default  => null,
                 },
                 type: $sectionType,
-                locations: self::sectionLocations($section),
+                locations: $locations,
                 raw: $section,
                 listingState: MediaServerLibraryState::fromPlexSection($section, $episodeOrder),
             );
@@ -409,8 +434,9 @@ final class PlexSyncService implements MediaServerSyncAdapter
      * Walks one section in the passes its kind needs. Every Plex walk is complete, so the
      * section's reported stamps become its watermark once no page failed.
      *
-     * A plain scoped pass over a music section reads the scope's artists instead, through
-     * {@see readScopedArtists()}, and that read is never a walk.
+     * A plain scoped pass over a music section reads the scope's albums by their Plex ids
+     * instead, through {@see readAlbumsById()}, or else the scope's artists, through
+     * {@see readScopedArtists()}, and neither read is a walk.
      *
      * @param PlexWalkSession $session
      */
@@ -418,7 +444,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
     {
         $ctx = new PlexSectionContext($library->id, (int) $library->id, $run->progressName($library->name));
         if ($library->kind === MediaKind::Music && $run->scopePaths !== null && (!$run->sweep || $run->fenced)
-            && $this->readScopedArtists($run, $ctx, $library, $run->scopePaths)) {
+            && ($this->readAlbumsById($run, $ctx, $library, $run->scopePaths) || $this->readScopedArtists($run, $ctx, $library, $run->scopePaths))) {
             return MediaServerLibraryWalk::narrowed();
         }
         // A scan over selected paths reads the albums of the artists in its folders or nothing,
@@ -1148,6 +1174,171 @@ final class PlexSyncService implements MediaServerSyncAdapter
             $genres = $genresByArtistKey[Cast::toInt($album['parentRatingKey'] ?? 0)] ?? [];
             $this->writer->writeTitle($run, $mediaTitleId, PlexItemMapper::albumTitleData($album, $genres, $ctx->libraryId()));
         }, batchPageWrites: true);
+    }
+
+    /**
+     * Reads the albums a plain scoped pass names in a music section by their Plex ids, and reports
+     * whether it did, which is when neither the read by artist folder nor the section walk is
+     * needed.
+     *
+     * Each album of the scope is asked for by the id the change feed gave it, the
+     * `parentRatingKey` of its changed track, or else by the id the connection's last read stored
+     * for it in this section. Plex is asked for the tracks of
+     * {@see SettingsRegistry::PLEX_ALBUMS_PER_REQUEST} albums at a time through
+     * {@see PlexApiClient::getSectionTracksOfAlbums()}, so a part of the feed that names 430
+     * albums across hundreds of artist folders costs a few requests, where the read by artist
+     * folder stops at {@see SettingsRegistry::MEDIASERVER_MAX_SCOPED_MUSIC_ARTISTS} folders and
+     * walks the whole section, 296,000 tracks on a large library. Only tracks inside the pass's
+     * scope are written, as the read by artist folder writes them.
+     *
+     * The read is not used, and the caller reads by artist folder or walks as before, when an
+     * album of the scope has no Plex id, such as an album the feed did not name that Plex has not
+     * listed yet, or when an answer does not hold exactly the albums asked for. A Plex that does
+     * not know the filter leaves it out and lists every track of the section, and one that reads
+     * it otherwise can list none, so the first page of the first request is checked before the
+     * read writes anything, and an album asked for that no track of the answers names, or a
+     * track of an album not asked for, sends the scope to the read by artist folder.
+     *
+     * @param list<string> $scopePaths
+     */
+    private function readAlbumsById(MediaServerSyncRun $run, PlexSectionContext $ctx, MediaServerLibrary $library, array $scopePaths): bool
+    {
+        $scoped = MediaServerArtistFolders::inScope($library, $run->pathMapper, $scopePaths);
+        if ($scoped['scope'] === []) {
+            return false;
+        }
+        $expected = $this->targetRepository->albumTitleIdsInScope($scoped['scope']);
+        if ($expected === []) {
+            return false;
+        }
+        $stored = $this->targetRepository->storedIdsInLibrary($run->connectionId, $library->id, array_keys($expected));
+        /** @var array<string, true> $asked */
+        $asked = [];
+        $unknown = 0;
+        foreach ($expected as $titleId => $titlePath) {
+            $ids = $run->feedItemIds[$titlePath] ?? $stored[$titleId] ?? [];
+            if ($ids === []) {
+                $unknown++;
+            }
+            foreach ($ids as $id) {
+                $asked[(string) $id] = true;
+            }
+        }
+        if ($unknown > 0) {
+            $this->note(sprintf(
+                'section "%s": %s of %s album(s) in scope have no Plex ID from the change feed or an earlier read, so the albums are read by artist folder.',
+                $library->label,
+                CountFormatter::format($unknown),
+                CountFormatter::format(count($expected)),
+            ));
+
+            return false;
+        }
+        $chunks = array_chunk(array_map(strval(...), array_keys($asked)), SettingsRegistry::PLEX_ALBUMS_PER_REQUEST);
+        $probe = $this->plexApiClient->getSectionTracksOfAlbums($run->baseUrl, $run->token, $ctx->sectionKey, $chunks[0], 0, SettingsRegistry::PLEX_SYNC_PAGE_SIZE);
+        $this->resultHandler->log($probe, __METHOD__);
+        if ($probe->isFailure() || self::foreignAlbum($probe->getValue()['items'], $asked) !== null || ($probe->getValue()['items'] === [] && $chunks[0] !== [])) {
+            $this->note(sprintf(
+                'section "%s": Plex did not answer the read of %s album(s) by ID with those albums alone, so the albums are read by artist folder.',
+                $library->label,
+                CountFormatter::format(count($asked)),
+            ), LogLevel::Info);
+
+            return false;
+        }
+
+        $touchedBefore = array_fill_keys($run->stats->getTouchedTitleIds(), true);
+        /** @var array<int, int> $titleIdByAlbumKey */
+        $titleIdByAlbumKey = [];
+        /** @var array<int, int> $artistKeyByAlbumKey */
+        $artistKeyByAlbumKey = [];
+        /** @var array<string, true> $answered the albums a track of the answers names */
+        $answered = [];
+        $foreign = null;
+        $failedBefore = $run->stats->getPagesFailed();
+        $run->progress->note(MediaServerWalkProgress::stage($ctx->sectionTitle, sprintf('reading the tracks of %s by their Plex IDs', CountFormatter::withNoun(count($asked), 'album', 'albums'))));
+        // The probe is the first page of the first request, so it is read once.
+        $unread = $probe;
+        foreach ($chunks as $chunk) {
+            $this->writer->eachListedItem(
+                $run->stats,
+                SettingsRegistry::PLEX_SYNC_PAGE_SIZE,
+                function (int $start) use ($run, $ctx, $chunk, &$unread): Result {
+                    $page = $start === 0 && $unread !== null ? $unread : $this->plexApiClient->getSectionTracksOfAlbums($run->baseUrl, $run->token, $ctx->sectionKey, $chunk, $start, SettingsRegistry::PLEX_SYNC_PAGE_SIZE);
+                    $unread = null;
+
+                    return $page;
+                },
+                function (array $leaf) use ($run, $ctx, $scoped, $asked, &$answered, &$foreign, &$titleIdByAlbumKey, &$artistKeyByAlbumKey): void {
+                    $album = Cast::toString($leaf['parentRatingKey'] ?? '');
+                    if (!isset($asked[$album])) {
+                        $foreign ??= $album;
+                        return;
+                    }
+                    $answered[$album] = true;
+                    if (self::leafInScope($leaf, $run, $scoped['scope'])) {
+                        $this->processTrackLeaf($run, $ctx, $leaf, $titleIdByAlbumKey, $artistKeyByAlbumKey);
+                    }
+                },
+                true,
+                self::ratingKeyOf(...),
+                sprintf("%s's list of the tracks of %s in \"%s\"", $run->serverName(), CountFormatter::withNoun(count($chunk), 'album', 'albums'), $library->label),
+            );
+            if ($foreign !== null || $run->stats->getPagesFailed() > $failedBefore) {
+                break;
+            }
+        }
+        $missing = array_diff_key($asked, $answered);
+        if ($foreign !== null || $missing !== []) {
+            $this->note(sprintf(
+                'section "%s": Plex answered the read of %s album(s) by ID with %s, so the albums are read by artist folder.',
+                $library->label,
+                CountFormatter::format(count($asked)),
+                $foreign !== null ? 'a track of an album not asked for' : CountFormatter::withNoun(count($missing), 'album', 'albums') . ' left out',
+            ), LogLevel::Info);
+
+            return false;
+        }
+        $this->writeScopedAlbums($run, $ctx, $titleIdByAlbumKey, $artistKeyByAlbumKey);
+
+        $touchedNow = array_fill_keys($run->stats->getTouchedTitleIds(), true);
+        $missingTitles = [];
+        foreach ($expected as $titleId => $titlePath) {
+            if (!isset($touchedNow[$titleId]) || isset($touchedBefore[$titleId])) {
+                $missingTitles[] = $titlePath;
+            }
+        }
+        $run->stats->incrementSectionsFresh();
+        $this->note(sprintf(
+            'section "%s": the read of %s album(s) by their Plex IDs in %s request(s) covered %s of %s album(s), with no walk.%s',
+            $library->label,
+            CountFormatter::format(count($asked)),
+            CountFormatter::format(count($chunks)),
+            CountFormatter::format(count($expected) - count($missingTitles)),
+            CountFormatter::format(count($expected)),
+            self::sample(' Not listed yet: ', $missingTitles),
+        ), LogLevel::Info);
+
+        return true;
+    }
+
+    /**
+     * The id of the first album among the tracks that is not one of `$asked`, or null when every
+     * track belongs to an album asked for.
+     *
+     * @param list<array<array-key, mixed>> $tracks
+     * @param array<string, true> $asked
+     */
+    private static function foreignAlbum(array $tracks, array $asked): ?string
+    {
+        foreach ($tracks as $track) {
+            $album = Cast::toString($track['parentRatingKey'] ?? '');
+            if (!isset($asked[$album])) {
+                return $album;
+            }
+        }
+
+        return null;
     }
 
     /**

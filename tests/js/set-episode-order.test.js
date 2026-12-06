@@ -397,7 +397,7 @@ describe("set-episode-order", () => {
         expect(posted.filter(({url}) => url.endsWith("/new-orders")).map(({url, json}) => [url, json])).toEqual([["/ui/title/1/set-episode-order/new-orders", {connection: "plex-1"}]]);
         expect(rowRequests().slice(before).map(seriesOf)).toEqual(["1=best", "1=best"]);
         expect(document.querySelector("[data-set-order-status]").textContent).toContain("Tabularr asked Plex to refresh 1 series.");
-        expect(document.querySelector("[data-set-order-status]").textContent).toContain("Tabularr fetched the orders of 1 series from The Movie Database again.");
+        expect(document.querySelector("[data-set-order-status]").textContent).toContain("Tabularr fetched the orders of 1 series from TMDB again.");
     });
 
     it("leaves out an unchecked series and a blocked one", async () => {

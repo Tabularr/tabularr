@@ -36,6 +36,9 @@ final readonly class MediaServerSyncRun
      *        the titles in those paths and never walks, probes, or counts a library, so a walk of
      *        a library in such a pass reads a music artist by name or nothing at all. See
      *        docs/LIBRARY_SCAN_CONTRACT.md "A scan over selected paths stays inside them".
+     * @param array<string, list<string>> $feedItemIds every id the connection's change feed gave a
+     *        title, by title folder, which a music read asks the server for by album, as Plex's
+     *        read of named albums does
      */
     private function __construct(
         public Connection             $connection,
@@ -57,6 +60,7 @@ final readonly class MediaServerSyncRun
         public MediaServerUpdateScope $updateScope,
         public ?MediaServerWalkCover  $walkCover = null,
         public bool                   $fenced = false,
+        public array                  $feedItemIds = [],
     ) {}
 
     /**
@@ -99,6 +103,7 @@ final readonly class MediaServerSyncRun
      * @param list<string>|null $scopePaths
      * @param list<string> $servedPaths the library paths that name this connection
      * @param ResultHandler $refusalLog where the mapper logs a path the server sent with a NUL byte
+     * @param array<string, list<string>> $feedItemIds every id the change feed gave a title, by title folder
      */
     public static function start(
         Connection             $connection,
@@ -118,6 +123,7 @@ final readonly class MediaServerSyncRun
         bool                   $namesConnection = false,
         ?MediaServerWalkCover  $walkCover = null,
         bool                   $fenced = false,
+        array                  $feedItemIds = [],
     ): self {
         return new self(
             $connection,
@@ -138,6 +144,7 @@ final readonly class MediaServerSyncRun
             MediaServerUpdateScope::of($sweep, $scopePaths),
             $walkCover,
             $fenced,
+            $feedItemIds,
         );
     }
 }

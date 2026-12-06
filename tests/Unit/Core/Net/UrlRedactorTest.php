@@ -50,6 +50,7 @@ final class UrlRedactorTest extends TestCase
             'a media server key'  => ['DELETE http://h:8096/jf/Auth/Keys/k', 'DELETE http://h:8096/jf/Auth/Keys/[redacted]'],
             'a key in the path and one in the query' => ['http://h/Auth/Keys/k?api_key=t#f', 'http://h/Auth/Keys/[redacted]?api_key=[redacted]#f'],
             'the page token'      => ['/ui/files/7/hls/0/seg_00001.ts?sid=a&_csrf=k', '/ui/files/7/hls/0/seg_00001.ts?sid=a&_csrf=[redacted]'],
+            'a download ticket'   => ['/ui/system/backups/12/download?ticket=1796515243.ab.cd', '/ui/system/backups/12/download?ticket=[redacted]'],
         ];
     }
 

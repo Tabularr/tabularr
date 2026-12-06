@@ -43,7 +43,7 @@ The list shows the log files in the folder, grouped by what wrote them:
 - *System Tasks*, for the built-in tasks
 - *User Tasks*, for the rest
 
-It shows the current files first, and the filter above it switches to the *Archived* ones or *All*. The search box narrows the list to names containing its text. Each row can be viewed or downloaded, and *Open Viewer* opens the viewer.
+It shows the current files first, and the filter above it switches to the *Archived* ones or *All*. The search box narrows the list to names containing its text. Each row can be viewed or downloaded, and *Open Viewer* opens the viewer. The filter, the search box, and the column headings stay pinned under the page's title and *Save* while you scroll down the list.
 
 | File | Holds |
 |---|---|

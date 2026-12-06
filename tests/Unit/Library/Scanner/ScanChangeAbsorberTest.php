@@ -333,8 +333,8 @@ final class ScanChangeAbsorberTest extends TestCase
         $this->absorber($this->queued([$root . '/Show A', $root . '/Show B']), $pipeline, logger: $logger, nfoReadPass: $nfo)
             ->absorb(new ScanState([]), [$root], new NullRowUpdatePublisher(), 7, $scan);
 
-        $walking = 'walking 2 folders that changed during the scan';
-        $reading = 'reading NFO files in the folders that changed';
+        $walking = 'Walking 2 folders that changed during the scan';
+        $reading = 'Reading NFO files in the folders that changed';
         self::assertSame([
             [StageState::Active, null, null, $walking, ''],
             [StageState::Active, 5, 20, $walking, ''],

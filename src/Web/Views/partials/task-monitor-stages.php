@@ -72,12 +72,17 @@ $stateIcon = static function (StageState $state) use ($runOver): string {
     };
 };
 
-/** The word beside a row with no counter. A run that is over promises no future. */
-$stateWord = static function (StageState $state) use ($runOver): string {
+/**
+ * The row's state in a word or two, which its own column holds on one line. A run that is
+ * over promises no future, and a row still active on a run that failed is where it failed.
+ * Mirrored in task-stage-monitor.js.
+ */
+$runFailed = $stageJobStatus === 'failed';
+$stateWord = static function (StageState $state) use ($runOver, $runFailed): string {
     if ($runOver) {
         return match ($state) {
             StageState::Pending => 'not reached',
-            StageState::Active  => 'stopped',
+            StageState::Active  => $runFailed ? 'failed' : 'stopped',
             StageState::Done    => 'done',
             StageState::Skipped => 'nothing to do',
         };
@@ -85,7 +90,7 @@ $stateWord = static function (StageState $state) use ($runOver): string {
 
     return match ($state) {
         StageState::Pending => 'waiting',
-        StageState::Active  => 'working…',
+        StageState::Active  => 'running',
         StageState::Done    => 'done',
         StageState::Skipped => 'nothing to do',
     };
@@ -95,27 +100,19 @@ $stateWord = static function (StageState $state) use ($runOver): string {
     <?php foreach ($snapshot->stages as $stage): ?>
         <?php /** @var Stage $stage */ ?>
         <?php
-        // The message and the counter are separate cells, so a note that changes length
-        // never moves the counter. An active row with a counter needs no word, because the
-        // counter says it is working. A finished stage with no total shows its figure in the
-        // counter cell. The message ellipsizes, so the full text also rides as a tooltip.
-        // Mirrored in task-stage-monitor.js.
-        $count = $stage->countLabel();
-        if ($stage->note !== '') {
-            $detail = $stage->note;
-        } elseif ($count !== '' && $stage->state === StageState::Active) {
-            $detail = '';
-        } else {
-            $detail = $stateWord($stage->state);
-        }
-        if ($stage->state === StageState::Done && $detail !== 'done') {
-            $detail .= ' · done';
-        }
+        // The state, the counter, and the duration are cells of their own, so a note that
+        // changes length never moves them. The note says in whole sentences what the counter
+        // cannot, such as what a waiting step waits for, on a muted line under the step's name.
+        // A step that has not started counts nothing yet. Mirrored in task-stage-monitor.js.
+        $count = $stage->state === StageState::Pending ? '' : $stage->countLabel();
         ?>
         <li class="tms-stage is-<?= ViewEscape::escape($stage->state->value) ?>" data-stage-key="<?= ViewEscape::escape($stage->key) ?>">
             <i class="tms-stage-icon <?= ViewEscape::escape($stateIcon($stage->state)) ?>" data-stage-icon></i>
-            <span class="tms-stage-label"<?= ValueTitle::attribute($stage->label) ?>><?= ViewEscape::escape($stage->label) ?></span>
-            <span class="tms-stage-detail" data-stage-detail<?= ValueTitle::attribute($detail) ?>><?= ViewEscape::escape($detail) ?></span>
+            <span class="tms-stage-name">
+                <span class="tms-stage-label"<?= ValueTitle::attribute($stage->label) ?>><?= ViewEscape::escape($stage->label) ?></span>
+                <span class="tms-stage-note" data-stage-note<?= $stage->note === '' ? ' hidden' : '' ?>><?= ViewEscape::escape($stage->note) ?></span>
+            </span>
+            <span class="tms-stage-state" data-stage-state><?= ViewEscape::escape($stateWord($stage->state)) ?></span>
             <span class="tms-stage-count" data-stage-count><?= ViewEscape::escape($count) ?></span>
             <span class="tms-stage-elapsed" data-stage-elapsed><?= ViewEscape::escape($stage->elapsedLabel()) ?></span>
         </li>

@@ -35,13 +35,13 @@ $logFilesActionsHtml = $viewerAvailable
 ?>
 <section class="settings-section" id="log-files" data-setting-key="logs.files">
     <?= $sectionHead('log-files', $logFilesActionsHtml) ?>
-    <div class="card card--flush" data-settings-form-exclude>
+    <div class="card card--flush card--clip" data-settings-form-exclude>
         <?php if (!$logDirConfigured): ?>
             <p class="data-table-caption">No log folder is configured. Set a data folder, or <code>global_config.log_dir</code> in config.json, and restart.</p>
         <?php elseif ($logFileTotal === 0): ?>
             <p class="data-table-caption">No log files found in <code data-visual-nondeterministic="text"><?= ViewEscape::escape($showHostPath($logDir)) ?></code>.</p>
         <?php else: ?>
-            <div id="logs-file-toolbar" class="list-toolbar list-toolbar--inset">
+            <div id="logs-file-toolbar" class="list-toolbar list-toolbar--inset list-toolbar--pinned">
                 <div id="logs-file-scope" data-tooltip="Files"
                      data-combo="<?= ViewEscape::jsonAttribute(['name' => 'state', 'options' => $fileScopeOptions, 'value' => $fileScope, 'className' => 'combobox--sm']) ?>"
                      hx-get="/partials/logs/files" hx-target="#logs-file-inventory" hx-swap="innerHTML"

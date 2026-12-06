@@ -298,6 +298,33 @@ class MediaServerLibraryRepository
     }
 
     /**
+     * The ids of the connection's libraries whose default episode order a read has stored, an
+     * empty one included, which a library that has no such setting answers. A scan that reaches a
+     * library of shows without holding it whole reads the order only of a library this leaves out,
+     * so a later scan asks nothing new. See docs/MEDIA_SERVERS.md "Episode orders".
+     *
+     * @return Result<list<string>>
+     */
+    public function librariesWithEpisodeOrder(int $connectionId): Result
+    {
+        $fetch = $this->sqliteStatementRunner->fetchAll(
+            'SELECT remote_library_id FROM mediaserver_libraries WHERE connection_id = :cid AND episode_order IS NOT NULL',
+            [':cid' => [$connectionId, SQLITE3_INTEGER]],
+            'librariesWithEpisodeOrder',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetch->isFailure()) {
+            return $fetch;
+        }
+
+        return Result::successWithArray(
+            array_values(array_map(static fn(array $row): string => RowCast::string($row['remote_library_id'] ?? ''), $fetch->getValue())),
+            'librariesWithEpisodeOrder',
+            LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * De-duplicates a walked-library-id list, dropping blanks. Library ids are TEXT, so the
      * filter is a non-empty-string test rather than `$id > 0`, and `'0'` is not a valid
      * library id for any supported service.

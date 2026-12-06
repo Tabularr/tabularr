@@ -16,6 +16,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryFirstScans;
 use App\MediaServer\ProviderSetup\ProviderAddress;
+use App\MediaServer\ProviderSetup\ProviderAgentLibraries;
 use App\MediaServer\ProviderSetup\ProviderPrimaryLibraries;
 use App\MediaServer\ProviderSetup\ProviderRequestLog;
 use App\MediaServer\ProviderSetup\ProviderRequestOutcome;
@@ -64,6 +65,7 @@ final class PlexProviderSettingsController
         private readonly PlexProviderServers $servers,
         private readonly SeriesTexts $texts,
         private readonly ProviderPrimaryLibraries $providerPrimary,
+        private readonly ProviderAgentLibraries $providerAgent,
         private readonly ProviderRequestLog $requests,
         private readonly PlexProviderNeeds $needs,
         private readonly LoggerInterface $logger,
@@ -299,11 +301,14 @@ final class PlexProviderSettingsController
         }
         $libraries = Cast::toUniqueTrimmedNonEmptyStringList($request->getBodyParam('libraries'));
         $added = $setup->add($connection, $this->servers->baseUrl($connection), self::address($key, $base), $libraries)->log($this->resultHandler, __METHOD__);
-        // Keeps which libraries now have Tabularr as their primary provider, read from Plex after the
-        // change, and after a refusal only when Plex was asked to change a library before it refused,
-        // so a Plex that cannot be reached is not waited for a second time.
+        // Keeps which libraries now have Tabularr as their primary provider, and which hold it in their
+        // agent, so a Confirm on Metadata Matches asks Plex to refresh a title there before Plex's next
+        // sync. Both are read from Plex after the change, and after a refusal only when Plex was asked
+        // to change a library before it refused, so a Plex that cannot be reached is not waited for
+        // a second time.
         if ($added->isSuccess() || $added->getFailureReason() === ProviderSetupFailure::LibrariesChangedFirst) {
             $this->providerPrimary->read($connection)->log($this->resultHandler, __METHOD__);
+            $this->providerAgent->read($connection)->log($this->resultHandler, __METHOD__);
         }
         if ($added->isFailure()) {
             return $this->refused(ReaderMessage::of($added), 502, 'plex_refused');

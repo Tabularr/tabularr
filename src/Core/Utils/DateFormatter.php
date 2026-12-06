@@ -207,6 +207,28 @@ class DateFormatter
         return $this->format === self::FORMAT_RELATIVE && $day !== $ymd ? $day : 'on ' . $day;
     }
 
+    /** Today in the configured zone, as `YYYY-MM-DD`. */
+    public function today(): string
+    {
+        return $this->local(time())->format('Y-m-d');
+    }
+
+    /**
+     * A day that has passed, after "on", as a sentence says when something ended: "on 2026-12-03"
+     * or "on Dec 3, 2026", and in Relative the whole date, "on December 3, 2026", because "on 2 days
+     * ago" is no sentence and a day that ended something is read long after. A text that is no day
+     * stays as it came.
+     */
+    public function onPassedDay(string $ymd): string
+    {
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $ymd, new \DateTimeZone('UTC'));
+        if ($this->format === self::FORMAT_RELATIVE && $date !== false && $date->format('Y-m-d') === $ymd) {
+            return 'on ' . $date->format('F j, Y');
+        }
+
+        return 'on ' . $this->day($ymd);
+    }
+
     /**
      * The last day of something as a text takes it after "until": "until 2026-12-03", "until Dec
      * 3, 2026", "until tomorrow", or "until 4 days from now". See {@see day()}. Relative gives a day

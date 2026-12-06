@@ -298,6 +298,23 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
         self::assertSame([17, 1, 2, 0, 0, 0], $counts(), 'a finished run keeps its summary');
     }
 
+    /**
+     * The run's sentence names files and folders, and the Task Dashboard, Run Info, a toast, and a
+     * notification read it from the row, so a direction override in a name is stored as its
+     * escape and a line break stays.
+     */
+    public function testARunsSentenceIsStoredWithItsDirectionOverridesEscaped(): void
+    {
+        $id = self::assertSucceeded($this->repo->createJob(['result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation), 'task_key' => 'test-task']));
+
+        self::assertSucceeded($this->repo->markFinished($id, 'completed_with_errors', "The folder \"\u{202e}RTL (2022)\" does not fit.\nRun Info lists it."));
+
+        self::assertSame(
+            'The folder "\u{202e}RTL (2022)" does not fit.' . "\nRun Info lists it.",
+            $this->db->querySingle('SELECT error_message FROM jobs WHERE id = ' . $id),
+        );
+    }
+
     public function testARetryStoresTheRunItRetriesAndOtherLaunchesStoreNone(): void
     {
         $retry = self::assertSucceeded($this->repo->createJob(['result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation), 'task_key' => 'test-task', 'retry_of_job_id' => 1]));

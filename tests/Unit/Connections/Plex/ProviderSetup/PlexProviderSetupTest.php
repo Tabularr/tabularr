@@ -7,6 +7,7 @@ namespace Tests\Unit\Connections\Plex\ProviderSetup;
 use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Plex\ProviderSetup\PlexMetadataAgent;
 use App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient;
+use App\Connections\Plex\ProviderSetup\PlexProviderAgentLibraries;
 use App\Connections\Plex\ProviderSetup\PlexProviderSetup;
 use App\Connections\Registry\Connection;
 use App\Core\Http\HttpClient;
@@ -53,6 +54,19 @@ final class PlexProviderSetupTest extends TestCase
         self::assertNotSame(2, $this->server->libraries[3]['agentId']);
         self::assertSame(['3 all'], $this->server->refreshed);
         self::assertSame(1, $this->server->libraries[1]['agentId'], 'A library that was not checked is left alone.');
+    }
+
+    /**
+     * Add to Plex reads back which libraries hold the provider in their agent, so a decision on
+     * Metadata Matches asks Plex to refresh a title there before Plex's next sync.
+     */
+    public function testTheLibrariesWhoseAgentHoldsTheProviderAreReadFromPlex(): void
+    {
+        self::assertSame([], $this->value($this->plex()->agentLibraries($this->connection(), 'http://plex')));
+
+        $this->added(['3']);
+
+        self::assertSame(['3'], $this->value($this->plex()->agentLibraries($this->connection(), 'http://plex')));
     }
 
     public function testASecondTimeAddsNothingTwice(): void
@@ -702,7 +716,9 @@ final class PlexProviderSetupTest extends TestCase
         $http = self::createStub(HttpClient::class);
         $this->server->serve($http);
 
-        return new PlexProviderSetup(new PlexApiClient($this->logger, $http), new PlexMetadataAgentClient($http), new ResultHandler($this->logger));
+        $agents = new PlexMetadataAgentClient($http);
+
+        return new PlexProviderSetup(new PlexApiClient($this->logger, $http), $agents, new PlexProviderAgentLibraries($agents), new ResultHandler($this->logger));
     }
 
     /**

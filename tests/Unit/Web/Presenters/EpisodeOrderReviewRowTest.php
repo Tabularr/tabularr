@@ -245,12 +245,37 @@ final class EpisodeOrderReviewRowTest extends TestCase
         $lines[2] = $lines[2]->withInPlexNow(EpisodeOrderLine::PLEX_CURRENT);
         self::assertSame(['', '', '', EpisodeOrderLine::PLEX_CURRENT], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->seasonTable()['rows'], 'plexNow'));
         $dates = new DateFormatter();
-        self::assertSame('Current ' . $dates->untilDay(EpisodeOrderLine::OFFERED_UNTIL_DAY), EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_CURRENT));
-        self::assertSame('Library Default ' . $dates->untilDay(EpisodeOrderLine::OFFERED_UNTIL_DAY), EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_LIBRARY));
-        self::assertSame(EpisodeOrderLine::offeredUntil($dates), EpisodeOrderLine::tvdbInPlexText($dates, ''));
+        self::assertSame('Current ' . $dates->untilDay(EpisodeOrderLine::OFFERED_UNTIL_DAY), EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_CURRENT, '2026-12-01'));
+        self::assertSame('Library Default ' . $dates->untilDay(EpisodeOrderLine::OFFERED_UNTIL_DAY), EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_LIBRARY, '2026-12-01'));
+        self::assertSame(EpisodeOrderLine::offeredUntil($dates, '2026-12-01'), EpisodeOrderLine::tvdbInPlexText($dates, '', '2026-12-01'));
 
         $row = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Switch, [1 => 3], $lines, "Plex: the library's default, The Movie Database (Aired)", '', '', false, true, managedBy: 'Sonarr', tabularrOrder: 'Tabularr: TMDB Aired, from Sonarr');
         self::assertSame(['Ended', '1 season, 3 episodes', "Plex: the library's default, The Movie Database (Aired)", 'Tabularr: TMDB Aired, from Sonarr', 'Sonarr manages it'], $row->facts());
+    }
+
+    /**
+     * Until the day Plex stops offering TheTVDB's orders the In Plex cell says until when, and from
+     * that day on it says that Plex stopped offering the order on that day, because "until December
+     * 3" reads as a day still to come.
+     */
+    public function testTheTvdbCellSaysPlexStoppedOfferingItOnceTheDayHasCome(): void
+    {
+        $dates = new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC');
+
+        self::assertSame('Until 2026-12-03', EpisodeOrderLine::offeredUntil($dates, '2026-12-02'));
+        self::assertSame('Current until 2026-12-03', EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_CURRENT, '2026-12-02'));
+        self::assertSame('Plex stopped offering it on 2026-12-03', EpisodeOrderLine::offeredUntil($dates, '2026-12-03'));
+        self::assertSame('Plex stopped offering it on 2026-12-03', EpisodeOrderLine::tvdbInPlexText($dates, '', '2026-12-05'));
+        self::assertSame('Current, but Plex stopped offering it on 2026-12-03', EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_CURRENT, '2026-12-05'));
+        self::assertSame('Library Default, but Plex stopped offering it on 2026-12-03', EpisodeOrderLine::tvdbInPlexText($dates, EpisodeOrderLine::PLEX_LIBRARY, '2027-01-10'));
+        if (class_exists(\IntlDateFormatter::class)) {
+            self::assertSame('Plex stopped offering it on Dec 3, 2026', EpisodeOrderLine::offeredUntil(new DateFormatter(DateFormatter::FORMAT_LOCALE, 'UTC', 'en_US'), '2026-12-05'));
+        }
+        self::assertSame('Plex stopped offering it on December 3, 2026', EpisodeOrderLine::offeredUntil(new DateFormatter(DateFormatter::FORMAT_RELATIVE, 'UTC'), '2027-01-10'));
+
+        // The warning of Set Episode Order in Plex follows the same day.
+        self::assertSame('Plex offers TVDB data until 2026-12-03, and said that the TVDB data a series already has stays after that day. What Plex does with a pinned series after that day has not been seen yet.', EpisodeOrderLine::tvdbDataWarning($dates, '2026-12-02'));
+        self::assertSame('Plex stopped offering TVDB data on 2026-12-03, and said that the TVDB data a series already has stays. What Plex does with a pinned series since then has not been seen yet.', EpisodeOrderLine::tvdbDataWarning($dates, '2026-12-05'));
     }
 
     /**
