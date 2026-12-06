@@ -54,6 +54,9 @@ App\Connections\Registry\ServiceVersionObserver
 App\Connections\Registry\SignIn\ConnectionPasswordSignInRegistry
 App\Connections\Registry\SignIn\ConnectionSignInRegistry
 App\Connections\Tdarr\TdarrQueueProbe
+App\Connections\Tmdb\TmdbAddress
+App\Connections\Tmdb\TmdbClient
+App\Connections\Tmdb\TmdbConnectionTester
 App\Connections\Unmanic\UnmanicQueueProbe
 App\Core\Background\BackgroundLauncher
 App\Core\Background\BackgroundRunner

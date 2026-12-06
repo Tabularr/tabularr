@@ -254,6 +254,23 @@ final class ContainerDefinitionsResolveTest extends TestCase
     }
 
     /**
+     * PHP-DI skips an optional parameter, so TMDB's client and its connection test reach the
+     * address a development install names only because ConnectionsDefinitions binds the address
+     * and the live settings it reads. Left to autowiring, each would take TMDB's own address.
+     */
+    public function testTmdbRequestsReadTheAddressFromTheLiveSettings(): void
+    {
+        $container = $this->bootstrap->getContainer();
+        foreach ([\App\Connections\Tmdb\TmdbClient::class, \App\Connections\Tmdb\TmdbConnectionTester::class] as $class) {
+            $service = $container->get($class);
+            self::assertInstanceOf($class, $service);
+            $address = (new \ReflectionProperty($service, 'address'))->getValue($service);
+            self::assertInstanceOf(\App\Connections\Tmdb\TmdbAddress::class, $address, $class);
+            self::assertInstanceOf(\App\Config\Config::class, (new \ReflectionProperty($address, 'config'))->getValue($address), $class);
+        }
+    }
+
+    /**
      * PHP-DI skips an optional parameter, so the share mount points read the Mac's `mount`
      * listing only because LibraryDefinitions names their table.
      */

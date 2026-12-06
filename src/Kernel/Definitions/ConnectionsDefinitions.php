@@ -38,6 +38,9 @@ use App\Connections\Registry\SignIn\ConnectionSignInRegistry;
 use App\Connections\Servarr\ServarrModule;
 use App\Connections\Tdarr\TdarrModule;
 use App\Connections\Tdarr\TdarrQueueProbe;
+use App\Connections\Tmdb\TmdbAddress;
+use App\Connections\Tmdb\TmdbClient;
+use App\Connections\Tmdb\TmdbConnectionTester;
 use App\Connections\Tmdb\TmdbModule;
 use App\Connections\Tvdb\TvdbModule;
 use App\Connections\Unmanic\UnmanicModule;
@@ -128,6 +131,14 @@ final class ConnectionsDefinitions
                 ->constructorParameter('config', get(Config::class)),
             JellyfinFamilyPlaybackProbe::class => autowire()
                 ->constructorParameter('config', get(Config::class)),
+            // TMDB's requests go to the address a development install names, so the address
+            // reads the live settings and its client and connection test take it.
+            TmdbAddress::class => autowire()
+                ->constructorParameter('config', get(Config::class)),
+            TmdbClient::class => autowire()
+                ->constructorParameter('address', get(TmdbAddress::class)),
+            TmdbConnectionTester::class => autowire()
+                ->constructorParameter('address', get(TmdbAddress::class)),
             ConnectionTesterRegistry::class => factory(
                 static fn(Container $container): ConnectionTesterRegistry => new ConnectionTesterRegistry(self::keyedByType(
                     self::servicesImplementing($container, ConnectionTester::class),
