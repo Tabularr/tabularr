@@ -12,10 +12,14 @@ use App\Web\Presenters\ViewEscape;
  * under the description, where a sentence has room. The card holds no field of the page form.
  *
  * @var string $supportExportDir Where a support export is written, or '' when unknown.
+ * @var list<array{name: string, button: string, size_bytes: int}> $supportDatabaseFiles The files of the newest support export.
+ * @var list<array{name: string, button: string, size_bytes: int}> $supportLogFiles The archive of the newest support log export.
  * @var callable(string, string=): string $sectionHead Renders a section header from `$shellSections`.
  */
 /** @var TaskKeyRoles|null $taskKeyRoles The view global holding the task keys by role. */
 $taskKeyRoles = $taskKeyRoles ?? null;
+$supportDatabaseFiles = $supportDatabaseFiles ?? [];
+$supportLogFiles = $supportLogFiles ?? [];
 ?>
 <section class="settings-section" id="support">
     <?= $sectionHead('support') ?>
@@ -32,6 +36,7 @@ $taskKeyRoles = $taskKeyRoles ?? null;
                         <span class="settings-row-desc">It is written to <code data-visual-nondeterministic="text"><?= ViewEscape::escape($supportExportDir) ?></code> as two files: the library, roughly the size of a backup, and a much smaller one ending in <code>_runtime.db.gz</code> holding the task logs and the event history. Send both.</span>
                     <?php endif; ?>
                     <div id="support-export-status" class="database-action-status" aria-live="polite"></div>
+                    <?php $supportKind = 'database'; $supportFiles = $supportDatabaseFiles; include __DIR__ . '/support-export-files.php'; ?>
                 </div>
             </div>
             <div class="settings-row-value">
@@ -60,6 +65,7 @@ $taskKeyRoles = $taskKeyRoles ?? null;
                         <span class="settings-row-desc">It is written to <code data-visual-nondeterministic="text"><?= ViewEscape::escape($supportExportDir) ?></code> as one <code>.log.gz</code> file.</span>
                     <?php endif; ?>
                     <div id="support-logs-export-status" class="database-action-status" aria-live="polite"></div>
+                    <?php $supportKind = 'logs'; $supportFiles = $supportLogFiles; include __DIR__ . '/support-export-files.php'; ?>
                 </div>
             </div>
             <div class="settings-row-value">

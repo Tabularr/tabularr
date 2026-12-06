@@ -51,6 +51,7 @@ final class UrlRedactorTest extends TestCase
             'a key in the path and one in the query' => ['http://h/Auth/Keys/k?api_key=t#f', 'http://h/Auth/Keys/[redacted]?api_key=[redacted]#f'],
             'the page token'      => ['/ui/files/7/hls/0/seg_00001.ts?sid=a&_csrf=k', '/ui/files/7/hls/0/seg_00001.ts?sid=a&_csrf=[redacted]'],
             'a download ticket'   => ['/ui/system/backups/12/download?ticket=1796515243.ab.cd', '/ui/system/backups/12/download?ticket=[redacted]'],
+            'a support export ticket' => ['/ui/system/support-exports/support-logs_0.1.0_20261205_101700.log.gz/download?ticket=1796515243.ab.cd', '/ui/system/support-exports/support-logs_0.1.0_20261205_101700.log.gz/download?ticket=[redacted]'],
         ];
     }
 

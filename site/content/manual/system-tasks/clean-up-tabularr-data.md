@@ -71,5 +71,5 @@ When a trash on a network share does not answer, the run waits before the retent
 A new install has nothing to clean up yet, so the task ends with this line.
 
 ```text title="Closing line"
-File cleanup finished; there was nothing to clean up.
+Clean Up Tabularr Data found nothing to clean up.
 ```

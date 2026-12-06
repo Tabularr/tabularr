@@ -27,10 +27,10 @@ final class MetadataSourcesLineTest extends TestCase
     {
         $names = MetadataSourcesLine::names(['plex' => 9, 'radarr' => 6, 'nfo' => 2, 'themoviedb' => 1, 'mediainfo' => 1], ['radarr' => 'http://radarr/movie/1', 'plex' => 'http://plex/1', 'themoviedb' => 'https://www.themoviedb.org/movie/1']);
 
-        self::assertSame(['Plex', 'Radarr', 'NFO files', 'TMDB', 'File tags'], array_column($names, 'name'));
+        self::assertSame(['Plex', 'Radarr', 'NFO Files', 'TMDB', 'File Tags'], array_column($names, 'name'));
         self::assertSame(['http://plex/1', 'http://radarr/movie/1', '', 'https://www.themoviedb.org/movie/1', ''], array_column($names, 'url'));
         self::assertSame('Plex gave 9 of this title\'s details.', $names[0]['tooltip']);
-        self::assertSame('NFO files gave 2 of this title\'s details.', $names[2]['tooltip']);
+        self::assertSame('NFO Files gave 2 of this title\'s details.', $names[2]['tooltip']);
         self::assertSame('TMDB gave 1 of this title\'s details. Radarr\'s details come from TMDB.', $names[3]['tooltip']);
     }
 

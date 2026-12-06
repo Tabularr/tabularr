@@ -96,7 +96,7 @@ final class CatalogTemplateFieldValueSourceTest extends TestCase
     {
         $values = self::loadRow("SELECT 3 AS media_file_id, '{\"radarr\":14,\"themoviedb\":6,\"mediainfo\":1}' AS col_title_metadata_sources");
 
-        self::assertSame('Radarr, TMDB, File tags', $values['title.metadata_sources'] ?? null);
+        self::assertSame('Radarr, TMDB, File Tags', $values['title.metadata_sources'] ?? null);
     }
 
     /** A media manager's upstream prints right after the manager, as the column and the band name it. */

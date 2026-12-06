@@ -67,7 +67,7 @@ final class ScheduledSystemTaskValidationTest extends ControllerDatabaseTest
         $definition = $this->service(TaskRegistry::class)->get($this->service(TaskRegistry::class)->keyFor(CleanUpAfterUpgradesSystemTask::class));
         self::assertNotNull($definition);
 
-        self::assertSame('Upgrade cleanup requires the replaced files and the imported path.', $this->validate($definition, [$this->libraryPath]));
+        self::assertSame('Nothing was cleaned up, because the run names no upgrade. Sonarr or Radarr names the replaced files and the new file when it upgrades one.', $this->validate($definition, [$this->libraryPath]));
         self::assertNotNull($definition->scheduleRefusal());
     }
 

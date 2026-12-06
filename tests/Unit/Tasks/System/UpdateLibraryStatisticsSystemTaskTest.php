@@ -44,7 +44,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertFalse($outcome->notable());
-        self::assertSame('Library statistics computed for all libraries: 0 titles, 0 files.', $outcome->terminalMessage());
+        self::assertSame('Updated the statistics of all libraries: 0 titles, 0 files.', $outcome->terminalMessage());
     }
 
     public function testLibraryProgressUsesItsReservedBandAndCapsOverruns(): void
@@ -73,7 +73,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
         self::assertSucceeded($task->execute($this->context(), $reporter));
 
         self::assertSame([
-            ['running', 10, 'Starting library statistics computation for all libraries.'],
+            ['running', 10, 'Updating the statistics of all libraries.'],
             ['running', 52, 'Computing library statistics… 1 / 2 libraries'],
             ['running', 95, 'Computing library statistics… 2 / 2 libraries'],
             ['running', 95, 'Computing library statistics… 3 / 2 libraries'],
@@ -83,17 +83,22 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
     /** @var list<array{string, string}> */
     private array $captured = [];
 
-    /** @param array<string, mixed> $stats */
-    private function task(array $stats): UpdateLibraryStatisticsSystemTask
+    /**
+     * @param array<string, mixed> $stats
+     * @param array<int, string> $names
+     */
+    private function task(array $stats, array $names = []): UpdateLibraryStatisticsSystemTask
     {
         $service = self::createStub(LibraryStatisticsService::class);
         $service->method('computeAndSave')->willReturn($stats);
+        $libraries = self::createStub(LibraryRepository::class);
+        $libraries->method('loadNameMap')->willReturn($names);
 
         return new UpdateLibraryStatisticsSystemTask(
             $service,
             self::createStub(LoggerInterface::class),
             $this->publisher(),
-            self::createStub(LibraryRepository::class),
+            $libraries,
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
         );
     }
@@ -162,7 +167,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('completed', $outcome->terminalStatus());
         self::assertSame(
-            'Library statistics computed for all libraries: 2,482 titles, 138,820 files.',
+            'Updated the statistics of all libraries: 2,482 titles, 138,820 files.',
             $outcome->terminalMessage(),
         );
     }
@@ -174,7 +179,7 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
             ->getValue();
 
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Library statistics computed for all libraries: 1 title, 1 file.', $outcome->terminalMessage());
+        self::assertSame('Updated the statistics of all libraries: 1 title, 1 file.', $outcome->terminalMessage());
     }
 
     /** The worker owns the terminal event; a second one from here is what ate the message. */
@@ -200,6 +205,17 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertStringContainsString('library #3', $outcome->terminalMessage());
+    }
+
+    /** A library with a name is named as a person named it, which the closing line reads. */
+    public function testASingleLibraryRunNamesTheLibraryByItsName(): void
+    {
+        $result = $this->task(['title_count' => 5, 'file_count' => 6], [3 => 'Anime'])->execute($this->context(3), $this->reporter());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('Updated the statistics of the library Anime: 5 titles, 6 files.', $outcome->terminalMessage());
     }
 
 

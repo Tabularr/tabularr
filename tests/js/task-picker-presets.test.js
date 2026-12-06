@@ -240,7 +240,7 @@ describe('what the preset line says', () => {
 });
 
 describe('a bar that shows another task', () => {
-    it('is emptied before this task\'s presets load, and when an earlier answer lands late', async () => {
+    it('shows only its label before this task\'s presets load, and when an earlier answer lands late', async () => {
         editor.destroy();
         const bar = document.getElementById('task-picker-preset-bar');
         const foreign = `<div data-task-key="other" data-presets='${JSON.stringify([{id: 8, options: {}}])}' data-selected-preset-id="8"></div>`;
@@ -248,11 +248,14 @@ describe('a bar that shows another task', () => {
         window.htmx = {ajax: vi.fn()};
         editor = createTaskOptionsEditor(document.getElementById('task-picker-option-fields'), def, {presetHost: bar, idPrefix: ''});
         await editor.loadPresets();
-        expect(bar.innerHTML).toBe('');
+        // The row keeps its label while the presets load, so it never stands as an empty band.
+        expect(bar.querySelector('[data-presets]')).toBeNull();
+        expect(bar.textContent.trim()).toBe('Presets');
 
         bar.innerHTML = foreign;
         bar.dispatchEvent(new CustomEvent('htmx:afterSettle'));
-        expect(bar.innerHTML).toBe('');
+        expect(bar.querySelector('[data-presets]')).toBeNull();
+        expect(bar.textContent.trim()).toBe('Presets');
 
         bar.innerHTML = `<div data-task-key="convert" data-presets='${JSON.stringify([preset])}' data-selected-preset-id="8"></div>`;
         bar.dispatchEvent(new CustomEvent('htmx:afterSettle'));

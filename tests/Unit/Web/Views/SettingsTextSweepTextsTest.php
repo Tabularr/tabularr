@@ -127,9 +127,9 @@ final class SettingsTextSweepTextsTest extends TestCase
             'The media panel shows the selected title\'s poster.',
             'Displays the selected title\'s poster in the media panel.',
         ];
-        yield 'The third option, Off, was not described, and the options are names, so they are marked' => [
+        yield 'The options name the folders as the band options do, so the text says only what Off does' => [
             'partials/settings/media-table/section-detail-panel.php',
-            'The band\'s folder line shows the library and the title folder under Short, the whole folder under Full Path, and nothing under Off.',
+            'The band\'s folder line shows the folder the choice names, and Off leaves the line out.',
             'Short shows the library and the title folder. Full Path shows the whole folder.',
         ];
         yield 'Whole sentences that say what each option is, with the options marked as names' => [

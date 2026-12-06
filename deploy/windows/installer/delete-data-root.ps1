@@ -479,7 +479,7 @@ $TabularrDataKinds = @{
 $TabularrWriteProbe = '\.write-probe-[A-Za-z0-9-]+'
 
 # The names of the logs each process of the app writes. LogOrigin::APPLICATION_NAMES holds the same.
-$TabularrLogNames = @('app', 'index', 'database_errors', 'command_errors', 'background-runner', 'check-downgrade', 'check-port',
+$TabularrLogNames = @('app', 'index', 'database_errors', 'command_errors', 'background-runner', 'backup-copy', 'check-downgrade', 'check-port',
     'clean-retired-task-files', 'disk-answer', 'embedded-text-extract', 'install-summary', 'install-tool', 'library-scan',
     'mediainfo-sync', 'migrate', 'notification-worker', 'provision', 'render-caddyfile', 'restore-backup', 'run', 'scan-enrich',
     'script-task-probe', 'setup-webhook-job', 'subfixer', 'task-worker', 'tool-report', 'trash-survey', 'scheduler', 'library-watcher')

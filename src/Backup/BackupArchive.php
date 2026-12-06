@@ -42,8 +42,10 @@ final class BackupArchive
      * captured the database, and a full disk or a missing ext-zlib is a reason to keep a
      * larger file rather than to report a failed backup and leave the user without one.
      * {@see GzipFile} removes its own partial output, so the plain `.db` is intact here.
+     *
+     * @param (\Closure(int): void)|null $onRead called with the bytes of the plain copy read so far
      */
-    public static function compress(string $backupPath, LoggerInterface $logger): string
+    public static function compress(string $backupPath, LoggerInterface $logger, ?\Closure $onRead = null): string
     {
         // Deflate to a working name and rename into place rather than writing `.db.gz`
         // directly. A process killed mid-compression cannot clean up after itself, and this
@@ -52,7 +54,7 @@ final class BackupArchive
         // down to the rename.
         $working = $backupPath . '.' . bin2hex(random_bytes(4)) . self::SCRATCH_SUFFIX;
         $target = $backupPath . GzipFile::SUFFIX;
-        if (!GzipFile::compress($backupPath, $working, SettingsRegistry::ARCHIVE_COMPRESSION_LEVEL)) {
+        if (!GzipFile::compress($backupPath, $working, SettingsRegistry::ARCHIVE_COMPRESSION_LEVEL, onRead: $onRead)) {
             @unlink($working);
             $logger->warning('Could not compress backup, keeping it uncompressed: ' . $backupPath, LogCategory::forClass(BackupService::class));
 

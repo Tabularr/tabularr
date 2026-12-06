@@ -78,7 +78,7 @@ final class MediaInfoCheckProgressTest extends TestCase
     public static function otherLines(): iterable
     {
         yield 'empty' => [''];
-        yield 'the closing line' => ['MediaInfo sync complete: processed 10 files, refreshed 7, skipped 3 and failed 0.'];
+        yield 'the closing line' => ['Looked at 10 files: read the MediaInfo of 7, 3 needed no new read, and 0 failed.'];
         yield 'a word that ends in the verb' => ['Unchecked 5 of 10 files.'];
         yield 'text after the line' => ['Checked 5 of 10 files. Then more.'];
         yield 'no total' => ['Checked 5 files.'];

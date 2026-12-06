@@ -118,11 +118,11 @@ TVDB's subscriber PIN, which comes with a paid subscription, is not the API key.
 
 Run {task:eaed39c0} before you change the agent of a library, in Tabularr or in Plex, so that the watched marks can be put back if something goes wrong.
 
-## Turn on Show advanced
+## Turn on Show Advanced
 
-Open {page:Settings.Metadata} and turn on *Show advanced* in the page header. The switch shows every advanced setting on all settings pages, and those carry an *Advanced* mark beside their name. *Custom Metadata Provider for Plex* is one of them, at the end of the page.
+Open {page:Settings.Metadata} and turn on *Show Advanced* in the page header. The switch shows every advanced setting on all settings pages, and those carry an *Advanced* mark beside their name. *Custom Metadata Provider for Plex* is one of them, at the end of the page.
 
-![The top of Settings → Metadata with Show advanced turned on in the page header, and the Advanced mark beside a section name](shot:plex-provider-advanced "Show advanced is in the page header, and each section it shows carries the Advanced mark.")
+![The top of Settings → Metadata with Show Advanced turned on in the page header, and the Advanced mark beside a section name](shot:plex-provider-advanced "Show Advanced is in the page header, and each section it shows carries the Advanced mark.")
 
 ## Turn on the Tabularr Metadata Provider
 

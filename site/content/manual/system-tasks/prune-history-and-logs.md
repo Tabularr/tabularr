@@ -81,5 +81,5 @@ It deletes no file in your libraries. The only files it deletes are Tabularr's o
 A new install has nothing to prune yet, so the task ends with this line.
 
 ```text title="Closing line"
-System maintenance finished; there was nothing to clean up.
+Prune History and Logs found nothing to clean up.
 ```

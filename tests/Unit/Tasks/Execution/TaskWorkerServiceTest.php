@@ -1112,14 +1112,14 @@ final class TaskWorkerServiceTest extends TestCase
  */
     public function testSystemTaskOutcomeMessageBecomesTheTerminalLine(): void
     {
-        $outcome = new SystemTaskOutcome('Library statistics computed for all libraries: 2,482 titles, 138,820 files.');
+        $outcome = new SystemTaskOutcome('Updated the statistics of all libraries: 2,482 titles, 138,820 files.');
         $result = $this->runWithExecuteResult(Result::successWithObject($outcome, '', LogLevel::Debug));
 
         $this->assertTrue($result->isSuccess());
         $this->assertNotNull($this->markFinished);
         $this->assertSame('completed', $this->markFinished['status']);
         $this->assertSame(
-            'Library statistics computed for all libraries: 2,482 titles, 138,820 files.',
+            'Updated the statistics of all libraries: 2,482 titles, 138,820 files.',
             $this->emittedMessage,
         );
         $this->assertNull($this->capturedCounts, 'A system outcome carries no counts to persist.');

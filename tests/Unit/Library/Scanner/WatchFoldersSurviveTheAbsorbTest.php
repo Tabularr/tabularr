@@ -120,7 +120,7 @@ final class WatchFoldersSurviveTheAbsorbTest extends TestCase
 
         $db = $this->mainDatabase()->getDb();
         self::assertSame('completed', $db->querySingle('SELECT status FROM jobs WHERE id = 40'));
-        self::assertSame('Scanned by job #7, the library scan that was running.', $db->querySingle('SELECT latest_log_line FROM jobs WHERE id = 40'));
+        self::assertSame('Scanned by the library scan that was already running, #7.', $db->querySingle('SELECT latest_log_line FROM jobs WHERE id = 40'));
     }
 
     private function assertTheWatchScanStillHoldsTheFolder(): void

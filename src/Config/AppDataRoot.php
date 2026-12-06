@@ -242,7 +242,7 @@ final class AppDataRoot
     }
 
     /**
-     * Where Export Table View as CSV saves its files, one per run, which the run's Task Monitor offers
+     * Where Export Table View as CSV saves its files, one per run, which the run's task monitor offers
      * for download. Like the support export it is not configurable, because a person takes
      * the file away through the browser rather than finding it on the disk.
      */

@@ -74,5 +74,5 @@ Intro and credits markers need *Fetch Episode Details*, which is off by default.
 With no Plex connection, the task ends with this line.
 
 ```text title="Closing line"
-No enabled Plex connections configured.
+No Plex connection is enabled, so nothing was read.
 ```

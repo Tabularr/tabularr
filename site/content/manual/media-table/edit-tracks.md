@@ -1,0 +1,35 @@
+---
+title: The Edit Tracks dialog
+description: The Edit Tracks dialog shows the tracks of one file or of many, lets you reorder, remove, retag, and reflag them by hand or with presets, and starts the Edit Tracks task on them.
+order: 12
+where:
+  - Media Table, the Edit menu
+  - Media Table, the media panel
+covers:
+  - src/Web/Views/partials/ctx-dialog-edit-tracks.php
+  - web/assets/js/app/track-editor.js
+  - web/assets/js/app/track-editor-filter.js
+  - web/assets/js/app/track-editor-reload.js
+  - web/assets/js/app/track-editor-drafts.js
+  - web/assets/js/app/track-editor-presets.js
+---
+
+*Tracks* under *Edit* in the right-click menu of a row in the {page:MediaTable}, or *Edit Tracks* in the *Tracks* section of the media panel, opens the dialog. It opens on one video, a selection of videos, or a folder. What you set in it is the plan, and *Apply Edits* starts {task:c89a360c} on the files with that plan. The task's page says what the task writes, which tool it uses, and how to undo it.
+
+## Many files at once
+
+The dialog opens at most 2,000 MKV, MP4, and M4V files at once, which holds a whole long series, such as an anime with more than a thousand episodes. Other files in the selection do not count toward that, and a selected folder adds only its video files, so the subtitles, artwork, and NFO files beside the episodes stay out of the list. For a larger show, open the dialog on a few season folders at a time.
+
+Opened on several files, the dialog has a search box and *Supported Files Only* to narrow the list, and a line says how many files they hide, with *Show All* to bring them back. A hidden file keeps your edits but sits out: the presets, *Apply Edits*, and the subtitle content check work on the files that show, and the footer counts the ones left out. Clicking the error or warning total in the footer shows only the files that have one. *Reset* clears hidden files too, and *Apply Edits* closes the dialog, so both ask first when a hidden file has edits you made by hand.
+
+## Removing tracks
+
+A track you remove, or a preset removes, reads *Removed* on its row, and the foot of the dialog counts the removed tracks. *Apply Edits* then asks first. It says how many tracks of how many files go and of which kinds, such as "This removes 4 tracks of 2 files: 2 audio tracks and 2 subtitles." Edits that remove none start at once.
+
+## A preset that is not saved stays applied
+
+*Apply to These Tracks* in the *Tracks Preset Builder* runs the preset as its form holds it and saves nothing. The preset then shows *Modified* beside its name, on its chip and in the preset lists, and a preset that was never saved shows as *Unsaved Preset*. It stays applied while you choose or reorder other presets. *Save* stores it and brings the tracks up to date, and the × on its chip takes it away. The run the dialog starts names the version that was applied.
+
+## A reload keeps your edits
+
+Reloading the page opens the dialog again with its unsaved edits, its chosen presets, its selection, and a *Tracks Preset Builder* you had open. The *Undo* button starts with nothing to undo. *Cancel*, *Apply Edits*, and closing the tab drop the edits. A file whose tracks changed meanwhile comes back without them, and a message says so.

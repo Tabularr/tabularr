@@ -77,7 +77,7 @@ $comboConfig = [
         'searchAbove'  => 10,
         'searchPlaceholder' => 'Search presets',
         'footerButton' => [
-                'label'   => 'Edit column presets…',
+                'label'   => 'Edit Column Presets…',
                 'icon'    => Icon::Options->classes(),
                 'action'  => 'builder.open-column-from-select',
         ],

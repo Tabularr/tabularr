@@ -8,7 +8,7 @@ use App\Web\Presenters\ViewEscape;
 /**
  * Custom Executable Paths section of the Media Tools settings page: one row per tool,
  * rendered from `$tools` in a loop. Every `tools.*_path` key is advanced, so the rows are
- * marked by hand and the section goes with the Show advanced switch, and
+ * marked by hand and the section goes with the Show Advanced switch, and
  * `SettingsPageTest` exempts these keys from its literal scan for the same reason. All
  * variables and closures below are inherited from the page.
  *

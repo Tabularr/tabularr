@@ -18,7 +18,7 @@ use App\MediaManager\Models\MediaManagerTitle;
 /**
  * Rescans and renames one Sonarr series or Radarr movie.
  *
- * Lidarr rescans folders rather than titles and suggests no file names, so it is not served.
+ * Lidarr rescans folders rather than titles, and Tabularr renames no files through it, so it is not served.
  * The title is the {@see ServarrTitleRef} that {@see resolveTitle()} returned.
  */
 final readonly class ServarrTitleCommands implements MediaManagerTitleRescan, MediaManagerFileRenamer

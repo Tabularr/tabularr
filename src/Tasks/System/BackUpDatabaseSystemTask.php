@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\System;
 
 use App\Backup\BackupService;
+use App\Backup\BackupStep;
 use App\Backup\LibraryList\LibraryListExporter;
 use App\Backup\LibraryList\LibraryListRequest;
 use App\Backup\LibraryList\LibraryListTrigger;
@@ -62,7 +63,7 @@ class BackUpDatabaseSystemTask implements ExecutableTask
         $this->logger->debug('execute: jobId=' . $context->getJobId(), LogCategory::forClass(self::class));
         $reporter->emit('running', 20, 'Creating database backup.', null, 'info');
 
-        $result = $this->backupService->createBackup(null);
+        $result = $this->backupService->createBackup(null, $context->getJobId(), $this->progress($reporter));
         $this->resultHandler->log($result, __METHOD__);
         if ($result->isFailure()) {
             $reporter->emit('failed', 100, 'Backup failed: ' . ReaderMessage::of($result), null, 'error');
@@ -82,6 +83,34 @@ class BackUpDatabaseSystemTask implements ExecutableTask
         }
         $message = $summary . '; retention applied.' . $this->exportLibraryList($reporter);
         return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Turns the backup's steps into the run's progress: the copy from 20 to 70 percent, the check
+     * of the copy at 72, and the compression from 75 to 95, each with a line the task monitor and
+     * Backup History's Creating row show. A figure the run already reported is not sent again,
+     * because the copy's size is read twice a second and often has not moved.
+     *
+     * @return \Closure(BackupStep, int, int): void
+     */
+    private function progress(TaskProgressReporter $reporter): \Closure
+    {
+        $last = '';
+
+        return function (BackupStep $step, int $done, int $total) use ($reporter, &$last): void {
+            $share = $total > 0 ? min(1.0, $done / $total) : 0.0;
+            $of = $this->byteFormatter->format($done) . ' of ' . $this->byteFormatter->format($total);
+            [$percent, $message] = match ($step) {
+                BackupStep::Copy => [20 + (int) floor(50 * $share), 'Copying the database: ' . $of . '.'],
+                BackupStep::Check => [72, 'Checking the copy of the database.'],
+                BackupStep::Compress => [75 + (int) floor(20 * $share), 'Compressing the backup: ' . $of . ' read.'],
+            };
+            if ($percent . $message === $last) {
+                return;
+            }
+            $last = $percent . $message;
+            $reporter->emit('running', $percent, $message, null, 'info');
+        };
     }
 
     /**

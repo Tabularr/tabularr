@@ -72,5 +72,5 @@ A vacuum locks the whole database, so pages that read it have to wait. On a larg
 A run ends with this line.
 
 ```text title="Closing line"
-Database optimization finished: pruned stale rows, vacuumed 2 databases, compacted the search indexes, and refreshed the query planner statistics.
+Optimize Databases deleted old cached rows, compacted 2 databases and their search indexes, and refreshed the statistics that keep lists fast.
 ```

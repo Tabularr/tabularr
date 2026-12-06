@@ -13,7 +13,7 @@ namespace App\Tasks\Execution\Models;
  * terminal progress event, so it is what the task monitor's "Last:" header, the dashboard
  * activity cards and the media-row snippet show. Write it for a user reading the dashboard
  * rather than for a log search: no `[ClassName]` prefix, and name what happened, as in
- * "Library statistics computed for all libraries: 12,400 titles, 138,000 files.", rather
+ * "Updated the statistics of all libraries: 12,400 titles, 138,000 files.", rather
  * than the fact that it finished.
  *
  * There are two implementations, matching the two shapes of task:

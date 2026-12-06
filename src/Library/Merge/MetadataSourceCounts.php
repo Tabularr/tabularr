@@ -36,20 +36,23 @@ final class MetadataSourceCounts
     ];
 
     /**
-     * The names a person reads for the stored keys that are no connection type. The NFO files and
-     * the file tags are named as a sentence names them, and MusicBrainz is the source of Lidarr's
-     * details, which no connection reads.
+     * The name a person reads for MusicBrainz, the source of Lidarr's details, which is no
+     * connection type and no source of Metadata Priority. The NFO files and the file tags are named
+     * as Metadata Priority names them, so a source has one name.
      */
-    private const array NAMES = ['nfo' => 'NFO files', 'mediainfo' => 'File tags', 'musicbrainz' => 'MusicBrainz'];
+    private const array NAMES = ['musicbrainz' => 'MusicBrainz'];
 
     private function __construct() {}
 
     /**
      * The name of a stored key as the band's Metadata line and the Metadata Sources column show it,
-     * such as `Radarr`, `TMDB`, `TheTVDB`, or `File tags`, or the key itself for one no source has.
+     * such as `Radarr`, `TMDB`, `TheTVDB`, or `File Tags`, or the key itself for one no source has.
      */
     public static function name(string $key): string
     {
+        if ($key === MetadataSource::NFO || $key === MetadataSource::MEDIAINFO) {
+            return MetadataSource::from($key)->label();
+        }
         $type = ConnectionTypes::find($key);
 
         return self::NAMES[$key] ?? $type->attributionName ?? $type->label ?? $key;

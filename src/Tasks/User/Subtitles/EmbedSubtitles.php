@@ -219,13 +219,13 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     private const string NOT_A_VIDEO = 'This task processes video files only';
 
     #[SkipReason(when: 'The video is neither an MKV nor an MP4, and *Convert Video to MKV* is off.')]
-    private const string KEEPS_NO_CONTAINER = 'Only MKV and MP4 can keep their container. Enable Convert Video to MKV for this video';
+    private const string KEEPS_NO_CONTAINER = 'Only MKV and MP4 can keep their container. Turn on Convert Video to MKV for this video';
 
     #[SkipReason(when: 'No subtitle file of a format in *Subtitle Formats to Embed* is beside the video under its name, or a run from Edit Subtitles planned none.')]
     private const string NO_SUBTITLE_FILE = 'No subtitle file beside the video shares its name';
 
     #[SkipReason(when: 'The video is an MP4, *Convert Video to MKV* is off, and every subtitle file beside it that the languages allow is an image format, such as PGS or VobSub.')]
-    private const string MP4_TEXT_ONLY = 'MP4 accepts text subtitle sidecars only. Enable Convert Video to MKV for image subtitles';
+    private const string MP4_TEXT_ONLY = 'An MP4 takes text subtitles only. Turn on Convert Video to MKV to embed image subtitles';
 
     #[SkipReason(when: '*Subtitle Languages to Embed* is blank, and every subtitle file beside the video is left out, such as a VobSub index whose .sub is missing.', blocked: true)]
     private const string NONE_EMBEDDABLE = 'No subtitle file beside the video can be embedded';

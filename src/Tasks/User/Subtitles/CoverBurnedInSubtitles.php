@@ -206,7 +206,7 @@ final class CoverBurnedInSubtitles extends AbstractBatchProcessor implements Tas
     {
         if (!Cover::style($this->options())->isValid()) {
             return Result::invalidArgumentFailure(
-                'A box option has a value the cover cannot write. Font takes letters, digits, spaces, dots, dashes, and underscores, and each color is written as #RRGGBB.',
+                'A box option has a value the cover cannot write. Font Name takes letters, digits, spaces, dots, dashes, and underscores, and Box Color and Text Color are each written as #RRGGBB.',
                 LogLevel::Error,
             )->withCategory(LogCategory::forClass(self::class));
         }

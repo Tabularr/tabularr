@@ -28,7 +28,7 @@ The task reads each episode's release group from its file name and compares the 
 <!-- task:summary 7d7227cb -->
 
 1. It groups the files a run selects by title and by season folder, and leaves out the Specials folders through *Excluded Paths*.
-2. It reads the release group from each file name, such as `GRP` from `Show.2019.S01E01.1080p.WEB-DL.x264-GRP.mkv`. A codec before the group is left out, so a name that ends in `-x265-GRP` reads `GRP` too. A name with none reads as Unknown.
+2. It reads the release group from each file name, such as `GRP` from `Show.2019.S01E01.1080p.WEB-DL.x264-GRP.mkv`. A codec before the group is left out, so a name that ends in `-x265-GRP` reads `GRP` too. A group comes only after the quality, as `-GRP` or in brackets, so the episode title in a name such as `Show (2019) - S02E04 - Return [HDTV-1080p].mkv` is never read as a group. A name with none reads as Unknown.
 3. When every file of a season has the same group, each is listed as *Not a match*, with a line such as "The season's episodes are all from GRP".
 4. In a mixed season, it finds the most common group. Each file with another group is marked *Different*, and the rest are marked *Majority*.
 5. When two groups tie for the most common, every file of the season is marked *Different*.
@@ -72,10 +72,6 @@ By default the run leaves out every file under a folder named `Specials`, throug
 *Skip Processed Files* starts off, so every run compares every season again.
 
 ## Pitfalls and quirks
-
-### A name with a quality tag and no group reads a wrong group
-
-When a name with spaces ends in a quality tag and has no group after it, the task takes the word before the tag as the group. `Show (2019) - S02E04 - Return [HDTV-1080p].mkv` reads `Return`, and `Show (2019) - S02E04 [Bluray-1080p].mkv` reads `S02E04`. Every episode of such a season then has a group of its own, so the season ties and every file is marked *Different*. A Sonarr or Radarr naming format that keeps the group, as in `[WEBDL-1080p][x264]-GRP`, reads correctly.
 
 ### Upper and lower case are two groups
 

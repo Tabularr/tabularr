@@ -24,6 +24,7 @@ use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\MasterOptions;
 use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Execution\Models\TaskEffect;
 use App\Tasks\Execution\Models\TaskOrigin;
 use App\Tasks\Scripts\ScriptTaskCatalog;
 use App\Tasks\Scripts\ScriptTaskLoader;
@@ -669,6 +670,7 @@ class TaskRegistry implements TaskLabels
             true,   // supportsMultiSelect
             false,  // offersUndo
             showInTaskPicker: true,
+            systemEffect: TaskEffect::LibraryData,
             writesFiles: false,
             scanPreset: 'scan',
             schedulable: Schedulable::Yes,
@@ -692,6 +694,7 @@ class TaskRegistry implements TaskLabels
             true,   // supportsMultiSelect
             false,  // offersUndo
             showInTaskPicker: true,
+            systemEffect: TaskEffect::LibraryData,
             writesFiles: false,
             scanPreset: 'scan-and-update',
             toolsFor: self::scanTools('scan-and-update'),
@@ -718,6 +721,7 @@ class TaskRegistry implements TaskLabels
             true,
             false,
             showInTaskPicker: true,
+            systemEffect: TaskEffect::LibraryData,
             writesFiles: false,
             scanPreset: 'deep-scan-and-update',
             toolsFor: self::scanTools('deep-scan-and-update'),
@@ -742,6 +746,7 @@ class TaskRegistry implements TaskLabels
             true,   // supportsMultiSelect
             false,  // offersUndo
             showInTaskPicker: true,
+            systemEffect: TaskEffect::LibraryData,
             writesFiles: false,
             scanPreset: 'force-populate-servarr',
             toolsFor: self::scanTools('force-populate-servarr'),
@@ -766,6 +771,7 @@ class TaskRegistry implements TaskLabels
             true,   // supportsMultiSelect
             false,  // offersUndo
             showInTaskPicker: true,
+            systemEffect: TaskEffect::LibraryData,
             writesFiles: false,
             scanPreset: ScanGates::FORCE_READ_NFO,
             schedulable: Schedulable::Yes,
@@ -789,6 +795,7 @@ class TaskRegistry implements TaskLabels
             true,
             false,
             showInTaskPicker: true,
+            systemEffect: TaskEffect::LibraryData,
             writesFiles: false,
             scanPreset: 'force-absolute-numbers',
             schedulable: Schedulable::RepairAfterAChange,
@@ -814,6 +821,7 @@ class TaskRegistry implements TaskLabels
             true,
             false,
             showInTaskPicker: true,
+            systemEffect: TaskEffect::LibraryData,
             writesFiles: false,
             schedulable: Schedulable::RepairAfterAChange,
             triggerable: Triggerable::WorksOnAFixedTarget,
@@ -840,6 +848,7 @@ class TaskRegistry implements TaskLabels
             true,
             false,
             showInTaskPicker: true,
+            systemEffect: TaskEffect::LibraryData,
             writesFiles: false,
             schedulable: Schedulable::RepairAfterAChange,
             triggerable: Triggerable::WorksOnAFixedTarget,
@@ -869,6 +878,7 @@ class TaskRegistry implements TaskLabels
                 true,   // supportsMultiSelect
                 false,  // offersUndo
                 showInTaskPicker: true,
+                systemEffect: TaskEffect::LibraryData,
                 writesFiles: false,
                 scanPreset: ScanGates::mediaServerPreset($type),
                 toolsFor: self::scanTools(ScanGates::mediaServerPreset($type)),
@@ -902,6 +912,9 @@ class TaskRegistry implements TaskLabels
                 true,   // supportsMultiSelect
                 false,  // offersUndo
                 showInTaskPicker: true,
+                systemEffect: TaskEffect::LibraryData,
+                requiredConnections: [ConnectionRole::MetadataProvider],
+                providerType: $type,
                 writesFiles: false,
                 scanPreset: ScanGates::mediaServerPreset($type),
                 schedulable: Schedulable::Yes,
@@ -926,6 +939,7 @@ class TaskRegistry implements TaskLabels
             true,   // supportsMultiSelect
             false,  // offersUndo
             showInTaskPicker: true,
+            systemEffect: TaskEffect::LibraryData,
             writesFiles: false,
             scanPreset: ScanGates::REFRESH_METADATA_PROVIDERS,
             schedulable: Schedulable::Yes,
@@ -976,6 +990,7 @@ class TaskRegistry implements TaskLabels
             'fa-layer-group',
             'system',
             showInTaskPicker: true,
+            systemEffect: TaskEffect::LibraryData,
             writesFiles: false,
             schedulable: Schedulable::RepairAfterAChange,
             triggerable: Triggerable::WorksOnAFixedTarget,
@@ -1006,6 +1021,7 @@ class TaskRegistry implements TaskLabels
             'fa-tags',
             'system',
             showInTaskPicker: true,
+            systemEffect: TaskEffect::ConnectedApps,
             writesFiles: false,
             schedulable: Schedulable::Yes,
             triggerable: Triggerable::WorksOnAFixedTarget,
@@ -1029,6 +1045,7 @@ class TaskRegistry implements TaskLabels
             'fa-arrows-rotate',
             'system',
             showInTaskPicker: true,
+            systemEffect: TaskEffect::LibraryData,
             requiredTools: [ExternalTool::MediaInfo],
             schedulable: Schedulable::RepairAfterAChange,
             triggerable: Triggerable::Yes,
@@ -1054,6 +1071,7 @@ class TaskRegistry implements TaskLabels
             'fa-binoculars',
             'system',
             showInTaskPicker: true,
+            systemEffect: TaskEffect::LibraryData,
             requiredTools: [ExternalTool::MediaInfo],
             schedulable: Schedulable::Yes,
             triggerable: Triggerable::Yes,
@@ -1617,6 +1635,7 @@ class TaskRegistry implements TaskLabels
             'fa-clock-rotate-left',
             'system',
             showInTaskPicker: true,
+            systemEffect: TaskEffect::AddsFiles,
             writesFiles: false,
             schedulable: Schedulable::Yes,
             triggerable: Triggerable::WorksOnAFixedTarget,
@@ -1766,6 +1785,7 @@ class TaskRegistry implements TaskLabels
             'fa-magnifying-glass',
             'system',
             showInTaskPicker: true,
+            systemEffect: TaskEffect::Irreversible,
             writesFiles: false,
             readsTrash: true,
             schedulable: Schedulable::Yes,
@@ -1801,6 +1821,7 @@ class TaskRegistry implements TaskLabels
             false,  // offersUndo
             mutatesFiles: false,
             showInTaskPicker: true,
+            systemEffect: TaskEffect::AddsFiles,
             writesFiles: false,
             schedulable: Schedulable::NeedsItsDialog,
             triggerable: Triggerable::NeedsItsDialog,

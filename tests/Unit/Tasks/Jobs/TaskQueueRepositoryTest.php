@@ -1558,7 +1558,7 @@ final class TaskQueueRepositoryTest extends TestCase
         $this->assertSame('completed', $this->db->querySingle('SELECT status FROM jobs WHERE id = 80'));
         $this->assertSame(100, $this->db->querySingle('SELECT percent FROM jobs WHERE id = 80'));
         $this->assertSame(
-            'Scanned by job #7, the library scan that was running.',
+            'Scanned by the library scan that was already running, #7.',
             $this->db->querySingle('SELECT latest_log_line FROM jobs WHERE id = 80'),
         );
         $this->assertSame('queued', $this->db->querySingle('SELECT status FROM jobs WHERE id = 81'));
@@ -1584,7 +1584,7 @@ final class TaskQueueRepositoryTest extends TestCase
         $this->assertTrue($result->isSuccess());
         $this->assertSame([84], $result->getValue()['ended']);
         $this->assertSame(
-            'Scanned by the library scan that was running.',
+            'Scanned by the library scan that was already running.',
             $this->db->querySingle('SELECT latest_log_line FROM jobs WHERE id = 84'),
         );
         $this->assertSame('queued', $this->db->querySingle('SELECT status FROM jobs WHERE id = 85'));

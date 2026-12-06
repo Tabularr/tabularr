@@ -353,7 +353,7 @@ final class SettingsPageTest extends TestCase
     // places, so they can disagree in both directions, and neither failure is visible:
     // a flagged key with no marker just never hides, and a marker on an unflagged key
     // just never fires. Both are gated below, by the same source-scanning technique the
-    // field gates above use. See docs/SETTINGS_UI.md "Show advanced".
+    // field gates above use. See docs/SETTINGS_UI.md "Show Advanced".
 
     /**
      * The switch's own state key. Deliberately unclaimed by any page (no page form owns
@@ -554,7 +554,7 @@ final class SettingsPageTest extends TestCase
         self::assertMatchesRegularExpression(
             '/\$advancedToggle\((?:' . preg_quote('\App\Web\Config\\', '/') . ')?SettingsPage::' . $page->name . '\b/',
             $source,
-            sprintf('The %s page must draw the Show advanced switch from its own case.', $page->value),
+            sprintf('The %s page must draw the Show Advanced switch from its own case.', $page->value),
         );
         self::assertStringContainsString('data-hide-advanced', $source);
     }
