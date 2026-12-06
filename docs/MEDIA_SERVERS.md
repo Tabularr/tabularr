@@ -527,11 +527,16 @@ request and no walk.
   counts. Only the item read twice shows that the listing moved. Plex kept its paged order
   through such renames for the whole read. The count check counts each item once as well, so a
   walk that passed over an item never adds up to the server's count.
-- A Jellyfin or Emby library walk asks for its items by sort name, `SortName` on Jellyfin and
-  `SortName,Id` on Emby, and checks each page by the run of items at the end of the page before
-  that share the last item's sort name, folded to lower case. Jellyfin 10.11 sorts by sort name
-  and then by name and ignores `Id`, and it returns the items that share both in another order on
-  each page, because its database keeps only the first items of the sort that a page reaches. A
+- A Jellyfin or Emby library walk asks for its items by sort name and more keys,
+  `SortName,Name,DateCreated` on Jellyfin and `SortName,Id` on Emby, and checks each page by the
+  run of items at the end of the page before that share every key the walk asked for, the names
+  folded to lower case. Jellyfin 10.11 ignores `Id`, and it returns the items that share every key
+  asked in another order on each page, because its database keeps only the first items of the sort
+  that a page reaches. Thousands of tracks can share one sort name, but items that share a sort
+  name, a name, and the date they were added are as good as never more than a page holds, and
+  Emby's items share no key, because no two share an id. On a lab clone of Jellyfin on
+  2026-12-06, a music library of 7,000 tracks of one sort name was read in full this way, where a
+  walk that checked by sort name alone stopped at the 8 MB bound below and left it partial. A
   music library in which many tracks share a sort name therefore put another track at the page
   boundary on every walk, at the same offset in every run, so a walk that started each page on
   the last item read saw a move there and never finished the library, measured on a lab clone of
