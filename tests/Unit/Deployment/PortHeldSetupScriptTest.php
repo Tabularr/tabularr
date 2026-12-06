@@ -114,6 +114,12 @@ final class PortHeldSetupScriptTest extends TestCase
      * The free-port check binds a port without listening on it, because a program that listens on
      * every interface makes Windows Firewall ask whether to allow Windows PowerShell, which a lab
      * run of Setup showed over its dialog. A port another program holds still reads as held.
+     *
+     * The held port lies below the range Windows hands out for port 0, see
+     * {@see heldBelowTheDynamicRange()}, because Windows hands those ports out in order to every
+     * process on the machine, so the free port just above one it handed out is the next one another
+     * test's server is given, and it was, between the search and the check, when the test ran beside
+     * the other tests.
      */
     public function testTheFreePortCheckBindsWithoutListening(): void
     {
@@ -124,9 +130,7 @@ final class PortHeldSetupScriptTest extends TestCase
         self::assertStringNotContainsString('.Listen(', $body);
         self::assertStringContainsString('.Bind(', $body);
 
-        $server = stream_socket_server('tcp://0.0.0.0:0', $errorCode, $errorText);
-        self::assertNotFalse($server, (string) $errorText);
-        $held = (int) substr((string) strrchr((string) stream_socket_get_name($server, false), ':'), 1);
+        [$server, $held] = self::heldBelowTheDynamicRange();
         try {
             $answer = $this->probe('[ordered]@{ Held = (Test-TabularrPortFree ' . $held . '); Free = (Test-TabularrPortFree (Find-TabularrFreePort -From ' . $held . ')) }');
         } finally {
@@ -300,6 +304,29 @@ final class PortHeldSetupScriptTest extends TestCase
             PS);
 
         self::assertSame("Setup could not start Tabularr on port 7677, because it did not start. Setup also could not undo the step to move the Windows Firewall rule named Tabularr to port 7677 (Access is denied.), so check config.json and the firewall rules named Tabularr and Tabularr Server before you start Tabularr.", $answer['Text']);
+    }
+
+    /**
+     * A listener on every address on a port below the range Windows hands out for port 0, and the
+     * port, which `netsh` names and is 49152 by default. No process is given a port there unless it
+     * asks for that port, so the ports above it stay as they are while the probe runs.
+     *
+     * @return array{resource, int}
+     */
+    private static function heldBelowTheDynamicRange(): array
+    {
+        $shown = shell_exec('netsh int ipv4 show dynamicport tcp') ?: '';
+        $start = preg_match('/:\s*(\d+)/', $shown, $match) === 1 ? (int) $match[1] : 49152;
+        // The search looks at most 100 ports up, so the held port stays that far below the range.
+        $last = max(2000, $start - 200);
+        for ($try = 0; $try < 50; $try++) {
+            $port = random_int(max(1025, $last - 20_000), $last);
+            $server = @stream_socket_server('tcp://0.0.0.0:' . $port);
+            if ($server !== false) {
+                return [$server, $port];
+            }
+        }
+        self::fail('No port below ' . $start . ' could be held.');
     }
 
     /** A data root whose config.json holds a port, a library, a connection, and a key this version does not know. */

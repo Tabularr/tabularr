@@ -252,7 +252,9 @@ final readonly class ScanCostModel
      * {@see SettingsRegistry::SCAN_UNLISTED_SERVER_COST_MICROSECONDS} a server, and a check with
      * no media server, or no plan given, opens almost nothing. Guest 949's check of a Music
      * library with Lidarr alone took 5 ms, where one fixed price for every check put the bar 45
-     * points behind the time.
+     * points behind the time. The files a server is owed for a library an earlier scan left
+     * unsettled are priced apart, by {@see ScanWorkloadCounter::fillSeconds()}, because only the
+     * database can count them.
      */
     public function fixedSeconds(ScanPhase $phase, ?ScanPlan $plan = null): float
     {

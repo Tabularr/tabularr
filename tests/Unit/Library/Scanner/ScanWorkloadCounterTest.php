@@ -17,6 +17,7 @@ use App\Library\Scanner\LiveFileSnapshot;
 use App\Library\Scanner\ScanTitlePathCache;
 use App\Library\Scanner\ScanWorkloadCounter;
 use App\Library\ValueObjects\ScanGates;
+use App\Library\ValueObjects\ScanPhase;
 use App\Library\ValueObjects\ScanPlan;
 use App\MediaManager\MediaManagerReadPace;
 use App\MediaManager\MediaManagerScanSyncs;
@@ -167,6 +168,44 @@ final class ScanWorkloadCounterTest extends TestCase
 
         self::assertSame(['plex', 'jellyfin'], $asked);
         self::assertSame(['jellyfin' => 348.0], $seconds);
+    }
+
+    /**
+     * The unlisted-file check asks each media server of the plan about every file it is owed for
+     * a library an earlier scan left unsettled, so those files price the check, at 27 µs each, and
+     * a server the plan leaves out is not asked. SPEED-HUNT-FOLLOWUPS' check took 15.3 s for the
+     * 570,989 files Emby was owed, where the bar priced the step by the changed files alone.
+     */
+    public function testTheUnlistedCheckIsPricedForTheFilesEachMediaServerIsOwed(): void
+    {
+        $asked = [];
+        $estimate = self::createStub(MediaServerFillEstimate::class);
+        $estimate->method('secondsByService')->willReturn([]);
+        $estimate->method('owedFilesByService')->willReturnCallback(static function (array $services) use (&$asked): array {
+            $asked = [];
+            foreach ($services as $service) {
+                self::assertInstanceOf(MediaServerService::class, $service);
+                $asked[] = $service->value;
+            }
+
+            return ['emby' => 570_989, 'plex' => 373_714];
+        });
+        $counter = self::counter(fill: $estimate);
+
+        $seconds = $counter->fillSeconds(ScanPlan::fromGates(ScanGates::scan(), ['plex', 'emby']));
+
+        self::assertSame(['plex', 'emby'], $asked);
+        self::assertEqualsWithDelta(25.507, $seconds[ScanPhase::unlisted()->value] ?? 0.0, 0.001);
+    }
+
+    /** A settled library owes the check no file, so it adds nothing to the step's price. */
+    public function testASettledLibraryAddsNothingToTheUnlistedCheck(): void
+    {
+        $estimate = self::createStub(MediaServerFillEstimate::class);
+        $estimate->method('secondsByService')->willReturn([]);
+        $estimate->method('owedFilesByService')->willReturn([]);
+
+        self::assertSame([], self::counter(fill: $estimate)->fillSeconds(ScanPlan::fromGates(ScanGates::scan(), ['plex', 'emby'])));
     }
 
     /**

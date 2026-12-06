@@ -167,7 +167,7 @@ describe('empty-table overlay filter chips', () => {
                 showEmptyOverlay();
 
                 expect(document.querySelector('.empty-state__title').textContent).toBe('No files match your filters.');
-                expect(document.querySelector('.media-table-overlay-clear-link').textContent).toBe('Clear all filters');
+                expect(document.querySelector('.media-table-overlay-clear-link').textContent).toBe('Clear All Filters');
             },
         );
 
@@ -253,24 +253,29 @@ describe('empty-table overlay filter chips', () => {
         }
 
         const overlayTitle = () => document.querySelector('#media-table-overlay .empty-state__title')?.textContent;
+        const overlayHint = () => document.querySelector('#media-table-overlay .empty-state__hint')?.textContent;
 
-        it('names the library and the count of files the filters match in other libraries, with a button that shows all libraries', () => {
-            renderEmptyTable('212');
+        it('says no file was found in this library, counts the files the filters match in other libraries under it, and puts its two buttons on one row', () => {
+            renderEmptyTable('5773');
+            appState.filterPresets = [{id: 'lq', name: 'High Bitrate in LQ', rules: [{field: 'file_extension', operator: 'eq', values: ['mkv'], enabled: true}]}];
 
             showEmptyOverlay();
 
-            expect(overlayTitle()).toBe('No files in Anime match these filters, but 212 files in other libraries do.');
-            const button = document.querySelector('#media-table-overlay button.media-table-overlay-link[data-action="path-nav-clear-library"]');
-            expect(button?.textContent).toBe('Show All Libraries');
+            expect(overlayTitle()).toBe('No files found in this library.');
+            expect(overlayHint()).toBe('5,773 files in other libraries match these filters.');
+            const row = document.querySelector('#media-table-overlay .empty-state__actions');
+            expect([...(row?.children ?? [])].map((button) => button.textContent)).toEqual(['Show All Libraries', 'Clear All Filters']);
+            expect(row?.querySelector('button.media-table-overlay-link[data-action="path-nav-clear-library"]')).not.toBeNull();
         });
 
-        it('says one file in another library, and names every library chosen', () => {
+        it('says these libraries when several are chosen, and one file in another library', () => {
             renderEmptyTable('1');
             document.getElementById('filter-library-ids').value = '1,2';
 
             showEmptyOverlay();
 
-            expect(overlayTitle()).toBe('No files in Anime and Documentaries match these filters, but 1 file in another library does.');
+            expect(overlayTitle()).toBe('No files found in these libraries.');
+            expect(overlayHint()).toBe('1 file in another library matches these filters.');
         });
 
         it('stays as it is when all libraries match nothing too, or when the table carries no count', () => {
@@ -286,7 +291,7 @@ describe('empty-table overlay filter chips', () => {
     });
 
     describe('clearAllFiltersAndSubmit()', () => {
-        it('clears the temporary filter too, so "Clear all filters" is not a lie', () => {
+        it('clears the temporary filter too, so "Clear All Filters" is not a lie', () => {
             // The overlay lists the temporary filter among the chips right above this link.
             tempInput().value = JSON.stringify([AV1_RULE]);
 

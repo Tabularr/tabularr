@@ -183,6 +183,92 @@ final class MainDatabaseWedgeRecoveryTest extends TestCase
     }
 
     /**
+     * A write to runtime.db that fails because another connection holds runtime.db is no stale
+     * snapshot of tabularr.db, so the check asks runtime.db, finds it held, and leaves the
+     * connection open, rather than find tabularr.db free and reopen the connection in the middle
+     * of a request, which then waited on the same lock again.
+     */
+    public function testAWriteToAHeldRuntimeDatabaseDoesNotReopenTheConnection(): void
+    {
+        $runnerFactory = new SqliteRunnerFactory();
+        $library = $this->buildLibrary($runnerFactory);
+        $db = $library->getDb();
+        $sidecar = $this->dir . '/runtime.db';
+        self::assertNotFalse($db->exec("ATTACH DATABASE '" . $sidecar . "' AS runtime"));
+        @$db->exec('PRAGMA runtime.journal_mode=WAL');
+        self::assertNotFalse($db->exec('CREATE TABLE "runtime"."reads" (id INTEGER PRIMARY KEY, who TEXT)'));
+        $db->busyTimeout(50);
+        $logged = new \Tests\Support\Logging\SpyLogger();
+        $runner = $runnerFactory->createStatementRunner($db, $logged, new \App\Core\Database\SqliteRetryPolicy(1, 0));
+        $holder = new SqliteConnection($sidecar, SQLITE3_OPEN_READWRITE);
+        self::assertNotFalse($holder->exec('BEGIN IMMEDIATE'));
+
+        try {
+            $write = @$runner->execute('INSERT INTO "runtime"."reads" (who) VALUES (:who)', [':who' => ['held', SQLITE3_TEXT]], 'runtime write while held');
+        } finally {
+            $holder->exec('ROLLBACK');
+            $holder->close();
+        }
+
+        self::assertTrue($write->isFailure(), 'The write fails while another connection holds runtime.db.');
+        $reopened = array_filter($logged->entries, static fn(array $entry): bool => str_contains(implode(' ', (array) $entry['message']), 'stale WAL read snapshot'));
+        self::assertSame([], array_values($reopened), 'The held runtime.db was taken for a stale snapshot.');
+        self::assertSame(50, $db->querySingle('PRAGMA busy_timeout'), 'The connection was reopened, which set its busy timeout back.');
+    }
+
+    /** A wedged connection is still found and reopened when the write goes to runtime.db. */
+    public function testAWedgedConnectionWritingRuntimeDatabaseIsStillReopened(): void
+    {
+        $runnerFactory = new SqliteRunnerFactory();
+        $library = $this->buildLibrary($runnerFactory);
+        $db = $library->getDb();
+        $sidecar = $this->dir . '/runtime.db';
+        self::assertNotFalse($db->exec("ATTACH DATABASE '" . $sidecar . "' AS runtime"));
+        @$db->exec('PRAGMA runtime.journal_mode=WAL');
+        self::assertNotFalse($db->exec('CREATE TABLE "runtime"."reads" (id INTEGER PRIMARY KEY, who TEXT)'));
+        $runner = $runnerFactory->createStatementRunner($db, $this->logger());
+        $statement = $db->prepare('SELECT id FROM "runtime"."reads" UNION ALL SELECT 0');
+        self::assertNotFalse($statement);
+        $this->wedgeStmt = $statement;
+        $this->wedgeResult = $statement->execute() ?: null;
+        self::assertNotNull($this->wedgeResult);
+        $this->wedgeResult->fetchArray(SQLITE3_ASSOC);
+        $other = new SqliteConnection($sidecar, SQLITE3_OPEN_READWRITE);
+        $other->busyTimeout(1000);
+        self::assertNotFalse($other->exec("INSERT INTO reads (who) VALUES ('another connection')"));
+        $other->close();
+
+        $write = $runner->execute('INSERT INTO "runtime"."reads" (who) VALUES (:who)', [':who' => ['recovered', SQLITE3_TEXT]], 'runtime write on a wedged connection');
+
+        self::assertTrue($write->isSuccess(), $write->getMessage());
+    }
+
+    /**
+     * The schema a write writes, and the schemas a statement whose target the check cannot find
+     * names, which are probed for the lock.
+     *
+     * @param list<string> $expected
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('writes')]
+    public function testTheCheckFindsTheDatabaseAWriteNames(string $sql, array $expected): void
+    {
+        self::assertSame($expected, \App\Core\Database\StaleReadSnapshot::schemasTheWriteNames($sql));
+    }
+
+    /** @return iterable<string, array{string, list<string>}> */
+    public static function writes(): iterable
+    {
+        yield 'an insert into runtime' => ['INSERT INTO "runtime"."cache_folder_view_reads" (view_key) VALUES (:key)', ['runtime']];
+        yield 'an insert or ignore' => ["INSERT OR IGNORE INTO runtime.events (id) VALUES (1)", ['runtime']];
+        yield 'an update of runtime' => ['  UPDATE "runtime"."cache_query_sets" SET read_at = :now WHERE id = :id', ['runtime']];
+        yield 'a delete from runtime' => ['DELETE FROM "runtime" . "x" WHERE id = 1', ['runtime']];
+        yield 'a drop of a runtime table' => ['DROP TABLE IF EXISTS "runtime"."cache_set_1"', ['runtime']];
+        yield 'an unqualified write of main' => ['UPDATE media_files SET deleted_at = NULL WHERE id IN (SELECT file_id FROM runtime.x)', ['main']];
+        yield 'a main write by name' => ['REPLACE INTO main.settings (k) VALUES (1)', ['main']];
+        yield 'a statement that starts with WITH' => ['WITH r AS (SELECT id FROM "runtime"."x") DELETE FROM runtime.y WHERE id IN r', ['main', 'runtime']];
+    }
+
+    /**
      * A transaction that outlived the code that started it is a defect, and left in place
      * it wedges the connection permanently. The boundary that already resets per-unit-of-
      * work state is where it gets caught.

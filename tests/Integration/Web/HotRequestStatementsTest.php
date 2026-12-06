@@ -72,7 +72,10 @@ final class HotRequestStatementsTest extends TestCase
      * The statement runs each request makes today: steady on the worker that served it before,
      * and first on the other worker. A budget rises only for a statement the request needs, as the
      * Media page in Folder view's second worker did by one, because each worker writes once that a
-     * page read its kept Folder view, so a task run builds that view as it starts. The fixture's TMDB
+     * page read its kept Folder view, so a task run builds that view as it starts. That write rose
+     * by one more, a no-row UPDATE that takes runtime.db's write lock alone, because the write
+     * waits a quarter second for that lock and is left out while another process holds it, and a
+     * BEGIN IMMEDIATE would wait for the main database's lock too. The fixture's TMDB
      * connection makes the pages that show Title Matching read its matches and its connection, about
      * ten statements each, which the stored counts answer on every worker.
      *
@@ -84,7 +87,7 @@ final class HotRequestStatementsTest extends TestCase
      */
     private const array BUDGETS = [
         'media page' => ['steady' => 84, 'secondWorker' => 119],
-        'media page in folder view' => ['steady' => 210, 'secondWorker' => 212],
+        'media page in folder view' => ['steady' => 210, 'secondWorker' => 213],
         'folder view block' => ['steady' => 130, 'secondWorker' => 130],
         'flat view block' => ['steady' => 27, 'secondWorker' => 28],
         'top bar alerts' => ['steady' => 37, 'secondWorker' => 37],

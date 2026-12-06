@@ -59,6 +59,7 @@ final class ScanWorkStaysInsideItsPathsRule implements Rule
         'App\MediaServer\Sync\MediaServerLibraryFills::openLibraryOf' => 'The walk records that it opened the library of a file it found inside the scan, and no server is asked.',
         'App\MediaServer\Sync\MediaServerOwedReads::openScan::walkedRoots' => 'The roots the walk finished decide which first fills wait, and the fence beside them decides what the scan reads.',
         'App\MediaServer\Sync\MediaServerFillEstimate::secondsByService::walkRoots' => 'The roots the walk reads decide which first fills wait, and the fence beside them decides what the estimate prices, and no server is asked.',
+        'App\MediaServer\Sync\MediaServerFillEstimate::owedFilesByService::walkRoots' => 'The roots the walk reads decide which first fills wait, and the fence beside them decides which owed files the count holds, and no server is asked.',
         'App\MediaServer\Sync\MediaServerWalkCover::withFirstFills' => 'A walk cover names the folders a walk keeps whole, and a fenced pass never walks.',
         'App\MediaServer\Sync\MediaServerWalkCover::withUnasked' => 'A walk cover names the folders a walk keeps whole, and a fenced pass never walks.',
         'App\MediaManager\MediaManagerScanSync::syncQuick' => 'The quick sync reads only the titles under the one folder the scan was given, and downloads no catalog for them.',

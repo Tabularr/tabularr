@@ -110,7 +110,8 @@ class TaskProgressReporter
         if ((JobLifecycle::tryFrom($normalizedStatus)?->isTerminal() ?? false) && !JobLifecycle::statusEndsAtFullPercent($normalizedStatus)) {
             $percent = $this->lastWrittenPercent;
         }
-        $isMilestone = $this->isMilestone($normalizedStatus, $percent) || $this->forceNextFlush;
+        $mustWrite = $this->isMilestone($normalizedStatus, $percent);
+        $isMilestone = $mustWrite || $this->forceNextFlush;
 
         // Coalesce here: a non-milestone tick inside the cadence window is dropped
         // outright, with no database write and no hub POST. The row, which is the polling
@@ -148,7 +149,10 @@ class TaskProgressReporter
             $extra['current_media_file_id'] = $this->currentMediaFileId;
         }
 
-        $this->taskJobLifecycleRepository->updateProgress($this->jobId, $status, $percent, $message, $rawOutput, $stagesJson, $this->currentMediaFileId, $this->resultCounts)
+        // Only a milestone waits for the database. The progress between milestones is left out
+        // while another connection holds the write lock, because the next write carries the
+        // same row, so a scan's file does not wait for a media server step's write.
+        $this->taskJobLifecycleRepository->updateProgress($this->jobId, $status, $percent, $message, $rawOutput, $stagesJson, $this->currentMediaFileId, $this->resultCounts, unlessBusy: !$mustWrite)
             ->log($this->resultHandler, __METHOD__);
         $this->lastWrittenPercent = max(0, min(100, $percent));
 

@@ -77,6 +77,15 @@ does something else meanwhile. A scan's MediaInfo writes use it, as
 [MEDIAINFO_READS.md](MEDIAINFO_READS.md) describes, so the reads go on while a media server step
 writes. Inside a caller's open transaction it is a savepoint, as `runSavepoint()` is.
 
+`SqliteTransactionRunner::runImmediateOnUnlessBusy()` is the write that waits a little. It asks
+for the write lock of one database alone, `main` or `runtime`, waits at most the milliseconds it
+is given, and when another connection holds the lock longer it writes nothing and answers false,
+so a caller that can go without the write goes on. The bookkeeping writes of the Media Table's
+caches in `runtime.db` wait at most `RUNTIME_CACHE_WRITE_WAIT_MS`, 250 ms, because a page that
+waited out the busy timeout for each of them held a Folder view for about two minutes while
+another process held runtime.db, and a task's progress between its milestones waits at most
+`TASK_PROGRESS_WRITE_WAIT_MS`, 100 ms, because the next progress write carries the same row.
+
 At `synchronous = NORMAL` a power cut can lose the last commits, while a file the app moved and
 synced stays moved. A record that must be on disk before a file changes, as the owed trash
 record before a move, is written inside `SqliteConnection::withSyncedCommits()`, which commits at
@@ -117,7 +126,9 @@ cost twice its work.
 One difference remains. A result set that was never fetched and is still referenced holds
 its first row and the read with it, so a later write on that connection fails as busy. The
 runner finalizes every result before it returns, and `StaleReadSnapshot` recognizes the
-condition and reopens the connection.
+condition and reopens the connection. It asks only the database the failed write names, so a
+write to a held `runtime.db` is not taken for a stale snapshot of `tabularr.db`, which would
+reopen the main connection in the middle of a request.
 
 The Windows build of SQLite that PHP ships is compiled with `/Qspectre`, which made every
 operation about 1.45 times slower. The Windows installer builds the same SQLite version with

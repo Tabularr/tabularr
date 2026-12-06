@@ -620,6 +620,10 @@ services:
                 # loop RuntimeDatabase is listed for, and it sits BELOW the runner: a
                 # runner is built on a connection this class opened.
                 - App\Core\Database\SqliteConnectionFactory
+                # The stale-snapshot check reads `PRAGMA database_list` to find the file of the
+                # schema a failed write names. It runs inside the runner's recovery of that write,
+                # on the same connection, so a runner would re-enter the statement it recovers.
+                - App\Core\Database\StaleReadSnapshot
                 - App\Backup\BackupService
                 # Judges a staged backup on its own throwaway handle, listing its tables, before
                 # the backup may become the database. It never touches a managed connection.
@@ -724,6 +728,10 @@ services:
                 # and reads each one's connection and shared counts from its container, because
                 # its claim is what a whole request runs.
                 - Tests\Integration\Web\HotRequestStatementsTest
+                # The held runtime.db test serves Media Table requests through the real kernel, because
+                # its claim is that a whole request, with every cache write production wires, does not
+                # wait for another process that holds runtime.db.
+                - Tests\Integration\Web\HeldRuntimeDatabaseTest
                 # The merge's order tests boot the real container through this trait, because their
                 # claim is that the merge with every collaborator production wires gives one answer
                 # in any order.
