@@ -2848,6 +2848,17 @@ final class SettingsRegistry
     public const int KEPT_FOLDER_VIEWS_MAX = 12;
 
     /**
+     * How long a page waits for runtime.db's write lock before it leaves out a write that keeps a
+     * cache, such as a kept Folder view, a kept Flat view order, or a stored filter set, and answers
+     * from its own query, in milliseconds, see
+     * {@see \App\Core\Database\SqliteTransactionRunner::runImmediateOnUnlessBusy()}. It waits out
+     * the short writes of the background runner and the task workers, and a lock held longer costs
+     * a page this much for each such write rather than the whole busy timeout, which held a Folder
+     * view for two minutes while another process held runtime.db.
+     */
+    public const int RUNTIME_CACHE_WRITE_WAIT_MS = 250;
+
+    /**
      * How many Flat view orders Tabularr keeps across a scan's writes, see
      * {@see \App\Web\Query\KeptFlatOrders}. An order keeps a row for each file the view shows in
      * runtime.db, about 25 bytes with its index, so six orders of a library of a million files

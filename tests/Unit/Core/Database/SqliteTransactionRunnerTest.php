@@ -205,6 +205,77 @@ final class SqliteTransactionRunnerTest extends TestCase
         }
     }
 
+    /**
+     * A cache write of one attached database waits at most its short wait while another connection
+     * holds that database, then answers false without running its callback, and leaves the
+     * connection's busy timeout and no transaction behind. Another connection holding the main
+     * database does not stop it, because it locks only the database it writes.
+     */
+    public function testAWriteOfOneDatabaseUnlessBusyWaitsOnlyItsShortWaitForThatDatabase(): void
+    {
+        $dir = $this->createTemporaryDirectory('txn-on-unless-busy');
+        $subject = new SqliteConnection($dir . '/main.sqlite');
+        $subject->exec('PRAGMA journal_mode=WAL');
+        $subject->exec('CREATE TABLE m (id INTEGER PRIMARY KEY)');
+        $subject->exec("ATTACH DATABASE '" . $dir . "/runtime.sqlite' AS runtime");
+        $subject->exec('PRAGMA runtime.journal_mode=WAL');
+        $subject->exec('CREATE TABLE runtime.r (id INTEGER PRIMARY KEY)');
+        $subject->busyTimeout(5000);
+        $runner = new SqliteTransactionRunner($subject, $this->logger, new SqliteRetryPolicy(1, 0));
+        $ran = 0;
+        $write = static function () use ($subject, &$ran): bool {
+            $ran++;
+
+            return $subject->exec('INSERT INTO runtime.r (id) VALUES (' . $ran . ')');
+        };
+        $holder = new SqliteConnection($dir . '/runtime.sqlite');
+        $mainHolder = new SqliteConnection($dir . '/main.sqlite');
+
+        try {
+            $holder->exec('BEGIN IMMEDIATE');
+            $startedAt = microtime(true);
+            $skipped = $this->withoutSqliteWarnings(fn() => $runner->runImmediateOnUnlessBusy('runtime', 'r', $write, 'cache write', 200));
+            $waited = microtime(true) - $startedAt;
+            $whileHeld = [$skipped, $ran, $subject->querySingle('PRAGMA busy_timeout'), $subject->inTransaction()];
+            $holder->exec('COMMIT');
+            $mainHolder->exec('BEGIN IMMEDIATE');
+            $written = $runner->runImmediateOnUnlessBusy('runtime', 'r', $write, 'cache write', 200);
+            $mainHolder->exec('ROLLBACK');
+
+            self::assertSame([false, 0, 5000, false], $whileHeld);
+            self::assertGreaterThanOrEqual(0.15, $waited, 'The write waits its short wait for the lock.');
+            self::assertLessThan(2.0, $waited, 'The write does not wait out the busy timeout.');
+            self::assertTrue($written, 'A held main database does not stop a write of runtime alone.');
+            self::assertSame(1, (int) $subject->querySingle('SELECT COUNT(*) FROM runtime.r'));
+        } finally {
+            $holder->close();
+            $mainHolder->close();
+            $subject->close();
+        }
+    }
+
+    /** A cache write's false answer rolls it back, and inside a transaction it is a savepoint. */
+    public function testAWriteOfOneDatabaseUnlessBusyRollsBackAFalseAnswerAndNestsInATransaction(): void
+    {
+        $this->db->exec("ATTACH DATABASE ':memory:' AS runtime");
+        $this->db->exec('CREATE TABLE runtime.r (id INTEGER PRIMARY KEY)');
+        $failed = $this->runner->runImmediateOnUnlessBusy('runtime', 'r', function (): bool {
+            $this->db->exec('INSERT INTO runtime.r (id) VALUES (1)');
+
+            return false;
+        }, 'cache write', 100);
+        $this->db->exec('BEGIN IMMEDIATE');
+        $this->insert('outer');
+        $nested = $this->runner->runImmediateOnUnlessBusy('runtime', 'r', fn(): string => $this->db->exec('INSERT INTO runtime.r (id) VALUES (2)') ? 'kept' : 'lost', 'cache write', 100);
+        $stillOpen = $this->db->inTransaction();
+        $this->db->exec('COMMIT');
+
+        self::assertFalse($failed);
+        self::assertSame(['kept', true], [$nested, $stillOpen]);
+        self::assertSame([2], array_map('intval', [$this->db->querySingle('SELECT group_concat(id) FROM runtime.r')]));
+        self::assertSame(1, $this->rowCount());
+    }
+
     /** Inside an enclosing transaction the write is a savepoint, because the lock is held already. */
     public function testAWriteThatDoesNotWaitIsASavepointInsideATransaction(): void
     {

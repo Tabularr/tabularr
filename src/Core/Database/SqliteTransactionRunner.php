@@ -230,11 +230,7 @@ final class SqliteTransactionRunner
             return $this->runNestedSavepoint($operation, $context);
         }
 
-        $timeout = $this->db->querySingle('PRAGMA busy_timeout');
-        $this->db->busyTimeout(0);
-        $began = $this->db->exec('BEGIN IMMEDIATE');
-        $this->db->keepingLastError(fn(): bool => $this->db->busyTimeout(is_int($timeout) ? $timeout : SettingsRegistry::SQLITE_BUSY_TIMEOUT_MS));
-        if (!$began) {
+        if (!$this->beginWithin(0)) {
             $code = $this->db->lastErrorCode();
             $message = $this->db->lastErrorMsg();
             if (SqliteBusyRetry::isBusyOrLockedError($code, $message)) {
@@ -270,6 +266,130 @@ final class SqliteTransactionRunner
         }
 
         return $result;
+    }
+
+    /**
+     * {@see runImmediateOn()} for a write a request can go without, such as the bookkeeping of a
+     * cache: it waits at most `$waitMs` for `$schema`'s write lock, and when another connection
+     * holds the lock longer it writes nothing and answers false, as a callback that failed does,
+     * so the caller goes on as it does after any failed write rather than wait out the whole busy
+     * timeout of {@see SettingsRegistry::SQLITE_BUSY_TIMEOUT_MS}.
+     *
+     * The lock is asked for once, and the connection's busy timeout is back before the callback
+     * runs. A held lock is logged at debug level, because the caller expects it and answers
+     * without the write, and any other failure is logged as an error. Inside an enclosing
+     * transaction the callback runs in a savepoint, because the transaction holds its locks already.
+     *
+     * @return mixed
+     */
+    public function runImmediateOnUnlessBusy(string $schema, string $table, callable $operation, string $context, int $waitMs): mixed
+    {
+        $category = LogCategory::forClass(self::class);
+        if (!StaleReadSnapshot::connectionIsInAutocommit($this->db, $this->logger)) {
+            return $this->runCallbackInSavepoint($operation, $context);
+        }
+        if (!$this->beginWithin($waitMs, 'UPDATE ' . SqlIdentifier::quote($schema) . '.' . SqlIdentifier::quote($table) . ' SET rowid = rowid WHERE 0')) {
+            $this->logUnlessBusy($context . ' could not begin', $schema, $waitMs);
+
+            return false;
+        }
+        try {
+            $result = $operation();
+        } catch (\Throwable $throwable) {
+            $this->rollBack();
+            $this->logger->error(sprintf('%s threw: %s', $context, $throwable->getMessage()), $category);
+
+            return false;
+        }
+        if ($result === false) {
+            $this->rollBack();
+            $this->logger->debug(sprintf('%s aborted by callback; rolled back.', $context), $category);
+
+            return false;
+        }
+        if ($this->db->exec('COMMIT') === false) {
+            $this->logUnlessBusy($context . ' could not commit', $schema, $waitMs);
+            $this->rollBack();
+
+            return false;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Runs a callback of {@see runImmediateOnUnlessBusy()} in a savepoint of the enclosing
+     * transaction, which a false answer or a throw rolls back to.
+     */
+    private function runCallbackInSavepoint(callable $operation, string $context): mixed
+    {
+        if ($this->db->exec('SAVEPOINT repository_write') === false) {
+            $this->logger->error(sprintf('%s savepoint failed: %s', $context, $this->db->lastErrorMsg()), LogCategory::forClass(self::class));
+
+            return false;
+        }
+        try {
+            $result = $operation();
+        } catch (\Throwable $throwable) {
+            $this->rollbackSavepoint();
+            $this->logger->error(sprintf('%s threw: %s', $context, $throwable->getMessage()), LogCategory::forClass(self::class));
+
+            return false;
+        }
+        if ($result === false || $this->db->exec('RELEASE repository_write') === false) {
+            $this->rollbackSavepoint();
+
+            return false;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Begins a transaction that holds the write lock, waiting at most `$waitMs` for it, and says
+     * whether it did. With no `$lockSql` it is `BEGIN IMMEDIATE`, which locks every attached
+     * database, and otherwise `BEGIN DEFERRED` and `$lockSql`, which locks one. A failed begin
+     * leaves no transaction open and keeps its error on the connection, and the connection's own
+     * busy timeout is back either way.
+     */
+    private function beginWithin(int $waitMs, ?string $lockSql = null): bool
+    {
+        $timeout = $this->db->querySingle('PRAGMA busy_timeout');
+        $this->db->busyTimeout($waitMs);
+        try {
+            if ($lockSql === null) {
+                return $this->db->exec('BEGIN IMMEDIATE');
+            }
+            if (!$this->db->exec('BEGIN DEFERRED')) {
+                return false;
+            }
+            /* sql-identifier: runImmediateOnUnlessBusy() builds the lock statement from quoted identifiers */
+            if ($this->db->exec($lockSql)) {
+                return true;
+            }
+            $this->rollBack();
+
+            return false;
+        } finally {
+            $this->db->keepingLastError(fn(): bool => $this->db->busyTimeout(is_int($timeout) ? $timeout : SettingsRegistry::SQLITE_BUSY_TIMEOUT_MS));
+        }
+    }
+
+    /**
+     * Logs the connection's last error for `$what`, at debug level when another connection held
+     * `$schema` past `$waitMs`, which {@see runImmediateOnUnlessBusy()}'s caller expects, and as an
+     * error otherwise.
+     */
+    private function logUnlessBusy(string $what, string $schema, int $waitMs): void
+    {
+        $code = $this->db->lastErrorCode();
+        $message = $this->db->lastErrorMsg();
+        if (SqliteBusyRetry::isBusyOrLockedError($code, $message)) {
+            $this->logger->debug(sprintf('%s, because another connection held the write lock on %s for more than %d ms, so it writes nothing.', $what, $schema, $waitMs), LogCategory::forClass(self::class));
+
+            return;
+        }
+        $this->logger->error(sprintf('%s (%d): %s', $what, $code, $message), LogCategory::forClass(self::class));
     }
 
     /**
