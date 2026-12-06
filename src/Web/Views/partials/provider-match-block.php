@@ -11,18 +11,16 @@ use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\EmptyState;
-use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ReviewMatchDetails;
-use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 
 /**
  * The match block of the Metadata Matches dialog: each metadata provider's match state for the
  * title, its candidates while it waits for review, each with its Details behind its double
  * chevron, Search Match, and Not on Provider or Clear Decision. An action draws the block again
- * with a line saying what it did, and a Confirm adds under it what `provider-match-differences.php`
- * found. The rows of Metadata Matches draw the same candidates, Search Match, and differences from
- * the partials beside this one.
+ * with the line of `provider-match-differences.php` saying what it did, which after a Confirm
+ * stands in a box headed by the record confirmed. The rows of Metadata Matches draw the same
+ * candidates, Search Match, and confirmation from the partials beside this one.
  *
  * @param int    $titleId The title.
  * @param list<array{service: string, label: string, titleKind: string, state: string, text: string, decided: bool, posters: bool, candidates: list<MatchCandidate>}> $states
@@ -52,7 +50,6 @@ $stateBadge = static fn(string $state): string => match ($state) {
 ?>
 <div class="pm-block" data-match-target data-candidates-scope>
     <?php if ($notice !== ''): ?>
-        <?= InlineStatus::html($notice, ($failed ?? false) === true ? StatusTone::Error : StatusTone::Success, small: true, attributes: ['role' => 'status']) ?>
         <?php require __DIR__ . '/provider-match-differences.php'; ?>
     <?php endif; ?>
     <?php if ($states === []): ?>

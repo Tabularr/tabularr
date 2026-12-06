@@ -45,7 +45,7 @@ final class ProviderMatchCandidatesViewTest extends TestCase
         $tvdbMovie = $this->candidates([self::candidate('12', 'Heat', slug: 'heat')], service: 'thetvdb');
         $tvdbNoSlug = $this->candidates([self::candidate('12', 'Heat')], service: 'thetvdb');
 
-        self::assertMatchesRegularExpression('~<span class="pm-candidate-title">Heat \(1995\)</span>\s*<a class="btn btn--xs btn--quiet pm-site-edit" href="https://www\.themoviedb\.org/movie/949/edit" target="_blank" rel="noreferrer noopener" data-tooltip="Correct this record on TMDB for everybody"><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit on TMDB</a>~', $movie);
+        self::assertMatchesRegularExpression('~<span class="pm-candidate-title">Heat \(1995\)</span>\s*<a class="btn btn--xs btn--quiet btn--faint pm-site-edit" href="https://www\.themoviedb\.org/movie/949/edit" target="_blank" rel="noreferrer noopener" data-tooltip="Correct this record on TMDB for everybody"><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit on TMDB</a>~', $movie);
         self::assertStringNotContainsString('>Fix<', $movie, 'The button says where it edits, not Fix.');
         self::assertStringContainsString('href="https://www.themoviedb.org/tv/40075/edit"', $series);
         self::assertStringContainsString('href="https://thetvdb.com/movies/heat/edit"', $tvdbMovie);

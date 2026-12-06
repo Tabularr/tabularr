@@ -5,13 +5,19 @@
  * tagged Baseline, and the second is the order compared with it, tagged Compared, whose seasons
  * that differ are marked in blue. Each table row names the picker's keys it answers
  * to, `disk`, `tvdb`, `tmdb`, and `best`, and each cell carries its count, so the marks and the
- * counts above each table are drawn here without a request. The pair is remembered in this browser
- * and held in this module for the visit, so a view, a search, or a row swapped in later draws
- * with the same pair even where the browser refuses storage.
+ * counts above each table are drawn here without a request.
+ *
+ * Both dropdowns start on Choose an Order, which compares nothing, so the tables first show their
+ * plain values. The tags, the blue cells, the counts, and the lines under the dropdowns show only
+ * once both are chosen, and the swap button waits for two choices. A pair the person chose is
+ * remembered in this browser and held in this module for the visit, so a view, a search, or a row
+ * swapped in later draws with the same pair even where the browser refuses storage.
  *
  * In an Episode Matching card each order's name opens its menu, which `toggleOrderMenu()` places
  * in the window under the name, because the table scrolls sideways inside a box that would cut a
- * menu off at its edge.
+ * menu off at its edge. After Use in Tabularr or its Undo the card is drawn again with the button
+ * that now stands where the pressed one did carrying what it did, which `showDone()` shows as a
+ * toast beside it before it gives that button the focus.
  */
 import {registerActions} from "app/actions";
 import {badgeHtml} from "app/badge";
@@ -19,8 +25,15 @@ import {countNoun, formatCount} from "app/count-formatter";
 import {isolate} from "app/core";
 import {openMenu} from "app/menu-controller";
 import {pinPopoverToAnchor} from "app/popover-anchor";
+import {toast} from "app/toast";
 
-const STORAGE_KEY = "review_matches_compare";
+const STORAGE_KEY = "review_matches_compare_pair";
+
+/**
+ * Where the pair was kept before the picker started blank, which a browser forgets once, so a
+ * pair it chose for a person by default is not taken for one the person chose.
+ */
+const OLD_STORAGE_KEY = "review_matches_compare";
 
 /** What the picker offers, by key, as the dropdowns name them. */
 export const PICKS = {
@@ -41,8 +54,8 @@ const LACKING = {
     best: "No TMDB order of this series is counted yet",
 };
 
-/** The pair the picker starts on: TheTVDB Aired against the TMDB order that fits best. */
-export const DEFAULT_PAIR = Object.freeze({base: "tvdb", target: "best"});
+/** The pair the picker starts on: nothing on either side, so the tables compare nothing. */
+export const BLANK_PAIR = Object.freeze({base: "", target: ""});
 
 /** @type {{base: string, target: string}|null} */
 let held = null;
@@ -55,27 +68,48 @@ function isPick(value) {
     return typeof value === "string" && Object.hasOwn(PICKS, value);
 }
 
-/** @returns {{base: string, target: string}} The pair of this visit, else the one this browser remembered, else the default. */
+/**
+ * Whether both sides of a pair name a choice, which is when the tables compare.
+ *
+ * @param {{base: string, target: string}} pair
+ * @returns {boolean}
+ */
+export function isComplete(pair) {
+    return isPick(pair.base) && isPick(pair.target);
+}
+
+/** @returns {{base: string, target: string}} The pair of this visit, else the one this browser remembered, else the blank pair. */
 export function currentPair() {
     if (held) {
         return held;
     }
     try {
+        localStorage.removeItem(OLD_STORAGE_KEY);
         const [base, target] = String(localStorage.getItem(STORAGE_KEY) || "").split(":");
         if (isPick(base) && isPick(target)) {
             return {base, target};
         }
     } catch {
-        // A browser that refuses storage starts on the default pair.
+        // A browser that refuses storage starts on the blank pair.
     }
-    return {...DEFAULT_PAIR};
+    return {...BLANK_PAIR};
 }
 
-/** @param {{base: string, target: string}} pair */
+/**
+ * Holds the pair for the visit and marks every table and picker on the page with it. Only a pair
+ * whose two sides are chosen is remembered in this browser, and a side set back to Choose an
+ * Order forgets the pair remembered before.
+ *
+ * @param {{base: string, target: string}} pair
+ */
 export function choosePair(pair) {
-    held = {base: pair.base, target: pair.target};
+    held = {base: isPick(pair.base) ? pair.base : "", target: isPick(pair.target) ? pair.target : ""};
     try {
-        localStorage.setItem(STORAGE_KEY, `${pair.base}:${pair.target}`);
+        if (isComplete(held)) {
+            localStorage.setItem(STORAGE_KEY, `${held.base}:${held.target}`);
+        } else {
+            localStorage.removeItem(STORAGE_KEY);
+        }
     } catch {
         // The pair still holds for this visit.
     }
@@ -101,10 +135,20 @@ export function forgetPair() {
  * @param {{base: string, target: string}} pair
  */
 function showPair(picker, pair) {
+    const complete = isComplete(pair);
     for (const select of picker.querySelectorAll("select[data-season-pick]")) {
         if (select instanceof HTMLSelectElement) {
             select.value = select.dataset.seasonPick === "target" ? pair.target : pair.base;
         }
+    }
+    for (const note of picker.querySelectorAll("[data-season-note]")) {
+        if (note instanceof HTMLElement) {
+            note.hidden = !complete;
+        }
+    }
+    const swap = picker.querySelector("[data-season-swap]");
+    if (swap instanceof HTMLButtonElement) {
+        swap.disabled = !complete;
     }
 }
 
@@ -250,6 +294,12 @@ export function markSeasons(block, pair) {
         tag.classList.remove("pm-seasons__tag--compared");
     }
     const marks = block.querySelector("[data-season-marks]");
+    if (!isComplete(pair)) {
+        if (marks) {
+            marks.innerHTML = "";
+        }
+        return;
+    }
     const baseRow = rowOf(block, pair.base);
     const targetRow = rowOf(block, pair.target);
     /** @type {{text: string, marked: boolean}[]} */
@@ -365,22 +415,48 @@ export function toggleOrderMenu(button) {
     };
 }
 
+/**
+ * Shows what Use in Tabularr or its Undo did as a toast beside the button that now stands where
+ * the pressed one did, and gives that button the focus, once the card drawn again is in the page.
+ * The button forgets the message, so a later mount of the same card shows it no more. A holder
+ * that is hidden, where the card has no such button, leaves the toast to the corner.
+ *
+ * @param {HTMLElement} element
+ */
+export function showDone(element) {
+    const message = element.dataset.doneNotice || "";
+    const tone = element.dataset.doneTone === "error" ? "error" : "success";
+    delete element.dataset.doneNotice;
+    delete element.dataset.doneTone;
+    element.removeAttribute("data-on-mount");
+    if (message === "") {
+        return;
+    }
+    if (!element.hidden) {
+        element.focus({preventScroll: true});
+    }
+    toast[tone](message, element.hidden ? {placement: "stack"} : {anchor: element});
+}
+
 registerActions({
+    "review-matches.done-toast": (element) => showDone(element),
     "review-matches.order-menu": (button) => toggleOrderMenu(button),
     "review-matches.season-picker-mount": (picker) => showPair(picker, currentPair()),
     "review-matches.season-pick": (select) => {
         const picker = select.closest("[data-season-picker]");
         const pair = {...currentPair()};
         for (const each of picker?.querySelectorAll("select[data-season-pick]") ?? []) {
-            if (each instanceof HTMLSelectElement && isPick(each.value)) {
-                pair[each.dataset.seasonPick === "target" ? "target" : "base"] = each.value;
+            if (each instanceof HTMLSelectElement) {
+                pair[each.dataset.seasonPick === "target" ? "target" : "base"] = isPick(each.value) ? each.value : "";
             }
         }
         choosePair(pair);
     },
     "review-matches.season-swap": () => {
         const pair = currentPair();
-        choosePair({base: pair.target, target: pair.base});
+        if (isComplete(pair)) {
+            choosePair({base: pair.target, target: pair.base});
+        }
     },
     "review-matches.seasons-mount": (block) => markSeasons(block, currentPair()),
 });

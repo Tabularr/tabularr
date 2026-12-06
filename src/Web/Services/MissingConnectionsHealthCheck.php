@@ -55,7 +55,7 @@ final readonly class MissingConnectionsHealthCheck implements HealthCheck
                     $one ? 'it' : 'each',
                 ),
                 actionUrl: '/settings/connections',
-                actionLabel: 'Open connections',
+                actionLabel: 'Open Connections',
             ),
         ];
     }

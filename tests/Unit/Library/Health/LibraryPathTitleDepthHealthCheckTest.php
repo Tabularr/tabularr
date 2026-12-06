@@ -30,7 +30,7 @@ final class LibraryPathTitleDepthHealthCheckTest extends TestCase
             $issues[0]->message,
         );
         self::assertSame('/settings/libraries?title_depth=%2Fmedia%2FMusic', $issues[0]->actionUrl);
-        self::assertSame('Edit path', $issues[0]->actionLabel);
+        self::assertSame('Edit Path', $issues[0]->actionLabel);
         self::assertTrue($issues[0]->dismissable);
         self::assertSame('/media/music=2', strtolower($issues[0]->fingerprint));
     }
@@ -47,7 +47,7 @@ final class LibraryPathTitleDepthHealthCheckTest extends TestCase
         self::assertStringContainsString('Sonarr keeps series in /media/TV, so its titles sit directly under it. Choose Directly Under Path for its Series Folders.', $issue->message);
         self::assertStringContainsString('Choose Directly Under Path for its Title Folders. To change them, edit each library path on the ' . SettingsPath::Libraries->value . ' page.', $issue->message);
         self::assertSame('/settings/libraries', $issue->actionUrl);
-        self::assertSame('Review library paths', $issue->actionLabel);
+        self::assertSame('Review Library Paths', $issue->actionLabel);
         self::assertSame(['/media/other=1', '/media/tv=1'], explode(',', strtolower($issue->fingerprint)));
     }
 

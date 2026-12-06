@@ -63,7 +63,7 @@ $comboConfig = [
         'neutralValue'  => '__all__',
         'separators'    => ['__all__'],
         'footerButton'  => [
-                'label' => 'Edit libraries…',
+                'label' => 'Edit Libraries…',
                 'icon'  => Icon::Options->classes(),
                 'href'  => AppLink::url(SettingsDestination::Libraries),
         ],

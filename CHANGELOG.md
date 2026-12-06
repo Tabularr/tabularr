@@ -204,6 +204,41 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Edit on TMDB and Edit on TVDB are quieter on Metadata Matches.** The button after a
+  candidate's title and in the last column of the table of differences is in the muted text color
+  until you point at it or move to it with the keyboard, when it takes the normal text color, so
+  the candidates' titles and facts stand out first.
+- **UI — A confirmed match looks like the candidate you confirmed.** After Confirm on Metadata
+  Matches or in a title's Metadata Matches dialog, the result keeps the candidate's layout in a
+  green box: the record's poster on the left, its name and year in the same place and size, the
+  confirmation under them in green, and the candidate's table of Signal, In Tabularr, the
+  provider, and Match with only the rows that differ and their Edit on buttons. The confirmation
+  no longer repeats the title, as in "Confirmed as this title's TMDB record.", and names the title
+  Tabularr knows only when its name or year differs from the record's.
+- **UI — The episode order card on Metadata Matches says less, in one place each.** The chips under
+  a series' name are gone, and the line under it says whether the series continues, how many
+  seasons and episodes it has, and its TMDB and TVDB IDs with their links and copy buttons. The
+  row of the order Tabularr uses is in bold, and its Used in Tabularr tag says where that order
+  came from, as in "Used in Tabularr (from Sonarr)" or "(your choice)". The In Plex cell of an
+  order Plex stopped offering reads "Library Default, but Plex stopped offering it", with the date
+  in its tooltip. The two Compare dropdowns start blank, the Baseline and Compared tags, the blue
+  seasons, and the captions under the dropdowns show once both are chosen, only a chosen pair is
+  remembered, and the captions are in the normal text color with only Baseline and Compared in
+  color.
+- **UI — Metadata Matches separates the parts of a line with space.** The facts
+  under a title, a file's folder line, and a candidate's original title, language, and ID are set
+  apart by a gap rather than a middle dot.
+- **UI — Undo takes the place of the button you pressed on an episode order card.** After you use an
+  order in Tabularr, with the button on the card or from an order's menu, Undo stands where you pressed, and the result
+  shows in a message beside the button rather than in a line under the series' name. Undo brings
+  the Use button back with its own message beside it.
+- **UI — The Compare Episodes dialog keeps every row the same height.** Its rows are the app's
+  usual height, tall enough for two lines, so a row whose episode title wraps is as tall as the
+  rest, and the file's column and the provider's episode column share the width alike.
+- **UI — The "Try searching for" names on Metadata Matches are spaced evenly.** The names have a
+  wider gap between them and a small one between lines, and every line is the same height whether
+  its names are in Latin, Japanese, Arabic, or another script.
+
 - **UI — An empty Media table of fewer than all libraries says how many files its filters match in
   the other libraries.** When the Libraries menu names fewer than all libraries and a filter preset
   or a filter leaves the table empty, Tabularr counts the same filters in all your libraries, and
@@ -237,6 +272,34 @@ All notable changes to this project are documented here. The format follows
   *Remove Undetermined Subtitles* decides a track with no language before the list is read. A saved
   run, preset, schedule, or trigger that held the old default takes the new one, and one you set
   keeps its list.
+
+- **Processing — Remove Audio in Other Languages lists only the languages it keeps.** *Audio
+  Languages to Keep* starts on `en` and `mul`. It held `und` too, which changed nothing, because
+  *Remove Undetermined Audio* decides a track tagged `und`, or with no language, before the list is
+  read. A saved run, preset, schedule, or trigger that held the old default takes the new one, and
+  one you set keeps its list.
+
+- **Diagnostics — The actions on the Status page read as buttons do.** Each item's action is in
+  title case, such as *Review Library Paths*, *Edit Path*, *Open Security Settings*, and *Read the
+  Changelog on tabularr.com*, where they read *Review library paths* and *Edit path*.
+
+- **UI — The Libraries menu on the Media Table ends with Edit Libraries…** It read *Edit
+  libraries…*, while the preset menus beside it end with *Edit Column Presets…* and the others.
+
+- **Backup — Back Up Database's closing line and a failed backup's line read as sentences.** A run
+  ends with *Back Up Database made a backup of 1.32 GB, compressed, and keeps the newest 4
+  backups.*, where it read *Database backup created (1.32 GB, compressed); retention applied.* A
+  failed backup's line on the *Backups* page and in the task monitor says what failed and what to
+  do, such as *The backup failed, because a disk was full, so no backup file was kept. Free some
+  space, then run Back Up Database again.*, and the system's own message stays in the run's *Run
+  Info* and in the log.
+
+- **Docs — The website's pictures show Tabularr as it is now.** The pictures of the task monitor,
+  the Run Task dialog, the detail band, Episode Matching, the Libraries page, the Help page, and
+  the others that changed since the release are taken again, and the detail band's pictures show
+  its Metadata Sources line. *Your First Hour* shows Setup's own *Add Library* dialog in its
+  *Choose your libraries* step, where it showed the *Add Library Path* dialog of the *Libraries*
+  settings page, which a person in Setup never sees.
 
 - **UI — The switch at the top of a settings page reads Show Advanced.** It read *Show advanced*.
 
@@ -1113,6 +1176,16 @@ All notable changes to this project are documented here. The format follows
   the backup folder, so the folder held both the plain copy and its archive, listed twice. Only a
   copy already in the backup folder is compressed now.
 
+- **Backup — Create Export finishes on a database whose API tokens already read redacted.** On
+  such a database, such as a copy made for checking, the export failed with *The database reported
+  an error*, because the pass that removes stored secrets from text gave every token one value.
+  The tokens keep their own values, and every secret is still removed from the file.
+
+- **Internal — A `php -S` server keeps its folder checks and the Windows version between
+  requests.** It wrote and read back a file in each of the app's folders and asked the registry
+  for the Windows version on every request, about a second a page on Windows under load, while a
+  FrankenPHP worker asks once. A server now keeps each answer that holds for its later requests,
+  and FrankenPHP checks what it did.
 - **UI — The warning icon beside the Filters menu shows only when the preset can match no file in
   the libraries chosen.** It warned whenever a preset's Library condition named other libraries,
   even ones that overlap the chosen libraries, read only the first File Path condition, took File

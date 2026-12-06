@@ -566,8 +566,11 @@ Each candidate's Fix opens the main page of the provider's `editPages` for its k
 Metadata Matches dialog draws the same candidates with their Details. After Confirm on the page or
 in the dialog, `ProviderMatchReview::differences()` hands `ReviewMatchDetails::differences()` the
 kept candidate whose details were read, or the record a search by its ID finds, and
-`provider-match-differences.php`, which both draw, lists only the rows where the record and the
-title disagree: the title or another name the
+`provider-match-differences.php`, which both draw, lays the result out as the candidate box it
+confirmed: the record's poster and its name and year where the box had them, the confirmation under
+them in the success color, and the box's table in a success callout. The confirmation names the title
+Tabularr knows only when its name or year differs from the record's, and the table lists only the
+rows where the record and the title disagree: the title or another name the
 record lacks, the year, a series' episodes and seasons, the runtime and language, and each ID the
 title holds that the record lacks or holds another of. An ID of a site that the provider's record
 cannot hold for the title's kind is compared nowhere on the page, because the descriptor's
@@ -1278,16 +1281,18 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   files each order holds at their own number and whether Plex offers it. The name of each order opens
   a menu of Use in Tabularr, Set in Plex…, and Compare Episodes, which `app/review-matches-seasons`
   pins to the name, and Set in Plex… is grayed out with its reason where Plex cannot take the order. `app/review-matches-seasons` marks
-  the seasons where the second choice differs from the first without a request, and keeps the pair
-  in the browser. Against On Disk, a season differs only where it holds more files than the order
+  the seasons where the second choice differs from the first without a request once both sides are
+  chosen, because both pickers start blank, and keeps only a chosen pair in the browser. Against On Disk, a season differs only where it holds more files than the order
   lists, because a missing file is no difference in the order. The same module marks a table's box
   `is-scrolled` while it is scrolled sideways, which draws a line beside the row names that stay in
   place, so a number cut at their edge reads as cut.
-- The line under a series' name names the order Plex shows it in and the order Tabularr numbers it by,
-  with where Tabularr's order came from, which `EpisodeOrderReview::tabularrOrder()` reads from
-  `media_titles.episode_order_source`: "your choice" for a person's, and otherwise the media manager
-  that names the files, the media server, the NFO file, or the library path. The row of the order
-  Tabularr uses is tagged Used in Tabularr, and In Plex says Offered (Current) on the order the
+- The line under a series' name says whether the series continues, how many seasons and episodes it
+  has, and its TMDB and TVDB IDs. The row of the order Tabularr uses is in bold and tagged Used in
+  Tabularr, with where Tabularr's order came from in parentheses, which
+  `EpisodeOrderReview::orderSource()` reads from `media_titles.episode_order_source`: "your choice"
+  for a person's, and otherwise the media manager that names the files, the media server, the NFO
+  file, or the library path. A Use in Tabularr that a person presses turns into Undo where it
+  stood, and its result is a toast beside that button rather than a line on the card. In Plex says Offered (Current) on the order the
   series is set to in Plex and Offered (Library Default) on its library's order where the series
   follows its library, which `EpisodeOrderLine::$inPlexNow` carries.
 - The group of each series is stored, as [Stored groups](#stored-groups) says, so the counts, each

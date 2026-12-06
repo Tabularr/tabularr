@@ -72,7 +72,7 @@ final class RefusedScanHealthCheck implements HealthCheck
                             . ' ' . SettingsPath::Scanning->value . ' if that scan stops too.',
                 ),
                 actionUrl  : '/settings/libraries',
-                actionLabel: 'Review libraries',
+                actionLabel: 'Review Libraries',
             ),
         ];
     }

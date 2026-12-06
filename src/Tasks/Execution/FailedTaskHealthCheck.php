@@ -114,7 +114,7 @@ final class FailedTaskHealthCheck implements HealthCheck
                     . ' Check that this machine can reach the internet, then run the task again.'
                 : $message,
             actionUrl   : self::DASHBOARD_PATH,
-            actionLabel : 'Show errors',
+            actionLabel : 'Show Errors',
             dismissable : true,
             fingerprint : (string) $snapshot['max_id'],
         );

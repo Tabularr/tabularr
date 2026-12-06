@@ -43,6 +43,11 @@ async function saveShowAdvanced(page, shown) {
  */
 async function flipProvider(page, on) {
     await page.locator('label:has(input[aria-label="Tabularr Metadata Provider"])').click();
+    if (on) {
+        // Turning it on asks first, in a dialog that names what Plex needs.
+        const confirm = page.getByRole("dialog", {name: /Turn On Tabularr Metadata Provider/});
+        await confirm.getByRole("button", {name: "Turn On", exact: true}).click();
+    }
     await page.locator("#plex-provider-base").waitFor({state: on ? "visible" : "detached"});
     await waitForHtmxQuiet(page);
 }

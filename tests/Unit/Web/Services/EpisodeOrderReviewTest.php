@@ -575,7 +575,6 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame('Fits TMDB g1, which Plex does not offer', $row->label());
         self::assertSame('', $row->note(), 'The way out says what Plex cannot do.');
         self::assertStringContainsString('does not list this order', $row->ways()[0]->why());
-        self::assertSame(['All 2 episodes fit TMDB g1', 'Plex does not offer this order'], array_column($row->badges(), 'text'));
         self::assertSame([1, 2], $row->seasonTable()['seasons']);
         self::assertSame([1, 1], $row->seasonTable()['rows'][0]['cells']);
         self::assertSame([['disk'], ['best'], ['tmdb'], ['tvdb']], array_column($row->seasonTable()['rows'], 'keys'), 'Every TMDB order is a row, and TVDB is the last.');
@@ -609,8 +608,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
     /**
      * The In Plex column says which order the series is set to in Plex, or which its library sets
-     * when it follows its library, and the card's line names Plex's order beside the one Tabularr
-     * numbers the series by and where Tabularr's came from.
+     * when it follows its library, and the Used in Tabularr tag of the order Tabularr numbers the
+     * series by says where it came from.
      */
     public function testARowSaysWhichOrderPlexShowsAndWhichTabularrUses(): void
     {
@@ -625,12 +624,12 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
         self::assertSame(['', EpisodeOrderLine::PLEX_LIBRARY, ''], array_map(static fn(EpisodeOrderLine $line): string => $line->inPlexNow, $row()->lines));
         self::assertSame("Plex: the library's default, The Movie Database (Aired)", $row()->serverOrder);
-        self::assertSame('Tabularr: TMDB Aired, from the media manager', $row()->tabularrOrder, 'No media manager names the files here, so its name is not known.');
+        self::assertSame('from the media manager', $row()->orderSource, 'No media manager names the files here, so its name is not known.');
 
         $this->exec("UPDATE mediaserver_titles SET remote_episode_order = 'tmdbGroup-g1', episode_order_group = 'g1'");
         $this->exec("UPDATE metadataprovider_titles SET episode_order_source = 'user' WHERE service = 'themoviedb'");
         self::assertSame([EpisodeOrderLine::PLEX_CURRENT, '', ''], array_map(static fn(EpisodeOrderLine $line): string => $line->inPlexNow, $row()->lines));
-        self::assertSame('Tabularr: TMDB Aired, your choice', $row()->tabularrOrder);
+        self::assertSame('your choice', $row()->orderSource);
 
         $this->exec("UPDATE mediaserver_titles SET remote_episode_order = 'tvdbAiring', episode_order_group = NULL");
         self::assertSame(['', '', EpisodeOrderLine::PLEX_CURRENT], array_map(static fn(EpisodeOrderLine $line): string => $line->inPlexNow, $row()->lines), 'TheTVDB\'s row is the one Plex shows.');
@@ -884,7 +883,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         }
         $line = $this->review()->linesFor(1)->getValue()[0];
         self::assertSame(['1 same', '1 to review'], array_column($line->parts(), 'text'));
-        self::assertContains('1 needs a review', array_column($this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->badges(), 'text'));
+        self::assertSame(1, $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->best()?->score?->toReview(), 'The row counts one file to review.');
 
         $this->exec('UPDATE metadataprovider_titles SET episodes_to_review = NULL, episode_lists_fetched_at = NULL');
         self::assertSame('Not counted yet', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->label(), 'An update left it to the next merge.');
@@ -970,7 +969,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "' WHERE id = 1201");
 
         $row = $this->review()->page(EpisodeOrderGroup::Fits, 20, 0)->getValue()[0];
-        self::assertSame(['Only specials on disk', []], [$row->label(), $row->badges()]);
+        self::assertSame(['Only specials on disk', []], [$row->label(), $row->ways()]);
         self::assertSame('Only specials on disk', $this->review()->linesFor(1)->getValue()[0]->sentence());
     }
 

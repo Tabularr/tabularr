@@ -60,7 +60,7 @@ final readonly class RefusedTriggerHealthCheck implements HealthCheck
                 : 'Calls to ' . CountFormatter::format(count($triggers)) . ' triggers are refused',
             message    : $this->message($triggers),
             actionUrl  : $one ? self::PAGE_URL . '?' . self::OPEN_PARAMETER . '=' . $triggers[0]->id : self::PAGE_URL,
-            actionLabel: $one ? 'Edit trigger' : 'Open triggers',
+            actionLabel: $one ? 'Edit Trigger' : 'Open Triggers',
             dismissable: true,
             fingerprint: $refused['warnedAt'],
         )];

@@ -67,7 +67,7 @@ final class BulkDeletionGuardHealthCheck implements HealthCheck
                     $assessment->percent(),
                 ),
                 actionUrl  : '/settings/status#health',
-                actionLabel: 'Settle the hold',
+                actionLabel: 'Settle the Hold',
             ),
         ];
     }

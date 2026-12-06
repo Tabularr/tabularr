@@ -82,13 +82,13 @@ $providerLabel = ConnectionTypes::find($service)->label ?? $service;
                     <p class="pm-candidate-head">
                         <span class="pm-candidate-title"><?= ViewEscape::escape($name) ?></span>
                         <?php if ($fixPage !== ''): ?>
-                            <a class="btn btn--xs btn--quiet pm-site-edit" href="<?= ViewEscape::escape($fixPage) ?>" target="_blank" rel="noreferrer noopener" data-tooltip="<?= ViewEscape::escape('Correct this record on ' . $providerLabel . ' for everybody') ?>"><?= Icon::ProviderSiteEdit->html() ?> <?= ViewEscape::escape('Edit on ' . $providerLabel) ?></a>
+                            <a class="btn btn--xs btn--quiet btn--faint pm-site-edit" href="<?= ViewEscape::escape($fixPage) ?>" target="_blank" rel="noreferrer noopener" data-tooltip="<?= ViewEscape::escape('Correct this record on ' . $providerLabel . ' for everybody') ?>"><?= Icon::ProviderSiteEdit->html() ?> <?= ViewEscape::escape('Edit on ' . $providerLabel) ?></a>
                         <?php endif; ?>
                     </p>
                     <p class="pm-candidate-meta">
-                        <?php if ($original !== ''): ?><?= ViewEscape::escape($original) ?> · <?php endif; ?>
-                        <?= $candidate->originalLanguageCode !== '' ? ViewEscape::escape(strtoupper($candidate->originalLanguageCode)) . ' · ' : '' ?>
-                        <?= SiteIdLink::html($providerLabel, $candidate->providerId, $providerPage) ?>
+                        <?php if ($original !== ''): ?><span><?= ViewEscape::escape($original) ?></span><?php endif; ?>
+                        <?php if ($candidate->originalLanguageCode !== ''): ?><span><?= ViewEscape::escape(strtoupper($candidate->originalLanguageCode)) ?></span><?php endif; ?>
+                        <span><?= SiteIdLink::html($providerLabel, $candidate->providerId, $providerPage) ?></span>
                     </p>
                     <ul class="pm-signals" aria-label="Signals">
                         <?php foreach (MatchSignal::cases() as $signal): ?>

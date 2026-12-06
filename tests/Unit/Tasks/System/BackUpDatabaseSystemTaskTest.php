@@ -39,10 +39,10 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
     /** @return iterable<string, array{array<string, mixed>, string}> */
     public static function archiveSizes(): iterable
     {
-        yield 'one byte' => [['backup_size_bytes' => 1], ' (1 B)'];
-        yield 'megabyte' => [['backup_size_bytes' => 1048576, 'compressed' => false], ' (1.00 MB)'];
-        yield 'gigabyte boundary' => [['backup_size_bytes' => 1073741824, 'compressed' => true], ' (1.00 GB, compressed)'];
-        yield 'numeric flag is not compression' => [['backup_size_bytes' => 1048576, 'compressed' => 1], ' (1.00 MB)'];
+        yield 'one byte' => [['backup_size_bytes' => 1], ' of 1 B'];
+        yield 'megabyte' => [['backup_size_bytes' => 1048576, 'compressed' => false], ' of 1.00 MB'];
+        yield 'gigabyte boundary' => [['backup_size_bytes' => 1073741824, 'compressed' => true], ' of 1.00 GB, compressed'];
+        yield 'numeric flag is not compression' => [['backup_size_bytes' => 1048576, 'compressed' => 1], ' of 1.00 MB'];
         yield 'missing size' => [[], ''];
         yield 'negative size' => [['backup_size_bytes' => -1, 'compressed' => true], ''];
     }
@@ -63,7 +63,7 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Database backup created' . $size . '; retention applied.', $outcome->terminalMessage());
+        self::assertSame('Back Up Database made a backup' . $size . ', and keeps the newest 4 backups.', $outcome->terminalMessage());
         self::assertSame([['running', 20, 'Creating database backup.', null, 'info']], $events);
     }
 
@@ -122,9 +122,11 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
         bool $exportLibraryList = false,
         ?LibraryListExporter $exporter = null,
         ?LoggerInterface $logger = null,
+        int $keep = 4,
     ): BackUpDatabaseSystemTask {
         $config = self::createStub(Config::class);
         $config->method('settingBool')->willReturnCallback(static fn(string $key): bool => $key === 'backups.export_library_list' && $exportLibraryList);
+        $config->method('settingInt')->willReturnCallback(static fn(string $key): int => $key === 'backups.retention_count' ? $keep : 0);
         if ($exporter === null) {
             $exporter = self::createStub(LibraryListExporter::class);
             $exporter->method('timezone')->willReturn(new \DateTimeZone('UTC'));
@@ -168,7 +170,7 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame(
-            'Database backup created; retention applied. Library list for 2026-11-15 written to /lists/library-list-20261115-120000: 2 titles and 3 files, 2.00 KB.',
+            'Back Up Database made a backup, and keeps the newest 4 backups. Library list for 2026-11-15 written to /lists/library-list-20261115-120000: 2 titles and 3 files, 2.00 KB.',
             $outcome->terminalMessage(),
         );
     }
@@ -190,7 +192,7 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame(
-            'Database backup created; retention applied. The library list was not written: The Library List Folder /gone does not exist.',
+            'Back Up Database made a backup, and keeps the newest 4 backups. The library list was not written: The Library List Folder /gone does not exist.',
             $outcome->terminalMessage(),
         );
     }
@@ -236,7 +238,7 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame(
-            'Database backup created (1.10 GB, compressed); retention applied.',
+            'Back Up Database made a backup of 1.10 GB, compressed, and keeps the newest 4 backups.',
             $outcome->terminalMessage(),
         );
     }
@@ -253,7 +255,7 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Database backup created; retention applied.', $outcome->terminalMessage());
+        self::assertSame('Back Up Database made a backup, and keeps the newest 4 backups.', $outcome->terminalMessage());
     }
 
     public function testExecuteFailsAndEmitsFailedWhenBackupFails(): void
@@ -274,8 +276,70 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
         self::assertTrue($result->isFailure());
         self::assertSame([
             ['running', 20, 'Creating database backup.', null, 'info'],
-            ['failed', 100, 'Backup failed: ' . ReaderMessage::DATABASE_DISK_FULL, null, 'error'],
+            ['failed', 100, 'The backup failed, because a disk was full, so no backup file was kept. Free some space, then run Back Up Database again.', null, 'error'],
         ], $emitted, 'a backup failure must surface as a failed job, not best-effort');
         self::assertSame('database or disk is full', $result->getCause()?->getMessage());
+    }
+
+    /** @return iterable<string, array{int, string}> */
+    public static function keptCounts(): iterable
+    {
+        yield 'every backup' => [0, 'Back Up Database made a backup of 1.00 MB, and keeps every backup.'];
+        yield 'one backup' => [1, 'Back Up Database made a backup of 1.00 MB, and keeps only the newest backup.'];
+        yield 'twelve backups' => [12, 'Back Up Database made a backup of 1.00 MB, and keeps the newest 12 backups.'];
+    }
+
+    /** The closing line says how many backups Settings, Backups keeps, rather than that retention was applied. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('keptCounts')]
+    public function testTheClosingLineSaysHowManyBackupsAreKept(int $keep, string $line): void
+    {
+        $service = self::createStub(BackupService::class);
+        $service->method('createBackup')->willReturn(Result::successWithArray(['backup_size_bytes' => 1048576]));
+
+        $result = $this->createTask($service, keep: $keep)->execute($this->context(), self::createStub(TaskProgressReporter::class));
+
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame($line, $outcome->terminalMessage());
+    }
+
+    /** @return iterable<string, array{Result<mixed>, string}> */
+    public static function failures(): iterable
+    {
+        yield 'a folder' => [
+            Result::fileSystemFailure('The backup was not made, because its working folder could not be created: /data/.backup-working: No such file or directory'),
+            'The backup failed, because Tabularr could not use a folder or a file it needs, so no backup file was kept. The run\'s Run Info names it.',
+        ];
+        yield 'the copy' => [
+            Result::databaseFailure('Failed to create database backup: disk I/O error'),
+            'The backup failed, so no backup file was kept. The run\'s Run Info says why.',
+        ];
+    }
+
+    /**
+     * The failed line, which the Backups page and the task monitor show, says in Tabularr's words what
+     * failed and what a person can do, and the system's own message stays in the run's error and the log.
+     *
+     * @param Result<mixed> $failure
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('failures')]
+    public function testAFailedBackupSaysWhatFailedInTabularrsWords(Result $failure, string $line): void
+    {
+        $service = self::createStub(BackupService::class);
+        $service->method('createBackup')->willReturn($failure);
+        $failed = [];
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(static function (string $status, int $percent, string $message) use (&$failed): void {
+            if ($status === 'failed') {
+                $failed[] = $message;
+            }
+        });
+
+        $result = $this->createTask($service)->execute($this->context(), $reporter);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame([$line], $failed);
+        self::assertSame(ReaderMessage::of($failure), $result->getMessage());
     }
 }

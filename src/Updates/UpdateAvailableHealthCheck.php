@@ -45,7 +45,7 @@ final readonly class UpdateAvailableHealthCheck implements HealthCheck
         }
         $notes = $status->releaseNotesUrl();
         $host = (string) preg_replace('/^www\./', '', (string) parse_url($notes, PHP_URL_HOST));
-        $what = $status->notesUrl === '' ? 'the changelog' : 'the release notes';
+        $what = $status->notesUrl === '' ? 'the Changelog' : 'the Release Notes';
 
         return [
             new HealthIssue(

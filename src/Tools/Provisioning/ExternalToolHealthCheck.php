@@ -57,7 +57,7 @@ final class ExternalToolHealthCheck implements HealthCheck
                     title: $tool->label() . ' cannot run',
                     message: $this->toolAvailability->unavailableReason($tool) . self::neededFor([$tool]),
                     actionUrl: self::TOOLS_PAGE,
-                    actionLabel: 'Set its location',
+                    actionLabel: 'Set Its Location',
                 );
             }
             if ($absent !== []) {
@@ -84,7 +84,7 @@ final class ExternalToolHealthCheck implements HealthCheck
             message: $subject . (count($names) === 1 ? ' is' : ' are') . ' not installed, or not on this machine\'s PATH.'
                 . self::neededFor($absent),
             actionUrl: self::TOOLS_PAGE,
-            actionLabel: HostPlatform::current()->isWindows() ? 'Install ' . $package->label() : 'Set its location',
+            actionLabel: HostPlatform::current()->isWindows() ? 'Install ' . $package->label() : 'Set Its Location',
         );
     }
 

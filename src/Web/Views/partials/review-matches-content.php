@@ -186,7 +186,8 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
     </div>
 <?php endif; ?>
 <?php if ($review['error'] === ''): ?>
-    <div class="list-toolbar list-toolbar--pinned pm-toolbar">
+    <?php $showsPicker = !($titlesView || $hiddenFiles) && !($wrong && $review['groups'] !== []) && $orders && $query->orderGroup() !== EpisodeOrderGroup::Changed; ?>
+    <div class="list-toolbar list-toolbar--pinned pm-toolbar<?= $showsPicker ? ' list-toolbar--top' : '' ?>">
         <?php if ($titlesView || $hiddenFiles): ?>
             <div class="pm-toolbar__start">
                 <?php if ($hidden): ?>
@@ -222,8 +223,8 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                     <?php endforeach; ?>
                 </div>
             </div>
-        <?php elseif ($orders && $query->orderGroup() !== EpisodeOrderGroup::Changed): ?>
-            <div class="pm-toolbar__start">
+        <?php elseif ($showsPicker): ?>
+            <div class="pm-toolbar__start pm-toolbar__start--top">
                 <?php require __DIR__ . '/review-matches-season-picker.php'; ?>
             </div>
         <?php endif; ?>
@@ -291,8 +292,8 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                     </span>
                     <div class="pm-row-id">
                         <h2 class="pm-row-title"><?= ViewEscape::escape(TitleYear::name($pair->title, $pair->year)) ?></h2>
-                        <p class="pm-row-folder"><?= ViewEscape::escape($pairRow->kindLabel()) ?> · <span data-tooltip="The folder whose files went missing"><?= ViewEscape::shownPath($pair->titlePath) ?></span></p>
-                        <p class="pm-row-folder">Now at <span data-tooltip="The folder that holds the files now"><?= ViewEscape::shownPath($pair->newTitlePath) ?></span></p>
+                        <p class="pm-row-folder"><span><?= ViewEscape::escape($pairRow->kindLabel()) ?></span><span data-tooltip="The folder whose files went missing"><?= ViewEscape::shownPath($pair->titlePath) ?></span></p>
+                        <p class="pm-row-folder"><span>Now at <span data-tooltip="The folder that holds the files now"><?= ViewEscape::shownPath($pair->newTitlePath) ?></span></span></p>
                         <p class="pm-row-facts">
                             <?php foreach ($pairRow->facts() as $fact): ?>
                                 <span><?= ViewEscape::escape($fact) ?></span>
@@ -378,7 +379,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                             <p class="pm-row-status"><?= Badge::html($row->stateLabel(), $row->state === 'review' ? BadgeTone::Info : BadgeTone::Muted, small: true) ?></p>
                         <?php endif; ?>
                         <h2 class="pm-row-title"><?= ViewEscape::escape(TitleYear::name($row->title, $row->year)) ?></h2>
-                        <p class="pm-row-folder"><?= ViewEscape::escape($row->kindLabel()) ?> · <?= ViewEscape::escape($row->label) ?> · <span data-tooltip="The title's folder"><?= ViewEscape::escape($row->folder) ?></span></p>
+                        <p class="pm-row-folder"><span><?= ViewEscape::escape($row->kindLabel()) ?></span><span><?= ViewEscape::escape($row->label) ?></span><span data-tooltip="The title's folder"><?= ViewEscape::escape($row->folder) ?></span></p>
                         <?php if ($facts !== [] || $idLinks !== []): ?>
                             <p class="pm-row-facts">
                                 <?php foreach ($facts as $fact): ?>

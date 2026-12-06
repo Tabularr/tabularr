@@ -174,7 +174,7 @@ final class HelpBuildTest extends TestCase
         self::assertStringContainsString('<div class="callout callout--info callout--prose">', $html);
         self::assertMatchesRegularExpression(
             '~<button type="button" class="help-shot" data-action="help.shot" data-tooltip="Enlarge">'
-            . '<img class="help-shot-dark" src="/help/shots/dark/add-path.jpg" alt="[^"]+" width="[0-9]+" height="[0-9]+" loading="lazy">~',
+            . '<img class="help-shot-dark" src="/help/shots/dark/setup-add-library.jpg" alt="[^"]+" width="[0-9]+" height="[0-9]+" loading="lazy">~',
             $html,
         );
         self::assertStringContainsString('role="tab" aria-selected="false" tabindex="-1" data-action="help.tab" data-help-tab="windows" id="help-tab-1-windows" aria-controls="help-tabpanel-1-windows"', $html);

@@ -50,7 +50,7 @@ final class DatabaseFilesystemHealthCheck implements HealthCheck
                 title: sprintf('Databases are on a %s mount', strtoupper($finding->filesystemType)),
                 message: $finding->message,
                 actionUrl: '/settings/database',
-                actionLabel: 'Open database settings',
+                actionLabel: 'Open Database Settings',
             ),
         ];
     }

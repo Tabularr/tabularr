@@ -52,7 +52,7 @@ A run on a library or a folder looks in the library database for videos that hav
 
 ### Audio Languages to Keep
 
-The list matches by family: `en` keeps every English track, `en-US` only American English. The default also keeps `und`, the code for an undetermined language, and `mul`, the code for a track in several languages. Add the language of a title you watch in its original, such as `ja`, to keep its original audio too.
+The list matches by family: `en` keeps every English track, `en-US` only American English. The default also keeps `mul`, the code for a track in several languages. A track tagged `und`, the code for an undetermined language, or with no tag at all, is decided by *Remove Undetermined Audio* before this list is read, so `und` in the list changes nothing. Add the language of a title you watch in its original, such as `ja`, to keep its original audio too.
 
 ### Remove Undetermined Audio
 
@@ -110,7 +110,7 @@ Audio 1  Japanese  DTS-HD MA  6 channels  Default
 Skipped   No audio tracks would remain. Add one of this file's languages to Audio Languages to Keep
 ```
 
-An episode whose only audio is English, at the defaults. `und` is left out of the sentence.
+An episode whose only audio is English, at the defaults.
 
 ```text title="After, nothing to remove"
 Every audio track is in English or Multiple languages

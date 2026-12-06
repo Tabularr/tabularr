@@ -61,6 +61,14 @@
     margin-inline-start: auto;
 }
 
+/* A row whose controls carry a line under them, such as the Compare dropdowns on Metadata Matches
+   with the note under each, lines its controls up at their tops, so the notes hang below the row
+   and the controls of the end group stay on the line of the others. */
+.list-toolbar--top,
+.list-toolbar--top > .list-toolbar__end {
+    align-items: flex-start;
+}
+
 /* The end group keeps its controls at their size and wraps under the row instead. */
 .list-toolbar__end > * {
     flex-shrink: 0;

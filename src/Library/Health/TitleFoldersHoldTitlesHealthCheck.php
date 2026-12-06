@@ -68,7 +68,7 @@ final readonly class TitleFoldersHoldTitlesHealthCheck implements HealthCheck
                 },
                 message    : self::message($findings, $oneTitleEach),
                 actionUrl  : $onePath === null ? '/settings/libraries' : '/settings/libraries?title_folders=' . rawurlencode($onePath),
-                actionLabel: $onePath === null ? 'Review library paths' : 'Edit exceptions',
+                actionLabel: $onePath === null ? 'Review Library Paths' : 'Edit Exceptions',
                 dismissable: true,
                 fingerprint: implode(',', $fingerprint),
             ),

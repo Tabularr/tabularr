@@ -47,7 +47,7 @@ final class SeriesFilesAtTitleDepthHealthCheckTest extends TestCase
             $issues[0]->message,
         );
         self::assertSame('/settings/libraries?title_depth=%2Fmedia%2FTV', $issues[0]->actionUrl);
-        self::assertSame('Edit path', $issues[0]->actionLabel);
+        self::assertSame('Edit Path', $issues[0]->actionLabel);
         self::assertTrue($issues[0]->dismissable);
         self::assertSame('/media/tv=3', strtolower($issues[0]->fingerprint));
     }
@@ -68,7 +68,7 @@ final class SeriesFilesAtTitleDepthHealthCheckTest extends TestCase
         self::assertStringContainsString(' /media/TV holds 1 such file, Example/Season 01/S01E01.mkv.', $issues[0]->message);
         self::assertStringContainsString(' /media/Anime holds 2 such files, such as Other S01E01.mkv.', $issues[0]->message);
         self::assertSame('/settings/libraries', $issues[0]->actionUrl);
-        self::assertSame('Review library paths', $issues[0]->actionLabel);
+        self::assertSame('Review Library Paths', $issues[0]->actionLabel);
     }
 
     /** A Series path without such files, and one whose read failed, report nothing. */

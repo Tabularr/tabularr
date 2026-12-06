@@ -55,7 +55,7 @@ final class ScriptChangedHealthCheck implements HealthCheck
             title      : $title,
             message    : $message,
             actionUrl  : '/settings/notifications',
-            actionLabel: 'Open notifications',
+            actionLabel: 'Open Notifications',
         )];
     }
 }
