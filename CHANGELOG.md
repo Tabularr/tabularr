@@ -162,6 +162,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Deploy — Tabularr drops the steps it took for installs made before 0.1.0-beta.** Windows Setup
+  no longer offers to move a kept service off Local System, a Desktop install that stores no
+  network setting is no longer moved to this computer alone with a notice, an Events row, and a
+  Status item, and a claim code nobody entered is removed without a notice. Every supported install
+  went through 0.1.0-beta, which made those changes already.
+
+- **Docs — The Tracks Preset Builder is described on the manual's Edit Tracks page,** with every
+  setting, how each one treats a track, and *Result*, and the Task Presets guide links there.
+
 - **Docs — The getting-started guides state facts rather than test reports.** The Docker Desktop
   pages name the versions their steps are for, the rootless Podman table gives the version each
   system installs, and More Web Workers gives its figures as facts. Both Docker Desktop pages word
@@ -907,6 +916,19 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Docs — The guides were followed step by step on real systems, and the steps that did not work
+  as written were corrected.** The openSUSE guide says what `zypper` asks when the signing key is
+  missing and shows the folder listing as SELinux prints it. Home Assistant's restart names the
+  choice in the window that opens. The uptime monitor guide gives the address a monitor uses under
+  rootless Podman 4. The Homebrew guide says when Homebrew asks nothing, which versions record and
+  check the trust in a formula, and that uninstalling forgets it, and Docker Desktop on a Mac names
+  the versions it was followed with.
+
+- **Docs — Links to the triggers guide and the episode numbers guide use the pages' current
+  titles,** and a button the app fills in with a value, such as *Update to* and a version on
+  Install Update's page, or a name the app builds as it runs, such as *Media managers*, now reads
+  as the app draws it.
 
 - **Docs — The getting-started guides no longer describe installs from before the first release.**
   The Windows installer guide, Sign In and Secure It, the rootless Podman guide, and the optional
