@@ -42,6 +42,9 @@ final class ServarrFolderRenameProcessorTest extends TestCase
     /** @var list<string> The ids looked up for a folder's own id. */
     private array $foldersAsked = [];
 
+    /** The scratch library folder a test made, which tearDown removes. */
+    private string $scratch = '';
+
     /** @return iterable<string, array{string, string}> */
     public static function externalIdFields(): iterable
     {
@@ -536,6 +539,82 @@ final class ServarrFolderRenameProcessorTest extends TestCase
         self::assertTrue($moved->isSuccess());
         self::assertSame(['/media/Series/Old... (1999) {tmdb-603}', 'tmdb-603'], [$moved->getValue()->newTitlePath, $moved->getValue()->managerId]);
         self::assertSame([], $this->put);
+    }
+
+    /**
+     * Sonarr and Radarr move a title folder onto a folder that is already there by moving its
+     * files into that folder, replacing any file of the same name, as Radarr 6 did on a lab
+     * guest. So a move or a rename whose new folder is taken asks nothing, in a dry run as well,
+     * and a rename that changes only the letter case of the same folder still asks.
+     *
+     * @param 'move'|'rename' $how
+     */
+    #[DataProvider('folderMovesProvider')]
+    public function testAFolderMoveOntoAFolderThatIsAlreadyThereAsksNothing(string $how, bool $dryRun): void
+    {
+        $root = $this->scratchLibrary();
+        mkdir($root . '/Old Folder');
+        mkdir($root . '/New Folder');
+        file_put_contents($root . '/New Folder/Old Folder.mkv', 'a file a person keeps');
+        $sut = $this->makeProcessor(MediaKind::Series, ['folder' => 'New Folder'], 'Old Folder', dryRun: $dryRun, item: ['path' => $root . '/Old Folder']);
+        $context = new ServarrContext($this->context()->getMeta(), $root . '/Old Folder', 'http://host', 'api-key');
+
+        $asked = $how === 'move'
+            ? $sut->moveTitleDirectory($context, ['id' => 5, 'tvdbId' => 1, ...$this->resolvedItem], 'New Folder')
+            : $sut->renameTitleDirectory($context, ['id' => 5, 'tvdbId' => 1, 'tmdbId' => 1, ...$this->resolvedItem]);
+
+        self::assertTrue($asked->isFailure(), 'a move onto a folder that is there is refused');
+        self::assertStringContainsString('"New Folder" is already there', $asked->getMessage());
+        self::assertSame([], $this->put);
+        self::assertSame('a file a person keeps', file_get_contents($root . '/New Folder/Old Folder.mkv'));
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function folderMovesProvider(): array
+    {
+        return [
+            'a move'                => ['move', false],
+            'a move in a dry run'   => ['move', true],
+            'a rename'              => ['rename', false],
+            'a rename in a dry run' => ['rename', true],
+        ];
+    }
+
+    public function testAMoveThatChangesOnlyTheLetterCaseOfItsFolderStillAsks(): void
+    {
+        $root = $this->scratchLibrary();
+        mkdir($root . '/Old Folder');
+        $sut = $this->makeProcessor(MediaKind::Series, null, 'Old Folder', item: ['path' => $root . '/Old Folder']);
+        $context = new ServarrContext($this->context()->getMeta(), $root . '/Old Folder', 'http://host', 'api-key');
+
+        $moved = $sut->moveTitleDirectory($context, ['id' => 5, 'tvdbId' => 1, ...$this->resolvedItem], 'OLD Folder');
+
+        self::assertTrue($moved->isSuccess(), $moved->getMessage());
+        self::assertNotSame([], $this->put);
+    }
+
+    /** A library folder of this test's own under the system temp directory, removed after the test. */
+    private function scratchLibrary(): string
+    {
+        $root = sys_get_temp_dir() . '/folder-rename-' . bin2hex(random_bytes(6));
+        mkdir($root);
+        $this->scratch = $root;
+
+        return str_replace('\\', '/', $root);
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->scratch !== '') {
+            $items = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->scratch, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
+            foreach ($items as $item) {
+                if ($item instanceof \SplFileInfo) {
+                    $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+                }
+            }
+            rmdir($this->scratch);
+        }
+        parent::tearDown();
     }
 
     public function testAMoveToANameWithAFolderInItIsRefused(): void

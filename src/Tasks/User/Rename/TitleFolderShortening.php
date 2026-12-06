@@ -317,6 +317,11 @@ class TitleFolderShortening
         if ($noId !== null) {
             return TitleFolderPlan::kept($titlePath, $noId, $manager);
         }
+        $newTitlePath = PathNormalizer::join(dirname($titlePath), $newName);
+        $taken = $this->takenBy($titlePath, $newTitlePath, $manager);
+        if ($taken !== null) {
+            return TitleFolderPlan::kept($titlePath, $taken, $manager);
+        }
 
         return new TitleFolderPlan(
             titlePath   : $titlePath,
@@ -324,8 +329,31 @@ class TitleFolderShortening
             newName     : $newName,
             manager     : $manager,
             helped      : $helped,
-            newTitlePath: PathNormalizer::join(dirname($titlePath), $newName),
+            newTitlePath: $newTitlePath,
         );
+    }
+
+    /**
+     * Why the folder keeps its name when its shorter name is taken, by a folder or file already
+     * beside it or by the shorter name of another title folder this run plans, or null when the
+     * name is free. Sonarr and Radarr move a folder onto one that is already there by moving its
+     * files into it and replacing any file of the same name, and two titles cannot share a folder.
+     * A name that differs from the folder's own only in letter case is the folder itself.
+     */
+    private function takenBy(string $titlePath, string $newTitlePath, string $manager): ?string
+    {
+        $newName = basename($newTitlePath);
+        if (!FileTransfer::isCaseOnlyRename($titlePath, $newTitlePath) && file_exists(WindowsLongPath::forPhp($newTitlePath))) {
+            return sprintf('a folder or file named "%s" is already beside it, and %s would move the files into that folder and replace any file of the same name', $newName, $manager);
+        }
+        $key = PathNormalizer::onDiskKey($newTitlePath);
+        foreach ($this->plans as $other) {
+            if ($other->state === TitleFolderPlan::PLANNED && PathNormalizer::onDiskKey($other->newTitlePath) === $key) {
+                return sprintf('the title folder "%s" of this run would take the same shorter name "%s", and two titles cannot share a folder', $other->oldName(), $newName);
+            }
+        }
+
+        return null;
     }
 
     /**

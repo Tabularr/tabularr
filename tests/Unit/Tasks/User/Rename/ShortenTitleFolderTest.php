@@ -514,6 +514,56 @@ final class ShortenTitleFolderTest extends TestCase
         self::assertSame(['keep ' . self::SHORTER . ' ', 'move ' . self::SHORTER, 'forget ' . self::SHORTER], $this->asked);
     }
 
+    /**
+     * A folder already beside the title folder under its shorter name keeps the title folder
+     * where it is and asks the media manager nothing, in a dry run and in a real run, because
+     * Sonarr and Radarr move a folder onto one that is there by moving the files into it and
+     * replacing any file of the same name, and on a lab guest Radarr 6 replaced one that way.
+     */
+    public function testAShorterNameAlreadyBesideTheFolderKeepsTheFolderAndAsksNothing(): void
+    {
+        foreach ([true, false] as $dryRun) {
+            [$one, , $batch] = $this->twoEpisodes();
+            mkdir($this->root . '/' . self::SHORTER . '/Season 01', 0o777, true);
+            $kept = $this->root . '/' . self::SHORTER . '/Season 01/' . self::episode(1);
+            file_put_contents($kept, 'a file a person keeps');
+            $this->asked = [];
+
+            $this->runTask($batch, $dryRun, ['shorten_title_folder' => true]);
+
+            self::assertTrue($batch->getOutcome($one)?->isFailed());
+            self::assertStringContainsString('Shorten the Title Folder leaves the folder "' . self::FOLDER . '" as it is, because a folder or file named "' . self::SHORTER . '" is already beside it, and Main would move the files into that folder and replace any file of the same name.', $this->text($batch, $one));
+            self::assertSame([], $this->asked, 'nothing is kept or asked');
+            self::assertSame('a file a person keeps', file_get_contents($kept));
+            self::assertDirectoryExists($this->root . '/' . self::FOLDER);
+        }
+    }
+
+    /**
+     * Two title folders of one run whose shorter names are the same do not both take it: the
+     * first planned keeps the name and the second keeps its folder, in a dry run too, where the
+     * first does not move and so cannot show the second that the name is taken.
+     */
+    public function testTwoTitlesOfOneRunWhoseShorterNamesAreTheSameDoNotBothTakeIt(): void
+    {
+        [$one, $two] = $this->twoEpisodes();
+        $other = 'A Journey Through Another World - Raising Kids X... (2024) {tvdb-442839}';
+        mkdir($this->root . '/' . $other . '/Season 01', 0o777, true);
+        $files = [$one, $two];
+        foreach ([1, 2] as $number) {
+            file_put_contents($this->root . '/' . $other . '/Season 01/' . self::episode($number), 'other ' . $number);
+            $files[] = new TaskRunFile($this->root . '/' . $other . '/Season 01/' . self::episode($number));
+        }
+        $batch = new BatchContext($files);
+
+        $this->runTask($batch, true, ['shorten_title_folder' => true]);
+
+        self::assertFalse($batch->getOutcome($one)?->isFailed(), $this->text($batch, $one));
+        self::assertTrue($batch->getOutcome($files[2])?->isFailed());
+        self::assertStringContainsString('because the title folder "' . self::FOLDER . '" of this run would take the same shorter name "' . self::SHORTER . '", and two titles cannot share a folder.', $this->text($batch, $files[2]));
+        self::assertSame(['move ' . self::SHORTER], $this->asked, 'only the first title is asked about');
+    }
+
     /** A floor the cut cannot keep leaves the folder, and says so. */
     public function testAFolderFloorThatLeavesNoRoomKeepsTheFolder(): void
     {
