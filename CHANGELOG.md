@@ -23,6 +23,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — The episode order card says when the newest episode does not fit.** On *Metadata
+  Matches*, the card of a continuing series whose newest episode does not fit the episode order
+  Tabularr uses says so in one sentence under its table. The *Move to Folder* and *Copy to Folder*
+  dialogs show the destination under its field, with each folder name read in its own direction.
 - **UI — A Library Folder column and condition name the folder of a library that holds each file.**
   The column picker offers Library Folder beside Library, and its cells show the folder of the
   file's library, as the Libraries page lists its folders, that holds the file. The filter builder
@@ -204,6 +208,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — No dot sets two parts of a line apart.** A line of parts, such as a size, a date, and a
+  count, sets them apart by a gap, and parts inside one sentence read as words. The top bar's
+  *Tasks* shows its name at all times, as *Settings* does, with the count beside it while tasks
+  run, so the bar no longer shifts when a task starts or ends. The row of the episode order Tabularr
+  uses on an episode order card is bold in every cell, with its tag in normal weight. The first
+  scan's notices and the search options say *Media Table* where they said Media page.
 - **Performance — The Set Episode Order in Plex and Pin to TVDB dialogs read a series without
   reading anyone's watch history.** The preview read the series once for every account on the
   server, one account after another, which took 24.7 seconds on a server with 64 accounts while
@@ -1165,6 +1175,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Names read in their own direction, and small tables keep even rows.** Every name a page
+  shows, such as a library, a title, a tag, or a file, and every name a task's log line joins, is
+  isolated, so a name written right to left no longer turns the words around it. The small tables
+  of the History, report, Watch History, Plex provider, and task option dialogs keep one line a row,
+  cut with an ellipsis and shown whole in a tooltip. At 960 pixels, a settings page whose header
+  buttons take two lines shows *Save*'s status on *Save*'s line. In *Compare Episodes*, *Change*
+  stands in the middle of a row whose title takes two lines. A toast after *Use in Tabularr* or
+  *Undo* from an order's menu sits under the season table and its notes, where it covers neither
+  them nor the side bar.
 - **Library — A library folder whose name holds an underscore or a percent sign holds only its own
   files.** Tabularr read an `_` or a `%` in a library folder's path as a wildcard when it worked out
   which library and which Library Folder hold a file, so with folders such as `TV_Shows` and
