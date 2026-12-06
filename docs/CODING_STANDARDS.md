@@ -2098,7 +2098,7 @@ registry and the two stores.
   come from the registry. `SettingReadMustUseRegistryDefaultRule` rejects registered
   scalar `getByKey()` reads under `App\Web`. Its named allowlist covers
   `MediaDetailController`, `LibraryStatsController`, the worker bootstrap's persisted
-  version comparison, `ListenScopeMoveEvent`, `StarterPresetSeeder`, and the two copy
+  version comparison, `StarterPresetSeeder`, and the two copy
   upgrades, `TrackTemplateCopyUpgrade` and `StarterRuleCopyUpgrade`, which each read the
   version their own last run reached. JSON reads stay repository-backed.
 - Read a config.json key, one whose registry row says `store=file`, via

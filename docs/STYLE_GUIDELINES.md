@@ -2467,7 +2467,11 @@ lists the checks that run when a page is drawn.
   It puts the breaks in the text, which `white-space: pre-line` keeps, because WebKitGTK and older
   Safari, which draw the desktop windows, have no `text-wrap: pretty`. A chip tooltip's table
   cell cannot widen its column, so `app/tooltip-edge` holds the last two words of each of its
-  texts together instead.
+  texts together instead. A period ends a sentence only where it does not end an initial or a
+  short form before a name, such as "U.S." or "Mr.", so a name stays on one line.
+- The tooltip and the help popover close before HTMX keeps a copy of the page for Back and
+  Forward, because both live in the page's `body`, and one open on the link that was followed
+  would come back with the page.
 
 ### Toast
 
@@ -3235,6 +3239,12 @@ task monitor, and the task log.
   stands before the table's wrapper, because the wrapper scrolls sideways and a sticky row inside
   it would stay still. In a window narrower than 960 pixels it takes the search row's place
   instead, unpinned.
+- A control that the keyboard moves the focus to just under a pinned row comes out from under it.
+  The browser scrolls a focused control into view only when it is outside the scroll area, so
+  `app/pinned-focus` scrolls the page back until the control shows just under the lowest row that
+  sticks over it. It finds the rows by their sticky position rather than their class, so a page
+  that pins a row of its own needs nothing more, and it leaves a control in a dialog or a menu
+  where it is, because those draw over the pinned rows.
 - Controls in a dialog header, such as the log viewer's file, level, and search, are the
   header's own row rather than a list toolbar.
 

@@ -33,7 +33,7 @@ A right click on a preset's row opens the menu at the end of the row at the mous
 
 *New Preset* asks for the task, then opens the preset editor with the task's options. It offers a task only when *Run Task*, a schedule, or a trigger can start that task with a preset, so a task such as {task:a7e6fd3d} or {task:a41edb3f} is not offered. *Import Preset* takes a preset copied with *Copy JSON*, shows what it would save, and saves it as a new preset. [Move a preset to another install](../../guides/tasks/task-presets.md#move-a-preset-to-another-install) covers what an import keeps.
 
-The presets of {task:c89a360c} are made in the *Tracks Preset Builder*, which [Presets of Edit Tracks](../../guides/tasks/task-presets.md#presets-of-edit-tracks) describes.
+The presets of {task:c89a360c} are made in the *Tracks Preset Builder*, which [the page of Edit Tracks](../edit-tasks/edit-tracks.md#the-tracks-preset-builder) describes.
 
 ## Pitfalls
 

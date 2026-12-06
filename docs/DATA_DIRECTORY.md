@@ -59,9 +59,7 @@ agent sets `TABULARR_DATA_DIR` to it as well.
                      the live updates hub's history mercure-history.db, which every start
                      deletes, the note earlier-hub-history.txt an upgrade leaves for the
                      next start to delete an earlier history, the server's admin socket,
-                     admin.sock, the Desktop
-                     move notice listen-scope-moved.txt with its .told mark,
-                     the record of a port change port-changed.json, which
+                     admin.sock, the record of a port change port-changed.json, which
                      waits until the webhooks Setup added follow the port
                      and keeps the apps whose webhook already did,
                      and the Tabularr Metadata Provider's key and activity

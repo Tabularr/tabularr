@@ -13,7 +13,7 @@ help:
   - page:Settings.Triggers
 ---
 
-Come here to have Sonarr, Radarr, Lidarr, or Bazarr start a task on each file they import, or to find out why a request didn't start one. [Triggers from Sonarr and Radarr](../../guides/connections/triggers-from-sonarr-and-radarr.md) walks through setting one up in each app.
+Come here to have Sonarr, Radarr, Lidarr, or Bazarr start a task on each file they import, or to find out why a request didn't start one. [Triggers from other apps](../../guides/connections/triggers-from-sonarr-and-radarr.md) walks through setting one up in each app.
 
 ## Triggers
 
