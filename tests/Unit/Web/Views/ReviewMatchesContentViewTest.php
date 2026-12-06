@@ -12,6 +12,7 @@ use App\MetadataProvider\Matching\MatchCandidate;
 use App\MetadataProvider\Matching\MatchCandidateFacts;
 use App\MetadataProvider\Matching\MatchEvidence;
 use App\MetadataProvider\Matching\MatchSignal;
+use App\MetadataProvider\Models\PersonDecision;
 use App\MetadataProvider\Models\ProviderRecordFacts;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EpisodeOrderGroup;
@@ -20,6 +21,7 @@ use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\ReviewMatchRow;
+use App\Web\Presenters\YourMatchRow;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 
@@ -735,6 +737,57 @@ final class ReviewMatchesContentViewTest extends TestCase
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
             'review' => ['rows' => [], 'pairs' => [], 'orders' => $orders, 'changes' => [], 'wrong' => [], 'groups' => $groups, 'series' => '', 'total' => count($orders), 'page' => 1, 'pages' => 1, 'error' => ''],
             'query' => $query,
+        ]);
+    }
+
+    /**
+     * Your Matches names itself with its count and lists each decision with its provider, the record
+     * confirmed or that the provider does not hold the title, and when, with Clear Decision, which
+     * draws the page again once it answers. A long or right-to-left name is isolated and breaks
+     * inside the row, and the view offers no Details, because a decision holds no candidates.
+     */
+    public function testYourMatchesListsEachDecisionWithClearDecision(): void
+    {
+        $long = str_repeat('Supercalifragilistic', 15);
+        $rows = [
+            new YourMatchRow(new PersonDecision(2, 'thetvdb', 'series', 'שעת נעילה', '/tv/Neilah', 2022, '', true, '2026-12-03 09:00:00'), 'TVDB', ''),
+            new YourMatchRow(new PersonDecision(1, 'themoviedb', 'movie', $long, '/movies/Long', 1995, '949', false, '2026-12-01 10:00:00', 'Heat'), 'TMDB', '/poster/1'),
+        ];
+
+        $html = $this->renderYours($rows, 2);
+
+        self::assertStringContainsString('<h2 class="pm-view-name">Your Matches <span class="pm-view-count" id="review-matches-total">2</span></h2>', $html);
+        self::assertStringContainsString('Each title listed here has a match you decided on one provider', $html);
+        self::assertStringNotContainsString('Details for every title', $html);
+        self::assertSame(2, substr_count($html, 'data-row-action="clear-decision"'));
+        self::assertStringContainsString('hx-post="/ui/title/2/provider-match/clear" hx-vals="{&quot;service&quot;:&quot;thetvdb&quot;,&quot;from&quot;:&quot;review&quot;,&quot;refill&quot;:&quot;1&quot;}"', $html);
+        self::assertStringContainsString('Not on TVDB', $html);
+        self::assertStringContainsString('You chose that TVDB does not hold this title', $html);
+        self::assertStringContainsString('<bdi>שעת נעילה (2022)</bdi>', $html);
+        self::assertStringContainsString('Matched on TMDB', $html);
+        self::assertStringContainsString('You confirmed', $html);
+        self::assertStringContainsString('949', $html);
+        self::assertStringContainsString('<span class="pm-decision__record"><bdi>Heat</bdi></span>', $html);
+        self::assertStringContainsString('<bdi>' . $long . ' (1995)</bdi>', $html);
+        self::assertLessThan((int) strpos($html, 'Heat</bdi>'), (int) strpos($html, 'שעת נעילה'), 'The newest decision comes first, as the page lists them.');
+        self::assertSame(2, substr_count($html, 'Decided <'));
+    }
+
+    /** With no decision, Your Matches says in a sentence where a decision is made that it lists. */
+    public function testYourMatchesWithNoDecisionSaysWhereOneIsMade(): void
+    {
+        $html = $this->renderYours([], 0);
+
+        self::assertStringContainsString('You have decided no title match yet.', $html);
+        self::assertStringContainsString('A match you confirm, or a Mark as Not on you choose, in the To Decide or Not Found view or in the Metadata Matches dialog of a title is listed here.', $html);
+    }
+
+    /** @param list<YourMatchRow> $rows */
+    private function renderYours(array $rows, int $total): string
+    {
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'yours' => $rows, 'groups' => [], 'series' => '', 'total' => $total, 'page' => 1, 'pages' => 1, 'label' => 'Your Matches', 'kinds' => [], 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::YOURS, providers: self::PROVIDERS),
         ]);
     }
 

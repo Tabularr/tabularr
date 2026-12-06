@@ -15,7 +15,7 @@ use App\Web\Http\Request;
  *
  * The Title Matching area's views are To Decide, Not Found, Missing with a provider type, such as
  * `missing-thetvdb`, Moved Titles, Matched with a provider type, such as `matched-themoviedb`,
- * and Hidden. The Episode Matching area's view is Episode Orders, split in
+ * Your Matches, and Hidden. The Episode Matching area's view is Episode Orders, split in
  * groups, and the Media Server Episode Matching area's views are Wrong Episodes and Waiting for Episode Matching, which
  * split the files a media server shows wrong by whether their series still waits under Episode Matching.
  * {@see MatchesArea::ofView()} names the area of each view, and the address is that area's.
@@ -45,6 +45,9 @@ final readonly class ReviewMatchesQuery
 
     /** The prefix of a Matched view, followed by the provider type. */
     public const string MATCHED_PREFIX = 'matched-';
+
+    /** The view of the title matches a person decided: each match they confirmed and each Not on they chose. */
+    public const string YOURS = 'yours';
 
     /** The view of the titles a person hid. */
     public const string HIDDEN = 'hidden';
@@ -133,7 +136,7 @@ final readonly class ReviewMatchesQuery
         $missing = str_starts_with($view, self::MISSING_PREFIX) ? substr($view, strlen(self::MISSING_PREFIX)) : '';
         $matched = str_starts_with($view, self::MATCHED_PREFIX) ? substr($view, strlen(self::MATCHED_PREFIX)) : '';
         $named = $missing . $matched;
-        $this->view = ($named !== '' && in_array($named, $providers, true)) || in_array($view, [self::NOT_FOUND, self::HIDDEN, self::MOVED, self::ORDERS, self::WRONG, self::WRONG_WAITING, self::COMPARE_TITLES, self::COMPARE_RECORDS, self::COMPARE_SEASONS], true) ? $view : self::NEEDS_REVIEW;
+        $this->view = ($named !== '' && in_array($named, $providers, true)) || in_array($view, [self::NOT_FOUND, self::YOURS, self::HIDDEN, self::MOVED, self::ORDERS, self::WRONG, self::WRONG_WAITING, self::COMPARE_TITLES, self::COMPARE_RECORDS, self::COMPARE_SEASONS], true) ? $view : self::NEEDS_REVIEW;
         $this->asked = $view !== '' && $view !== $this->view ? $view : '';
         $this->side = $side ?? CompareSide::FIRST;
         $this->group = match ($this->view) {
@@ -221,6 +224,12 @@ final readonly class ReviewMatchesQuery
     public function matchedProvider(): ?string
     {
         return str_starts_with($this->view, self::MATCHED_PREFIX) ? substr($this->view, strlen(self::MATCHED_PREFIX)) : null;
+    }
+
+    /** Whether the view is Your Matches. */
+    public function isYours(): bool
+    {
+        return $this->view === self::YOURS;
     }
 
     /** Whether the view is Hidden. */

@@ -88,6 +88,7 @@ class MatchesOverview implements SharedCountSource
             servers: $s['servers'],
             compare: $compare->getValue(),
             matched: $t['matched'],
+            yours: $t['yours'],
         ), 'Metadata Matches counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 

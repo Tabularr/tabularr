@@ -36,6 +36,7 @@ final readonly class MatchesFigures
      * @param list<array{name: string, shown: int, wrong: int}> $servers Each media server, with the episodes it shows and the files it shows wrong.
      * @param CompareFigures|null $compare The counts of Compare Providers, or null while TMDB or TheTVDB is off.
      * @param list<array{service: string, label: string, count: int}> $matched Each usable provider with the movies and series its Matched view lists.
+     * @param int $yours The title matches a person decided, which Your Matches lists.
      */
     public function __construct(
         public bool $matchingOn = true,
@@ -54,6 +55,7 @@ final readonly class MatchesFigures
         public array $servers = [],
         public ?CompareFigures $compare = null,
         public array $matched = [],
+        public int $yours = 0,
     ) {}
 
     /** The series a group of Episode Matching holds. */

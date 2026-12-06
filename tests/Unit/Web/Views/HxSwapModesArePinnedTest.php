@@ -347,6 +347,9 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=closest tr', 'outerHTML'],
             ['hx-target=closest tr', 'outerHTML'],
         ],
+        'partials/review-matches-yours.php' => [
+            ['hx-target=closest [data-match-target]', 'outerHTML'],
+        ],
         'partials/scan-button.php' => [
             ['id=scan-libraries-btn', 'none'],
         ],

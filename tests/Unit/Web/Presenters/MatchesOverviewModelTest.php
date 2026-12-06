@@ -226,6 +226,26 @@ final class MatchesOverviewModelTest extends TestCase
     }
 
     /**
+     * Your Matches follows the Matched views with its count in gray, because a title a person
+     * decided waits for nothing, and its address opens the view.
+     */
+    public function testYourMatchesFollowsTheMatchedViewsAndWaitsForNothing(): void
+    {
+        $matched = [['service' => 'themoviedb', 'label' => 'TMDB', 'count' => 46521], ['service' => 'thetvdb', 'label' => 'TVDB', 'count' => 9800]];
+        $before = MatchesOverviewModel::of(self::all($matched));
+        $figures = new MatchesFigures(toDecide: 11, notFound: ['TMDB' => 17], titles: 46605, matched: $matched, yours: 1284);
+        $menu = MatchesMenu::of($figures, MatchesOverviewModel::of($figures), new ReviewMatchesQuery(ReviewMatchesQuery::YOURS, providers: ['themoviedb', 'thetvdb']));
+
+        $titles = $menu->areas[0]['views'];
+        self::assertSame(['Matched TMDB', 'Matched TVDB', 'Your Matches'], array_slice(array_column($titles, 'label'), -3));
+        self::assertSame(1284, $titles[count($titles) - 1]['count']);
+        self::assertSame(['Your Matches' => MatchesTone::Quiet], self::tones($menu, ['Your Matches']));
+        self::assertSame('/metadata-matches/titles?view=yours', $titles[count($titles) - 1]['url']);
+        self::assertSame(MatchesArea::Titles, $menu->currentArea());
+        self::assertSame($before->topbarCount(), MatchesOverviewModel::of(self::all($matched))->topbarCount());
+    }
+
+    /**
      * Each provider's Matched view closes the Titles views with its count in gray, because a
      * matched title waits for nothing, so it changes neither what waits in Titles, nor the top
      * bar's count, nor the view a bare Titles address opens.
@@ -239,10 +259,10 @@ final class MatchesOverviewModelTest extends TestCase
         $menu = MatchesMenu::of($figures, $model, new ReviewMatchesQuery('matched-thetvdb', providers: ['themoviedb', 'thetvdb']));
 
         $titles = $menu->areas[0]['views'];
-        self::assertSame(['Moved Titles', 'Matched TMDB', 'Matched TVDB'], array_slice(array_column($titles, 'label'), -3));
-        self::assertSame([46521, 9800], array_slice(array_column($titles, 'count'), -2));
+        self::assertSame(['Moved Titles', 'Matched TMDB', 'Matched TVDB'], array_slice(array_column($titles, 'label'), -4, 3));
+        self::assertSame([46521, 9800], array_slice(array_column($titles, 'count'), -3, 2));
         self::assertSame(['Matched TMDB' => MatchesTone::Quiet, 'Matched TVDB' => MatchesTone::Quiet], self::tones($menu, ['Matched TMDB', 'Matched TVDB']));
-        self::assertSame('/metadata-matches/titles?view=matched-themoviedb', $titles[count($titles) - 2]['url']);
+        self::assertSame('/metadata-matches/titles?view=matched-themoviedb', $titles[count($titles) - 3]['url']);
         self::assertSame(MatchesArea::Titles, $menu->currentArea());
         self::assertSame($before->step(MatchesArea::Titles)->waiting(), $model->step(MatchesArea::Titles)->waiting());
         self::assertSame([$before->topbarCount(), $before->topbarName()], [$model->topbarCount(), $model->topbarName()]);

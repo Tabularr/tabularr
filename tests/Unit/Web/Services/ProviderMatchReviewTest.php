@@ -170,6 +170,29 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * A value an older version stored outlives an update, so figures stored in an older shape, such
+     * as those of a version without Your Matches, are counted again rather than read, and every
+     * Metadata Matches page still finds each figure it shows.
+     */
+    public function testFiguresStoredInAnOlderShapeAreCountedAgain(): void
+    {
+        self::assertSucceeded($this->review()->titleFigures());
+        foreach ($this->rows("SELECT count_key, value_json, watched_json, counted_at FROM runtime.cache_shared_counts WHERE count_key LIKE 'title-figures:%'") as $row) {
+            $old = json_decode((string) $row['value_json'], true);
+            self::assertIsArray($old);
+            unset($old['yours']);
+            $key = (string) preg_replace('~^title-figures:\d+:~', 'title-figures:', (string) $row['count_key']);
+            $this->exec('DELETE FROM runtime.cache_shared_counts');
+            $this->exec("INSERT INTO runtime.cache_shared_counts (count_key, value_json, watched_json, counted_at) VALUES ('" . str_replace("'", "''", $key) . "', '" . str_replace("'", "''", (string) json_encode($old)) . "', '" . str_replace("'", "''", (string) $row['watched_json']) . "', " . (int) $row['counted_at'] . ')');
+        }
+
+        $figures = $this->review()->titleFigures();
+
+        self::assertSucceeded($figures);
+        self::assertArrayHasKey('yours', $figures->getValue());
+    }
+
+    /**
      * The counts of Title Matching are stored once for every worker, so a newly started worker
      * shows what another worker counted and counts nothing again until a table they read changes.
      */
