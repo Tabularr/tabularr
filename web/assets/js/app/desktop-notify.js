@@ -226,22 +226,24 @@ export function notificationFor(payload) {
 
 /**
  * The sentence whole, or cut at the last space before {@link RUN_SENTENCE_SHOWN} characters with
- * an ellipsis.
+ * an ellipsis. It counts characters as PHP's `RunSentence::shown()` does, so a character past
+ * U+FFFF counts once and a cut never splits it into a lone surrogate.
  *
  * @param {string} sentence
  * @returns {string}
  */
 function shownSentence(sentence) {
-    if (sentence.length <= RUN_SENTENCE_SHOWN) {
+    const characters = Array.from(sentence);
+    if (characters.length <= RUN_SENTENCE_SHOWN) {
         return sentence;
     }
-    let cut = sentence.slice(0, RUN_SENTENCE_SHOWN);
+    let cut = characters.slice(0, RUN_SENTENCE_SHOWN);
     const space = cut.lastIndexOf(" ");
     if (space > RUN_SENTENCE_SHOWN / 2) {
         cut = cut.slice(0, space);
     }
 
-    return cut.replace(/[ ,;]+$/u, "") + "…";
+    return cut.join("").replace(/[ ,;]+$/u, "") + "…";
 }
 
 /**

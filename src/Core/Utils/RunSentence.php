@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Utils;
 
+use App\Core\Logging\LogText;
+
 /**
  * A task run's sentence as a place other than Run Info shows it: the Task Dashboard row, a chat
  * notification's facts, and the desktop app's notification. Each closing note already names at
@@ -21,9 +23,14 @@ final class RunSentence
 
     private function __construct() {}
 
-    /** The sentence whole, or cut at the last space before {@see SHOWN} characters with an ellipsis. */
+    /**
+     * The sentence whole, or cut at the last space before {@see SHOWN} characters with an
+     * ellipsis, with each direction override a name in it holds written as its escape, so the
+     * words after the name keep their direction.
+     */
     public static function shown(string $sentence): string
     {
+        $sentence = LogText::directionSafe($sentence);
         if (mb_strlen($sentence) <= self::SHOWN) {
             return $sentence;
         }

@@ -149,4 +149,14 @@ final class TaskProgressEventTest extends TestCase
         self::assertSame([...$plain, 'task_label' => 'Remux'], $labeled);
         self::assertSame('', $event->taskLabel(), 'The event is immutable.');
     }
+
+    /**
+     * The run's sentence a toast and a desktop notification show names files and folders, so a
+     * direction override in a name goes out as its escape and the words after it keep their
+     * direction.
+     */
+    public function testADirectionOverrideInTheMessageGoesOutAsItsEscape(): void
+    {
+        self::assertSame('The folder "\u{202e}RTL" was kept.', $this->payload(message: "The folder \"\u{202e}RTL\" was kept.")['message']);
+    }
 }
