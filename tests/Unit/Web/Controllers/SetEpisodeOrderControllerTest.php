@@ -91,7 +91,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $read = $this->drawRows('1=order:tvdbDvd', kept: false);
         self::assertMatchesRegularExpression('#<span class="so-name__text" title="([^"]+)" data-title-value><bdi>\1</bdi></span>#', $read);
         self::assertStringContainsString('<td class="so-now" title="The Movie Database (Aired), the library&#039;s default" data-title-value data-so-label="Order Now"><span class="so-now__text">The Movie Database (Aired), the library&#039;s default</span></td>', $read, 'Order Now gives the name of the order first.');
-        self::assertMatchesRegularExpression('#<td class="so-episodes" data-so-label="Result">\s*<span class="badge badge--sm">4 not known</span> <span class="data-table__muted">of 4</span>\s*</td>#', $read);
+        self::assertMatchesRegularExpression('#<td class="so-episodes" data-so-label="Result">\s*<span class="badge badge--sm">4 of 4 not known</span>\s*</td>#', $read);
     }
 
     /**

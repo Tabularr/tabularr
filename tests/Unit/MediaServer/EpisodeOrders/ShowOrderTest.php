@@ -29,6 +29,14 @@ final class ShowOrderTest extends TestCase
         self::assertSame('The Movie Database (Aired)', ShowOrder::libraryOrderName('tmdbAiring', $list));
     }
 
+    /** A list a scan kept with Plex's mark in an order's name names the library's order without it. */
+    public function testALibrarysOrderKeptWithPlexsMarkIsNamedWithoutIt(): void
+    {
+        self::assertSame('TheTVDB (Aired)', ShowOrder::libraryOrderName('aired', '[{"id":"tvdbAiring","name":"Deprecated - TheTVDB (Aired)","tmdb":""}]'));
+        self::assertEquals(new ShowOrder('tvdbDvd', 'TheTVDB (DVD)', '', true), ShowOrder::of('tvdbDvd', "Deprecated \u{2013} TheTVDB (DVD)"));
+        self::assertEquals(new ShowOrder('tvdbDvd', 'tvdbDvd', '', true), ShowOrder::of('tvdbDvd', 'Deprecated - '));
+    }
+
     public function testAnOrderTheShowLeavesOutHasTabularrsName(): void
     {
         self::assertSame('TVDB (Aired)', ShowOrder::libraryOrderName('aired', '[{"id":"aired","name":"Aired","tmdb":""}]'));

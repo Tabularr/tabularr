@@ -175,11 +175,11 @@ final readonly class OrderPreview
     }
 
     /**
-     * The one line the list of several series gives a series in its Episodes column: how many files of every
-     * library are not right afterward and of how many, else how many are not known, else that every
-     * file is right. The badge holds the count and `of` the total beside it, empty when it says all.
+     * The one chip the list of several series gives a series in its Episodes column: how many files of
+     * every library are not right afterward and of how many, else how many are not known, else that
+     * every file is right. The chip holds the whole count, so nothing stands beside it.
      *
-     * @return array{text: string, tone: BadgeTone, of: string}|null
+     * @return array{text: string, tone: BadgeTone}|null
      */
     public function episodesLine(): ?array
     {
@@ -187,20 +187,20 @@ final readonly class OrderPreview
             return null;
         }
         if ($this->plan->isSame()) {
-            return ['text' => 'No Change', 'tone' => BadgeTone::Neutral, 'of' => ''];
+            return ['text' => 'No Change', 'tone' => BadgeTone::Neutral];
         }
         $total = count($this->plan->all());
-        $of = 'of ' . CountFormatter::format($total);
+        $of = ' of ' . CountFormatter::format($total);
         $notRight = $this->plan->notRight();
         if ($notRight > 0) {
-            return ['text' => CountFormatter::format($notRight) . ' not right', 'tone' => BadgeTone::Danger, 'of' => $of];
+            return ['text' => CountFormatter::format($notRight) . $of . ' not right', 'tone' => BadgeTone::Danger];
         }
         $unknown = $this->plan->counts()[OrderResult::Unknown->value] ?? 0;
         if ($unknown > 0) {
-            return ['text' => CountFormatter::format($unknown) . ' not known', 'tone' => BadgeTone::Neutral, 'of' => $of];
+            return ['text' => CountFormatter::format($unknown) . $of . ' not known', 'tone' => BadgeTone::Neutral];
         }
 
-        return ['text' => $total === 1 ? 'The file is right' : 'All ' . CountFormatter::format($total) . ' right', 'tone' => BadgeTone::Success, 'of' => ''];
+        return ['text' => $total === 1 ? 'The file is right' : 'All ' . CountFormatter::format($total) . ' right', 'tone' => BadgeTone::Success];
     }
 
     /** @return list<array{text: string, tone: BadgeTone}> */

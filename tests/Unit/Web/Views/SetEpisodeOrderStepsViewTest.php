@@ -100,10 +100,12 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
     }
 
     /**
-     * The reason a series cannot be set stands in its Result cell cut to two lines, with the whole
-     * reason on hover, so a long reason never grows its row past the others in the list.
+     * The reason a series cannot be set is a sentence, so it stands in its Result cell as muted text,
+     * as Order Now's note does, and not in a chip, which holds a name or a count. It wraps inside the
+     * cell, cut to two lines with the whole reason on hover, so a long reason never grows its row
+     * past the others in the list.
      */
-    public function testALongReasonIsCutToTwoLinesWithTheWholeReasonOnHover(): void
+    public function testAReasonIsMutedTextCutToTwoLinesWithTheWholeReasonOnHover(): void
     {
         $series = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'TV Shows', '', [new ShowOrder('tmdbAiring', 'The Movie Database (Aired)', 'aired')], 'tmdbAiring', null, 3);
         $reason = 'Plex holds it as the same show as Serenity (2005) in another library, which is set to another order.';
@@ -117,7 +119,10 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
         ]);
 
         preg_match('~<td class="so-episodes"[^>]*>(.*?)</td>~s', $html, $result);
-        self::assertMatchesRegularExpression('~<span class="badge[^"]*" title="Plex holds it as the same show as Serenity \(2005\) in another library, which is set to another order" data-title-value><span class="so-result__text">Plex holds it~', $result[1] ?? '');
+        self::assertMatchesRegularExpression('~^\s*<span class="so-result__note" title="Plex holds it as the same show as Serenity \(2005\) in another library, which is set to another order\." data-title-value>Plex holds it as the same show as Serenity \(2005\) in another library, which is set to another order\.</span>\s*$~', $result[1] ?? '');
+        self::assertStringNotContainsString('badge', $result[1] ?? '');
+        $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/set-episode-order.css');
+        self::assertMatchesRegularExpression('~\.so-result__note \{[^}]*color: var\(--text-muted\);[^}]*white-space: normal;[^}]*-webkit-line-clamp: 2;~', $css);
     }
 
     /**
