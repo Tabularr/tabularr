@@ -29,10 +29,14 @@ final readonly class ShowOrder
     private const array LIBRARY_ORDER_NAMES = ['tmdbAiring' => 'The Movie Database (Aired)', 'tvdbAiring' => 'TVDB (Aired)'];
 
     /**
+     * @param string $name The order's own name, without the mark a server adds to an order it no
+     *                     longer offers, so one order has one name wherever Tabularr shows it.
      * @param string $tmdb TMDB's order the id names: `aired`, an episode group's id, or '' for
      *                     another provider's.
+     * @param bool $stopped Whether the server marks the order as one it no longer offers, as Plex
+     *                      marks TheTVDB's orders since it dropped TheTVDB.
      */
-    public function __construct(public string $id, public string $name, public string $tmdb = '') {}
+    public function __construct(public string $id, public string $name, public string $tmdb = '', public bool $stopped = false) {}
 
     /**
      * The orders as `mediaserver_titles.remote_episode_orders_json` keeps them, which the Episodes
@@ -44,7 +48,7 @@ final readonly class ShowOrder
     public static function listJson(array $orders): ?string
     {
         return $orders === [] ? null : Json::encodeValue(array_map(
-            static fn(self $order): array => ['id' => $order->id, 'name' => $order->name, 'tmdb' => $order->tmdb],
+            static fn(self $order): array => ['id' => $order->id, 'name' => $order->name, 'tmdb' => $order->tmdb] + ($order->stopped ? ['stopped' => true] : []),
             $orders,
         ));
     }

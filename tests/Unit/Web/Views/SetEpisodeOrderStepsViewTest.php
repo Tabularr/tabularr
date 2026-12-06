@@ -77,6 +77,28 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
         self::assertStringContainsString('TV Shows', $confirm[1] ?? '');
     }
 
+    /**
+     * An order Plex no longer offers keeps the one name the New Order menu gives it in Order Now,
+     * and a note under it says that Plex stopped offering it.
+     */
+    public function testOrderNowNamesAnOrderPlexStoppedOfferingAsTheMenuDoesAndSaysSo(): void
+    {
+        $series = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'TV Shows', 'tvdbAiring', [new ShowOrder('tmdbAiring', 'The Movie Database (Aired)', 'aired'), new ShowOrder('tvdbAiring', 'TheTVDB (Aired)', stopped: true)], 'tmdbAiring', null, 3);
+        $preview = new OrderPreview(7, 'Firefly', [$series], null, '', null);
+
+        $html = self::render('partials/set-episode-order/row.php', [
+            'preview'    => $preview,
+            'mode'       => SetEpisodeOrderController::SET,
+            'connection' => 'plex_main',
+            'allowed'    => true,
+        ]);
+
+        preg_match('~<td class="so-now"[^>]*>(.*?)</td>~s', $html, $now);
+        self::assertSame('TheTVDB (Aired) Plex stopped offering it', trim((string) preg_replace('~\s+~', ' ', strip_tags($now[1] ?? ''))));
+        self::assertStringContainsString('<option value="order:tvdbAiring">TheTVDB (Aired)</option>', $html);
+        self::assertStringNotContainsString('Deprecated', $html);
+    }
+
     /** @param array<string, mixed> $values */
     private static function render(string $view, array $values): string
     {

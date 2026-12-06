@@ -204,6 +204,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The Set Episode Order in Plex and Pin to TVDB dialogs read a series without
+  reading anyone's watch history.** The preview read the series once for every account on the
+  server, one account after another, which took 24.7 seconds on a server with 64 accounts while
+  other pages waited. The dialog now reads no account, so it has no Watch History column and no list
+  of accounts, and Watch History Mixes and the badges count the files whose marks would mix or move
+  if someone had watched them. Preserve Watch History for This Series still saves the watch history
+  and puts it back, and Set Order reads the accounts when it saves them, four at a time. Pin to TVDB
+  saves no watch history for a series in one library, because a pin moves no episode. The seasons of
+  an order are read from Plex's metadata service four at a time too.
+- **UI — The waiting line of Set Episode Order in Plex says when a long series takes a while.** After
+  four seconds of reading, it adds "Tabularr is still reading the series from Plex. A series with
+  many episodes takes longer to read."
 - **UI — An empty Media table of fewer than all libraries says how many files its filters match in
   the other libraries.** When the Libraries menu names fewer than all libraries and a filter preset
   or a filter leaves the table empty, Tabularr counts the same filters in all your libraries, and
@@ -1089,6 +1101,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Set Episode Order in Plex names an order Plex no longer offers the same way in every
+  column.** On a Plex signed in to plex.tv, Order Now showed Plex's name "Deprecated - TheTVDB
+  (Aired)" while the New Order menu said "TheTVDB (Aired)". Both now say "TheTVDB (Aired)", and a
+  note under Order Now says "Plex stopped offering it".
 - **UI — The warning icon beside the Filters menu shows only when the preset can match no file in
   the libraries chosen.** It warned whenever a preset's Library condition named other libraries,
   even ones that overlap the chosen libraries, read only the first File Path condition, took File

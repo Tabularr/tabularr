@@ -31,7 +31,7 @@ final class KeptOrderJson
             'libraryId'      => $show->libraryId,
             'libraryName'    => $show->libraryName,
             'orderId'        => $show->orderId,
-            'orders'         => array_map(static fn(ShowOrder $order): array => [$order->id, $order->name, $order->tmdb], $show->orders),
+            'orders'         => array_map(static fn(ShowOrder $order): array => [$order->id, $order->name, $order->tmdb, $order->stopped], $show->orders),
             'libraryOrderId' => $show->libraryOrderId,
             'refreshedAt'    => $show->refreshedAt,
             'episodes'       => $show->episodes,
@@ -167,7 +167,7 @@ final class KeptOrderJson
         $orders = [];
         foreach ($row['orders'] as $order) {
             $order = Cast::toList($order);
-            $orders[] = new ShowOrder(Cast::toString($order[0] ?? ''), Cast::toString($order[1] ?? ''), Cast::toString($order[2] ?? ''));
+            $orders[] = new ShowOrder(Cast::toString($order[0] ?? ''), Cast::toString($order[1] ?? ''), Cast::toString($order[2] ?? ''), Cast::toBool($order[3] ?? false));
         }
 
         return new ServerShow(

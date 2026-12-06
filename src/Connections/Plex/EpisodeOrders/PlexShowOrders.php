@@ -193,7 +193,7 @@ final class PlexShowOrders implements MediaServerShowOrders
                 foreach (explode('|', Cast::toString($setting['enumValues'] ?? '')) as $choice) {
                     [$id, $name] = [...explode(':', $choice, 2), ''];
                     if (trim($id) !== '') {
-                        $orders[] = new ShowOrder(trim($id), trim($name) !== '' ? trim($name) : trim($id), PlexItemMapper::tmdbOrder(trim($id)));
+                        $orders[] = PlexItemMapper::showOrder($id, $name);
                     }
                 }
             }

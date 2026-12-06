@@ -82,6 +82,15 @@
     -webkit-line-clamp: 2;
 }
 
+/* Under the order a series is in, that Plex no longer offers it, which Plex itself writes into
+   the order's name. */
+.so-now__note {
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.3;
+}
+
 /* An order's name in step two breaks only before its parenthesis, so "The Movie Database" stands
    over "(Production Seasons)" where the whole does not fit. */
 .so-order {
