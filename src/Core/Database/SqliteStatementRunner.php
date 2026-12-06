@@ -682,7 +682,7 @@ final class SqliteStatementRunner
             // loop cannot ask is whether this connection is the obstacle. When it is, the
             // connection recovers and the write is tried once more, so the caller gets a
             // successful write rather than the first of an unbounded run of failures.
-            if (!$this->recoverFromStaleReadSnapshot($context, $category)) {
+            if (!$this->recoverFromStaleReadSnapshot($context, $category, $sql)) {
                 return $this->failureResult($context, 'executeWrite', $category);
             }
 
@@ -737,22 +737,22 @@ final class SqliteStatementRunner
      *
      * @return bool True when the connection was reopened and the caller retries once.
      */
-    private function recoverFromStaleReadSnapshot(string $context, ?string $category): bool
+    private function recoverFromStaleReadSnapshot(string $context, ?string $category, string $sql): bool
     {
         if ($this->recoverableConnection === null || $this->dbPath === '') {
             return false;
         }
 
-        if (!StaleReadSnapshot::isCarriedBy($this->db, $this->dbPath, $this->logger)) {
+        if (!StaleReadSnapshot::isCarriedBy($this->db, $this->dbPath, $this->logger, $sql)) {
             return false;
         }
 
         $this->logger->warning(sprintf(
-            '%s could not write, but another connection takes the write lock on %s '
-            . 'immediately and no transaction of ours is open. This connection is holding '
-            . 'a stale WAL read snapshot. Reopening it.',
+            '%s could not write, but another connection takes the write lock on the database '
+            . 'it writes (%s) immediately and no transaction of ours is open. This connection is '
+            . 'holding a stale WAL read snapshot. Reopening it.',
             $context,
-            basename($this->dbPath),
+            implode(', ', StaleReadSnapshot::schemasTheWriteNames($sql)),
         ), $this->logIdentity($category));
 
         return $this->recoverableConnection->recoverWedgedConnection(

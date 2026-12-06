@@ -1484,6 +1484,14 @@ searches whatever the price, because it never walks. Searches that would pass ha
 `SettingsRegistry::MEDIASERVER_MAX_TARGETED_ITEMS` walk every library that holds a title, as
 before.
 
+The unlisted-file check after the reads asks each server about every file it is owed for a
+library it has not settled, beside the scan's changed files, so a catch-up scan's check asks about
+every file such a library holds. The progress bar counts those files before the scan's first
+write, through `MediaServerLibraryFills::owedFileCounts()`, which reads the libraries
+`unsettledScopePaths()` reads, and prices each at
+`SettingsRegistry::SCAN_UNLISTED_OWED_FILE_COST_MICROSECONDS`. A repeat scan of settled libraries
+owes none of them, and its check is priced by its servers and its changed files alone.
+
 On lab guest 692 on 2026-12-01, the first Library Scan of a new data root over 3,827 files asked
 Jellyfin 106 requests, Emby 81, and Plex 102, where searching for each title by name asks 433,
 406, and 610, the last in 314 seconds of Plex time, and it stored three library rows for each

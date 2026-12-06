@@ -96,7 +96,10 @@ class SharedTitleSets
     /**
      * Stores the titles of the TEMP table `$orderTable`, whose rows are `position`, `id`, and
      * `matches`, under `$key`, with the totals, stamp, and change counts of the set, and drops the
-     * rows no block reads any more. A failure leaves the set unstored, which the next worker builds.
+     * rows no block reads any more. A failure rolls the write back and leaves the set unstored,
+     * which the next worker builds, and so does runtime.db held by another connection past
+     * {@see SettingsRegistry::RUNTIME_CACHE_WRITE_WAIT_MS}, which answers a no-op rather than wait
+     * out the whole busy timeout.
      *
      * @param array{titles: int, matches: int, untitled: int, albums_only: bool, stamp: int|null, watched: array<string, int>|null} $set
      * @return Result<int> The id of the stored set.
@@ -106,9 +109,9 @@ class SharedTitleSets
         $watched = $set['watched'] === null ? null : Json::encodeValue($set['watched']);
         $order = SqlIdentifier::quote('temp.' . $orderTable)->quoted;
         $category = LogCategory::forClass(self::class);
-
-        /** @var Result<int> */
-        return $this->transactions->runImmediateOn('runtime', self::SETS, function () use ($key, $set, $watched, $order, $now, $category): Result {
+        /** @var Result<mixed>|null $failure */
+        $failure = null;
+        $stored = $this->transactions->runImmediateOnUnlessBusy('runtime', self::SETS, function () use ($key, $set, $watched, $order, $now, $category, &$failure): int|false {
             $inserted = $this->runner->executeReturning(
                 'INSERT INTO "runtime"."cache_title_sets" (set_key, titles, matches, untitled, albums_only, stamp, watched_json, filled_at)'
                     . ' VALUES (:key, :titles, :matches, :untitled, :albums, :stamp, :watched, :at) RETURNING id',
@@ -127,7 +130,9 @@ class SharedTitleSets
             );
             $id = $inserted->isSuccess() ? RowCast::int($inserted->getValue()[0]['id'] ?? null) : 0;
             if ($id <= 0) {
-                return Result::databaseFailure('The Posters view set could not be stored. ' . $inserted->getMessage())->withCategory($category);
+                $failure = Result::databaseFailure('The Posters view set could not be stored. ' . $inserted->getMessage())->withCategory($category);
+
+                return false;
             }
             $copied = $this->runner->execute(
                 /* sql-identifier: the order table is a TEMP table name quoted through SqlIdentifier */
@@ -136,13 +141,24 @@ class SharedTitleSets
                 'store shared title set positions',
                 $category,
             );
-            if ($copied->isFailure()) {
-                return $copied;
-            }
-            $pruned = $this->prune($key);
+            $pruned = $copied->isFailure() ? $copied : $this->prune($key);
+            if ($pruned->isFailure()) {
+                $failure = $pruned;
 
-            return $pruned->isFailure() ? $pruned : Result::successWithInt($id, 'Posters view set stored for every worker.', LogLevel::Debug)->withCategory($category);
-        }, 'store shared title set');
+                return false;
+            }
+
+            return $id;
+        }, 'store shared title set', SettingsRegistry::RUNTIME_CACHE_WRITE_WAIT_MS);
+        if (is_int($stored)) {
+            return Result::successWithInt($stored, 'Posters view set stored for every worker.', LogLevel::Debug)->withCategory($category);
+        }
+        if ($failure !== null) {
+            /** @var Result<int> */
+            return $failure;
+        }
+
+        return Result::noOp('The Posters view set was not stored, because another connection is writing runtime.db, so the next worker builds it.', LogLevel::Debug)->withCategory($category);
     }
 
     /**

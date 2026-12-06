@@ -848,6 +848,12 @@ class TaskJobLifecycleRepository implements JobCancelRequests
      *        shows a running job's counts without counting its file rows. Only an unfinished
      *        row takes it, because {@see updateResultCounts()} writes the final tally and a
      *        closing emit carries an older one.
+     * @param bool $unlessBusy Whether the write waits at most
+     *        {@see SettingsRegistry::TASK_PROGRESS_WRITE_WAIT_MS} for the main database's write
+     *        lock and is left out after it, which a run's progress between its milestones takes,
+     *        because the next write carries the same row and a scan's per-file progress would
+     *        otherwise wait out the whole busy timeout while a media server step writes. A left
+     *        out write answers a no-op at debug level.
      * @return Result<int>
      */
     public function updateProgress(
@@ -859,6 +865,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         ?string $stagesJson = null,
         ?int    $currentMediaFileId = null,
         ?TaskRunSummary $resultCounts = null,
+        bool    $unlessBusy = false,
     ): Result {
         $latestLogLine = $latestLogLine === null ? null : DisplayUtils::stripColor($latestLogLine);
         $isTerminal = JobLifecycle::tryFrom(strtolower(trim($status)))?->isTerminal() ?? false;
@@ -866,7 +873,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         $keepsPercent = $isTerminal && !JobLifecycle::statusEndsAtFullPercent($status);
         $takesCounts = '(:has_counts = 1 AND :is_terminal = 0 AND finished_at IS NULL)';
 
-        return $this->sqliteStatementRunner->execute("UPDATE \"jobs\"
+        $sql = "UPDATE \"jobs\"
             SET status = CASE WHEN :is_terminal = 1 THEN status ELSE :status END,
                 percent = CASE WHEN :keeps_percent = 1 THEN percent ELSE :percent END,
                 latest_log_line = :latest_log_line,
@@ -884,7 +891,8 @@ class TaskJobLifecycleRepository implements JobCancelRequests
                 result_matched = CASE WHEN {$takesCounts} THEN :result_matched ELSE result_matched END,
                 result_would_change = CASE WHEN {$takesCounts} THEN :result_would_change ELSE result_would_change END,
                 updated_at = CURRENT_TIMESTAMP
-            WHERE id = :id", [
+            WHERE id = :id";
+        $bindings = [
             ":is_terminal"     => [$isTerminal ? 1 : 0, SQLITE3_INTEGER],
             ":keeps_percent"   => [$keepsPercent ? 1 : 0, SQLITE3_INTEGER],
             ":status"          => [$status, SQLITE3_TEXT],
@@ -903,7 +911,20 @@ class TaskJobLifecycleRepository implements JobCancelRequests
             ":result_matched"  => [max(0, $resultCounts->matched ?? 0), SQLITE3_INTEGER],
             ":result_would_change" => [max(0, $resultCounts->wouldChange ?? 0), SQLITE3_INTEGER],
             ":id"              => [$jobId, SQLITE3_INTEGER],
-        ], "updateProgress", LogCategory::forClass(self::class));
+        ];
+        if (!$unlessBusy) {
+            return $this->sqliteStatementRunner->execute($sql, $bindings, 'updateProgress', LogCategory::forClass(self::class));
+        }
+
+        $written = null;
+        $this->transactionRunner->runImmediateOnUnlessBusy('main', 'jobs', function () use ($sql, $bindings, &$written): bool {
+            $written = $this->sqliteStatementRunner->execute($sql, $bindings, 'updateProgress', LogCategory::forClass(self::class));
+
+            return $written->isSuccess();
+        }, 'updateProgress', SettingsRegistry::TASK_PROGRESS_WRITE_WAIT_MS);
+
+        return $written ?? Result::noOp('The progress of the run was not written, because another connection is writing the database, so the next progress write writes it.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

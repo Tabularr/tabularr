@@ -656,8 +656,11 @@ elsewhere leaves the table empty. Two things say so.
   and the work folders, and counts as a Flat view of all libraries does, through `countRows()` and
   the kept filter sets, so the next such count and that Flat view read the kept one. A page with
   rows asks nothing. The table carries the count as `data-all-library-matches`, and the overlay
-  says "No files in Anime match these filters, but 212 files in other libraries do." with a Show
-  All Libraries button, or keeps its own sentence when the count is 0. A Posters view whose
+  says "No files found in this library.", or "in these libraries." when the menu names several,
+  with "212 files in other libraries match these filters." under it in its smaller text, and the
+  Show All Libraries and Clear All Filters buttons side by side on one row. Neither line names a
+  library, because the filter chips under them name it and a name of any length would wrap. With
+  a count of 0 the overlay keeps its own sentence. A Posters view whose
   matching files have no title shows no card for them, and asks nothing, because those files are
   matches in the libraries chosen.
 - The icon between the filter preset menu and the Libraries menu shows when the preset can match no

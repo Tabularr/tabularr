@@ -2841,6 +2841,17 @@ final class SettingsRegistry
     public const int KEPT_FOLDER_VIEWS_MAX = 12;
 
     /**
+     * How long a page waits for runtime.db's write lock before it leaves out a write that keeps a
+     * cache, such as a kept Folder view, a kept Flat view order, or a stored filter set, and answers
+     * from its own query, in milliseconds, see
+     * {@see \App\Core\Database\SqliteTransactionRunner::runImmediateOnUnlessBusy()}. It waits out
+     * the short writes of the background runner and the task workers, and a lock held longer costs
+     * a page this much for each such write rather than the whole busy timeout, which held a Folder
+     * view for two minutes while another process held runtime.db.
+     */
+    public const int RUNTIME_CACHE_WRITE_WAIT_MS = 250;
+
+    /**
      * How many Flat view orders Tabularr keeps across a scan's writes, see
      * {@see \App\Web\Query\KeptFlatOrders}. An order keeps a row for each file the view shows in
      * runtime.db, about 25 bytes with its index, so six orders of a library of a million files
@@ -3353,6 +3364,14 @@ final class SettingsRegistry
      * check with no media server took 5 ms.
      */
     public const int SCAN_UNLISTED_SERVER_COST_MICROSECONDS = 1_230_000;
+
+    /**
+     * Time in microseconds the unlisted-file check takes for each file a media server is owed for
+     * a library an earlier scan left unsettled, which it asks that server about on top of the
+     * scan's changed files. SPEED-HUNT-FOLLOWUPS measured 27 µs a file on Emby's 570,989 and
+     * 22 µs on Plex's 373,714 on 2026-12-05.
+     */
+    public const int SCAN_UNLISTED_OWED_FILE_COST_MICROSECONDS = 27;
 
     /** Time in microseconds the final merge takes per title. Production merged 13,800 in about 15.7 s on 2026-11-20. */
     public const int SCAN_MERGE_TITLE_COST_MICROSECONDS = 1_130;
@@ -5020,6 +5039,14 @@ final class SettingsRegistry
      * finish, or 100% is sent at once.
      */
     public const float TASK_PROGRESS_EMIT_INTERVAL_SECONDS = 0.35;
+
+    /**
+     * The longest time in milliseconds a task's progress write between its milestones waits for
+     * the main database's write lock before it is left out, so a scan's per-file progress never
+     * waits out the whole busy timeout while a media server step writes. The next progress write
+     * carries the same row, and a milestone always waits.
+     */
+    public const int TASK_PROGRESS_WRITE_WAIT_MS = 100;
 
     /**
      * A file's start is written at once, inside the progress interval, when the file before

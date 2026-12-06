@@ -54,4 +54,30 @@ class MediaServerFillEstimate
 
         return $seconds;
     }
+
+    /**
+     * The files each service of `$services` will be asked about for the libraries an earlier scan
+     * left unsettled, summed over its connections and keyed by service value, with no entry for a
+     * service that owes none. The unlisted-file check asks each connection about each of its owed
+     * files. See {@see MediaServerLibraryFills::owedFileCounts()}.
+     *
+     * @param list<MediaServerService> $services
+     * @param list<string>|null $walkRoots
+     * @return array<string, int>
+     */
+    public function owedFilesByService(array $services, ScanFence $fence, ?array $walkRoots = null): array
+    {
+        if ($services === []) {
+            return [];
+        }
+        $byType = $this->fills->owedFileCounts($walkRoots, $fence);
+        $owed = [];
+        foreach ($services as $service) {
+            if (($byType[$service->value] ?? 0) > 0) {
+                $owed[$service->value] = $byType[$service->value];
+            }
+        }
+
+        return $owed;
+    }
 }

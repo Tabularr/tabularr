@@ -281,7 +281,8 @@ function buildRow(raw) {
  *
  * A scan's Changed Folders row is the one such row. It is no step of the plan, because only the
  * end of media info tells whether any folder changed during the scan, so the scan names it once
- * it starts the walk. A row is never removed or moved, so the steps of the plan keep their order.
+ * it starts the walk. This adds rows and moves none, so the steps of the plan keep their order,
+ * and a row the payload no longer names is removed by {@link removeDroppedRows}, which runs first.
  *
  * @param {Element} list
  * @param {Array<*>} stages

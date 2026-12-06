@@ -179,7 +179,8 @@ class KeptFlatOrders
 
     /**
      * Whether the kept order is still the view's order once the files that changed since were read,
-     * and moves its marks past them when it is, or null when a read or a write failed. A table the
+     * and moves its marks past them when it is, or null when a read or a write failed or another
+     * connection held runtime.db past {@see SettingsRegistry::RUNTIME_CACHE_WRITE_WAIT_MS}. A table the
      * journal does not cover that changed, a journal that no longer holds every change since, or a
      * changed file that is in the order or is a file the view shows now says it is not.
      *
@@ -203,24 +204,24 @@ class KeptFlatOrders
             // written once a day, which is all the pruning needs.
             $readAt = time();
             if ($kept['read_at'] < $readAt - 86400) {
-                $this->touch($kept['id'], $marks);
+                $this->unlessBusy(fn(): bool => $this->touch($kept['id'], $marks), 'note kept flat view order read time');
             }
 
             return true;
         }
-        // Before the transaction, which rolls back when the order is built again.
+        // Before the transaction, which a failed read rolls back, and the TEMP tables with it.
         if (!$this->folderViews->ensureTempTables()) {
             return null;
         }
         $startedAt = $this->clock->now();
-        $outcome = $this->transactions->runImmediateOn('runtime', 'cache_flat_orders', function () use ($kept, $order): bool|string {
+        $outcome = $this->unlessBusy(function () use ($kept, $order): bool|string {
             $marks = $this->folderViews->journalMarks();
             if ($marks === null) {
-                return 'failed';
+                return false;
             }
             // A new token means a restore brought back other files, none of which the journal names.
             if ($marks['token'] !== $kept['journal_token'] || $kept['journal_seq'] < $marks['pruned'] || $kept['journal_seq'] > $marks['journal'] || $kept['file_seq'] > $marks['files']) {
-                return false;
+                return 'rebuild';
             }
             $pending = $this->ok($this->runner->fetchScalarInt(
                 'SELECT COUNT(*) FROM media_changes WHERE seq > :from AND seq <= :to',
@@ -229,13 +230,13 @@ class KeptFlatOrders
                 LogCategory::forClass(self::class),
             ));
             if ($pending === null) {
-                return 'failed';
-            }
-            if ($pending + $marks['files'] - $kept['file_seq'] > SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES) {
                 return false;
             }
+            if ($pending + $marks['files'] - $kept['file_seq'] > SettingsRegistry::KEPT_FOLDER_VIEW_MAX_CHANGES) {
+                return 'rebuild';
+            }
             if (!$this->folderViews->fillChanged($kept['journal_seq'], $marks['journal'], $kept['file_seq'], $marks['files'])) {
-                return 'failed';
+                return false;
             }
             $changed = $order(true);
             $listed = $this->ok($this->runner->fetchScalarInt(
@@ -247,19 +248,25 @@ class KeptFlatOrders
             /* sql-identifier: the query is the builder's */
             $shown = $this->ok($this->runner->fetchScalarInt('SELECT EXISTS (' . $changed->sql . ')', $changed->bindings, 'kept flat view order changed files shown', LogCategory::forClass(self::class)));
             if ($listed === null || $shown === null) {
-                return 'failed';
-            }
-            if ($listed !== 0 || $shown !== 0) {
                 return false;
             }
+            if ($listed !== 0 || $shown !== 0) {
+                return 'rebuild';
+            }
 
-            return $this->touch($kept['id'], $marks) ? true : 'failed';
+            // A false answer rolls back, and here it says that a read or a write failed.
+            return $this->touch($kept['id'], $marks);
         }, 'apply kept flat view order');
         if ($outcome === true) {
             $this->logger->debug(sprintf('Kept Flat view order read past the changed files in %.2fms.', ($this->clock->now() - $startedAt) * 1000), LogCategory::forClass(self::class));
         }
 
-        return is_bool($outcome) ? $outcome : null;
+        // False is a failed read or write, or runtime.db held by another connection.
+        return match ($outcome) {
+            true => true,
+            'rebuild' => false,
+            default => null,
+        };
     }
 
     /**
@@ -321,7 +328,7 @@ class KeptFlatOrders
         }
         $readMs = ($this->clock->now() - $startedAt) * 1000;
         $fixedJson = Json::encodeValue((object) $fixed) ?? '{}';
-        $stored = $this->transactions->runImmediateOn('runtime', 'cache_flat_orders', function () use ($key, $hash, $fixedJson, $marks, $build, $category): array|false {
+        $stored = $this->unlessBusy(function () use ($key, $hash, $fixedJson, $marks, $build, $category): array|false {
             $now = time();
             $rows = $this->ok($this->runner->executeReturning(
                 'INSERT INTO "runtime"."cache_flat_orders" (view_key, query_hash, fixed_json, journal_token, journal_seq, file_seq, total_files, built_at, read_at)
@@ -442,6 +449,21 @@ class KeptFlatOrders
         $this->tempReady = $this->ok($this->runner->execute('CREATE TEMP TABLE IF NOT EXISTS ' . self::BUILD_TABLE . ' (file_id INTEGER NOT NULL)', [], 'kept flat view order temp table', LogCategory::forClass(self::class))) !== null;
 
         return $this->tempReady;
+    }
+
+    /**
+     * Runs `$write`, which writes runtime.db alone, in a transaction that waits at most
+     * {@see SettingsRegistry::RUNTIME_CACHE_WRITE_WAIT_MS} for runtime.db's write lock, and answers
+     * false without writing when another connection holds it longer, so a block is read as it is
+     * without a kept order rather than wait out the whole busy timeout.
+     *
+     * @template T
+     * @param callable(): (T|false) $write
+     * @return T|false
+     */
+    private function unlessBusy(callable $write, string $context): mixed
+    {
+        return $this->transactions->runImmediateOnUnlessBusy('runtime', 'cache_flat_orders', $write, $context, SettingsRegistry::RUNTIME_CACHE_WRITE_WAIT_MS);
     }
 
     /**

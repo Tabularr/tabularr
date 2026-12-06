@@ -203,7 +203,7 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
             return;
         }
         $changed = $membership(true);
-        $written = $this->runner->execute(
+        $written = $this->unlessBusy(fn(): bool => $this->ok($this->runner->execute(
             'INSERT INTO "runtime"."cache_folder_view_reads" (view_key, full_sql, full_bindings_json, changed_sql, changed_bindings_json, read_at)
              VALUES (:key, :full_sql, :full_bindings_json, :changed_sql, :changed_bindings_json, :now)
              ON CONFLICT (view_key) DO UPDATE SET full_sql = excluded.full_sql, full_bindings_json = excluded.full_bindings_json,
@@ -218,8 +218,8 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
             ],
             'kept folder view read noted',
             LogCategory::forClass(self::class),
-        )->log($this->resultHandler, __METHOD__);
-        if ($written->isSuccess()) {
+        )) !== null, 'note kept folder view read');
+        if ($written === true) {
             $this->noted[$key] = ['hash' => $hash, 'at' => $at];
         }
     }
@@ -228,12 +228,12 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
     private function forgetRead(string $key): void
     {
         unset($this->noted[$key]);
-        $this->runner->execute(
+        $this->unlessBusy(fn(): bool => $this->ok($this->runner->execute(
             'DELETE FROM "runtime"."cache_folder_view_reads" WHERE view_key = :key',
             [':key' => [$key, SQLITE3_TEXT]],
             'kept folder view read forgotten',
             LogCategory::forClass(self::class),
-        )->log($this->resultHandler, __METHOD__);
+        )) !== null, 'forget kept folder view read');
     }
 
     /** The hash that says which filter a kept view holds, of the query of every file it keeps. */
@@ -396,12 +396,12 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
         if ($marks['token'] === $view['journal_token'] && $marks['journal'] === $view['journal_seq'] && $marks['files'] === $view['file_seq'] && $marks['pruned'] <= $view['journal_seq']) {
             $readAt = time();
             if ($view['read_at'] < $readAt - 86400) {
-                $this->runner->execute(
+                $this->unlessBusy(fn(): bool => $this->ok($this->runner->execute(
                     'UPDATE "runtime"."cache_folder_views" SET read_at = :now WHERE id = :id',
                     [':now' => [$readAt, SQLITE3_INTEGER], ':id' => [$view['id'], SQLITE3_INTEGER]],
                     'kept folder view read',
                     LogCategory::forClass(self::class),
-                )->log($this->resultHandler, __METHOD__);
+                )) !== null, 'note kept folder view read time');
             }
 
             return $totals;
@@ -411,7 +411,7 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
         }
         $startedAt = $this->clock->now();
         $moved = 0;
-        $outcome = $this->transactions->runImmediateOn('runtime', 'cache_folder_views', function () use ($view, $changed, $totals, &$moved): array|string|false {
+        $outcome = $this->unlessBusy(function () use ($view, $changed, $totals, &$moved): array|string|false {
             $marks = $this->journalMarks();
             if ($marks === null) {
                 return false;
@@ -648,7 +648,7 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
         }
         $filledMs = ($this->clock->now() - $startedAt) * 1000;
         $fixedJson = Json::encodeValue((object) $fixed) ?? '{}';
-        $totals = $this->transactions->runImmediateOn('runtime', 'cache_folder_views', function () use ($key, $hash, $fixedJson, $marks, $category): array|false {
+        $totals = $this->unlessBusy(function () use ($key, $hash, $fixedJson, $marks, $category): array|false {
             $now = time();
             $rows = $this->ok($this->runner->executeReturning(
                 'INSERT INTO "runtime"."cache_folder_views" (view_key, query_hash, fixed_json, journal_token, journal_seq, file_seq, total_files, total_dirs, stale, built_at, read_at)
@@ -751,12 +751,12 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
     /** Marks the view stale, so no page reads it until a run end builds it again. */
     private function markStale(int $viewId): void
     {
-        $this->runner->execute(
+        $this->unlessBusy(fn(): bool => $this->ok($this->runner->execute(
             'UPDATE "runtime"."cache_folder_views" SET stale = 1 WHERE id = :id',
             [':id' => [$viewId, SQLITE3_INTEGER]],
             'kept folder view stale',
             LogCategory::forClass(self::class),
-        )->log($this->resultHandler, __METHOD__);
+        )) !== null, 'mark kept folder view stale');
         $this->logger->debug('A table the journal of changed files does not cover changed, so the kept Folder view is counted the usual way until a run end builds it again.', LogCategory::forClass(self::class));
     }
 
@@ -1007,6 +1007,21 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
     public function countAfterRun(): void
     {
         $this->prune(time())->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * Runs `$write`, which writes runtime.db alone, in a transaction that waits at most
+     * {@see SettingsRegistry::RUNTIME_CACHE_WRITE_WAIT_MS} for runtime.db's write lock, and answers
+     * false without writing when another connection holds it longer, so a page answers from its own
+     * count rather than wait out the whole busy timeout. Every caller treats false as a failed write.
+     *
+     * @template T
+     * @param callable(): (T|false) $write
+     * @return T|false
+     */
+    private function unlessBusy(callable $write, string $context): mixed
+    {
+        return $this->transactions->runImmediateOnUnlessBusy('runtime', 'cache_folder_views', $write, $context, SettingsRegistry::RUNTIME_CACHE_WRITE_WAIT_MS);
     }
 
     /**

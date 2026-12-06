@@ -146,37 +146,90 @@ class MediaServerLibraryFills
      */
     public function unsettledScopePaths(?array $walkRoots = null, ?ScanFence $fence = null): array
     {
-        $served = $this->repository->servedLibraries()->log($this->resultHandler, __METHOD__);
-        $unfinished = $this->repository->unfinishedLibraries()->log($this->resultHandler, __METHOD__);
-        if ($served->isFailure() || $unfinished->isFailure()) {
+        $owing = $this->owingLibraries($walkRoots, $fence);
+        if ($owing === null) {
             return [];
         }
-        $waiting = $this->librariesWaitingForTheirWalk($walkRoots) + $this->librariesOutside($served->getValue(), $fence);
-        $outsideCache = [];
         $pathCache = [];
         $byKey = [];
-        foreach ($unfinished->getValue() as $connectionId => $libraries) {
-            $key = $served->getValue()[$connectionId]['key'] ?? '';
-            if ($key === '') {
-                continue;
-            }
-            $owing = [];
-            foreach ($libraries as $libraryId => $since) {
-                if (isset($waiting[$libraryId])) {
-                    continue;
-                }
-                $outside = $outsideCache[$libraryId . '|' . $since] ??= $this->repository->holdsFileOutside($libraryId, $since, [])->log($this->resultHandler, __METHOD__);
-                if ($outside->isSuccess() && $outside->getValue()) {
-                    $owing[$libraryId] = $since;
-                }
-            }
-            $paths = $this->scopePaths($owing, $pathCache);
+        foreach ($owing['libraries'] as $connectionId => $libraries) {
+            $key = $owing['served'][$connectionId]['key'] ?? '';
+            $paths = $key === '' ? [] : $this->scopePaths($libraries, $pathCache);
             if ($paths !== []) {
                 $byKey[$key] = $paths;
             }
         }
 
         return $byKey;
+    }
+
+    /**
+     * The files {@see open()} will owe each type of media server for the libraries it has not
+     * settled, summed over the servers of each type and keyed by type, read before this scan's
+     * first write, which price the unlisted-file check that asks each server about each of its
+     * owed files. It writes nothing, and it reads the libraries {@see unsettledScopePaths()} reads.
+     * The scan's own changed files are not counted here, because the walk has not found them yet.
+     *
+     * @param list<string>|null $walkRoots
+     * @return array<string, int>
+     */
+    public function owedFileCounts(?array $walkRoots = null, ?ScanFence $fence = null): array
+    {
+        $owing = $this->owingLibraries($walkRoots, $fence);
+        if ($owing === null) {
+            return [];
+        }
+        $countCache = [];
+        $byType = [];
+        foreach ($owing['libraries'] as $connectionId => $libraries) {
+            $type = $owing['served'][$connectionId]['type'] ?? '';
+            if ($type === '') {
+                continue;
+            }
+            foreach ($libraries as $libraryId => $since) {
+                $count = $countCache[$libraryId . '|' . $since] ??= $this->repository->liveFileCount($libraryId, $since)->log($this->resultHandler, __METHOD__);
+                if ($count->isSuccess()) {
+                    $byType[$type] = ($byType[$type] ?? 0) + $count->getValue();
+                }
+            }
+        }
+
+        return array_filter($byType, static fn(int $files): bool => $files > 0);
+    }
+
+    /**
+     * The libraries each media server has not settled that hold a file added since their settle,
+     * by connection id and then library id with the time of that settle, '' for a library never
+     * settled, beside the served libraries. A library whose first scan the walk of `$walkRoots`
+     * does not finish is left out, and so is one with a root outside `$fence`, as {@see open()}
+     * leaves them out. Null when the record cannot be read.
+     *
+     * @param list<string>|null $walkRoots
+     * @return array{served: array<int, array{key: string, type: string, libraries: array<int, string>}>, libraries: array<int, array<int, string>>}|null
+     */
+    private function owingLibraries(?array $walkRoots, ?ScanFence $fence): ?array
+    {
+        $served = $this->repository->servedLibraries()->log($this->resultHandler, __METHOD__);
+        $unfinished = $this->repository->unfinishedLibraries()->log($this->resultHandler, __METHOD__);
+        if ($served->isFailure() || $unfinished->isFailure()) {
+            return null;
+        }
+        $waiting = $this->librariesWaitingForTheirWalk($walkRoots) + $this->librariesOutside($served->getValue(), $fence);
+        $outsideCache = [];
+        $owing = [];
+        foreach ($unfinished->getValue() as $connectionId => $libraries) {
+            foreach ($libraries as $libraryId => $since) {
+                if (isset($waiting[$libraryId])) {
+                    continue;
+                }
+                $outside = $outsideCache[$libraryId . '|' . $since] ??= $this->repository->holdsFileOutside($libraryId, $since, [])->log($this->resultHandler, __METHOD__);
+                if ($outside->isSuccess() && $outside->getValue()) {
+                    $owing[$connectionId][$libraryId] = $since;
+                }
+            }
+        }
+
+        return ['served' => $served->getValue(), 'libraries' => $owing];
     }
 
     /**

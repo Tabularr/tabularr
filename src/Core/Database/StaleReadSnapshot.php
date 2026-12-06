@@ -146,14 +146,97 @@ final class StaleReadSnapshot
      * stopping it, and no transaction of the application's own is in flight, so it carries a
      * stale read snapshot and only ending that helps.
      *
-     * The connection's last error is read first, and both questions leave it as it was.
+     * The second question is asked of each database the failed write `$sql` names, see
+     * {@see schemasTheWriteNames()}, and of `$dbPath`, the main database, when it names no other
+     * or no statement is given. A write to runtime.db that another process holds is then answered
+     * as a busy database, rather than as a stale snapshot of a main database that is free, which
+     * reopened the connection in the middle of a request that went on to wait on runtime.db again.
+     *
+     * The connection's last error is read first, and every question leaves it as it was.
      */
-    public static function isCarriedBy(SqliteConnection $db, string $dbPath, LoggerInterface $logger): bool
+    public static function isCarriedBy(SqliteConnection $db, string $dbPath, LoggerInterface $logger, string $sql = ''): bool
     {
         if (!SqliteBusyRetry::isBusyOrLockedError($db->lastErrorCode(), $db->lastErrorMsg())) {
             return false;
         }
+        if (!self::connectionIsInAutocommit($db, $logger)) {
+            return false;
+        }
+        foreach (self::filesTheWriteNames($db, $sql, $dbPath) as $file) {
+            if (!self::databaseAcceptsWrites($file, $logger)) {
+                return false;
+            }
+        }
 
-        return self::connectionIsInAutocommit($db, $logger) && self::databaseAcceptsWrites($dbPath, $logger);
+        return true;
+    }
+
+    /**
+     * The schemas a write writes, lower case: the one before the table its `INSERT`, `REPLACE`,
+     * `UPDATE`, `DELETE`, `CREATE`, or `DROP` names, or `main` when that table has no schema,
+     * because every table this app writes in another database it names with that database's
+     * schema. A statement whose target this does not find, such as one that starts with `WITH`,
+     * gives `main` and every name in it that stands before a dot, of which only the attached
+     * databases are probed.
+     *
+     * @return list<string>
+     */
+    public static function schemasTheWriteNames(string $sql): array
+    {
+        $target = '/^\s*(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM'
+            . '|(?:CREATE|DROP)\s+(?:(?:TEMP|TEMPORARY|UNIQUE)\s+)?(?:TABLE|INDEX|VIEW|TRIGGER)(?:\s+IF(?:\s+NOT)?\s+EXISTS)?)'
+            . '\s+(?<name>"[^"]+"|\w+)\s*(?<dot>\.)?/i';
+        if (preg_match($target, $sql, $match) === 1) {
+            return [($match['dot'] ?? '') === '' ? 'main' : strtolower(trim($match['name'], '"'))];
+        }
+        preg_match_all('/(?:"(?<quoted>[^"]+)"|\b(?<bare>\w+))\s*\./', $sql, $names, PREG_SET_ORDER);
+        $schemas = ['main'];
+        foreach ($names as $name) {
+            $schemas[] = strtolower(($name['quoted'] ?? '') !== '' ? $name['quoted'] : ($name['bare'] ?? ''));
+        }
+
+        return array_values(array_unique($schemas));
+    }
+
+    /**
+     * The files of the databases {@see schemasTheWriteNames()} finds in `$sql`, read from the
+     * connection's list of attached databases, with `$mainPath` for `main`. A schema that is not
+     * attached, or is held in memory or in TEMP, has no file to probe, and with none left the
+     * main database is probed, as it is when no statement is given.
+     *
+     * @return list<string>
+     */
+    private static function filesTheWriteNames(SqliteConnection $db, string $sql, string $mainPath): array
+    {
+        $schemas = $sql === '' ? ['main'] : self::schemasTheWriteNames($sql);
+        if ($schemas === ['main']) {
+            return [$mainPath];
+        }
+        $attached = $db->keepingLastError(static function () use ($db): array {
+            $files = [];
+            $list = $db->query('PRAGMA database_list');
+            if ($list === false) {
+                return $files;
+            }
+            while (is_array($row = $list->fetchArray(SQLITE3_ASSOC))) {
+                $name = is_string($row['name'] ?? null) ? strtolower($row['name']) : '';
+                $file = is_string($row['file'] ?? null) ? $row['file'] : '';
+                if ($name !== '' && $name !== 'main' && $name !== 'temp' && $file !== '') {
+                    $files[$name] = $file;
+                }
+            }
+            $list->finalize();
+
+            return $files;
+        });
+        $files = [];
+        foreach ($schemas as $schema) {
+            $file = $schema === 'main' ? $mainPath : ($attached[$schema] ?? '');
+            if ($file !== '') {
+                $files[] = $file;
+            }
+        }
+
+        return $files === [] ? [$mainPath] : array_values(array_unique($files));
     }
 }

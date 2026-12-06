@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Query;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlIdentifier;
@@ -187,7 +188,7 @@ class SharedQuerySets
     {
         $category = LogCategory::forClass(self::class);
         $now = $this->now();
-        $stored = $this->transactions->runImmediateOn('runtime', 'cache_query_sets', function () use ($kind, $key, $watched, $meta, $copy, $cap, $now, $category): int|false {
+        $stored = $this->unlessBusy(function () use ($kind, $key, $watched, $meta, $copy, $cap, $now, $category): int|false {
             $inserted = $this->runner->executeReturning(
                 'INSERT INTO "runtime"."cache_query_sets" (kind, set_key, journal_token, watched_json, meta_json, built_at, read_at)'
                     . ' VALUES (:kind, :key, ' . self::TOKEN . ', :watched, :meta, :now, :now) RETURNING id',
@@ -228,7 +229,7 @@ class SharedQuerySets
      */
     public function update(int $id, array $meta, ?\Closure $write = null): bool
     {
-        $updated = $this->transactions->runImmediateOn('runtime', 'cache_query_sets', function () use ($id, $meta, $write): bool {
+        $updated = $this->unlessBusy(function () use ($id, $meta, $write): bool {
             if ($write !== null && !$write()) {
                 return false;
             }
@@ -259,12 +260,12 @@ class SharedQuerySets
         if (count($this->touched) > 4 * self::VIEWS_KEPT) {
             $this->touched = array_slice($this->touched, -self::VIEWS_KEPT, null, true);
         }
-        $this->runner->execute(
+        $this->unlessBusy(fn(): bool => $this->runner->execute(
             'UPDATE "runtime"."cache_query_sets" SET read_at = :now WHERE id = :id',
             [':now' => [$this->now(), SQLITE3_INTEGER], ':id' => [$id, SQLITE3_INTEGER]],
             'shared query set read',
             LogCategory::forClass(self::class),
-        )->log($this->resultHandler, __METHOD__);
+        )->log($this->resultHandler, __METHOD__)->isSuccess(), 'note shared query set read');
     }
 
     /**
@@ -398,6 +399,21 @@ class SharedQuerySets
         }
 
         return Result::successWithInt(count($ids), '', LogLevel::Debug);
+    }
+
+    /**
+     * Runs `$write`, which writes runtime.db alone, in a transaction that waits at most
+     * {@see SettingsRegistry::RUNTIME_CACHE_WRITE_WAIT_MS} for runtime.db's write lock, and answers
+     * false without writing when another connection holds it longer, so a request builds its set
+     * again or reads it unstored rather than wait out the whole busy timeout.
+     *
+     * @template T
+     * @param callable(): (T|false) $write
+     * @return T|false
+     */
+    private function unlessBusy(callable $write, string $context): mixed
+    {
+        return $this->transactions->runImmediateOnUnlessBusy('runtime', 'cache_query_sets', $write, $context, SettingsRegistry::RUNTIME_CACHE_WRITE_WAIT_MS);
     }
 
     /** The Unix time a build is stored and read at, the same in every worker and after a restart. */

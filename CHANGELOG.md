@@ -254,9 +254,10 @@ All notable changes to this project are documented here. The format follows
 - **UI — An empty Media table of fewer than all libraries says how many files its filters match in
   the other libraries.** When the Libraries menu names fewer than all libraries and a filter preset
   or a filter leaves the table empty, Tabularr counts the same filters in all your libraries, and
-  the empty table says so, as in "No files in Anime Shows match these filters, but 212 files in
-  other libraries do.", with a Show All Libraries button. When no library has a match, it says "No
-  files match your filters." as before. A table with rows costs nothing more.
+  the empty table says so in two short lines, "No files found in this library." and, under it, "212
+  files in other libraries match these filters.", with the Show All Libraries and Clear All Filters
+  buttons side by side. When no library has a match, it says "No files match your filters." as
+  before. A table with rows costs nothing more.
 
 - **Performance — A scan reads MediaInfo faster while it reads the media servers.** A scan wrote each
   file's MediaInfo in a transaction of its own, and each one waited while a media server step
@@ -1184,6 +1185,29 @@ All notable changes to this project are documented here. The format follows
 - **Docs — The website's list of the app's button names holds Task Monitor.** The list that the
   website checks its pages against held pieces of the code that draws four buttons, such as the Task
   Monitor button of a task card, rather than their names.
+- **Performance — The Media Table answers at once while another process writes runtime.db.** A
+  Folder view waited about two minutes and a Posters view failed with an error while another
+  process held runtime.db, because each bookkeeping write of the table's caches waited out the
+  whole 30 s busy timeout, and a failed write to runtime.db reopened the main database's
+  connection. Those writes now wait at most a quarter of a second and are left out after it, so the
+  views answer in about a second, as they do with runtime.db free.
+
+- **Performance — A scan's MediaInfo reads no longer wait for a media server step's write to move
+  the progress bar.** The progress a scan writes between its milestones waited for the database
+  while a media server step wrote, and held the next file's MediaInfo read for up to 5 seconds. It
+  now waits at most 100 ms and leaves that write to the next one.
+
+- **Performance — The scan's progress bar keeps pace with the check of the files the media servers
+  did not list after a scan that was cut off.** The bar priced that check by the scan's changed
+  files alone, while the check also asks each media server about every file of a library an
+  earlier scan left unsettled, so a catch-up scan's bar stood still for that time. It now counts
+  those files before the scan starts and prices each one.
+
+- **Backup — The Backups page lists the backup from before an update once.** The backup an update
+  makes before its first schema step could be compressed while a list of the backups moved it into
+  the backup folder, so the folder held both the plain copy and its archive, listed twice. Only a
+  copy already in the backup folder is compressed now.
+
 - **UI — Set Episode Order in Plex names an order Plex no longer offers the same way in every
   column.** On a Plex signed in to plex.tv, Order Now showed Plex's name "Deprecated - TheTVDB
   (Aired)" while the New Order menu said "TheTVDB (Aired)". Both now say "TheTVDB (Aired)", and a
