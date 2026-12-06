@@ -33,7 +33,7 @@ The steps are for Windows 11 25H2 with Docker Desktop 4.98 in a per-user install
 | Administrator rights the first time WSL 2 is turned on | Once per computer. Docker Desktop's per-user install and its updates need none |
 | 8 GB of memory, which Docker gives as its minimum | Settings → System → About in Windows. On a computer with 12 GB, for example, Docker Desktop's Linux machine uses about 2 GB while Tabularr is idle and 5.5 GB while its databases are busy |
 
-Docker Desktop is Docker's own product with its own terms. It is free for personal use, education, and a business with fewer than 250 employees and less than USD 10 million a year in revenue, and a larger company needs a paid Docker subscription.
+Docker Desktop is Docker's own product, and its first start asks you to accept the Docker Subscription Service Agreement, under which a company with more than 250 employees or more than USD 10 million a year in revenue needs a paid Docker subscription, and anyone else, such as at home or in education, uses it free.
 
 ## Install Docker Desktop
 
