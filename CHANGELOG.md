@@ -1324,6 +1324,16 @@ All notable changes to this project are documented here. The format follows
 - **UI — Compare Episodes keeps an episode's number with its long name.** A provider's episode
   name of many characters with no spaces wraps inside its column with the episode number on its
   first line, rather than leaving the number alone on a line above it.
+- **UI — A button that shows a name stays inside its row and its dialog.** The *Check from* and
+  *Waiting for* buttons on the *Automation* step of *Setup*, the *Open* button of an NFO file,
+  *Merge and Delete*, *Set in*, and the connection buttons of the tag editor cut a long name with
+  "…" inside the button and show the whole name as the button's tooltip, rather than run off the
+  row or past the edge of the dialog.
+- **UI — A callout keeps its distance from the text and the buttons around it.** The warning in
+  the *Name Preview* of the *Title Tags* sync dialog after a failed read stands apart from the
+  sentence above it and from *Read Tags Now* below it, the message of the *Help* page that it has
+  no help pages stands apart from the *Online* section, and an error above a table in a card
+  stands inside the card's edges.
 - **Desktop — On macOS, opening Tabularr while its window is already open always brings that
   window forward.** The second launch handed its request over and closed at once, and macOS drops
   a request whose sender has gone before the open window takes it, so on a busy Mac the open
