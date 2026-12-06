@@ -106,6 +106,7 @@ final class UpdateCheckSystemTaskTest extends TestCase
         ]]], JSON_THROW_ON_ERROR);
         $result = $this->task('https://host.test/feed', $body, 200, $rows, $calls)->execute($this->context(), $this->reporter($events));
 
+        self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(TaskOutcome::class, $outcome);
         self::assertSame($news, $outcome->bringsNews());

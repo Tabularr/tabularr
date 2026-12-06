@@ -73,7 +73,7 @@ final class TaskWorkerServiceTest extends TestCase
     /** @var list<string> Every emitted status message, in order. */
     private array $emittedMessages = [];
 
-    /** @var array<string, mixed> The fields the terminal emit carried. */
+    /** @var array<mixed> The fields the terminal emit carried. */
     private array $terminalExtra = [];
 
     /**
@@ -928,23 +928,24 @@ final class TaskWorkerServiceTest extends TestCase
      */
     public function testAScheduledRunWithNoNewsRaisesNoDesktopNotification(): void
     {
-        $this->runWithExecuteResult(
+        self::assertSucceeded($this->runWithExecuteResult(
             Result::successWithObject(new SystemTaskOutcome('0.1.0 is the newest release on the beta channel.', false), '', LogLevel::Debug),
             triggerSource: 'schedule',
-        );
+        ));
         self::assertSame([DesktopNotice::KEY => false], $this->terminalExtra);
 
-        $this->runWithExecuteResult(Result::runtimeFailure('The update feed could not be reached.'), triggerSource: 'schedule');
+        $failed = $this->runWithExecuteResult(Result::runtimeFailure('The update feed could not be reached.'), triggerSource: 'schedule');
+        self::assertTrue($failed->isFailure());
         self::assertSame([DesktopNotice::KEY => false], $this->terminalExtra);
     }
 
     /** A scheduled run that brings news, such as a new version, raises one. */
     public function testAScheduledRunWithNewsRaisesADesktopNotification(): void
     {
-        $this->runWithExecuteResult(
+        self::assertSucceeded($this->runWithExecuteResult(
             Result::successWithObject(new SystemTaskOutcome('Update available: 0.2.0.', true, news: true), '', LogLevel::Debug),
             triggerSource: 'schedule',
-        );
+        ));
 
         self::assertSame([DesktopNotice::KEY => true], $this->terminalExtra);
     }
@@ -952,9 +953,9 @@ final class TaskWorkerServiceTest extends TestCase
     /** A run a person started raises one, whatever it found. */
     public function testARunAPersonStartedRaisesADesktopNotification(): void
     {
-        $this->runWithExecuteResult(
+        self::assertSucceeded($this->runWithExecuteResult(
             Result::successWithObject(new SystemTaskOutcome('0.1.0 is the newest release on the beta channel.', false), '', LogLevel::Debug),
-        );
+        ));
 
         self::assertSame([DesktopNotice::KEY => true], $this->terminalExtra);
     }
