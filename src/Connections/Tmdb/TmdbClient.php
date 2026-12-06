@@ -33,7 +33,7 @@ final readonly class TmdbClient
     public function __construct(
         private HttpClient $http,
         private MetadataProviderRequests $requests,
-        private string $baseUrl = TmdbModule::BASE_URL,
+        private TmdbAddress $address = new TmdbAddress(),
     ) {
         $this->requester = new MetadataProviderRequester(TmdbModule::TYPE, 'TMDB', LogCategory::forClass(self::class));
     }
@@ -51,7 +51,7 @@ final readonly class TmdbClient
             return $refused;
         }
 
-        $url = $credential->url($path, $query, $this->baseUrl);
+        $url = $credential->url($path, $query, $this->address->baseUrl());
 
         return $this->requests->sendBatch(
             $this->requester,
@@ -108,7 +108,7 @@ final readonly class TmdbClient
 
         $urls = [];
         foreach ($pending as $key => $request) {
-            $urls[$key] = $credential->url($request['path'], $request['query'], $this->baseUrl);
+            $urls[$key] = $credential->url($request['path'], $request['query'], $this->address->baseUrl());
         }
         $this->requests->waitTurns($this->requester, count($urls));
 

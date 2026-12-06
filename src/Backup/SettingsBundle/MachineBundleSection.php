@@ -107,6 +107,7 @@ class MachineBundleSection
         'script_tasks_enabled',
         'development_mode',
         'skip_update_backup',
+        'development.tmdb_base_url',
         'updates.feed_url',
         'tools.trusted_folders',
         'server.listen',

@@ -799,6 +799,13 @@ final class SettingsRegistry
         //
         // Read it through {@see \App\Backup\PreUpdateBackup::skippedBecause()}.
         'skip_update_backup' => ['type' => 'bool', 'category' => 'development', 'default' => '0', 'store' => self::STORE_FILE],
+        // The address TMDB's requests go to on a development install, which a lab stand-in
+        // answers so a guest with no provider key can show a fetch that changes a title's text.
+        // Empty is TMDB's own, and so is any value while development_mode is off. Every request
+        // carries the TMDB key to it, so only a person editing config.json sets it.
+        //
+        // Read it through {@see \App\Connections\Tmdb\TmdbAddress::baseUrl()}.
+        'development.tmdb_base_url' => ['type' => 'string', 'category' => 'development', 'default' => '', 'store' => self::STORE_FILE],
 
         // Script tasks.
         //
@@ -845,7 +852,7 @@ final class SettingsRegistry
      *
      * @var list<string>
      */
-    public const array HAND_EDITED_KEYS = ['script_tasks_enabled', 'development_mode', 'skip_update_backup', 'updates.feed_url', 'tools.trusted_folders'];
+    public const array HAND_EDITED_KEYS = ['script_tasks_enabled', 'development_mode', 'skip_update_backup', 'development.tmdb_base_url', 'updates.feed_url', 'tools.trusted_folders'];
 
     // App defaults. These have no store, no UI and no save route. Edit this file to change
     // one, and reference it as `SettingsRegistry::THE_CONST` rather than restating its

@@ -1311,6 +1311,7 @@ final class SettingsSaveControllerStoreRoutingTest extends TestCase
         'tools.trusted_folders',
         'development_mode',
         'skip_update_backup',
+        'development.tmdb_base_url',
         'script_tasks_enabled',
         'updates.feed_url',
     ];

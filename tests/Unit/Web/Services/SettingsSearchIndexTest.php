@@ -61,6 +61,8 @@ final class SettingsSearchIndexTest extends TestCase
         'development_mode',
         // Edited in config.json alone, and it counts only while development_mode is on too.
         'skip_update_backup',
+        // Edited in config.json alone, and it counts only while development_mode is on too.
+        'development.tmdb_base_url',
         'main_log_filename',
         'tdarr_cache_ttl',
         'updates.feed_url',
