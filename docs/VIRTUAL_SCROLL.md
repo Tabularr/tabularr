@@ -63,8 +63,11 @@ stays away from it. It holds three things.
   body in CSS pixels, and its backing store is that size times `devicePixelRatio`.
 
 The shell carries `data-grid="canvas"`, `data-row-height`, `data-view`, `data-total-rows`,
-`data-current-page`, and the footer's totals. Its first block of rows arrives in the page as
-the JSON of a `script.media-grid-block`, so the first frame needs no request.
+`data-current-page`, and the footer's totals. An empty table of fewer than all libraries with a
+filter on also carries `data-all-library-matches`, the number of files the same filters find in
+every library, which the empty-state overlay names (docs/FILTERS.md "The libraries chosen"). Its
+first block of rows arrives in the page as the JSON of a `script.media-grid-block`, so the first
+frame needs no request.
 
 A frame draws only what is visible: the rows from `scrollTop`, the columns from
 `scrollLeft`, then the pinned columns at a fixed x. One `requestAnimationFrame` callback

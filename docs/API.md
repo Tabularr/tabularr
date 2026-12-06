@@ -265,7 +265,8 @@ A resource is exposed only by an ID that survives what a caller can see happen t
   settings bundle import keeps. A field that points at one, such as a title's `libraryKey`, a
   library path's `mediaManagerConnectionKey`, or a title's `manualTagKeys`, names the key. A tag
   group is named by its name, which is unique. A row number names none of them, so
-  `GET /libraries/1` answers `404`.
+  `GET /libraries/1` answers `404`. A folder of a library has no key, so a search condition on
+  `file.library_folder` names it by its `path` in the caller's view, as `GET /libraries` lists it.
 - A job's `presetUids` names the presets it ran with, beside `presetNames`, in the same order,
   and null for a preset deleted since.
 
