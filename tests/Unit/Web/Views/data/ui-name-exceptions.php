@@ -20,6 +20,11 @@ declare(strict_types=1);
  */
 return [
     [
+        'name' => 'Decide',
+        'sentence' => 'To Decide',
+        'why' => 'To Decide is the view of Review Matches that the link opens, and its last word is not the Decide badge of a subtitle step.',
+    ],
+    [
         'name' => 'In Tabularr',
         'sentence' => 'In Tabularr,',
         'why' => 'A step of a guide that opens with "In Tabularr," says where the step is done, as the steps before it say Plex or Discord, and does not name the In Tabularr column of the Details on Metadata Matches.',

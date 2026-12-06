@@ -242,7 +242,7 @@ Windows blocks Docker Desktop's backend as soon as the Windows Security window a
 
 ## Keep it running
 
-Docker Desktop runs only while you are signed in to Windows, and Tabularr runs only while Docker Desktop does. Signing out stops both within seconds. In Docker Desktop, open Settings, turn on Start Docker Desktop when you sign in to your computer under General, and choose Apply. `restart: unless-stopped` then starts Tabularr again each time Docker Desktop starts, which takes up to about 2 minutes after you sign in.
+Docker Desktop runs only while you are signed in to Windows, and Tabularr runs only while Docker Desktop does. Signing out stops both within seconds. In Docker Desktop, open Settings, turn on Start Docker Desktop when you sign in to your computer, and choose Apply. `restart: unless-stopped` then starts Tabularr again each time Docker Desktop starts, which takes up to about 2 minutes after you sign in.
 
 To stop Tabularr and start it again:
 
