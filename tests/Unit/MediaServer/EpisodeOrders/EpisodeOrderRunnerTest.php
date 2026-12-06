@@ -156,6 +156,21 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertSame('4 marks put back, 1 mark not put back', $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue()?->outcome);
     }
 
+    /**
+     * One run that saves the watch history, reads it again, and puts it back lists the server's
+     * accounts once, which on Plex is three requests to plex.tv, rather than at each step.
+     */
+    public function testARunListsTheAccountsOnce(): void
+    {
+        $this->server->mark('1', '5102', new WatchState(true, 1, 100));
+        $this->server->reads = [];
+
+        $report = $this->setOrder('order:tvdbDvd', save: true, putBack: true);
+
+        self::assertSame(['Some Show'], $report->set);
+        self::assertSame(1, count(array_keys($this->server->reads, 'accounts', true)));
+    }
+
     public function testTheRepairOfOneSeriesLeavesTheOthersOfTheRunAlone(): void
     {
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (2, 'Zebra', '/tv/Zebra', 'series', '" . self::NOW . "', '" . self::NOW . "')");
