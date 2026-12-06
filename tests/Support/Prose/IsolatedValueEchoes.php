@@ -118,14 +118,48 @@ final class IsolatedValueEchoes
                 }
                 $expression .= is_array($part) ? $part[1] : $part;
             }
-            if ($state === 'text' && !$textOnly && preg_match('/^\s*ViewEscape::escape\((.*)\)\s*;?\s*$/s', $expression, $escaped) === 1) {
-                $value = trim($escaped[1]);
+            if ($state !== 'text' || $textOnly) {
+                continue;
+            }
+            foreach (self::escapedValues($expression) as $n => $value) {
+                // Each echo's findings keep the echo's place, and the order of its calls after it.
+                $key = $i * 100 + $n;
                 if (preg_match($this->path, $value) === 1 || in_array($value, $this->pathVariables, true)) {
-                    $this->found[$i] = ['line' => $token[2], 'value' => $value, 'finding' => self::PATH_FINDING];
+                    $this->found[$key] = ['line' => $token[2], 'value' => $value, 'finding' => self::PATH_FINDING];
                 } elseif (preg_match($this->name, $value) === 1) {
-                    $this->found[$i] = ['line' => $token[2], 'value' => $value, 'finding' => self::NAME_FINDING];
+                    $this->found[$key] = ['line' => $token[2], 'value' => $value, 'finding' => self::NAME_FINDING];
                 }
             }
         }
+    }
+
+    /**
+     * The value of each `ViewEscape::escape()` call in an echo, wherever it stands in the echo, so
+     * a name the echo writes in one branch of a choice, such as `$name !== '' ? ViewEscape::escape($name)
+     * : '<em>Untitled library</em>'`, is read as well as one the echo writes alone.
+     *
+     * @return list<string>
+     */
+    private static function escapedValues(string $expression): array
+    {
+        $values = [];
+        $call = 'ViewEscape::escape(';
+        $offset = 0;
+        while (($start = strpos($expression, $call, $offset)) !== false) {
+            $open = $start + strlen($call);
+            $depth = 1;
+            $end = $open;
+            for ($length = strlen($expression); $end < $length && $depth > 0; $end++) {
+                $depth += match ($expression[$end]) {
+                    '(' => 1,
+                    ')' => -1,
+                    default => 0,
+                };
+            }
+            $values[] = trim(substr($expression, $open, $end - $open - 1));
+            $offset = $end;
+        }
+
+        return $values;
     }
 }
