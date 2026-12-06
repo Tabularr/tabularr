@@ -23,6 +23,32 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Backup — The support exports download from the Logs page.** Once *Create Export* or *Create Log
+  Export* has run, the *Support* section of *Settings*, *Logs* has a button for each file it wrote:
+  *Download Library* and *Download Task Logs and Events* for the database export, and *Download Logs*
+  for the log export. Each opens the *Download Support Export* dialog, which asks for your current
+  password while sign-in is on, as a backup's download does, because the file holds the paths and
+  titles of your library, and its address works only in your own browser for a minute.
+
+- **Backup — Back Up Database says how far it is.** The task monitor shows the copy of the
+  database, the check of the copy, and the compression as they run, such as *Copying the database:
+  2.61 GB of 6.30 GB.*, and the backup's row in *Backup History* reads *Creating, 45%* with that line
+  as its tooltip, where both said 20 percent for the whole run, three to five minutes on a large
+  library.
+
+- **Backup — A backup that was stopped or that failed stays in Backup History for a day.** Its row
+  says *Stopped* or *Failed* and why beside the backup's name: *Stopped by a person*, *Stopped when
+  Tabularr stopped*, or the reason it failed, such as *The disk was full.* It has no size and no
+  *Download* or *Restore* button, because it has no file, retention never counts it, and the list
+  removes it a day after the backup ended. A failed backup used to leave no row, and a stopped one a
+  row the list hid.
+
+- **Tasks — Run Task's System tiles say what each task changes.** Each tile carries an effect label
+  as the other tiles do, *Library data* for the tasks that change no file and only what Tabularr
+  knows of your library, *Deletes for good* on *Find Unrecorded Trash Files*, whose *Delete* removes
+  files, and *Adds files* or *Connected apps* where those fit. *Get Latest from TMDB* and *Get Latest
+  from TVDB* carry their connection's chip, as the tasks of one media server do.
+
 - **Docs — Install with Docker says how to run Tabularr day to day and how to remove it.** Run It Day
   to Day gives the commands that stop it, start it, and show its log, and Remove It says that
   `docker compose down` keeps the data volume and which command deletes it as well.
@@ -168,6 +194,44 @@ All notable changes to this project are documented here. The format follows
   credits, so the README keeps up with the About page.
 
 ### Changed
+
+- **Tasks — The closing lines of the system tasks say what happened in plain words.** A run names
+  the task and what it did, such as *Prune History and Logs found nothing to clean up.*,
+  *Updated the statistics of the library Movies: 1,204 titles, 1,377 files.*, or *No Plex
+  connection is enabled, so nothing was read.*, where they read *System maintenance finished*,
+  *Library statistics computed for library #1*, or *No enabled Plex connections configured.*
+
+- **Processing — Task messages name their options as the options read.** Clean Subtitle Files
+  stops with *Cleaning stops, because it would remove every line of the subtitle. Check the cleaning
+  options.*, which named a regular expression no one set. The messages of Cover Burned-In Subtitles,
+  Embed Subtitles, Fix Audio Delay, and Extract Audio name *Font Name*, *Convert Video to MKV*, and
+  *Extract Commentary Tracks* as the options do, and say FFmpeg and task monitor as the rest of
+  Tabularr does.
+
+- **Processing — Remove Subtitles in Other Languages lists only the languages it keeps.** *Subtitle
+  Languages to Keep* starts on `en` and `mul`. It held `und` too, which changed nothing, because
+  *Remove Undetermined Subtitles* decides a track with no language before the list is read. A saved
+  run, preset, schedule, or trigger that held the old default takes the new one, and one you set
+  keeps its list.
+
+- **UI — The switch at the top of a settings page reads Show Advanced.** It read *Show advanced*.
+
+- **UI — Menu items and choices take one name each.** The preset menus end with *Edit Column
+  Presets…*, *Edit Filter Presets…*, and *Edit Style Presets…*, the style builder's choice is *Show
+  As*, the media panel's *Location* offers *Library and Title Folder*, *Full Folder Path*, and *Off*,
+  the file tags source is *File Tags* in every place, and the Title Tags tag menu's checkbox is *All
+  Styles*.
+
+- **Settings — A beta build offers no Stable update channel.** *Update Channel* on *Settings*,
+  *General* offers *Automatic* and *Beta* until 1.0, because no stable version exists yet to update
+  to.
+
+- **Docs — The README counts the templates as presets.tabularr.com does.** More than 260 templates
+  for column, filter, and style presets come with Tabularr and the preset website lists each, while
+  more than a dozen for track presets come only with Tabularr. It also says that a task set to *Dry
+  Run* lists what it would change, where it said every task does, while *Live* is Run Task's
+  default. The guide, the manual, and the changelog call the page a library's *Default View* opens
+  the Media Table, and the manual has a page of its own for the *Edit Tracks* dialog.
 
 - **Performance — The Posters view opens sooner the first time for a filter.** The browser asks
   for the first two blocks of the Posters view at once, and each of Tabularr's two workers worked
@@ -993,6 +1057,21 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Library — Find Mixed Release Groups no longer takes an episode's title for its release group.**
+  In a name in Sonarr's default format, such as `Show (2019) - S02E04 - Return [HDTV-1080p].mkv`,
+  the title after the last dash read as the group, so every episode had a group of its own and every
+  season was listed. A group after a spaced dash now counts only after a source or a resolution, and
+  the files read before are read again.
+
+- **Tasks — Rename Files in Media Manager says why it skips a Lidarr title.** The reason read that
+  Lidarr offers no rename preview, which is not so. It now says that Tabularr renames files through
+  Sonarr and Radarr only.
+
+- **Backup — A stopped backup or support export says what became of it.** The status line under the
+  buttons read *Job canceled.* It now reads *The backup was stopped, so no backup file was kept.*,
+  and for the support exports that the export was stopped and wrote no new file. A backup that fails
+  without a reason of its own says that no backup file was kept.
 
 - **Library — A title folder is never moved onto a folder or file that is already there.** Rename
   Title Folders to Match Media Manager and the Shorten the Title Folder option of Shorten Long Paths
