@@ -305,6 +305,7 @@ final class SchemaMigratorUpdateBackupTest extends TestCase
 
         $whileWaiting = $this->compression($backups)->compressWaiting();
 
+        self::assertTrue($whileWaiting->isSuccess(), 'The compression of the waiting copies did not run.');
         self::assertSame(0, $whileWaiting->getValue(), 'The waiting copy was compressed before it was delivered.');
         self::assertFileExists($waiting);
         self::assertFileDoesNotExist($waiting . GzipFile::SUFFIX);
