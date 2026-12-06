@@ -653,7 +653,7 @@ final class ProviderMatchControllerTest extends TestCase
 
         self::assertStringContainsString('Lab Show (2020)</h2>', $body);
         self::assertStringContainsString('/media/Series/ANIME/Lab Show (2020)', $body);
-        self::assertStringContainsString('Now at <span data-tooltip="The folder that holds the files now">/media/Series/ANIME-DUB/Lab Show (2020)</span>', $body);
+        self::assertStringContainsString('Now at <span data-tooltip="The folder that holds the files now">/<bdi>media</bdi>/<bdi>Series</bdi>/<bdi>ANIME-DUB</bdi>/<bdi>Lab Show (2020)</bdi></span>', $body);
         self::assertStringContainsString('<span>4 files missing</span>', $body);
         self::assertStringContainsString('<span>Tag Keep</span>', $body);
         self::assertStringContainsString('<span>Sonarr</span>', $body);
@@ -688,6 +688,32 @@ final class ProviderMatchControllerTest extends TestCase
         $controller->confirm($this->post(['service' => 'themoviedb', 'provider_id' => '949', 'from' => 'review']));
         $controller->notOnProvider($this->post(['service' => 'themoviedb', 'from' => 'review']));
         $controller->keepOne(new Request('POST', '/ui/moved-titles/7/keep-one', body: ['from' => 'review'], routeParams: ['id' => '7']));
+    }
+
+    /**
+     * A decision that took a title off its view names the title in the event every open page
+     * hears, so a second tab takes that title's card away rather than keep it while its count
+     * reads 0. A decision that failed took nothing off, so it names no title.
+     */
+    public function testADecisionNamesTheTitleItTookOffEveryPage(): void
+    {
+        $review = self::createStub(ProviderMatchReview::class);
+        $review->method('confirm')->willReturn(Result::successWithString('Confirmed.', '', LogLevel::Debug));
+        $review->method('differences')->willReturn(Result::successWithObject(new ConfirmedMatchDifferences('themoviedb', 'TMDB', [])));
+        $review->method('markNotOnProvider')->willReturn(Result::invalidArgumentFailure('This title is gone.'));
+        $titles = [];
+        $publisher = self::createStub(MercurePublisher::class);
+        $publisher->method('publishEvent')->willReturnCallback(static function (string $topic, ProviderMatchesChangedEvent $event) use (&$titles): Result {
+            $titles[] = $event->toArray()['title_ids'];
+
+            return Result::success();
+        });
+        $controller = $this->controller($review, notifier: new ProviderMatchesNotifier($publisher, new ResultHandler(self::createStub(LoggerInterface::class))));
+
+        $controller->confirm($this->post(['service' => 'themoviedb', 'provider_id' => '949', 'from' => 'review']));
+        $controller->notOnProvider($this->post(['service' => 'themoviedb', 'from' => 'review']));
+
+        self::assertSame([[1], []], $titles);
     }
 
     public function testAnActionOnAPairReplacesItsRow(): void

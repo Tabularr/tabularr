@@ -99,6 +99,7 @@ These rules hold for every change.
 - [Spelling — American, identifiers, and prose](#spelling--american-identifiers-and-prose)
 - [Prose — comments, docblocks and docs](#prose--comments-docblocks-and-docs)
 - [Prose — text the user reads](#prose--text-the-user-reads)
+  - [Names and paths in a sentence](#names-and-paths-in-a-sentence)
   - [Alert labels](#alert-labels)
   - [A confirm that destroys data](#a-confirm-that-destroys-data)
 - [Docs that follow the code — `covers` and `tools/docs-affected.php`](#docs-that-follow-the-code--covers-and-toolsdocs-affectedphp)

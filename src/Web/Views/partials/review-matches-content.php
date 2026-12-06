@@ -291,8 +291,8 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                     </span>
                     <div class="pm-row-id">
                         <h2 class="pm-row-title"><?= ViewEscape::escape(TitleYear::name($pair->title, $pair->year)) ?></h2>
-                        <p class="pm-row-folder"><?= ViewEscape::escape($pairRow->kindLabel()) ?> · <span data-tooltip="The folder whose files went missing"><?= ViewEscape::escape($pair->titlePath) ?></span></p>
-                        <p class="pm-row-folder">Now at <span data-tooltip="The folder that holds the files now"><?= ViewEscape::escape($pair->newTitlePath) ?></span></p>
+                        <p class="pm-row-folder"><?= ViewEscape::escape($pairRow->kindLabel()) ?> · <span data-tooltip="The folder whose files went missing"><?= ViewEscape::shownPath($pair->titlePath) ?></span></p>
+                        <p class="pm-row-folder">Now at <span data-tooltip="The folder that holds the files now"><?= ViewEscape::shownPath($pair->newTitlePath) ?></span></p>
                         <p class="pm-row-facts">
                             <?php foreach ($pairRow->facts() as $fact): ?>
                                 <span><?= ViewEscape::escape($fact) ?></span>
@@ -361,7 +361,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
             };
             $rematchId = 'pm-rematch-panel-' . (int) $row->titleId . '-' . $row->service;
             ?>
-            <article class="card card--sm pm-row<?= $rematch ? ' pm-row--matched' : '' ?><?= $detailsDefault ? ' is-details' : '' ?>" data-match-target>
+            <article class="card card--sm pm-row<?= $rematch ? ' pm-row--matched' : '' ?><?= $detailsDefault ? ' is-details' : '' ?>" data-match-target data-match-title="<?= (int) $row->titleId ?>">
                 <p class="pm-row-bar"><?= $barIcon ?><?= ViewEscape::escape($row->needsMatch() ? 'Needs a match' : $row->stateLabel()) ?></p>
                 <header class="pm-row-head"<?= RowMenu::row('review-title', TitleYear::name($row->title, $row->year)) ?><?= RowMenu::paths([['path' => $row->titlePath, 'folder' => true]]) ?>>
                     <span class="media-panel-poster pm-poster">

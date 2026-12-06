@@ -20,14 +20,4 @@ return [
         'value' => "ListWords::joined(\$sdhWords, 'or')",
         'why' => 'The words are the ones Tabularr reads in a track title, such as SDH, and name nothing a person named.',
     ],
-    [
-        'view' => 'partials/review-matches-content.php',
-        'value' => '$pair->titlePath',
-        'why' => 'Metadata Matches was being changed by another branch when the helper came, so its paths wait for their own change, which the private OPEN_PICKS row LIVE-UPDATES-AND-NAMES 1 tracks.',
-    ],
-    [
-        'view' => 'partials/review-matches-content.php',
-        'value' => '$pair->newTitlePath',
-        'why' => 'Metadata Matches was being changed by another branch when the helper came, so its paths wait for their own change, which the private OPEN_PICKS row LIVE-UPDATES-AND-NAMES 1 tracks.',
-    ],
 ];

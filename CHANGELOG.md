@@ -1048,6 +1048,16 @@ All notable changes to this project are documented here. The format follows
   file with a site of its own and get the window's commands, which is an accepted limit, because
   that account can already do what the commands do.
 
+- **UI — A decided title leaves Metadata Matches in every open tab.** When a person confirmed a
+  match or hid a title on Metadata Matches in one browser tab, another tab of the page kept the
+  title's card while its count read 0, so the card waited there for a second decision. The
+  decision's live update now names the title, and every open tab takes its card away.
+
+- **Connections — A second Confirm of the same match sends nothing again.** A Confirm from a second
+  tab, or a second click, of the match a title already has queued another fetch and asked the media
+  server to refresh the title's folder a second time. It now changes nothing, queues nothing, and
+  says that the match was already confirmed, so nothing was sent again.
+
 - **UI — The Folder View filtered to a File Extension that is not two or more extensions lists
   every other file.** A rule such as File Extension is not srt, jpg was counted from the index of
   file extensions as if it named those extensions, so the Folder View said that no files matched

@@ -10,6 +10,12 @@
  * The box that scrolls the page, the app's layout rather than the window, keeps its scroll
  * position through the redraw, because the rows a person reads stay where they were and only the
  * later ones move up.
+ *
+ * A decision made in another tab names the titles it took off their views in its live update,
+ * and the card of each such title leaves this page, so a card that is already decided never waits
+ * here for a second Confirm. The tab that decided puts a line saying what happened in place of the
+ * card, which names no title, so that line stays. The live update can reach that tab before the
+ * answer does, so the card a decision is sent from stays until its answer replaces it.
  */
 
 /** The body event a Hide, a Hide All, or an Unhide that took rows off the page raises. */
@@ -67,6 +73,61 @@ export function refillPage(htmx) {
         }
     });
 }
+
+/**
+ * The data attribute a card carries while a decision sent from it waits for its answer, as
+ * `data-deciding`.
+ */
+const DECIDING = "deciding";
+
+/**
+ * The card of Metadata Matches an htmx request is sent from, or null for any other request.
+ *
+ * @param {Event} event An htmx request event, whose `detail.elt` is the element that sent it.
+ * @returns {HTMLElement|null}
+ */
+function cardOf(event) {
+    const source = event instanceof CustomEvent && event.detail ? event.detail.elt : null;
+    const card = source instanceof Element ? source.closest("#review-matches [data-match-title]") : null;
+    return card instanceof HTMLElement ? card : null;
+}
+
+/**
+ * Takes away the cards of the titles a decision took off their views, except a card whose own
+ * decision still waits for its answer.
+ *
+ * @param {Event} event The body event `provider-matches-changed`, whose live form names the titles.
+ */
+export function dropDecidedCards(event) {
+    const detail = event instanceof CustomEvent ? event.detail : null;
+    const titleIds = detail && Array.isArray(detail.titleIds) ? detail.titleIds : [];
+    const box = document.getElementById("review-matches");
+    if (titleIds.length === 0 || !(box instanceof HTMLElement)) {
+        return;
+    }
+    for (const id of titleIds) {
+        for (const card of box.querySelectorAll(`[data-match-title="${Number(id)}"]`)) {
+            if (!(card instanceof HTMLElement) || card.dataset[DECIDING] === undefined) {
+                card.remove();
+            }
+        }
+    }
+}
+
+document.addEventListener("provider-matches-changed", dropDecidedCards);
+document.addEventListener("htmx:beforeRequest", (event) => {
+    const card = cardOf(event);
+    if (card !== null) {
+        card.dataset[DECIDING] = "";
+    }
+});
+// A request that failed swaps nothing in, so its card is an ordinary card again.
+document.addEventListener("htmx:afterRequest", (event) => {
+    const card = cardOf(event);
+    if (card !== null && event instanceof CustomEvent && event.detail.failed) {
+        delete card.dataset[DECIDING];
+    }
+});
 
 document.addEventListener(REFILL_EVENT, () => {
     const htmx = /** @type {{htmx?: HtmxAjax}} */ (/** @type {unknown} */ (window)).htmx;

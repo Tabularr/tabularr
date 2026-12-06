@@ -26,7 +26,6 @@ const EXEMPT = {
     'settings-trash.js offlineFoldersText(payload.offline_folders)': 'offlineFoldersText() writes each folder through isolatePath().',
     'header-columns.js name': 'The name is the label of a field in Tabularr\'s own catalog, such as Width.',
     'grid-tree.js path': 'The value makes the key of a message, which nobody reads.',
-    'review-matches-seasons.js baseRow.dataset.seasonName || ""': 'Episode Matching was being changed by another branch when the helper came, so it waits for its own change, which the private OPEN_PICKS row LIVE-UPDATES-AND-NAMES 1 tracks.',
     'settings-extension-groups.js GROUPS_PATH': 'The value is the address of a request.',
     'settings-moves.js path': 'The value makes the key of a lookup, which nobody reads.',
     'style-builder.js name': 'The name is the word icon or text, which Tabularr writes.',

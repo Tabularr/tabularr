@@ -16,6 +16,7 @@
 import {registerActions} from "app/actions";
 import {badgeHtml} from "app/badge";
 import {countNoun, formatCount} from "app/count-formatter";
+import {isolate} from "app/core";
 import {openMenu} from "app/menu-controller";
 import {pinPopoverToAnchor} from "app/popover-anchor";
 
@@ -256,7 +257,7 @@ export function markSeasons(block, pair) {
     if (!baseRow || !targetRow) {
         badges = [{text: LACKING[baseRow ? pair.target : pair.base] || "", marked: false}];
     } else if (baseRow === targetRow) {
-        badges = [{text: `Both choices are ${baseRow.dataset.seasonName || ""} for this series`, marked: false}];
+        badges = [{text: `Both choices are ${isolate(baseRow.dataset.seasonName || "")} for this series`, marked: false}];
     } else {
         const disk = pair.base === "disk" ? "base" : pair.target === "disk" ? "target" : "";
         const base = countsOf(baseRow);

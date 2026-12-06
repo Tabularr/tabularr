@@ -358,7 +358,7 @@ final class ProviderMatchController
     /** POST /ui/title/{id}/provider-match/clear, clearing a person's decision. */
     public function clear(Request $request): Response
     {
-        return $this->act($request, fn(int $titleId, string $service): Result => $this->review->clear($titleId, $service));
+        return $this->act($request, fn(int $titleId, string $service): Result => $this->review->clear($titleId, $service), takesOff: false);
     }
 
     /** POST /ui/title/{id}/provider-match/hide, hiding a title from Metadata Matches for a provider. */
@@ -418,9 +418,10 @@ final class ProviderMatchController
      *
      * @param callable(int, string): Result<string> $action
      * @param ConfirmedMatchDifferences|null $differences Where a confirmed record and the title disagree, which a row of Metadata Matches and the dialog's match block list after Confirm.
+     * @param bool $takesOff Whether the action, when it succeeds, takes the title off the view it was on, so every other tab takes its card away.
      * @param bool $refills Whether the action takes the title off the page of a view, as Hide and Unhide do, so a success there draws the same page again in place rather than a line in the row.
      */
-    private function act(Request $request, callable $action, ?ConfirmedMatchDifferences $differences = null, bool $refills = false): Response
+    private function act(Request $request, callable $action, ?ConfirmedMatchDifferences $differences = null, bool $refills = false, bool $takesOff = true): Response
     {
         $titleId = $request->getRouteId();
         if ($titleId === null) {
@@ -432,10 +433,11 @@ final class ProviderMatchController
             $this->logger->notice('A match action failed title=' . $titleId . ' service=' . $service . ' error=' . $done->getMessage(), LogCategory::forClass(self::class));
         }
         $notice = $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done);
+        $tookOff = $takesOff && $done->isSuccess() ? [$titleId] : [];
 
         if (self::from($request) === 'review') {
             if ($refills && $done->isSuccess()) {
-                return $this->matchesChanged->refill(Response::html(''));
+                return $this->matchesChanged->refill(Response::html(''), $tookOff);
             }
             $html = $this->viewRenderer->render('partials/review-matches-done.php', [
                 'notice'      => $notice,
@@ -443,10 +445,10 @@ final class ProviderMatchController
                 'differences' => $differences,
             ]);
 
-            return $this->matchesChanged->answer(Response::html($html));
+            return $this->matchesChanged->answer(Response::html($html), $tookOff);
         }
 
-        return $this->matchesChanged->answer($this->blockResponse($titleId, $notice, $done->isFailure(), $differences));
+        return $this->matchesChanged->answer($this->blockResponse($titleId, $notice, $done->isFailure(), $differences), $tookOff);
     }
 
     /**
