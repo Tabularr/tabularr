@@ -7,9 +7,11 @@ namespace App\Web\Services;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
 use App\MediaServer\EpisodeOrders\KeptOrderRead;
@@ -27,6 +29,7 @@ use App\MediaServer\EpisodeOrders\OrderTargetRepository;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\OrderWishKind;
 use App\MediaServer\EpisodeOrders\ServerShow;
+use App\MediaServer\EpisodeOrders\TimedShowOrders;
 use App\MediaServer\WatchHistory\UnreadWatchAccount;
 use App\MediaServer\WatchHistory\WatchAccount;
 use App\Web\Presenters\EpisodeOrderLine;
@@ -55,6 +58,8 @@ class SetEpisodeOrderPreview
         private readonly EpisodeOrderReview $review,
         private readonly KeptOrderRepository $kept,
         private readonly ResultHandler $resultHandler,
+        private readonly MonotonicClock $clock,
+        private readonly LoggerInterface $logger,
     ) {}
 
     /**
@@ -306,8 +311,10 @@ class SetEpisodeOrderPreview
      */
     private function readOne(SetEpisodeOrderRound $round, OrderServer $plain, OrderTarget $target, ?OrderWish $wish, ?KeptOrderRead $kept, bool $keptOnly = false): ?Result
     {
+        $started = $this->clock->now();
         $orders = $this->servers->kept($plain, $this->kept, $this->resultHandler, $round->rowId, $kept, $round->now, $keptOnly);
-        $server = $this->servers->through($plain, $orders);
+        $timed = $this->servers->timed($orders, $this->clock);
+        $server = $this->servers->through($plain, $timed);
         $shows = $this->planner->shows($server, $target)->log($this->resultHandler, __METHOD__);
         if ($shows->isFailure()) {
             return $orders->lacked() ? null : Result::successWithObject(new OrderPreview($target->titleId, $target->name, [], null, ReaderMessage::of($shows), null, null), '', LogLevel::Debug);
@@ -328,7 +335,10 @@ class SetEpisodeOrderPreview
         $marks = $kept?->marks;
         $accounts = $kept?->accounts;
         $marksLacked = false;
-        $preview = $this->preview($server, $target, $shows->getValue(), $orderId, $problem, function () use ($round, $server, $shows, $keptOnly, &$marks, &$accounts, &$marksLacked): ?OrderMarks {
+        $marksMs = 0.0;
+        $accountCount = 0;
+        $planned = $this->clock->now();
+        $preview = $this->preview($server, $target, $shows->getValue(), $orderId, $problem, function () use ($round, $server, $shows, $keptOnly, &$marks, &$accounts, &$marksLacked, &$marksMs, &$accountCount): ?OrderMarks {
             if ($marks !== null) {
                 return $marks;
             }
@@ -337,8 +347,11 @@ class SetEpisodeOrderPreview
 
                 return null;
             }
+            $began = $this->clock->now();
             $listed = $round->accounts ??= $this->markReader->accounts($server)->log($this->resultHandler, __METHOD__);
             $read = $listed->isFailure() ? $listed : $this->markReader->read($server, $shows->getValue(), $listed->getValue())->log($this->resultHandler, __METHOD__);
+            $marksMs = ($this->clock->now() - $began) * 1000;
+            $accountCount = $listed->isSuccess() ? count($listed->getValue()->accounts) : 0;
             if ($read->isSuccess() && $listed->isSuccess()) {
                 $marks = $read->getValue();
                 $accounts = OrderMarkReader::accountIds($listed->getValue());
@@ -346,9 +359,23 @@ class SetEpisodeOrderPreview
 
             return $read->isSuccess() ? $read->getValue() : null;
         }, $orders->readAt(), $orders->isKept());
+        $planMs = ($this->clock->now() - $planned) * 1000 - $marksMs;
         if ($orders->lacked() || $marksLacked) {
             return null;
         }
+        $this->logger->debug(sprintf(
+            'Set Episode Order in Plex read %s in %d ms%s: the series %d ms, its episodes %d ms, the order %d ms for %d seasons, the rest of the plan %d ms, the watch history %d ms for %d accounts.',
+            $target->name,
+            ($this->clock->now() - $started) * 1000,
+            $orders->isKept() ? ', from its kept read' : '',
+            $timed->spent('shows'),
+            $timed->spent('episodes'),
+            $timed->spent('inOrder'),
+            $timed->seasons(),
+            $planMs - $timed->spent('episodes') - $timed->spent('inOrder'),
+            $marksMs,
+            $accountCount,
+        ), LogCategory::forClass(self::class));
         if ($orders->askedTheServer() || ($marks !== null && $kept?->marks === null)) {
             $serverId = $kept->serverId ?? $this->serverId($round, $plain);
             if ($serverId !== '') {

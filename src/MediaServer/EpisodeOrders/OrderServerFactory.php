@@ -8,6 +8,7 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 
 /** Finds the connections whose servers have episode orders. */
@@ -38,6 +39,12 @@ final class OrderServerFactory
     public function kept(OrderServer $server, KeptOrderRepository $repository, ResultHandler $resultHandler, int $connectionId, ?KeptOrderRead $kept, int $now, bool $keptOnly = false): KeptShowOrders
     {
         return new KeptShowOrders($server->orders, $repository, $resultHandler, $connectionId, $kept, $now, $keptOnly);
+    }
+
+    /** The orders given, with the time each kind of read takes, for the debug log. */
+    public function timed(MediaServerShowOrders $orders, MonotonicClock $clock): TimedShowOrders
+    {
+        return new TimedShowOrders($orders, $clock);
     }
 
     /** The server read through the orders given, such as a {@see KeptShowOrders}. */
