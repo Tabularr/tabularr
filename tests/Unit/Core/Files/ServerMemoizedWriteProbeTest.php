@@ -83,8 +83,10 @@ final class ServerMemoizedWriteProbeTest extends TestCase
         $second = WindowsVersion::readKept(new ServerProcessMemo('cli-server', $memoFile), $read);
 
         self::assertSame(1, $reads);
-        self::assertSame('Windows 11 Pro, version 24H2, build 26100.2314', $second?->label());
-        self::assertSame($first->label(), $second?->label());
+        self::assertNotNull($first);
+        self::assertNotNull($second);
+        self::assertSame('Windows 11 Pro, version 24H2, build 26100.2314', $second->label());
+        self::assertSame($first->label(), $second->label());
     }
 
     public function testAWindowsVersionThatCouldNotBeReadIsAskedAgain(): void

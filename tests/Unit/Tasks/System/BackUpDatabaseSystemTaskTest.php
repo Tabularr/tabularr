@@ -298,6 +298,7 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
 
         $result = $this->createTask($service, keep: $keep)->execute($this->context(), self::createStub(TaskProgressReporter::class));
 
+        self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame($line, $outcome->terminalMessage());
@@ -337,6 +338,7 @@ final class BackUpDatabaseSystemTaskTest extends TestCase
 
         $result = $this->createTask($service)->execute($this->context(), $reporter);
 
+        self::assertTrue($result->isFailure());
         self::assertSame([$line], $failed);
         self::assertSame(ReaderMessage::of($failure), $result->getMessage());
     }
