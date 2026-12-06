@@ -67,7 +67,7 @@ final class NotificationTargetFailingHealthCheck implements HealthCheck
             title    : $title,
             message  : $message,
             actionUrl: '/settings/notifications',
-            actionLabel: 'Open notifications',
+            actionLabel: 'Open Notifications',
         )];
     }
 }

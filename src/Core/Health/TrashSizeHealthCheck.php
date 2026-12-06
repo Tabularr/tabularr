@@ -78,7 +78,7 @@ final class TrashSizeHealthCheck implements HealthCheck
                 title: 'Trash folder is larger than your warning size',
                 message: $this->message($measurement, $thresholdGb),
                 actionUrl: '/settings/trash',
-                actionLabel: 'Open trash settings',
+                actionLabel: 'Open Trash Settings',
             ),
         ];
     }

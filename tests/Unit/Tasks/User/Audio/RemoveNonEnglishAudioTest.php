@@ -129,7 +129,7 @@ final class RemoveNonEnglishAudioTest extends TestCase
         self::assertNotNull($definition);
         self::assertSame('Remove Audio in Other Languages', $definition->getLabel());
         self::assertTrue($definition->stagesOutput());
-        self::assertSame(['en', 'und', 'mul'], $definition->getDefaultOptions()['languages_to_keep']);
+        self::assertSame(['en', 'mul'], $definition->getDefaultOptions()['languages_to_keep']);
         self::assertFalse($definition->getDefaultOptions()['remove_untagged']);
         self::assertSame(['languages_to_keep', 'remove_untagged'], array_column($definition->getOptionsSchema(), 'key'));
     }

@@ -312,13 +312,13 @@ describe('createComboBox()', () => {
             container,
             options: [{value: 'a', label: 'Option A'}],
             selectedValue: 'a',
-            footerButton: {label: 'Edit libraries…', href: '/settings/libraries'},
+            footerButton: {label: 'Edit Libraries…', href: '/settings/libraries'},
         });
 
         const footer = container.querySelector('a.combobox-menu__footer-btn');
         expect(footer).not.toBeNull();
         expect(footer.getAttribute('href')).toBe('/settings/libraries');
-        expect(footer.textContent).toBe('Edit libraries…');
+        expect(footer.textContent).toBe('Edit Libraries…');
         expect(footer.getAttribute('data-action')).toBeNull();
     });
 

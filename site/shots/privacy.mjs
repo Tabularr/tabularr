@@ -2,13 +2,16 @@
  * The privacy gate's rules: what a screenshot of the showcase may never show.
  *
  * A shot may show `localhost`, a name under `example` or `example.com`, which no real machine
- * can hold, TMDB's public address, which every install's TMDB connection shows, and a path under
- * `/media`. Every address, every other host name and every other path fails the shot, so a library
+ * can hold, TMDB's public address, which every install's TMDB connection shows, Tabularr's own
+ * websites under `tabularr.com`, which the app links to, and a path under `/media`. Every address, every other host name and every other path fails the shot, so a library
  * copied from a real machine cannot reach the website by accident.
  */
 
 /** The host of TMDB's API, as Settings, Connections shows it. */
 const TMDB_HOST = "api.themoviedb.org";
+
+/** Tabularr's own domain, whose websites, such as presets.tabularr.com, the app links to. */
+const TABULARR_DOMAIN = "tabularr.com";
 
 /** Top-level names that mark a dotted word as a host name rather than a file name. */
 const HOST_SUFFIXES = new Set([
@@ -42,7 +45,8 @@ const FILE_URL = /\bfile:\/\/[^\s"'<>]*/gi;
  */
 export function isAllowedHost(host) {
     const name = host.toLowerCase().replace(/\.$/, "");
-    return name === "localhost" || name === TMDB_HOST || ["example", "example.com"].some((reserved) => name === reserved || name.endsWith("." + reserved));
+    return name === "localhost" || name === TMDB_HOST
+        || ["example", "example.com", TABULARR_DOMAIN].some((reserved) => name === reserved || name.endsWith("." + reserved));
 }
 
 /**

@@ -147,7 +147,7 @@ final class LibraryWritabilityHealthCheck implements HealthCheck
                         . ' on a Windows share.',
             ),
             actionUrl  : '/settings/libraries',
-            actionLabel: 'Review library paths',
+            actionLabel: 'Review Library Paths',
         );
     }
 
@@ -179,7 +179,7 @@ final class LibraryWritabilityHealthCheck implements HealthCheck
                     $list,
                 ),
             actionUrl  : '/settings/libraries',
-            actionLabel: 'Review library paths',
+            actionLabel: 'Review Library Paths',
         );
     }
 

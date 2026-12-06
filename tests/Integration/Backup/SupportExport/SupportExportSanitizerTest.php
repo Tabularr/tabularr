@@ -429,6 +429,35 @@ final class SupportExportSanitizerTest extends TestCase
     }
 
     /**
+     * A database whose tokens already read `redacted-<id>`, as a copy made for checking has them,
+     * holds them as stored secrets, and the pass that replaces stored secrets in text then turned
+     * every rewritten token into one placeholder, so the second row broke the column's UNIQUE
+     * constraint and the whole export failed. The rewritten tokens keep their distinct values, and
+     * a message that repeats a token still loses it.
+     */
+    public function testTokensThatAlreadyReadRedactedLeaveTheExportFinishing(): void
+    {
+        $dir = $this->tempDir();
+        $library = $this->createMainDatabase($dir);
+        $db = $library->getDb();
+        (new CurrentSchema($library, new SchemaDdlOperations($library, self::createStub(LoggerInterface::class))))->create();
+        $db->exec("INSERT INTO api_tokens (id, label, token) VALUES (1, 'Bazarr', 'redacted-1'), (2, 'Scripts', 'redacted-2')");
+        $db->exec("INSERT INTO script_tasks (file_name, probe_error) VALUES ('notify.sh', 'The call with redacted-2 was refused.')");
+        self::assertSame(1, $db->querySingle('SELECT COUNT(*) FROM script_tasks'));
+        $db->close();
+        $path = $dir . '/' . MainDatabase::DEFAULT_FILE_NAME;
+
+        $result = (new SupportExportSanitizer(self::createStub(LoggerInterface::class), new AddressRedactor()))->apply($path);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $db = new SqliteConnection($path, SQLITE3_OPEN_READONLY);
+        self::assertSame('redacted-1', $db->querySingle('SELECT token FROM api_tokens WHERE id = 1'));
+        self::assertSame('redacted-2', $db->querySingle('SELECT token FROM api_tokens WHERE id = 2'));
+        self::assertSame('The call with [redacted] was refused.', $db->querySingle('SELECT probe_error FROM script_tasks'));
+        $db->close();
+    }
+
+    /**
      * Clearing a value does not necessarily overwrite the bytes that held it: a large one
      * lives in overflow pages, and NULLing it frees those pages with the content intact.
      * `PRAGMA secure_delete=ON` is what makes SQLite zero them instead.

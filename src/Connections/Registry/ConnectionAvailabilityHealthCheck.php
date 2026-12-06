@@ -79,7 +79,7 @@ final readonly class ConnectionAvailabilityHealthCheck implements HealthCheck
                     : count($affected) . ' connections are unavailable',
                 message: self::message($affected),
                 actionUrl: '/settings/connections',
-                actionLabel: 'Open connections',
+                actionLabel: 'Open Connections',
             ),
         ];
     }

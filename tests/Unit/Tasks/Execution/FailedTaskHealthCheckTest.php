@@ -417,6 +417,6 @@ final class FailedTaskHealthCheckTest extends TestCase
         self::assertSame($title, $issue->title);
         self::assertSame($fingerprint, $issue->fingerprint);
         self::assertSame(FailedTaskHealthCheck::DASHBOARD_PATH, $issue->actionUrl);
-        self::assertSame('Show errors', $issue->actionLabel);
+        self::assertSame('Show Errors', $issue->actionLabel);
     }
 }

@@ -99,7 +99,7 @@ final class WatchLimitHealthCheck implements HealthCheck
                     $raise,
                 ),
                 actionUrl  : '/settings/libraries',
-                actionLabel: 'Review monitored paths',
+                actionLabel: 'Review Monitored Paths',
                 commands   : WatchLimitAdvice::commands($suggested),
             )];
         }
@@ -133,7 +133,7 @@ final class WatchLimitHealthCheck implements HealthCheck
                 $raise,
             ),
             actionUrl  : $onePath === null ? '/settings/libraries' : '/settings/libraries?edit_path=' . rawurlencode($onePath),
-            actionLabel: $onePath === null ? 'Review monitored paths' : 'Edit this path',
+            actionLabel: $onePath === null ? 'Review Monitored Paths' : 'Edit This Path',
             commands   : WatchLimitAdvice::commands($suggested),
         )];
     }

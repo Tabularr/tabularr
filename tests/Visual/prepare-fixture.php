@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Config\AppDataRoot;
 use App\Config\Writing\ConfigJsonStore;
+use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionRepository;
 use App\Core\Database\DatabaseOpenedRecord;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\SqliteConnection;
@@ -316,6 +318,24 @@ if (!$scheduleSeeder instanceof ScheduleSeeder || !$fixtureResultHandler instanc
     exit(1);
 }
 $scheduleSeeder->ensureSystemSchedules()->log($fixtureResultHandler, 'visual-fixture');
+
+// The connections of config.json, written into the `connections` table as the library-config
+// sync writes them on an install. The signature seeded above makes the app skip that sync, so
+// without this the table stays empty until a test saves a setting, and a page that reads the
+// table, such as Title Tags with its connection cards, then showed "no connection turned on"
+// or the cards depending on which tests the slot had served before it.
+$connectionRegistry = $container->get(ConnectionRegistry::class);
+$connectionRepository = $container->get(ConnectionRepository::class);
+if (!$connectionRegistry instanceof ConnectionRegistry || !$connectionRepository instanceof ConnectionRepository) {
+    BootError::log('Could not resolve the connection registry; the connections cannot be seeded.', 'visual-fixture');
+    exit(1);
+}
+$connectionsSynced = $connectionRepository->syncFromConfig($connectionRegistry->getConnections());
+$connectionsSynced->log($fixtureResultHandler, 'visual-fixture');
+if ($connectionsSynced->isFailure()) {
+    fwrite(STDERR, "Could not seed the visual fixture's connections.\n");
+    exit(1);
+}
 
 // The library panel on /media renders its stat chips only from a statistics payload the cache
 // accepts. The real calculator computes it once the seed has committed, through the

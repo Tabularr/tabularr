@@ -43,7 +43,7 @@ final readonly class NfoOtherWriterHealthCheck implements HealthCheck
                 title      : count($writing) === 1 ? NfoOtherWriterText::name($writing[0]) . ' writes NFO files too' : count($writing) . ' services write NFO files too',
                 message    : implode(' ', array_map(NfoOtherWriterText::sentence(...), $writing)),
                 actionUrl  : '/settings/connections',
-                actionLabel: 'Open connections',
+                actionLabel: 'Open Connections',
                 dismissable: true,
                 fingerprint: implode(',', $keys),
             ),

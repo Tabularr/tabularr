@@ -44,7 +44,7 @@ final readonly class LoopbackRelayHealthCheck implements HealthCheck
                     $host,
                 ),
                 actionUrl  : '/settings/security#security-access-policy',
-                actionLabel: 'Open security settings',
+                actionLabel: 'Open Security Settings',
                 dismissable: true,
                 fingerprint: $host,
             ),

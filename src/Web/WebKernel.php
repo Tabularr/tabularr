@@ -15,7 +15,7 @@ use App\Core\Database\DatabaseUnavailable;
 use App\Core\Database\ReplaceableDatabase;
 use App\Core\Diagnostics\AppMemoryProbe;
 use App\Core\Diagnostics\FrankenPhpRuntime;
-use App\Core\Files\DirectoryWriteProbe;
+use App\Core\Files\ServerMemoizedWriteProbe;
 use App\Core\Files\WriteProbeStatus;
 use App\Core\Http\InputNulByteRefusals;
 use App\Core\Lifecycle\ContainerData;
@@ -2118,7 +2118,7 @@ class WebKernel
         if (isset(self::$sessionPathOwnership[$path])) {
             return self::$sessionPathOwnership[$path];
         }
-        $probe = (new DirectoryWriteProbe())->probe($path, requireOwnership: true);
+        $probe = (new ServerMemoizedWriteProbe())->probe($path, requireOwnership: true);
         if ($probe->isWritable() || $probe->status === WriteProbeStatus::NotOwned || $probe->refusesDelete()) {
             self::$sessionPathOwnership[$path] = $probe->isWritable();
         }

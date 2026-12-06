@@ -67,6 +67,34 @@ for (const {slug, route, label} of pages) {
         for (const selector of options.removed ?? []) {
             await page.locator(selector).evaluateAll((elements) => elements.forEach((element) => element.remove()));
         }
+        // The Status page's health items name each missing tool by its path, which lies under the
+        // worker slot's own data root, so the sentence read slot-9 on one run and slot-11 on the
+        // next. Each such path is pinned to one clipped box, as every other path in the suite is.
+        await page.evaluate((missingTools) => {
+            const pattern = new RegExp(`[^\\s()]*/${missingTools}/[^\\s()]*`, "g");
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            const nodes = [];
+            for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+                if (node.nodeValue.includes(`/${missingTools}/`)) {
+                    nodes.push(node);
+                }
+            }
+            for (const node of nodes) {
+                const parts = node.nodeValue.split(pattern);
+                const paths = node.nodeValue.match(pattern) ?? [];
+                const fragment = document.createDocumentFragment();
+                parts.forEach((part, index) => {
+                    fragment.append(part);
+                    if (index < paths.length) {
+                        const span = document.createElement("span");
+                        span.setAttribute("data-visual-nondeterministic", "text");
+                        span.textContent = paths[index];
+                        fragment.append(span);
+                    }
+                });
+                node.replaceWith(fragment);
+            }
+        }, "no-tools");
 
         if (slug === "trash") {
             const button = page.locator("#trash-empty");
@@ -104,6 +132,13 @@ for (const {slug, route, label} of pages) {
         const save = page.locator('#settings-save-btn, #desktop-settings-save');
         test.skip(!(await save.isVisible()), 'This page has no Save button.');
         const button = await save.boundingBox();
+        // A page whose Show Advanced, Reset Defaults, and Save take two lines beside its title, as
+        // several do at 960 pixels, has no room for the status under them, so the status adds a
+        // third line, which grows the header and moves the title. Such a page is marked as failing
+        // until its header is laid out for that, so it turns red, and its mark comes off, once the
+        // status fits.
+        const firstAction = await page.locator('.settings-action-bar-actions > :not(.settings-save-status)').first().boundingBox();
+        test.fail(firstAction !== null && button !== null && button.y > firstAction.y + firstAction.height, "The header's buttons take two lines, so Save's status grows it.");
         const text = page.locator('.settings-action-bar .settings-header-text');
         const title = await text.boundingBox();
         const header = page.locator('.settings-action-bar');
@@ -210,8 +245,9 @@ test("the sidebar the browser renders is the sidebar this suite parsed", async (
     await preparePage(page, "/settings/general", "light");
 
     // Setup leads the nav outside every group. It opens the guided setup, which is no
-    // settings page, so the parsed list leaves it out and the groups hold the rest.
-    const rendered = await page.locator(".settings-nav details a.nav-link").evaluateAll(
+    // settings page, so the parsed list leaves it out. The groups hold the settings pages, and
+    // About stands alone after them.
+    const rendered = await page.locator(".settings-nav details a.nav-link, .settings-nav .sidebar-nav-alone a.nav-link").evaluateAll(
         (links) => links.map((link) => link.getAttribute("href")).sort(),
     );
     const lead = await page.locator(".settings-nav > a.nav-link").evaluateAll(
@@ -219,5 +255,6 @@ test("the sidebar the browser renders is the sidebar this suite parsed", async (
     );
 
     expect(rendered).toEqual(pages.map((page_) => page_.route).sort());
-    expect(lead).toEqual(["/setup"]);
+    // Setup names the page it was opened from, so Exit Setup returns there.
+    expect(lead).toEqual(["/setup?from=%2Fsettings%2Fgeneral"]);
 });

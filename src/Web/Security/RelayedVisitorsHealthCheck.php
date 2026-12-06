@@ -54,7 +54,7 @@ final readonly class RelayedVisitorsHealthCheck implements HealthCheck
                             ? 'Publish the port on 127.0.0.1 so only this computer reaches Tabularr, or set a password, which is what protects it here.'
                             : 'Set a password, which is what protects Tabularr here.'),
                     actionUrl  : '/settings/security',
-                    actionLabel: 'Open security settings',
+                    actionLabel: 'Open Security Settings',
                 ),
             ];
         }
@@ -72,7 +72,7 @@ final readonly class RelayedVisitorsHealthCheck implements HealthCheck
                 message    : 'Docker Desktop gives every visitor the same address, so Local Network Only refuses none of them, and anyone who reaches the port gets the sign-in page. '
                     . 'The password protects Tabularr. To keep other computers away, publish the port on 127.0.0.1, and never forward it from your router.',
                 actionUrl  : '/settings/security#security-access-policy',
-                actionLabel: 'Open security settings',
+                actionLabel: 'Open Security Settings',
                 dismissable: true,
                 fingerprint: self::LOCAL_ONLY_OCCURRENCE,
             ),

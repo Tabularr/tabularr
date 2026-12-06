@@ -183,8 +183,9 @@ final class VisualFixtureSeed
                 'client_filesystem' => 'windows',
                 'client_mounts'     => [VisualFixtureSeed::MEDIA_CLIENT_ROOT => $fixtureMediaRoot],
             ],
-            // Settings → Connections reads ConnectionRegistry, which reads config.json and nothing else
-            // there is deliberately no `connections` row to seed alongside these. Addresses are
+            // Settings → Connections reads ConnectionRegistry, which reads config.json, and
+            // prepare-fixture.php writes these into the `connections` table through the same sync an
+            // install runs, so the pages that read the table, such as Title Tags, see them too. Addresses are
             // RFC5737 documentation IPs so that nothing here can resolve, let alone be contacted: the
             // page renders from configuration alone, and a fixture that could reach a real Sonarr would
             // be a fixture whose screenshot depends on whether that Sonarr is up.
@@ -295,9 +296,10 @@ final class VisualFixtureSeed
             VALUES (900, 'anime-shows', 'Anime Shows', 'Deterministic browser-test library', NULL,
                     '2026-01-15 12:00:00', '2026-01-15 12:00:00');
 
-            INSERT INTO library_paths (id, library_id, path, media_type, title_depth, deleted_at, created_at, updated_at)
+            INSERT INTO library_paths (id, library_id, path, media_type, title_depth, deleted_at, created_at, updated_at,
+                                       first_scan_started_at, first_scanned_at)
             VALUES (900, 900, '/media/media/media/Series/ANIME', 'series', 1, NULL,
-                    '2026-01-15 12:00:00', '2026-01-15 12:00:00');
+                    '2026-01-15 12:00:00', '2026-01-15 12:00:00', '2026-01-15 12:00:00', '2026-01-15 12:05:00');
 
             INSERT INTO media_titles
                 (id, title, title_normalized, title_path, release_year, tvdb_id, tmdb_id, imdb_id, kind,

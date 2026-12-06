@@ -43,9 +43,9 @@ final class HealthIssueTest extends TestCase
      */
     public static function actionHalves(): iterable
     {
-        yield 'both halves' => ['/settings/trash', 'Open trash settings', true];
+        yield 'both halves' => ['/settings/trash', 'Open Trash Settings', true];
         yield 'a url with no label' => ['/settings/trash', '', false];
-        yield 'a label with no url' => ['', 'Open trash settings', false];
+        yield 'a label with no url' => ['', 'Open Trash Settings', false];
         yield 'neither' => ['', '', false];
     }
 
@@ -75,7 +75,7 @@ final class HealthIssueTest extends TestCase
             title: 'A task failed',
             message: 'Subtitle Cleaner: ffmpeg missing',
             actionUrl: FailedTaskHealthCheck::DASHBOARD_PATH,
-            actionLabel: 'Show errors',
+            actionLabel: 'Show Errors',
             dismissable: true,
             fingerprint: '101',
         );

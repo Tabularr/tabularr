@@ -135,6 +135,13 @@ export async function addNoncedStyle(page, css) {
         }
         style.textContent = content;
         document.head.appendChild(style);
+        // The top bar fits itself when it or the root's class list changes, and a new style
+        // element is neither, so the bar kept the fit it measured with the live memory reading
+        // before the shim fixed that widget's width, and a 960 pixel window showed Settings with
+        // its name on one run and as an icon on the next. A class put on the root and taken off
+        // again makes the bar fit itself once more against the shim's widths.
+        document.documentElement.classList.add("visual-suite-refit");
+        document.documentElement.classList.remove("visual-suite-refit");
     }, css);
 }
 
@@ -449,23 +456,27 @@ export async function expectStickyTopbar(page) {
 }
 
 /**
- * Swap a server-rendered `/partials/...` fragment into the ctx-dialog anchor, the way the
- * context menus do. An HTMX afterSwap event included, because that is what wires the
- * dialog's JavaScript up.
+ * Loads a server-rendered `/partials/...` fragment into the ctx-dialog anchor through HTMX, with
+ * the target and swap the context menus use, so the dialog's JavaScript sees the swap and the
+ * settle it sees in the app. Edit Tracks draws its files on the settle, so a fragment put in by
+ * hand opened it with no files.
  *
- * Driving the fetch directly rather than clicking through a context menu keeps the snapshot
+ * Driving the request directly rather than clicking through a context menu keeps the snapshot
  * about the dialog: a menu path would photograph whatever the menu did to the page behind it
  * as well, and would break every time the menu's wording moved.
  */
 export async function openCtxDialog(page, url) {
     await page.evaluate(async (partialUrl) => {
-        const response = await fetch(partialUrl, {credentials: "same-origin"});
-        if (!response.ok) {
-            throw new Error(`Dialog fixture ${partialUrl} failed with HTTP ${response.status}`);
+        let status = 0;
+        const onAnswer = (event) => {
+            status = event.detail?.xhr?.status ?? 0;
+        };
+        document.addEventListener("htmx:afterRequest", onAnswer, {once: true});
+        await window.htmx.ajax("GET", partialUrl, {target: "#ctx-dialog-anchor", swap: "innerHTML"});
+        document.removeEventListener("htmx:afterRequest", onAnswer);
+        if (status < 200 || status >= 300) {
+            throw new Error(`Dialog fixture ${partialUrl} failed with HTTP ${status}`);
         }
-        const anchor = document.getElementById("ctx-dialog-anchor");
-        anchor.innerHTML = await response.text();
-        document.dispatchEvent(new CustomEvent("htmx:afterSwap", {detail: {target: anchor, elt: anchor}}));
     }, url);
 }
 

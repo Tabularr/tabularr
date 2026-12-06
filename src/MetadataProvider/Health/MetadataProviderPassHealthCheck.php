@@ -90,7 +90,7 @@ final readonly class MetadataProviderPassHealthCheck implements HealthCheck
                     : CountFormatter::format(count($refused)) . ' metadata providers refused their API keys',
                 message: self::refusedMessage($refused, $dates),
                 actionUrl: '/settings/connections',
-                actionLabel: 'Open connections',
+                actionLabel: 'Open Connections',
             );
         }
         if ($throttled !== []) {
@@ -102,7 +102,7 @@ final readonly class MetadataProviderPassHealthCheck implements HealthCheck
                     : CountFormatter::format(count($throttled)) . ' metadata providers are throttling requests',
                 message: self::throttledMessage($throttled, $dates),
                 actionUrl: '/settings/connections',
-                actionLabel: 'Open connections',
+                actionLabel: 'Open Connections',
             );
         }
 

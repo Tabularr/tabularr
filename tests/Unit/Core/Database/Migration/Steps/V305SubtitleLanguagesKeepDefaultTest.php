@@ -18,7 +18,7 @@ final class V305SubtitleLanguagesKeepDefaultTest extends LibraryMutationDatabase
 {
     private const string TASK = V305SubtitleLanguagesKeepDefault::TASK_KEY;
 
-    /** Remove Audio in Other Languages, whose own default of the same option keeps `und`. */
+    /** Remove Audio in Other Languages, whose saved runs schema step 306 moves. */
     private const string OTHER_TASK = '3bb18fdb';
 
     public function testASavedRunThatHeldTheOldDefaultTakesTheNewOne(): void

@@ -5584,10 +5584,9 @@
                     "key": "languages_to_keep",
                     "label": "Audio Languages to Keep",
                     "type": "tag-input",
-                    "description": "Every other audio track is removed. en covers every English track, en-US covers only US English, and a blank list means the default of en, und, and mul.",
+                    "description": "Every audio track tagged with another language is removed. en covers every English track, en-US covers only US English, and a blank list means the default of en and mul.",
                     "default": [
                         "en",
-                        "und",
                         "mul"
                     ]
                 },

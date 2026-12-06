@@ -36,7 +36,7 @@ final class ProviderPrimaryHealthCheckTest extends TestCase
         self::assertStringStartsWith('The agent of Series TV-MAIN on Attic has Tabularr as its primary provider', $issues[0]->message);
         self::assertFalse($issues[0]->dismissable, 'It clears only when the library is moved back.');
         self::assertSame('/help/guides/connections/tabularr-metadata-provider#how-agents-work', $issues[0]->actionUrl);
-        self::assertSame('Read about agents', $issues[0]->actionLabel);
+        self::assertSame('Read About Agents', $issues[0]->actionLabel);
         self::assertSame('Series TV-MAIN', $issues[0]->fingerprint);
     }
 

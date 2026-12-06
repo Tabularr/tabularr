@@ -85,7 +85,7 @@ final class MetadataProviderPassHealthCheckTest extends TestCase
                     . '. Each 429 waits before its retry, so a pass takes longer and fetches less. The next pass resumes,'
                     . ' and this clears after one that finishes with fewer than ' . $count . '.',
                 actionUrl: '/settings/connections',
-                actionLabel: 'Open connections',
+                actionLabel: 'Open Connections',
             ),
         ], $this->check([self::tmdb()])->issues());
     }

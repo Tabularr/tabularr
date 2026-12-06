@@ -7,9 +7,11 @@ import {applyStableStyle, preparePage, themeOf} from "./visual-helpers.js";
  * 9008.
  *
  * An Auto column draws at its base scaled by the window's width alone, which column-room.js
- * owns. Beside the picture, each width checks that no Auto column draws narrower than that, so
- * a fit that squeezes the Filename to make room for the fixed columns fails here even where its
- * pixels stay under the threshold.
+ * owns. Beside the picture, each width checks that no Auto column draws narrower than that, so a
+ * fit that squeezes a column to make room for the fixed columns fails here even where its pixels
+ * stay under the threshold. The one exception is the leftmost Auto column, usually the Filename,
+ * which gives back what the other columns overflow by, down to its heading, so that the table
+ * fits the window rather than scroll sideways.
  */
 
 const FOLDER = "/media/media/media/Series/ANIME/Aster Station";
@@ -50,17 +52,33 @@ for (const [viewName, query] of VIEWS) {
                 await preparePage(page, url, themeOf(testInfo));
                 await expect(page.getByText("Aster Station", {exact: false}).first()).toBeVisible();
 
-                const columns = await page.evaluate(() => Array.from(
-                    document.querySelectorAll("#media-table-wrapper col[data-width-mode=\"auto\"]"),
-                    (col) => ({
-                        key: col.getAttribute("data-column-key"),
-                        drawn: parseFloat(col.style.width) || 0,
-                        base: parseFloat(col.dataset.adaptiveBaseWidth || "0") || 0,
-                    }),
-                ));
-                for (const {key, drawn, base} of columns) {
-                    expect(drawn, `${key}, base ${base}`).toBeGreaterThanOrEqual(scaledBase(base, width) - 0.01);
-                }
+                const readColumns = () => page.evaluate(() => {
+                    const wrapper = document.querySelector("#media-table-wrapper");
+                    const table = wrapper?.querySelector("table");
+                    const fits = Boolean(wrapper && table && table.offsetWidth <= wrapper.clientWidth);
+                    return Array.from(wrapper?.querySelectorAll("col[data-width-mode=\"auto\"]") ?? [], (col, position) => {
+                        const key = col.getAttribute("data-column-key");
+                        const label = wrapper.querySelector(`th[data-column-key="${key}"] .media-table-header-label`);
+                        return {
+                            key,
+                            first: position === 0,
+                            fits,
+                            headingWhole: !label || label.scrollWidth <= label.clientWidth + 1,
+                            drawn: parseFloat(col.style.width) || 0,
+                            base: parseFloat(col.dataset.adaptiveBaseWidth || "0") || 0,
+                        };
+                    });
+                });
+                // The leftmost Auto column gives back what the other columns overflow by, down to the
+                // width its heading needs, so the table does not scroll sideways. It may then draw under
+                // its scaled base, but only where the table fits and its heading shows whole.
+                const squeezed = (columns) => columns
+                    .filter(({first, fits, headingWhole, drawn, base}) => drawn < scaledBase(base, width) - 0.01 && !(first && fits && headingWhole))
+                    .map(({key, drawn, base}) => `${key} drawn at ${drawn}, base ${base}`);
+                // The fit runs after the first paint, and on a busy machine the first reading can come
+                // before it, so the check waits until the columns read as fitted or the time runs out.
+                await expect.poll(async () => squeezed(await readColumns())).toEqual([]);
+                const columns = await readColumns();
                 if (viewName !== "posters") {
                     expect(columns.map(({key}) => key)).toContain("file.filename");
                 }
