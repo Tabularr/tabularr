@@ -77,7 +77,7 @@ An API key is a password for a program rather than a person. The provider gives 
 
 ## Which source wins
 
-Your own services usually know a title best, so the providers rank below them out of the box. *Metadata Priority* on {page:Settings.Metadata} ranks every source, and for each detail the first source with a value wins. The providers come after Sonarr, Radarr, Lidarr, NFO files, and the media servers, with TVDB above TMDB, and only MediaInfo below them. To see *Metadata Priority*, turn on *Show Advanced* in the page header. Its arrows move a source up or down.
+Your own services usually know a title best, so the providers rank below them out of the box. *Metadata Priority* on {page:Settings.Metadata} ranks every source, and for each detail the first source with a value wins. The providers come after Sonarr, Radarr, Lidarr, NFO files, and the media servers, with TVDB above TMDB, and only *File Tags* below them. To see *Metadata Priority*, turn on *Show Advanced* in the page header. Its arrows move a source up or down.
 
 Four details follow an order of their own, which *Field Order* in the same place shows and changes.
 

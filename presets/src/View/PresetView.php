@@ -140,7 +140,7 @@ final readonly class PresetView
     /** What the app's list above the table calls the entry that opens the builder. */
     public function editItem(): string
     {
-        return 'Edit ' . $this->preset->kind->value . ' presets…';
+        return 'Edit ' . ucfirst($this->preset->kind->value) . ' Presets…';
     }
 
     /** The columns the preview shows empty, as a sentence names them. */

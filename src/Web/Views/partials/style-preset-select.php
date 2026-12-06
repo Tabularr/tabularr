@@ -81,7 +81,7 @@ $comboConfig = [
         'searchAbove'   => 10,
         'searchPlaceholder' => 'Search presets',
         'footerButton'  => [
-                'label'   => 'Edit style presets…',
+                'label'   => 'Edit Style Presets…',
                 'icon'    => Icon::Options->classes(),
                 'action'  => 'builder.open-style-from-select',
         ],

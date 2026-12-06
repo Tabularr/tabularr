@@ -83,7 +83,7 @@ final class PresetSiteTest extends TestCase
     {
         $body = $this->get('/p/aaaaaaaa/hdr-colors')->body;
 
-        foreach (['<h1>HDR Colors</h1>', 'Tabularr 0.1.0-beta, invented library', "<h3>Made with</h3>\n            <p>Tabularr 0.1.0-beta</p>", 'Copy for import', 'Download file', 'Copy link', 'AGPL-3.0-or-later', 'Edit style presets…', 'ui-button">Review…</span>', 'ui-button">Save</span>', 'data-src="/preview/aaaaaaaa/0123abcdef/table"', 'data-src="/preview/aaaaaaaa/0123abcdef/marks"'] as $text) {
+        foreach (['<h1>HDR Colors</h1>', 'Tabularr 0.1.0-beta, invented library', "<h3>Made with</h3>\n            <p>Tabularr 0.1.0-beta</p>", 'Copy for import', 'Download file', 'Copy link', 'AGPL-3.0-or-later', 'Edit Style Presets…', 'ui-button">Review…</span>', 'ui-button">Save</span>', 'data-src="/preview/aaaaaaaa/0123abcdef/table"', 'data-src="/preview/aaaaaaaa/0123abcdef/marks"'] as $text) {
             self::assertStringContainsString($text, $body);
         }
         self::assertStringContainsString('<title>HDR Colors · Presets · Tabularr</title>', $body);

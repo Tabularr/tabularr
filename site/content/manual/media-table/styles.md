@@ -46,7 +46,7 @@ A style changes how a value looks, not which files the table shows. The table op
 
 ## Build a preset
 
-*Edit style presets* at the bottom of the *Styles* menu opens the *Style Preset Builder*. Each row of the builder is one style: a rule on the left, and the look it gives a matching value on the right.
+*Edit Style Presets* at the bottom of the *Styles* menu opens the *Style Preset Builder*. Each row of the builder is one style: a rule on the left, and the look it gives a matching value on the right.
 
 | Field | Sets |
 |---|---|
@@ -90,7 +90,7 @@ The controls under *Style* each change one part, and the sample in the row shows
 | The icon's color | The color of that icon. The button is disabled until you choose an icon, because the color has nothing to color without one |
 | The pill's colors | A *Fill* behind the value, *Soft* or *Solid*, and a *Border* around it, each chosen separately |
 | The text color | The color of the value itself |
-| *Show as* | What a number is drawn as: the value, a bar, stars, or a meter |
+| *Show As* | What a number is drawn as: the value, a bar, stars, or a meter |
 | The icon only button | Shows the icon instead of the value. Hover over the icon to see the value |
 
 ### Colors
@@ -105,7 +105,7 @@ With a fill on, the text and the icon offer *Automatic*, *White*, *Black*, and t
 
 ### Show a number as a shape
 
-*Show as* draws a number as a shape, so a long column of sizes, ratings, or percentages can be read at a glance. It works when every column of the style holds a number.
+*Show As* draws a number as a shape, so a long column of sizes, ratings, or percentages can be read at a glance. It works when every column of the style holds a number.
 
 | Shape | Draws |
 |---|---|
@@ -234,13 +234,13 @@ An install that was updated keeps its own presets, and can only get Tabularr Def
 
 To put an icon before a file's extension in Tabularr Default:
 
-1. Open *Edit style presets* at the bottom of the *Styles* menu.
+1. Open *Edit Style Presets* at the bottom of the *Styles* menu.
 2. Choose *Templates* in the menu beside *Preset*.
 3. Open File Type Icons and use *Add to Preset*.
 4. Save the preset.
 
 Tabularr Default draws the bars of the *File Size* and *Overall Bit Rate* columns as *Under Number*, a thin bar under the number, and the number keeps the row's own text color, as the numbers beside it do. Its marks for a forced track, a commentary track, an interlaced video, a variable frame rate, and a missing ID are a deeper orange, and its mark for a subtitle for the deaf and hard of hearing is blue, because the lighter amber, orange, and cyan are hard to see on the light theme's white rows. To draw a bar of your own under its number:
 
-1. Open *Edit style presets*.
+1. Open *Edit Style Presets*.
 2. Click the *Show As* button in the row of the bar's style.
 3. Choose *Under Number* under *Bar Form*.

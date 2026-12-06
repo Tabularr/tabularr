@@ -27,7 +27,7 @@ Come here when something went wrong and the [events](events.md) don't tell you e
 
 | Setting | What it does |
 |---|---|
-| {setting:minimum_log_level} | The lowest level written to the log files. The list runs from *Debug*, which writes the most, through verbose, *Info*, notice, *Warning*, and *Error* to silent, which writes nothing. A change applies from the next line, without a restart. A new install uses *Info*. |
+| {setting:minimum_log_level} | The lowest level written to the log files. The list runs from *Debug*, which writes the most, through *Verbose*, *Info*, *Notice*, *Warning*, and *Error* to *Silent*, which writes nothing. A change applies from the next line, without a restart. A new install uses *Info*. |
 | {setting:logging.max_log_file_mb} | A log file is put aside as an archive and a new one started once it reaches this size, or once its first line is a week old. The archive is compressed to `.gz` two minutes later, after every process writing to it has switched to the new file. The default is 10 MB, and the field takes 1 to 1,024. Advanced. |
 | {setting:logging.retention_days} | Archives, and log files nothing is writing to any more, are deleted once they are older than this. 0 keeps them. Files another program put in the folder are never deleted. The default is 30 days, and the field takes 0 to 3,650. Advanced. |
 | {setting:logs.directory} | Where the files are written. You can't change it here, because it is set in `config.json` and needs a restart. |

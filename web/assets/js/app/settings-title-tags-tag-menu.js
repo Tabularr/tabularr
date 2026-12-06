@@ -35,7 +35,7 @@ import {openExportDialog} from "app/settings-title-tags-transfer";
 const ALL_STYLE_PRESETS = "__all__";
 
 /**
- * Builds the workspace dialog's style checkboxes. All styles is exclusive, so while it is
+ * Builds the workspace dialog's style checkboxes. All Styles is exclusive, so while it is
  * checked the single presets are unchecked and disabled.
  * @param {Array<{id: string, label: string, hidden: boolean}>} styles
  * @param {string[]} selectedIds
@@ -69,7 +69,7 @@ function fillStyleList(styles, selectedIds) {
         return input;
     };
 
-    const allInput = styleRow(ALL_STYLE_PRESETS, "All styles");
+    const allInput = styleRow(ALL_STYLE_PRESETS, "All Styles");
     allInput.checked = all;
     const presetInputs = styles.map((preset) => {
         const input = styleRow(preset.id, preset.label, preset.hidden);

@@ -33,7 +33,7 @@ License, version 3 or later, as [License and no warranty](#license-and-no-warran
   stands out as you scroll. See [Styles](https://tabularr.com/manual/media-table/styles).
 - Presets start from templates and from presets.tabularr.com. More than 260 templates for column,
   filter, and style presets come with Tabularr, and presets.tabularr.com lists each of them, while
-  more than a dozen templates for track presets come only with the app. Each preset exports to a
+  more than a dozen templates for track presets come only with Tabularr. Each preset exports to a
   file that another Tabularr imports. See
   [Share and reuse presets](https://tabularr.com/manual/media-table/columns#share-and-reuse-presets).
 - New Subtitles lists every subtitle that nobody has checked against its video, and the Edit

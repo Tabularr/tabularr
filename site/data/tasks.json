@@ -1144,7 +1144,7 @@
                     "key": "skip_encoders",
                     "label": "Audio Encoders to Skip",
                     "type": "tag-input",
-                    "description": "Files stay unchanged when any audio track, delayed or not, would use one of these ffmpeg encoders, where dca is DTS. Leave blank for the default, dca and truehd.",
+                    "description": "Files stay unchanged when any audio track, delayed or not, would use one of these FFmpeg encoders, where dca is DTS. Leave blank for the default, dca and truehd.",
                     "default": [
                         "dca",
                         "truehd"
@@ -1164,7 +1164,7 @@
                     "key": "fallback_audio_bitrate",
                     "label": "Fallback Audio Bitrate",
                     "type": "text",
-                    "description": "A delayed track is re-encoded at this ffmpeg rate, such as 192k, when it reports no bitrate of its own.",
+                    "description": "A delayed track is re-encoded with FFmpeg at this bitrate, such as 192k, when it reports no bitrate of its own.",
                     "default": "128k",
                     "folded": true
                 },
@@ -1228,7 +1228,7 @@
             ],
             "own_skips": [
                 {
-                    "reason": "The fixed audio is embedded with mkvmerge, which writes MKV. Enable Convert Video to MKV for this video",
+                    "reason": "The fixed audio is embedded with mkvmerge, which writes MKV. Turn on Convert Video to MKV for this video",
                     "when": "The file is not an MKV and Convert Video to MKV is off."
                 },
                 {
@@ -1294,7 +1294,7 @@
                     "key": "ignored_error_patterns",
                     "label": "Ignored FFmpeg Errors",
                     "type": "tag-input",
-                    "description": "An ffmpeg error counts as harmless when it contains any of these, case-insensitive; anything else lists the file as Corrupt and stops the check. Clearing this makes every reported error count.",
+                    "description": "An FFmpeg error counts as harmless when it contains any of these, case-insensitive; anything else lists the file as Corrupt and stops the check. Clearing this makes every reported error count.",
                     "default": [
                         "non monotonically increasing dts",
                         "quant_step_size larger than huff_lsbs"
@@ -3473,7 +3473,7 @@
                     "when": "The file is not a video, such as a subtitle a run on a folder picks up when its file types include one."
                 },
                 {
-                    "reason": "Only MKV and MP4 can keep their container. Enable Convert Video to MKV for this video",
+                    "reason": "Only MKV and MP4 can keep their container. Turn on Convert Video to MKV for this video",
                     "when": "The video is neither an MKV nor an MP4, and *Convert Video to MKV* is off."
                 },
                 {
@@ -3481,7 +3481,7 @@
                     "when": "No subtitle file of a format in *Subtitle Formats to Embed* is beside the video under its name, or a run from Edit Subtitles planned none."
                 },
                 {
-                    "reason": "MP4 accepts text subtitle sidecars only. Enable Convert Video to MKV for image subtitles",
+                    "reason": "An MP4 takes text subtitles only. Turn on Convert Video to MKV to embed image subtitles",
                     "when": "The video is an MP4, *Convert Video to MKV* is off, and every subtitle file beside it that the languages allow is an image format, such as PGS or VobSub."
                 },
                 {
@@ -6156,7 +6156,7 @@
                     "key": "fallback_audio_bitrate",
                     "label": "Fallback Audio Bitrate",
                     "type": "text",
-                    "description": "A track is re-encoded at this ffmpeg rate, such as 384k, when it reports no bitrate of its own and Output Audio Bitrate is 0.",
+                    "description": "A track is re-encoded with FFmpeg at this bitrate, such as 384k, when it reports no bitrate of its own and Output Audio Bitrate is 0.",
                     "default": "384k",
                     "names": [
                         "Output Audio Bitrate"
@@ -10084,7 +10084,6 @@
                     "description": "Every subtitle track tagged with another language is removed. en covers every English track, and en-US only US English.",
                     "default": [
                         "en",
-                        "und",
                         "mul"
                     ]
                 },

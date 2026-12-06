@@ -299,7 +299,7 @@ function sbRenderPillTrigger(ruleId, decoration) {
 /** Renders the Show As button, which holds a small bar and is on while the style shows a shape or a scale. */
 function sbRenderDisplayTrigger(style) {
     const fits = numberOf(appState.styleBuilderCatalog, style.columns) !== null;
-    const title = fits ? "Show as" : "Show As works only on columns that hold numbers";
+    const title = fits ? "Show As" : "Show As works only on columns that hold numbers";
     return `<button class="btn btn--icon style-builder-display-trigger${style.decoration.display ? " is-selected" : ""}" type="button"
         data-rule-id="${escapeHtml(style.id)}" data-action="open-display" aria-haspopup="dialog" aria-expanded="false"
         data-tooltip="${title}" aria-label="${title}"${fits ? "" : " disabled"}><span class="style-builder-display-glyph">${iconHtml("style-display")}</span></button>`;

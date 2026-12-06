@@ -369,7 +369,7 @@ Adding a file next to it is allowed. A task that changes no file is never refuse
 
 ## Workspaces
 
-A workspace opens the {page:MediaTable} on one tag's titles, with its own *Columns*, *View*, and *Style Presets*. [Hidden presets](../media-table/columns.md#hide-a-preset) are offered too, at the end and marked *Hidden*, while *All styles* leaves hidden styles out. A tag can have only one, so *Create Workspace* in a tag's menu becomes an edit once it exists. A blank *Name* becomes the tag's name followed by *Workspace*.
+A workspace opens the {page:MediaTable} on one tag's titles, with its own *Columns*, *View*, and *Style Presets*. [Hidden presets](../media-table/columns.md#hide-a-preset) are offered too, at the end and marked *Hidden*, while *All Styles* leaves hidden styles out. A tag can have only one, so *Create Workspace* in a tag's menu becomes an edit once it exists. A blank *Name* becomes the tag's name followed by *Workspace*.
 
 ## Export and import
 
