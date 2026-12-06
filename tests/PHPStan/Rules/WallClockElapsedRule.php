@@ -63,6 +63,9 @@ final class WallClockElapsedRule implements Rule
         'Core/Files/DirectoryWriteProbe.php' => [
             'time() - self::LEFT_BEHIND_SECONDS' => 'A killed probe\'s file is aged by its modification time, written by another process.',
         ],
+        'Core/Lifecycle/ServerProcessMemo.php' => [
+            'time() - self::STALE_SECONDS' => 'A stopped server\'s file is aged by its modification time, written by another process.',
+        ],
         'Core/Files/OrphanedOutputTempSweeper.php' => [
             'time() - SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS' => 'Orphaned output files expire by modification times written by other processes.',
         ],

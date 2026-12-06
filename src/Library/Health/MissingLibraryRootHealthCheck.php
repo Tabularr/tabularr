@@ -138,7 +138,7 @@ final class MissingLibraryRootHealthCheck implements HealthCheck
             message    : Library::blankPathRefusal(ListWords::firstAndMore($libraryIds)) . '. Scans skip '
                 . ($count === 1 ? 'it' : 'those paths') . ', and what Tabularr indexed stays as it was. Correct the path in config.json.',
             actionUrl  : '/settings/libraries',
-            actionLabel: 'Review library paths',
+            actionLabel: 'Review Library Paths',
         );
     }
 
@@ -162,7 +162,7 @@ final class MissingLibraryRootHealthCheck implements HealthCheck
                 $count === 1 ? 'it' : 'them',
             ),
             actionUrl  : '/settings/libraries',
-            actionLabel: 'Review library paths',
+            actionLabel: 'Review Library Paths',
         );
     }
 
@@ -194,7 +194,7 @@ final class MissingLibraryRootHealthCheck implements HealthCheck
                     . ($count === 1 ? 'it' : 'them') . ' in the Security tab of the folder\'s properties.',
             ),
             actionUrl  : '/settings/libraries',
-            actionLabel: 'Review library paths',
+            actionLabel: 'Review Library Paths',
         );
     }
 
@@ -229,7 +229,7 @@ final class MissingLibraryRootHealthCheck implements HealthCheck
                 PathReachability::ACCOUNT_CHOICE,
             ),
             actionUrl  : '/settings/libraries',
-            actionLabel: 'Review library paths',
+            actionLabel: 'Review Library Paths',
         );
     }
 }

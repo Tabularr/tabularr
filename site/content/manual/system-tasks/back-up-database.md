@@ -98,5 +98,5 @@ A library list that fails after the backup is different: the backup still passes
 A backup of a small database, compressed as it is by default, ends with this line.
 
 ```text title="Closing line"
-Database backup created (41.67 KB, compressed); retention applied.
+Back Up Database made a backup of 41.67 KB, compressed, and keeps the newest 4 backups.
 ```

@@ -56,7 +56,7 @@ final readonly class DatabaseDamageHealthCheck implements HealthCheck
                 . ' Run Optimize Databases on the ' . SettingsPath::Database->value . ' page, which checks each file by itself, names the damaged one,'
                 . ' and says what repairs it.',
                 '/settings/database',
-                'Open database settings',
+                'Open Database Settings',
             )];
         }
         if ($runtime && !$main) {
@@ -64,7 +64,7 @@ final readonly class DatabaseDamageHealthCheck implements HealthCheck
                 RuntimeDatabase::DB_FILE_NAME . ' failed ' . ($damage['checked'] ? 'an integrity check' : 'a read or an integrity check') . '.' . $detail
                 . ' ' . self::RUNTIME_REPAIR,
                 '/settings/database',
-                'Open database settings',
+                'Open Database Settings',
             )];
         }
 
@@ -76,7 +76,7 @@ final readonly class DatabaseDamageHealthCheck implements HealthCheck
             . ' If that check fails, restore a recent backup on the ' . SettingsPath::Backups->value . ' page.'
             . ($runtime ? ' ' . self::RUNTIME_REPAIR : ''),
             '/settings/backups',
-            'Open backup settings',
+            'Open Backup Settings',
         )];
     }
 

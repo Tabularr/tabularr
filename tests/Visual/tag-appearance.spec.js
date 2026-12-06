@@ -5,8 +5,27 @@ test.beforeEach(async ({page}, testInfo) => {
     await applyStableStyle(page, testInfo);
 });
 
+/**
+ * Below 960 pixels the views, with New Group among them, sit in a menu behind a button, which
+ * this opens when they are not shown. A wider window shows them beside the pane.
+ * @param {import("@playwright/test").Page} page
+ */
+async function showViews(page) {
+    const button = page.locator("[data-ttag-views]");
+    if (!await button.isVisible() || await page.locator("#ttag-nav").isVisible()) {
+        return;
+    }
+    // A button left marked open by a swap closes on its first click.
+    if (await button.getAttribute("aria-expanded") === "true") {
+        await button.click();
+    }
+    await button.click();
+    await expect(page.locator("#ttag-nav")).toBeVisible();
+}
+
 test("tag editor offers group inheritance only after assigning a group", async ({page}, testInfo) => {
     await preparePage(page, "/settings/tags?view=all", themeOf(testInfo));
+    await showViews(page);
     await page.getByRole("button", {name: "New Group", exact: true}).click();
     const groupDialog = page.locator(".ttag-group-editor");
     // A retry runs against the same fixture database, which still holds the group an earlier
@@ -18,6 +37,7 @@ test("tag editor offers group inheritance only after assigning a group", async (
     // Creating a group opens its pane, whose New tag starts in that group. All tags is the
     // view whose New tag starts with no group, which is what this test needs.
     await waitForHtmxQuiet(page);
+    await showViews(page);
     await page.locator('.ttag-nav-item[data-view="all"]').click();
     await expect(page.locator('#ttag-pane[data-view="all"]')).toBeVisible();
     await waitForHtmxQuiet(page);
@@ -47,6 +67,7 @@ test("tag editor offers group inheritance only after assigning a group", async (
     // Edit Group is clickable only once the group's pane is in and the swap has gone quiet.
     const groupNav = page.locator(".ttag-nav-item").filter({hasText: groupName});
     const groupView = await groupNav.getAttribute("data-view");
+    await showViews(page);
     await groupNav.click();
     await expect(page.locator(`#ttag-pane[data-view="${groupView}"]`)).toBeVisible();
     await waitForHtmxQuiet(page);

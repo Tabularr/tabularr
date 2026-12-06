@@ -6,8 +6,10 @@ namespace App\Core\Platform;
 
 use App\Config\SettingsRegistry;
 use App\Core\Diagnostics\CommandOutputReader;
+use App\Core\Lifecycle\ServerProcessMemo;
 use App\Core\Process\CommandLine;
 use App\Core\Process\ProcessEnvironment;
+use App\Core\Utils\Json;
 
 /**
  * The Windows edition, version, and build that Windows' own About page shows on this computer.
@@ -23,6 +25,9 @@ use App\Core\Process\ProcessEnvironment;
 final class WindowsVersion
 {
     private const string KEY = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion';
+
+    /** The key under which a `php -S` server keeps what it read. */
+    private const string MEMO_KEY = 'windows-version';
 
     /** The first build of Windows 11. */
     private const int FIRST_BUILD_OF_WINDOWS_11 = 22000;
@@ -41,14 +46,45 @@ final class WindowsVersion
         public readonly ?int $revision,
     ) {}
 
-    /** The version of the computer this process runs on, or null when it is not Windows or cannot be read. */
+    /**
+     * The version of the computer this process runs on, or null when it is not Windows or cannot be read.
+     *
+     * A process asks the registry once. A `php -S` server runs each request from scratch, so it
+     * keeps what it read in {@see ServerProcessMemo} for its later requests, as a FrankenPHP worker
+     * keeps it in this class, and a read that failed is asked again on the next request.
+     */
     public static function ofThisComputer(): ?self
     {
         if (self::$ofThisComputer === false) {
-            self::$ofThisComputer = HostPlatform::current()->isWindows() ? self::read(new CommandOutputReader()) : null;
+            self::$ofThisComputer = HostPlatform::current()->isWindows()
+                ? self::readKept(ServerProcessMemo::forThisProcess(), static fn(): ?self => self::read(new CommandOutputReader()))
+                : null;
         }
 
         return self::$ofThisComputer;
+    }
+
+    /**
+     * The version an earlier request of this server kept, or what `$read` reads, which is kept when
+     * it is one.
+     *
+     * @param \Closure(): ?self $read
+     */
+    public static function readKept(ServerProcessMemo $memo, \Closure $read): ?self
+    {
+        $kept = Json::decodeStored($memo->get(self::MEMO_KEY) ?? '', $error);
+        if (is_array($kept) && is_string($kept['edition'] ?? null) && is_string($kept['version'] ?? null) && is_int($kept['build'] ?? null)) {
+            $revision = $kept['revision'] ?? null;
+
+            return new self($kept['edition'], $kept['version'], $kept['build'], is_int($revision) ? $revision : null);
+        }
+        $version = $read();
+        $encoded = $version === null ? null : Json::encodeStored(['edition' => $version->edition, 'version' => $version->version, 'build' => $version->build, 'revision' => $version->revision]);
+        if ($encoded !== null) {
+            $memo->put(self::MEMO_KEY, $encoded);
+        }
+
+        return $version;
     }
 
     /** Asks the registry through `reg.exe` of the Windows folder itself, so no other program of that name is run. */

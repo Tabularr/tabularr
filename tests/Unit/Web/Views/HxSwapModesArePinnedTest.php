@@ -329,6 +329,7 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
+            ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=next .pm-way__status', 'innerHTML'],
             ['hx-target=next .pm-way__status', 'innerHTML'],
         ],
@@ -336,6 +337,7 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#review-matches-search', 'outerHTML'],
         ],
         'partials/review-matches-seasons.php' => [
+            ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
         ],

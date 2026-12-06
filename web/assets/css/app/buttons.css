@@ -220,6 +220,20 @@
     background: none;
 }
 
+/* A button whose label and glyph rest in the muted text color and take the normal text color
+   under the pointer and while it has the focus, for an action that matters less than the name or
+   the value it follows, such as Edit on TMDB after a candidate's title on Metadata Matches. Only
+   the text roles change, so the fill, the outline, and the focus ring are those of the variants
+   beside it. */
+.btn--faint {
+    --ctl-text: var(--text-muted);
+    --ctl-text-hover: var(--text);
+}
+
+.btn--faint:focus-visible {
+    --ctl-text: var(--text);
+}
+
 /* A quiet button on artwork, such as the options button on the media panel's detail band. Its
    glyph takes the header text with the overlay combobox's shadow, a tight ring and a soft
    drop, so it stays readable over a pale picture. Under the pointer it lifts the header

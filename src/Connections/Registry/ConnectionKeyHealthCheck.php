@@ -76,7 +76,7 @@ final class ConnectionKeyHealthCheck implements HealthCheck
                     : count($missing) . ' connections have no API key',
                 message: $this->message($missing),
                 actionUrl: '/settings/connections',
-                actionLabel: 'Open connections',
+                actionLabel: 'Open Connections',
             ),
         ];
     }

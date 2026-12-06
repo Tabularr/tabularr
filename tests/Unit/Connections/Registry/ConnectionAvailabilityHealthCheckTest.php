@@ -75,7 +75,7 @@ final class ConnectionAvailabilityHealthCheckTest extends TestCase
                     . 'unreachable: HTTP 404. Syncs and updates that need it fail until the connection is '
                     . 'available again, and this clears when it is.',
                 actionUrl: '/settings/connections',
-                actionLabel: 'Open connections',
+                actionLabel: 'Open Connections',
             ),
         ], $this->check([$sonarr])->issues());
     }

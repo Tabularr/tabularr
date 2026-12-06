@@ -345,7 +345,7 @@ services:
                 # docs/DATABASE.md "Schema and migrations".
                 - App\Core\Database\Migration\SchemaMigrator
                 # Migration steps receive their connection at apply time, outside DI.
-                # V148, V151, V159, V161, V193, V196, V200, V207, V238, V251, V256, V260, V263, V265, V275, V277, V302, V304, and V305 build their runner and handler for that connection only.
+                # V148, V151, V159, V161, V193, V196, V200, V207, V238, V251, V256, V260, V263, V265, V275, V277, V302, V304, V305, and V306 build their runner and handler for that connection only.
                 - App\Core\Database\Migration\Steps\V148UniqueTaskPresetNames
                 - App\Core\Database\Migration\Steps\V151RottenTomatoesPercent
                 - App\Core\Database\Migration\Steps\V159ApiTokenScopes
@@ -365,6 +365,7 @@ services:
                 - App\Core\Database\Migration\Steps\V302ShortenLongPaths
                 - App\Core\Database\Migration\Steps\V304ShortenTitleFloor
                 - App\Core\Database\Migration\Steps\V305SubtitleLanguagesKeepDefault
+                - App\Core\Database\Migration\Steps\V306AudioLanguagesKeepDefault
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See
@@ -975,6 +976,9 @@ services:
                 - App\Core\Diagnostics\WebTierActivityStamp
                 - App\Core\Files\SilentShares
                 - App\Core\Lifecycle\PowerIntentFile
+                # A php -S server's answers between its requests, one small file of its own under the
+                # system temp folder, which no library and no other account reads.
+                - App\Core\Lifecycle\ServerProcessMemo
                 - App\Core\Logging\BootError
                 - App\Core\Logging\BootErrorLog
                 - App\Core\Logging\FileLogSink

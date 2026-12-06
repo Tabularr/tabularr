@@ -71,10 +71,11 @@ test("an input's value, a title and a placeholder are read as well as the text",
     expect(message).toContain('a path outside /media: "/srv/library"');
 });
 
-test("a page showing only the showcase's paths and reserved names passes in both themes", async ({page}, testInfo) => {
+test("a page showing only the showcase's paths, reserved names, and Tabularr's own websites passes in both themes", async ({page}, testInfo) => {
     await serve(page, `
         <p><span class="seg">/media</span><span class="seg">/Series</span><span class="seg">/Aster Station (2024) {tvdb-1}</span><span class="seg">/Season 01</span></p>
         <p>http://sonarr.example:8989 and http://localhost:7676/settings</p>
+        <p>Share a Preset on presets.tabularr.com</p>
         <p>Aster Station - S01E01 - 00:12:30 - x265 3.5 - BT.709 - 1.34 Mb/s - and/or - 0.1.0.8553-beta</p>
         <input value="/media/Movies">`);
 

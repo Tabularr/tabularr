@@ -43,7 +43,7 @@ final readonly class PlainHttpVisitorsHealthCheck implements HealthCheck
                     $address,
                 ),
                 actionUrl  : '/settings/security#security-access-policy',
-                actionLabel: 'Open security settings',
+                actionLabel: 'Open Security Settings',
             ),
         ];
     }

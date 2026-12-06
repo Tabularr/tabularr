@@ -44,7 +44,7 @@ final class BootErrorHealthCheck implements HealthCheck
                     . 'normal logs. The details were saved to ' . $this->bootErrorLog->path()
                     . '. Read them on the Status page, then clear the record.',
                 actionUrl: '/settings/status#health',
-                actionLabel: 'Read the details',
+                actionLabel: 'Read the Details',
             ),
         ];
     }

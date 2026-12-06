@@ -90,7 +90,7 @@ final readonly class UnplacedAlbumsHealthCheck implements HealthCheck, SharedCou
                 message    : "The media manager did not answer when the last scan looked up these albums' artists. "
                     . 'The next scan looks them up again.',
                 actionUrl  : '/settings/libraries',
-                actionLabel: 'Open Libraries settings',
+                actionLabel: 'Open Libraries Settings',
                 dismissable: true,
                 fingerprint: implode(',', array_keys($byConnection)),
             ),

@@ -69,7 +69,7 @@ $entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => 
 </div>
 <?= InlineStatus::html('', attributes: ['id' => 'episode-compare-status', 'role' => 'alert']) ?>
 <div class="data-table-stack data-table-stack--wide">
-<table class="data-table data-table--sm data-table--sticky data-table--stack eo-compare">
+<table class="data-table data-table--sticky data-table--stack eo-compare">
     <thead><tr>
         <th>File</th>
         <?php if ($shown['date']): ?><th>Aired</th><?php endif; ?>

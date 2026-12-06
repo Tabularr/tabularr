@@ -66,7 +66,7 @@ class BackUpDatabaseSystemTask implements ExecutableTask
         $result = $this->backupService->createBackup(null, $context->getJobId(), $this->progress($reporter));
         $this->resultHandler->log($result, __METHOD__);
         if ($result->isFailure()) {
-            $reporter->emit('failed', 100, 'Backup failed: ' . ReaderMessage::of($result), null, 'error');
+            $reporter->emit('failed', 100, self::failedLine($result), null, 'error');
             return Result::runtimeFailure(ReaderMessage::of($result))->withCause($result)->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -76,13 +76,45 @@ class BackUpDatabaseSystemTask implements ExecutableTask
         $value = $result->getValue();
         $sizeBytes = Cast::toInt($value['backup_size_bytes'] ?? 0);
         $compressed = ($value['compressed'] ?? false) === true;
-        $summary = 'Database backup created';
+        $summary = 'Back Up Database made a backup';
         if ($sizeBytes > 0) {
-            $size = $this->byteFormatter->format($sizeBytes);
-            $summary .= ' (' . $size . ($compressed ? ', compressed' : '') . ')';
+            $summary .= ' of ' . $this->byteFormatter->format($sizeBytes) . ($compressed ? ', compressed' : '');
         }
-        $message = $summary . '; retention applied.' . $this->exportLibraryList($reporter);
+        $message = $summary . ', and ' . self::keptSentence($this->config->settingInt('backups.retention_count')) . $this->exportLibraryList($reporter);
         return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * How many backups Settings, Backups keeps, which the backup that just ran applied: 0 keeps
+     * every backup.
+     */
+    private static function keptSentence(int $keep): string
+    {
+        return match (true) {
+            $keep < 1 => 'keeps every backup.',
+            $keep === 1 => 'keeps only the newest backup.',
+            default => 'keeps the newest ' . $keep . ' backups.',
+        };
+    }
+
+    /**
+     * The line a failed backup shows on the Backups page and in the task monitor, which says in
+     * Tabularr's words what failed and what a person can do. The system's own message, such as a
+     * folder's path and the reason the system gave, stays in the run's error, which Run Info shows,
+     * and in the log.
+     *
+     * @param Result<mixed> $result
+     */
+    private static function failedLine(Result $result): string
+    {
+        if (ReaderMessage::isDiskFull($result)) {
+            return 'The backup failed, because a disk was full, so no backup file was kept. Free some space, then run Back Up Database again.';
+        }
+        if ($result->isFileSystemFailure()) {
+            return "The backup failed, because Tabularr could not use a folder or a file it needs, so no backup file was kept. The run's Run Info names it.";
+        }
+
+        return "The backup failed, so no backup file was kept. The run's Run Info says why.";
     }
 
     /**

@@ -47,7 +47,7 @@ final class OwedRefreshHealthCheck implements HealthCheck
                     . ' The ' . SettingsPath::Libraries->value . ' page says what each refresh is for, with a Run button that starts it'
                     . ' and a Dismiss button for a refresh whose data you do not need.',
                 actionUrl  : '/settings/libraries',
-                actionLabel: 'Open Libraries settings',
+                actionLabel: 'Open Libraries Settings',
             ),
         ];
     }

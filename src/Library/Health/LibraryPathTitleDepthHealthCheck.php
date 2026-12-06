@@ -68,7 +68,7 @@ final readonly class LibraryPathTitleDepthHealthCheck implements HealthCheck
                     : CountFormatter::format($count) . ' library paths read their titles at the wrong depth',
                 message    : self::message($findings),
                 actionUrl  : $count === 1 ? '/settings/libraries?title_depth=' . rawurlencode($findings[0]->libraryPath) : '/settings/libraries',
-                actionLabel: $count === 1 ? 'Edit path' : 'Review library paths',
+                actionLabel: $count === 1 ? 'Edit Path' : 'Review Library Paths',
                 dismissable: true,
                 fingerprint: implode(',', $fingerprint),
             ),

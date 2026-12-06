@@ -49,7 +49,7 @@ final readonly class ProviderPrimaryHealthCheck implements HealthCheck
                 title      : ProviderPrimaryWords::title($name, $titles),
                 message    : ProviderPrimaryWords::warning($name, $titles),
                 actionUrl  : '/help/guides/connections/tabularr-metadata-provider#how-agents-work',
-                actionLabel: 'Read about agents',
+                actionLabel: 'Read About Agents',
                 dismissable: false,
                 fingerprint: implode(',', $titles),
             );
