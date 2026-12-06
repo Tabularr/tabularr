@@ -169,6 +169,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — A scan reads MediaInfo faster while it reads the media servers.** A scan wrote each
+  file's MediaInfo in a transaction of its own, and each one waited while a media server step
+  wrote, with no new read started in the meantime. It now writes fifty files at once, or the files
+  read in one second when fewer, and while another step writes it keeps what it read and goes on
+  reading, up to 500 files. In a lab Scan & Update of 10,000 changed files beside Plex, Jellyfin, and Emby,
+  the MediaInfo step took 513 s rather than 796 s, and the time spent waiting to write fell from
+  481 s to 165 s.
+
 - **Performance — The Posters view opens sooner the first time for a filter.** The browser asks
   for the first two blocks of the Posters view at once, and each of Tabularr's two workers worked
   out the filter's titles on its own. Now one worker works them out and keeps them, with the values
