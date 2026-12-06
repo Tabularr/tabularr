@@ -264,7 +264,7 @@ class ServarrProcessor
             return Result::noOp('No Sonarr or Radarr connection covers "' . $titlePath . '".');
         }
         if ($context->isLidarr()) {
-            return Result::noOp('Lidarr suggests no file names, so "' . $titlePath . '" is left alone.');
+            return Result::noOp('Tabularr renames files through Sonarr and Radarr, not Lidarr, so "' . $titlePath . '" is left alone.');
         }
 
         $found = $this->titleResolver->resolve($context, $titlePath)->log($this->resultHandler, __METHOD__);
