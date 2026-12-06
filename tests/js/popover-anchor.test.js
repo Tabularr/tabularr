@@ -422,6 +422,108 @@ describe('trackAnchor()', () => {
     });
 });
 
+/**
+ * A popover whose content grows or shrinks while it is open, such as a folder picker that opens
+ * a folder, places itself again by the same rules, so it never runs off the window. It keeps the
+ * side it opened on while it still fits there, so browsing does not make it jump above and below
+ * its anchor.
+ */
+describe('trackAnchor() when the content changes size', () => {
+    /** @type {Array<{callback: () => void, observed: Element[], disconnected: boolean}>} */
+    let observers;
+    let anchor, popover, realObserver;
+
+    /** Delivers a size change to every observer that still watches, then waits for the frame. */
+    async function contentResized() {
+        observers.filter((observer) => !observer.disconnected).forEach((observer) => observer.callback());
+        await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+    }
+
+    /** @param {number} height */
+    function contentHeight(height) {
+        Object.defineProperty(popover, 'scrollHeight', {value: height, configurable: true});
+    }
+
+    beforeEach(() => {
+        observers = [];
+        realObserver = globalThis.ResizeObserver;
+        globalThis.ResizeObserver = class {
+            constructor(callback) {
+                this.entry = {callback, observed: [], disconnected: false};
+                observers.push(this.entry);
+            }
+            observe(element) {
+                this.entry.observed.push(element);
+            }
+            disconnect() {
+                this.entry.disconnected = true;
+            }
+        };
+        anchor = document.createElement('button');
+        popover = document.createElement('div');
+        document.body.append(anchor, popover);
+        // Near the bottom of the window: 158 pixels of room below, 556 above.
+        stubRect(anchor, {left: 100, top: window.innerHeight - 200, width: 40, height: 30});
+    });
+
+    afterEach(() => {
+        globalThis.ResizeObserver = realObserver;
+        anchor.remove();
+        popover.remove();
+    });
+
+    it('watches the popover while it is tracked and stops when tracking stops', () => {
+        const stop = trackAnchor(anchor, popover, {gap: 4});
+        expect(observers.map((observer) => observer.observed)).toEqual([[popover]]);
+
+        stop();
+        expect(observers[0].disconnected).toBe(true);
+    });
+
+    it('places a popover that grows past the room below it again, over its anchor', async () => {
+        contentHeight(100);
+        pinPopoverToAnchor(anchor, popover, {gap: 4});
+        const stop = trackAnchor(anchor, popover, {gap: 4});
+        expect(popover.style.bottom).toBe('auto');
+
+        contentHeight(600);
+        await contentResized();
+
+        expect(popover.style.top).toBe('auto');
+        expect(popover.style.bottom).toBe(`${200 + 4}px`);
+        expect(popover.style.maxHeight).toBe(`${window.innerHeight - 200 - 4 - 8}px`);
+        stop();
+    });
+
+    it('keeps the side it opened on while it still fits there', async () => {
+        contentHeight(300);
+        pinPopoverToAnchor(anchor, popover, {gap: 4});
+        const stop = trackAnchor(anchor, popover, {gap: 4});
+        expect(popover.style.top).toBe('auto');
+
+        // It would fit below now, and a fresh pin would open it there.
+        contentHeight(100);
+        await contentResized();
+
+        expect(popover.style.top).toBe('auto');
+        expect(popover.style.bottom).toBe(`${200 + 4}px`);
+        stop();
+    });
+
+    it('keeps a scrolled popover where it was scrolled when its content changes', async () => {
+        contentHeight(2000);
+        pinPopoverToAnchor(anchor, popover, {gap: 4});
+        const stop = trackAnchor(anchor, popover, {gap: 4});
+        popover.scrollTop = 120;
+
+        contentHeight(2400);
+        await contentResized();
+
+        expect(popover.scrollTop).toBe(120);
+        stop();
+    });
+});
+
 describe('opensTowardStart()', () => {
     let anchor;
 

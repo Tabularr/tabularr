@@ -157,11 +157,12 @@ export function opensTowardStart(anchor) {
  * opens it under the anchor always and lets it scroll inside itself when it is taller than the
  * room there, for an anchor whose popover would cover the page's header if it flipped above,
  * such as the media table's bar. `end: true` lines its right edge up with the anchor's, for an
- * anchor at the end of its row.
+ * anchor at the end of its row. `side` is the side the popover stands on now, which it keeps
+ * while it still fits there, so a popover placed again does not jump over its anchor and back.
  *
  * @param {HTMLElement} anchor  the element the popover belongs to
  * @param {HTMLElement} popover the popover to place
- * @param {{gap?: number, zIndex?: string, minWidth?: boolean, maxHeight?: number, above?: boolean, below?: boolean, end?: boolean}} [options]
+ * @param {{gap?: number, zIndex?: string, minWidth?: boolean, maxHeight?: number, above?: boolean, below?: boolean, end?: boolean, side?: "above" | "below" | null}} [options]
  * @returns {void}
  */
 export function pinPopoverToAnchor(anchor, popover, options = {}) {
@@ -196,9 +197,13 @@ export function pinPopoverToAnchor(anchor, popover, options = {}) {
     const spaceAbove = Math.max(0, anchorTop - gap - VIEWPORT_MARGIN);
     const opensUp = options.below
         ? false
-        : options.above
-            ? spaceAbove >= popoverHeight || spaceAbove > spaceBelow
-            : spaceBelow < popoverHeight && spaceAbove > spaceBelow;
+        : options.side === "above" && popoverHeight <= spaceAbove
+            ? true
+            : options.side === "below" && popoverHeight <= spaceBelow
+                ? false
+                : options.above
+                    ? spaceAbove >= popoverHeight || spaceAbove > spaceBelow
+                    : spaceBelow < popoverHeight && spaceAbove > spaceBelow;
     const space = opensUp ? spaceAbove : spaceBelow;
 
     if (options.zIndex) {
@@ -270,9 +275,29 @@ export function unpinPopover(popover) {
 }
 
 /**
+ * The side of its anchor a pinned popover stands on, or null for one not pinned yet.
+ *
+ * @param {HTMLElement} popover
+ * @returns {"above" | "below" | null}
+ */
+function pinnedSide(popover) {
+    if (popover.style.position !== "fixed") {
+        return null;
+    }
+
+    return popover.style.bottom !== "" && popover.style.bottom !== "auto" ? "above" : "below";
+}
+
+/**
  * Keep a pinned popover glued to its anchor while it is open: scrolling the
  * page or the modal body, resizing the window, and dragging the modal all move
  * the anchor out from under a fixed layer that was placed once.
+ *
+ * A popover whose content grows or shrinks while it is open, such as a folder picker that opens
+ * a folder or a list that a typed filter narrows, is placed again by the same rules once a
+ * frame, so it never runs off the window. Each time it keeps the side it stands on while it
+ * still fits there, so browsing does not make it jump above and below its anchor, and a
+ * clamped popover keeps where its own scrolling left it.
  *
  * `afterPin` runs after each reposition, for a popover that adjusts the pin it was handed.
  * The help tooltip is the one that does: it recenters on its trigger's midpoint, and without
@@ -295,11 +320,26 @@ export function trackAnchor(anchor, popover, options = {}) {
         if (event?.type === "scroll" && event.target instanceof Node && popover.contains(event.target)) {
             return;
         }
-        pinPopoverToAnchor(anchor, popover, options);
+        pinPopoverToAnchor(anchor, popover, {...options, side: pinnedSide(popover)});
         if (options.afterPin) {
             options.afterPin();
         }
     };
+
+    // A size change is placed once a frame, after layout. Placing it inside the observer's own
+    // callback changes the size it observes in the same frame, which the browser reports as a
+    // loop.
+    let frame = 0;
+    const resized = () => {
+        if (frame === 0) {
+            frame = requestAnimationFrame(() => {
+                frame = 0;
+                reposition();
+            });
+        }
+    };
+    const sizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(resized) : null;
+    sizeObserver?.observe(popover);
 
     const scrollHost = anchor.closest(".app-layout, .shared-builder-body, .modal-body, [data-scroll-host]");
     window.addEventListener("resize", reposition);
@@ -310,6 +350,11 @@ export function trackAnchor(anchor, popover, options = {}) {
     }
 
     return () => {
+        sizeObserver?.disconnect();
+        if (frame !== 0) {
+            cancelAnimationFrame(frame);
+            frame = 0;
+        }
         window.removeEventListener("resize", reposition);
         window.removeEventListener("scroll", reposition, {capture: true});
         window.removeEventListener("modaloffsetchange", reposition);
