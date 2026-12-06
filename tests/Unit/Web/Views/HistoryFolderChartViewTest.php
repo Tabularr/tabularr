@@ -61,7 +61,7 @@ final class HistoryFolderChartViewTest extends TestCase
         $html = self::render();
 
         self::assertStringContainsString('1 period', $html);
-        self::assertStringContainsString('<td>Oct 2026</td>', $html);
+        self::assertStringContainsString('<td class="data-table__fit">Oct 2026</td>', $html);
         self::assertStringContainsString('>12</td>', $html);
     }
 

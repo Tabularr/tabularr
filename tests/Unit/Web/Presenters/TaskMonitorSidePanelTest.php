@@ -65,7 +65,7 @@ final class TaskMonitorSidePanelTest extends TestCase
         yield 'schedule-manual' => ['schedule-manual', 'Started manually from its schedule'];
         yield 'cli' => ['cli', 'Started manually from the command line'];
         yield 'schedule' => ['schedule', 'Started on schedule'];
-        yield 'schedule-catchup' => ['schedule-catchup', 'Started on schedule to catch up'];
+        yield 'schedule-catchup' => ['schedule-catchup', 'Started on schedule as a catch-up run'];
         yield 'auto' => ['auto', 'Started automatically'];
         yield 'auto-missing' => ['auto-missing', 'Started automatically'];
         yield 'watch' => ['watch', 'Started automatically after files changed'];

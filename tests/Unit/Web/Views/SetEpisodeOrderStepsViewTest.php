@@ -73,7 +73,7 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
         self::assertStringNotContainsString('so-open', $html);
         self::assertStringContainsString('data-so-label="Result"', $html);
         preg_match('~<template data-set-order-confirm>(.*?)</template>~s', $html, $confirm);
-        self::assertStringContainsString('<span class="so-order-name">The Movie Database</span> <span class="so-order-kind">(Production Seasons)</span>', $confirm[1] ?? '');
+        self::assertStringContainsString('<span class="so-order-name"><bdi>The Movie Database</bdi></span> <span class="so-order-kind">(Production Seasons)</span>', $confirm[1] ?? '');
         self::assertStringContainsString('TV Shows', $confirm[1] ?? '');
     }
 

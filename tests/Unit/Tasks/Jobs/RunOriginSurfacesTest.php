@@ -51,7 +51,7 @@ final class RunOriginSurfacesTest extends TestCase
         'cli'              => ['Command Line', 'Started manually from the command line', true, ''],
         'read-detailed-retry' => ['You', 'Started manually by Read Detailed MediaInfo and Run Again', true, ''],
         'schedule'         => ['Schedule', 'Started on schedule', false, 'A schedule started this run.'],
-        'schedule-catchup' => ['Schedule', 'Started on schedule to catch up', false, 'A schedule started this run to catch up a missed time.'],
+        'schedule-catchup' => ['Schedule', 'Started on schedule as a catch-up run', false, 'A schedule started this run to catch up a missed time.'],
         'watch'            => ['File Watcher', 'Started automatically after files changed', false, 'The file watcher started this run after files changed.'],
         'recent-changes'   => ['Get Recent Changes from Managers and Servers', 'Started automatically by Get Recent Changes from Managers and Servers', false, 'Get Recent Changes from Managers and Servers started this run after a connection reported a change.'],
         'auto'             => ['Tabularr', 'Started automatically', false, 'Tabularr started this run on its own.'],

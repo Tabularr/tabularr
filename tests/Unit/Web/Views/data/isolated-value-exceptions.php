@@ -21,6 +21,11 @@ return [
         'why' => 'The words are the ones Tabularr reads in a track title, such as SDH, and name nothing a person named.',
     ],
     [
+        'view' => 'partials/events-table.php',
+        'value' => '$entry->sourceTag',
+        'why' => 'The value is the tag of the process that wrote the event, such as web or worker, which Tabularr sets and which names nothing a person named.',
+    ],
+    [
         'view' => 'pages/developer/matcher-calibration.php',
         'value' => '$listed->titles',
         'why' => 'The value is a count of titles.',

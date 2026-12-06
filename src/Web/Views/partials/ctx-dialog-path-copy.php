@@ -130,7 +130,7 @@ require __DIR__ . '/_path-display.php';
                         </div>
                         <div>
                             <dt>To</dt>
-                            <dd><code class="parts parts--inline" data-path-operation-result><span><?= ViewEscape::shownPath($showPath($operationResultPath)) ?></span> <?= LineParts::html([$operationResultCountLabel]) ?></code></dd>
+                            <dd><code class="parts parts--inline" data-path-operation-result><?php if ($operationResultCountLabel === ''): ?><?= ViewEscape::shownPath($showPath($operationResultPath)) ?><?php else: ?><span><?= ViewEscape::shownPath($showPath($operationResultPath)) ?></span> <?= LineParts::html([$operationResultCountLabel]) ?><?php endif; ?></code></dd>
                         </div>
                     </dl>
                     <?= InlineStatus::html('', small: true, attributes: ['data-path-operation-fit-note' => true, 'role' => 'status']) ?>

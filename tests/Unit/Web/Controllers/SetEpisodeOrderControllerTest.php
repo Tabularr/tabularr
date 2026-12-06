@@ -85,11 +85,11 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertMatchesRegularExpression('#<th class="data-table__fit so-check"><input type="checkbox" id="set-episode-order-select-all" aria-label="Check every series the filter shows"[^>]* data-set-order-check-all data-action-change="set-episode-order.check-all"></th>#', $html);
         self::assertStringContainsString('<th>New Order</th><th>Result</th></tr></thead>', $html);
         self::assertStringNotContainsString('<input type="checkbox" checked', $html, 'Every series starts unchecked.');
-        self::assertStringContainsString('<td class="so-name"><span class="so-name__text" title="Zebra" data-title-value>Zebra</span></td>', $html);
+        self::assertStringContainsString('<td class="so-name"><span class="so-name__text" title="Zebra" data-title-value><bdi>Zebra</bdi></span></td>', $html);
         self::assertStringContainsString('<select class="control control--sm so-wish" aria-label="Order for every series"', $html);
 
         $read = $this->drawRows('1=order:tvdbDvd', kept: false);
-        self::assertMatchesRegularExpression('#<span class="so-name__text" title="([^"]+)" data-title-value>\1</span>#', $read);
+        self::assertMatchesRegularExpression('#<span class="so-name__text" title="([^"]+)" data-title-value><bdi>\1</bdi></span>#', $read);
         self::assertStringContainsString('<td class="so-now" title="The Movie Database (Aired), the library&#039;s default" data-title-value data-so-label="Order Now"><span class="so-now__text">The Movie Database (Aired), the library&#039;s default</span></td>', $read, 'Order Now gives the name of the order first.');
         self::assertMatchesRegularExpression('#<td class="so-episodes" data-so-label="Result">\s*<span class="badge badge--sm">4 not known</span> <span class="data-table__muted">of 4</span>\s*</td>#', $read);
     }
@@ -273,7 +273,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->orders->items = ['900' => '1', '901' => '2'];
         $read = $this->drawRows('1=order:tvdbDvd', kept: false);
 
-        self::assertStringContainsString('<td data-so-label="Libraries"><span class="so-library" title="Library 1" data-title-value>Library 1</span><span class="so-library" title="Library 2" data-title-value>Library 2</span></td>', $read);
+        self::assertStringContainsString('<td data-so-label="Libraries"><span class="so-library" title="Library 1" data-title-value><bdi>Library 1</bdi></span><span class="so-library" title="Library 2" data-title-value><bdi>Library 2</bdi></span></td>', $read);
         $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/set-episode-order.css');
 
         self::assertMatchesRegularExpression('/@container \(width >= 960px\) \{.*\.so-series \.so-library \{\s*display: block;\s*overflow: hidden;\s*text-overflow: ellipsis;\s*white-space: nowrap;\s*\}/s', $css);

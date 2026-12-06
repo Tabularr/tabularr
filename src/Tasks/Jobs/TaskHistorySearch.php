@@ -20,7 +20,7 @@ final class TaskHistorySearch
         'cli' => 'Started manually from the command line',
         'read-detailed-retry' => 'Started manually by Read Detailed MediaInfo and Run Again',
         'schedule' => 'Started on schedule',
-        'schedule-catchup' => 'Started on schedule to catch up',
+        'schedule-catchup' => 'Started on schedule as a catch-up run',
         'auto' => 'Started automatically',
         'auto-missing' => 'Started automatically',
         'watch' => 'Started automatically after files changed',

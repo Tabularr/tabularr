@@ -84,7 +84,7 @@ final class ImportReportModalViewTest extends TestCase
             ['label' => 'Schedules', 'count' => 0],
         ]));
 
-        self::assertStringContainsString('<th scope="row">Schedules</th>', $html);
+        self::assertStringContainsString('<th scope="row" class="data-table__fill" title="Schedules" data-title-value>Schedules</th>', $html);
         self::assertStringContainsString('<td class="data-table__num">0</td>', $html);
         self::assertStringContainsString('<td class="data-table__num">65</td>', $html);
         // The media-table class brings row hover and a tinted header column that

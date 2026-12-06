@@ -44,7 +44,7 @@ final class WatchHistoryControllerTest extends WatchHistoryDatabaseTest
         $save = $this->saved();
         $html = $this->controller()->table(self::get())->getBody();
 
-        self::assertStringContainsString('Plex, everything', $html);
+        self::assertStringContainsString('<bdi>Plex</bdi>, everything', $html);
         self::assertStringContainsString('2 accounts', $html);
         self::assertStringContainsString('data-tooltip="Alex: Friends outside the Plex Home are left alone."', $html);
         self::assertStringContainsString('data-watch-save="' . $save->name . '"', $html);
@@ -127,7 +127,7 @@ final class WatchHistoryControllerTest extends WatchHistoryDatabaseTest
         $this->server->kinds = ['1' => WatchAccountKind::Owner, '2' => WatchAccountKind::Friend];
         $html = $this->controller()->accounts(new Request('GET', '/', ['connection' => '2']))->getBody();
 
-        self::assertStringContainsString('<td>Friend</td>', $html);
+        self::assertStringContainsString('<td class="data-table__fit">Friend</td>', $html);
         self::assertSame(1, substr_count($html, 'Access of the server owner'));
         self::assertStringContainsString('is asked of Plex for this run and forgotten when it ends.', $html);
     }

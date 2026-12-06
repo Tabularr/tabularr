@@ -244,7 +244,7 @@ final class SelectionTrashControllerTest extends TestCase
         $art = $this->at('art');
         self::assertInstanceOf(ModalArt::class, $art);
         self::assertSame('Show', $art->name);
-        self::assertSame('2007', $art->meta, 'The dialog counts the files of its mode.');
+        self::assertSame(['2007'], $art->meta, 'The dialog counts the files of its mode.');
         self::assertSame('/artwork/7/banner', $art->backdrop);
         self::assertSame('/artwork/7/poster', $art->poster);
     }

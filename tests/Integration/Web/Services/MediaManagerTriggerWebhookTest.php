@@ -156,8 +156,8 @@ final class MediaManagerTriggerWebhookTest extends SettingsControllerFixture
 
         self::assertSame(['Sonarr', 'Sonarr 4K'], array_column($answer['apps'], 'name'));
         self::assertSame(['Sonarr reached Tabularr at http://192.168.1.10:7676.', 'Sonarr 4K reached Tabularr at http://192.168.1.10:7676.'], array_column($answer['apps'], 'line'));
-        self::assertStringContainsString('<input type="checkbox" value="sonarr" data-wizard-app-connection checked> Sonarr<span', $page);
-        self::assertStringContainsString('<input type="checkbox" value="sonarr4k" data-wizard-app-connection checked> Sonarr 4K<span', $page);
+        self::assertStringContainsString('<input type="checkbox" value="sonarr" data-wizard-app-connection checked> <bdi>Sonarr</bdi><span', $page);
+        self::assertStringContainsString('<input type="checkbox" value="sonarr4k" data-wizard-app-connection checked> <bdi>Sonarr 4K</bdi><span', $page);
         self::assertStringContainsString('>Add to Sonarr</button>', $page);
     }
 

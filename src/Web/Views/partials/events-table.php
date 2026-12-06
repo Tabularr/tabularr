@@ -142,7 +142,7 @@ foreach (EventDomain::cases() as $domain) {
                                 <dd><?= ViewEscape::escape($entry->origin) ?></dd>
                             <?php endif; ?>
                             <dt>Source</dt>
-                            <dd><?= ViewEscape::name($entry->sourceTag) ?>:<?= ViewEscape::escape(Cast::toString($entry->pid)) ?></dd>
+                            <dd><?= ViewEscape::escape($entry->sourceTag) ?>:<?= ViewEscape::escape(Cast::toString($entry->pid)) ?></dd>
                             <?php if ($entry->jobId !== null): ?>
                                 <dt>Task</dt>
                                 <dd><?= Badge::html('Task #' . (int) $entry->jobId, BadgeTone::Accent, icon: Icon::Tasks, attributes: [

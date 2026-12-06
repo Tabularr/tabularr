@@ -75,7 +75,7 @@ final class SettingsConnectionsAvailabilityViewTest extends TestCase
         $html = $this->renderRow(true, [], ['deleting' => [$this->clear('gone', ConnectionDataClearReason::Deleted)]]);
 
         self::assertStringContainsString('data-connection-clearing="">Deleting 25%</span>', $html);
-        self::assertStringContainsString('<span>Gone Sonarr</span>', $html);
+        self::assertStringContainsString('<span><bdi>Gone Sonarr</bdi></span>', $html);
         self::assertStringNotContainsString('data-connection-id="gone"', $html);
     }
 

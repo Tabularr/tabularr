@@ -218,7 +218,7 @@ final class TaskMonitorModalViewTest extends TestCase
             'default_options' => ['task_mode' => 'normal', 'advanced' => true, 'include_extensions' => ['mkv']],
         ]);
 
-        self::assertLessThan(strpos($html, 'Task Options</h4>'), strpos($html, 'File Filters</h4>'));
+        self::assertLessThan(strpos($html, 'Task Options</bdi></h4>'), strpos($html, 'File Filters</bdi></h4>'));
         self::assertStringContainsString('<details class="tm-side-more">', $html);
         self::assertStringContainsString('Advanced choice', $html);
     }
