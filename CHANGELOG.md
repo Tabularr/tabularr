@@ -243,6 +243,13 @@ All notable changes to this project are documented here. The format follows
   space, then run Back Up Database again.*, and the system's own message stays in the run's *Run
   Info* and in the log.
 
+- **Docs — The website's pictures show Tabularr as it is now.** The pictures of the task monitor,
+  the Run Task dialog, the detail band, Episode Matching, the Libraries page, the Help page, and
+  the others that changed since the release are taken again, and the detail band's pictures show
+  its Metadata Sources line. *Your First Hour* shows Setup's own *Add Library* dialog in its
+  *Choose your libraries* step, where it showed the *Add Library Path* dialog of the *Libraries*
+  settings page, which a person in Setup never sees.
+
 - **UI — The switch at the top of a settings page reads Show Advanced.** It read *Show advanced*.
 
 - **UI — Menu items and choices take one name each.** The preset menus end with *Edit Column

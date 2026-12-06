@@ -185,7 +185,8 @@ const DIALOGS = {
             const button = page.locator('[data-setting-key="backups.save_watch_history"]');
             await expect(button).toHaveAttribute("aria-disabled", "true");
             await button.evaluate((element) => element.setAttribute("data-action", "watch-history.open-save"));
-            await button.click();
+            // Playwright waits for an aria-disabled button to be enabled, so the click goes to the element.
+            await button.evaluate((element) => element.click());
         }, {ready: (dialog) => expect(dialog.locator("#watch-history-save-title")).toBeVisible()}],
     ],
     "/settings/tags": [["new-tag", named("New Tag")]],

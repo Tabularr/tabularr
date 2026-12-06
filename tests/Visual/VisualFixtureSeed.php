@@ -295,9 +295,10 @@ final class VisualFixtureSeed
             VALUES (900, 'anime-shows', 'Anime Shows', 'Deterministic browser-test library', NULL,
                     '2026-01-15 12:00:00', '2026-01-15 12:00:00');
 
-            INSERT INTO library_paths (id, library_id, path, media_type, title_depth, deleted_at, created_at, updated_at)
+            INSERT INTO library_paths (id, library_id, path, media_type, title_depth, deleted_at, created_at, updated_at,
+                                       first_scan_started_at, first_scanned_at)
             VALUES (900, 900, '/media/media/media/Series/ANIME', 'series', 1, NULL,
-                    '2026-01-15 12:00:00', '2026-01-15 12:00:00');
+                    '2026-01-15 12:00:00', '2026-01-15 12:00:00', '2026-01-15 12:00:00', '2026-01-15 12:05:00');
 
             INSERT INTO media_titles
                 (id, title, title_normalized, title_path, release_year, tvdb_id, tmdb_id, imdb_id, kind,

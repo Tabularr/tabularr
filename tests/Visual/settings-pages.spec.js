@@ -94,11 +94,6 @@ for (const {slug, route, label} of pages) {
     });
 
     test(`save feedback keeps controls in place: ${slug}`, async ({page}, testInfo) => {
-        // At 960 pixels the Media Table page's Show Advanced, Reset Defaults, and Save take two
-        // lines beside its title, so Save's status adds a third line, which grows the header and
-        // moves the title. The case is marked as failing until the header is laid out for that, so
-        // it turns red, and its mark comes off, once the status fits.
-        test.fail(slug === "media-table" && testInfo.project.name === "compact-light", "The compact Media Table header grows for Save's status.");
         await preparePage(page, route, themeOf(testInfo));
         const status = page.locator('.settings-action-bar-actions > .settings-save-status');
         test.skip(await status.count() === 0, 'This page has no save feedback.');
@@ -109,6 +104,13 @@ for (const {slug, route, label} of pages) {
         const save = page.locator('#settings-save-btn, #desktop-settings-save');
         test.skip(!(await save.isVisible()), 'This page has no Save button.');
         const button = await save.boundingBox();
+        // A page whose Show Advanced, Reset Defaults, and Save take two lines beside its title, as
+        // several do at 960 pixels, has no room for the status under them, so the status adds a
+        // third line, which grows the header and moves the title. Such a page is marked as failing
+        // until its header is laid out for that, so it turns red, and its mark comes off, once the
+        // status fits.
+        const firstAction = await page.locator('.settings-action-bar-actions > :not(.settings-save-status)').first().boundingBox();
+        test.fail(firstAction !== null && button !== null && button.y > firstAction.y + firstAction.height, "The header's buttons take two lines, so Save's status grows it.");
         const text = page.locator('.settings-action-bar .settings-header-text');
         const title = await text.boundingBox();
         const header = page.locator('.settings-action-bar');

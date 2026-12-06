@@ -1,6 +1,6 @@
 /**
  * The shots of "Your first hour" and the ones it showed before it followed Setup:
- * add-path, also in "Add a library", detail-sources and filter-builder on the home page and in the
+ * setup-add-library, Setup's own Add Library dialog in "Choose your libraries", add-path, in "Add a library", detail-sources and filter-builder on the home page and in the
  * manual, monitor-dry in "Dry runs", and monitor-convert on the home page. Each shot has one scenario.
  */
 
@@ -14,6 +14,24 @@ shot("add-path", {viewport: {width: 1600, height: 1200}}, async (page) => {
     await settle(page);
 
     return dialog(page);
+});
+
+// Setup's own Add Library dialog, opened from the Choose Your Libraries step before anything is
+// typed, which asks for the library's name, its kind of media, its default view, and its folder.
+// The folder's description gives a Linux and a Windows example path, which the privacy gate
+// refuses as paths outside /media, so the picture shows a path under /media in its place.
+shot("setup-add-library", {
+    viewport: {width: 1600, height: 1200},
+    redact: {
+        "#setup-library-form .modal-form-row:has(#setup-library-folder) .modal-form-desc": "The full path of the folder on this computer, such as /media/Movies.",
+    },
+}, async (page) => {
+    await open(page, "/setup/libraries");
+    await page.getByRole("button", {name: "Add Library", exact: true}).click();
+    await page.locator("#setup-library-modal .modal-content").waitFor();
+    await settle(page);
+
+    return page.locator("#setup-library-modal .modal-content");
 });
 
 // The media panel's Sources tab for the first episode of Star Trek: The Next Generation, which
