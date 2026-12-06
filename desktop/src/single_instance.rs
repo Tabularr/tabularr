@@ -10,8 +10,8 @@
 //! This module keeps the plugin's contract in the account's own temporary folder, which macOS
 //! makes for each account and lets only that account enter. The first process takes an exclusive
 //! `flock` on a lock file there and listens on a socket beside it. A later process finds the lock
-//! taken, sends its working folder and its arguments over the socket in the plugin's format, and
-//! exits. The kernel lets go of the lock when the first process ends, however it ends, so a socket
+//! taken, sends its working folder and its arguments over the socket in the plugin's format, waits
+//! until the first process has read them, and exits. The kernel lets go of the lock when the first process ends, however it ends, so a socket
 //! that a crash left behind is replaced by the next launch rather than blocking it. Windows and
 //! Linux keep the plugin, whose named mutex and session bus name already belong to one account.
 
@@ -125,6 +125,11 @@ fn paths_in(folder: &Path, name: &str) -> (PathBuf, PathBuf) {
 
 /// Send this launch's working folder and arguments to the first process, in the plugin's format:
 /// the folder, two NUL bytes, then the arguments joined by NUL bytes.
+///
+/// The connection stays open until the first process has read the launch and closed its end,
+/// because macOS refuses to hand the first process a connection whose sender closed it before
+/// the first process took it, and drops what was sent with it. Shutting down only the sending
+/// side still tells the first process where the launch ends.
 fn hand_on(socket: &Path, cwd: &str, args: &[String], wait: Duration) -> std::io::Result<()> {
     let deadline = Instant::now() + wait;
     let mut stream = loop {
@@ -136,7 +141,28 @@ fn hand_on(socket: &Path, cwd: &str, args: &[String], wait: Duration) -> std::io
     };
     stream.set_write_timeout(Some(wait))?;
     stream.write_all(format!("{cwd}\0\0{}", args.join("\0")).as_bytes())?;
-    stream.flush()
+    stream.flush()?;
+    stream.shutdown(std::net::Shutdown::Write)?;
+    wait_for_close(&mut stream, Instant::now() + wait);
+
+    Ok(())
+}
+
+/// Wait until the first process closes its end of `stream`, which it does once it has read the
+/// launch, or until `deadline`. The first process sends nothing, so any byte is skipped.
+fn wait_for_close(stream: &mut UnixStream, deadline: Instant) {
+    let mut byte = [0u8; 1];
+    while let Some(left) = deadline.checked_duration_since(Instant::now()).filter(|left| !left.is_zero()) {
+        if stream.set_read_timeout(Some(left)).is_err() {
+            return;
+        }
+        match stream.read(&mut byte) {
+            Ok(0) => return,
+            Ok(_) => {}
+            Err(error) if error.kind() == ErrorKind::Interrupted => {}
+            Err(_) => return,
+        }
+    }
 }
 
 /// Read one later launch's arguments, or None when it sent nothing readable in time.
@@ -221,6 +247,31 @@ mod tests {
 
         assert!(matches!(later, Claim::HandedOn));
         assert_eq!(received.recv_timeout(Duration::from_secs(5)).unwrap(), args(&["Tabularr", "--focus"]));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// A later launch that has sent everything before the first process takes its connection
+    /// still arrives. macOS refuses to hand over a connection whose sender closed it first, and
+    /// drops what it sent with it, which is how a launch went missing on a loaded Mac, where the
+    /// first process's thread reached its accept after the later launch had already sent and gone.
+    #[test]
+    fn a_launch_sent_before_the_first_process_takes_it_still_arrives() {
+        let folder = folder("early");
+        let Claim::First(first) = claim_in(&folder, "app", "/", &args(&["Tabularr"]), Duration::from_secs(2)) else {
+            panic!("the first launch did not take the lock");
+        };
+        let later_folder = folder.clone();
+        let later = std::thread::spawn(move || {
+            claim_in(&later_folder, "app", "/Users", &args(&["Tabularr", "--focus"]), Duration::from_secs(5))
+        });
+        std::thread::sleep(Duration::from_millis(500));
+        let (sender, received) = mpsc::channel();
+        first.serve(move |args| {
+            let _ = sender.send(args);
+        });
+
+        assert_eq!(received.recv_timeout(Duration::from_secs(5)).unwrap(), args(&["Tabularr", "--focus"]));
+        assert!(matches!(later.join().expect("the later launch"), Claim::HandedOn));
         let _ = std::fs::remove_dir_all(&folder);
     }
 

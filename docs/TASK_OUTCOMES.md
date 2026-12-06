@@ -213,7 +213,10 @@ and says how many there are in all, because Run Info lists each one with its fil
 500 names writes a sentence as short as a run of four. `ListWords::bounded()` words such a list,
 and `ClosingNoteLengthTest` feeds each of these processors 500 names. The Task Dashboard row shows
 the sentence in at most two lines, with the whole of it in its tooltip, and a chat notification
-and the desktop app's notification cut it at `RunSentence::SHOWN` characters.
+and the desktop app's notification cut it at `RunSentence::SHOWN` characters. The desktop app
+raises its notification for a run nobody started only when `TaskOutcome::bringsNews()` says the
+outcome holds news a person acts on, which a system task's outcome sets, such as Check for Updates
+finding a new version, and a run over files never does. docs/DESKTOP.md has the rule.
 
 ## Events
 

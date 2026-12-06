@@ -248,6 +248,15 @@ final readonly class TaskRunSummary implements TaskOutcome
     }
 
     /**
+     * A run over files brings no news of its own that a person acts on, so one nobody started
+     * raises no desktop notification, and the Events page and the badges report it.
+     */
+    public function bringsNews(): bool
+    {
+        return false;
+    }
+
+    /**
      * Terminal lifecycle for a run that reached normal finalization:
      * `CompletedWithErrors` when any item failed, else `Completed`.
      */

@@ -38,6 +38,7 @@ use App\Tasks\Execution\Models\RunSettingSource;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Models\TaskTerminalVerdict;
+use App\Tasks\Execution\Support\DesktopNotice;
 use App\Tasks\Execution\Support\TaskProgressReporterFactory;
 use App\Tasks\Execution\Support\TaskRunEventRecorder;
 use App\Tasks\Execution\Support\TaskTargetWait;
@@ -599,7 +600,7 @@ class TaskWorkerService
         }
 
         if ($executeResult->isFailure()) {
-            $taskProgressReporter->emit('failed', 100, ReaderMessage::of($executeResult), $context->getPrimaryPath(), 'error');
+            $taskProgressReporter->emit('failed', 100, ReaderMessage::of($executeResult), $context->getPrimaryPath(), 'error', DesktopNotice::extra($job->origin, null));
             $cause = $executeResult->getFailureReason();
             $this->jobLifecycle->recordTerminal(
                 $jobId,
@@ -630,7 +631,7 @@ class TaskWorkerService
         $verdict = TaskTerminalVerdict::fromOutcome($outcome);
 
         $this->jobLifecycle->recordTerminal($jobId, $verdict, $summary instanceof TaskRunSummary ? $summary : null);
-        $taskProgressReporter->emit($verdict->status, 100, $verdict->message, $context->getPrimaryPath(), $verdict->progressLevel());
+        $taskProgressReporter->emit($verdict->status, 100, $verdict->message, $context->getPrimaryPath(), $verdict->progressLevel(), DesktopNotice::extra($job->origin, $outcome));
         $this->runEvents->finished(
             $job->id,
             $job->origin,

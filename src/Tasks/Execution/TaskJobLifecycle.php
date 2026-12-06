@@ -20,6 +20,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Models\TaskTerminalVerdict;
+use App\Tasks\Execution\Support\DesktopNotice;
 use App\Tasks\Execution\Support\TaskRunEventRecorder;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 
@@ -191,7 +192,7 @@ final class TaskJobLifecycle
             $verdict->message,
             $targetPaths !== [] ? (string) $targetPaths[0] : null,
             $taskKey,
-            ['trigger_source' => $triggerSource],
+            ['trigger_source' => $triggerSource, ...DesktopNotice::extra($triggerSource, $outcome)],
         );
         $this->mercurePublisher->publishTaskEvent($jobId, $finalEvent)
             ->log($this->resultHandler, __METHOD__);

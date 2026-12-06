@@ -702,8 +702,13 @@ final class RunAppSupervisorTest extends TestCase
     public function testWhenSystemdNotifyCannotBeRunTheBundledPhpSendsTheStatusLine(): void
     {
         $this->writeCaddyfile(self::ownWebRoot());
+        // A Linux host with systemd has a `systemd-notify` of its own, so a stand-in that cannot
+        // run takes its place, as on a host without one.
+        $missing = $this->dataDir . '/no-systemd-notify.sh';
+        file_put_contents($missing, "systemd-notify() { return 127; }\n");
 
         [$exit, $output] = $this->runApp([
+            'BASH_ENV'                 => $missing,
             'NOTIFY_SOCKET'            => '/run/systemd/notify',
             'FAKE_LISTENS'             => '1',
             'APP_LIFECYCLE_POLL_SECONDS' => '0.1',
@@ -1533,8 +1538,13 @@ Content-Type: application/json
             self::markTestSkipped('This host has no /proc to read processes from.');
         }
         $this->writeCaddyfile(self::ownWebRoot());
+        // In a container tini starts the supervisor as the leader of a process group of its own,
+        // and the supervisor counts that group's processes as its own only while it leads it. On
+        // Linux this test would start it inside PHPUnit's group, so `setsid` makes it a leader as
+        // tini does.
+        $leader = PHP_OS_FAMILY === 'Linux' ? 'exec setsid "$BASH" "$@"' : 'exec "$BASH" "$@"';
         $process = new Process(
-            [$this->bash, '-c', 'ps() { return 127; }; export -f ps; exec "$BASH" "$@"', $this->bash, self::repoRoot() . '/deploy/run-app.sh', $this->frankenphp, 'run', '--config', $this->caddyfile],
+            [$this->bash, '-c', 'ps() { return 127; }; export -f ps; ' . $leader, $this->bash, self::repoRoot() . '/deploy/run-app.sh', $this->frankenphp, 'run', '--config', $this->caddyfile],
             null,
             [
                 'TABULARR_DATA_DIR' => $this->dataDir,
@@ -2535,7 +2545,8 @@ Content-Type: application/json
                 $this->caddyfile,
             ],
             null,
-            ['TABULARR_DATA_DIR' => $this->dataDir, 'FAKE_LAUNCHCTL' => $this->launchctl] + $env,
+            // Not this host's own tables, which may list a listener on the port.
+            ['TABULARR_DATA_DIR' => $this->dataDir, 'FAKE_LAUNCHCTL' => $this->launchctl] + $env + ['APP_LIFECYCLE_TCP_TABLES' => $this->dataDir . '/no-tcp-table'],
         );
     }
 

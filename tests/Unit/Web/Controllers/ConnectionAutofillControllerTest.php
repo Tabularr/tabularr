@@ -192,6 +192,18 @@ final class ConnectionAutofillControllerTest extends TestCase
         self::assertSame([], $_SESSION['connection_key_grants'] ?? []);
     }
 
+    /**
+     * The desktop window opens the sign-in page in the person's web browser, which holds no
+     * Tabularr session, so it asks for no page to come back to, and the sign-in starts without one.
+     */
+    public function testASignInWithNoReturnPageStartsWithoutOne(): void
+    {
+        $started = $this->controller()->start($this->request(['type' => 'plex', 'return_url' => ''], 'http://app.lan:7676'));
+
+        self::assertSame(200, $started->getStatusCode());
+        self::assertSame('', $this->requests[0]->returnUrl);
+    }
+
     public function testAStartForAnotherSitesPageIsRefused(): void
     {
         $response = $this->controller()->start($this->request(['type' => 'plex', 'return_url' => 'https://evil.example' . ConnectionAutofillController::RETURN_PATH], 'http://app.lan:7676'));

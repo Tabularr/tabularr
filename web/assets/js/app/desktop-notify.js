@@ -175,8 +175,9 @@ export function resetDesktopNotifyForTests() {
 /**
  * Says whether this event earns an OS notification.
  *
- * It is exported so the two rules can be tested without a shell: the status has to be
- * terminal, and the app must not be the window in front.
+ * It is exported so the rules can be tested without a shell: the status has to be
+ * terminal, the worker must not have marked the run as raising no notification, and the app
+ * must not be the window in front.
  *
  * @param {Record<string, any>} payload
  * @param {Document} [doc]
@@ -184,6 +185,12 @@ export function resetDesktopNotifyForTests() {
  */
 export function shouldAnnounce(payload, doc = document) {
     if (!NOTIFIED_STATUSES.includes(String(payload.status || ""))) {
+        return false;
+    }
+    // The worker marks a run nobody started that brings no news, such as a scheduled Check for
+    // Updates that found the same version, because the Events page and the badges report it.
+    // An update without the mark comes from a run a person started.
+    if (payload.desktop_notice === false) {
         return false;
     }
 

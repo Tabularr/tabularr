@@ -424,8 +424,10 @@ async function startSignIn() {
     }
     setLine("connection-sign-in-status", "Starting the sign-in…");
 
+    // The web browser the desktop window opens the page in holds no Tabularr session, so it is
+    // given no page to come back to, and the site keeps its own page open after the approval.
     const response = await requestJson("/settings/connections/sign-in/start", {
-        json: {...hooks.formData(), return_url: new URL(RETURN_PATH, window.location.origin).href},
+        json: {...hooks.formData(), return_url: inBrowser ? "" : new URL(RETURN_PATH, window.location.origin).href},
     });
     if (ticket !== signInTicket) {
         popup?.close();

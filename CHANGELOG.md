@@ -228,6 +228,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Desktop — A run nobody started raises a desktop notification only when it brings news.** A
+  scheduled or automatic run, such as the nightly Check for Updates, raises one only when it finds
+  something to tell, such as a new version, while a run a person started still raises one whatever
+  it found. This holds in the window on Windows, Linux, and macOS.
+- **Desktop — Sign In with Plex in the desktop window leaves plex.tv on its own page after the
+  approval.** The window opens plex.tv in the computer's web browser, which holds no Tabularr
+  session, so the sign-in no longer asks plex.tv to send that browser back to Tabularr. Sign In
+  with Plex in a browser tab still returns to Tabularr.
 - **Performance — Set Episode Order in Plex ends a series as soon as Plex has applied its order.**
   After it changes a series, Tabularr asks Plex every half second whether it is still updating
   metadata, and reads the series once it is done, rather than reading the series every 3 seconds
@@ -1290,6 +1298,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Desktop — On macOS, opening Tabularr while its window is already open always brings that
+  window forward.** The second launch handed its request over and closed at once, and macOS drops
+  a request whose sender has gone before the open window takes it, so on a busy Mac the open
+  window sometimes never heard of the launch.
+- **Desktop — The desktop window opens a link in the web browser only when it leads to another
+  site.** A link to an address of this computer is refused, so the window's own pages are never
+  opened outside it.
+- **UI — The Title Tags dialog of a connection whose last read failed says so.** It said the app
+  had no tags, while Tabularr had read none, and it now gives the reason and offers Read Tags Now
+  again.
+- **Docs — Running Tabularr by hand with Podman shows as healthy.** The podman run command in the
+  rootless Podman guide carries the health check options, because Podman reads no health check
+  from the published image.
 - **Connections — A put-back no longer lets the marks of two files meet.** When a series is in
   two libraries, the put-back waits until both show each file as one episode, and asks Plex to
   refresh the series, before it writes a mark.

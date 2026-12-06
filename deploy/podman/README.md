@@ -95,7 +95,15 @@ UserNS=keep-id:uid=1000,gid=1000
 it land on the account the image uses. Plain `keep-id` maps the host user to the same uid
 inside the container, which is correct only on a host where that uid is 1000.
 
-Running by hand: `podman run --userns=keep-id:uid=1000,gid=1000 …`.
+Running by hand, the health options go on the command line too, because the published image is an
+OCI image, whose health check Podman does not read, so a container started without them never
+shows as `healthy` in `podman ps`. They are the quadlet's `HealthCmd=` and the four lines after it:
+
+```sh
+podman run --userns=keep-id:uid=1000,gid=1000 \
+  --health-cmd '/usr/local/bin/frankenphp php-cli /app/deploy/docker/healthcheck.php' \
+  --health-interval 30s --health-timeout 90s --health-start-period 1s --health-retries 1 …
+```
 
 ### 4. On SELinux hosts, `:Z` on a media mount is the wrong reflex
 

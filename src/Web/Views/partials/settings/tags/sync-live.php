@@ -21,9 +21,9 @@ use App\Web\Presenters\ViewEscape;
  * target and, with `$oob`, the other two out of band. A refused setting renders its reason
  * in the summary and leaves the other two as they were.
  *
- * A name preview with no names says why: a connection that was never read offers Read Tags Now,
- * which answers with `readJob`, the run's job, so the line waits for that run, and one that was
- * read has none.
+ * A name preview with no names says why: a connection that was never read, or whose last read
+ * failed with `readError`, offers Read Tags Now, which answers with `readJob`, the run's job, so
+ * the line waits for that run, and one that was read has none.
  *
  * @param array<string, mixed> $live
  * @param string|null $part `summary`, `names` or `example`, or null for the live route's answer
@@ -67,8 +67,9 @@ $summaryHtml = static function () use ($error, $summary, $mode, $connection): st
 $neverRead = ($live['neverRead'] ?? false) === true;
 $readJob = is_int($live['readJob'] ?? null) ? $live['readJob'] : null;
 $readRefused = is_string($live['readRefused'] ?? null) ? $live['readRefused'] : '';
+$readError = is_string($live['readError'] ?? null) ? $live['readError'] : '';
 
-$namesHtml = static function () use ($samples, $connection, $neverRead, $readJob, $readRefused): string {
+$namesHtml = static function () use ($samples, $connection, $neverRead, $readJob, $readRefused, $readError): string {
     if ($samples !== []) {
         $html = '<div class="ttag-sync-names">';
         foreach ($samples as $sample) {
@@ -94,14 +95,18 @@ $namesHtml = static function () use ($samples, $connection, $neverRead, $readJob
     }
     $html = '<div><p class="ttag-sync-hint">'
         . ViewEscape::escape(sprintf(
-            'Tabularr has not read the %s of %s yet. %s reads them once in the background and imports none of them, whatever the mode. %s',
+            $readError === ''
+                ? 'Tabularr has not read the %s of %s yet. %s reads them once in the background and imports none of them, whatever the mode. %s'
+                : 'Tabularr could not read the %s of %s when it last tried. %s tries again in the background and imports none of them, whatever the mode. %s',
             $tags,
             $name,
             'Read ' . ucfirst($tags) . ' Now',
             $counted,
         )) . '</p>';
-    if ($readRefused !== '') {
-        $html .= Callout::html(ViewEscape::escape($readRefused), CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['role' => 'alert']);
+    foreach ([$readRefused, $readRefused === '' ? $readError : ''] as $reason) {
+        if ($reason !== '') {
+            $html .= Callout::html(ViewEscape::escape($reason), CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['role' => 'alert']);
+        }
     }
 
     return $html . '<button type="button" class="btn btn--ghost btn--sm" hx-post="/ui/tags/sync/' . (int) $connection->connectionId . '/read"'

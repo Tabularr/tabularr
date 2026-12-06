@@ -447,8 +447,11 @@ final class TitleTagSyncController
             ),
             'samples' => $this->presenter->nameSamples($catalog, $plan->settings),
             // A connection with no catalog that never ran has not been read, which a library
-            // scan or a sync does, so its name preview offers to read it now.
-            'neverRead' => $catalog === [] && $connection->settings->lastRunAt === null,
+            // scan or a sync does, so its name preview offers to read it now. One whose last read
+            // failed before any tag was read offers it again with the reason, because its tags are
+            // not known and saying it has none would be wrong.
+            'neverRead' => $catalog === [] && ($connection->settings->lastRunAt === null || $connection->settings->lastError !== null),
+            'readError' => $catalog === [] ? ($connection->settings->lastError ?? '') : '',
             'example' => $example,
             'exampleTag' => $exampleTag,
             'connection' => $connection,

@@ -129,6 +129,31 @@ describe('installDesktopNotifications', () => {
     });
 
     /**
+     * A run nobody started, such as a scheduled Check for Updates that found nothing new, is
+     * marked so by the worker and raises no notification, because the Events page and the
+     * badges report it.
+     */
+    it('says nothing about a run the worker marks as raising no notification', () => {
+        const shell = fakeShell();
+        installDesktopNotifications(shell);
+
+        emit(finished({task_label: 'Check for Updates', message: '0.1.0 is the newest release.', desktop_notice: false}));
+        emit(finished({task_job_id: 44, status: 'failed', desktop_notice: false}));
+
+        expect(shell.calls).toHaveLength(0);
+    });
+
+    it('announces a run the worker marks as raising a notification', () => {
+        const shell = fakeShell();
+        installDesktopNotifications(shell);
+
+        emit(finished({task_label: 'Check for Updates', message: 'Update available: 0.2.0.', desktop_notice: true}));
+
+        expect(shell.calls).toHaveLength(1);
+        expect(shell.calls[0].args.options.title).toBe('Check for Updates finished');
+    });
+
+    /**
      * A terminal event can arrive twice. A reconnecting Mercure subscriber replays the
      * topic's last message. Two identical toasts for one finished job reads as a bug.
      */

@@ -33,6 +33,7 @@ use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\QueuedJobGate;
+use App\Tasks\Execution\Support\DesktopNotice;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\Support\TaskProgressReporterFactory;
 use App\Tasks\Execution\TaskRegistry;
@@ -71,6 +72,9 @@ final class TaskWorkerServiceTest extends TestCase
 
     /** @var list<string> Every emitted status message, in order. */
     private array $emittedMessages = [];
+
+    /** @var array<mixed> The fields the terminal emit carried. */
+    private array $terminalExtra = [];
 
     /**
  * Captured updateResultCounts payload (string keys to int counts), or null if
@@ -353,8 +357,9 @@ final class TaskWorkerServiceTest extends TestCase
                 $this->emittedLevel = $level;
                 $this->emittedMessages[] = $message;
                 // The terminal emit is the last one (100% completed / 0% failed).
-                if (in_array($status, ['completed', 'failed'], true)) {
+                if (in_array($status, ['completed', 'completed_with_errors', 'failed'], true)) {
                     $this->emittedMessage = $message;
+                    $this->terminalExtra = $extra;
                 }
             },
         );
@@ -915,6 +920,44 @@ final class TaskWorkerServiceTest extends TestCase
         )->isSuccess());
 
         $this->assertSame([], $this->recordedTypes());
+    }
+
+    /**
+     * A scheduled run that found nothing new raises no desktop notification, and neither does
+     * one that failed, because the Events page and the badges report it.
+     */
+    public function testAScheduledRunWithNoNewsRaisesNoDesktopNotification(): void
+    {
+        self::assertSucceeded($this->runWithExecuteResult(
+            Result::successWithObject(new SystemTaskOutcome('0.1.0 is the newest release on the beta channel.', false), '', LogLevel::Debug),
+            triggerSource: 'schedule',
+        ));
+        self::assertSame([DesktopNotice::KEY => false], $this->terminalExtra);
+
+        $failed = $this->runWithExecuteResult(Result::runtimeFailure('The update feed could not be reached.'), triggerSource: 'schedule');
+        self::assertTrue($failed->isFailure());
+        self::assertSame([DesktopNotice::KEY => false], $this->terminalExtra);
+    }
+
+    /** A scheduled run that brings news, such as a new version, raises one. */
+    public function testAScheduledRunWithNewsRaisesADesktopNotification(): void
+    {
+        self::assertSucceeded($this->runWithExecuteResult(
+            Result::successWithObject(new SystemTaskOutcome('Update available: 0.2.0.', true, news: true), '', LogLevel::Debug),
+            triggerSource: 'schedule',
+        ));
+
+        self::assertSame([DesktopNotice::KEY => true], $this->terminalExtra);
+    }
+
+    /** A run a person started raises one, whatever it found. */
+    public function testARunAPersonStartedRaisesADesktopNotification(): void
+    {
+        self::assertSucceeded($this->runWithExecuteResult(
+            Result::successWithObject(new SystemTaskOutcome('0.1.0 is the newest release on the beta channel.', false), '', LogLevel::Debug),
+        ));
+
+        self::assertSame([DesktopNotice::KEY => true], $this->terminalExtra);
     }
 
     /** Item failures are an event whoever started the run. */
