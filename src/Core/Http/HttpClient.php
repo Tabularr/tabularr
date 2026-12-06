@@ -1262,6 +1262,15 @@ class HttpClient
         $body = curl_multi_getcontent($ch);
         $response = $this->readHandle($ch, curl_errno($ch) === CURLE_OK ? (string) $body : null, $url, $headers, $headerBuffer, $refusal);
         $response['duration_ms'] = intdiv((int) curl_getinfo($ch, CURLINFO_TOTAL_TIME_T), 1000);
+        // Each answer of a batch writes the line a single request writes, so the time of every
+        // request sent a few at a time reads in the debug log as one sent alone does.
+        $this->logger->debug(sprintf(
+            'response: %d in %s ms %s %s',
+            $response['status'],
+            CountFormatter::format($response['duration_ms']),
+            $method,
+            UrlRedactor::redact($url),
+        ), LogCategory::forClass(self::class));
 
         if ($response['error'] !== null && $logFailure) {
             $this->logTransportFailure($response['error'], $method, $url);
