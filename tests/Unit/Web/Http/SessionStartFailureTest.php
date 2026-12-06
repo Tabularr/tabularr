@@ -27,6 +27,22 @@ final class SessionStartFailureTest extends TestCase
     }
 
     /** The page leads with what is full and says in a sentence what to do. */
+    /**
+     * A visitor who brings no session is refused while the session folder's disk has less than
+     * a megabyte free, before PHP starts a session it could not keep. PHP creates the session's
+     * file empty, which a disk with every block used still allows while it has inodes left, so on
+     * the lab guest with the data folder's blocks full each visitor read an ordinary page whose
+     * session was lost at the end of every request. A visitor who brings a session goes on, as
+     * the page says, and a folder whose free space cannot be read is not taken for full.
+     */
+    public function testANewSessionIsRefusedBeforeItStartsOnADiskWithoutRoom(): void
+    {
+        self::assertTrue(SessionStartFailure::refusesNewSession('', 4096));
+        self::assertFalse(SessionStartFailure::refusesNewSession('', 50 * 1024 * 1024));
+        self::assertFalse(SessionStartFailure::refusesNewSession('abc123', 4096));
+        self::assertFalse(SessionStartFailure::refusesNewSession('', false));
+    }
+
     public function testThePageSaysTheDiskIsFullAndWhatToDo(): void
     {
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('pages/disk-full.php', ['message' => SessionStartFailure::ADVICE]);
