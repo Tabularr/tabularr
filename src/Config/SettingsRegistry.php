@@ -4210,6 +4210,20 @@ final class SettingsRegistry
     /** Connect and fetch timeouts in seconds for the Plex Media Server API. */
     public const int PLEX_API_CONNECT_TIMEOUT_SECONDS = 5;
     public const int PLEX_API_FETCH_TIMEOUT_SECONDS = 30;
+    /**
+     * How many accounts of a Plex server a read of watch history asks at once, such as Set Episode
+     * Order in Plex saving what every account watched of a series. One after another, a server with
+     * sixty-four accounts waits for sixty-four round trips, and all at once it is asked sixty-four
+     * things at the same moment.
+     */
+    public const int PLEX_WATCH_ACCOUNTS_AT_ONCE = 4;
+    /**
+     * How many requests a read of Plex's metadata service has in flight at once, such as the
+     * seasons of a series in an order. One after another, a series with forty seasons waits for
+     * forty round trips to plex.tv. Plex publishes no limit for the service, so a few at a time
+     * keeps the read short without asking the service many things at the same moment.
+     */
+    public const int PLEX_METADATA_SERVICE_AT_ONCE = 4;
     /** Rows of one answer of Plex's metadata service, which refused 500. */
     public const int PLEX_METADATA_SERVICE_PAGE_SIZE = 100;
 

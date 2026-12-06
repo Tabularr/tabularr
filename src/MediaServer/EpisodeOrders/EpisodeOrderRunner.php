@@ -109,7 +109,10 @@ final class EpisodeOrderRunner
         $save = null;
         $ledger = null;
         // Only the series whose change can move watch marks are saved, and the rest are set without a save.
-        $saving = array_values(array_filter($todo, static fn(PendingOrder $pending): bool => $request->preserves($pending->target->titleId)));
+        // A pin keeps the order a series follows, so it moves no episode in a library of one, and
+        // only the refresh of a second library can move marks there.
+        $saving = array_values(array_filter($todo, static fn(PendingOrder $pending): bool => $request->preserves($pending->target->titleId)
+            && ($request->wishes[$pending->target->titleId]->kind !== OrderWishKind::Pin || count($pending->shows) > 1)));
         if (!$request->dryRun && $saving !== []) {
             $saved = $this->save($connection, $saving, $say, $stop)->log($this->resultHandler, __METHOD__);
             if ($saved->isFailure()) {

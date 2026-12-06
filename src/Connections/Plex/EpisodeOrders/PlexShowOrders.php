@@ -145,9 +145,10 @@ final class PlexShowOrders implements MediaServerShowOrders
         if ($seasons->isFailure()) {
             return $seasons;
         }
+        // The seasons are asked a few at a time, see PlexMetadataClient::childrenOfEach().
         $episodes = [];
-        foreach ($seasons->getValue() as $season) {
-            $rows = $this->metadata->children($connection->apiKey, $identity->getValue(), Cast::toString($season['ratingKey'] ?? ''), $orderId);
+        $keys = array_map(static fn(array $season): string => Cast::toString($season['ratingKey'] ?? ''), $seasons->getValue());
+        foreach ($this->metadata->childrenOfEach($connection->apiKey, $identity->getValue(), $keys, $orderId) as $rows) {
             if ($rows->isFailure()) {
                 return $rows;
             }

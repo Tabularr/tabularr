@@ -84,10 +84,13 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
     public function testAnOrderThatMeansAnotherOneByThenIsNotSet(): void
     {
-        $this->orders->libraryOrders = ['1' => 'tvdbAiring'];
-        // The library's default changes while the watch history is saved.
+        // A pin saves the watch history of a series in a second library alone.
+        $this->orders->libraryOrders = ['1' => 'tvdbAiring', '2' => 'tvdbAiring'];
+        $this->orders->items = ['900' => '1', '901' => '2'];
+        $this->orders->shown['901'] = [$this->shows('7101', 1, 2, 'plex://b', 'other.mkv')];
+        // The libraries' default changes while the watch history is saved.
         $this->server->onRead = function (): void {
-            $this->orders->libraryOrders = ['1' => 'tvdbDvd'];
+            $this->orders->libraryOrders = ['1' => 'tvdbDvd', '2' => 'tvdbDvd'];
         };
 
         $report = $this->setOrder('pin', save: true);
@@ -508,6 +511,24 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertSame(['set 900 tvdbAiring'], $this->orders->asked);
 
         self::assertSame(['Some Show' => 'Has its own order.'], $this->setOrder('pin')->left);
+    }
+
+    /**
+     * A pin moves no episode, so it saves no watch history even when one is asked. A series in a
+     * second library is saved, because the refresh can move its marks there, which
+     * {@see testAnOrderThatMeansAnotherOneByThenIsNotSet} shows.
+     */
+    public function testAPinSavesNoWatchHistoryUnlessTheSeriesIsInASecondLibrary(): void
+    {
+        $this->orders->libraryOrders = ['1' => 'tvdbAiring', '2' => 'tvdbAiring'];
+        $this->orders->items = ['900' => '1'];
+        $this->orders->lists['tvdbAiring'] = ['S01E01' => 'plex://a', 'S01E02' => 'plex://b', 'S02E01' => 'plex://c'];
+
+        $report = $this->setOrder('pin', save: true, putBack: true);
+
+        self::assertSame(['set 900 tvdbAiring'], $this->orders->asked);
+        self::assertSame(['', []], [$report->save, (new WatchHistoryStore($this->logger))->saves()]);
+
     }
 
     public function testARunForgetsTheKeptReadOfEachSeriesItSets(): void
