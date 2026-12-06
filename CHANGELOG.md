@@ -45,8 +45,8 @@ All notable changes to this project are documented here. The format follows
 
 - **Tasks — Run Task's System tiles say what each task changes.** Each tile carries an effect label
   as the other tiles do, *Library data* for the tasks that change no file and only what Tabularr
-  knows of your library, *Deletes for good* on *Find Unrecorded Trash Files*, whose *Delete* removes
-  files, and *Adds files* or *Connected apps* where those fit. *Get Latest from TMDB* and *Get Latest
+  knows of your library, *Irreversible* on *Find Unrecorded Trash Files*, whose *Delete* removes
+  files for good, and *Adds files* or *Connected apps* where those fit. *Get Latest from TMDB* and *Get Latest
   from TVDB* carry their connection's chip, as the tasks of one media server do.
 
 - **Docs — Install with Docker says how to run Tabularr day to day and how to remove it.** Run It Day
@@ -1067,6 +1067,20 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Rename Files in Media Manager says why it skips a Lidarr title.** The reason read that
   Lidarr offers no rename preview, which is not so. It now says that Tabularr renames files through
   Sonarr and Radarr only.
+
+- **Tasks — Run Task no longer shows an empty band above a task's options.** The row that holds
+  the task's presets reads *Presets* while they load, where it stood empty for as long as the
+  request took.
+
+- **Settings — The Title Tags selection bar stays on one line.** Where the pane is too narrow for
+  the buttons' words, as a connection's list of tags is in a window 1,280 pixels wide, *Set Group*,
+  *Set Appearance*, *Archive*, *Direction*, and *Unlink* show only their icons and name themselves
+  in their tooltips, where *Unlink* or *Clear* went alone onto a second line.
+
+- **UI — A long library name no longer squeezes the Media Table's toolbar.** The *Libraries* control
+  takes a share of the toolbar and cuts a longer name short, with the whole name in its tooltip,
+  where a long name squeezed *Styles*, *Columns*, and *Filters* until their words ran over their
+  icons.
 
 - **Backup — A stopped backup or support export says what became of it.** The status line under the
   buttons read *Job canceled.* It now reads *The backup was stopped, so no backup file was kept.*,
