@@ -53,6 +53,21 @@ enum HelpTip: string
     /** That an order's name in an Episode Matching card opens what can be done with the order, on Metadata Matches. */
     case EpisodeOrderNames = 'review-matches.order-names';
 
+    /** That schedules run only while someone is signed in to Windows, above the schedule lists of the Desktop install. */
+    case SchedulesDesktopSignedIn = 'schedules.desktop-signed-in';
+
+    /** Why the trash folder belongs on the drive of the files it holds, on Settings → Trash. */
+    case TrashFolderDrive = 'trash.folder-drive';
+
+    /** Where the external tools come from on a platform without private copies, on Settings → Media Tools. */
+    case ToolsPlatformCopies = 'tools.platform-copies';
+
+    /** Where the files of Export Library List go and where its run shows, in that dialog on Settings → Backups. */
+    case BackupsLibraryListFiles = 'backups.library-list-files';
+
+    /** That access to other people's watch history is asked for one run and forgotten, in Save Watch History. */
+    case BackupsWatchHistoryAccess = 'backups.watch-history-access';
+
     /** The key its dismissal is stored under in `notices`, which the X of the tip posts. */
     public function noticeKey(): string
     {
@@ -74,7 +89,12 @@ enum HelpTip: string
             self::BulkRenameTokens,
             self::HelpPageButtons,
             self::TasksTriggers,
-            self::EpisodeOrderNames => '1',
+            self::EpisodeOrderNames,
+            self::SchedulesDesktopSignedIn,
+            self::TrashFolderDrive,
+            self::ToolsPlatformCopies,
+            self::BackupsLibraryListFiles,
+            self::BackupsWatchHistoryAccess => '1',
         };
     }
 }
