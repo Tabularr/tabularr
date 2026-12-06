@@ -14,7 +14,7 @@ namespace Site\Menu;
  * under that page. A group's own page, the list of its pages, has an empty `slug`. Its address
  * is the group's and its content file is the group's `_group.md`.
  *
- * @phpstan-type PageArray array{slug: string, title: string, description: string, order: int, steps: bool, where: list<string>, file: string, method?: string, task?: string, parent?: string, facts?: array<string, string>, minutes?: int, buttons?: list<string>}
+ * @phpstan-type PageArray array{slug: string, title: string, description: string, order: int, steps: bool, where: list<string>, file: string, method?: string, task?: string, parent?: string, facts?: array<string, string>, minutes?: int, buttons?: list<string>, moved_from?: list<string>}
  */
 final readonly class MenuPage
 {
@@ -25,6 +25,7 @@ final readonly class MenuPage
      * @param array<string, string> $facts The labels and values its header gives for a list of pages.
      * @param int $minutes Its written text's reading time, which a list of pages shows.
      * @param list<string> $buttons The names its `buttons` header means as the app's buttons.
+     * @param list<string> $movedFrom The addresses it had before it moved, which send a person to {@see url()}.
      */
     public function __construct(
         public string $section,
@@ -42,6 +43,7 @@ final readonly class MenuPage
         public array $facts = [],
         public int $minutes = 1,
         public array $buttons = [],
+        public array $movedFrom = [],
     ) {}
 
     public function url(): string
@@ -78,6 +80,7 @@ final readonly class MenuPage
             $data['facts'] ?? [],
             $data['minutes'] ?? 1,
             $data['buttons'] ?? [],
+            $data['moved_from'] ?? [],
         );
     }
 }

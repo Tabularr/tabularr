@@ -69,6 +69,46 @@ final class SiteRoutingTest extends TestCase
         self::assertSame('/guides/getting-started/your-first-hour', $response->headers['Location']);
     }
 
+    /**
+     * A page that moved keeps its old address, which sends an old bookmark or a link from another
+     * site to the page's new address for good.
+     */
+    #[DataProvider('movedPages')]
+    public function testAMovedPagesOldAddressSendsAPersonToItsNewPage(string $old, string $new): void
+    {
+        $response = $this->get($old);
+
+        self::assertSame(301, $response->status);
+        self::assertSame($new, $response->headers['Location']);
+        self::assertSame(200, $this->get($new)->status);
+        self::assertSame(301, $this->app()->handle(new Request('HEAD', $old))->status);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function movedPages(): iterable
+    {
+        yield 'Shorten Long Filenames, now Shorten Long Paths for Windows' => ['/manual/rename-tasks/shorten-long-filenames', '/manual/rename-tasks/shorten-long-paths-for-windows'];
+        yield 'Rename to Episode Order, now Rename Files to Episode Order' => ['/manual/rename-tasks/rename-to-episode-order', '/manual/rename-tasks/rename-files-to-episode-order'];
+    }
+
+    /**
+     * The release tree serves the menu `build-release.php` prepared rather than the content, so the
+     * moved addresses travel in that data, and the uploaded site answers them as the sources do.
+     */
+    public function testAReleaseTreeAnswersAMovedAddressFromItsPreparedData(): void
+    {
+        $tree = $this->createTemporaryDirectory('site-release-moved');
+        mkdir($tree . '/data');
+        file_put_contents($tree . '/' . SiteData::DATA_FILE, "<?php\n\nreturn " . var_export(SiteData::build(self::SITE), true) . ";\n");
+        $app = new SiteApp(self::SITE, SiteData::load($tree));
+
+        $response = $app->handle(new Request('GET', '/manual/rename-tasks/shorten-long-filenames'));
+
+        self::assertSame(301, $response->status);
+        self::assertSame('/manual/rename-tasks/shorten-long-paths-for-windows', $response->headers['Location']);
+        self::assertSame(404, $app->handle(new Request('GET', '/manual/rename-tasks/no-such-page'))->status);
+    }
+
     public function testACategorysAddressListsItsTasksWithTheirIconsAndLabels(): void
     {
         $response = $this->get('/manual/subtitle-tasks');

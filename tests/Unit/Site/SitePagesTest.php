@@ -263,6 +263,31 @@ final class SitePagesTest extends TestCase
         self::assertContains('manual/h/_group.md has order 1, which the group g already has', $problems);
     }
 
+    /**
+     * A page's `moved_from` names the addresses it had before, so each must have the shape of a
+     * page's or a group's address, no page or group may have it now, and only one page may name it.
+     */
+    public function testAMovedAddressMustBeAFreeAddressThatOnePageNames(): void
+    {
+        $root = $this->writeSite([
+            'manual/g/_group.md' => self::group('G', 1),
+            'manual/g/a.md'      => self::page('A', 1, '', "moved_from:\n  - /manual/g/old\n  - /manual/g/b\n  - /manual/g\n  - /guides/h/older\n"),
+            'manual/g/b.md'      => self::page('B', 2, '', "moved_from: /manual/g/old\n"),
+            'manual/g/c.md'      => self::page('C', 3, '', "moved_from: manual/g/Old Name\n"),
+            'manual/g/d.md'      => self::page('D', 4, '', "moved_from: /changelog/old\n"),
+        ]);
+
+        $moved = array_values(array_filter($this->check($root), static fn(string $problem): bool => str_contains($problem, 'moved')));
+
+        self::assertSame([
+            'manual/g/c.md has a moved_from value that is not a list of old page addresses, such as /manual/group/page',
+            'manual/g/d.md has a moved_from value that is not a list of old page addresses, such as /manual/group/page',
+            'manual/g/a.md was moved from /manual/g/b, which is the address of manual/g/b.md now',
+            'manual/g/a.md was moved from /manual/g, which is the address of manual/g/_group.md now',
+            'manual/g/b.md was moved from /manual/g/old, which manual/g/a.md was moved from too',
+        ], $moved);
+    }
+
     public function testAPageInAFolderWithNoGroupFileIsRefused(): void
     {
         $root = $this->writeSite(['guides/orphans/lost.md' => self::page('Lost', 1)]);

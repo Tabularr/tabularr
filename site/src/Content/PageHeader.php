@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Site\Content;
 
+use Site\Menu\Menu;
+
 /**
  * The front matter header of a page or a group, validated against the keys of its kind.
  */
@@ -22,6 +24,7 @@ final readonly class PageHeader
         'parent'      => false,
         'facts'       => false,
         'buttons'     => false,
+        'moved_from'  => false,
     ];
 
     /** @var array<string, bool> A group's keys in `_group.md`, each with whether it is required. */
@@ -40,6 +43,13 @@ final readonly class PageHeader
     public const string ICON = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
 
     /**
+     * An address a page had before it moved: a section, a group, and a page's file name, or a
+     * section and a group for a group's own page, such as `/manual/rename-tasks/shorten-long-filenames`.
+     * {@see isOldAddress()} also asks that the section is one of `Menu::SECTIONS`.
+     */
+    public const string MOVED_FROM = '~^(?:/[a-z0-9]+(?:-[a-z0-9]+)*){2,3}$~';
+
+    /**
      * @param list<string> $where
      * @param list<string> $covers The paths and ids the page covers, as `Covers` reads them.
      * @param list<string> $help The topics whose help button and F1 key open the page, such as `dialog:library-path#add-its-folders`.
@@ -49,6 +59,7 @@ final readonly class PageHeader
      * @param array<string, string> $facts What a list of pages shows beside this page, each label with its value.
      * @param string $taskCategory The task category a group holds, which `CATEGORY` shapes, or empty.
      * @param list<string> $buttons The names the app gives a button and another control that the page means as the button.
+     * @param list<string> $movedFrom The addresses the page had before it moved, which `MOVED_FROM` shapes and the site sends to its address.
      */
     public function __construct(
         public string $title,
@@ -64,6 +75,7 @@ final readonly class PageHeader
         public array $facts = [],
         public string $taskCategory = '',
         public array $buttons = [],
+        public array $movedFrom = [],
     ) {}
 
     /**
@@ -108,6 +120,8 @@ final readonly class PageHeader
         $category    = $data['category'] ?? '';
         $buttons     = $data['buttons'] ?? [];
         $buttons     = is_string($buttons) ? [$buttons] : $buttons;
+        $movedFrom   = $data['moved_from'] ?? [];
+        $movedFrom   = is_string($movedFrom) ? [$movedFrom] : $movedFrom;
 
         if (!is_string($title) || (isset($data['title']) && trim($title) === '')) {
             $problems[] = 'has a title that is not text';
@@ -149,10 +163,14 @@ final readonly class PageHeader
         if (!is_array($buttons) || !array_is_list($buttons) || array_filter($buttons, is_string(...)) !== $buttons) {
             $problems[] = 'has a buttons value that is not text or a list of text';
         }
+        if (!is_array($movedFrom) || !array_is_list($movedFrom)
+            || array_filter($movedFrom, self::isOldAddress(...)) !== $movedFrom) {
+            $problems[] = 'has a moved_from value that is not a list of old page addresses, such as /manual/group/page';
+        }
 
         if ($problems !== [] || !is_string($title) || !is_string($description) || !is_int($order)
             || !is_bool($steps) || !is_array($where) || !is_array($covers) || !is_array($help)
-            || !(is_int($start) || $start === null) || !is_string($icon) || !is_string($parent) || !is_array($facts) || !is_string($category) || !is_array($buttons)) {
+            || !(is_int($start) || $start === null) || !is_string($icon) || !is_string($parent) || !is_array($facts) || !is_string($category) || !is_array($buttons) || !is_array($movedFrom)) {
             return $problems;
         }
 
@@ -162,7 +180,19 @@ final readonly class PageHeader
          * @var list<string> $help
          * @var array<string, string> $facts
          * @var list<string> $buttons
+         * @var list<string> $movedFrom
          */
-        return new self(trim($title), trim($description), $order, $steps, $where, $covers, $help, $start, $icon, $parent, $facts, $category, $buttons);
+        return new self(trim($title), trim($description), $order, $steps, $where, $covers, $help, $start, $icon, $parent, $facts, $category, $buttons, $movedFrom);
+    }
+
+    /**
+     * Whether a `moved_from` entry is an address the site could have answered with a page, so
+     * the front controller reaches it: `MOVED_FROM`'s shape in a section the menu has.
+     */
+    private static function isOldAddress(mixed $address): bool
+    {
+        return is_string($address)
+            && preg_match(self::MOVED_FROM, $address) === 1
+            && isset(Menu::SECTIONS[explode('/', $address)[1]]);
     }
 }

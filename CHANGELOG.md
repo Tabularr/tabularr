@@ -210,6 +210,10 @@ All notable changes to this project are documented here. The format follows
   inspired it, with its link, its license, and what it does for Tabularr, and gives TMDB's and
   TheTVDB's attribution. `tools/export-site-credits.php` writes the two lists from the app's
   credits, so the README keeps up with the About page.
+- **Docs — The website sends a manual page's old address to its new one.** The pages of Shorten
+  Long Paths for Windows and Rename Files to Episode Order moved when their tasks were renamed, and
+  a bookmark or a link to `/manual/rename-tasks/shorten-long-filenames` or
+  `/manual/rename-tasks/rename-to-episode-order` now opens the page at its new address.
 
 ### Changed
 

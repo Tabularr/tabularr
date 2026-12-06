@@ -107,6 +107,21 @@ final readonly class Menu
         return null;
     }
 
+    /**
+     * The page that had `$path` as its address before it moved, which its `moved_from` header
+     * names, or null.
+     */
+    public function findMoved(string $path): ?MenuPage
+    {
+        foreach ($this->allPages() as $page) {
+            if (in_array($path, $page->movedFrom, true)) {
+                return $page;
+            }
+        }
+
+        return null;
+    }
+
     public function findGroup(string $section, string $slug): ?MenuGroup
     {
         foreach ($this->groups($section) as $group) {

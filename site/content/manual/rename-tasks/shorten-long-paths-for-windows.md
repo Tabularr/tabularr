@@ -10,6 +10,8 @@ covers:
   - src/Core/Files/TitleCutRules.php
   - src/Core/Files/TitleFolderCut.php
   - src/Tasks/User/Rename/TitleFolderShortening.php
+moved_from:
+  - /manual/rename-tasks/shorten-long-filenames
 help:
   - task:180674e4
 ---

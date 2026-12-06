@@ -105,6 +105,7 @@ every cell with its head.
 | `covers` | In `guides` and `manual` | The paths and ids the page describes |
 | `buttons` | No | The names in `either_buttons` of the names file, such as *Hide*, that the page means as the app's button, which then draw outlined on it |
 | `help` | No | The dialogs and pages of the app whose help button and F1 key open the page, as `dialog:<id>` or `page:<id>`, and the subjects whose Learn More link opens it, as `subject:<id>`, each with an optional `#anchor` |
+| `moved_from` | No | The addresses the page had before it moved, such as `/manual/rename-tasks/shorten-long-filenames`, each of which sends a person to the page's address for good |
 
 | Group key | Required | Holds |
 |---|---|---|
@@ -122,6 +123,13 @@ subject in `data/app-names.json`, an anchor the page lacks, a topic two pages cl
 `help` header outside the guides and the manual. `HelpGroupHeadersTest` holds every group to a
 description and to an icon the app has, because the site knows nothing of the app's icons.
 `php tools/help-coverage.php` lists the dialogs, pages, and subjects no page claims yet.
+
+A page that moves to a new address, because its file or its group is renamed, names its old
+address in `moved_from`, so an old bookmark, a link from another site, or the help of an older
+Tabularr still opens it. The front controller answers the old address with a 301 to the new one,
+and `build-release.php` carries the addresses in the prepared menu, so the uploaded site answers
+them too. `SitePagesTest` refuses an old address that a page or a group has now, and one that two
+pages name. Keep every old address, because a link to it can be anywhere.
 
 | Markdown | Renders as |
 |---|---|

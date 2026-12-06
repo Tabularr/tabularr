@@ -96,6 +96,8 @@ final readonly class ContentScanner
             $menu[$section] = $groups;
         }
 
+        $problems = [...$problems, ...self::movedProblems($menu)];
+
         $seen = [];
         foreach ($start as $file => $place) {
             if (isset($seen[$place])) {
@@ -192,6 +194,7 @@ final readonly class ContentScanner
                 'facts'       => $header->facts !== [] ? $header->facts : self::settingsFact($header->covers),
                 'buttons'     => $header->buttons,
                 'minutes'     => RenderedPage::minutesFor(str_word_count($this->body($file))),
+                ...($header->movedFrom !== [] ? ['moved_from' => $header->movedFrom] : []),
             ];
         }
 
@@ -205,6 +208,47 @@ final readonly class ContentScanner
         usort($pages, static fn(array $a, array $b): int => $a['order'] <=> $b['order']);
 
         return $this->nested($pages, $problems);
+    }
+
+    /**
+     * A problem for each old address a page names that a page or a group has now, which would
+     * never send anyone on, and for each that another page names too, which could send a person
+     * to only one of them.
+     *
+     * @param MenuArray $menu
+     * @return list<string>
+     */
+    private static function movedProblems(array $menu): array
+    {
+        $current = [];
+        foreach ($menu as $section => $groups) {
+            foreach ($groups as $group) {
+                $current['/' . $section . '/' . $group['slug']] = $section . '/' . $group['slug'] . '/' . self::GROUP_FILE;
+                foreach ($group['pages'] as $page) {
+                    $current['/' . $section . '/' . $group['slug'] . '/' . $page['slug']] = $page['file'];
+                }
+            }
+        }
+
+        $problems = [];
+        $claimed  = [];
+        foreach ($menu as $groups) {
+            foreach ($groups as $group) {
+                foreach ($group['pages'] as $page) {
+                    foreach ($page['moved_from'] ?? [] as $address) {
+                        if (isset($current[$address])) {
+                            $problems[] = sprintf('%s was moved from %s, which is the address of %s now', $page['file'], $address, $current[$address]);
+                        } elseif (isset($claimed[$address])) {
+                            $problems[] = sprintf('%s was moved from %s, which %s was moved from too', $page['file'], $address, $claimed[$address]);
+                        } else {
+                            $claimed[$address] = $page['file'];
+                        }
+                    }
+                }
+            }
+        }
+
+        return $problems;
     }
 
     /**
