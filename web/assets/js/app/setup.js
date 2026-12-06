@@ -325,6 +325,19 @@ function formChanged(form, values) {
 }
 
 /**
+ * Whether the form holds the results of each app's webhook job and the last run of those jobs
+ * failed. The step then stayed with its button ready, and the form counts as saved, so Save posts
+ * it again, which runs the failed app's job again, rather than moving on with its webhook missing.
+ *
+ * @param {HTMLFormElement} form
+ * @returns {boolean}
+ */
+function retriesWebhookJobs(form) {
+    const block = form.querySelector(WEBHOOK_RESULTS);
+    return block instanceof HTMLElement && block.dataset.setupWebhookState === "failed";
+}
+
+/**
  * Whether the person changed this form, so a way out of the step posts it. A proposal that
  * still holds what the page drew is no change.
  *
@@ -749,7 +762,7 @@ async function saveStep(withDefaults = false, forLeave = false) {
     const values = stepValues();
     const changed = setupForms().filter((form) => forLeave
         ? personChanged(form, values)
-        : formChanged(form, values) || (withDefaults && form.hasAttribute("data-setup-commit-always") && !stored.has(form)));
+        : formChanged(form, values) || retriesWebhookJobs(form) || (withDefaults && form.hasAttribute("data-setup-commit-always") && !stored.has(form)));
     const queue = [
         ...changed.filter((form) => !form.hasAttribute("data-setup-pending")),
         ...changed.filter((form) => form.hasAttribute("data-setup-pending")),
@@ -1036,7 +1049,7 @@ async function commitStep(element) {
     }
     element.disabled = true;
     const always = setupForms().some((form) => form.hasAttribute("data-setup-commit-always"));
-    if (always || setupHasUnsavedChanges()) {
+    if (always || setupHasUnsavedChanges() || setupForms().some(retriesWebhookJobs)) {
         const refusal = await saveStep(always);
         if (refusal !== "") {
             sayRefusal(refusal);

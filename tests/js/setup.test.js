@@ -1812,8 +1812,8 @@ describe("a save that starts each app's webhook job", () => {
             <div class="setup-page" data-setup-page>
                 <form data-setup-form data-save-url="/setup/automation/save" data-setup-commit-always>
                     <input type="checkbox" name="trigger[]" value="radarr" checked>
+                    <div id="results" data-setup-webhook-results data-setup-webhook-state="none"></div>
                 </form>
-                <div id="results" data-setup-webhook-results data-setup-webhook-state="none"></div>
                 <a id="skip" href="/setup/features?run=first" data-setup-skip>Skip</a>
                 <button type="button" id="commit" data-action="setup.commit" data-next-url="/setup/features?run=first">Save and Continue</button>
             </div>`;
@@ -1868,6 +1868,31 @@ describe("a save that starts each app's webhook job", () => {
         expect(commit().disabled).toBe(false);
         expect(commit().hasAttribute('aria-busy')).toBe(false);
         expect(commit().textContent).toBe('Save and Continue');
+    });
+
+    /**
+     * The step stayed because a job failed, and the form it saved counts as saved, so the next
+     * press posts it again, which runs the failed app's job again, rather than moving on with
+     * that app's webhook missing.
+     */
+    it('runs the jobs again on the next press after a failed one, rather than moving on', async () => {
+        render();
+        const saves = () => postForm.mock.calls.filter((call) => call[0] === '/setup/automation/save').length;
+
+        commit().click();
+        await flush();
+        draw('data-setup-webhook-state="failed" data-setup-webhook-failed="Tabularr could not ask Lidarr to list its connections, because it did not answer."');
+        await flush();
+        expect(saves()).toBe(1);
+
+        commit().click();
+        await flush();
+
+        expect(saves()).toBe(2);
+        expect(assign).not.toHaveBeenCalled();
+        draw('data-setup-webhook-state="done"');
+        await flush();
+        expect(assign).toHaveBeenCalledWith('/setup/features?run=first');
     });
 
     it('reads the results once more when the job limit the block names passes with no word from a job', async () => {
