@@ -113,16 +113,16 @@ foreach ($items as $item) {
             // file, so it shows no size and offers neither Download nor Restore.
             $endReason = BackupEnd::reason($item); ?>
             <tr<?= $running ? ' data-backup-creating' : '' ?>>
+                <?php // The name is the part of its line that shortens, so the gz pill stays in view
+                      // beside a long name. The pill says that the size beside it is the compressed
+                      // size, without which a backup that reads as a quarter of the database looks
+                      // truncated. The tail keeps its spaces, so it is one line here. Why a backup
+                      // ended follows under the name and wraps, because a sentence beside it would
+                      // push the name out of the cell, and such a row is listed for a day only.?>
                 <td class="data-table__fill">
-                    <span<?= ValueTitle::attribute($item->backupName) ?>><?= ViewEscape::escape($item->backupName) ?></span>
+                    <span class="data-table__cut"><span class="data-table__cut-head"<?= ValueTitle::attribute($item->backupName) ?>><?= ViewEscape::escape($item->backupName) ?></span><?php if (str_ends_with($item->backupPath, GzipFile::SUFFIX)): ?><span class="data-table__cut-tail"> <?= Badge::html('gz', BadgeTone::Muted, attributes: ['data-tooltip' => 'Compressed with gzip']) ?></span><?php endif; ?></span>
                     <?php if ($endReason !== ''): ?>
-                        <span class="data-table__muted" data-backup-end-reason><?= ViewEscape::escape($endReason) ?></span>
-                    <?php endif; ?>
-                    <?php if (str_ends_with($item->backupPath, GzipFile::SUFFIX)): ?>
-                        <?php // The size beside it is the compressed size, and the pill says so.
-                              // Without it, a backup that reads as a quarter of the
-                              // database looks truncated.?>
-                        <?= Badge::html('gz', BadgeTone::Muted, attributes: ['data-tooltip' => 'Compressed with gzip']) ?>
+                        <span class="data-table__whole data-table__muted" data-backup-end-reason><?= ViewEscape::escape($endReason) ?></span>
                     <?php endif; ?>
                 </td>
                 <td class="data-table__num"><?= $running || $endReason !== '' ? '' : ViewEscape::escape($formatBytes($item->backupSizeBytes)) ?></td>
