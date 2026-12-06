@@ -903,7 +903,7 @@ final class MediaTableContextResolverTest extends TestCase
     public function testBuildFilterLookupMergesRootPathsPerLibrary(): void
     {
         $this->scopeLibraries = [
-            ['id' => 7, 'paths' => [['path' => '/m/a'], ['path' => '/m/b']]],
+            ['id' => 7, 'paths' => [['id' => 31, 'path' => '/m/a'], ['id' => 32, 'path' => '/m/b']]],
         ];
 
         $result = $this->resolver()->buildFilterLookupData(
@@ -914,10 +914,18 @@ final class MediaTableContextResolverTest extends TestCase
 
         self::assertSame(
             [
-                ['id' => 7, 'name' => 'Alpha', 'root_paths' => ['/m/a', '/m/b']],
-                ['id' => 8, 'name' => 'Beta', 'root_paths' => []],
+                ['id' => 7, 'name' => 'Alpha', 'root_paths' => ['/m/a', '/m/b'], 'folders' => [['id' => 31, 'path' => '/m/a'], ['id' => 32, 'path' => '/m/b']]],
+                ['id' => 8, 'name' => 'Beta', 'root_paths' => [], 'folders' => []],
             ],
             $result['libraries'],
+        );
+        self::assertSame(
+            [
+                ['id' => 31, 'name' => '/m/a', 'library_id' => 7, 'group' => 'Alpha'],
+                ['id' => 32, 'name' => '/m/b', 'library_id' => 7, 'group' => 'Alpha'],
+            ],
+            $result['library_folders'],
+            'The Library Folder list names each folder by its path under the name of its library.',
         );
     }
 

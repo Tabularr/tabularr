@@ -423,11 +423,15 @@ export function createMediaSuggest(host) {
         if ((valueType === "id_map" || valueType === "name_map") && meta?.lookup_type) {
             const pool = host.getLookupData()?.[meta.lookup_type] || [];
             const useName = valueType === "name_map";
+            // A library folder's entry names its library, under which the menu lists it.
             return pool
                 .filter((item) => String(item.name || "").toLowerCase().includes(query))
-                .map((item) => useName
-                    ? {value: String(item.name), label: String(item.name)}
-                    : {value: String(item.id), label: String(item.name)});
+                .map((item) => ({
+                    ...(useName
+                        ? {value: String(item.name), label: String(item.name)}
+                        : {value: String(item.id), label: String(item.name)}),
+                    ...(item.group ? {group: String(item.group)} : {}),
+                }));
         }
 
         if (valueType === "static_enum" && Array.isArray(meta?.static_values)) {

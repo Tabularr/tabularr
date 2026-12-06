@@ -315,7 +315,7 @@ describe("a changed field's value before the edit", () => {
         t("one").language = "ja";
         t("one").flags.default.decision = "on";
         syncModifiedTracks();
-        expect(title.dataset.tooltip).toBe("Was: Main");
+        expect(title.dataset.tooltip).toBe("Was: \u2068Main\u2069");
         expect(wrap.dataset.tooltip).toBe("Was: English (en)");
         expect(flagLabel.dataset.tooltip).toBe("Default: on. Was: off");
 
@@ -338,8 +338,8 @@ describe("a changed field's value before the edit", () => {
         syncModifiedTracks();
         expect(revert.hidden).toBe(false);
         expect(revert.parentElement.classList.contains("has-action")).toBe(true);
-        expect(revert.getAttribute("aria-label")).toBe("Revert to “Main”");
-        expect(revert.dataset.tooltip).toBe("Revert to “Main”");
+        expect(revert.getAttribute("aria-label")).toBe("Revert to “\u2068Main\u2069”");
+        expect(revert.dataset.tooltip).toBe("Revert to “\u2068Main\u2069”");
 
         t("one").title = "Main";
         syncModifiedTracks();

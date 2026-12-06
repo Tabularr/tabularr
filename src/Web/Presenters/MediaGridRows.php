@@ -615,7 +615,7 @@ class MediaGridRows
                 'folder_part' => VisibleText::validUtf8(DifferingFolder::of($this->pathDisplay->display($card->path), array_map($this->pathDisplay->display(...), $card->alsoIn))),
             ],
             // What a screen reader and the card's menu read.
-            'cells' => ['<span class="folder-name">' . ViewEscape::escape($name) . '</span> <span>'
+            'cells' => ['<span class="folder-name">' . ViewEscape::name($name) . '</span> <span>'
                 . ViewEscape::escape(CountFormatter::format($card->matches) . ' of ' . CountFormatter::withNoun($card->files, 'file', 'files')) . '</span>'],
         ];
     }
@@ -642,7 +642,7 @@ class MediaGridRows
         // scrolling rests, and the grid adds the Missing badge then.
         $cell = self::expandButton($label, $hardDrive)
             . '<span class="folder-name' . ($root ? ' folder-name--fullpath' : '') . '">'
-            . ($root ? FolderBreadcrumb::html($name, $libraryPaths, $this->pathDisplay) : ViewEscape::escape($name))
+            . ($root ? FolderBreadcrumb::html($name, $libraryPaths, $this->pathDisplay) : ViewEscape::name($name))
             . '</span>';
 
         return [

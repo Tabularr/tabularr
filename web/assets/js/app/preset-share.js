@@ -10,7 +10,7 @@ import {registerActions} from "app/actions";
 import {calloutHtml} from "app/callout";
 import {postForm} from "app/column-builder";
 import {getCombobox, initComboboxAuto} from "app/combobox";
-import {escapeHtml, extractErrorMessage} from "app/core";
+import {escapeHtml, extractErrorMessage, isolate} from "app/core";
 import {focusedOpener, pushLayer} from "app/escape-layers";
 import {iconHtml} from "app/icons";
 import {setInlineStatus} from "app/inline-status";
@@ -169,7 +169,7 @@ function showShareDialog(type, name, file, check) {
     const licensesHtml = LICENSES.map(([value, label]) => `<input type="radio" class="segmented-control__input" id="preset-share-license-${value}" name="preset-share-license" value="${value}"${value === check.license ? " checked" : ""}>`
         + `<label class="segmented-control__item" for="preset-share-license-${value}">${escapeHtml(label)}</label>`).join("");
     backdrop.innerHTML = `<div class="modal-content modal-size--md" role="dialog" aria-modal="true" aria-labelledby="preset-share-title">
-        <div class="modal-header"><div class="modal-header__main">${modalTitleHtml(`Share ${name}`, {icon: "share-preset", id: "preset-share-title"})}</div>
+        <div class="modal-header"><div class="modal-header__main">${modalTitleHtml(`Share ${isolate(name)}`, {icon: "share-preset", id: "preset-share-title"})}</div>
             <div class="modal-header__actions">${modalHelpHtml("preset-share")}${modalCloseHtml({action: "preset-share.close"})}</div></div>
         <div class="modal-body">
             <p class="modal-description">It goes to ${escapeHtml(ONLINE_PRESET_HOST)}, where you sign in with GitHub and send it. A person looks it over before anyone else sees it.</p>

@@ -157,7 +157,7 @@ if ($actionNote !== '') {
     $outcomeHtml = InlineStatus::html($actionNote, (bool) ($actionFailed ?? false) ? StatusTone::Error : StatusTone::Success, small: true, tag: 'span');
 }
 ?>
-<section class="settings-section" id="health" data-setting-key="status.health" hx-get="/partials/settings/status-health" hx-trigger="setup-webhooks-updated from:body" hx-swap="outerHTML">
+<section class="settings-section" id="health" data-setting-key="status.health" hx-get="/partials/settings/status-health" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body" hx-swap="outerHTML">
     <?= $sectionHead('health') ?>
     <div class="card card--flush">
         <?php if ($outcomeHtml !== ''): ?>
@@ -302,7 +302,7 @@ if ($actionNote !== '') {
                 <h3 class="status-health-boot-heading">Startup Errors</h3>
                 <p class="status-health-boot-note">
                     Recorded in
-                    <code><?= ViewEscape::escape($showHostPath($bootErrorPath)) ?></code><?php if ($bootErrorAt > 0 && $dateFormatter !== null): ?>,
+                    <code><?= ViewEscape::shownPath($showHostPath($bootErrorPath)) ?></code><?php if ($bootErrorAt > 0 && $dateFormatter !== null): ?>,
                         last written <?= $dateFormatter->eventHtml($bootErrorAt) ?><?php endif; ?>.
                     This file is outside the log folder, so it does not appear on the <?= AppLink::html(SettingsDestination::Logs, setting: 'logs.files', section: 'log-files') ?> page.
                 </p>

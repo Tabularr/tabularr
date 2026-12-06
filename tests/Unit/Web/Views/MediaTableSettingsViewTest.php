@@ -82,7 +82,7 @@ final class MediaTableSettingsViewTest extends TestCase
         }
 
         self::assertStringNotContainsString('id="show-advanced-toggle"', $rail);
-        $header = substr($html, (int) strpos($html, '<header class="settings-action-bar">'));
+        $header = substr($html, (int) strpos($html, '<header class="settings-action-bar" data-page-head>'));
         self::assertStringContainsString('id="show-advanced-toggle"', substr($header, 0, (int) strpos($header, '</header>')));
     }
 

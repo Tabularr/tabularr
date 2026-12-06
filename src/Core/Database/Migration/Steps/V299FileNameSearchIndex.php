@@ -65,7 +65,7 @@ final class V299FileNameSearchIndex implements MigrationStep
 
     public function describe(): string
     {
-        return 'Indexing the file names for the search of the Media page';
+        return 'Indexing the file names for the search of the Media Table';
     }
 
     /** @return Result<null> */
@@ -94,6 +94,6 @@ final class V299FileNameSearchIndex implements MigrationStep
             return Result::databaseFailure('Could not commit the index of the file names: ' . $message)->withCategory($category);
         }
 
-        return Result::success('The file names are indexed for the search of the Media page.', LogLevel::Debug)->withCategory($category);
+        return Result::success('The file names are indexed for the search of the Media Table.', LogLevel::Debug)->withCategory($category);
     }
 }

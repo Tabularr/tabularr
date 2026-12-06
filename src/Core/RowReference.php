@@ -17,6 +17,8 @@ enum RowReference: string
     case Library = 'library';
     case Connection = 'connection';
     case RenamePreset = 'rename_preset';
+    /** A folder of a library, a `library_paths` row, which a Library Folder condition names. */
+    case LibraryFolder = 'library_folder';
 
     /** A row only this installation has, such as a file or a finished run. It never travels. */
     case Record = 'record';
@@ -27,7 +29,11 @@ enum RowReference: string
     /** What a person calls one of these. */
     public function noun(): string
     {
-        return $this === self::RenamePreset ? 'rename preset' : $this->value;
+        return match ($this) {
+            self::RenamePreset  => 'rename preset',
+            self::LibraryFolder => 'library folder',
+            default             => $this->value,
+        };
     }
 
     /** What a field shows for a row that is gone. */
@@ -37,6 +43,7 @@ enum RowReference: string
             self::Library      => 'Removed Library',
             self::Connection   => 'Removed Connection',
             self::RenamePreset => 'Removed Rename Preset',
+            self::LibraryFolder => 'Removed Folder',
             self::Record       => 'Removed Record',
         };
     }

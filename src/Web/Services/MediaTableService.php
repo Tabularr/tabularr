@@ -199,6 +199,10 @@ class MediaTableService
         $totalMatches = $tableData['total_matches'] ?? null;
         $returnedFiles = count($rows);
         $folderPlan = $tableData['folder_plan'] ?? null;
+        // A Posters view counts the files without a title apart, and those are matches in the libraries chosen.
+        $allLibraryMatches = ($tableData['counted'] ?? true) && $totalFiles === 0 && ($titles === null || $titles['page']->untitledFiles === 0)
+            ? $timer->measure('all_library_matches', fn(): ?int => $this->allLibraryMatches($state, $libraries))
+            : null;
 
         [$mediaManagerTagMaps, $servarrCfMaps] = $timer->measure('servarr_maps', $this->mediaManagerMaps(...));
         $rows = $this->enrichRows($rows, $visibleColumnKeys, self::styleEvaluatorFrom($context), $mediaManagerTagMaps, $servarrCfMaps, $state, $timer);
@@ -234,6 +238,9 @@ class MediaTableService
                 'shows_titles'  => $titles !== null,
                 'untitled_files' => $titles === null ? 0 : $titles['page']->untitledFiles,
                 'albums_only'   => $titles !== null && $titles['page']->albumsOnly,
+                // How many files the filters match in every library, set only for an empty table
+                // the Libraries menu narrows, which the empty table's overlay names.
+                'all_library_matches' => $allLibraryMatches,
             ],
             'state'                     => [
                 'q'                  => $state->q,
@@ -287,6 +294,26 @@ class MediaTableService
 
         /** @var array<string, mixed> $payload */
         return Result::successWithArray($payload, 'Media Table payload prepared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * How many files the request's filters match in every library, or null when the count would
+     * say nothing: the Libraries menu names every library, no filter preset or filter is on, the
+     * table shows a work folder or a run's results, or the count failed. Only a table that shows
+     * no row asks, so a page with rows costs nothing more.
+     *
+     * @param array<int, array<string, mixed>> $libraries every library the Libraries menu offers
+     */
+    private function allLibraryMatches(MediaQueryState $state, array $libraries): ?int
+    {
+        $offered = array_map(static fn(array $library): int => Cast::toInt($library['id'] ?? 0), $libraries);
+        $narrowed = $state->activeLibraryIds !== [] && array_diff($offered, $state->activeLibraryIds) !== [];
+        if (!$narrowed || $state->filterRules === [] || $state->workFolderId !== null || $state->taskResultJobId !== null) {
+            return null;
+        }
+        $count = $this->mediaTableRepository->countInAllLibraries($state)->log($this->resultHandler, __METHOD__);
+
+        return $count->isSuccess() ? $count->getValue() : null;
     }
 
     /**
@@ -738,6 +765,7 @@ class MediaTableService
                 'shows_titles'  => $state->showsTitles,
                 'untitled_files' => 0,
                 'albums_only'   => false,
+                'all_library_matches' => null,
             ],
             'state'                     => [
                 'q'                  => $state->q,

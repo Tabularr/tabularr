@@ -50,6 +50,15 @@
     const SWEEP_MS = 30000;
     /** EventSource.CLOSED, written as a number so a test needs no EventSource global. */
     const CLOSED = 2;
+    /**
+     * How long a socket may stay connecting before the worker asks whether it can reach the
+     * network at all. A socket that the server answers opens in tens of milliseconds, so a probe
+     * runs only where something is wrong. The browser pane of Claude's desktop app gives a
+     * SharedWorker on a plain-HTTP LAN address no network: its socket never opens and never
+     * fails, while a fetch fails at once, and the probe is how a tab learns that in a quarter of
+     * a second rather than after its own checks of several seconds.
+     */
+    const NETWORK_PROBE_MS = 250;
 
     /**
      * What a tab's end looks like from here. A MessagePort in a SharedWorker and the global
@@ -59,7 +68,11 @@
      */
 
     /** Every attached tab, with the topics it asked for and when it last spoke. */
-    /** @type {Map<Port, {tab: string, topics: string[], lastSeen: number}>} */
+    /**
+     * `sent` is the liveness last reported to the tab, and null until one is.
+     *
+     * @type {Map<Port, {tab: string, topics: string[], lastSeen: number, sent: boolean | null}>}
+     */
     const ports = new Map();
     /** The subscribe URL with its topics removed, as the latest tab supplied it. */
     let base = "";
@@ -73,10 +86,20 @@
     const attachedNames = new Set();
     /** Resumes the stream where a reopen left it, so a topic change loses no frame. */
     let lastEventId = "";
-    /** The topic list the open socket was built from, joined for comparison. */
+    /** The topic list the newest socket was built from, joined for comparison. */
     let openTopicsKey = "";
-    /** Whether the socket is open, as last reported to the tabs. */
-    let live = false;
+    /** Whether a socket is open, which is half of whether a tab is live. */
+    let socketOpen = false;
+    /**
+     * The topics the socket that last opened carries, which is the other half. A tab whose
+     * topics are not all in it is not live yet, because frames on its own topics have not
+     * reached anyone, and it reads its state again once a socket that carries them opens.
+     *
+     * @type {Set<string>}
+     */
+    let coveredTopics = new Set();
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let probeTimerId = null;
     let reconnectAttempts = 0;
     /** @type {ReturnType<typeof setTimeout> | null} */
     let reconnectTimerId = null;
@@ -160,13 +183,78 @@
         broadcast({t: "log", l: level, m: message, c: context ?? null});
     }
 
-    /** @param {boolean} next */
-    function setLive(next) {
-        if (live === next) {
+    /**
+     * Whether a tab is live: a socket is open and carries every topic the tab asked for.
+     *
+     * @param {{topics: string[]}} entry
+     * @returns {boolean}
+     */
+    function isPortLive(entry) {
+        return socketOpen && entry.topics.every((topic) => coveredTopics.has(topic));
+    }
+
+    /**
+     * Tells each tab whose liveness changed. A tab that turns live reads its state again,
+     * because nothing published before then reached it.
+     */
+    function reportStates() {
+        ports.forEach((entry, port) => {
+            const live = isPortLive(entry);
+            if (entry.sent === live) {
+                return;
+            }
+            entry.sent = live;
+            send(port, {t: "state", live});
+        });
+    }
+
+    /**
+     * @param {boolean} open
+     * @param {string[]} [topics] the topics of the socket that opened
+     */
+    function setSocketOpen(open, topics) {
+        socketOpen = open;
+        if (open && topics) {
+            coveredTopics = new Set(topics);
+        }
+        if (!open) {
+            coveredTopics = new Set();
+        }
+        reportStates();
+    }
+
+    function cancelNetworkProbe() {
+        if (probeTimerId !== null) {
+            clearTimeout(probeTimerId);
+            probeTimerId = null;
+        }
+    }
+
+    /**
+     * Asks, once the socket has stayed connecting for NETWORK_PROBE_MS, whether this worker can
+     * fetch anything, and tells every tab when it cannot. A tab whose own page reaches the server
+     * then holds a connection of its own, because this worker never will. A server that is down
+     * fails the probe too, and the tab tells the two apart by trying itself.
+     *
+     * @param {EventSource} es
+     */
+    function armNetworkProbe(es) {
+        cancelNetworkProbe();
+        if (typeof fetch !== "function") {
             return;
         }
-        live = next;
-        broadcast({t: "state", live});
+        probeTimerId = setTimeout(() => {
+            probeTimerId = null;
+            if (source !== es || socketOpen) {
+                return;
+            }
+            // The worker's own script is small, served by the same server, and needs no sign-in.
+            fetch(String(scope.location?.href || ""), {method: "HEAD", cache: "no-store"}).catch(() => {
+                if (source === es && !socketOpen) {
+                    broadcast({t: "nonet"});
+                }
+            });
+        }, NETWORK_PROBE_MS);
     }
 
     /**
@@ -225,6 +313,7 @@
         }
         source = null;
         attachedNames.clear();
+        cancelNetworkProbe();
     }
 
     function scheduleReconnect() {
@@ -328,7 +417,7 @@
             reconnectTimerId = null;
         }
         closeSocket();
-        setLive(false);
+        setSocketOpen(false);
         log("warn", "The server would not renew the live-update token, so this browser is no longer signed in. Live updates stop until a page loads again.");
     }
 
@@ -355,16 +444,24 @@
         }
         const topics = unionTopics();
         openTopicsKey = topics.join("|");
+        // A socket reopened for a change of topics resumes from the last frame, so a tab whose
+        // topics the old one carried misses nothing and stays live. With no frame yet there is
+        // nothing to resume from, and every tab reads its state again once the new one opens.
+        if (lastEventId === "" && socketOpen) {
+            setSocketOpen(false);
+        }
         try {
             const es = new EventSource(buildUrl(topics), {withCredentials: true});
             source = es;
             names.forEach((name) => attachEventName(es, name));
+            armNetworkProbe(es);
             es.onopen = () => {
                 if (source !== es) {
                     return;
                 }
+                cancelNetworkProbe();
                 reconnectAttempts = 0;
-                setLive(true);
+                setSocketOpen(true, topics);
                 log("log", "Mercure connection open.", {topicCount: topics.length, tabCount: ports.size});
             };
             es.onerror = () => {
@@ -375,10 +472,11 @@
                 }
                 // Every tab hears of the drop, also while the browser retries on its own, so the
                 // reopening announces itself and each tab reads again what it missed meanwhile.
-                setLive(false);
+                setSocketOpen(false);
                 // CLOSED means the browser will not retry on its own, so this takes over.
                 // CONNECTING means its own retry is already in flight.
                 if (es.readyState === CLOSED) {
+                    cancelNetworkProbe();
                     scheduleReconnect();
                 }
             };
@@ -426,7 +524,7 @@
             // dedicated one lives on with its tab in the back/forward cache, and a socket
             // held for a frozen page serves nobody.
             closeSocket();
-            setLive(false);
+            setSocketOpen(false);
             stopSweep();
             stopRenew();
             return;
@@ -484,7 +582,7 @@
         const now = Date.now();
         if (msg.t === "hello") {
             const topics = Array.isArray(msg.topics) ? msg.topics.map(String) : [];
-            ports.set(port, {tab: String(msg.tab || ""), topics, lastSeen: now});
+            ports.set(port, {tab: String(msg.tab || ""), topics, lastSeen: now, sent: null});
             const nextBase = String(msg.base || "");
             if (nextBase !== "" && nextBase !== base) {
                 base = nextBase;
@@ -494,7 +592,7 @@
             applyRenewal(msg.renew);
             // The state goes to this port alone. It is what a tab joining an open socket
             // reads its liveness from, and the others already know.
-            send(port, {t: "state", live});
+            reportStates();
             startSweep();
             if (signedOut) {
                 confirmSignIn();
@@ -532,6 +630,7 @@
         if (msg.t === "topics") {
             entry.topics = Array.isArray(msg.topics) ? msg.topics.map(String) : [];
             entry.lastSeen = now;
+            reportStates();
             scheduleTopicSync();
             return;
         }

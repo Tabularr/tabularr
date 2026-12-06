@@ -323,13 +323,14 @@ and on macOS one whose connection the Server did not accept within 2 s.
    `ss -p` does: the listening socket's inode comes from `/proc/net/tcp`, and the process is the
    one of the account's own whose `/proc/<pid>/fd` holds that socket. Reading those links opens
    no file, so a share that stopped answering cannot hold the walk. The report calls the program
-   another copy of Tabularr only when `/proc/<pid>/exe` is the package's own
+   a copy of Tabularr's server program only when `/proc/<pid>/exe` is the package's own
    `/opt/tabularr/runtime/frankenphp/frankenphp` and the file it runs is that file, the same
    device and inode, because any program can be called frankenphp and a program in a mount
    namespace of its own can show the package's path for a file of the account's. A program that
    still runs after an upgrade replaced its file shows the path with ` (deleted)` and counts as
-   another copy when root owns the file it runs. The report calls every other program another
-   program. Each program stands on a line of its own,
+   a copy when root owns the file it runs. It says a copy of the server program rather than
+   another copy of Tabularr because the account can run the package's file under another name
+   with a site of its own. The report calls every other program another program. Each program stands on a line of its own,
    indented by four spaces, as in the Server's own report.
 
 Neither Windows branch goes through `start-app.ps1`. That script is a dispatcher above the

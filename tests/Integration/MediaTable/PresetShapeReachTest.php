@@ -149,7 +149,7 @@ final class PresetShapeReachTest extends TestCase
             new PresetTemplateRepository(self::createStub(Config::class), $logger),
             new PresetFileReader(new PresetShapes([new MadeUpColumnShape()]), null),
             \Tests\Support\References\ReferenceDirectories::holding([]),
-            new FilterValueChoicesReader(new ShippedExtensionGroups(), self::createConfiguredStub(LibraryRepository::class, ['listLibraries' => Result::successWithArray([['id' => 3, 'name' => 'Movies']])]), $handler),
+            new FilterValueChoicesReader(new ShippedExtensionGroups(), self::createConfiguredStub(LibraryRepository::class, ['listLibraries' => Result::successWithArray([['id' => 3, 'name' => 'Movies']]), 'listLibrariesWithPaths' => Result::successWithArray([['id' => 3, 'name' => 'Movies', 'paths' => [['id' => 7, 'path' => '/media/Movies']]]])]), $handler),
             self::createStub(\App\Web\Services\PresetSources::class),
             $handler,
             $logger,

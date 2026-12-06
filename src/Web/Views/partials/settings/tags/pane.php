@@ -219,7 +219,7 @@ if ($switches !== []) {
 ?>
 <section id="ttag-pane" class="ttag-pane" data-view="<?= ViewEscape::escape($view) ?>"<?= $afterAction ? ' data-selection="clear"' : '' ?> aria-labelledby="ttag-pane-title"
          hx-get="/partials/tags/view" hx-include="#ttag-pane-state, #ttag-pane-search" hx-disinherit="hx-include"
-         hx-trigger="ttag-sync-changed from:body, titleTagsChanged from:body delay:500ms, title-tags-refresh from:body"
+         hx-trigger="ttag-sync-changed from:body, titleTagsChanged from:body delay:500ms, title-tags-refresh from:body, live-updates-opened from:body"
          hx-swap="outerHTML">
     <header class="ttag-pane-head">
         <button type="button" class="btn ttag-views" data-ttag-views aria-expanded="false" aria-controls="ttag-nav">

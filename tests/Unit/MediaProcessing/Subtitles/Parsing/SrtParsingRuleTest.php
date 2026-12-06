@@ -60,6 +60,9 @@ final class SrtParsingRuleTest extends TestCase
         yield 'a line of arrows that never ends' => [str_repeat($time . '-->', 70_000)];
         yield 'a line of arrows apart that never ends' => [str_repeat($time . ' -->' . str_repeat(' ', 500), 4_000)];
         yield 'cues with a long run of spaces each' => [str_repeat($time . '-->' . $time . "\nHi" . str_repeat(' ', 250) . "x\n\n", 60_000)];
+        yield 'a line of tildes that never ends' => [str_repeat($time . '~', 70_000)];
+        yield 'a line of tildes apart that never ends' => [str_repeat($time . ' ~' . str_repeat(' ', 500), 4_000)];
+        yield 'tilde cues with a long run of spaces each' => [str_repeat($time . '~' . $time . "\nHi" . str_repeat(' ', 250) . "x\n\n", 60_000)];
     }
 
     #[DataProvider('textsThatOnceTookTheSquareOfTheirLength')]
@@ -92,6 +95,14 @@ final class SrtParsingRuleTest extends TestCase
     public function testMoreCuesThanAnySubtitleHoldsIsAParseFailure(): void
     {
         $result = $this->rule->parseFile($this->createFile(str_repeat('-->', SettingsRegistry::SUBTITLE_MAX_CUES + 1)));
+
+        $this->assertTrue($result->isParsingFailure());
+        $this->assertStringContainsString('Too many cues', $result->getMessage());
+    }
+
+    public function testTimingLinesJoinedByATildeCountTowardTheMostCues(): void
+    {
+        $result = $this->rule->parseFile($this->createFile(str_repeat("1:0.0~1:0.0\n", SettingsRegistry::SUBTITLE_MAX_CUES + 1)));
 
         $this->assertTrue($result->isParsingFailure());
         $this->assertStringContainsString('Too many cues', $result->getMessage());

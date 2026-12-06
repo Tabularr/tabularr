@@ -312,8 +312,9 @@ folder structures, 4 Folder view orders, 4 Additional Files match sets, 8 Poster
 4 columns of Posters view sort values. A newer build of a key,
 and a set past its kind's cap that was read longest ago, are removed once nobody read them for
 `SharedQuerySets::GRACE_SECONDS`, 120 seconds, because a request of the other worker may still be
-reading their rows. A request that needs several rollups looks each one up just before it reads it,
-because storing one of them removes the builds past the cap, which can be the next one. A worker
+reading their rows. A request that needs several filter sets or several rollups looks each one up
+just before it reads it, because storing one of them removes the builds past the cap, which can be
+the next one. A worker
 writes that it read a set at most every 30 seconds. Every row of these
 tables can be lost, because a request that finds no set builds it.
 

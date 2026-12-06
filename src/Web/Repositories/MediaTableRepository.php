@@ -161,6 +161,29 @@ class MediaTableRepository
     }
 
     /**
+     * How many files the request's filters match in every library, for a table the Libraries menu
+     * narrows to fewer libraries that shows none. Only the library scope widens, so the path, the
+     * search, and the work folders stay as the table has them, and the count is the one a Flat view
+     * of all libraries counts, kept for every worker as that one is, see {@see self::countRows()}.
+     *
+     * @return Result<int>
+     */
+    public function countInAllLibraries(MediaQueryState $state): Result
+    {
+        $wide = clone $state;
+        $wide->activeLibraryIds = [];
+        $wide->view = 'flat';
+        $wide->postersView = false;
+        $wide->showsTitles = false;
+        $wide->folderSort = '';
+        $wide->knownTotalRows = null;
+        $wide->countsAfterPage = false;
+        $wide->sortedPageIds = null;
+
+        return $this->inFilterRequest($wide, fn(MediaQueryState $counting): Result => $this->countRows($counting));
+    }
+
+    /**
      * Runs `$read` with the request's filter sets and Also Show matches read once, for a statement
      * over the files Folder view lists that this class does not build.
      *

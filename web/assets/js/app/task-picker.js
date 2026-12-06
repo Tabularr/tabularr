@@ -3,7 +3,7 @@ import {dom, taskKey as roleKey} from "app/dom";
 import {csrfToken} from "app/csrf";
 import {countText, formatCount} from "app/count-formatter";
 import {registerActions} from "app/actions";
-import {escapeHtml, extractErrorMessage, isMediaTablePage, liveUpdateLog, settingsLinkHtml, settingsPath} from "app/core";
+import {escapeHtml, extractErrorMessage, isMediaTablePage, liveUpdateLog, pathHtml, settingsLinkHtml, settingsPath} from "app/core";
 import {badgeHtml} from "app/badge";
 import {calloutHtml} from "app/callout";
 import {confirmDialog} from "app/confirm";
@@ -583,7 +583,7 @@ function renderTargetPreview(def) {
 
     chip.innerHTML = `<i class="${iconClasses("run-target")}" aria-hidden="true"></i><span>${countHtml} selected</span>`
         + `<button type="button" class="btn btn--link" data-action="task-picker.toggle-paths" aria-expanded="false"${paths.length > 0 ? "" : " hidden"}>Show Paths</button>`;
-    list.innerHTML = paths.map((i) => `<li>${escapeHtml(pathOf(i))}</li>`).join("") + (more > 0 ? `<li class="task-picker-target-more">and ${formatCount(more)} more</li>` : "");
+    list.innerHTML = paths.map((i) => `<li>${pathHtml(pathOf(i))}</li>`).join("") + (more > 0 ? `<li class="task-picker-target-more">and ${formatCount(more)} more</li>` : "");
 
     if (def.stages_output === true) {
         void showRejectedCount(chip, String(def.key || ""), files, folders.map(pathOf), render);

@@ -317,6 +317,24 @@ describe('mercure-stream', () => {
             warn.mockRestore();
         });
 
+        it('asks again while the server cannot be reached, and opens a dedicated Worker once it answers', async () => {
+            // Measured in the browser pane on guest 993: the service was down for 4 s across the
+            // page's one check at 3 s, and the page was still not live 30 s later, so a Script
+            // Tasks row drawn as Checking stayed at Checking until the page was loaded again.
+            let up = false;
+            const warn = installUnconnectedSharedWorker(() => (up ? Promise.resolve({ok: true}) : Promise.reject(new TypeError('Failed to fetch'))));
+
+            await startAndWait();
+            expect(FakeWorker.instances).toHaveLength(0);
+
+            up = true;
+            await vi.advanceTimersByTimeAsync(6000);
+
+            expect(FakeWorker.instances).toHaveLength(1);
+            expect(warn.mock.calls[0][0]).toContain('did not connect');
+            warn.mockRestore();
+        });
+
         it('keeps a SharedWorker that connects meanwhile', async () => {
             const warn = installUnconnectedSharedWorker(() => Promise.resolve({ok: true}));
 
@@ -326,6 +344,99 @@ describe('mercure-stream', () => {
             lastPort().reportLive(true);
             await vi.advanceTimersByTimeAsync(60000);
 
+            expect(FakeWorker.instances).toHaveLength(0);
+            warn.mockRestore();
+        });
+    });
+
+    describe('the desktop window on Windows', () => {
+        afterEach(() => {
+            delete (/** @type {*} */ (window)).chrome;
+        });
+
+        it('opens a dedicated Worker from the start, because WebView2 hands each page a SharedWorker that ended with the page before it', () => {
+            // Measured in the window on guest 992: the app's SharedWorker never answered a page
+            // after the first, and every page load waited 3.2 s before it held a connection.
+            installFakeSharedWorker();
+            vi.stubGlobal('Worker', FakeWorker);
+            /** @type {*} */ (window).chrome = {webview: {}};
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+            startMercureStream(PAGE_URL);
+
+            expect(FakeSharedWorker.instances).toHaveLength(0);
+            expect(FakeWorker.instances).toHaveLength(1);
+            expect(FakeWorker.instances[0].sent[0].t).toBe('hello');
+            expect(warn.mock.calls[0][0]).toContain('WebView2');
+            warn.mockRestore();
+        });
+
+        it('keeps the SharedWorker in every other browser', () => {
+            installFakeSharedWorker();
+            vi.stubGlobal('Worker', FakeWorker);
+
+            startMercureStream(PAGE_URL);
+
+            expect(FakeSharedWorker.instances).toHaveLength(1);
+            expect(FakeWorker.instances).toHaveLength(0);
+        });
+    });
+
+    describe('a SharedWorker that reports it has no network', () => {
+        /**
+         * The browser pane of Claude's desktop app gives a SharedWorker on a plain-HTTP LAN
+         * address no network: a fetch inside it failed in 1 ms while its socket neither opened
+         * nor failed, and every page load waited 6.3 s for the checks above, losing what was
+         * published meanwhile. The worker now says `nonet` and the tab is live at once.
+         *
+         * @param {() => Promise<*>} answer what the page's own request to the server gives
+         */
+        function installWorkerWithoutNetwork(answer) {
+            installFakeSharedWorker();
+            vi.stubGlobal('Worker', FakeWorker);
+            vi.stubGlobal('fetch', vi.fn(answer));
+            return vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        }
+
+        it('opens a dedicated Worker at once while the page reaches the server', async () => {
+            const warn = installWorkerWithoutNetwork(() => Promise.resolve({ok: true}));
+            startMercureStream(PAGE_URL);
+            const shared = lastPort();
+
+            shared.receive({t: 'nonet'});
+            await vi.advanceTimersByTimeAsync(0);
+
+            // Well inside the reply window, which is what the page used to wait out twice.
+            expect(FakeWorker.instances).toHaveLength(1);
+            expect(FakeWorker.instances[0].sent[0].t).toBe('hello');
+            expect(shared.sentOfKind('bye')).toHaveLength(1);
+            expect(warn.mock.calls[0][0]).toContain('has no network');
+            FakeWorker.instances[0].onmessage?.({data: {t: 'state', live: true}});
+            expect(isMercureLive()).toBe(true);
+            warn.mockRestore();
+        });
+
+        it('keeps the SharedWorker while the page cannot reach the server either', async () => {
+            const warn = installWorkerWithoutNetwork(() => Promise.reject(new TypeError('Failed to fetch')));
+            startMercureStream(PAGE_URL);
+
+            lastPort().receive({t: 'nonet'});
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(FakeWorker.instances).toHaveLength(0);
+            expect(lastPort().closed).toBe(false);
+            warn.mockRestore();
+        });
+
+        it('ignores the report once the tab is live', async () => {
+            const warn = installWorkerWithoutNetwork(() => Promise.resolve({ok: true}));
+            startMercureStream(PAGE_URL);
+            lastPort().reportLive(true);
+
+            lastPort().receive({t: 'nonet'});
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(fetch).not.toHaveBeenCalled();
             expect(FakeWorker.instances).toHaveLength(0);
             warn.mockRestore();
         });

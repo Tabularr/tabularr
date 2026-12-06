@@ -63,7 +63,9 @@ class MetadataProviderMatchDecisions
     ) {}
 
     /**
-     * Records a person's confirmed match, which every later pass anchors the title to.
+     * Records a person's confirmed match, which every later pass anchors the title to. A title
+     * already confirmed to the same record answers a no-op and keeps what later passes wrote, so
+     * the caller queues no fetch and no media server refresh for it.
      *
      * @return Result<null>
      */
@@ -77,7 +79,7 @@ class MetadataProviderMatchDecisions
             return self::invalid('A provider ID is a number.');
         }
         $confirmed = $this->choices->confirm($mediaTitleId, $service, $providerId);
-        if ($confirmed->isFailure()) {
+        if ($confirmed->isFailureOrNoOp()) {
             return $confirmed;
         }
 

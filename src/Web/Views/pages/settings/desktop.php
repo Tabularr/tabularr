@@ -67,7 +67,7 @@ require __DIR__ . '/../../partials/settings/_shell.php';
 ?>
 <div class="settings-page" data-desktop-settings>
 
-    <header class="settings-action-bar">
+    <header class="settings-action-bar" data-page-head>
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">Desktop</h1>
             <p class="settings-header-sub">Changes in the <?= OptionName::html('Default Apps') ?> and <?= OptionName::html('Your Apps') ?> sections apply at once. Changes in the <?= OptionName::html('Window') ?> and <?= OptionName::html('Title Bar') ?> sections wait for the <?= OptionName::html('Save') ?> button.</p>

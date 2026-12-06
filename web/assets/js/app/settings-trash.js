@@ -24,7 +24,7 @@ import {requestJson} from "app/json-request";
 import {countText} from "app/count-formatter";
 import {format as formatBytes} from "app/byte-formatter";
 import {joinedList} from "app/list-words";
-import {escapeHtml, extractErrorMessage} from "app/core";
+import {escapeHtml, extractErrorMessage, isolate, isolatePath} from "app/core";
 import {confirmDialog} from "app/confirm";
 import {confirmLines} from "app/confirm-lines";
 import {registerPageInit} from "app/page-init";
@@ -180,9 +180,9 @@ export function offlineFoldersText(folders) {
         return "its trash folder is not reachable";
     }
     if (list.length === 1) {
-        return `the trash folder ${list[0]} is not reachable`;
+        return `the trash folder ${isolatePath(list[0])} is not reachable`;
     }
-    return `the trash folders ${joinedList(list)} are not reachable`;
+    return `the trash folders ${joinedList(list.map(isolatePath))} are not reachable`;
 }
 
 function refreshTable(table) {
@@ -516,7 +516,7 @@ export function initTrashPage() {
         }
         const confirmed = await confirmDialog({
             title: "Delete This Copy",
-            message: `This permanently deletes ${name} from the trash. It cannot be restored afterwards.`,
+            message: `This permanently deletes ${isolate(name)} from the trash. It cannot be restored afterwards.`,
             variant: "danger",
             okVariant: "danger",
             okLabel: "Delete",

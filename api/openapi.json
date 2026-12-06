@@ -12290,7 +12290,7 @@
                 }
             },
             "ConditionKey": {
-                "description": "A condition key, the filter builder's `source.field`, such as `file.file_size` or\n`audio.language_normalized`. `x-condition-keys` lists every key a search takes, with\nthe kind of value it compares, its operators, whether it has tracks, and whether it\ntakes `compareTo`. A filter preset may hold a retired key the list leaves out, which\nthe preset still runs.\n\nThe kinds and the values they take:\n\n- `text`: a string. `file.file_path` and `title.title_path` take paths in the\n  caller's view. A `file.file_extension` value starting with `@` names an extension\n  group.\n- `integer`: a whole number. `number`: a number.\n- `bytes`: a whole number of bytes. `seconds`: a number of seconds.\n  `bits_per_second`: a whole number of bits per second.\n- `timestamp`: an RFC 3339 instant, or a day, a month, or a year, such as `2026-10-31`,\n  `2026-10`, or `2026`, which is whole in Tabularr's time zone, or in the zone it names, as\n  in `2026-10-31 UTC`.\n- `boolean`: `true` or `false`.\n- `library_key`: a library's key, from `GET /libraries`.\n- `name`: a Sonarr or Radarr tag or custom format by its name.\n- `tag_key`: a tag's `key`, from `GET /tags`.\n- `choice`: one of the key's `choices`.\n\nA key that reads a service with no connection on this install is refused with `400`\n`validation_failed`, whose field error has the code `unavailable`. A preset's condition on\nsuch a key matches nothing.\n",
+                "description": "A condition key, the filter builder's `source.field`, such as `file.file_size` or\n`audio.language_normalized`. `x-condition-keys` lists every key a search takes, with\nthe kind of value it compares, its operators, whether it has tracks, and whether it\ntakes `compareTo`. A filter preset may hold a retired key the list leaves out, which\nthe preset still runs.\n\nThe kinds and the values they take:\n\n- `text`: a string. `file.file_path` and `title.title_path` take paths in the\n  caller's view. A `file.file_extension` value starting with `@` names an extension\n  group.\n- `integer`: a whole number. `number`: a number.\n- `bytes`: a whole number of bytes. `seconds`: a number of seconds.\n  `bits_per_second`: a whole number of bits per second.\n- `timestamp`: an RFC 3339 instant, or a day, a month, or a year, such as `2026-10-31`,\n  `2026-10`, or `2026`, which is whole in Tabularr's time zone, or in the zone it names, as\n  in `2026-10-31 UTC`.\n- `boolean`: `true` or `false`.\n- `library_key`: a library's key, from `GET /libraries`.\n- `library_folder`: the `path` of a folder of a library, from `GET /libraries`, in the\n  caller's view.\n- `name`: a Sonarr or Radarr tag or custom format by its name.\n- `tag_key`: a tag's `key`, from `GET /tags`.\n- `choice`: one of the key's `choices`.\n\nA key that reads a service with no connection on this install is refused with `400`\n`validation_failed`, whose field error has the code `unavailable`. A preset's condition on\nsuch a key matches nothing.\n",
                 "type": "string",
                 "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
                 "x-condition-keys": {
@@ -12387,6 +12387,15 @@
                     },
                     "file.library_id": {
                         "kind": "library_key",
+                        "operators": [
+                            "eq",
+                            "neq",
+                            "is_null",
+                            "is_not_null"
+                        ]
+                    },
+                    "file.library_folder": {
+                        "kind": "library_folder",
                         "operators": [
                             "eq",
                             "neq",

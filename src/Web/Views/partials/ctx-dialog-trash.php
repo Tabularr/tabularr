@@ -183,12 +183,12 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                                     <summary class="ctx-dialog-affected-summary"><?= ViewEscape::escape(CountFormatter::withNoun(count($folders), 'folder', 'folders')) ?></summary>
                                     <div class="ctx-dialog-affected-list">
                                         <?php foreach ($folders as $folder): ?>
-                                            <div class="ctx-dialog-affected-item"<?= ValueTitle::attribute($showPath($folder)) ?>><?= ViewEscape::escape($showPath($folder)) ?></div>
+                                            <div class="ctx-dialog-affected-item"<?= ValueTitle::attribute($showPath($folder)) ?>><?= ViewEscape::shownPath($showPath($folder)) ?></div>
                                         <?php endforeach; ?>
                                     </div>
                                 </details>
                             <?php elseif (count($folders) === 1): ?>
-                                <p class="ctx-dialog-note"<?= ValueTitle::attribute($showPath($folders[0])) ?>><?= ViewEscape::escape($showPath($folders[0])) ?></p>
+                                <p class="ctx-dialog-note"<?= ValueTitle::attribute($showPath($folders[0])) ?>><?= ViewEscape::shownPath($showPath($folders[0])) ?></p>
                             <?php endif; ?>
                             <?php if ($hidden > 0): ?>
                                 <?php $sample = Cast::toStringList($hiddenPart['sample'] ?? []); ?>

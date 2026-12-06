@@ -129,7 +129,12 @@ final class FilterValueCheck
                 'boolean' => [$value === '1' || $value === '0', 'yes or no'],
                 'presence' => [self::isChoice($value, $meta['static_values'] ?? null), 'one of the field\'s values'],
                 'resolution' => [MediaColumnReferenceCatalog::resolutionRange($value) !== null, 'a resolution'],
-                'id_map' => [
+                'id_map' => ($meta['lookup_type'] ?? '') === LibraryRuleReferences::FOLDER_LOOKUP ? [
+                    $choices?->libraryFolderIds === null
+                        || (LibraryRuleReferences::id($value) !== null && !$holdsNames)
+                        || isset($choices->libraryFolderIds[FilterValueChoices::folderKey($value)]),
+                    'a library folder',
+                ] : [
                     $choices?->libraryIds === null
                         || (LibraryRuleReferences::id($value) !== null && !$holdsNames)
                         || isset($choices->libraryIds[strtolower($value)]),

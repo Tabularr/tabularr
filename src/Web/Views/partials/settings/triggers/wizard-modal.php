@@ -230,7 +230,7 @@ $appConnections = is_array($appConnections ?? null) ? $appConnections : [];
                                         <?php endforeach; ?>
                                     </div>
                                 <?php else: ?>
-                                    <p class="modal-description" data-wizard-app-added="<?= ViewEscape::escape($connections[0]['id']) ?>" hidden>Tabularr added this webhook to <?= ViewEscape::escape($connections[0]['name']) ?>.</p>
+                                    <p class="modal-description" data-wizard-app-added="<?= ViewEscape::escape($connections[0]['id']) ?>" hidden>Tabularr added this webhook to <?= ViewEscape::name($connections[0]['name']) ?>.</p>
                                 <?php endif; ?>
                                 <div class="wizard-set-webhook__actions">
                                     <button type="button" class="btn btn--secondary btn--sm" data-wizard-app-add data-wizard-app-label="<?= ViewEscape::escape($appLabel) ?>"
@@ -286,7 +286,7 @@ $appConnections = is_array($appConnections ?? null) ? $appConnections : [];
                             <p class="modal-description">Tabularr can save this URL and the token in the settings of Bazarr for you, instead of the steps below.</p>
                             <div class="wizard-set-webhook__actions">
                                 <?php foreach ($subtitleManagers as $subtitleManager): ?>
-                                    <button type="button" class="btn btn--secondary btn--sm" data-wizard-set-subtitle-webhook="<?= ViewEscape::escape($subtitleManager['id']) ?>" data-wizard-set-name="<?= ViewEscape::escape($subtitleManager['name']) ?>">Set in <?= ViewEscape::escape($subtitleManager['name']) ?></button>
+                                    <button type="button" class="btn btn--secondary btn--sm" data-wizard-set-subtitle-webhook="<?= ViewEscape::escape($subtitleManager['id']) ?>" data-wizard-set-name="<?= ViewEscape::escape($subtitleManager['name']) ?>">Set in <?= ViewEscape::name($subtitleManager['name']) ?></button>
                                 <?php endforeach; ?>
                             </div>
                             <?= InlineStatus::html('', attributes: ['id' => 'wizard-bazarr-set-status', 'role' => 'status', 'aria-live' => 'polite']) ?>

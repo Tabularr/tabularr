@@ -86,6 +86,12 @@ export function installDiskCheck() {
             forgetAnswers();
         }
     });
+    // A scan that finished while live updates were down sent its push to nobody.
+    document.body.addEventListener("live-updates-opened", () => {
+        if (answers.size > 0) {
+            forgetAnswers();
+        }
+    });
 }
 
 /**

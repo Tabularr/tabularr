@@ -160,7 +160,8 @@ use App\Web\Templating\AssetVersionStamp;
  *     Source and field labels for filter chips before a builder opens.
  *
  * @param array{
- *     libraries?:            array<int, array{id: int, name: string, root_paths: string[]}>,
+ *     libraries?:            array<int, array{id: int, name: string, root_paths: string[], folders: list<array{id: int, path: string}>}>,
+ *     library_folders?:      array<int, array{id: int, name: string, library_id: int, group: string}>,
  *     title_tags?:           array<int, array{id: string, name: string, color: string, icon: string}>,
  *     mediamanager_tags?:         array<int, array{name: string}>,
  *     mediamanager_custom_formats?: array<int, array{name: string}>
@@ -251,11 +252,11 @@ $conditionLabels = $conditionLabels ?? [];
 $filterLookupData = $filterLookupData ?? [];
 /** @var array<string, mixed> $filterLookupData */
 ?>
-    <section class="content-header">
+    <section class="content-header" data-page-head>
         <div class="toolbar-right">
         <span id="scan-libraries-btn-wrap"
               hx-get="/partials/scan-button"
-              hx-trigger="load, scan-state-changed from:body, refresh-scan-button from:body"
+              hx-trigger="load, scan-state-changed from:body, refresh-scan-button from:body, live-updates-opened from:body"
               hx-swap="innerHTML">
             <?php
             // First paint only. The wrapper's `load` trigger replaces this with the
@@ -337,7 +338,7 @@ $filterLookupData = $filterLookupData ?? [];
             <?php if ($inWorkFolder): ?>
                 <span class="toolbar-scope-chip">
                     <i class="<?= Icon::FolderOpen->classes() ?>" aria-hidden="true"></i>
-                    <span class="toolbar-scope-chip-label" data-tooltip="Work folder: <?= ViewEscape::escape($workFolderName) ?>">Work folder: <?= ViewEscape::escape($workFolderName) ?></span>
+                    <span class="toolbar-scope-chip-label" data-tooltip="Work folder: <?= ViewEscape::escape($workFolderName) ?>">Work folder: <?= ViewEscape::name($workFolderName) ?></span>
                     <a class="btn btn--icon btn--xs btn--ghost" href="/media" aria-label="Show all libraries" data-tooltip="Show all libraries">
                         <i class="<?= Icon::Close->classes() ?>" aria-hidden="true"></i>
                     </a>
@@ -452,7 +453,7 @@ $panelFlag = static fn(string $key, bool $default = true): string => ($panelOpti
                     <?php // The statistics cover libraries only, so a work folder view names the folder instead.?>
                     <?= EmptyState::open(plain: true) ?>
                         <i class="<?= Icon::FolderOpen->classes() ?> empty-state__icon" aria-hidden="true"></i>
-                        <p class="empty-state__title">Work folder "<?= ViewEscape::escape($workFolderName) ?>"</p>
+                        <p class="empty-state__title">Work folder "<?= ViewEscape::name($workFolderName) ?>"</p>
                         <p class="empty-state__hint">Its files show only here and in the results of its tasks. <?= AppLink::html(SettingsDestination::Libraries, section: 'work-folders') ?> lists and removes it.</p>
                     <?= EmptyState::close() ?>
                 <?php else: ?>

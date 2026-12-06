@@ -451,7 +451,7 @@ foreach ($effectiveTags as $effectiveTag) {
                             <div class="title-tag-editor-section">
                                 <div class="title-tag-editor-source-head">
                                     <?= ServiceMark::html($appSection['type'], 'sm') ?>
-                                    <span class="title-tag-editor-source-title">From <?= ViewEscape::escape($appSection['name']) ?></span>
+                                    <span class="title-tag-editor-source-title">From <?= ViewEscape::name($appSection['name']) ?></span>
                                     <span class="title-tag-editor-source-count" data-app-tag-count><?= count($appSection['current_tags']) ?></span>
                                 </div>
                                 <div data-app-tag-picker="<?= ViewEscape::escape($appSection['connection_id']) ?>"></div>

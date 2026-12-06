@@ -58,7 +58,7 @@ A style changes how a value looks, not which files the table shows. The table op
 
 A style reads a value as a filter with the same rule reads it, so it marks the values the filter finds. `=` compares the text exactly, capital letters included, *contains* makes no difference between a capital and a small letter from A to Z alone, and empty text counts as no value. [Capital letters and spaces](filters.md#capital-letters-and-spaces) says more.
 
-A value that is one of a fixed set, such as a *Status*, is listed by the name its column shows. A *Library* is picked by its name, as in a filter.
+A value that is one of a fixed set, such as a *Status*, is listed by the name its column shows. A *Library* is picked by its name and a *Library Folder* by its path, as in a filter.
 
 A video, audio, or subtitle *Format* has two names when Tabularr shows a common one, such as *MP3* for *MPEG Audio* or *SRT* for *UTF-8*. A style matches a track by either name, whichever {setting:ui.mediainfo_friendly_labels} shows, so a style on *MPEG Audio* marks the tracks that read *MP3*, and a filter with the same rule finds the same files.
 

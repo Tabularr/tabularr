@@ -795,13 +795,13 @@ describe('the CLI viewer', () => {
     it('names the tool and the file in its header', () => {
         openCliViewerModal(42, 'mediainfo', 'movie.mkv');
 
-        expect(document.querySelector('.cli-viewer-title')?.textContent).toBe('MediaInfo: movie.mkv');
+        expect(document.querySelector('.cli-viewer-title')?.textContent).toBe('MediaInfo: \u2068movie.mkv\u2069');
         expect(document.body.classList.contains('cli-viewer-open')).toBe(true);
     });
 
     it('falls back to the raw tool id for a tool it has no name for', () => {
         openCliViewerModal(42, 'exiftool', 'movie.mkv');
-        expect(document.querySelector('.cli-viewer-title')?.textContent).toBe('exiftool: movie.mkv');
+        expect(document.querySelector('.cli-viewer-title')?.textContent).toBe('exiftool: \u2068movie.mkv\u2069');
     });
 
     it('loads the output through htmx with the saved format', () => {
@@ -926,7 +926,7 @@ describe('the CLI viewer', () => {
         openCliViewerModal(43, 'ffprobe', 'b.mkv');
 
         expect(document.querySelectorAll('#cli-viewer-overlay').length).toBe(1);
-        expect(document.querySelector('.cli-viewer-title')?.textContent).toBe('FFprobe: b.mkv');
+        expect(document.querySelector('.cli-viewer-title')?.textContent).toBe('FFprobe: \u2068b.mkv\u2069');
     });
 
     it('copies the output to the clipboard', async () => {

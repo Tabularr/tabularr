@@ -463,7 +463,7 @@ final class TitleTagEditorControllerTest extends TestCase
     public function testArchiveAndMergeCloseTheDialogAndAnEmptyMergeIsRefused(): void
     {
         $step = $this->controller->mergeStep($this->routed('GET', '/partials/tags/editor/2/merge', 2))->getBody();
-        self::assertStringContainsString('Merge and Delete Kids', $step);
+        self::assertStringContainsString('Merge and Delete <bdi>Kids</bdi>', $step);
         self::assertStringContainsString('&quot;label&quot;:&quot;Anime&quot;', $step);
         self::assertStringNotContainsString('&quot;label&quot;:&quot;Kids&quot;', $step);
 

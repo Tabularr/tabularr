@@ -23,7 +23,7 @@ import {browserSystemName, clientMounts, clientPathHeading, displayPath, hasClie
 import {readCellText} from "app/cell-text";
 import {copyText} from "app/clipboard";
 import {closeColumnBuilder} from "app/column-builder";
-import {buildCrossPagePathNavUrl, escapeHtml, extractErrorMessage, isMediaTablePage} from "app/core";
+import {buildCrossPagePathNavUrl, escapeHtml, extractErrorMessage, isMediaTablePage, nameHtml, pathHtml} from "app/core";
 import {confirmDialog} from "app/confirm";
 import {csrfToken, csrfHeaders} from "app/csrf";
 import {beginDelayedButtonBusy, beginDelayedDialogBusy} from "app/ctx-busy";
@@ -2153,7 +2153,7 @@ function editTitleRowsHtml(data, afterRows) {
         html += ctxItem("edit-tags", `${iconHtml("title-tags")} Title Tags\u2026`)
             + connections.map((connection) => ctxItem(
                 "edit-title",
-                `${iconHtml("edit-item")} Title in ${escapeHtml(String(connection.name || ""))}\u2026`,
+                `${iconHtml("edit-item")} Title in ${nameHtml(String(connection.name || ""))}\u2026`,
                 "",
                 ` data-connection-id="${Number(connection.connection_id) || 0}"`,
             )).join("");
@@ -3634,7 +3634,7 @@ async function requestFittedDestination(dialog, state, key, source, destination)
     if (path === "" || path === data?.requested || !(result instanceof HTMLElement)) {
         return;
     }
-    result.textContent = displayPath(path);
+    result.innerHTML = pathHtml(displayPath(path));
     // The From line above already shows the name asked for.
     setInlineStatus(note, "Shortened by Long Name Handling.");
 }
@@ -3684,15 +3684,15 @@ function updatePathOperationDialog(dialog, replaceDestination = false, clearColl
     // server form, because it is what the form posts and what buildMoveResultPath() computes
     // from, and translating it would submit a path the server cannot resolve.
     if (sourceOutput) {
-        sourceOutput.textContent = displayPath(sourceDisplay);
+        sourceOutput.innerHTML = pathHtml(displayPath(sourceDisplay));
     }
     if (resultOutput) {
         if (resultSuffix !== "") {
-            resultOutput.textContent = displayPath(buildMoveResultPath(destinationInput.value, resultSuffix));
+            resultOutput.innerHTML = pathHtml(displayPath(buildMoveResultPath(destinationInput.value, resultSuffix)));
         } else if (mode !== "files" && resultCount > 1 && destinationInput.value !== "") {
-            resultOutput.textContent = displayPath(destinationInput.value) + " \u00b7 " + sourceLabel;
+            resultOutput.innerHTML = pathHtml(displayPath(destinationInput.value)) + " \u00b7 " + escapeHtml(sourceLabel);
         } else {
-            resultOutput.textContent = displayPath(destinationInput.value);
+            resultOutput.innerHTML = pathHtml(displayPath(destinationInput.value));
         }
     }
     refreshFittedDestination(dialog, mode === "files" && resultSuffix !== "" ? sourceDisplay : "", destinationInput.value);

@@ -315,7 +315,7 @@ describe('onFilesDropped', () => {
         expect(dialog.querySelector('[data-upload-status]').textContent).toBe('2 files, 7 B.');
         expect(dialog.querySelector('[data-upload-submit]').disabled).toBe(false);
         expect(dialog.querySelectorAll('[data-action="upload.remove"]')[1].getAttribute('aria-label'))
-            .toBe('Remove c.srt');
+            .toBe('Remove \u2068c.srt\u2069');
     });
 
     it('replaces a repeated name in place instead of queueing an invalid duplicate', () => {

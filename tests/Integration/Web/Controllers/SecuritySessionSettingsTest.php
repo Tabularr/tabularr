@@ -112,8 +112,8 @@ final class SecuritySessionSettingsTest extends SettingsControllerFixture
     public function testThePersistenceCheckRejectsAPlantedUnwrittenField(): void
     {
         $html = str_replace(
-            '<header class="settings-action-bar">',
-            '<input name="ui.bulk_rename_confirm_threshold" value="42"><header class="settings-action-bar">',
+            '<header class="settings-action-bar" data-page-head>',
+            '<input name="ui.bulk_rename_confirm_threshold" value="42"><header class="settings-action-bar" data-page-head>',
             $this->persistencePage(),
         );
         $controls = $this->controls($html);

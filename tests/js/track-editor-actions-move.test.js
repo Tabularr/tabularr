@@ -201,7 +201,7 @@ describe('Swap Places', () => {
         press(item('swap'));
         expect(order(1)).toEqual(['a2', 'a1', 's1']);
         expect(order(2)).toEqual(['b2', 'b1', 't1']);
-        expect(toastText()).toBe('Swapped A1 and A2 in 2 files');
+        expect(toastText()).toBe('Swapped \u2068A1 and A2\u2069 in 2 files');
         const swapped = collectPlan(root());
 
         undoEditTracks();

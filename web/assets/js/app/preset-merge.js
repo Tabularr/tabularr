@@ -21,7 +21,7 @@ import {
 } from "app/column-builder";
 import {columnDraftHeld} from "app/column-draft";
 import {isMultiTrackSource} from "app/condition-catalog";
-import {escapeHtml, extractErrorMessage} from "app/core";
+import {escapeHtml, extractErrorMessage, isolate} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {markDropLine} from "app/drop-line";
 import {emptyLineHtml} from "app/empty-state";
@@ -360,7 +360,7 @@ function partHtml(kind, part, index, overlaps) {
         facts.push(`${formatCount(part.repeated)} more already above`);
     }
     for (const {first, columns} of overlaps.filter((pair) => pair.second === part.preset)) {
-        facts.push(`after ${first.name} on ${countText(columns.length, "column", "columns")}`);
+        facts.push(`after ${isolate(first.name)} on ${countText(columns.length, "column", "columns")}`);
     }
     return `<strong>${formatCount(index + 1)}. ${escapeHtml(String(part.preset.name))}</strong> <span>${escapeHtml(facts.join(", "))}</span>`;
 }
@@ -525,7 +525,7 @@ async function saveMerge(kind) {
     const hidden = hide ? shownBefore.filter((shown) => !stillShown.includes(shown)) : [];
     const hiddenLine = hidden.length === 0 ? ""
         : ` ${new Intl.ListFormat("en", {style: "long", type: "conjunction"}).format(hidden)} ${hidden.length === 1 ? "is" : "are"} now hidden from the ${MENU_NAMES[kind]} menu.`;
-    toast.success(`${formatCount(presets.length)} presets merged into ${name}.${hiddenLine}`, {anchor: document.getElementById(kind + "-builder-preset-combo")});
+    toast.success(`${formatCount(presets.length)} presets merged into ${isolate(name)}.${hiddenLine}`, {anchor: document.getElementById(kind + "-builder-preset-combo")});
     if (stillShown.length > 0) {
         toast.warning(`Could not hide ${stillShown.join(", ")}.`);
     }

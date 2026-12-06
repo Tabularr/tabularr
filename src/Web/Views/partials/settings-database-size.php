@@ -88,7 +88,7 @@ foreach ($rows as $row) {
                   // because its length varies with the data root, and the numbers sit
                   // in fixed columns and can be hidden.?>
             <td class="data-table__fill data-table__mono"
-               <?= ValueTitle::attribute($showHostPath($row['path'])) ?> data-visual-nondeterministic="text"><?= ViewEscape::escape($showHostPath($row['path'])) ?></td>
+               <?= ValueTitle::attribute($showHostPath($row['path'])) ?> data-visual-nondeterministic="text"><?= ViewEscape::shownPath($showHostPath($row['path'])) ?></td>
             <?php if (!$row['exists']): ?>
                 <td class="data-table__num settings-col-wide"></td>
                 <td class="data-table__num settings-col-wide"></td>

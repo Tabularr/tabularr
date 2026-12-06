@@ -59,6 +59,6 @@ final class FilterLookupNamesTest extends ControllerDatabaseTest
             }
         }
 
-        self::assertSame(['file.library_id', 'title.title_tags'], $ids);
+        self::assertSame(['file.library_id', 'file.library_folder', 'title.title_tags'], $ids);
     }
 }

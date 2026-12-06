@@ -85,7 +85,7 @@ $libraryListDirHint = SettingsDefaultHint::of('library_list_dir', $libraryListDi
                 </div>
             </div>
         </div>
-        <p class="data-table-caption">In <code data-visual-nondeterministic="text"><?= ViewEscape::escape($libraryListDir) ?></code>. Each list is a titles CSV, a gzipped files CSV, and the Radarr, Sonarr, and Lidarr list files.</p>
+        <p class="data-table-caption">In <code data-visual-nondeterministic="text"><?= ViewEscape::shownPath($libraryListDir) ?></code>. Each list is a titles CSV, a gzipped files CSV, and the Radarr, Sonarr, and Lidarr list files.</p>
         <div id="library-list-table" data-settings-form-exclude hx-get="/partials/settings/library-lists" hx-trigger="load, refresh"
              hx-target="this" hx-swap="innerHTML">
             <p class="data-table-caption">Loading library lists…</p>

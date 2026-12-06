@@ -181,7 +181,7 @@ final class TaskHandlerFirstScanTest extends TestCase
         $held = $this->launch(['trigger_source' => $triggerSource]);
         self::assertSame(ResultStatus::NoOp, $held->getStatus());
         self::assertSame(
-            'No scan was queued, because the first scan of Movies has not started. Start it on the Media page or on the Libraries page in Settings.',
+            'No scan was queued, because the first scan of Movies has not started. Start it on the Media Table or on the Libraries page in Settings.',
             $held->getMessage(),
         );
         self::assertNull($this->createdJob);
@@ -214,7 +214,7 @@ final class TaskHandlerFirstScanTest extends TestCase
         self::assertTrue($held->isFailure());
         self::assertSame(LogLevel::Warning, $held->getLogLevel());
         self::assertSame(
-            'Skipped a scheduled run of Library Scan, because the first scan of Movies has not started. A scheduled scan waits until you press Start First Scan on the Media page or on the Libraries page in Settings.',
+            'Skipped a scheduled run of Library Scan, because the first scan of Movies has not started. A scheduled scan waits until you press Start First Scan on the Media Table or on the Libraries page in Settings.',
             $held->getMessage(),
         );
         self::assertNull($this->createdJob);

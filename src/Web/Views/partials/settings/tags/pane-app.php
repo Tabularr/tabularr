@@ -152,7 +152,7 @@ $headHtml = $state === 'imported'
     <?= Callout::open(extra: 'ttag-sync-off') ?>
         <?= ServiceMark::html($connection->type) ?>
         <p class="ttag-sync-off-text">
-            <strong>New tags are not imported from <?= ViewEscape::escape($connection->name) ?>.</strong>
+            <strong>New tags are not imported from <?= ViewEscape::name($connection->name) ?>.</strong>
             <?php if (isset($counts['all'])): ?>
                 <span class="ttag-sync-off-sub"><?= ViewEscape::escape(CountFormatter::format($counts['all']) . ' ' . ConnectionTypeCatalog::tagNoun($connection->type, $counts['all']) . ' in ' . $connection->name . ', '
                     . match ($counts['imported']) {

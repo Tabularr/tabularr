@@ -66,7 +66,7 @@ final class MediaRowPresenter
      * setting. `file.folder_name` is absent, because it is a bare folder name rather than
      * a path and no mount root can match it.
      */
-    private const array PATH_COLUMNS = ['file.file_path', 'file.folder_path', 'file.root_dir'];
+    private const array PATH_COLUMNS = ['file.file_path', 'file.folder_path', 'file.root_dir', 'file.library_folder'];
 
     /** The fields a whole number of percent is stored in, which show the sign. */
     private const array PERCENT_FIELDS = ['rating_rt_critic', 'rating_rt_audience'];

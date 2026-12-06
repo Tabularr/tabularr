@@ -19,7 +19,7 @@ import {requestJson} from "app/json-request";
  * @typedef {{value: string, label: string, code: string, tooltip?: string, badge?: string}} MenuItem
  * @typedef {{heading: string, items: MenuItem[]}} MenuGroup
  * @typedef {{value: string, label?: string}} LibraryItem
- * @typedef {{items: LibraryItem[], heading?: string}} LibraryResult
+ * @typedef {{items: LibraryItem[], heading?: string, groups?: Array<{heading: string, items: LibraryItem[]}>}} LibraryResult
  */
 
 /** The catalogs whose values are row ids, as ValueCatalog::holdsRowIds() names them. */
@@ -321,6 +321,12 @@ export function libraryGroups(catalog, library, chosen, query, showOutside, cata
     const finish = (entries) => rankedMatches(entries, taken, q, namesOnly)
         .map((entry) => ({value: entry.value, label: entry.label, code: entry.code}));
 
+    // A host whose entries belong to groups, such as each library's folders, keeps its groups.
+    if (catalog === null && library.groups) {
+        return library.groups
+            .map((group) => ({heading: group.heading, items: finish(group.items.map((item) => ({value: item.value, label: item.label || item.value, aliases: [], code: ""})))}))
+            .filter((group) => group.items.length > 0);
+    }
     const stored = byCatalogName(library.items, catalog).map((item) => {
         const entry = catalogEntryFor(catalog, item.value);
         const label = entry ? entry.label : (item.label || item.value);

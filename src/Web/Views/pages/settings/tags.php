@@ -38,7 +38,7 @@ require __DIR__ . '/../../partials/settings/tags/_header-sub.php';
 /** @var callable(TagPageSummary): string $headerSub */
 ?>
 <div class="settings-page settings-page--wide" hx-history="false">
-    <header class="settings-action-bar">
+    <header class="settings-action-bar" data-page-head>
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">Title Tags</h1>
             <p id="ttag-header-sub" class="settings-header-sub"><?= $summary !== null ? ViewEscape::escape($headerSub($summary)) : 'Tags for titles, kept in step with your connections.' ?></p>

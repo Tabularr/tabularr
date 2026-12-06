@@ -207,17 +207,21 @@ class FilterSetMaterializer
         }
 
         $startedAt = $this->monotonicClock->now();
-        $keys = array_map(self::setKey(...), $sources);
-        $stored = $this->sharedQuerySets->find(SharedQuerySets::FILTER, $keys);
-        $overCap = $this->sharedQuerySets->find(SharedQuerySets::OVER_CAP, $keys);
-        $now = $stored === [] && $overCap === [] ? null : $this->connectionChangeProbe->changeCounts();
+        $now = null;
         /** @var array<string, string> $sets */
         $sets = [];
         $this->tally = self::NO_TALLY;
 
-        foreach ($sources as $i => $source) {
-            $key = $keys[$i];
-            $outcome = $this->held($key, $stored[$key] ?? null, $overCap[$key] ?? null, $now);
+        foreach ($sources as $source) {
+            $key = self::setKey($source);
+            // Each set is looked up just before it is read, because storing the set of an earlier
+            // rule removes the sets past the cap, which can be this one.
+            $stored = $this->sharedQuerySets->find(SharedQuerySets::FILTER, [$key])[$key] ?? null;
+            $overCap = $this->sharedQuerySets->find(SharedQuerySets::OVER_CAP, [$key])[$key] ?? null;
+            if ($stored !== null || $overCap !== null) {
+                $now ??= $this->connectionChangeProbe->changeCounts();
+            }
+            $outcome = $this->held($key, $stored, $overCap, $now);
             if ($outcome === null) {
                 // Most files match a negated rule, so a page stops early on its own, and only a
                 // count earns the read.

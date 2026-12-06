@@ -464,6 +464,10 @@ class MediaTableMetadata
                     'file_mtime'     => $tse('File Modified'),
                     'created_at'     => $tsc('File Added'),
                     'library_id'     => $im('Library', 'libraries', RowReference::Library->goneLabel()),
+                    // The library folder that holds the file, the one the Libraries page lists, by
+                    // its id, which MediaColumnReferenceCatalog::fieldValueSql() works out from the
+                    // file path as the file's library is.
+                    'library_folder' => $im('Library Folder', 'library_folders', RowReference::LibraryFolder->goneLabel()),
                     // The folder that holds the file, its path, and the first folder of the path,
                     // which MediaColumnReferenceCatalog::fieldValueSql() works out from the file path.
                     'folder_name'    => $t('Folder Name'),

@@ -506,6 +506,12 @@ export function initTitleTagPanel() {
             settleTitleMove(String(detail.status || "").toLowerCase());
         }
     });
+    // A move that ended while live updates were down sent its end to nobody.
+    document.body.addEventListener("live-updates-opened", () => {
+        if (pendingTitleMove) {
+            void checkTitleMove();
+        }
+    });
 
     // The count and overflow chips share a fixed popup. Delegated events keep it working
     // after the detail panel swaps to another title.

@@ -611,7 +611,7 @@ $__pageLayout = match (true) {
                 <?php if (!empty($__authState['enabled'])): ?>
                     <?php if ($__authUsername !== ''): ?>
                         <div class="menu-note system-menu-header">
-                            <span>Signed in as <b><?= ViewEscape::escape($__authUsername); ?></b></span>
+                            <span>Signed in as <b><?= ViewEscape::name($__authUsername); ?></b></span>
                         </div>
                         <div class="menu-sep" role="none"></div>
                     <?php endif; ?>
@@ -1049,7 +1049,7 @@ $playerAssets = [
 ];
 ?>
 <?php
-$mods = ['count-formatter', 'list-words', 'option-reason', 'byte-formatter', 'import-limit', 'shared', 'core', 'icons', 'client-paths', 'state', 'selection-model', 'selection-summary', 'selection-count-text', 'dom', 'dom-morph', 'live-morph', 'control-registry', 'library-view', 'title-place', 'mercure-stream', 'mercure-worker', 'mercure', 'bootstrap', 'presets', 'preset-lists', 'preset-list-sync', 'preset-hide', 'preset-check', 'preset-collection', 'preset-review', 'preset-share', 'preset-source', 'preset-description', 'preset-merge', 'preset-merge-rules', 'template-add', 'template-preview', 'scroll-edges', 'online-preset-link', 'online-presets', 'preset-browser-list', 'preset-browser-cards', 'preset-browser-details', 'preset-browser', 'tried-again',
+$mods = ['count-formatter', 'list-words', 'option-reason', 'byte-formatter', 'import-limit', 'shared', 'core', 'icons', 'client-paths', 'state', 'selection-model', 'selection-summary', 'selection-count-text', 'dom', 'dom-morph', 'live-morph', 'control-registry', 'library-view', 'title-place', 'mercure-stream', 'mercure-worker', 'mercure', 'bootstrap', 'library-scope', 'presets', 'preset-lists', 'preset-list-sync', 'preset-hide', 'preset-check', 'preset-collection', 'preset-review', 'preset-share', 'preset-source', 'preset-description', 'preset-merge', 'preset-merge-rules', 'template-add', 'template-preview', 'scroll-edges', 'online-preset-link', 'online-presets', 'preset-browser-list', 'preset-browser-cards', 'preset-browser-details', 'preset-browser', 'tried-again',
         'settings-watch-history', 'settings-plex-provider', 'settings-task-option-values',
         'set-episode-order',
         'actions', 'builder-actions', 'builder-keys', 'task-monitor-actions',

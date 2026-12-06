@@ -18,9 +18,9 @@ final class MediaTableWorkFolderViewTest extends TestCase
     {
         $html = self::render(['view' => 'flat', 'work_folder_id' => 13], 'dirty <subs>');
 
-        self::assertStringContainsString('<span class="toolbar-scope-chip-label" data-tooltip="Work folder: dirty &lt;subs&gt;">Work folder: dirty &lt;subs&gt;</span>', $html);
+        self::assertStringContainsString('<span class="toolbar-scope-chip-label" data-tooltip="Work folder: dirty &lt;subs&gt;">Work folder: <bdi>dirty &lt;subs&gt;</bdi></span>', $html);
         self::assertStringContainsString('<a class="btn btn--icon btn--xs btn--ghost" href="/media"', $html);
-        self::assertStringContainsString('<p class="empty-state__title">Work folder "dirty &lt;subs&gt;"</p>', $html);
+        self::assertStringContainsString('<p class="empty-state__title">Work folder "<bdi>dirty &lt;subs&gt;</bdi>"</p>', $html);
         self::assertStringNotContainsString('id="library-stats-panel-loader"', $html);
         self::assertMatchesRegularExpression('/<div class="path-nav-bar" id="path-nav-bar" hidden/', $html);
     }

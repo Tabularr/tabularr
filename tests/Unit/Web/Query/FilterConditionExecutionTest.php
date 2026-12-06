@@ -1079,6 +1079,39 @@ final class FilterConditionExecutionTest extends TestCase
         self::assertSame($field === 'notes' ? [1, 2] : [1, 2, 4], $this->idsFor([self::rule($source, $field, $field === 'notes' ? 'contains' : 'lt', [$field === 'notes' ? 'remastered' : '3'])]));
     }
 
+    /**
+     * A file's Library Folder is the deepest folder of a library that holds it, by its
+     * `library_paths` id, so a rule on a folder finds the files under it and not those of a folder
+     * nested inside it, the cell shows the folder's path, a style on the column marks the files the
+     * filter finds, and a removed folder holds no file, as a removed library holds none.
+     */
+    public function testALibraryFolderConditionFindsTheFilesItsFolderHolds(): void
+    {
+        $now = '2026-08-01 00:00:00';
+        $this->exec("INSERT INTO library_paths (id, library_id, path, created_at, updated_at) VALUES
+            (7, 1, '/Movies', '{$now}', '{$now}'),
+            (8, 2, '/music', '{$now}', '{$now}'),
+            (9, 1, '/Movies/Alien/', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO library_paths (id, library_id, path, deleted_at, created_at, updated_at) VALUES (10, 1, '/Movies/Loose', '{$now}', '{$now}', '{$now}')");
+        $rule = static fn(string $operator, array $values): array => self::rule('file', 'library_folder', $operator, $values);
+
+        self::assertSame([1, 5], $this->idsFor([$rule('eq', ['7'])]), 'The folder holds the files its nested folder and its removed folder do not take.');
+        self::assertSame([2, 3], $this->idsFor([$rule('eq', ['9'])]), 'A folder with a slash at its end holds its files.');
+        self::assertSame([4], $this->idsFor([$rule('eq', ['8'])]), 'A folder holds its files whatever the capitals of its path.');
+        self::assertSame([1, 2, 3, 5], $this->idsFor([$rule('eq', ['7', '9'])]));
+        self::assertSame([], $this->idsFor([$rule('eq', ['10'])]), 'A removed folder holds no file.');
+        self::assertSame([2, 3, 4], $this->idsFor([$rule('neq', ['7'])]));
+        self::assertSame(self::ALL_LIVE, $this->idsFor([$rule('is_not_null', [])]));
+
+        $select = \App\MediaTable\Fields\MediaColumnReferenceCatalog::sqlSelectExpressionsForKeys(['file.library_folder']);
+        $cells = $this->runner->fetchAll('SELECT mf.id, ' . implode(', ', $select) . ' FROM media_files mf WHERE mf.deleted_at IS NULL ORDER BY mf.id LIMIT 100', [], 'library folder cells', 'Test');
+        self::assertTrue($cells->isSuccess(), $cells->getMessage());
+        self::assertSame(
+            ['/Movies', '/Movies/Alien/', '/Movies/Alien/', '/music', '/Movies'],
+            array_map(static fn(array $row): string => RowCast::string($row['col_file_library_folder'] ?? null), $cells->getValue()),
+        );
+    }
+
     #[DataProvider('pathAndNameColumnProvider')]
     public function testAStyleMarksTheFilesAFilterWithItsRuleFinds(string $column): void
     {

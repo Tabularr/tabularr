@@ -1222,6 +1222,14 @@ function followScan(event) {
 }
 
 document.addEventListener("new-subtitles-changed", (event) => void followCount(/** @type {CustomEvent} */ (event)));
+// A change made while live updates were down reached nobody, so the rows and counts are read again.
+document.addEventListener("live-updates-opened", () => {
+    const root = page();
+    if (root) {
+        redrawWhenIdle(root);
+        void followCount(new CustomEvent("new-subtitles-changed", {detail: {}}));
+    }
+});
 document.addEventListener("subtitle-downloads-read", (event) => followDownloadReads(/** @type {CustomEvent} */ (event)));
 document.addEventListener("scan-state-changed", (event) => followScan(/** @type {CustomEvent} */ (event)));
 

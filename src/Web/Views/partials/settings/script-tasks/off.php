@@ -98,7 +98,7 @@ if ($install === ScriptTaskInstall::Docker) {
 }
 ?>
 <div class="settings-page">
-    <header class="settings-action-bar">
+    <header class="settings-action-bar" data-page-head>
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">Script Tasks</h1>
             <p class="settings-header-sub">Tasks added as PHP files, which run like any other task once switched on.</p>

@@ -222,7 +222,7 @@ final class TaskPresetPageControllerTest extends TestCase
         self::assertStringContainsString('data-import-ready="1"', $html);
         self::assertStringContainsString('Clean Subtitle Files', $html);
         self::assertStringContainsString('Keep &lt;forced&gt; (2)', $html);
-        self::assertStringContainsString('A preset named “Keep &lt;forced&gt;” exists, so the import takes this name.', $html);
+        self::assertStringContainsString('A preset named “<bdi>Keep &lt;forced&gt;</bdi>” exists, so the import takes this name.', $html);
         self::assertStringContainsString('Skip Processed Files', $html);
         self::assertStringContainsString('&quot;shade&quot; is not an option of Clean Subtitle Files.', $html);
     }

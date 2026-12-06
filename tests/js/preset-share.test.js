@@ -95,7 +95,7 @@ describe("Share…", () => {
 
         expect(asked.map((request) => request.url)).toEqual(["/ui/media/filter-presets/export", "/ui/media/presets/share"]);
         expect(JSON.parse(asked[1].form.file)).toEqual(FILE);
-        expect(said()).toContain("Share Quiet Ratings");
+        expect(said()).toContain("Share \u2068Quiet Ratings\u2069");
         expect(said()).toContain("Passes the website’s checks: 3 rules");
         expect(dialog().querySelector("#preset-share-description").value).toBe("Finds the quiet ones.");
         expect(dialog().querySelector('input[name="preset-share-license"]:checked').value).toBe("CC-BY-4.0");

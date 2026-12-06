@@ -23,6 +23,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — A Library Folder column and condition name the folder of a library that holds each file.**
+  The column picker offers Library Folder beside Library, and its cells show the folder of the
+  file's library, as the Libraries page lists its folders, that holds the file. The filter builder
+  lists every library's folders under the library's name, so you pick a folder rather than type a
+  path. A condition keeps working after its folder moves, a condition on a folder no library has
+  anymore matches no file and shows Removed Folder, and an exported or shared preset carries each
+  folder by its path, as it carries a library by its name. An API search names the folder by its
+  path too.
 - **Backup — The support exports download from the Logs page.** Once *Create Export* or *Create Log
   Export* has run, the *Support* section of *Settings*, *Logs* has a button for each file it wrote:
   *Download Library* and *Download Task Logs and Events* for the database export, and *Download Logs*
@@ -195,6 +203,13 @@ All notable changes to this project are documented here. The format follows
   credits, so the README keeps up with the About page.
 
 ### Changed
+
+- **UI — An empty Media table of fewer than all libraries says how many files its filters match in
+  the other libraries.** When the Libraries menu names fewer than all libraries and a filter preset
+  or a filter leaves the table empty, Tabularr counts the same filters in all your libraries, and
+  the empty table says so, as in "No files in Anime Shows match these filters, but 212 files in
+  other libraries do.", with a Show All Libraries button. When no library has a match, it says "No
+  files match your filters." as before. A table with rows costs nothing more.
 
 - **Performance — A scan reads MediaInfo faster while it reads the media servers.** A scan wrote each
   file's MediaInfo in a transaction of its own, and each one waited while a media server step
@@ -1112,12 +1127,84 @@ All notable changes to this project are documented here. The format follows
   for the Windows version on every request, about a second a page on Windows under load, while a
   FrankenPHP worker asks once. A server now keeps each answer that holds for its later requests,
   and FrankenPHP checks what it did.
+- **UI — The warning icon beside the Filters menu shows only when the preset can match no file in
+  the libraries chosen.** It warned whenever a preset's Library condition named other libraries,
+  even ones that overlap the chosen libraries, read only the first File Path condition, took File
+  Path contains as a folder, so contains "Anime" warned against a library at /media/Anime, and never
+  read Folder Path. It now reads every Library, Library Folder, File Path, and Folder Path condition
+  of each OR group, takes only "is" and "starts with", and its tooltip names the condition and the
+  libraries.
+
+- **Library — An update no longer leaves files out of the Media Table's search.** A library scan
+  that adds many files builds the index of the file names once when it ends, and an update that
+  stopped such a scan made the index's triggers again without building it, so the files that scan
+  had added were never found by name. The update now leaves the index to be built when Tabularr
+  starts again or by the next library scan.
+- **Backup — A backup that two compressions reach at once keeps its archive.** The compression
+  that ended second found the plain copy already removed and then removed its own archive too, so
+  the backup made before an update could be left with no copy at all. It now keeps the archive.
+- **UI — The notes about first scans, the line that says the index of the file names was
+  built, and the update step that indexes the file names say the Media Table, as the page is
+  called.**
 - **Connections — Finish Media Server Reads no longer stops on a Jellyfin or Emby library whose
   items share one sort name.** A walk asks for a larger page while the items at the end of a page
   share one sort name, and a library of thousands of episodes with one sort name made pages of
   tens of megabytes that ended the task at its memory limit, again on every run. A larger page now
   stays under 8 MB as well as under 32 times the page size, and a page that would pass it is
   counted as failed with a warning on the Events page, and the other libraries are still read.
+- **UI — Live updates start at once where the browser's shared connection cannot reach Tabularr.**
+  In the Claude desktop app's browser pane and in the Tabularr desktop window on Windows, the shared
+  worker that carries live updates for every tab never connected, so each page waited 3 to 6 seconds
+  before it opened a connection of its own and missed what Tabularr sent in that time. A page now
+  opens its own connection at once when the shared worker is missing or silent, and every page that
+  shows a state reads it again when its live connection opens or comes back. A page that was open
+  while Tabularr restarted, such as Script Tasks with a row at Checking, now connects again and shows
+  the row's result, where it stayed at Checking until a reload.
+
+- **UI — A right-to-left name or path no longer turns its sentence around.** Every library, title,
+  folder, file, tag, and connection name a sentence carries, and every path a page shows as the disk
+  has it, such as the path under a Task Dashboard row, the folders in Run Task, and the From and To
+  of Move, now stands apart from the words around it. A name in Hebrew or Arabic, or one that holds
+  a direction mark such as U+202E or U+2067, reads as it is, and the rest of the sentence and the
+  path read left to right around it. A path still copies exactly as it is on disk.
+
+- **UI — A toast no longer covers the head of a page.** The toast a failed run raises, such as after
+  Run Again on the Task Dashboard, rose over the page's Run Task button, and a toast in the corner
+  could sit over the Save button of a settings page. A toast now stays below the head of every page.
+
+- **UI — A filter whose rules share stored results matches the files it should.** The Media Table
+  keeps the files that a rule matched to answer the next request sooner, and storing the files of
+  one rule of a request could remove the stored files of another rule of the same request before it
+  was read, so that rule matched no file. Each rule's stored files are now looked up just before
+  they are read.
+
+- **Processing — An SRT cue whose timing line joins its times with a tilde keeps its own timing.** A
+  timing line such as `00:00:51,500 ~ 00:00:53,200` was read as text of the cue before it, so the
+  cleaner and Fix Subtitle Files joined the two cues. A tilde in place of the arrow on a timing line
+  of its own is now read as the arrow, and two times joined by a tilde inside a line of text stay
+  text. Of 3,349 subtitle files read before and after, only the two files that hold such lines are
+  read differently.
+
+- **Desktop — The Linux start screen calls a renamed link to Tabularr's own server program what it
+  is.** When the port was held by the package's FrankenPHP started under another name, the start
+  screen called it another copy of Tabularr, but the account can run that file with a site of its
+  own. It now says that a copy of Tabularr's server program is using the port.
+
+- **Docs — SECURITY.md says what the Mac signature check proves.** The desktop window on a Mac checks
+  that the program on Tabularr's port is the release's signed FrankenPHP, which proves the program is
+  Tabularr's and not that the site it serves is. A program of the signed-in account can run that
+  file with a site of its own and get the window's commands, which is an accepted limit, because
+  that account can already do what the commands do.
+
+- **UI — A decided title leaves Metadata Matches in every open tab.** When a person confirmed a
+  match or hid a title on Metadata Matches in one browser tab, another tab of the page kept the
+  title's card while its count read 0, so the card waited there for a second decision. The
+  decision's live update now names the title, and every open tab takes its card away.
+
+- **Connections — A second Confirm of the same match sends nothing again.** A Confirm from a second
+  tab, or a second click, of the match a title already has queued another fetch and asked the media
+  server to refresh the title's folder a second time. It now changes nothing, queues nothing, and
+  says that the match was already confirmed, so nothing was sent again.
 
 - **Library — Find Mixed Release Groups no longer takes an episode's title for its release group.**
   In a name in Sonarr's default format, such as `Show (2019) - S02E04 - Return [HDTV-1080p].mkv`,

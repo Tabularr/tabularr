@@ -21,6 +21,7 @@
 
 import {queueAffectedRowsForTask} from "app/row-status";
 import {requestJson} from "app/json-request";
+import {followJob} from "app/restore-job";
 import {countText, formatCount} from "app/count-formatter";
 import {registerActions} from "app/actions";
 import {initComboboxAuto} from "app/combobox";
@@ -616,6 +617,16 @@ function watchJobs(ids) {
         if (pendingJobs.size === 0) {
             refreshTree();
         }
+    });
+    // A task that ended while live updates were down sent its end to nobody, so each one still
+    // waited on is read once.
+    document.body.addEventListener("live-updates-opened", () => {
+        [...pendingJobs].forEach((id) => followJob(id, () => {
+            pendingJobs.delete(id);
+            if (pendingJobs.size === 0) {
+                refreshTree();
+            }
+        }));
     });
 }
 

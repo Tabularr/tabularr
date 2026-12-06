@@ -30,10 +30,16 @@ final readonly class ProviderMatchesNotifier
         private ResultHandler $resultHandler,
     ) {}
 
-    /** Tells every open page to fetch its counts again. A publish that fails is logged and the next page load catches up. */
-    public function changed(): void
+    /**
+     * Tells every open page to fetch its counts again, and to take away the cards of the titles
+     * the decision took off their views. A publish that fails is logged and the next page load
+     * catches up.
+     *
+     * @param list<int> $titleIds
+     */
+    public function changed(array $titleIds = []): void
     {
-        $this->publisher->publishEvent(MercureTopics::tasks(), new ProviderMatchesChangedEvent())
+        $this->publisher->publishEvent(MercureTopics::tasks(), new ProviderMatchesChangedEvent($titleIds))
             ->log($this->resultHandler, __METHOD__);
     }
 
@@ -43,10 +49,14 @@ final readonly class ProviderMatchesNotifier
      */
     public const string REFILL_EVENT = 'review-matches-refill';
 
-    /** Tells every open page, and adds the body event to the answer of the tab that decided. */
-    public function answer(Response $response): Response
+    /**
+     * Tells every open page, and adds the body event to the answer of the tab that decided.
+     *
+     * @param list<int> $titleIds The titles the decision took off their views.
+     */
+    public function answer(Response $response, array $titleIds = []): Response
     {
-        $this->changed();
+        $this->changed($titleIds);
 
         return $response->withHeader('HX-Trigger', self::EVENT);
     }
@@ -57,9 +67,10 @@ final readonly class ProviderMatchesNotifier
      * so the rows stay where they are until the redraw puts the later rows in their place. A
      * failure answers with {@see answer()} instead, whose line in the row says why.
      */
-    public function refill(Response $response): Response
+    /** @param list<int> $titleIds The titles the action took off the page. */
+    public function refill(Response $response, array $titleIds = []): Response
     {
-        $this->changed();
+        $this->changed($titleIds);
 
         return $response->withHeader('HX-Trigger', self::EVENT . ', ' . self::REFILL_EVENT)->withHeader('HX-Reswap', 'none');
     }

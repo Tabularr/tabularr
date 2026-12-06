@@ -7,7 +7,7 @@ import {convertAudioInto} from "app/audio-conversion";
 import {badgeHtml} from "app/badge";
 import {getPathFromRow, openSubtitleManager} from "app/context-menus";
 import {copyText} from "app/clipboard";
-import {escapeHtml} from "app/core";
+import {escapeHtml, isolate} from "app/core";
 import {openOnThisMachine} from "app/desktop-open";
 import {emptyLineHtml, loadingStateHtml} from "app/empty-state";
 import {focusedOpener, pushLayer} from "app/escape-layers";
@@ -874,7 +874,7 @@ function openCliViewerModal(mediaFileId, tool, filename) {
     overlay.innerHTML = `
         <div class="modal-content modal-content--viewer cli-viewer-dialog">
             <div class="modal-header modal-header--sm">
-                ${modalTitleHtml(`${toolName}: ${filename}`, {extra: "modal-title--sm cli-viewer-title"})}
+                ${modalTitleHtml(`${toolName}: ${isolate(filename)}`, {extra: "modal-title--sm cli-viewer-title"})}
                 <div class="cli-viewer-header-right">
                     <select class="control control--sm cli-viewer-format-select" id="cli-viewer-format">
                         ${formatOptionsHtml}

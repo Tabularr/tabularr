@@ -690,7 +690,7 @@ final class TitleTagPartialsTest extends TestCase
         self::assertIsInt($later);
         self::assertLessThan($app, $sources);
         self::assertLessThan($later, $app);
-        self::assertStringContainsString('<span class="title-tag-editor-source-title">From Sonarr Main</span>', $html);
+        self::assertStringContainsString('<span class="title-tag-editor-source-title">From <bdi>Sonarr Main</bdi></span>', $html);
         self::assertStringContainsString('<span class="title-tag-editor-source-count" data-app-tag-count>2</span>', $html);
         self::assertStringContainsString('data-logo="sonarr"', $html);
         self::assertStringNotContainsString('fa-wand-magic-sparkles', $html);

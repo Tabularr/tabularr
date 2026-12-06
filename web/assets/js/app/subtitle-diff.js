@@ -13,7 +13,7 @@
 import {countText, formatCount} from "app/count-formatter";
 import {registerActions} from "app/actions";
 import {postJson} from "app/csrf";
-import {addMercureTopicsFromUrl, onMercureEvent, removeMercureTopics} from "app/mercure-stream";
+import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
 import {paintDiffScope, resetDiffState} from "app/diff-view";
 import {hiddenSentence, onReason, paintHiddenLine} from "app/hidden-line";
 import {clearChoices, clearPreviewRefusals, focusKey, requestStepRender, setChoice, setFingerprint, setFocus, setPreviewRefused, stepAction, stepRequest} from "app/subtitle-step-table";
@@ -370,7 +370,7 @@ function waitForBulkExtraction(key, videoId, url) {
         return;
     }
     const eventName = window.mediaUiBootstrap?.mercure?.events?.EMBEDDED_TEXT_EXTRACTED || "embedded.text.extracted";
-    stopBulkEvents = onMercureEvent(eventName, (frame) => {
+    const offEvents = onMercureEvent(eventName, (frame) => {
         let payload = frame.data;
         if (typeof payload === "string") {
             try {
@@ -397,6 +397,26 @@ function waitForBulkExtraction(key, videoId, url) {
             }
         }
     });
+    // An extraction that ended before its video's topic reached the hub, or while live updates
+    // were down, sent its end to nobody, so every preview still waiting is asked for again.
+    const offOpen = onMercureOpen(() => {
+        if (pendingVideos.size === 0) {
+            return;
+        }
+        pendingVideos.forEach((_id, pendingKey) => attempted.delete(pendingKey));
+        pendingVideos.clear();
+        bulkTopics.forEach((topic) => removeMercureTopics(topic));
+        bulkTopics.clear();
+        autoAnalyze = true;
+        const root = document.getElementById("subtitle-manager");
+        if (root) {
+            paintStepAnalysis(root);
+        }
+    });
+    stopBulkEvents = () => {
+        offEvents();
+        offOpen();
+    };
 }
 
 /**
@@ -428,8 +448,15 @@ function waitForExtraction(root) {
             requestStepRender();
         }
     });
+    // An extraction that ended before the video's topic reached the hub, or while live updates
+    // were down, sent its end to nobody, so step 2 is drawn again each time they open.
+    const offOpen = onMercureOpen(() => {
+        stopWaitingForExtraction();
+        requestStepRender();
+    });
     stopWaiting = () => {
         off();
+        offOpen();
         removeMercureTopics(PENDING_TOPIC_KEY);
     };
 }

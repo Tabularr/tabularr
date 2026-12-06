@@ -2561,6 +2561,17 @@ program put there would pass a check by folder.
   its start screen says to update it with `brew upgrade tabularr`, which a program put in a cellar
   cannot make into a signed one.
 
+The signature proves that the program on the port is Tabularr's, and not that the site it serves
+is. A program of the signed-in account can run the release's own signed `frankenphp` with a site of
+its own, or a copy of the signed server bundle from another folder with files of its own beside it,
+and the window then opens that site and gives it the window's commands. This is an accepted limit,
+because that account can already do everything the commands do, such as open a file with a
+program, show a folder, or pick a file, without the window. What the check stops is a program that
+is not Tabularr's on the port, such as one that another account or a download started there, and
+a program with another team's signature or an ad hoc one. The Linux window's start screen says the same of
+the package's own FrankenPHP, which it calls a copy of Tabularr's server program rather than
+another copy of Tabularr.
+
 ## SQL statements bind every value
 
 A statement never carries a value spliced into its text. Every value is a bound parameter,

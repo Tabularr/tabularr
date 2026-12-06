@@ -100,7 +100,7 @@ $files = match (true) {
                 <h2 class="gate-next-title">No Backup to Go Back To</h2>
                 <p class="gate-lead">
                     <?= $name ?> found no backup from before the update in
-                    <?php if ($backupDirectory !== ''): ?><code><?= ViewEscape::escape($showHostPath($backupDirectory)) ?></code><?php else: ?>the backup folder<?php endif; ?>
+                    <?php if ($backupDirectory !== ''): ?><code><?= ViewEscape::shownPath($showHostPath($backupDirectory)) ?></code><?php else: ?>the backup folder<?php endif; ?>
                     that this version can read. A backup made before an update is kept until the next
                     update makes another, so it may have been deleted by hand or kept in another folder.
                 </p>
@@ -134,7 +134,7 @@ $files = match (true) {
                         <?php if ($backupDirectory !== ''): ?>
                             <div class="gate-fact">
                                 <dt>Backup Folder</dt>
-                                <dd><code><?= ViewEscape::escape($showHostPath($backupDirectory)) ?></code></dd>
+                                <dd><code><?= ViewEscape::shownPath($showHostPath($backupDirectory)) ?></code></dd>
                             </div>
                         <?php endif; ?>
                     </dl>
@@ -166,7 +166,7 @@ $files = match (true) {
                         <p class="gate-hint">
                             Sign-in cannot be checked against a database this version cannot read, so
                             a browser on another computer proves that you own this install with a code.
-                            It is in the file <code><?= ViewEscape::escape($codeFile) ?></code>, in the
+                            It is in the file <code><?= ViewEscape::name($codeFile) ?></code>, in the
                             runtime folder of the data folder of <?= $name ?> on the computer it runs on.
                         </p>
                     </div>

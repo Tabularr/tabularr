@@ -286,6 +286,10 @@ class MetadataProviderTitleChoiceRepository
      * Records a person's confirmed match, which every later pass anchors the title to, and ends
      * a decision that the provider does not hold the title.
      *
+     * A title already confirmed to the same record is left as it is, in the same statement, so
+     * of two Confirms at once, from two tabs or a double click, only one changes the row. That
+     * one answers success and the other a no-op, which the caller reads as nothing to send.
+     *
      * @return Result<null>
      */
     public function confirm(int $mediaTitleId, string $service, string $providerId): Result
@@ -295,7 +299,10 @@ class MetadataProviderTitleChoiceRepository
              VALUES (:media_title_id, :service, :provider_id, :confirmed_at)
              ON CONFLICT(media_title_id, service) DO UPDATE SET
                 provider_id = excluded.provider_id, confirmed_at = excluded.confirmed_at,
-                not_on_provider_at = NULL, not_on_provider_folder = NULL',
+                not_on_provider_at = NULL, not_on_provider_folder = NULL
+             WHERE metadataprovider_title_choices.provider_id IS NOT excluded.provider_id
+                OR metadataprovider_title_choices.confirmed_at IS NULL
+                OR metadataprovider_title_choices.not_on_provider_at IS NOT NULL',
             [
                 ':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER],
                 ':service'        => [$service, SQLITE3_TEXT],
@@ -307,6 +314,10 @@ class MetadataProviderTitleChoiceRepository
         );
         if ($saved->isFailure()) {
             return $saved;
+        }
+        if ($saved->getValue() === 0) {
+            /** @var Result<null> */
+            return Result::noOp('The title was already confirmed to that record.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         /** @var Result<null> */

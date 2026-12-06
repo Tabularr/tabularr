@@ -986,6 +986,16 @@ function installScheduleListRefresh() {
             window.htmx.trigger(list, "schedule-list-refresh");
         }
     });
+    // A run that started or ended while live updates were down sent its update to nobody, so
+    // the list is read once more.
+    document.body.addEventListener("live-updates-opened", function () {
+        const list = document.getElementById("schedules-list");
+        const refreshWaits = refreshAskedAt !== 0 && Date.now() - refreshAskedAt < REFRESH_WAIT_LIMIT;
+        if (list && window.htmx && typeof window.htmx.trigger === "function" && !refreshWaits) {
+            refreshAskedAt = Date.now();
+            window.htmx.trigger(list, "schedule-list-refresh");
+        }
+    });
 }
 
 /**

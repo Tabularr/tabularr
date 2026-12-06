@@ -22,7 +22,8 @@
 
 import {parsePayload} from "app/json-payload";
 import {requestJson} from "app/json-request";
-import {extractErrorMessage} from "app/core";
+import {followJob} from "app/restore-job";
+import {extractErrorMessage, isolate, isolatePath} from "app/core";
 import {countText} from "app/count-formatter";
 import {confirmAsk} from "app/confirm";
 import {postJson} from "app/csrf";
@@ -283,12 +284,29 @@ export function watchImportJob(jobId, doc = document, taskKey = "") {
             return;
         }
 
-        pendingImports.delete(finished);
-        finishedImports.add(finished);
-        refreshMediaTable("import-finished");
+        finishImport(finished);
+    });
+    // An import that ended while live updates were down sent its end to nobody, so each one
+    // still waited on is read once.
+    doc.body?.addEventListener("live-updates-opened", () => {
+        [...pendingImports].forEach((jobId) => followJob(jobId, () => finishImport(jobId)));
     });
 
     return true;
+}
+
+/**
+ * Reads the table again for an import that ended, once.
+ *
+ * @param {string} jobId
+ */
+function finishImport(jobId) {
+    if (finishedImports.has(jobId)) {
+        return;
+    }
+    pendingImports.delete(jobId);
+    finishedImports.add(jobId);
+    refreshMediaTable("import-finished");
 }
 
 /**
@@ -628,7 +646,7 @@ async function importDropped(paths, target, {cut = false} = {}) {
     }
 
     const files = Number(preview.data?.files ?? 0);
-    const destination = String(preview.data?.destination ?? forDisplay(target.path));
+    const destination = isolatePath(String(preview.data?.destination ?? forDisplay(target.path)));
 
     const answer = await confirmAsk({
         title: "Import Files",
@@ -695,7 +713,7 @@ async function importDropped(paths, target, {cut = false} = {}) {
  * @returns {string}
  */
 function describeSources(paths, files) {
-    const named = paths.slice(0, 3).map((path) => baseName(forDisplay(path))).join(", ");
+    const named = paths.slice(0, 3).map((path) => isolate(baseName(forDisplay(path)))).join(", ");
     const rest = paths.length - 3;
     const dropped = rest > 0 ? named + " and " + rest + " more" : named;
 
@@ -833,7 +851,7 @@ async function moveInternal(mark, target, doc, {prefer = "move", title = "Move i
         return "";
     }
 
-    const destination = forDisplay(target.path);
+    const destination = isolatePath(forDisplay(target.path));
     const other = prefer === "copy" ? "move" : "copy";
     const buttonLabel = {move: "Move Here", copy: "Copy Here"};
     const subject = itemPhrase(folderPaths.length, fileIds.length);

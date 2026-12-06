@@ -528,28 +528,38 @@ class MediaTableContextResolver
             $cfMapsByType = $r->isSuccess() ? $r->getValue() : [];
         }
 
-        $rootPathsByLibraryId = [];
+        $foldersByLibraryId = [];
         $pathsResult = $this->libraryRepository->listLibrariesWithPaths();
         if ($pathsResult->isSuccess()) {
             foreach ($pathsResult->getValue() as $libWithPaths) {
                 $libId = Cast::toInt($libWithPaths['id'] ?? 0);
                 $paths = is_array($libWithPaths['paths'] ?? null) ? $libWithPaths['paths'] : [];
-                $rootPathsByLibraryId[$libId] = array_map(
-                    static fn($p): string => Cast::toString(is_array($p) ? ($p['path'] ?? '') : ''),
+                $foldersByLibraryId[$libId] = array_map(
+                    static fn($p): array => [
+                        'id'   => Cast::toInt(is_array($p) ? ($p['id'] ?? 0) : 0),
+                        'path' => Cast::toString(is_array($p) ? ($p['path'] ?? '') : ''),
+                    ],
                     $paths,
                 );
             }
         }
 
         $libs = [];
+        // The Library Folder field's list, each folder by its id and path, under its library's name.
+        $libraryFolders = [];
         foreach ($libraries as $lib) {
             if (isset($lib['id'], $lib['name'])) {
                 $libId = Cast::toInt($lib['id']);
+                $folders = $foldersByLibraryId[$libId] ?? [];
                 $libs[] = [
                     'id'         => $libId,
                     'name'       => Cast::toString($lib['name']),
-                    'root_paths' => $rootPathsByLibraryId[$libId] ?? [],
+                    'root_paths' => array_column($folders, 'path'),
+                    'folders'    => $folders,
                 ];
+                foreach ($folders as $folder) {
+                    $libraryFolders[] = ['id' => $folder['id'], 'name' => $folder['path'], 'library_id' => $libId, 'group' => Cast::toString($lib['name'])];
+                }
             }
         }
 
@@ -577,6 +587,7 @@ class MediaTableContextResolver
 
         return [
             'libraries'              => $libs,
+            'library_folders'        => $libraryFolders,
             'title_tags'             => $titleTags,
             // A stored rule and a link may hold an archived tag, which no menu offers.
             'archived_title_tags'    => $archivedTitleTags,

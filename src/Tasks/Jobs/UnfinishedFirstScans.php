@@ -51,7 +51,7 @@ readonly class UnfinishedFirstScans
         $one = count($libraries) === 1;
 
         return sprintf(
-            'The first scan of the %s %s did not finish, so Tabularr has not read all of %s files yet. Press the Start First Scan Again button on the Media page or on the Libraries page in Settings to read the rest.',
+            'The first scan of the %s %s did not finish, so Tabularr has not read all of %s files yet. Press the Start First Scan Again button on the Media Table or on the Libraries page in Settings to read the rest.',
             LibraryFirstScans::namesOf($libraries),
             $one ? 'library' : 'libraries',
             $one ? 'its' : 'their',
@@ -59,7 +59,7 @@ readonly class UnfinishedFirstScans
     }
 
     /**
-     * The libraries to name on the Media page and on the Libraries page in Settings, in name
+     * The libraries to name on the Media Table and on the Libraries page in Settings, in name
      * order: each with a path whose first scan has started and not finished, which a scan that
      * ended failed, canceled, or completed with errors reached after that first scan started. A
      * scan that completed with errors is read, because a root it could not open stays started

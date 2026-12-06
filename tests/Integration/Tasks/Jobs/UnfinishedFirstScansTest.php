@@ -32,7 +32,7 @@ use Tests\Support\Tasks\StoppedRunLogs;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
- * A first scan that a failed or canceled scan cut off is named on the Media page and on the
+ * A first scan that a failed or canceled scan cut off is named on the Media Table and on the
  * Libraries page in Settings, and the message of the scan that ended says so too.
  *
  * A library is named while it has a path whose first scan started and has no stamp, and a scan
@@ -243,7 +243,7 @@ final class UnfinishedFirstScansTest extends TestCase
             $this->messageOf($job),
         );
         self::assertSame(
-            'The first scan of the Movies library did not finish, so Tabularr has not read all of its files yet. Press the Start First Scan Again button on the Media page or on the Libraries page in Settings to read the rest.',
+            'The first scan of the Movies library did not finish, so Tabularr has not read all of its files yet. Press the Start First Scan Again button on the Media Table or on the Libraries page in Settings to read the rest.',
             UnfinishedFirstScans::jobSentence([['id' => $this->movies, 'name' => 'Movies']]),
         );
     }
@@ -256,7 +256,7 @@ final class UnfinishedFirstScansTest extends TestCase
         self::assertTrue($this->lifecycle()->markFinished($job, 'canceled', 'Canceled by user.')->isSuccess());
 
         self::assertSame(
-            'Canceled by user. The first scan of the Anime and Movies libraries did not finish, so Tabularr has not read all of their files yet. Press the Start First Scan Again button on the Media page or on the Libraries page in Settings to read the rest.',
+            'Canceled by user. The first scan of the Anime and Movies libraries did not finish, so Tabularr has not read all of their files yet. Press the Start First Scan Again button on the Media Table or on the Libraries page in Settings to read the rest.',
             $this->messageOf($job),
         );
     }

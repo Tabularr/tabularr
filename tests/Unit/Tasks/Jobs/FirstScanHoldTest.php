@@ -165,7 +165,7 @@ final class FirstScanHoldTest extends TestCase
     public function testTheHeldMessageNamesTheLibrary(): void
     {
         self::assertSame(
-            'No scan was queued, because the first scan of Movies has not started. Start it on the Media page or on the Libraries page in Settings.',
+            'No scan was queued, because the first scan of Movies has not started. Start it on the Media Table or on the Libraries page in Settings.',
             $this->hold([self::MOVIES])->heldMessage(['/media/Movies/Film/film.mkv']),
         );
     }
@@ -173,7 +173,7 @@ final class FirstScanHoldTest extends TestCase
     public function testTheHeldMessageOfAScheduleNamesItsTaskAndTheButton(): void
     {
         self::assertSame(
-            'Skipped a scheduled run of Library Scan, because the first scan of Movies has not started. A scheduled scan waits until you press Start First Scan on the Media page or on the Libraries page in Settings.',
+            'Skipped a scheduled run of Library Scan, because the first scan of Movies has not started. A scheduled scan waits until you press Start First Scan on the Media Table or on the Libraries page in Settings.',
             $this->hold([self::MOVIES])->heldMessage(['/media/Movies'], 'schedule', 'Library Scan'),
         );
     }
@@ -188,7 +188,7 @@ final class FirstScanHoldTest extends TestCase
     /** @return iterable<string, array{list<string>, string}> */
     public static function leftOutLines(): iterable
     {
-        $after = ' A scheduled scan reads a library only after its first scan has started, and you start that with the Start First Scan button on the Media page or on the Libraries page in Settings.';
+        $after = ' A scheduled scan reads a library only after its first scan has started, and you start that with the Start First Scan button on the Media Table or on the Libraries page in Settings.';
         yield 'one library' => [['Movies'], 'This scheduled scan left out the Movies library, because its first scan has not started.' . $after];
         yield 'two libraries' => [['Movies', 'Music'], 'This scheduled scan left out the Movies and Music libraries, because their first scans have not started.' . $after];
     }

@@ -116,4 +116,36 @@ describe("review-matches-refill", () => {
 
         expect(htmx.calls.map((call) => call.url)).toEqual(["/partials/metadata-matches/refresh?view=hidden"]);
     });
+
+    it("takes away the card of a title another tab decided, and keeps the line of a decision made here", () => {
+        document.body.innerHTML = `
+            <div class="pm-view" id="review-matches">
+                <article class="pm-row" data-match-target data-match-title="7">Seven</article>
+                <article class="pm-row" data-match-target>Confirmed here.</article>
+                <article class="pm-row" data-match-target data-match-title="12">Twelve</article>
+            </div>`;
+
+        document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds: [7]}}));
+        document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true}));
+
+        expect([...document.querySelectorAll("#review-matches article")].map((card) => card.textContent)).toEqual(["Confirmed here.", "Twelve"]);
+    });
+
+    it("leaves the card a decision is sent from to its answer, which the decision's own live update can reach first", () => {
+        document.body.innerHTML = `
+            <div class="pm-view" id="review-matches">
+                <article class="pm-row" data-match-target data-match-title="7"><button type="button">Confirm</button></article>
+            </div>`;
+        const confirm = /** @type {HTMLButtonElement} */ (document.querySelector("#review-matches button"));
+        const live = () => document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true, detail: {titleIds: [7]}}));
+
+        confirm.dispatchEvent(new CustomEvent("htmx:beforeRequest", {bubbles: true, detail: {elt: confirm}}));
+        live();
+        expect(document.querySelectorAll("#review-matches article")).toHaveLength(1);
+
+        // A request that failed swaps nothing in, so the card goes when another tab decides it.
+        confirm.dispatchEvent(new CustomEvent("htmx:afterRequest", {bubbles: true, detail: {elt: confirm, failed: true}}));
+        live();
+        expect(document.querySelectorAll("#review-matches article")).toHaveLength(0);
+    });
 });

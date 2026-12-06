@@ -20,7 +20,7 @@ $menu = $matches['menu'] ?? null;
 ?>
 <div class="pm-page">
     <?php require __DIR__ . '/../../partials/review-matches-tabs.php'; ?>
-    <header class="pm-area-head">
+    <header class="pm-area-head" data-page-head>
         <h1 class="pm-title"><?= ViewEscape::escape(AppDestination::ReviewMatches->label()) ?></h1>
         <p class="pm-purpose">These steps check that each movie and series has its right match, and that each episode plays as the right one.</p>
         <p class="pm-purpose">You can open them in any order. Work on an earlier step often clears work on a later one, so Tabularr suggests where to start.</p>

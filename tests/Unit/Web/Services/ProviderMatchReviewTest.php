@@ -468,6 +468,7 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
             "Confirmed TMDB's Sunday Best: The Untold Story of Ed Sullivan (2023) for Sunday Best (2025). TMDB fetches this title in the background.",
             $review->confirm(3, self::TMDB, '1140848', 'Sunday Best: The Untold Story of Ed Sullivan (2023)')->getValue(),
         );
+        $this->exec('DELETE FROM metadataprovider_title_choices');
         self::assertSame('Confirmed TMDB 1140848 for Sunday Best (2025). TMDB fetches this title in the background.', $review->confirm(3, self::TMDB, '1140848')->getValue());
     }
 
@@ -503,12 +504,39 @@ final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
         self::assertSame([[3, '/media/Title 3']], $launched[0]['decided_titles'] ?? null, 'The fetch carries the title, so its scan asks Plex to refresh it.');
 
         $servers = [['connection' => $plex, 'tmdbIds' => ['5000'], 'tvdbIds' => []]];
+        $this->exec('DELETE FROM metadataprovider_title_choices');
         self::assertSame(
             "Confirmed TMDB's Heat (1995) for Heat (1995). TMDB fetches this title in the background. Then Plex refreshes the title to take the new text. Plex matched another movie to this title, and Fix Match in Plex changes it.",
             $review->confirm(3, self::TMDB, '949', 'Heat (1995)')->getValue(),
         );
         $servers = [];
+        $this->exec('DELETE FROM metadataprovider_title_choices');
         self::assertSame("Confirmed TMDB's Heat (1995) for Heat (1995). TMDB fetches this title in the background.", $review->confirm(3, self::TMDB, '949', 'Heat (1995)')->getValue(), 'Without the provider in a library that holds it, Plex is not named.');
+    }
+
+    /**
+     * A second Confirm of the same record, from a second tab that still shows the card or from a
+     * second click, queues no fetch, so no media server is asked to refresh the title again, and
+     * the notice says the match was already there.
+     */
+    public function testASecondConfirmOfTheSameRecordQueuesNothing(): void
+    {
+        $this->exec("UPDATE media_titles SET title = 'Heat', release_year = 1995 WHERE id = 3");
+        $launched = 0;
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function () use (&$launched): Result {
+            $launched++;
+
+            return Result::successWithArray(['job_id' => 7, 'deduplicated' => false, 'queued_only' => false]);
+        });
+        $review = $this->review($this->scans($handler));
+
+        self::assertTrue($review->confirm(3, self::TMDB, '949', 'Heat (1995)')->isSuccess());
+        $again = $review->confirm(3, self::TMDB, '949', 'Heat (1995)');
+
+        self::assertTrue($again->isSuccess(), $again->getMessage());
+        self::assertSame("TMDB's Heat (1995) was already confirmed for Heat (1995), so nothing was sent again.", $again->getValue());
+        self::assertSame(1, $launched, 'Only the first Confirm queues the fetch that asks a media server to refresh the title.');
     }
 
     /**

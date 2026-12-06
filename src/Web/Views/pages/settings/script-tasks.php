@@ -28,7 +28,7 @@ $folderPath = Cast::toString($folderPath ?? '');
 $isContainer = (bool) ($isContainer ?? false);
 ?>
 <div class="settings-page settings-page--wide">
-    <header class="settings-action-bar">
+    <header class="settings-action-bar" data-page-head>
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">Script Tasks</h1>
             <p class="settings-header-sub">Tasks added as PHP files, which run like any other task once switched on.</p>
@@ -46,13 +46,13 @@ $isContainer = (bool) ($isContainer ?? false);
     <div class="settings-page-main">
         <?= Callout::open(CalloutTone::Warning, Icon::StatusWarning) ?>
             <span>A script task runs as Tabularr's own account and can read, change, or delete anything Tabularr can. Add only files you trust to the tasks folder.
-                <span class="script-tasks-folder"><code class="script-tasks-key"><?= ViewEscape::escape($folderPath) ?></code>
+                <span class="script-tasks-folder"><code class="script-tasks-key"><?= ViewEscape::shownPath($folderPath) ?></code>
                     <button type="button" class="btn btn--icon btn--xs btn--quiet" data-tooltip="Copy folder" aria-label="Copy folder"
                             data-action="clipboard.copy" data-copy-text="<?= ViewEscape::escape($folderPath) ?>">
                         <i class="<?= Icon::CopyOutline->classes() ?>" aria-hidden="true"></i>
                     </button></span>
                 <?php if ($isContainer): ?>
-                    <span class="script-tasks-folder-note">This path is inside the container. Outside it, the folder is <code class="script-tasks-key">tasks</code> in the folder or volume mounted at <code class="script-tasks-key"><?= ViewEscape::escape(dirname($folderPath)) ?></code>.</span>
+                    <span class="script-tasks-folder-note">This path is inside the container. Outside it, the folder is <code class="script-tasks-key">tasks</code> in the folder or volume mounted at <code class="script-tasks-key"><?= ViewEscape::shownPath(dirname($folderPath)) ?></code>.</span>
                 <?php endif; ?></span>
         <?= Callout::close() ?>
         <?= Callout::open(CalloutTone::Info, Icon::NewTaskKey, small: true, attributes: ['id' => 'script-tasks-new-key', 'hidden' => true]) ?>

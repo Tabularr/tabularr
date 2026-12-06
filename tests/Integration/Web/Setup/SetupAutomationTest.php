@@ -480,7 +480,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
         $this->launcher->hold = true;
         $before = $this->automationPage();
         self::assertStringContainsString('<var>ID</var>', $before);
-        self::assertStringContainsString('hx-get="/setup/automation/adds?app=sonarr" hx-trigger="setup-webhooks-updated from:body"', $before, 'the list is drawn again when a job ends');
+        self::assertStringContainsString('hx-get="/setup/automation/adds?app=sonarr" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body"', $before, 'the list is drawn again when a job ends');
 
         $this->service(SetupController::class)->saveAutomation($this->post('/setup/automation/save', [
             'app_address' => 'http://192.168.1.10:7676', 'split_addresses' => '0', 'app_ids' => ['sonarr'], 'trigger' => ['sonarr'], 'update_check' => '1',

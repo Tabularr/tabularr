@@ -66,7 +66,7 @@ foreach ($libraries as $library) {
 $mediaLocationSuggestion = MediaLocationMove::sharedFolder(array_values(array_filter($libraryPathStrings, static fn(string $path): bool => $path !== '')));
 ?>
 <div class="settings-page settings-page--wide">
-    <header class="settings-action-bar">
+    <header class="settings-action-bar" data-page-head>
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">Libraries</h1>
             <p class="settings-header-sub">Where Tabularr looks for media, and which connections each library uses.</p>

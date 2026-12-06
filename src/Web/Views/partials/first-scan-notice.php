@@ -21,7 +21,6 @@ declare(strict_types=1);
  * @var list<array{id: int, name: string}>|null $first_scan_unfinished
  */
 
-use App\Library\Libraries\LibraryFirstScans;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
@@ -31,7 +30,7 @@ use App\Web\Presenters\ViewEscape;
 // sends and which also comes while live updates are down, and a library that was saved,
 // deleted, or purged on Settings → Libraries, which waits a moment because one save sends it
 // more than once.
-$reloads = 'scan-state-changed from:body, refresh-scan-button from:body, libraries-changed from:body delay:100ms';
+$reloads = 'scan-state-changed from:body, refresh-scan-button from:body, libraries-changed from:body delay:100ms, live-updates-opened from:body';
 
 // A page includes it with no libraries read, and it then loads itself after the page paints.
 if (!is_array($first_scan_libraries ?? null)) {
@@ -53,9 +52,7 @@ if ($libraries === [] && $unfinished === []) {
 }
 
 $one = count($libraries) === 1;
-$names = LibraryFirstScans::namesOf($libraries);
 $oneUnfinished = count($unfinished) === 1;
-$unfinishedNames = LibraryFirstScans::namesOf($unfinished);
 // A first scan that did not finish is a warning, because the Media page shows only part of
 // those libraries and nothing else says so.
 $tone = $unfinished === [] ? CalloutTone::Info : CalloutTone::Warning;
@@ -66,12 +63,12 @@ $libraryIds = array_values(array_unique(array_merge(array_column($libraries, 'id
     <div class="callout-body">
         <?php if ($libraries !== []): ?>
         <p><strong><?= $one ? 'This library has not been scanned yet' : 'These libraries have not been scanned yet' ?></strong></p>
-        <p>Tabularr has not scanned the <?= ViewEscape::escape($names) ?> <?= $one ? 'library' : 'libraries' ?> yet, so the Media page shows none of <?= $one ? 'its' : 'their' ?> files.
+        <p>Tabularr has not scanned the <?= ViewEscape::nameList(array_column($libraries, 'name')) ?> <?= $one ? 'library' : 'libraries' ?> yet, so the Media page shows none of <?= $one ? 'its' : 'their' ?> files.
             Until the first scan has started, a scheduled scan leaves <?= $one ? 'this library' : 'these libraries' ?> out, and a change in <?= $one ? 'its' : 'their' ?> folders, or a change that Sonarr, Radarr, Lidarr, or Bazarr reports, starts no scan.</p>
         <?php endif; ?>
         <?php if ($unfinished !== []): ?>
         <p><strong><?= $oneUnfinished ? 'The first scan of this library did not finish' : 'The first scans of these libraries did not finish' ?></strong></p>
-        <p>The first scan of the <?= ViewEscape::escape($unfinishedNames) ?> <?= $oneUnfinished ? 'library' : 'libraries' ?> stopped before it had read every folder, so the Media page does not show all of <?= $oneUnfinished ? 'its' : 'their' ?> files yet, and the files it shows may still lack their tracks and their Sonarr, Radarr, Lidarr, or media server details.
+        <p>The first scan of the <?= ViewEscape::nameList(array_column($unfinished, 'name')) ?> <?= $oneUnfinished ? 'library' : 'libraries' ?> stopped before it had read every folder, so the Media page does not show all of <?= $oneUnfinished ? 'its' : 'their' ?> files yet, and the files it shows may still lack their tracks and their Sonarr, Radarr, Lidarr, or media server details.
             Start the first scan again to read the rest.</p>
         <?php endif; ?>
     </div>

@@ -43,7 +43,7 @@ final class OtherControls
         'TMDB Details' => ['file' => 'src/MetadataProvider/Support/MetadataProviderColumnGroups.php', 'text' => '\'label\' => \'Details\''],
         'TVDB Details' => ['file' => 'src/MetadataProvider/Support/MetadataProviderColumnGroups.php', 'text' => '\'label\' => \'Details\''],
         'As Set in Bazarr' => ['file' => 'src/Web/Views/partials/settings/connections/connection-modal.php', 'text' => '$followsAsSet = \'As Set in \' . $followsService;'],
-        'Set in Bazarr' => ['file' => 'src/Web/Views/partials/settings/triggers/wizard-modal.php', 'text' => '>Set in <?= ViewEscape::escape($subtitleManager[\'name\']) ?></button>'],
+        'Set in Bazarr' => ['file' => 'src/Web/Views/partials/settings/triggers/wizard-modal.php', 'text' => '>Set in <?= ViewEscape::name($subtitleManager[\'name\']) ?></button>'],
         'Add to Sonarr' => ['file' => 'src/Web/Views/partials/settings/triggers/wizard-modal.php', 'text' => '>Add to <?= ViewEscape::escape($appLabel) ?></button>'],
         'Add to Radarr' => ['file' => 'src/Web/Views/partials/settings/triggers/wizard-modal.php', 'text' => '>Add to <?= ViewEscape::escape($appLabel) ?></button>'],
         'Add to Lidarr' => ['file' => 'src/Web/Views/partials/settings/triggers/wizard-modal.php', 'text' => '>Add to <?= ViewEscape::escape($appLabel) ?></button>'],

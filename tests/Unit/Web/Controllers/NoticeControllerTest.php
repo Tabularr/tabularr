@@ -139,7 +139,7 @@ final class NoticeControllerTest extends TestCase
         $body = $this->controller()->firstScanNotice(new Request('GET', '/libraries/first-scan-notice'))->getBody();
 
         self::assertStringContainsString('These libraries have not been scanned yet', $body);
-        self::assertStringContainsString('Tabularr has not scanned the Movies and TV &amp; Anime libraries yet, so the Media page shows none of their files.', $body);
+        self::assertStringContainsString('Tabularr has not scanned the <bdi>Movies</bdi> and <bdi>TV &amp; Anime</bdi> libraries yet, so the Media page shows none of their files.', $body);
         self::assertStringContainsString('&quot;library_ids&quot;:&quot;4,7&quot;', $body);
         self::assertStringContainsString('Start First Scan', $body);
         self::assertStringContainsString('hx-trigger="' . self::NOTICE_RELOADS . '"', $body);
@@ -180,8 +180,8 @@ final class NoticeControllerTest extends TestCase
 
         self::assertStringContainsString('These libraries have not been scanned yet', $body);
         self::assertStringContainsString('The first scan of this library did not finish', $body);
-        self::assertStringContainsString('The first scan of the Anime library stopped', $body);
-        self::assertStringNotContainsString('Movies library stopped', $body);
+        self::assertStringContainsString('The first scan of the <bdi>Anime</bdi> library stopped', $body);
+        self::assertStringNotContainsString('<bdi>Movies</bdi> library stopped', $body);
         self::assertStringContainsString('&quot;library_ids&quot;:&quot;7,4,9&quot;', $body);
         self::assertStringContainsString('Start First Scan</button>', $body);
     }
@@ -190,7 +190,7 @@ final class NoticeControllerTest extends TestCase
      * What reloads the notice: a scan that changes state, the scan button's nudge, which also
      * comes while live updates are down, and a library that was saved, deleted, or purged.
      */
-    private const string NOTICE_RELOADS = 'scan-state-changed from:body, refresh-scan-button from:body, libraries-changed from:body delay:100ms';
+    private const string NOTICE_RELOADS = 'scan-state-changed from:body, refresh-scan-button from:body, libraries-changed from:body delay:100ms, live-updates-opened from:body';
 
     /**
      * While Read MediaInfo in Library Scans is off, the callout on Settings → Libraries says so,
@@ -211,7 +211,7 @@ final class NoticeControllerTest extends TestCase
         self::assertStringContainsString('The task Read Missing MediaInfo reads the files that wait, and so does the next library scan once the setting is on again.', $text);
         self::assertStringContainsString('&quot;task_key&quot;:&quot;' . new TaskRegistry()->keyFor(\App\Tasks\System\MediaInfoSyncSystemTask::class) . '&quot;', $body);
         self::assertStringContainsString('hx-post="/ui/tasks/launch"', $body);
-        self::assertStringContainsString('hx-trigger="scan-state-changed from:body, active-task-count-changed from:body delay:500ms"', $body);
+        self::assertStringContainsString('hx-trigger="scan-state-changed from:body, active-task-count-changed from:body delay:500ms, live-updates-opened from:body"', $body);
 
         $this->waiting = Result::successWithInt(1);
         self::assertStringContainsString('1 file waits for MediaInfo.', str_replace('&nbsp;', ' ', $this->controller()->mediaInfoWaiting(new Request('GET', '/settings/libraries/mediainfo-waiting'))->getBody()));

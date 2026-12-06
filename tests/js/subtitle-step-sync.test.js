@@ -96,6 +96,9 @@ describe('the Basic Sync panel of step 2', () => {
         const change = changeOf(1500, 'none', 1);
         expect(retimeText('1\r\n00:00:01,000 --> 00:00:02,000 X1:2\r\nA\r\n', 'text', change)).toBe('1\r\n00:00:02,500 --> 00:00:03,500 X1:2\r\nA\r\n');
         expect(retimeText('WEBVTT\n\n00:01.000 --> 00:02.000\nA\n', 'text', change)).toBe('WEBVTT\n\n00:00:02.500 --> 00:00:03.500\nA\n');
+        expect(retimeText('2\r\n00:00:01,000 ~ 00:00:02,000 \r\nA\r\n', 'text', change)).toBe('2\r\n00:00:02,500 ~ 00:00:03,500 \r\nA\r\n');
+        const inText = '1\n00:00:01,000 --> 00:00:02,000\nGo? 00:00:01.500 ~ 00:00:02.000 Now.\nFrom 00:00:01,500 ~ 00:00:02,000\n';
+        expect(retimeText(inText, 'text', change)).toBe(inText.replace('00:00:01,000 --> 00:00:02,000', '00:00:02,500 --> 00:00:03,500'));
         expect(retimeText('[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hi, there\n', 'ass', change))
             .toBe('[Events]\nDialogue: 0,0:00:02.50,0:00:03.50,Default,,0,0,0,,Hi, there\n');
     });

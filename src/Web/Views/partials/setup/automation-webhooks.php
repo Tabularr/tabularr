@@ -17,7 +17,7 @@ use App\Web\Setup\SetupWebhookRun;
  */
 $webhookRun = ($webhookRun ?? null) instanceof SetupWebhookRun ? $webhookRun : null;
 ?>
-<div class="setup-checks" data-setup-webhook-results hx-get="/setup/automation/webhooks" hx-trigger="setup-webhooks-updated from:body" hx-swap="outerHTML" aria-live="polite"><?php if ($webhookRun !== null): ?>
+<div class="setup-checks" data-setup-webhook-results hx-get="/setup/automation/webhooks" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body" hx-swap="outerHTML" aria-live="polite"><?php if ($webhookRun !== null): ?>
     <?php foreach ($webhookRun->jobs as $job): ?>
         <?php $name = ViewEscape::escape($job->name); ?>
         <?php if ($job->isRunning()): ?>

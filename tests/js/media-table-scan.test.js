@@ -55,6 +55,14 @@ const pushDown = () => lastPort().reportLive(false);
 const pushBack = () => lastPort().reportLive(true);
 
 /**
+ * The scan's own reads, without the tab's checks that it reaches the server, which fetch the
+ * worker's script while its SharedWorker is not live.
+ *
+ * @returns {number}
+ */
+const scanReads = () => global.fetch.mock.calls.filter((call) => !String(call[0]).includes("mercure-worker")).length;
+
+/**
  * The scan button is Mercure-driven (mercure.js dispatches `scan-state-changed`).
  * These tests lock the one sanctioned exception. The slow fallback poll that
  * runs ONLY while the Mercure connection is not delivering, and the helpers it
@@ -242,7 +250,7 @@ describe("media-table-scan", () => {
             const stop = installScanFallbackPoll(() => {});
             await vi.advanceTimersByTimeAsync(SCAN_FALLBACK_INTERVAL_MS * 3);
 
-            expect(global.fetch).not.toHaveBeenCalled();
+            expect(scanReads()).toBe(0);
             stop();
         });
 
@@ -257,12 +265,12 @@ describe("media-table-scan", () => {
 
             const stop = installScanFallbackPoll(onState);
             await vi.advanceTimersByTimeAsync(SCAN_FALLBACK_INTERVAL_MS * 2);
-            expect(global.fetch).not.toHaveBeenCalled();
+            expect(scanReads()).toBe(0);
 
             pushDown();
             await vi.advanceTimersByTimeAsync(SCAN_FALLBACK_INTERVAL_MS);
 
-            expect(global.fetch).toHaveBeenCalledTimes(1);
+            expect(scanReads()).toBe(1);
             expect(onState).toHaveBeenLastCalledWith(true);
             stop();
         });
@@ -273,16 +281,16 @@ describe("media-table-scan", () => {
             const stop = installScanFallbackPoll(vi.fn());
             pushDown();
             await vi.advanceTimersByTimeAsync(SCAN_FALLBACK_INTERVAL_MS);
-            expect(global.fetch).toHaveBeenCalledTimes(1);
+            expect(scanReads()).toBe(1);
 
             // The reconnect costs one read of its own, and after it nothing polls again.
             pushBack();
             await vi.advanceTimersByTimeAsync(0);
-            expect(global.fetch).toHaveBeenCalledTimes(2);
+            expect(scanReads()).toBe(2);
 
             await vi.advanceTimersByTimeAsync(SCAN_FALLBACK_INTERVAL_MS * 3);
 
-            expect(global.fetch).toHaveBeenCalledTimes(2);
+            expect(scanReads()).toBe(2);
             stop();
         });
 
@@ -294,12 +302,12 @@ describe("media-table-scan", () => {
             installScanFallbackPoll(onState);
 
             await vi.advanceTimersByTimeAsync(SCAN_FALLBACK_INTERVAL_MS);
-            expect(global.fetch).toHaveBeenCalledTimes(1);
+            expect(scanReads()).toBe(1);
             expect(onState).toHaveBeenLastCalledWith(false);
 
             // Inactive scan → the poll must tear itself down (no further ticks).
             await vi.advanceTimersByTimeAsync(SCAN_FALLBACK_INTERVAL_MS * 2);
-            expect(global.fetch).toHaveBeenCalledTimes(1);
+            expect(scanReads()).toBe(1);
         });
 
         it("keeps polling while a scan stays active", async () => {
@@ -310,12 +318,12 @@ describe("media-table-scan", () => {
             const stop = installScanFallbackPoll(onState);
 
             await vi.advanceTimersByTimeAsync(SCAN_FALLBACK_INTERVAL_MS * 2);
-            expect(global.fetch).toHaveBeenCalledTimes(2);
+            expect(scanReads()).toBe(2);
             expect(onState).toHaveBeenLastCalledWith(true);
 
             stop();
             await vi.advanceTimersByTimeAsync(SCAN_FALLBACK_INTERVAL_MS * 2);
-            expect(global.fetch).toHaveBeenCalledTimes(2);
+            expect(scanReads()).toBe(2);
         });
 
         /**
@@ -332,7 +340,7 @@ describe("media-table-scan", () => {
             pushBack();
             await vi.advanceTimersByTimeAsync(0);
 
-            expect(global.fetch).toHaveBeenCalledTimes(1);
+            expect(scanReads()).toBe(1);
             expect(onState).toHaveBeenLastCalledWith(true);
             stop();
         });
@@ -346,7 +354,7 @@ describe("media-table-scan", () => {
             pushBack();
             await vi.advanceTimersByTimeAsync(0);
 
-            expect(global.fetch).not.toHaveBeenCalled();
+            expect(scanReads()).toBe(0);
             expect(onState).not.toHaveBeenCalled();
         });
     });

@@ -468,22 +468,22 @@
         "library.radarr_layout_source": {
             "label": "Radarr Movie Layout",
             "page": "Settings.FileNaming",
-            "description": "The version tag goes where this layout holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Radarr's Standard Movie Format setting from the first usable Radarr connection when a Radarr connection is saved and each time Prune History and Logs runs."
+            "description": "The version tag goes where this layout holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Radarr's Standard Movie Format setting from when a Radarr connection is saved and each time Prune History and Logs runs."
         },
         "library.radarr_movie_filename_layout": {
             "label": "Radarr Movie Layout",
             "page": "Settings.FileNaming",
-            "description": "The version tag goes where this layout holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Radarr's Standard Movie Format setting from the first usable Radarr connection when a Radarr connection is saved and each time Prune History and Logs runs."
+            "description": "The version tag goes where this layout holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Radarr's Standard Movie Format setting from when a Radarr connection is saved and each time Prune History and Logs runs."
         },
         "library.sonarr_episode_filename_layout": {
             "label": "Sonarr Episode Layout",
             "page": "Settings.FileNaming",
-            "description": "The version tag goes where this layout holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Sonarr's Standard Episode Format setting from the first usable Sonarr connection when a Sonarr connection is saved and each time Prune History and Logs runs."
+            "description": "The version tag goes where this layout holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Sonarr's Standard Episode Format setting from when a Sonarr connection is saved and each time Prune History and Logs runs."
         },
         "library.sonarr_layout_source": {
             "label": "Sonarr Episode Layout",
             "page": "Settings.FileNaming",
-            "description": "The version tag goes where this layout holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Sonarr's Standard Episode Format setting from the first usable Sonarr connection when a Sonarr connection is saved and each time Prune History and Logs runs."
+            "description": "The version tag goes where this layout holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Sonarr's Standard Episode Format setting from when a Sonarr connection is saved and each time Prune History and Logs runs."
         },
         "library.watch_debounce_seconds": {
             "label": "Watch Debounce",

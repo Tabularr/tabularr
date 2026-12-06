@@ -25,7 +25,7 @@
 
 import {requestJson} from "app/json-request";
 import {setCalloutText} from "app/callout";
-import {APP_NAME, extractErrorMessage} from "app/core";
+import {APP_NAME, extractErrorMessage, pathHtml} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {badgeHtml} from "app/badge";
 import {closeModal, normalizeConnectionFromServer, openModal, setModalMessageEl, showFolderState, wireModalBackdropClose} from "app/settings-editor-core";
@@ -308,7 +308,7 @@ function openSeveralPathsModal(rows) {
     if (list) {
         list.replaceChildren(...rows.map((row) => {
             const item = document.createElement("li");
-            item.textContent = forDisplay(row.dataset.pathPath || "");
+            item.innerHTML = pathHtml(forDisplay(row.dataset.pathPath || ""));
             return item;
         }));
     }

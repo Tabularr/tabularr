@@ -633,6 +633,9 @@ class ProviderMatchReview
     public function confirm(int $titleId, string $service, string $providerId, string $record = ''): Result
     {
         $done = $this->decisions->confirm($titleId, $service, $providerId);
+        // A second tab or a second click confirms a match the title already has, which fetches
+        // nothing new, so no fetch is queued and no media server is asked to refresh it again.
+        $already = $done->isNoOp();
         if ($done->isFailure()) {
             return $done;
         }
@@ -640,7 +643,12 @@ class ProviderMatchReview
         $held = $this->matches->heldTitle($titleId)->log($this->resultHandler, __METHOD__);
         $heldTitle = $held->isSuccess() ? $held->getValue() : [];
         $title = TitleYear::name($heldTitle['title'] ?? '', $heldTitle['year'] ?? null);
-        $named = 'Confirmed ' . ($record !== '' ? $label . '\'s ' . $record : $label . ' ' . trim($providerId)) . ($title !== '' ? ' for ' . $title : '') . '.';
+        $what = $record !== '' ? $label . '\'s ' . $record : $label . ' ' . trim($providerId);
+        if ($already) {
+            return Result::successWithString($what . ' was already confirmed' . ($title !== '' ? ' for ' . $title : '') . ', so nothing was sent again.', 'Match already confirmed.', LogLevel::Info)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $named = 'Confirmed ' . $what . ($title !== '' ? ' for ' . $title : '') . '.';
         $servers = $this->providerText->servers($titleId);
         if ($servers === []) {
             return $this->queued($titleId, $service, $named . ' ' . $label . ' fetches this title in the background.');

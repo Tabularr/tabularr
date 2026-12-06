@@ -55,8 +55,8 @@ final class MediaGridRowsTest extends TestCase
         . '<i class="fa-solid fa-folder-open folder-icon-open" aria-hidden="true"></i></button>';
 
     /** The clickable crumbs of /library/Show. */
-    private const string SHOW_CRUMBS = '<span class="path-crumb path-sep">/</span><span class="path-crumb path-crumb--clickable" data-path="/library" role="button" tabindex="0">library</span>'
-        . '<span class="path-crumb path-sep">/</span><span class="path-crumb path-crumb--clickable" data-path="/library/Show" role="button" tabindex="0">Show</span>';
+    private const string SHOW_CRUMBS = '<span class="path-crumb path-sep">/</span><span class="path-crumb path-crumb--clickable" data-path="/library" role="button" tabindex="0"><bdi>library</bdi></span>'
+        . '<span class="path-crumb path-sep">/</span><span class="path-crumb path-crumb--clickable" data-path="/library/Show" role="button" tabindex="0"><bdi>Show</bdi></span>';
 
     private PathDisplay $pathDisplay;
     private MediaRowPresenterFactory $presenterFactory;
@@ -144,7 +144,7 @@ final class MediaGridRowsTest extends TestCase
         self::assertSame(
             '<button class="folder-expand-btn" aria-expanded="true" aria-label="/library/Show/Season 01">' . self::EXPAND_BUTTON
             . '<span class="folder-name folder-name--fullpath">' . self::SHOW_CRUMBS
-            . '<span class="path-crumb path-sep">/</span><span class="path-crumb path-crumb--clickable" data-path="/library/Show/Season 01" role="button" tabindex="0">Season 01</span></span>',
+            . '<span class="path-crumb path-sep">/</span><span class="path-crumb path-crumb--clickable" data-path="/library/Show/Season 01" role="button" tabindex="0"><bdi>Season 01</bdi></span></span>',
             $grid['cells'][0],
         );
         self::assertSame(
@@ -189,7 +189,7 @@ final class MediaGridRowsTest extends TestCase
         self::assertTrue($grid['attrs']['missing']);
         self::assertSame(
             '<button class="folder-expand-btn" aria-expanded="true" aria-label="Unknown">' . self::EXPAND_BUTTON
-            . '<span class="folder-name folder-name--fullpath"><span class="path-crumb">Unknown</span></span>',
+            . '<span class="folder-name folder-name--fullpath"><span class="path-crumb"><bdi>Unknown</bdi></span></span>',
             $grid['cells'][0],
         );
         self::assertSame(
@@ -355,12 +355,12 @@ final class MediaGridRowsTest extends TestCase
     public function testTheBreadcrumbMarksCrumbsInsideALibraryClickable(): void
     {
         self::assertSame(
-            '<span class="path-crumb path-sep">/</span><span class="path-crumb">srv</span>'
-            . '<span class="path-crumb path-sep">/</span><span class="path-crumb path-crumb--clickable" data-path="/srv/tv" role="button" tabindex="0">tv</span>',
+            '<span class="path-crumb path-sep">/</span><span class="path-crumb"><bdi>srv</bdi></span>'
+            . '<span class="path-crumb path-sep">/</span><span class="path-crumb path-crumb--clickable" data-path="/srv/tv" role="button" tabindex="0"><bdi>tv</bdi></span>',
             FolderBreadcrumb::html('/srv/tv', ['/srv/tv/'], null),
         );
         self::assertSame(
-            '<span class="path-crumb">D:</span><span class="path-crumb path-sep">\\</span><span class="path-crumb">Media</span>',
+            '<span class="path-crumb"><bdi>D:</bdi></span><span class="path-crumb path-sep">\\</span><span class="path-crumb"><bdi>Media</bdi></span>',
             FolderBreadcrumb::html('D:/Media', [], null),
         );
     }
@@ -372,7 +372,7 @@ final class MediaGridRowsTest extends TestCase
             ['type' => 'folder', 'item_name' => 'Season 01', 'full_path' => self::FOLDER, 'depth' => 3, 'parent_path' => '/library/Show'],
             false, false,
             '<button class="folder-expand-btn" aria-expanded="true" aria-label="Season 01">' . self::EXPAND_BUTTON
-                . '<span class="folder-name">Season 01</span>',
+                . '<span class="folder-name"><bdi>Season 01</bdi></span>',
         ];
         yield 'a library root' => [
             ['type' => 'folder', 'item_name' => '/library', 'full_path' => '/library', 'depth' => 1, 'parent_path' => '', 'is_library_root' => true, 'is_hard_drive_icon' => true],
@@ -382,7 +382,7 @@ final class MediaGridRowsTest extends TestCase
                 . '<i class="fa-solid fa-fw fa-hard-drive folder-icon-closed" aria-hidden="true"></i>'
                 . '<i class="fa-solid fa-fw fa-hard-drive folder-icon-open" aria-hidden="true"></i></button>'
                 . '<span class="folder-name folder-name--fullpath"><span class="path-crumb path-sep">/</span>'
-                . '<span class="path-crumb path-crumb--clickable" data-path="/library" role="button" tabindex="0">library</span></span>',
+                . '<span class="path-crumb path-crumb--clickable" data-path="/library" role="button" tabindex="0"><bdi>library</bdi></span></span>',
         ];
         yield 'a path-jump root' => [
             ['type' => 'folder', 'item_name' => '/library/Show', 'full_path' => '/library/Show', 'depth' => 1, 'parent_path' => '', 'is_library_root' => true, 'pre_expanded' => true],

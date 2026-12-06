@@ -18,7 +18,29 @@ final class LibraryOfPathSql
      */
     public static function libraryIdOf(string $pathExpression): string
     {
-        return "(SELECT lp.library_id
+        return self::holdingFolder('lp.library_id', $pathExpression);
+    }
+
+    /**
+     * The id of the library folder that holds the path, as text, the `library_paths` row whose
+     * library {@see libraryIdOf()} names, as a parenthesized subquery. A file's Library Folder is
+     * this folder, so a rule compares it with the ids a person picked, which are stored as text.
+     */
+    public static function libraryFolderIdOf(string $pathExpression): string
+    {
+        return self::holdingFolder('CAST(lp.id AS TEXT)', $pathExpression);
+    }
+
+    /** The path of that library folder, as a parenthesized subquery, which the Library Folder column shows. */
+    public static function libraryFolderPathOf(string $pathExpression): string
+    {
+        return self::holdingFolder('lp.path', $pathExpression);
+    }
+
+    /** `$column` of the live library path that holds the path, the longest when paths nest. */
+    private static function holdingFolder(string $column, string $pathExpression): string
+    {
+        return "(SELECT {$column}
                    FROM library_paths lp
                    INNER JOIN libraries l ON l.id = lp.library_id
                   WHERE lp.deleted_at IS NULL

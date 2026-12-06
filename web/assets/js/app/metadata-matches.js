@@ -31,11 +31,14 @@ export function openMetadataMatches(titleId) {
  */
 export function initMetadataMatches(page) {
     load = page.load;
-    document.body.addEventListener("provider-matches-changed", () => {
+    const refresh = () => {
         if (document.getElementById("metadata-matches-heading")) {
             page.refreshDetail();
         }
-    });
+    };
+    document.body.addEventListener("provider-matches-changed", refresh);
+    // A decision made in another tab while live updates were down reached nobody.
+    document.body.addEventListener("live-updates-opened", refresh);
 }
 
 registerActions({

@@ -55,7 +55,7 @@ foreach (NotificationTargetGroup::cases() as $group) {
 }
 ?>
 <div class="settings-page settings-page--wide">
-    <header class="settings-action-bar">
+    <header class="settings-action-bar" data-page-head>
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">Notifications</h1>
             <p class="settings-header-sub">A target receives the events it subscribes to as each one happens.</p>

@@ -37,6 +37,11 @@ final class SrtReaderEdgeCases
             'a three-digit hour' => [self::FIRST . "2\n000:00:03,000 --> 000:00:04,000\nMiddle line.\n\n" . self::LAST, $read],
             'an arrow with no spaces' => [self::FIRST . "2\n00:00:03,000-->00:00:04,000\nMiddle line.\n\n" . self::LAST, $read],
             'a time inside the text' => [self::FIRST . "2\n00:00:03,000 --> 00:00:04,000\nAt 00:00:10,000 we leave.\n\n" . self::LAST, self::read('At 00:00:10,000 we leave.')],
+            'a tilde in place of the arrow' => [self::FIRST . "2\n00:00:03,000 ~ 00:00:04,000\nMiddle line.\n\n" . self::LAST, $read],
+            'a tilde with no spaces' => [self::FIRST . "2\n00:00:03,000~00:00:04,000\nMiddle line.\n\n" . self::LAST, $read],
+            'a time and a tilde inside the text' => [self::FIRST . "2\n00:00:03,000 --> 00:00:04,000\nAt 00:00:10,000 ~ or later.\n\n" . self::LAST, self::read('At 00:00:10,000 ~ or later.')],
+            'two times joined by a tilde inside the text' => [self::FIRST . "2\n00:00:03,000 --> 00:00:04,000\nGo? 00:00:03.500 ~ 00:00:04.000 Now.\n\n" . self::LAST, self::read('Go? 00:00:03.500 ~ 00:00:04.000 Now.')],
+            'two times joined by a tilde that end the text' => [self::FIRST . "2\n00:00:03,000 --> 00:00:04,000\nFrom 00:00:03,500 ~ 00:00:04,000\n\n" . self::LAST, self::read('From 00:00:03,500 ~ 00:00:04,000')],
         ];
     }
 

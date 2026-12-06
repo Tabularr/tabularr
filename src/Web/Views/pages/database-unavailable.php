@@ -96,7 +96,7 @@ $name = ViewEscape::escape(AppVersion::NAME);
         <dl class="gate-facts">
             <div class="gate-fact">
                 <dt>Database File</dt>
-                <dd><code><?= ViewEscape::escape($showHostPath($databasePath)) ?></code></dd>
+                <dd><code><?= ViewEscape::shownPath($showHostPath($databasePath)) ?></code></dd>
             </div>
             <?php if ($detail !== ''): ?>
                 <div class="gate-fact">
@@ -130,7 +130,7 @@ $name = ViewEscape::escape(AppVersion::NAME);
                 <h2 class="gate-next-title">Restore a Backup</h2>
                 <?php if ($backups === []): ?>
                     <?php if ($backupDirectory !== ''): ?>
-                        <p class="gate-lead">No backups were found in <code><?= ViewEscape::escape($showHostPath($backupDirectory)) ?></code>.</p>
+                        <p class="gate-lead">No backups were found in <code><?= ViewEscape::shownPath($showHostPath($backupDirectory)) ?></code>.</p>
                     <?php else: ?>
                         <p class="gate-lead">No backups were found in the backup folder.</p>
                     <?php endif; ?>
@@ -140,7 +140,7 @@ $name = ViewEscape::escape(AppVersion::NAME);
                         <?php if (!$missing): ?>The current file is moved aside rather than deleted.<?php endif; ?>
                     </p>
                     <fieldset class="gate-backups">
-                        <legend class="gate-error-label"><?php if ($backupDirectory !== ''): ?>Backups in <?= ViewEscape::escape($showHostPath($backupDirectory)) ?><?php else: ?>Backups<?php endif; ?></legend>
+                        <legend class="gate-error-label"><?php if ($backupDirectory !== ''): ?>Backups in <?= ViewEscape::shownPath($showHostPath($backupDirectory)) ?><?php else: ?>Backups<?php endif; ?></legend>
                         <?php foreach ($backups as $index => $backup): ?>
                             <label class="gate-backup">
                                 <input type="radio" name="backup" value="<?= ViewEscape::escape($backup['name']) ?>"<?= $index === 0 ? ' checked' : '' ?>>
@@ -201,12 +201,12 @@ $name = ViewEscape::escape(AppVersion::NAME);
                     <?php if ($readsDetails): ?>
                         <p class="gate-hint">
                             Sign-in cannot be checked while the database is unavailable. The code is in
-                            <code><?= ViewEscape::escape($showHostPath($codePath)) ?></code> on the server.
+                            <code><?= ViewEscape::shownPath($showHostPath($codePath)) ?></code> on the server.
                         </p>
                     <?php else: ?>
                         <p class="gate-hint">
                             Sign-in cannot be checked while the database is unavailable. The code is in the
-                            file <code><?= ViewEscape::escape($codePath) ?></code>, in the runtime folder of
+                            file <code><?= ViewEscape::shownPath($codePath) ?></code>, in the runtime folder of
                             the data folder of <?= $name ?> on the computer it runs on.
                         </p>
                     <?php endif; ?>
@@ -245,6 +245,6 @@ $name = ViewEscape::escape(AppVersion::NAME);
     <?php endif; ?>
 
     <?php if ($logPath !== ''): ?>
-        <p class="gate-foot">The details are in <code><?= ViewEscape::escape($showHostPath($logPath)) ?></code>.</p>
+        <p class="gate-foot">The details are in <code><?= ViewEscape::shownPath($showHostPath($logPath)) ?></code>.</p>
     <?php endif; ?>
 </div>

@@ -2,7 +2,6 @@
 declare(strict_types=1);
 
 use App\Connections\Registry\ScanRequests;
-use App\Core\Utils\ListWords;
 use App\Web\Presenters\ConnectionChangeHelp;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ToggleSwitch;
@@ -38,7 +37,7 @@ $differs = static fn(string $id, string $text): string => '<span class="setup-ro
             <div class="setup-row" data-setup-every-row>
                 <div class="setup-row__key">
                     <span class="setup-row__label" id="setup-every-scan-label">Scan Requests</span>
-                    <span class="setup-row__desc" id="setup-every-scan-help">Tabularr asks <?= ViewEscape::escape(ListWords::joined(array_values(array_unique(array_column($scan['connections'], 'name'))))) ?> to scan a folder or a title again when its files change, so each shows the new files without waiting for its own scan. <?= ViewEscape::escape(ScanRequests::App->label()) ?> covers the files that Tabularr's tasks move, rename, or delete. <?= ViewEscape::escape(ScanRequests::All->label()) ?> also covers the changes that a library scan finds, <?= ViewEscape::escape($scan['example']) ?>.</span>
+                    <span class="setup-row__desc" id="setup-every-scan-help">Tabularr asks <?= ViewEscape::nameList(array_values(array_unique(array_column($scan['connections'], 'name')))) ?> to scan a folder or a title again when its files change, so each shows the new files without waiting for its own scan. <?= ViewEscape::escape(ScanRequests::App->label()) ?> covers the files that Tabularr's tasks move, rename, or delete. <?= ViewEscape::escape(ScanRequests::All->label()) ?> also covers the changes that a library scan finds, <?= ViewEscape::escape($scan['example']) ?>.</span>
                     <?php if ($scan['shared'] === null): ?>
                         <?= $differs('setup-every-scan-differs', SetupConnectionDefaults::scanDifference($scan['connections'])) ?>
                     <?php endif; ?>
@@ -65,7 +64,7 @@ $differs = static fn(string $id, string $text): string => '<span class="setup-ro
             <div class="setup-row" data-setup-every-row>
                 <div class="setup-row__key">
                     <span class="setup-row__label" id="<?= ViewEscape::escape($rowId) ?>-label"><?= ViewEscape::escape($change->label()) ?></span>
-                    <span class="setup-row__desc" id="<?= ViewEscape::escape($rowId) ?>-help"><?= ConnectionChangeHelp::sentenceHtml($change) ?> <?= ViewEscape::escape('It applies to ' . ListWords::joined($row['connections']) . '.') ?></span>
+                    <span class="setup-row__desc" id="<?= ViewEscape::escape($rowId) ?>-help"><?= ConnectionChangeHelp::sentenceHtml($change) ?> It applies to <?= ViewEscape::nameList($row['connections']) ?>.</span>
                     <?php if ($row['shared'] === null): ?>
                         <?= $differs($rowId . '-differs', SetupConnectionDefaults::changeDifference($row['connections'], $row['on'])) ?>
                     <?php endif; ?>

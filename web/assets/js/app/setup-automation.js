@@ -11,6 +11,7 @@
  * `trigger_replace[]` field, without which Save refuses to write the webhook.
  */
 
+import {isolate} from "app/core";
 import {registerActions} from "app/actions";
 import {confirmDialog} from "app/confirm";
 import {registerPageInit} from "app/page-init";
@@ -146,8 +147,8 @@ async function confirmReplace(event) {
     }
     const name = box.dataset.setupAppName ?? "";
     const replace = await confirmDialog({
-        title: `Replace the webhook address in ${name}?`,
-        message: `The webhook of ${name} calls ${box.dataset.setupReplaces ?? ""} now. Saving this step makes it call Tabularr instead, so that address stops hearing from ${name}.`,
+        title: `Replace the webhook address in ${isolate(name)}?`,
+        message: `The webhook of ${isolate(name)} calls ${box.dataset.setupReplaces ?? ""} now. Saving this step makes it call Tabularr instead, so that address stops hearing from ${isolate(name)}.`,
         variant: "warning",
         okLabel: "Replace",
     });

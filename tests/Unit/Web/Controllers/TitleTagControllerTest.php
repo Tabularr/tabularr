@@ -183,7 +183,7 @@ final class TitleTagControllerTest extends TestCase
             new TitleTagPolicyService($mainDatabase, $logger, $factory, $transaction, TitleTagPolicyFixture::noTitlePaths()),
             TitleTagConfigurationTransferFixture::create($mainDatabase, $logger, $factory, $transaction, $fixture->integration, $config),
             new TitleTagRuleConditionValidator(),
-            new FilterValueChoicesReader(new ShippedExtensionGroups(), self::createConfiguredStub(LibraryRepository::class, ['listLibraries' => Result::successWithArray([['id' => 3, 'name' => 'Movies']])]), $resultHandler),
+            new FilterValueChoicesReader(new ShippedExtensionGroups(), self::createConfiguredStub(LibraryRepository::class, ['listLibraries' => Result::successWithArray([['id' => 3, 'name' => 'Movies']]), 'listLibrariesWithPaths' => Result::successWithArray([['id' => 3, 'name' => 'Movies', 'paths' => [['id' => 7, 'path' => '/media/Movies']]]])]), $resultHandler),
             $fixture->paneIsland($renderer, $csrf),
             $fixture->viewQuery(),
             $fixture->deleter(),

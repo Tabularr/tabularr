@@ -69,12 +69,19 @@ final class SearchRules
         }
         /** @var array<int, array<string, mixed>> $libraryRows */
         $libraryRows = $libraries->getValue();
+        $withFolders = $this->libraries->listLibrariesWithPaths()->log($this->resultHandler, __METHOD__);
+        if ($withFolders->isFailure()) {
+            return new Problem(ErrorCode::InternalError, 'The folders of the libraries could not be read. The log names the request ID.');
+        }
+        /** @var array<int, array<string, mixed>> $librariesWithPaths */
+        $librariesWithPaths = $withFolders->getValue();
+        $libraryKeys = LibraryKeys::of($libraryRows, $librariesWithPaths);
 
         $groups = [];
         if (array_key_exists('anyOf', $body)) {
             $errors = [];
             $toServer = fn(string $path): string => $this->paths->toServer([$path], $caller->token)[0];
-            $groups = $this->conditions->read($body['anyOf'], '/anyOf', $toServer, false, $errors, LibraryKeys::of($libraryRows));
+            $groups = $this->conditions->read($body['anyOf'], '/anyOf', $toServer, false, $errors, $libraryKeys);
             if ($errors !== []) {
                 return new Problem(ErrorCode::ValidationFailed, $errors[0]->message, $errors);
             }
@@ -86,7 +93,7 @@ final class SearchRules
         $presetGroups = [];
         $warnings = [];
         if ($presetUid !== null) {
-            $presetGroups = $this->presetGroups($presetUid, $libraryRows, $warnings);
+            $presetGroups = $this->presetGroups($presetUid, $libraryRows, $libraryKeys, $warnings);
             if ($presetGroups instanceof Problem) {
                 return $presetGroups;
             }
@@ -155,7 +162,7 @@ final class SearchRules
      * @param list<string> $warnings
      * @return list<list<array<string, mixed>>>|Problem
      */
-    private function presetGroups(string $presetUid, array $libraryRows, array &$warnings): array|Problem
+    private function presetGroups(string $presetUid, array $libraryRows, LibraryKeys $libraryKeys, array &$warnings): array|Problem
     {
         $state = $this->presets->getFilterPresets()->log($this->resultHandler, __METHOD__);
         if ($state->isFailure()) {
@@ -188,12 +195,12 @@ final class SearchRules
             $others = array_values(array_filter($rules, static fn(array $rule): bool => !FilterRuleReader::matchesNothing($rule)));
             $errors = [];
             $checked = $others === [] ? [[]] : $this->conditions->read(
-                SearchConditions::present([$others], $same, LibraryKeys::of($libraryRows)),
+                SearchConditions::present([$others], $same, $libraryKeys),
                 '/filterPreset',
                 $same,
                 true,
                 $errors,
-                LibraryKeys::of($libraryRows),
+                $libraryKeys,
             );
             if ($errors !== []) {
                 $message = sprintf('Filter preset %s cannot run through the API. %s', $presetUid, $errors[0]->message);

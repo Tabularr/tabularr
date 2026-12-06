@@ -379,7 +379,7 @@ final class NotificationControllerTest extends SettingsControllerFixture
 
         $page = $this->controller()->index(new Request('GET', '/settings/notifications'))->getBody();
         self::assertStringContainsString("A script runs as Tabularr's own account and can read, change, or delete anything Tabularr can.", $page);
-        self::assertStringContainsString(ViewEscape::escape(PathNormalizer::forDisplay(PathNormalizer::normalize(AppDataRoot::scriptsDir()))), $page);
+        self::assertStringContainsString(ViewEscape::shownPath(PathNormalizer::forDisplay(PathNormalizer::normalize(AppDataRoot::scriptsDir()))), $page);
         self::assertStringContainsString(htmlspecialchars((string) json_encode([$name]), ENT_QUOTES), $page);
 
         self::assertSame(200, $this->controller()->setEnabled($this->routed('/ui/settings/notifications/' . $id . '/enabled', $id, ['enabled' => false]))->getStatusCode());

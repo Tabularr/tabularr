@@ -15,10 +15,10 @@ import {EPISODE_ORDINAL_FIELD} from "app/episode-ordinal";
 import {conditionValueCode, conditionValueLabel} from "app/task-result-conditions";
 import {bindDateValuePopover, dateButtonHtml} from "app/date-value-popover";
 
-/** @type {Map<string, Array<{value:string,label:string,isTemplate?:boolean}>>} */
+/** @type {Map<string, Array<{value:string,label:string,isTemplate?:boolean,group?:string}>>} */
 const suggestionCache = new Map();
 
-/** @type {Map<string, Promise<Array<{value:string,label:string,isTemplate?:boolean}>>>} */
+/** @type {Map<string, Promise<Array<{value:string,label:string,isTemplate?:boolean,group?:string}>>>} */
 const suggestionInflight = new Map();
 
 /** @param {*} meta @returns {string} */
@@ -111,18 +111,23 @@ export function idValueLabel(lookupData, meta, value) {
     if (lookupType === "" || !Array.isArray(lookupData?.[lookupType])) {
         return value;
     }
-    const isId = lookupType !== "libraries" || /^\d+$/.test(value.trim());
+    const isId = !ROW_ID_LOOKUPS.includes(lookupType) || /^\d+$/.test(value.trim());
     return lookupLabel(lookupData, lookupType, value) ?? (isId && meta.gone_label ? String(meta.gone_label) : value);
 }
 
+/** The lookups whose values are row ids a person picks by name: a library by its name, and a library folder by its path. */
+const ROW_ID_LOOKUPS = ["libraries", "library_folders"];
+
 /**
  * The id a typed name stands for in a field of row ids, or undefined for any other field. A
- * library is picked by its name, so a name of digits alone is never read as an id.
+ * library is picked by its name and a library folder by its path, so a name of digits alone is
+ * never read as an id.
  * @param {*} lookupData @param {*} meta @returns {((name: string) => string | null) | undefined}
  */
 function rowIdReader(lookupData, meta) {
-    return meta?.value_type === "id_map" && meta.lookup_type === "libraries"
-        ? (name) => valueNamed((lookupData?.libraries || []).map((item) => ({value: String(item.id), label: String(item.name || "")})), name)
+    const lookupType = String(meta?.lookup_type || "");
+    return meta?.value_type === "id_map" && ROW_ID_LOOKUPS.includes(lookupType)
+        ? (name) => valueNamed((lookupData?.[lookupType] || []).map((item) => ({value: String(item.id), label: String(item.name || "")})), name)
         : undefined;
 }
 
@@ -185,7 +190,7 @@ const CATALOG_VALUE_FORMS = {"iso2-upper": iso2UpperValue};
  *
  * No DOM is read until one of the returned methods is called.
  *
- * @param {{getRules:() => Array<*>, setRules:(rules:Array<*>) => void, onChange:() => void, render:(ruleId:string) => void, getFieldMeta:(source:string,field:string) => *, getLookupData:() => *, suggest:(rule:*,meta:*,query:string) => Promise<Array<{value:string,label:string,isTemplate?:boolean}>>, boolClassName?:string}} host
+ * @param {{getRules:() => Array<*>, setRules:(rules:Array<*>) => void, onChange:() => void, render:(ruleId:string) => void, getFieldMeta:(source:string,field:string) => *, getLookupData:() => *, suggest:(rule:*,meta:*,query:string) => Promise<Array<{value:string,label:string,isTemplate?:boolean,group?:string}>>, boolClassName?:string}} host
  */
 export function createConditionValues(host) {
     /** @type {Map<Element, import("app/token-field").TokenField[]>} the token fields mounted in each container */
@@ -253,10 +258,22 @@ export function createConditionValues(host) {
         const q = meta?.suggest || meta?.value_labels ? "" : query.toLowerCase();
         const key = (rule.source ? rule.source + "." : "") + rule.field;
         const items = await cachedSuggestions(key, q, () => host.suggest(rule, meta, q));
-        return {
+        /** @type {import("app/value-catalogs").LibraryResult} */
+        const result = {
             items: items.map((item) => ({value: item.value, label: item.label})),
             heading: items[0]?.isTemplate ? "Templates" : "",
         };
+        // Entries that name a group, such as a library folder's library, are listed under it.
+        if (items.some((item) => item.group)) {
+            /** @type {Map<string, Array<{value: string, label: string}>>} */
+            const groups = new Map();
+            items.forEach((item) => {
+                const heading = String(item.group || "");
+                groups.set(heading, [...(groups.get(heading) || []), {value: item.value, label: item.label}]);
+            });
+            result.groups = [...groups].map(([heading, entries]) => ({heading, items: entries}));
+        }
+        return result;
     };
 
     /**
@@ -431,14 +448,17 @@ function disabledValueCell(ruleId, placeholder) {
     </div>`;
 }
 
-/** @param {string} key @param {string} query @param {() => Promise<Array<{value:string,label:string,isTemplate?:boolean}>>} loader */
+/**
+ * @param {string} key @param {string} query @param {() => Promise<Array<{value:string,label:string,isTemplate?:boolean,group?:string}>>} loader
+ * @returns {Promise<Array<{value:string,label:string,isTemplate?:boolean,group?:string}>>}
+ */
 async function cachedSuggestions(key, query, loader) {
     if (query === "" && suggestionCache.has(key)) {
         return suggestionCache.get(key) || [];
     }
     const inflightKey = query === "" ? key : key + "\x00" + query;
     if (suggestionInflight.has(inflightKey)) {
-        return suggestionInflight.get(inflightKey);
+        return suggestionInflight.get(inflightKey) || [];
     }
     const request = loader().then((items) => {
         if (query === "") {

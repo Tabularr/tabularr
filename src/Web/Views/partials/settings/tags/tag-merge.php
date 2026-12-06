@@ -49,7 +49,7 @@ $chipHtml = TitleTagChip::render($tag);
             <input type="hidden" name="_csrf" value="<?= ViewEscape::escape($csrfToken) ?>">
             <div class="modal-body modal-form-grid modal-form-grid--described">
                 <p class="ttag-dialog-lead">
-                    The <?= ViewEscape::escape(CountFormatter::withNoun($editor->titleCount, 'title', 'titles')) ?> and <?= ViewEscape::escape(CountFormatter::withNoun($links, 'connection link', 'connection links')) ?> of <?= ViewEscape::escape($tag->label) ?> move to the tag you choose, and <?= ViewEscape::escape($tag->label) ?> is deleted. Rules, safety policies, saved filters, and styles that use it use that tag instead, and each Both Ways link then adds its connection tag to its connection’s titles that have the merged tag. This cannot be undone.
+                    The <?= ViewEscape::escape(CountFormatter::withNoun($editor->titleCount, 'title', 'titles')) ?> and <?= ViewEscape::escape(CountFormatter::withNoun($links, 'connection link', 'connection links')) ?> of <?= ViewEscape::name($tag->label) ?> move to the tag you choose, and <?= ViewEscape::name($tag->label) ?> is deleted. Rules, safety policies, saved filters, and styles that use it use that tag instead, and each Both Ways link then adds its connection tag to its connection’s titles that have the merged tag. This cannot be undone.
                 </p>
                 <div class="modal-form-row">
                     <div class="modal-form-key"><span class="modal-form-label">Merge Into</span></div>
@@ -63,7 +63,7 @@ $chipHtml = TitleTagChip::render($tag);
                         hx-target="#ctx-dialog-anchor" hx-swap="innerHTML"><?= Icon::Back->html() ?> Back</button>
                 <div class="modal-footer__actions">
                     <?php if ($error !== ''): ?><?= InlineStatus::error($error) ?><?php endif; ?>
-                    <button type="submit" class="btn btn--danger">Merge and Delete <?= ViewEscape::escape($tag->label) ?></button>
+                    <button type="submit" class="btn btn--danger">Merge and Delete <?= ViewEscape::name($tag->label) ?></button>
                 </div>
             </div>
         </form>

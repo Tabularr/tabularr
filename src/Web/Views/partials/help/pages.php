@@ -98,7 +98,7 @@ $pageRow = static fn(HelpPageEntry $page, bool $hidden): string => '<li' . ($hid
                 <?= $sectionHead($groupId) ?>
                 <div class="card card--flush" data-help-list>
                     <?php if ($group->overview !== null): ?>
-                        <a class="help-list-overview" href="<?= ViewEscape::escape($group->overview->url()) ?>">All of <?= ViewEscape::escape($group->title) ?><?= Icon::GroupPage->html('help-list-overview-icon') ?></a>
+                        <a class="help-list-overview" href="<?= ViewEscape::escape($group->overview->url()) ?>">All of <?= ViewEscape::name($group->title) ?><?= Icon::GroupPage->html('help-list-overview-icon') ?></a>
                     <?php endif; ?>
                     <ul class="help-list">
                         <?php foreach ($group->pages as $position => $page): ?>

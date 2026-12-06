@@ -265,7 +265,7 @@ $conditionChoices = [
                             </div>
                             <div class="modal-form-control">
                                 <div id="nt-script" data-script-names="<?= ViewEscape::jsonAttribute($scriptFolder['names']) ?>"></div>
-                                <p class="field-help">Put a script in <code class="notification-script-folder"><?= ViewEscape::escape(PathNormalizer::forDisplay($scriptFolder['path'])) ?></code> by hand, then reload this page to list it.</p>
+                                <p class="field-help">Put a script in <code class="notification-script-folder"><?= ViewEscape::shownPath(PathNormalizer::forDisplay($scriptFolder['path'])) ?></code> by hand, then reload this page to list it.</p>
                             </div>
                         </div>
 

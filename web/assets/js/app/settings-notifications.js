@@ -9,6 +9,7 @@
  * patching rows, and an open Deliveries dialog for the same target reloads too.
  */
 
+import {isolate} from "app/core";
 import {registerActions} from "app/actions";
 import {closeModal, openModal, wireModalBackdropClose} from "app/settings-editor-core";
 import {createComboBox, getCombobox} from "app/combobox";
@@ -118,7 +119,7 @@ async function sendTest(id, name) {
         toast.error(response.message || "The test could not be sent.");
         return;
     }
-    toast.success(`A test is on its way to ${name}.`);
+    toast.success(`A test is on its way to ${isolate(name)}.`);
 }
 
 /**
@@ -130,7 +131,7 @@ async function sendTest(id, name) {
 export async function deleteTarget(id, name) {
     const result = await confirmAsk({
         title: "Delete Target",
-        message: `This deletes the target “${name}” and its deliveries. Events waiting for it are not sent.`,
+        message: `This deletes the target “${isolate(name)}” and its deliveries. Events waiting for it are not sent.`,
         variant: "danger",
         okLabel: "Delete",
         task: {
@@ -243,5 +244,7 @@ export function initNotificationsPage() {
         wireModalBackdropClose(deliveries, closeDeliveries);
     }
     window.addEventListener("notification-delivered-event", onDelivered);
+    // A delivery that ended while live updates were down reached nobody.
+    document.body.addEventListener("live-updates-opened", () => refreshNotificationList());
     initTargetDialog({onSaved: refreshNotificationList});
 }

@@ -15,7 +15,7 @@
  */
 
 import {requestJson} from "app/json-request";
-import {extractErrorMessage} from "app/core";
+import {extractErrorMessage, isolate} from "app/core";
 import {closeModal, openModal, wireModalBackdropClose} from "app/settings-editor-core";
 import {createComboBox, getCombobox} from "app/combobox";
 import {taskKey as roleKey} from "app/dom";
@@ -1493,8 +1493,8 @@ async function setSubtitleManagerWebhook(button) {
     let response = await send(false);
     if (response.ok && response.data?.ok && response.data.data?.written === false) {
         const replace = await confirmDialog({
-            title: `Replace the webhook address in ${name}?`,
-            message: `The webhook of ${name} calls ${String(response.data.data.current || "")} now. Setting this trigger makes it call Tabularr instead, so that address stops hearing from ${name}.`,
+            title: `Replace the webhook address in ${isolate(name)}?`,
+            message: `The webhook of ${isolate(name)} calls ${String(response.data.data.current || "")} now. Setting this trigger makes it call Tabularr instead, so that address stops hearing from ${isolate(name)}.`,
             variant: "warning",
             okLabel: "Replace",
         });

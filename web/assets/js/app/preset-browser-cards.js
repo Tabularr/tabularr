@@ -4,7 +4,7 @@
  * server as the table draws it, and every text a person wrote is escaped.
  */
 import {badgeHtml} from "app/badge";
-import {escapeHtml} from "app/core";
+import {escapeHtml, isolate} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {iconHtml} from "app/icons";
 import {ratingStars, shownAverage} from "app/preset-browser-list";
@@ -138,7 +138,7 @@ function marksShown(marks, most) {
 function openButtonHtml(preset, options) {
     const checks = isChecking(options);
     const action = checks ? 'data-action="builder.check-template"' : 'data-action="builder.open-template"';
-    const label = checks ? `Choose ${preset.name}` : `Open ${preset.name}`;
+    const label = checks ? `Choose ${isolate(preset.name)}` : `Open ${isolate(preset.name)}`;
     const pressed = checks ? ` aria-pressed="${options.checkedIds.includes(preset.id) ? "true" : "false"}"` : "";
     return `<button class="preset-browser-open" type="button" ${action} data-template-id="${escapeHtml(preset.id)}" aria-label="${escapeHtml(label)}"${pressed}${options.busy ? " disabled" : ""}></button>`;
 }
