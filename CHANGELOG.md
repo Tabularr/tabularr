@@ -208,6 +208,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — An empty list keeps its heading and the line under it together.** Every empty list and
+  panel, such as the empty Media Table in each view, the task monitor, and the dashed box of a
+  dialog, sets its picture, its heading with the line under it, its filter chips, and its buttons
+  apart by one even gap, and the line under the heading stays close under it.
+- **UI — A library chip shows only its name.** When the library list of *Settings → Libraries*
+  becomes a row of chips on a narrower window, every chip, the selected one and *All Libraries*
+  included, shows the library's name alone, so the rows of chips stand evenly apart. The list at
+  the left of a wider window keeps the paths, files, and size under each name.
+- **Tasks — Seven system tasks say what failed in a sentence.** A failed run of *Back Up
+  Database*, *Export Library List*, a library scan, *Read Missing MediaInfo*, *Rebuild Title
+  Metadata*, a media server sync, or *Measure Folder Sizes* says in a whole sentence what went
+  wrong, and *Run Info* keeps the system's own message. A support download whose file is gone says
+  so and names the button that makes a new one, and a kind whose newest export failed shows no
+  *Download* button.
 - **UI — No dot sets two parts of a line apart.** A line of parts, such as a size, a date, and a
   count, sets them apart by a gap, and parts inside one sentence read as words. The top bar's
   *Tasks* shows its name at all times, as *Settings* does, with the count beside it while tasks
@@ -1175,6 +1189,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Name and path fields read in their own direction.** A field that holds a name or a path,
+  such as a library's name, a destination folder, or a path translation, shows a name written right
+  to left in its own direction while a person types it and after, and the saved value is unchanged.
+- **UI — A long name breaks instead of running off the page.** A library name of hundreds of
+  letters with no space breaks inside the empty Media Table's message and the library list of
+  *Settings → Libraries*.
+- **UI — A popover places itself again when it grows or shrinks.** A folder picker that opens a
+  folder near the bottom of the window moves above its button when it no longer fits below, keeps
+  its side while it fits there, and keeps its header and *Choose This Folder* in the window while
+  only its list scrolls.
+- **UI — Status messages on settings pages have room above them.** The messages under *Support
+  Export* and *Support Logs* on *Settings → Logs*, and the status lines of backups, database
+  maintenance, and media tools, stand a clear gap under the text above them, and the list of
+  support downloads is hidden while it is empty.
+- **UI — The Groups heading of Title Tags stands as far down as the other headings.** On
+  *Settings → Title Tags*, the side list's *Groups* heading has the same space above it as
+  *Connections*, *Media Panel*, and *Automation*, in the wide list and in the narrow menu.
+- **Diagnostics — Names in the log read in their own direction.** Every name and path a log line
+  or an error message joins is isolated, so a name written right to left no longer turns the
+  words around it on the *Events* page and in the log files.
 - **UI — Names read in their own direction, and small tables keep even rows.** Every name a page
   shows, such as a library, a title, a tag, or a file, and every name a task's log line joins, is
   isolated, so a name written right to left no longer turns the words around it. The small tables
