@@ -60,7 +60,7 @@ The table opens on the preset you used last. {setting:ui.default_filter_preset} 
 
 ### A preset and the libraries you chose
 
-A preset finds files only in the libraries chosen in the *Libraries* menu, so a preset about a folder of another library leaves the table empty. When that happens, the empty table counts the same filters in all your libraries and says so, as in "No files in Anime match these filters, but 212 files in other libraries do." *Show All Libraries* under that sentence chooses every library in the *Libraries* menu. When no library has a match, the table says "No files match your filters." as before.
+A preset finds files only in the libraries chosen in the *Libraries* menu, so a preset about a folder of another library leaves the table empty. When that happens, the empty table counts the same filters in all your libraries and says so: "No files found in this library." (or "in these libraries." when you chose several), and under it a count such as "212 files in other libraries match these filters." The *Show All Libraries* button below them chooses every library in the *Libraries* menu, and *Clear All Filters* beside it turns every filter off. When no library has a match, the table says "No files match your filters." as before.
 
 A warning icon between the *Filters* menu and the *Libraries* menu shows when the preset can't match any file in the libraries you chose, and its tooltip names the rule. Tabularr can tell that from these rules alone:
 

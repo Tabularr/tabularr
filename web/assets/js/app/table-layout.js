@@ -557,12 +557,15 @@ function getLibraryNameMap() {
 }
 
 /**
- * The empty table's sentence when its filters match files in libraries the Libraries menu leaves
- * out, such as "No files in Anime match these filters, but 212 files in other libraries do.", or
- * null. The server counts the filters over all libraries only for an empty table the menu
- * narrows, and writes the count on the table as `data-all-library-matches`. A count of 0 leaves
- * the overlay as it is, because no library holds a match.
- * @returns {string|null}
+ * The empty table's two lines when its filters match files in libraries the Libraries menu leaves
+ * out, or null: the heading "No files found in this library.", or "in these libraries." when the
+ * menu chooses several, and under it a count such as "212 files in other libraries match these
+ * filters.". Neither names a library, because a name of any length would wrap, and the chips
+ * under them name the libraries already. The server counts the filters over all libraries only
+ * for an empty table the menu narrows, and writes the count on the table as
+ * `data-all-library-matches`. A count of 0 leaves the overlay as it is, because no library holds
+ * a match.
+ * @returns {{title: string, hint: string}|null}
  */
 function filesInOtherLibraries() {
     const shell = /** @type {HTMLElement | null} */ (document.querySelector("#media-table-wrapper .virtual-table-shell"));
@@ -572,10 +575,10 @@ function filesInOtherLibraries() {
     if (!Number.isFinite(count) || count < 1 || ids.length === 0) {
         return null;
     }
-    const names = getLibraryNameMap();
-    const libraries = joinedList(ids.map((id) => names[id] || ("#" + id)));
-    const others = count === 1 ? "1 file in another library does" : `${formatCount(count)} files in other libraries do`;
-    return `No files in ${libraries} match these filters, but ${others}.`;
+    return {
+        title: ids.length === 1 ? "No files found in this library." : "No files found in these libraries.",
+        hint: count === 1 ? "1 file in another library matches these filters." : `${formatCount(count)} files in other libraries match these filters.`,
+    };
 }
 
 /**
@@ -715,20 +718,25 @@ function showEmptyOverlay() {
             }
         }
         const elsewhere = resultsChip ? null : filesInOtherLibraries();
-        if (elsewhere) {
-            message = elsewhere;
-        }
         html += overlayImg("media_files_not_found");
-        html += `<span class="empty-state__title">${escapeHtml(message)}</span>`;
+        html += `<span class="empty-state__title">${escapeHtml(elsewhere?.title ?? message)}</span>`;
+        if (elsewhere) {
+            html += `<span class="empty-state__hint">${escapeHtml(elsewhere.hint)}</span>`;
+        }
         html += '<div class="media-table-overlay-filters">';
         html += activeFilters.map((f) => buildFilterChipHtml(f)).join("");
         html += "</div>";
+        // The buttons sit side by side on one row.
+        let actions = "";
         if (elsewhere) {
             // The document's path-nav handler clears the library scope and loads the table again.
-            html += '<button type="button" class="media-table-overlay-link" data-action="path-nav-clear-library">Show All Libraries</button> ';
+            actions += '<button type="button" class="media-table-overlay-link" data-action="path-nav-clear-library">Show All Libraries</button>';
         }
         if (hasAdditionalFilters) {
-            html += '<a href="#" class="media-table-overlay-link media-table-overlay-clear-link">Clear all filters</a>';
+            actions += '<a href="#" class="media-table-overlay-link media-table-overlay-clear-link">Clear All Filters</a>';
+        }
+        if (actions !== "") {
+            html += `<div class="empty-state__actions">${actions}</div>`;
         }
     } else if (!hasConfiguredLibraries()) {
         // A fresh install's welcome. Get Started opens the setup on Welcome, and the block
