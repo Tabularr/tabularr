@@ -82,11 +82,7 @@ final class SetEpisodeOrderController
         $connections = $this->preview->connections($titleIds);
         $connection = array_find($connections, static fn(Connection $of): bool => $of->id === $request->getStringInput('connection')) ?? $connections[0] ?? null;
         $targets = $connection === null ? [] : $this->targets($connection, $titleIds);
-        $wish = OrderWish::of($request->getStringInput('wish'))?->toString() ?? match ($mode) {
-            self::PIN  => OrderWishKind::Pin->value,
-            self::UNDO => OrderWishKind::Undo->value,
-            default    => count($targets) > 1 ? OrderWishKind::Best->value : '',
-        };
+        $wish = OrderWish::of($request->getStringInput('wish'))?->toString() ?? self::defaultWish($mode, $targets);
         $kept = $connection !== null && count($targets) > 1 ? $this->preview->keptSummaries($connection, $targets, $wish) : [];
 
         return Response::html($this->viewRenderer->render('partials/set-episode-order/dialog.php', [
@@ -106,6 +102,22 @@ final class SetEpisodeOrderController
             'putBackPlace' => $connection === null ? '' : ConnectionChange::heading($connection->type) . ' in ' . SettingsPath::Connections->value,
             'dates'        => $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')),
         ]));
+    }
+
+    /**
+     * The order a dialog opened without one asks for: Pin and Undo their own, several series the
+     * Closest order of each, and one series its Closest order where Tabularr counted one, so the
+     * dialog opens on Choose only for a series with no counted order.
+     *
+     * @param list<OrderTarget> $targets
+     */
+    public static function defaultWish(string $mode, array $targets): string
+    {
+        return match ($mode) {
+            self::PIN  => OrderWishKind::Pin->value,
+            self::UNDO => OrderWishKind::Undo->value,
+            default    => count($targets) > 1 || ($targets[0]->bestOrder ?? '') !== '' ? OrderWishKind::Best->value : '',
+        };
     }
 
     /** GET /partials/title/{id}/set-episode-order, one series in the order chosen. */

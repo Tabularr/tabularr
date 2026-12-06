@@ -13,6 +13,7 @@ use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
+use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\WatchHistory\WatchState;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -51,6 +52,22 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('Watch history stays as it is, because no file becomes a different episode.', $html);
         self::assertStringNotContainsString('set-episode-order-put-back', $html);
         self::assertStringNotContainsString('Dry Run', $html);
+    }
+
+    /**
+     * OWNER-COMPARE-THEN-SET item 2: one series opened without an order, as from the Order tab or a
+     * card's way out, starts on its Closest order rather than on Choose, where Tabularr counted one.
+     */
+    public function testOneSeriesWithACountedOrderOpensOnItsClosestOrder(): void
+    {
+        $counted = new OrderTarget(1, 'Some Show', ['900'], 'aired');
+        $uncounted = new OrderTarget(2, 'Other Show', ['901']);
+
+        self::assertSame('best', SetEpisodeOrderController::defaultWish(SetEpisodeOrderController::SET, [$counted]));
+        self::assertSame('', SetEpisodeOrderController::defaultWish(SetEpisodeOrderController::SET, [$uncounted]), 'With no counted order there is none to name.');
+        self::assertSame('best', SetEpisodeOrderController::defaultWish(SetEpisodeOrderController::SET, [$uncounted, $counted]));
+        self::assertSame('pin', SetEpisodeOrderController::defaultWish(SetEpisodeOrderController::PIN, [$counted]));
+        self::assertStringContainsString('data-set-order-wish="order:tvdbDvd"', $this->dialog(['titles' => '1', 'wish' => 'order:tvdbDvd']), 'An order asked for is kept.');
     }
 
     /** F331 item 6: the line that says one series is being read is a loading line, with the busy spinner beside its words. */
