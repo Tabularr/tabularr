@@ -114,6 +114,8 @@ $commit = match ($mode) {
                 <?php if ($subject !== ''): ?>
                     <p class="modal-description"<?= $several ? ' data-set-order-on="choose"' : '' ?>><?= ViewEscape::escape(trim($art !== null ? $about : $subject . $about)) ?></p>
                 <?php endif; ?>
+                <?php // Why Compare Episodes opened the dialog rather than set the order at once, filled by `app/set-episode-order`.?>
+                <?= Callout::html('', CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-set-order-why' => true, 'hidden' => true]) ?>
                 <?php if ($titleIds === [] && $mode === SetEpisodeOrderController::UNDO): ?>
                     <?= Callout::html('Each order was changed in Plex after Tabularr set it, or its series is no longer in the library, so none can be undone.', CalloutTone::Info, Icon::StatusInfo, small: true) ?>
                 <?php elseif ($connection === null): ?>
@@ -182,9 +184,13 @@ $commit = match ($mode) {
                 </div>
             </div>
         <?php else: ?>
-            <div class="modal-footer">
-                <button class="btn btn--ghost" type="button" data-action="modal.remove">Cancel</button>
-                <button class="btn btn--primary" type="button" data-action="set-episode-order.start" data-set-order-commit data-set-order-label="<?= ViewEscape::escape($commit) ?>" disabled><?= ViewEscape::escape($commit) ?></button>
+            <?php // Back shows when Compare Episodes opened the dialog, and leads back to it on the same order.?>
+            <div class="modal-footer modal-footer--split">
+                <button class="btn btn--ghost" type="button" data-action="set-episode-order.to-compare" data-set-order-to-compare hidden>Back</button>
+                <div class="modal-footer__actions">
+                    <button class="btn btn--ghost" type="button" data-action="modal.remove">Cancel</button>
+                    <button class="btn btn--primary" type="button" data-action="set-episode-order.start" data-set-order-commit data-set-order-label="<?= ViewEscape::escape($commit) ?>" disabled><?= ViewEscape::escape($commit) ?></button>
+                </div>
             </div>
         <?php endif; ?>
     </div>

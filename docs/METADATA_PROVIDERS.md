@@ -1198,10 +1198,18 @@ with no name or date of its own. Only the Aired row keeps names and dates.
   that finds no episodes of a provider deletes its matches and empties the counts read from them.
 - An order fits where every file stands at its own number and none is a review or without a match.
   A review that joins at its own number stands there, so its order can fit. A score counted now
-  keeps those files apart as `reviewAtNumber`, and the Order tab and Compare Episodes count them to
-  review and not as fitting, so "All 12 at the same episode number" never stands over a row that says Review. The
-  counts a merge stores do not keep them apart, so Metadata Matches reads them as fitting, except on an
-  aired order TheTVDB marks randomized, which [The episode map](#the-episode-map) describes.
+  keeps those files apart as `reviewAtNumber`. The sentence of an order counts them at the same
+  episode number, as the counts a merge stores do, so a card of Metadata Matches, the Order tab, and
+  Compare Episodes give one count, and it ends with how many of them are still to review, such as
+  "143 of 144 at the same episode number, 1 to review". The bar beside it and the filters of Compare
+  Episodes show them as Needs Review. On an aired order TheTVDB marks randomized the stored counts
+  leave them out, which [The episode map](#the-episode-map) describes.
+- Set Episode Order in Plex counts another thing: how Plex shows each file in the order, judged by
+  the IDs and names of the episode the media manager says the file holds against the episode Plex
+  shows there. Compare Episodes judges by the episode Tabularr matched to the file, so a file
+  Tabularr matched to a special while its media manager names a regular episode is a different
+  number in Compare Episodes and stays right in Set Episode Order in Plex. Its words say so: a file
+  "stays right" or "is not known" there, and is "at the same episode number" here.
 - `EpisodeOrderLists` fetches the orders in the provider's own pass, for the series it fetched whose
   files do not fit the Aired order. It builds their maps first, so a new series has its orders from
   the scan that finds it. `EPISODE_ORDERS_PER_TITLE` caps them. It asks for places only, in the

@@ -330,6 +330,46 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertSame(['connection_ids' => [2], 'series' => ['1=best', '1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true, 'preserve' => [1], 'dry_run' => false], $this->launched[0]['options'] ?? null);
     }
 
+    /**
+     * OWNER-COMPARE-THEN-SET: Set in Plex in Compare Episodes reads the series from Plex in the order,
+     * and an order whose change can move watch marks opens Set Episode Order in Plex with the reason
+     * instead of setting it at once, so no run starts.
+     */
+    public function testSetInPlexFromCompareOpensTheDialogWhenWatchMarksCanMove(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders, ConnectionChange::WatchHistory];
+        $response = $this->controller()->direct(self::routed('POST', [], ['wish' => 'order:tvdbDvd', 'name' => 'TVDB DVD']));
+        $data = self::decoded($response->getBody())['data'] ?? null;
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertIsArray($data);
+        self::assertSame('Setting TVDB DVD can move watch marks, so Set Episode Order in Plex lists the files that change and saves the watch history before you set it.', $data['review'] ?? null);
+        self::assertSame('plex-1', $data['connection'] ?? null);
+        self::assertSame([], $this->launched);
+    }
+
+    /** Without an order Plex offers, nothing is read or set, because the dialog would open on Choose. */
+    public function testSetInPlexFromCompareNeedsAnOrder(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $response = $this->controller()->direct(self::routed('POST', [], ['wish' => 'library']));
+
+        self::assertSame(400, $response->getStatusCode());
+        self::assertSame([], $this->launched);
+    }
+
+    /** With Episode Orders off in the connection the answer says so and opens the dialog, which shows where to turn it on. */
+    public function testSetInPlexFromCompareWithoutThePermissionSaysWhy(): void
+    {
+        $this->allowed = [];
+        $data = self::decoded($this->controller()->direct(self::routed('POST', [], ['wish' => 'order:tvdbDvd']))->getBody())['data'] ?? null;
+
+        self::assertIsArray($data);
+        self::assertIsString($data['review'] ?? null);
+        self::assertStringContainsString('Episode Orders', (string) $data['review']);
+        self::assertSame([], $this->launched);
+    }
+
     public function testSeveralSeriesShowAPageAtATimeAndCountWhatWasKept(): void
     {
         $this->allowed = [ConnectionChange::EpisodeOrders];

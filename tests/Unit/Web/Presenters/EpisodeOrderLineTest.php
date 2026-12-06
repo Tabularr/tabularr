@@ -19,12 +19,18 @@ final class EpisodeOrderLineTest extends TestCase
         self::assertSame('The one episode is at the same episode number', self::line(new EpisodeOrderScore(1, 0, 0, 0, true))->sentence());
     }
 
-    /** A review at its own number is not said to fit, so the sentence agrees with the rows that say Review. */
-    public function testAReviewAtItsNumberIsNotCountedAsFitting(): void
+    /**
+     * OWNER-COMPARE-THEN-SET item 3: a review at its own number is at the same episode number, as the
+     * counts Metadata Matches stores count it, so the card and Compare Episodes give one count, and
+     * the sentence says how many of those are still to review, so it agrees with the rows that say
+     * Needs Review. Compare Episodes said 142 of 144 where the card said 143 of 144.
+     */
+    public function testAReviewAtItsNumberIsCountedAtTheSameNumberAndSaidToReview(): void
     {
         $line = self::line(new EpisodeOrderScore(12, 0, 0, 0, true, 2));
 
-        self::assertSame('10 of 12 at the same episode number', $line->sentence());
+        self::assertSame('All 12 at the same episode number, 2 to review', $line->sentence());
+        self::assertSame('143 of 144 at the same episode number, 1 to review', self::line(new EpisodeOrderScore(143, 1, 0, 0, true, 1))->sentence());
         self::assertSame(
             [[EpisodeOrderFit::Same, 10, '10 same'], [EpisodeOrderFit::Review, 2, '2 to review']],
             array_map(static fn(array $part): array => [$part['fit'], $part['files'], $part['text']], $line->parts()),
@@ -35,7 +41,7 @@ final class EpisodeOrderLineTest extends TestCase
     {
         $line = self::line(new EpisodeOrderScore(8, 2, 1, 1, false, 1));
 
-        self::assertSame('7 of 12 at the same episode number', $line->sentence());
+        self::assertSame('8 of 12 at the same episode number, 1 to review', $line->sentence());
         self::assertSame([7, 2, 2, 1], array_column($line->parts(), 'files'));
     }
 

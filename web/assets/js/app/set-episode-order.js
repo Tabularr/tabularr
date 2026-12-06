@@ -48,6 +48,14 @@ const TASK_NAMES = new Map([["set", "Set Episode Order in Plex"], ["pin", "Pin t
 /** The reading of the open dialog, which a later one, another page, or a close ends. */
 let reading = 0;
 
+/**
+ * What the next dialog opened shows first: the filter of one series' episodes once they are read,
+ * the sentence that says why it opened, and the Compare Episodes it goes back to.
+ *
+ * @type {{filter: string, note: string, back: string}}
+ */
+let opening = {filter: "", note: "", back: ""};
+
 /** The parts Plex is being asked about. @type {WeakMap<HTMLElement, Promise<void>>} */
 const asked = new WeakMap();
 
@@ -265,15 +273,19 @@ async function listedNow(titles) {
 /**
  * Opens a dialog for series or for a Metadata Matches group.
  *
- * @param {{mode?: string, titles?: Array<number|string>, group?: string, wish?: string, connection?: string, checked?: string[]}} options
+ * Compare Episodes opens it on one order with `filter` "change", a `note` that says why, and the
+ * address of the Compare Episodes that Back goes back to.
+ *
+ * @param {{mode?: string, titles?: Array<number|string>, group?: string, wish?: string, connection?: string, checked?: string[], filter?: string, note?: string, back?: string}} options
  * @returns {Promise<void>} settled once the dialog is drawn or could not be opened
  */
-export function openEpisodeOrder({mode = "set", titles = [], group = "", wish = "", connection = "", checked = []}) {
+export function openEpisodeOrder({mode = "set", titles = [], group = "", wish = "", connection = "", checked = [], filter = "", note = "", back = ""}) {
     if (!window.htmx) {
         return Promise.resolve();
     }
     reading++;
     openedFor = wish;
+    opening = {filter, note, back};
     const values = {mode, titles: titles.join(","), group, wish, connection};
     return Promise.resolve(/** @type {any} */ (window.htmx).ajax("POST", "/partials/set-episode-order", {
         target: MOUNT,
@@ -336,6 +348,8 @@ async function readUntilWished(root, part) {
             answer(part)?.removeAttribute("data-set-order-read");
         } else if (!drawn(part)) {
             part.dataset.setOrderUnanswered = "";
+        } else {
+            showFirst(root, part);
         }
     } while (wish !== part.dataset.setOrderWish && dialog() === root);
     if (unanswered(part)) {
@@ -742,6 +756,75 @@ function turnPage(button) {
         root.querySelector(".modal-body")?.scrollTo?.({top: 0});
         void readPage(root);
     }
+}
+
+/**
+ * Shows the filter the dialog was opened with once its series is read, such as the files that
+ * change when Compare Episodes opened it, and only the first time.
+ *
+ * @param {HTMLElement} root @param {HTMLElement} part
+ */
+function showFirst(root, part) {
+    const filter = root.dataset.setOrderShowFirst ?? "";
+    const button = filter === "" ? null : part.querySelector(`[data-action='set-episode-order.episodes'][data-set-order-filter='${filter}']`);
+    if (button instanceof HTMLElement) {
+        delete root.dataset.setOrderShowFirst;
+        filterEpisodes(button);
+    }
+}
+
+/**
+ * Takes what the dialog was opened with: the filter to show first, the sentence that says why it
+ * opened, and the Compare Episodes its Back goes back to.
+ *
+ * @param {HTMLElement} root
+ */
+export function takeOpening(root) {
+    const {filter, note, back} = opening;
+    opening = {filter: "", note: "", back: ""};
+    if (filter !== "") {
+        root.dataset.setOrderShowFirst = filter;
+    }
+    const button = root.querySelector("[data-set-order-to-compare]");
+    if (back !== "" && button instanceof HTMLElement) {
+        button.dataset.setOrderBackTo = back;
+        button.hidden = false;
+    }
+    const why = root.querySelector("[data-set-order-why]");
+    // The callout's last element is its text, after its icon.
+    if (note !== "" && why instanceof HTMLElement && why.lastElementChild) {
+        why.lastElementChild.textContent = note;
+        why.hidden = false;
+    }
+}
+
+/** Goes back to the Compare Episodes the dialog was opened from. @param {HTMLElement} button */
+function backToCompare(button) {
+    const url = button.dataset.setOrderBackTo ?? "";
+    if (url === "" || !window.htmx) {
+        return;
+    }
+    reading++;
+    void Promise.resolve(/** @type {any} */ (window.htmx).ajax("GET", url, {target: MOUNT, swap: "innerHTML"}))
+        .catch(() => toast.error("Compare Episodes could not be opened again."));
+}
+
+/**
+ * Follows a run another dialog started, such as Set in Plex in Compare Episodes: the buttons of its
+ * series show it, and when it ends the toast says where they are listed now and `then` hears how it
+ * ended.
+ *
+ * @param {string} jobId @param {string} title @param {string} wish
+ * @param {(status: string, message: string) => void} then
+ */
+export function followRun(jobId, title, wish, then) {
+    const titles = new Set([title]);
+    runs.set(jobId, {titles, wish});
+    markRunning();
+    followJob(jobId, ({status, message}) => {
+        void ended(jobId, titles, status, message, "Set Episode Order in Plex");
+        then(status, message);
+    });
 }
 
 /** Shows the episodes of one filter. @param {HTMLElement} button */
@@ -1192,6 +1275,7 @@ registerActions({
         wish: button.dataset.setOrderWish,
     }),
     "set-episode-order.opened": (root) => {
+        takeOpening(root);
         sync(root);
         void readPage(root);
     },
@@ -1232,6 +1316,7 @@ registerActions({
     "set-episode-order.library": showLibrary,
     "set-episode-order.open-series": openSeries,
     "set-episode-order.back": back,
+    "set-episode-order.to-compare": backToCompare,
     "set-episode-order.review": (button) => void review(button),
     "set-episode-order.start": (button) => void start(false, button),
     "set-episode-order.dry-run": (button) => void start(true, button),

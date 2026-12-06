@@ -455,7 +455,10 @@ class EpisodeOrderReview
         );
         usort($counted, StoredEpisodeOrder::byFit(...));
         $lines = [];
+        // Compare Episodes says when Plex shows the series in the order compared already.
+        $plexNow = $this->plexNow($row);
         foreach ($this->lines($row, $counted, $seasons->getValue()[$titleId]['listed'] ?? []) as $line) {
+            $line = $line->withInPlexNow($plexNow($line));
             // An order the app stores as the series' own episodes rather than as a list of places.
             if ($counted === [] || $line->service !== $tmdb) {
                 $own = $this->ownEpisodes($titleId, $line->service);

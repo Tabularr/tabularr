@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Presenters;
+
+use App\Core\Utils\CountFormatter;
+use App\MediaServer\EpisodeOrders\OrderResult;
+
+/**
+ * Whether Set in Plex in Compare Episodes can set the order at once, from Plex's own read of the
+ * series in that order. It can when Plex shows nothing Compare Episodes cannot: every file stays
+ * or becomes the right episode and no watch mark can move. Otherwise the sentence says why Set
+ * Episode Order in Plex opens on the order instead, with the files that change listed.
+ */
+final readonly class DirectOrderSet
+{
+    /** Set Order runs at once. */
+    public const string SET = 'set';
+
+    /** Set Episode Order in Plex opens on the order, with the reason. */
+    public const string REVIEW = 'review';
+
+    /** Nothing is set, and the sentence says why. */
+    public const string NOTHING = 'nothing';
+
+    private function __construct(public string $kind, public string $sentence) {}
+
+    public static function of(OrderPreview $preview, string $name): self
+    {
+        $plan = $preview->plan;
+        if ($preview->problem !== '') {
+            return new self(self::NOTHING, $preview->problem);
+        }
+        if ($plan === null) {
+            return new self(self::NOTHING, 'Plex does not offer ' . $name . ' for this series.');
+        }
+        if ($plan->isSame()) {
+            return new self(self::NOTHING, 'Plex shows this series in ' . $name . ' already.');
+        }
+        $notRight = $plan->notRight();
+        $unknown = $plan->counts()[OrderResult::Unknown->value] ?? 0;
+        $files = static fn(int $count): string => CountFormatter::withNoun($count, 'file', 'files');
+
+        return match (true) {
+            $notRight > 0 => new self(self::REVIEW, 'Plex would not show ' . $files($notRight) . ' as the right episode in ' . $name . ', so Set Episode Order in Plex lists the files that change before you set it.'),
+            $preview->preservesWatchHistory() => new self(self::REVIEW, 'Setting ' . $name . ' can move watch marks, so Set Episode Order in Plex lists the files that change and saves the watch history before you set it.'),
+            $unknown > 0 => new self(self::REVIEW, 'Tabularr cannot tell how Plex would show ' . $files($unknown) . ' in ' . $name . ', so Set Episode Order in Plex lists the files that change before you set it.'),
+            default => new self(self::SET, ''),
+        };
+    }
+}

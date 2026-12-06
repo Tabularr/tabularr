@@ -179,7 +179,19 @@ The number is Sonarr's. For a series Sonarr doesn't have, it is TVDB's if TVDB's
 
 The list shows each file's episode on the left and the order's episode on the right, with how sure the match is and what it is based on. The buttons above it narrow the list to the episodes with a different number, to those that need a review, or to those the order doesn't list.
 
-When the series is in a Plex that can set its episode order, *Set in Plex…* above the list opens [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex) for the series, with the order you compare chosen if Plex offers it.
+The line above the list says how many of your files the order has at the same episode number, the same count as the series' card, such as "143 of 144 at the same episode number, 1 to review". A file to review at its own number counts as at the same episode number, and the *Needs Review* button lists it.
+
+The buttons at the bottom act on the order you compare:
+
+| Button | What it does |
+|---|---|
+| *Close* | Closes the list |
+| *Set in Tabularr* | Numbers TMDB's episodes by the order in Tabularr, as on the series' card. A message beside the buttons says what changed, and *Undo* takes the button's place. While Tabularr numbers the series by the order already, the button is grayed out and the message says so |
+| *Set in Plex* | Sets the order on the series in Plex when the series is in a Plex that can set its episode order. Tabularr first asks Plex how it would show each file in the order. When every file stays or becomes the right episode and no watch mark can move, the button shows its work while the order is set, and then the message says the order is set, with *Undo…* in the button's place. Otherwise [Set Episode Order in Plex](/manual/system-tasks/set-episode-order-in-plex) opens on the order with the files that change shown and a sentence that says why, and its *Back* returns to this list |
+
+When Plex does not offer the order for the series, or shows the series in it already, *Set in Plex* is grayed out and the message beside it says why, and names another way where one helps, such as [Write .plexmatch Files](/manual/metadata-tasks/write-plexmatch-files).
+
+Set Episode Order in Plex counts something else: how Plex shows each file in the order, judged by the episode your media manager, such as Sonarr, says the file holds. This list judges by the episode Tabularr matched to the file. So a file that Tabularr matched to a special, while Sonarr names a regular episode, has a different episode number here and stays right in Set Episode Order in Plex.
 
 ![Compare Episodes for The Prince of Tennis II, an anime whose later seasons TMDB Aired numbers otherwise](shot:compare-episodes "Each file beside its episode in TMDB Aired. The first season is at the same episode numbers, and the State column marks each later file that has a different number, needs a review, or is not in the order.")
 

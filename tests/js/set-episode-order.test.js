@@ -739,6 +739,48 @@ describe("set-episode-order", () => {
         expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({values: {mode: "pin", titles: "4,5", group: "", wish: "", connection: ""}}));
     });
 
+    /**
+     * OWNER-COMPARE-THEN-SET: Compare Episodes opens the dialog on one order with the files that
+     * change shown once the series is read, the sentence that says why it opened, and a Back that
+     * returns to Compare Episodes on the same order.
+     */
+    it("opens from Compare Episodes with the changes shown, the reason, and a way back", async () => {
+        const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
+        void openEpisodeOrder({titles: [9], wish: "order:a", connection: "plex-1", filter: "change", note: "Setting A can move watch marks.", back: "/partials/title/9/episode-compare?service=tmdb&order=aired"});
+        const root = one(9, {wish: "order:a"});
+        root.insertAdjacentHTML("afterbegin", `<div class="callout" data-set-order-why hidden><svg></svg><span></span></div>`);
+        root.querySelector(".modal-footer").insertAdjacentHTML("afterbegin", `<button data-action="set-episode-order.to-compare" data-set-order-to-compare hidden>Back</button>`);
+        answers = {9: `<div data-set-order-read data-set-order-order="order:a"><button class="segmented-control__item" data-action="set-episode-order.episodes" data-set-order-filter="" aria-pressed="true"></button><button class="segmented-control__item" data-action="set-episode-order.episodes" data-set-order-filter="change" aria-pressed="false"></button><table><tr data-set-order-change="1"></tr><tr data-set-order-change="0"></tr></table></div>`};
+
+        actions["set-episode-order.opened"](root);
+        await settle();
+
+        const why = root.querySelector("[data-set-order-why]");
+        expect([why.hidden, why.lastElementChild.textContent]).toEqual([false, "Setting A can move watch marks."]);
+        expect(root.querySelector("[data-set-order-filter='change']").getAttribute("aria-pressed")).toBe("true");
+        expect([...root.querySelectorAll("tr[data-set-order-change]")].map((row) => row.hidden)).toEqual([false, true]);
+        const back = root.querySelector("[data-set-order-to-compare]");
+        expect(back.hidden).toBe(false);
+
+        actions["set-episode-order.to-compare"](back);
+        expect(window.htmx.ajax).toHaveBeenLastCalledWith("GET", "/partials/title/9/episode-compare?service=tmdb&order=aired", {target: "#task-log-modal-anchor", swap: "innerHTML"});
+    });
+
+    it("opens with no filter, reason, or Back when nothing else opened it", async () => {
+        const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
+        void openEpisodeOrder({titles: [9], wish: "order:a"});
+        const root = one(9, {wish: "order:a"});
+        root.insertAdjacentHTML("afterbegin", `<div class="callout" data-set-order-why hidden><svg></svg><span></span></div>`);
+        root.querySelector(".modal-footer").insertAdjacentHTML("afterbegin", `<button data-set-order-to-compare hidden>Back</button>`);
+
+        actions["set-episode-order.opened"](root);
+        await settle();
+
+        expect(root.querySelector("[data-set-order-why]").hidden).toBe(true);
+        expect(root.querySelector("[data-set-order-to-compare]").hidden).toBe(true);
+        expect(root.dataset.setOrderShowFirst).toBeUndefined();
+    });
+
     /** Reads every series that can be read, though one request fails, and says what it could not read when it is done. */
     it("reads on past a request that got no answer and says so when it is done", async () => {
         const root = several([1, 2, 3, 4], {batch: 2});

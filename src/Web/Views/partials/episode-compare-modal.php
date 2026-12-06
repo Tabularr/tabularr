@@ -9,7 +9,8 @@ use App\Web\Presenters\ModalChrome;
 
 /**
  * The side by side list of a series in one episode order, in a dialog. The body draws itself
- * again when a person picks an order or answers for a file.
+ * again when a person picks an order or answers for a file, and the footer sets the order shown
+ * in Tabularr or in Plex.
  *
  * @var int $titleId
  * @var ModalArt|null $art The series' artwork, or null for the plain header.
@@ -37,5 +38,6 @@ $art = ($art ?? null) instanceof ModalArt ? $art : null;
         <div class="modal-body modal-body--scrollable" id="episode-compare-body">
             <?php require __DIR__ . '/episode-compare-body.php'; ?>
         </div>
+        <?php require __DIR__ . '/episode-compare-footer.php'; ?>
     </div>
 </div>
