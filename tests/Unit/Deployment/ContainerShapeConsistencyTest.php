@@ -568,9 +568,9 @@ final class ContainerShapeConsistencyTest extends TestCase
     /**
  * The image and the quadlet run the SAME health check, with the same numbers.
  *
- * The quadlet does not inherit the image's `HEALTHCHECK`. Podman honors it, but the
- * quadlet's own `Health*` keys override it, so the two are independent statements of one
- * decision. Divergence is silent in the most tiresome way: the container is healthy by
+ * The quadlet does not inherit the image's `HEALTHCHECK`. The published image is an OCI image,
+ * whose health check Podman does not read, and the quadlet's own `Health*` keys would override
+ * it anyway, so the two are independent statements of one decision. Divergence is silent in the most tiresome way: the container is healthy by
  * one definition and unhealthy by the other, on the same image.
  */
     public function testTheQuadletHealthCheckMatchesTheImages(): void
@@ -628,5 +628,34 @@ final class ContainerShapeConsistencyTest extends TestCase
                 sprintf('The image\'s HEALTHCHECK no longer says `%s`, so it has drifted from the quadlet\'s `%s`.', $dockerFlag, $quadletKey),
             );
         }
+    }
+
+    /**
+     * Every `podman run` command a page gives carries the quadlet's health check, because Podman
+     * reads no health check from the published OCI image, so a container started without the
+     * options never shows as healthy in `podman ps`.
+     */
+    public function testEveryPodmanRunCommandCarriesTheQuadletHealthCheck(): void
+    {
+        $flags = [
+            'HealthCmd=/usr/local/bin/frankenphp php-cli /app/deploy/docker/healthcheck.php' => "--health-cmd '/usr/local/bin/frankenphp php-cli /app/deploy/docker/healthcheck.php'",
+            'HealthInterval=30s' => '--health-interval 30s',
+            'HealthTimeout=90s' => '--health-timeout 90s',
+            'HealthStartPeriod=1s' => '--health-start-period 1s',
+            'HealthRetries=1' => '--health-retries 1',
+        ];
+        $directives = $this->unitDirectives('deploy/podman/tabularr.container');
+        $commands = 0;
+        foreach (['deploy/podman/README.md', 'site/content/guides/getting-started/install-with-rootless-podman.md'] as $doc) {
+            preg_match_all('/^`?podman run (?:[^\n]*\\\\\n)*[^\n]*/m', $this->read($doc), $found);
+            foreach ($found[0] as $command) {
+                $commands++;
+                foreach ($flags as $directive => $flag) {
+                    self::assertContains($directive, $directives, "The quadlet no longer carries `{$directive}`, so the podman run commands cannot be compared with it.");
+                    self::assertStringContainsString($flag, $command, "A podman run command in {$doc} lacks `{$flag}`, so the container it starts never shows as healthy.");
+                }
+            }
+        }
+        self::assertGreaterThan(0, $commands, 'No page gives a podman run command, so this check compares nothing.');
     }
 }
