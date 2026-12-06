@@ -83,8 +83,10 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
     /** @var list<array{string, string}> */
     private array $captured = [];
 
-    /** @param array<string, mixed> $stats */
-    /** @param array<int, string> $names */
+    /**
+     * @param array<string, mixed> $stats
+     * @param array<int, string> $names
+     */
     private function task(array $stats, array $names = []): UpdateLibraryStatisticsSystemTask
     {
         $service = self::createStub(LibraryStatisticsService::class);

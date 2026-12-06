@@ -129,7 +129,8 @@ final class StoppedBackupsTest extends TestCase
         self::assertSame(BackupEnd::BY_TABULARR, $reasons['by-tabularr']);
         self::assertSame(BackupEnd::BY_TABULARR, $reasons['no-job']);
         foreach ($this->metadata(BackupEnd::ENDED_AT) as $name => $endedAt) {
-            self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string) $endedAt, $name);
+            self::assertIsString($endedAt, $name);
+            self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $endedAt, $name);
         }
     }
 

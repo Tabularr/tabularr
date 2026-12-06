@@ -46,7 +46,8 @@ final class BackupCopyTest extends TestCase
         self::assertSame(20000, $copy->querySingle('SELECT COUNT(*) FROM media_files'));
         $copy->close();
         self::assertNotSame([], $seen, 'The progress is reported at least when the copy ends.');
-        $last = $seen[array_key_last($seen)];
+        $last = end($seen);
+        self::assertNotFalse($last);
         self::assertSame((int) filesize($source), $last[1]);
         self::assertSame($last[1], $last[0], 'The copy ends at its whole size.');
     }

@@ -639,8 +639,6 @@ class BackupService
         return gmdate('Y-m-d H:i:s', $mtime === false ? time() : $mtime);
     }
 
-    /** @return Result<array<mixed>> */
-
     /**
      * @param int $jobId The job that runs the backup, or 0 for none. Its row keeps it, so a backup
      *                   that stops says whether a person stopped that job. {@see BackupEnd}
@@ -648,6 +646,7 @@ class BackupService
      *        database, checks the copy, and compresses it, with the step, the bytes done, and the
      *        bytes the step has. With it the copy runs in a child process, {@see BackupCopy}, so its
      *        progress can be read while it runs.
+     * @return Result<array<mixed>>
      */
     public function createBackup(?string $name = null, int $jobId = 0, ?\Closure $onProgress = null): Result
     {
@@ -659,10 +658,10 @@ class BackupService
      *                               this call must leave alone (0 = protect nothing).
      *                               Only the pre-restore auto-backup passes one. See
      *                               {@see restoreBackup()}.
+     * @param (\Closure(BackupStep, int, int): void)|null $onProgress
      *
      * @return Result<array<mixed>>
      */
-    /** @param (\Closure(BackupStep, int, int): void)|null $onProgress */
     private function createBackupInternal(?string $name, int $protectedBackupId, int $jobId = 0, ?\Closure $onProgress = null): Result
     {
         $this->logger->debug('createBackup: name=' . ($name ?? 'auto'), LogCategory::forClass(self::class));
@@ -843,20 +842,17 @@ class BackupService
         $child = $onProgress !== null && $livePath !== '' && is_file($livePath)
             ? $this->copier->copy($livePath, $working, static fn(int $done, int $total) => $onProgress(BackupStep::Copy, $done, $total))
             : null;
-        if ($child !== null) {
-            $vacuum->close();
-            $copied = $child->isSuccess();
-            $copyFailure = $child->getMessage();
-        } else {
-            $copied = $vacuum->execute() !== false;
-            $vacuum->close();
-            $copyFailure = 'Failed to create database backup: ' . $db->lastErrorMsg();
+        if ($child === null) {
+            $child = $vacuum->execute() !== false
+                ? Result::success()
+                : Result::databaseFailure('Failed to create database backup: ' . $db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
         }
-        if (!$copied) {
-            $failure = Result::databaseFailure($copyFailure)->withCategory(LogCategory::forClass(self::class));
+        $vacuum->close();
+        if ($child->isFailure()) {
             BackupWorkingFolder::removeRun($run);
-            $this->cleanupFailedBackup($db, $backupId, BackupEnd::saysDiskFull($failure->getMessage()) ? BackupEnd::DISK_FULL : BackupEnd::COPY_FAILED);
-            return $failure;
+            $this->cleanupFailedBackup($db, $backupId, ReaderMessage::isDiskFull($child) ? BackupEnd::DISK_FULL : BackupEnd::COPY_FAILED);
+
+            return $child;
         }
 
         // A damaged copy would count toward retention, and the prune below would delete an
@@ -900,7 +896,7 @@ class BackupService
         $placed = $this->placeUnderFreeName($kept, $backupDir, $safeName, $db, $backupId);
         BackupWorkingFolder::removeRun($run);
         if ($placed->isFailure()) {
-            $this->cleanupFailedBackup($db, $backupId, BackupEnd::saysDiskFull($placed->getMessage())
+            $this->cleanupFailedBackup($db, $backupId, ReaderMessage::isDiskFull($placed)
                 ? BackupEnd::DISK_FULL
                 : 'Tabularr could not move the copy into the backup folder.');
 

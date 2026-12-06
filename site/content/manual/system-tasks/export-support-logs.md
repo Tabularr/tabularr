@@ -41,7 +41,7 @@ It changes no file, so there is nothing to undo.
 
 <!-- task:needs d1f1d7e4 -->
 
-It needs free space in the data folder's `support` folder. Once it has run, the *Support* section of the [Logs](../settings/logs.md#support) page in Settings has a *Download Logs* button, which saves the file on the computer you are using. The closing line also says where the file is, and [Export Support Database](export-support-database.md#what-it-needs) says where that folder is on each kind of install and how to copy a file out of it yourself.
+It needs free space in the data folder's `support` folder. Once it has run, the *Support* section of the [Logs](../settings/logs.md#support) settings page has a *Download Logs* button, which saves the file on the computer you are using. The closing line also says where the file is, and [Export Support Database](export-support-database.md#what-it-needs) says where that folder is on each kind of install and how to copy a file out of it yourself.
 
 ## Options
 

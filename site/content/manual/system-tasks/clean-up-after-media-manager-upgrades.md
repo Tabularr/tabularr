@@ -70,6 +70,6 @@ Each run is queued the way the webhook queues it, after {task:e40c0c9c} has repl
 
 | Run | Closing line |
 |---|---|
-| The MP4 still in the folder | Clean Up After Media Manager Upgrades moved 1 replaced file to the trash. |
-| The same record again | Clean Up After Media Manager Upgrades moved 0 replaced files to the trash. |
+| The MP4 still in the folder | *Clean Up After Media Manager Upgrades* moved 1 replaced file to the trash. |
+| The same record again | *Clean Up After Media Manager Upgrades* moved 0 replaced files to the trash. |
 | A launch with no upgrade records | Nothing was cleaned up, because the run names no upgrade. Sonarr or Radarr names the replaced files and the new file when it upgrades one. |

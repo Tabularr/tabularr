@@ -80,10 +80,12 @@ final class BackupListStatusTest extends TestCase
 
         $reasons = $xpath->query('//*[@data-backup-end-reason]');
         self::assertNotFalse($reasons);
-        self::assertSame(
-            ['Stopped by a person', 'The disk was full.', 'Stopped when Tabularr stopped'],
-            array_map(static fn(\DOMNode $node): string => trim($node->textContent), iterator_to_array($reasons)),
-        );
+        $read = [];
+        foreach ($reasons as $reason) {
+            self::assertInstanceOf(\DOMElement::class, $reason);
+            $read[] = trim($reason->textContent);
+        }
+        self::assertSame(['Stopped by a person', 'The disk was full.', 'Stopped when Tabularr stopped'], $read);
         // Reported on 2026-12-06: the name filled the one-line cell and cut the reason off, and a
         // long reason then pushed the name out, so the reason follows under the name and wraps.
         $kept = $xpath->query('//td[contains(@class, "data-table__fill")][span[contains(@class, "data-table__cut")]/span[contains(@class, "data-table__cut-head")]]'
@@ -96,6 +98,7 @@ final class BackupListStatusTest extends TestCase
         $sizes = $xpath->query('//tbody/tr/td[2]');
         self::assertNotFalse($sizes);
         foreach ($sizes as $size) {
+            self::assertInstanceOf(\DOMElement::class, $size);
             self::assertSame('', trim($size->textContent), 'A row with no file shows no size.');
         }
     }

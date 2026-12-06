@@ -58,10 +58,4 @@ final class BackupEnd
 
         return $backup->status === BackupStatus::Stopped->value ? self::BY_TABULARR : self::COPY_FAILED;
     }
-
-    /** Whether a failure's text says that the disk ran out of space. */
-    public static function saysDiskFull(string $failure): bool
-    {
-        return preg_match('/\b(disk is full|database or disk is full|no space left|not enough space|disk full)\b/i', $failure) === 1;
-    }
 }

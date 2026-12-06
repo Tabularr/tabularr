@@ -21,6 +21,7 @@ App\Backup\RestoreReportService
 App\Backup\SettingsBundle\ConfigBundleSection
 App\Backup\SettingsBundle\SettingsBundleService
 App\Backup\StoppedBackups
+App\Backup\SupportExport\SupportExportFiles
 App\Backup\SupportExport\SupportExportSanitizer
 App\Backup\SupportExport\SupportExportService
 App\Backup\SupportExport\SupportLogExportService

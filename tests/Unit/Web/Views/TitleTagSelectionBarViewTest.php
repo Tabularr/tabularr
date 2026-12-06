@@ -30,7 +30,9 @@ final class TitleTagSelectionBarViewTest extends TestCase
         $html = $this->render(new TagSyncConnection(1, 'Radarr', 'radarr', TagSyncSettings::defaults(1)));
 
         foreach (self::ACTIONS as $marker => $name) {
-            self::assertSame(1, preg_match('~<button [^>]*' . $marker . '[^>]*>(.*?)</button>~s', $html, $button), $name);
+            if (preg_match('~<button [^>]*' . $marker . '[^>]*>(.*?)</button>~s', $html, $button) !== 1) {
+                self::fail('No button for ' . $name . '.');
+            }
             $tag = substr($button[0], 0, (int) strpos($button[0], '>') + 1);
             self::assertStringContainsString('aria-label="' . $name . '"', $tag, $name);
             self::assertStringContainsString('data-tooltip="' . $name . '"', $tag, $name);
