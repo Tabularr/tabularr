@@ -204,14 +204,14 @@ $untimed = static fn(string $value): bool => $value === SetupSchedules::OFF || (
                             <span class="setup-option__text">
                                 <span class="choice-card__title"><?= ViewEscape::name($app['name']) ?></span>
                                 <span class="choice-card__desc"><?= $app['subtitles']
-                                    ? 'Sets the webhook of ' . ViewEscape::escape($app['name']) . ', so each subtitle it downloads shows on the New Subtitles page and is scanned as soon as ' . ViewEscape::escape($app['name']) . ' wrote it.'
-                                    : 'Adds a webhook in ' . ViewEscape::escape($app['name']) . ', so each file it imports, upgrades, or renames is scanned as soon as it is done with it.' ?><?= match (true) {
-                                    $app['unread'] => ' ' . ViewEscape::escape($app['name']) . ' did not answer, so Save leaves its trigger and webhook alone. Open this step again once it answers.',
+                                    ? 'Sets the webhook of ' . ViewEscape::name($app['name']) . ', so each subtitle it downloads shows on the New Subtitles page and is scanned as soon as ' . ViewEscape::name($app['name']) . ' wrote it.'
+                                    : 'Adds a webhook in ' . ViewEscape::name($app['name']) . ', so each file it imports, upgrades, or renames is scanned as soon as it is done with it.' ?><?= match (true) {
+                                    $app['unread'] => ' ' . ViewEscape::name($app['name']) . ' did not answer, so Save leaves its trigger and webhook alone. Open this step again once it answers.',
                                     $app['elsewhere'] !== '' => ' Its webhook calls ' . ViewEscape::escape($app['elsewhere']) . ' now, which is not Tabularr, and checking this asks before Save replaces that address.',
-                                    $app['set'] => ' Its trigger is set up, and Save writes it again only when its address changed or its token no longer works. Unchecked, Save turns the trigger off and leaves the webhook in ' . ViewEscape::escape($app['name']) . '.',
+                                    $app['set'] => ' Its trigger is set up, and Save writes it again only when its address changed or its token no longer works. Unchecked, Save turns the trigger off and leaves the webhook in ' . ViewEscape::name($app['name']) . '.',
                                     $app['linked'] => ' Its trigger is off, and Save turns it on.',
-                                    $app['trigger'] > 0 && $app['subtitles'] => ' The webhook of ' . ViewEscape::escape($app['name']) . ' does not call the trigger ' . ViewEscape::escape($app['triggerName']) . '. Checked, Save gives that trigger a new token, so whatever sends its old one is refused.',
-                                    $app['trigger'] > 0 => ' ' . ViewEscape::escape($app['name']) . ' holds no webhook named ' . ViewEscape::escape(SetupTriggers::WEBHOOK_NAME) . ' that calls the trigger ' . ViewEscape::escape($app['triggerName']) . '. Checked, Save gives that trigger a new token, so whatever sends its old one is refused.',
+                                    $app['trigger'] > 0 && $app['subtitles'] => ' The webhook of ' . ViewEscape::name($app['name']) . ' does not call the trigger ' . ViewEscape::name($app['triggerName']) . '. Checked, Save gives that trigger a new token, so whatever sends its old one is refused.',
+                                    $app['trigger'] > 0 => ' ' . ViewEscape::name($app['name']) . ' holds no webhook named ' . ViewEscape::escape(SetupTriggers::WEBHOOK_NAME) . ' that calls the trigger ' . ViewEscape::name($app['triggerName']) . '. Checked, Save gives that trigger a new token, so whatever sends its old one is refused.',
                                     default => '',
                                 } ?></span>
                             </span>

@@ -618,11 +618,13 @@ class TasksController
         $rawOptions = $request->getInputParam('options_json', null) !== null
             ? $this->decodeOptionsPayload($request->getInputParam('options_json', null), [])
             : $request->getBodyParam('options', $request->getBodyParam('config', []));
-        // The dialog posts no options, or an empty set, when it leaves them as they are.
+        // The dialog posts no options, or an empty set, when it leaves them as they are. It posts
+        // the name and the description as they stand, so an emptied one is cleared or refused,
+        // while the options bar posts neither and keeps both.
         $saveResult = $this->taskPresetEditor->update(
             $presetId,
-            $request->getStringInputOrNull('preset_name'),
-            $request->getStringInputOrNull('description'),
+            $request->getStringInputIfSent('preset_name'),
+            $request->getStringInputIfSent('description'),
             is_array($rawOptions) && $rawOptions !== [] ? $rawOptions : null,
         )->log($this->resultHandler, __METHOD__);
         if ($saveResult->isFailure()) {

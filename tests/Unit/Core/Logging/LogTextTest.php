@@ -137,4 +137,19 @@ final class LogTextTest extends TestCase
         self::assertSame("T:\\TV\\\u{2068}סדרות\u{2069}", LogText::path('T:\TV\סדרות'));
         self::assertSame('/media/Movies/a.mkv', LogText::path('/media/Movies/a.mkv'));
     }
+
+    /**
+     * A message names a path whether it wrote the path plainly or through {@see LogText::path()},
+     * so code that asks which file a failure named, as a copy asks whether its destination's share
+     * stopped answering, finds a folder with a right-to-left name too.
+     */
+    public function testAMessageNamesAPathItWroteIsolatedOrPlain(): void
+    {
+        $staging = '/media/סדרות/Show/.tmp';
+
+        self::assertTrue(LogText::names('could not open ' . LogText::path($staging . '/a.mkv') . ' for writing (Host is down)', $staging));
+        self::assertTrue(LogText::names('write failed at offset 0 of ' . $staging . '/a.mkv (Host is down)', $staging));
+        self::assertTrue(LogText::names('could not open /media/Movies/.tmp/a.mkv for writing', '/media/Movies/.tmp'));
+        self::assertFalse(LogText::names('could not open ' . LogText::path('/media/source/a.mkv') . ' for reading', $staging));
+    }
 }

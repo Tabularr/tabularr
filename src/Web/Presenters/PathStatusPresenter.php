@@ -98,7 +98,7 @@ final class PathStatusPresenter
     {
         return '<span class="dir-status--warn"><i class="' . Icon::StatusWarning->classes() . '"></i> '
             . ViewEscape::escape($message) . '</span>'
-            . '<button type="button" class="btn btn--sm" data-path-recheck>'
+            . '<button type="button" class="btn btn--sm" data-recheck="path-status" data-path-recheck>'
             . '<i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>';
     }
 
@@ -111,7 +111,7 @@ final class PathStatusPresenter
     {
         return '<span class="dir-status--muted">' . Icon::StatusInfo->html()
             . ' Not checked yet, because this computer was too busy to start the check. ' . OptionName::html('Check Again') . ' in a moment.</span>'
-            . '<button type="button" class="btn btn--sm" data-path-recheck>'
+            . '<button type="button" class="btn btn--sm" data-recheck="path-status" data-path-recheck>'
             . '<i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>';
     }
 
@@ -182,7 +182,7 @@ final class PathStatusPresenter
 
         return Callout::html(
             $blocks
-            . '<button type="button" class="btn btn--sm library-reachability-retry"'
+            . '<button type="button" class="btn btn--sm library-reachability-retry" data-recheck="library-reachability"'
             . ' hx-post="/settings/libraries/reachability" hx-vals=\'{"retry":"1"}\''
             . ' hx-target="closest .library-reachability" hx-swap="innerHTML"'
             . ' hx-disabled-elt="this"><i class="fa-solid fa-rotate" aria-hidden="true"></i>'

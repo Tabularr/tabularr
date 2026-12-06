@@ -86,7 +86,7 @@ $filterRows = $settings->filters->filters();
     <div class="modal-content modal-size--lg ttag-sync-dialog" role="dialog" aria-modal="true" aria-labelledby="ttag-sync-title">
         <div class="modal-header">
             <?= ModalChrome::titleHtml(
-                ServiceMark::html($connection->type, 'sm') . ViewEscape::escape($connection->name) . ' sync settings'
+                ServiceMark::html($connection->type, 'sm') . ViewEscape::name($connection->name) . ' sync settings'
                 . StateDot::html(StateDotTone::forTagSync($dotState))
                 . '<span class="ttag-sync-when">'
                 . match (true) {

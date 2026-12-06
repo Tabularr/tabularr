@@ -500,7 +500,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                         data-library-key="<?= ViewEscape::escape($configKey) ?>" data-library-name="<?= ViewEscape::escape($name) ?>">
                     <?= $mediaTile($libraryMediaType($paths), 'icon-tile--xs') ?>
                     <span class="settings-master-item-text">
-                        <span class="settings-master-item-name"><?= $name !== '' ? ViewEscape::escape($name) : '<em>Untitled library</em>' ?><?= StateDot::html(StateDotTone::Warning, 'A path of this library cannot be opened right now', ['hidden' => true], 'settings-master-dot') ?></span>
+                        <span class="settings-master-item-name"><?= $name !== '' ? ViewEscape::name($name) : '<em>Untitled library</em>' ?><?= StateDot::html(StateDotTone::Warning, 'A path of this library cannot be opened right now', ['hidden' => true], 'settings-master-dot') ?></span>
                         <?php if (!$strip): ?>
                             <span class="settings-master-item-caption"
                                   data-visual-nondeterministic="text"><span class="parts parts--cut"><?= LineParts::html($caption) ?></span></span>
@@ -597,7 +597,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                                   data-lib-name="<?= ViewEscape::escape($libraryName) ?>"
                                   data-lib-desc="<?= ViewEscape::escape($description) ?>"
                                   data-lib-default-view="<?= ViewEscape::escape(LibraryDefaultView::fromConfig($library['default_view'] ?? null)->value) ?>"
-                                  data-tooltip="Edit library"><?= $libraryName !== '' ? ViewEscape::escape($libraryName) : '<em>Untitled library</em>' ?></span>
+                                  data-tooltip="Edit library"><?= $libraryName !== '' ? ViewEscape::name($libraryName) : '<em>Untitled library</em>' ?></span>
                         </h2>
                         <p class="settings-detail-caption"
                            data-visual-nondeterministic="text"><span class="parts"><?= LineParts::html([...$captionParts, $description]) ?></span></p>
@@ -700,7 +700,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                     $configKey = Cast::toString($library['config_key'] ?? (string) ($library['id'] ?? ''));
                     $paths = is_array($library['paths'] ?? null) ? $library['paths'] : [];
                     ?>
-                    <tbody data-library-key="<?= ViewEscape::escape($configKey) ?>" data-library-name="<?= ViewEscape::escape($libraryName) ?>">
+                    <tbody data-library-key="<?= ViewEscape::escape($configKey) ?>" data-library-name="<?= ViewEscape::name($libraryName) ?>">
                     <tr class="data-table__group library-group library-detail-all-only">
                         <th scope="rowgroup" colspan="<?= $columnCount ?>">
                             <div class="library-group-head">
@@ -710,7 +710,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                                         data-library-select="<?= ViewEscape::escape($configKey) ?>"
                                         data-tooltip="Show this library's detail">
                                     <?= $mediaTile($libraryMediaType($paths), 'icon-tile--xs') ?>
-                                    <span><?= $libraryName !== '' ? ViewEscape::escape($libraryName) : '<em>Untitled library</em>' ?></span>
+                                    <span><?= $libraryName !== '' ? ViewEscape::name($libraryName) : '<em>Untitled library</em>' ?></span>
                                 </button>
                                 <button class="btn btn--sm btn--ghost add-path-btn" type="button">
                                     <i class="<?= Icon::AddItem->classes() ?>" aria-hidden="true"></i> Add Path

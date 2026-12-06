@@ -268,13 +268,12 @@ describe('empty-table overlay filter chips', () => {
             expect(row?.querySelector('button.media-table-overlay-link[data-action="path-nav-clear-library"]')).not.toBeNull();
         });
 
-        it('says these libraries when several are chosen, and one file in another library', () => {
+        it('counts one file in another library in the singular', () => {
             renderEmptyTable('1');
-            document.getElementById('filter-library-ids').value = '1,2';
 
             showEmptyOverlay();
 
-            expect(overlayTitle()).toBe('No files found in these libraries.');
+            expect(overlayTitle()).toBe('No files found in this library.');
             expect(overlayHint()).toBe('1 file in another library matches these filters.');
         });
 

@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 use App\Web\Config\Icon;
 use App\Web\Config\SettingsDestination;
+use App\Web\Help\HelpTip;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\HelpTipCallout;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\SettingsDefaultHint;
 use App\Web\Presenters\SettingsUnitChip;
@@ -37,10 +39,13 @@ $trashDirHint = SettingsDefaultHint::of('trash_dir', '', 'Inside each library');
                     <?php // Always shown, and static. The trash hop is a whole-file copy whenever
                     // the directory and the file's library are on different drives, and
                     // a stat on an offline share hangs the page, so this says what is
-                    // always true rather than guessing at this install's case.?>
-                    <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true) ?>
+                    // always true rather than guessing at this install's case, which makes it
+                    // a tip the person can hide.?>
+                    <?php if (HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::TrashFolderDrive)): ?>
+                    <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true, tip: HelpTip::TrashFolderDrive) ?>
                         <span>With the trash inside each library, moving a file to the trash is usually instant, because the file stays on its drive. A trash folder on a different drive from your media makes every move to the trash a full copy, which is verified and then removed.</span>
                     <?= Callout::close() ?>
+                    <?php endif; ?>
                 </div>
             </div>
             <div class="settings-row-value">

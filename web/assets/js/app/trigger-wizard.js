@@ -28,6 +28,7 @@ import {presetMenuOption} from "app/task-preset-menu";
 import {createKindPicker} from "app/kind-picker";
 import {toast} from "app/toast";
 import {confirmDialog} from "app/confirm";
+import {beginRecheck} from "app/recheck-button";
 import {
     addPathMappingRow,
     createToken,
@@ -1094,7 +1095,10 @@ function showAppStatus(lines, retry) {
     const button = document.getElementById("wizard-app-retry");
     if (button) {
         button.hidden = retry === "";
-        button.textContent = retry === "add" ? "Try Again" : "Check Again";
+        const label = button.querySelector("[data-wizard-app-retry-label]");
+        if (label) {
+            label.textContent = retry === "add" ? "Try Again" : "Check Again";
+        }
     }
 }
 
@@ -1593,7 +1597,7 @@ function wireCopy(btnId, codeId) {
 /**
  * @param {string} id
  * @param {string} event
- * @param {() => void} handler
+ * @param {(event: Event) => void} handler
  */
 function on(id, event, handler) {
     document.getElementById(id)?.addEventListener(event, handler);
@@ -1679,7 +1683,11 @@ export function initTriggerWizard(options = {}) {
     document.querySelectorAll("[data-wizard-app-add]").forEach((button) => {
         button.addEventListener("click", () => void addToApps());
     });
-    on("wizard-app-retry", "click", () => void (wizard.appRetry === "add" ? addToApps() : checkApps()));
+    on("wizard-app-retry", "click", (event) => {
+        const button = event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null;
+        const finish = button ? beginRecheck(button) : () => Promise.resolve();
+        void (wizard.appRetry === "add" ? addToApps() : checkApps()).finally(() => finish());
+    });
     document.querySelectorAll("[data-wizard-set-subtitle-webhook]").forEach((button) => {
         button.addEventListener("click", () => {
             void setSubtitleManagerWebhook(/** @type {HTMLButtonElement} */ (button));

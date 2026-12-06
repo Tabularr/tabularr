@@ -357,6 +357,6 @@ final class UpdateLibraryStatisticsSystemTaskTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('database is locked', $result->getMessage());
-        self::assertSame(['failed', 0, 'Library statistics computation failed: database is locked'], end($events));
+        self::assertSame(['failed', 0, "Updating the library statistics failed, so the Media page keeps the figures it had. The run's Run Info says why."], end($events));
     }
 }

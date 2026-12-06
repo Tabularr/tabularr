@@ -189,10 +189,11 @@ final readonly class UiControls
     }
 
     /**
-     * The attributes and content of each `button` and `a`, and of each `summary` with the `btn`
-     * class. A summary is read on its own, so one that only wraps a button never hides it.
+     * The attributes, content, and element name of each `button` and `a`, and of each `summary`
+     * with the `btn` class. A summary is read on its own, so one that only wraps a button never
+     * hides it.
      *
-     * @return list<array{0: string, 1: string}>
+     * @return list<array{0: string, 1: string, 2: string}>
      */
     private static function buttonTags(string $source): array
     {
@@ -201,7 +202,7 @@ final readonly class UiControls
             if (preg_match_all('/<(' . $names . ')\b(' . self::ATTRIBUTES . ')>(.*?)<\/\1>/s', $source, $tags, PREG_SET_ORDER) > 0) {
                 foreach ($tags as [, $name, $attributes, $inner]) {
                     if ($name !== 'summary' || self::hasButtonClass($attributes)) {
-                        $found[] = [$attributes, $inner];
+                        $found[] = [$attributes, $inner, $name];
                     }
                 }
             }
@@ -217,12 +218,16 @@ final readonly class UiControls
     }
 
     /**
-     * Each `btn` button that shows only an icon, by the name its static `aria-label`, `title`, or
-     * `data-tooltip` gives it, with the glyph of its icon: a Font Awesome class in its content, an `Icon`
-     * case `$iconGlyphs` names, or the key in app/icons of a script's `iconHtml("key")` or
-     * `iconClasses("key")`, which `$iconGlyphs` also names. A toggle and a tab are not buttons. A name two icons draw in one
-     * source has an empty glyph, and so has one that different sources draw differently, because
-     * a page cannot say which the reader meets.
+     * Each button that shows only an icon, by the name its static `aria-label` gives it, with the
+     * glyph of its icon: a Font Awesome class in its content, an `Icon` case `$iconGlyphs` names,
+     * or the key in app/icons of a script's `iconHtml("key")` or `iconClasses("key")`, which
+     * `$iconGlyphs` also names. A `button` element is read whatever its class, as the path bar's
+     * *Clear path filter* is `path-nav-clear-path`, while a link counts only with the `btn` class,
+     * because without it a person reads the link as text. A `btn` button is named by its `title`
+     * or its `data-tooltip` too, but one without the class only by its `aria-label`, because a
+     * tooltip alone also sits on a chip a person reads as a name. A toggle and a tab are not
+     * buttons. A name two icons draw in one source has an empty glyph, and so has one that
+     * different sources draw differently, because a page cannot say which the reader meets.
      *
      * @param array<string, string> $iconGlyphs
      * @return array<string, string>
@@ -230,14 +235,15 @@ final readonly class UiControls
     public static function iconButtons(string $source, array $iconGlyphs = []): array
     {
         $found = [];
-        foreach (self::buttonTags($source) as [$attributes, $inner]) {
-            if (preg_match('/class="[^"]*\bbtn\b/', $attributes) !== 1
+        foreach (self::buttonTags($source) as [$attributes, $inner, $element]) {
+            $isBtn = preg_match('/class="[^"]*\bbtn\b/', $attributes) === 1;
+            if ((!$isBtn && $element !== 'button')
                 || preg_match('/aria-pressed|role="tab"/', $attributes) === 1
                 || self::innerTexts($inner) !== []) {
                 continue;
             }
             $name = '';
-            foreach (['aria-label', 'title', 'data-tooltip'] as $attribute) {
+            foreach ($isBtn ? ['aria-label', 'title', 'data-tooltip'] : ['aria-label'] as $attribute) {
                 if ($name === '' && preg_match('/\b' . $attribute . '="([^"<$\'`]*)"/', $attributes, $value) === 1) {
                     $name = self::name(html_entity_decode($value[1], ENT_QUOTES | ENT_HTML5));
                 }
