@@ -177,7 +177,7 @@ $presetComboConfig = [
             <p class="settings-header-sub">A trigger starts a task when another app calls its URL.</p>
         </div>
         <div class="settings-action-bar-actions">
-            <button type="button" class="btn btn--ghost"
+            <button type="button" class="btn btn--ghost" data-recheck="triggers-list"
                     hx-get="/settings/triggers/list" hx-target="#triggers-list" hx-swap="innerHTML">
                 <i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh
             </button>

@@ -403,7 +403,7 @@ $appConnections = is_array($appConnections ?? null) ? $appConnections : [];
                 <?php // On the Set up step of a Sonarr, Radarr, or Lidarr trigger, a line for each connection that says whether it reaches Tabularr.?>
                 <div id="wizard-app-status" class="wizard-app-status" role="status" aria-live="polite" hidden></div>
                 <button type="button" id="wizard-cancel" class="btn btn--ghost" hidden>Cancel</button>
-                <button type="button" id="wizard-app-retry" class="btn btn--ghost" hidden>Check Again</button>
+                <button type="button" id="wizard-app-retry" class="btn btn--ghost" data-recheck="wizard-apps" hidden><i class="fa-solid fa-rotate" aria-hidden="true"></i> <span data-wizard-app-retry-label>Check Again</span></button>
                 <button type="button" id="wizard-next" class="btn btn--primary">
                     Next <i class="<?= Icon::Forward->classes() ?>"></i>
                 </button>

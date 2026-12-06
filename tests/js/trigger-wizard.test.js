@@ -221,7 +221,7 @@ function renderPage(options = {}) {
 
     <span id="wizard-save-status"></span>
     <div id="wizard-app-status" class="wizard-app-status" role="status" hidden></div>
-    <button type="button" id="wizard-app-retry" hidden>Check Again</button>
+    <button type="button" id="wizard-app-retry" data-recheck="wizard-apps" hidden><i class="fa-solid fa-rotate" aria-hidden="true"></i> <span data-wizard-app-retry-label>Check Again</span></button>
     <button type="button" id="wizard-back" hidden></button>
     <button type="button" id="wizard-change-source" hidden></button>
     <button type="button" id="wizard-cancel" hidden></button>
@@ -887,7 +887,7 @@ describe('the Set up step of a Sonarr, Radarr, or Lidarr trigger', () => {
 
         expect(el('wizard-app-status').querySelector('.inline-status--error')?.textContent).toBe(failed);
         expect(visible('wizard-app-retry')).toBe(true);
-        expect(el('wizard-app-retry').textContent).toBe('Check Again');
+        expect(el('wizard-app-retry').textContent.trim()).toBe('Check Again');
 
         click('wizard-app-retry');
         await settle();
@@ -938,7 +938,7 @@ describe('the Set up step of a Sonarr, Radarr, or Lidarr trigger', () => {
         await settle();
 
         expect(el('wizard-app-status').querySelector('.inline-status--error')?.textContent).toBe('Radarr saved no webhook. Set Tabularr Address.');
-        expect(el('wizard-app-retry').textContent).toBe('Try Again');
+        expect(el('wizard-app-retry').textContent.trim()).toBe('Try Again');
         click('wizard-app-retry');
         await settle();
         expect(asked.map((request) => request.url.endsWith('/check') ? 'check' : 'add')).toEqual(['check', 'add', 'add', 'add']);

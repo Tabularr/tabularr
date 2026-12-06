@@ -49,7 +49,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
             <?= Callout::open(CalloutTone::Info, small: true) ?>
                 <div class="callout-body">Plex lists only TMDB's aired order for this series. It adds TMDB's other orders when it refreshes a series<?php if ($show->refreshedAt !== null && $dateFormatter !== null): ?>, and it last refreshed this one on <?= ViewEscape::escape($dateFormatter->absolute($show->refreshedAt)) ?><?php endif; ?>.</div>
                 <?php if ($allowed): ?>
-                    <button type="button" class="btn btn--sm" hx-post="/ui/title/<?= (int) $preview->titleId ?>/set-episode-order/refresh" hx-vals="<?= ViewEscape::jsonAttribute(['connection' => $connection]) ?>" hx-target="closest [data-set-order-refresh]" hx-swap="innerHTML"><?= Icon::Rescan->html() ?> Refresh in Plex</button>
+                    <button type="button" class="btn btn--sm" data-recheck="set-order-refresh" hx-post="/ui/title/<?= (int) $preview->titleId ?>/set-episode-order/refresh" hx-vals="<?= ViewEscape::jsonAttribute(['connection' => $connection]) ?>" hx-target="closest [data-set-order-refresh]" hx-swap="innerHTML"><?= Icon::Rescan->html() ?> Refresh in Plex</button>
                 <?php endif; ?>
             <?= Callout::close() ?>
         </div>

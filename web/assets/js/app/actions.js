@@ -52,10 +52,11 @@
  */
 
 import {createLogger} from "app/debug";
+import {beginRecheck} from "app/recheck-button";
 
 const log = createLogger("actions", "The delegated data-action dispatcher");
 
-/** @typedef {(element: HTMLElement, event: Event) => void} ActionHandler */
+/** @typedef {(element: HTMLElement, event: Event) => (void|Promise<unknown>)} ActionHandler */
 
 /** @type {Map<string, ActionHandler>} */
 const handlers = new Map();
@@ -111,6 +112,10 @@ function isNamespaced(name) {
 
 /**
  * Runs the handler `name` against `element`, and reports a name nobody registered.
+ *
+ * A clicked button that checks again in place, one carrying `data-recheck`, stays busy until the
+ * promise its handler returns settles, and for a second at the least, as app/recheck-button says.
+ *
  * @param {string} name
  * @param {HTMLElement} element
  * @param {Event} event
@@ -124,7 +129,13 @@ function run(name, element, event) {
         log.error(`No module registered the action "${name}", so this control does nothing.`);
         return;
     }
-    handler(element, event);
+    const finish = event.type === "click" && element instanceof HTMLButtonElement && element.hasAttribute("data-recheck")
+        ? beginRecheck(element)
+        : null;
+    const result = handler(element, event);
+    if (finish !== null) {
+        void Promise.resolve(result).finally(() => finish());
+    }
 }
 
 /**

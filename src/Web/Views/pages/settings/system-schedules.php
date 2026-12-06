@@ -32,7 +32,7 @@ require __DIR__ . '/../../partials/settings/system-schedules/_sections.php';
             <p class="settings-header-sub">Built-in tasks Tabularr runs on its own. Your own are on the <?= AppLink::html(SettingsDestination::Schedules) ?> page, and the limits every schedule follows are in the <?= AppLink::html(SettingsDestination::Tasks, section: 'scheduler', label: 'Scheduler') ?> section of the <?= AppLink::html(SettingsDestination::Tasks) ?> page.</p>
         </div>
         <div class="settings-action-bar-actions">
-            <button type="button" class="btn btn--ghost"
+            <button type="button" class="btn btn--ghost" data-recheck="schedules-list"
                     hx-get="/settings/system-schedules/list" hx-target="#schedules-list" hx-swap="innerHTML"
                     hx-sync="#schedules-list:queue all">
                 <i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh

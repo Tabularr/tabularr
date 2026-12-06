@@ -24,6 +24,7 @@
  */
 
 import {requestJson} from "app/json-request";
+import {beginRecheck} from "app/recheck-button";
 import {setCalloutText} from "app/callout";
 import {APP_NAME, extractErrorMessage, pathHtml} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
@@ -2992,8 +2993,12 @@ export function initLibrariesPage() {
             }
             // Check Again asks through the field's own request, so an answer that finds the
             // folder goes on to ask the media servers, as typing the path would.
+            // The button stays busy until the field's answer lands, as app/recheck-button says.
             const htmx = /** @type {any} */ (window).htmx;
-            if (target.closest("[data-path-recheck]") && pathInputEl && htmx) {
+            const recheck = target.closest("[data-path-recheck]");
+            if (recheck instanceof HTMLButtonElement && pathInputEl && htmx) {
+                const finish = beginRecheck(recheck);
+                pathInputEl.addEventListener("htmx:afterRequest", () => void finish(), {once: true});
                 htmx.trigger(pathInputEl, "path-recheck");
             }
         });
