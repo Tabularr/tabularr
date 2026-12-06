@@ -4481,6 +4481,7 @@ Keep a small, fixed ladder and do not invent an ad-hoc value. Reference the toke
 | Sticky table header cells         | `--z-table-header`          | `5`     |
 | Search suggestions                | `--z-search-suggest`        | `20`    |
 | Content header (sticky)           | `--z-content-header`        | `50`    |
+| Settings bar that holds Save      | `--z-settings-action-bar`   | `51`    |
 | Topbar                            | `--z-topbar`                | `100`   |
 | Dropdowns / popovers              | `--z-popover`               | `200`   |
 | App modals (incl. context dialogs)| `--z-modal`                 | `9000`  |
