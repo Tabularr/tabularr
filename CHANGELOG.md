@@ -1139,6 +1139,15 @@ All notable changes to this project are documented here. The format follows
   Install Update's page, or a name the app builds as it runs, such as *Media managers*, now reads
   as the app draws it.
 
+- **Docs — The guides and the manual say the Media Table where they said the Media page,** which is
+  the name the app shows, such as on the Trash, Staged Files, Library Scan, and System Schedules
+  pages and in Your First Hour.
+
+- **Docs — The Trash page names the buttons of a row as the app shows them.** Its table said View and
+  Log, which the app never shows. It now names the play or preview button, *Delete This Copy*, and
+  *Open the task log for this file*, and the guides and the manual may name any button that the app
+  shows as an icon alone, by the name its tooltip gives it.
+
 - **Library — A title folder is never moved onto a folder or file that is already there.** Rename
   Title Folders to Match Media Manager and the Shorten the Title Folder option of Shorten Long Paths
   for Windows asked Sonarr or Radarr to move a title folder even when a folder of the new name was
