@@ -633,6 +633,9 @@ class ProviderMatchReview
     public function confirm(int $titleId, string $service, string $providerId, string $record = ''): Result
     {
         $done = $this->decisions->confirm($titleId, $service, $providerId);
+        // A second tab or a second click confirms a match the title already has, which fetches
+        // nothing new, so no fetch is queued and no media server is asked to refresh it again.
+        $already = $done->isNoOp();
         if ($done->isFailure()) {
             return $done;
         }
@@ -641,9 +644,7 @@ class ProviderMatchReview
         $heldTitle = $held->isSuccess() ? $held->getValue() : [];
         $title = TitleYear::name($heldTitle['title'] ?? '', $heldTitle['year'] ?? null);
         $what = $record !== '' ? $label . '\'s ' . $record : $label . ' ' . trim($providerId);
-        // A second tab or a second click confirms a match the title already has, which fetches
-        // nothing new, so no fetch is queued and no media server is asked to refresh it again.
-        if ($done->isNoOp()) {
+        if ($already) {
             return Result::successWithString($what . ' was already confirmed' . ($title !== '' ? ' for ' . $title : '') . ', so nothing was sent again.', 'Match already confirmed.', LogLevel::Info)
                 ->withCategory(LogCategory::forClass(self::class));
         }

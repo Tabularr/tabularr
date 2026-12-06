@@ -79,7 +79,7 @@ class MetadataProviderMatchDecisions
             return self::invalid('A provider ID is a number.');
         }
         $confirmed = $this->choices->confirm($mediaTitleId, $service, $providerId);
-        if ($confirmed->isFailure() || $confirmed->isNoOp()) {
+        if ($confirmed->isFailureOrNoOp()) {
             return $confirmed;
         }
 
