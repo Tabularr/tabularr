@@ -198,10 +198,10 @@ act on.
 
 | Where | What happens |
 |---|---|
-| The media page | The rows of the other groups, under a notice that names the missing services |
+| The Media Table | The rows of the other groups, under a notice that names the missing services |
 | Select all, Trash, a copy, and Export Table View as CSV | The same files, because all of them read the resolver's rules |
 | A style's Only When | The style marks nothing through that group |
-| A style on a column of the service | `StyleEvaluator` leaves the style out of the index, and the media page names the service under its own notice when the table shows that column, through `MediaFilterRuleResolver::missingFrom()`, because the column still shows its stored values |
+| A style on a column of the service | `StyleEvaluator` leaves the style out of the index, and the Media Table names the service under its own notice when the table shows that column, through `MediaFilterRuleResolver::missingFrom()`, because the column still shows its stored values |
 | An Auto Tagging rule | No title matches through that group. A title that does not match is unknown, so a tag the rule added stays. A rule for titles no file of which matches tags none |
 | A v1 search that runs a preset | The same files, and the reply warns of each service. A search body that names such a key is refused, as [API.md](API.md#searching) says |
 
@@ -218,7 +218,7 @@ only the files whose winning media manager row, the lowest in-use connection as
 of the group's conditions and a file with no manager row keeps what its other rules give it.
 `StyleEvaluator` puts the same rule in an Only When group of its own for every style on such a
 column, so a style and a filter read the same values. The resolver returns the managers under
-`unusable_managers`, and the media page names them in the filter notice and in the style notice,
+`unusable_managers`, and the Media Table names them in the filter notice and in the style notice,
 as "Not connected: Sonarr. The styles on the media manager columns mark none of its files."
 
 ### A rule that cannot be read
