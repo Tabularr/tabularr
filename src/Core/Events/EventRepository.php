@@ -83,11 +83,28 @@ class EventRepository
      * connection's whole busy timeout, and fails as a busy database fails when another
      * connection holds the lock longer, so the caller can keep the entries for a later flush.
      *
+     * The connection's last error is left as the batch found it. A command-line run lands a
+     * warning or an error as soon as it is logged, on the connection whose write just failed, and
+     * the code that logged the failure reads it afterwards, so the batch's own answer, such as a
+     * rollback that found no transaction on a full disk, must not take its place.
+     *
      * @param list<EventEntry> $entries
      * @param string|null $coalesceCutoff UTC `Y-m-d H:i:s.v`; null disables coalescing.
      * @return Result<int> rows written (inserted + coalesced)
      */
     public function insertBatch(array $entries, ?string $coalesceCutoff = null, ?int $lockWaitMs = null): Result
+    {
+        /** @var Result<int> */
+        return $this->db->keepingLastError(fn(): Result => $this->insertBatchInOneTransaction($entries, $coalesceCutoff, $lockWaitMs));
+    }
+
+    /**
+     * {@see insertBatch()}, which keeps the connection's last error around this.
+     *
+     * @param list<EventEntry> $entries
+     * @return Result<int>
+     */
+    private function insertBatchInOneTransaction(array $entries, ?string $coalesceCutoff, ?int $lockWaitMs): Result
     {
         if ($entries === []) {
             return Result::successWithInt(0, 'No events to insert.', LogLevel::Debug)

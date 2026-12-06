@@ -50,6 +50,25 @@ final class EventRepositoryTest extends TestCase
         }
     }
 
+    /**
+     * A batch of Events leaves the connection's last error as it found it. A command-line run
+     * lands a warning or an error as soon as it is logged, on the connection whose write just
+     * failed, so a caller that logged the failure before reading it read the batch's answer
+     * instead: on the lab guest with a full disk, a task run that could not be created said
+     * "cannot rollback - no transaction is active", from the batch's own rollback.
+     */
+    public function testABatchLeavesTheConnectionsLastErrorAsItFoundIt(): void
+    {
+        $repo = $this->createRepo();
+        $this->db->enableExceptions(false);
+        self::assertFalse($this->db->exec('INSERT INTO no_such_table VALUES (1)'));
+        $error = [$this->db->lastErrorCode(), $this->db->lastErrorMsg()];
+
+        self::assertTrue($repo->insertBatch([$this->entry(EventType::Warning, 'The write failed.')])->isSuccess());
+
+        self::assertSame($error, [$this->db->lastErrorCode(), $this->db->lastErrorMsg()]);
+    }
+
     public function testInsertBatchRoundTripsThroughPage(): void
     {
         $repo = $this->createRepo();
