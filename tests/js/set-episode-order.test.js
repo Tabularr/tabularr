@@ -323,6 +323,45 @@ describe("set-episode-order", () => {
         expect([...document.querySelectorAll("[data-set-order-read]")].map((read) => read.dataset.setOrderOrder)).toEqual(["order:x", "order:y"]);
     });
 
+    it("adds a second line to the waiting line of one series once its read takes a few seconds", async () => {
+        vi.useFakeTimers();
+        try {
+            const {STILL_READING, STILL_READING_AFTER_MS} = await import("../../web/assets/js/app/set-episode-order.js");
+            const root = one(9);
+            /** @type {(value?: unknown) => void} */
+            let answer = () => {};
+            window.htmx.ajax = vi.fn(() => new Promise((resolve) => {
+                answer = resolve;
+            }));
+            actions["set-episode-order.opened"](root);
+            await vi.advanceTimersByTimeAsync(STILL_READING_AFTER_MS - 1);
+            expect(document.querySelector(".so-still-reading")).toBeNull();
+            await vi.advanceTimersByTimeAsync(1);
+            expect(document.querySelector("[data-set-order-waiting] .so-still-reading").textContent).toBe(STILL_READING);
+            expect(STILL_READING).toBe("Tabularr is still reading the series from Plex. A series with many episodes takes longer to read.");
+            document.querySelector("[data-set-order-series='9']").innerHTML = block("order:a");
+            answer();
+            await vi.advanceTimersByTimeAsync(STILL_READING_AFTER_MS);
+            expect(document.querySelector(".so-still-reading")).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("keeps the waiting line of a row in the list to one line however long the read takes", async () => {
+        vi.useFakeTimers();
+        try {
+            const root = several([1, 2]);
+            globalThis.fetch = vi.fn((url) => url.includes("kept=1") ? Promise.resolve({ok: true, text: () => Promise.resolve("")}) : new Promise(() => {}));
+            actions["set-episode-order.opened"](root);
+            await vi.advanceTimersByTimeAsync(20_000);
+            expect(document.querySelectorAll("[data-set-order-waiting] .spinner")).toHaveLength(2);
+            expect(document.querySelector(".so-still-reading")).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("reads one series again from its own button", async () => {
         const root = one(9);
         kept = {9: block("order:a", {isKept: true})};

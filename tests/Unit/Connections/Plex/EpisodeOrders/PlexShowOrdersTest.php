@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Plex\EpisodeOrders;
 
+use App\Config\SettingsRegistry;
 use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Plex\EpisodeOrders\PlexMetadataClient;
 use App\Connections\Plex\EpisodeOrders\PlexShowOrders;
 use App\Connections\Registry\Connection;
 use App\Core\Http\HttpClient;
+use App\Core\Utils\Cast;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
@@ -36,7 +38,15 @@ final class PlexShowOrdersTest extends TestCase
 
     private int $metadataStatus = 200;
 
+    /** @var array<string, int> the status of the metadata service for one item, by its key */
+    private array $metadataStatusOf = [];
+
     private int $episodesOfSeason = 2;
+
+    private int $seasons = 1;
+
+    /** @var list<int> the window of each request of several at once */
+    private array $windows = [];
 
     private int $updatedAt = 1_795_570_521;
 
@@ -72,6 +82,23 @@ final class PlexShowOrdersTest extends TestCase
             [['tmdbAiring', 'aired'], ['tvdbAiring', ''], ['tvdbDvd', ''], ['tvdbAbsolute', ''], ['tmdbGroup-638e16530e64af00deabedd4', '638e16530e64af00deabedd4']],
             array_map(static fn(ShowOrder $order): array => [$order->id, $order->tmdb], $orders),
         );
+    }
+
+    /**
+     * A Plex signed in to plex.tv names an order it no longer offers "Deprecated - TheTVDB
+     * (Aired)", and the show keeps the order's own name, with the mark that Plex stopped offering it.
+     */
+    public function testAnOrderPlexMarksDeprecatedKeepsItsNameAndSaysPlexStoppedOfferingIt(): void
+    {
+        $this->orders = ':Library default|tmdbAiring:The Movie Database (Aired)|tvdbAiring:Deprecated - TheTVDB (Aired)|tvdbDvd:Deprecated - TheTVDB (DVD)';
+
+        $show = $this->service()->shows($this->connection(), 'http://plex:32400', ['6546'])->getValue()[0];
+
+        self::assertSame(
+            [['tmdbAiring', 'The Movie Database (Aired)', false], ['tvdbAiring', 'TheTVDB (Aired)', true], ['tvdbDvd', 'TheTVDB (DVD)', true]],
+            array_map(static fn(ShowOrder $order): array => [$order->id, $order->name, $order->stopped], $show->orders),
+        );
+        self::assertSame(['TheTVDB (Aired)', true, false], [$show->nameOf('tvdbAiring'), $show->stoppedOffering('tvdbAiring'), $show->stoppedOffering('tmdbAiring')]);
     }
 
     public function testAShowPlexDidNotRefreshNamesTheLibrarysOrderAsTheLibraryDoes(): void
@@ -117,6 +144,33 @@ final class PlexShowOrdersTest extends TestCase
         ], $asked);
         self::assertSame(['owner-token'], array_values(array_unique($this->tokens)));
         self::assertStringNotContainsString('owner-token', implode(' ', $this->requests), 'The token travels in a header and never in an address.');
+    }
+
+    /**
+     * The seasons of an order are asked a few at a time in one go, not one after another, because a
+     * series with forty seasons waited forty round trips to plex.tv for one preview.
+     */
+    public function testTheSeasonsOfAnOrderAreAskedAFewAtATime(): void
+    {
+        $this->seasons = 6;
+        $episodes = $this->service()->inOrder($this->connection(), 'http://plex:32400', $this->show(), 'tvdbAiring')->getValue();
+
+        self::assertCount(12, $episodes);
+        self::assertSame(['S01E01', 'S01E02', 'S02E01', 'S02E02', 'S06E02'], [$episodes[0]->code(), $episodes[1]->code(), $episodes[2]->code(), $episodes[3]->code(), $episodes[11]->code()], 'The seasons keep their order.');
+        self::assertSame([SettingsRegistry::PLEX_METADATA_SERVICE_AT_ONCE], $this->windows, 'One request of several asks every season, a few at a time.');
+        self::assertCount(7, array_filter($this->requests, static fn(string $request): bool => str_contains($request, 'metadata.provider.plex.tv')));
+    }
+
+    public function testASeasonTheServiceRefusesFailsTheOrder(): void
+    {
+        $this->seasons = 3;
+        $service = $this->service();
+        $this->metadataStatusOf = ['season2' => 503];
+
+        $read = $service->inOrder($this->connection(), 'http://plex:32400', $this->show(), 'tvdbAiring');
+
+        self::assertTrue($read->isFailure());
+        self::assertSame('Plex\'s metadata service answered HTTP 503.', $read->getMessage());
     }
 
     public function testAnOrderTheServiceDoesNotKnowIsAFailureAndNoEmptySeries(): void
@@ -180,7 +234,7 @@ final class PlexShowOrdersTest extends TestCase
 
             return self::response('');
         });
-        $http->method('get')->willReturnCallback(function (string $url, array $headers = []): array {
+        $get = function (string $url, array $headers = []): array {
             $this->requests[] = 'GET ' . $url;
             foreach (str_contains($url, 'metadata.provider.plex.tv') ? $headers : [] as $header) {
                 if (is_string($header) && str_starts_with($header, 'X-Plex-Token: ')) {
@@ -189,7 +243,20 @@ final class PlexShowOrdersTest extends TestCase
             }
 
             return $this->answer($url);
-        });
+        };
+        $http->method('get')->willReturnCallback($get);
+        $http->method('getEach')->willReturnCallback(
+            function (array $requests, array $options = [], int $window = 0) use ($get): array {
+                $this->windows[] = $window;
+                $answers = [];
+                foreach ($requests as $key => $request) {
+                    $request = Cast::toStringKeyedArray($request);
+                    $answers[$key] = $get(Cast::toString($request['url'] ?? ''), Cast::toStringList($request['headers'] ?? []));
+                }
+
+                return $answers;
+            },
+        );
 
         return new PlexShowOrders(new PlexApiClient($this->logger, $http), new PlexMetadataClient($http));
     }
@@ -198,7 +265,13 @@ final class PlexShowOrdersTest extends TestCase
     private function answer(string $url): array
     {
         if (str_contains($url, 'metadata.provider.plex.tv')) {
-            return $this->metadataStatus === 200 ? self::container($this->metadata($url)) : self::response('', $this->metadataStatus);
+            $refused = array_find_key($this->metadataStatusOf, static fn(int $status, string $key): bool => str_contains($url, '/' . $key . '/'));
+
+            return match (true) {
+                $refused !== null          => self::response('', $this->metadataStatusOf[$refused]),
+                $this->metadataStatus === 200 => self::container($this->metadata($url)),
+                default                    => self::response('', $this->metadataStatus),
+            };
         }
         $show = fn(string $key, int $library, string $name, string $orders): array => [
             'ratingKey' => $key, 'type' => 'show', 'guid' => self::GUID, 'title' => 'Samurai Jack', 'year' => 2001, 'librarySectionID' => $library, 'librarySectionTitle' => $name,
@@ -223,14 +296,15 @@ final class PlexShowOrdersTest extends TestCase
     /** @return array<string, mixed> */
     private function metadata(string $url): array
     {
-        if (!str_contains($url, 'season1')) {
-            return $this->episodesOfSeason === 0 ? ['size' => 0] : ['totalSize' => 1, 'Metadata' => [['ratingKey' => 'season1', 'index' => 1]]];
+        if (preg_match('#/metadata/season(\d+)/#', $url, $season) !== 1) {
+            return $this->episodesOfSeason === 0 ? ['size' => 0] : ['totalSize' => $this->seasons, 'Metadata' => array_map(static fn(int $index): array => ['ratingKey' => 'season' . $index, 'index' => $index], range(1, $this->seasons))];
         }
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
         $start = (int) ($query['X-Plex-Container-Start'] ?? 0);
         $rows = [];
         for ($number = $start + 1; $number <= min($this->episodesOfSeason, $start + 100); $number++) {
-            $rows[] = ['ratingKey' => 'e' . $number, 'guid' => 'plex://episode/' . $number, 'title' => 'Episode ' . $number, 'parentIndex' => 1, 'index' => $number, 'originallyAvailableAt' => '2001-08-10', 'Guid' => [['id' => 'tvdb://' . (9000 + $number)]]];
+            $key = (int) $season[1] === 1 ? $number : $season[1] . '-' . $number;
+            $rows[] = ['ratingKey' => 'e' . $key, 'guid' => 'plex://episode/' . $key, 'title' => 'Episode ' . $number, 'parentIndex' => (int) $season[1], 'index' => $number, 'originallyAvailableAt' => '2001-08-10', 'Guid' => [['id' => 'tvdb://' . (9000 + $number)]]];
         }
 
         return ['totalSize' => $this->episodesOfSeason, 'Metadata' => $rows];

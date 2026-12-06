@@ -64,6 +64,19 @@ interface MediaServerWatchHistory extends ConnectionPort
     public function readSeries(Connection $connection, string $baseUrl, WatchAccount $account, array $seriesIds): Result;
 
     /**
+     * Every episode of these series for each account given, as {@see readSeries()} reads them for
+     * one, in the order the accounts are given, each by the server's id of the series. A server
+     * that can asks several accounts at once, a few at a time, because a server with dozens of
+     * accounts read one after another keeps a person waiting for dozens of round trips. An account
+     * that cannot be read is a failure of its own, and the others are read all the same.
+     *
+     * @param list<WatchAccount> $accounts
+     * @param list<string> $seriesIds the server's ids of the series
+     * @return list<Result<array<array-key, list<WatchItem>>>>
+     */
+    public function readSeriesOfEach(Connection $connection, string $baseUrl, array $accounts, array $seriesIds): array;
+
+    /**
      * The items given that the server still holds, as the account holds them.
      *
      * @param list<string> $remoteIds

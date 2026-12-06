@@ -43,7 +43,7 @@ class KeptOrderRepository
         foreach (array_chunk($titleIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
             $in = SqlFragment::inList('media_title_id', $chunk, new SqlPlaceholderAllocator());
             $rows = $this->runner->fetchAll(
-                'SELECT media_title_id, server_id, fingerprint, remote_ids, accounts, read_at, summaries_json
+                'SELECT media_title_id, server_id, fingerprint, remote_ids, read_at, summaries_json
                    FROM "runtime"."mediaserver_order_reads"
                   WHERE connection_id = :connection_id AND ' . $in->sql,
                 $in->bindings + [':connection_id' => [$connectionId, SQLITE3_INTEGER]],
@@ -61,7 +61,6 @@ class KeptOrderRepository
                     RowCast::string($row['server_id'] ?? null),
                     RowCast::string($row['fingerprint'] ?? null),
                     $remoteIds === '' ? [] : explode(',', $remoteIds),
-                    RowCast::nullableString($row['accounts'] ?? null),
                     RowCast::int($row['read_at'] ?? null),
                     KeptOrderJson::summaries(RowCast::string($row['summaries_json'] ?? null)),
                 );
@@ -79,7 +78,7 @@ class KeptOrderRepository
     public function find(int $connectionId, int $titleId): Result
     {
         $row = $this->runner->fetchOne(
-            'SELECT server_id, read_at, shows_json, episodes_json, marks_json, accounts
+            'SELECT server_id, read_at, shows_json, episodes_json
                FROM "runtime"."mediaserver_order_reads"
               WHERE connection_id = :connection_id AND media_title_id = :title_id',
             [':connection_id' => [$connectionId, SQLITE3_INTEGER], ':title_id' => [$titleId, SQLITE3_INTEGER]],
@@ -96,8 +95,6 @@ class KeptOrderRepository
             RowCast::int($found['read_at'] ?? null),
             RowCast::string($found['shows_json'] ?? null),
             RowCast::string($found['episodes_json'] ?? null),
-            RowCast::nullableString($found['marks_json'] ?? null),
-            RowCast::nullableString($found['accounts'] ?? null),
         ), KeptOrderRead::class, '', LogLevel::Debug);
     }
 
@@ -113,12 +110,11 @@ class KeptOrderRepository
     {
         $kept = $this->runner->execute(
             'INSERT INTO "runtime"."mediaserver_order_reads"
-                    (connection_id, media_title_id, server_id, fingerprint, remote_ids, accounts, read_at, shows_json, episodes_json, marks_json)
-             VALUES (:connection_id, :title_id, :server_id, :fingerprint, :remote_ids, :accounts, :read_at, :shows, :episodes, :marks)
+                    (connection_id, media_title_id, server_id, fingerprint, remote_ids, read_at, shows_json, episodes_json)
+             VALUES (:connection_id, :title_id, :server_id, :fingerprint, :remote_ids, :read_at, :shows, :episodes)
              ON CONFLICT (connection_id, media_title_id) DO UPDATE SET
                     server_id = excluded.server_id, fingerprint = excluded.fingerprint, remote_ids = excluded.remote_ids,
-                    accounts = excluded.accounts, shows_json = excluded.shows_json, episodes_json = excluded.episodes_json,
-                    marks_json = excluded.marks_json,
+                    shows_json = excluded.shows_json, episodes_json = excluded.episodes_json,
                     summaries_json = CASE WHEN "runtime"."mediaserver_order_reads".read_at = excluded.read_at THEN "runtime"."mediaserver_order_reads".summaries_json ELSE \'{}\' END,
                     read_at = excluded.read_at',
             [
@@ -127,11 +123,9 @@ class KeptOrderRepository
                 ':server_id'     => [$read->serverId, SQLITE3_TEXT],
                 ':fingerprint'   => [$read->fingerprint(), SQLITE3_TEXT],
                 ':remote_ids'    => [implode(',', $read->remoteIds()), SQLITE3_TEXT],
-                ':accounts'      => [$read->accounts, $read->accounts === null ? SQLITE3_NULL : SQLITE3_TEXT],
                 ':read_at'       => [$read->readAt, SQLITE3_INTEGER],
                 ':shows'         => [KeptOrderJson::shows($read->shows), SQLITE3_TEXT],
                 ':episodes'      => [KeptOrderJson::episodes($read->episodes), SQLITE3_TEXT],
-                ':marks'         => [KeptOrderJson::marks($read->marks), $read->marks === null ? SQLITE3_NULL : SQLITE3_TEXT],
             ],
             'keep an episode order read',
             LogCategory::forClass(self::class),
