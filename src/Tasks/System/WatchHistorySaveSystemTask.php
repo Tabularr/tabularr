@@ -6,6 +6,7 @@ namespace App\Tasks\System;
 
 use App\Connections\Registry\Connection;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -100,7 +101,7 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
                 static function (string $account, int $done, int $of) use ($reporter, $steps, $index, $total, $connection): void {
                     // The account's name is in the progress line alone, so the finished row holds counts.
                     $steps->advance($done, $of, 'reading accounts');
-                    $reporter->emit('running', (int) floor(100 * ($index + $done / max(1, $of)) / $total), sprintf('Reading %s on %s.', $account, $connection->name), null, 'info');
+                    $reporter->emit('running', (int) floor(100 * ($index + $done / max(1, $of)) / $total), sprintf('Reading %s on %s.', LogText::name($account), LogText::name($connection->name)), null, 'info');
                 },
                 $stop,
             )->log($this->resultHandler, __METHOD__);

@@ -14,6 +14,7 @@ use App\Core\Diagnostics\AppMemoryProbe;
 use App\Core\Events\EventBuffer;
 use App\Core\Events\EventFlusher;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\TaskLogCapture;
@@ -516,7 +517,7 @@ class TaskWorkerService
         // or leak.
 
         // The status names the task alone. The monitor's Scope card lists the paths.
-        $taskProgressReporter->emit('running', 5, 'Worker started for ' . $definition->getLabel() . '.', $jobPrimaryPath, 'debug');
+        $taskProgressReporter->emit('running', 5, 'Worker started for ' . LogText::name($definition->getLabel()) . '.', $jobPrimaryPath, 'debug');
         // A line of the run's log, which the person reads in the task monitor. The progress row
         // would not keep it, because the next line replaces it.
         $retries = $this->taskJobLifecycleRepository->launchRetriesOf($jobId)->log($this->resultHandler, __METHOD__);

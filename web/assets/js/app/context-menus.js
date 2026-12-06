@@ -3695,6 +3695,12 @@ function updatePathOperationDialog(dialog, replaceDestination = false, clearColl
             resultOutput.innerHTML = pathHtml(displayPath(destinationInput.value));
         }
     }
+    // The field draws its value as typed, so the line under it shows the same path with each
+    // folder name isolated, where a name that turns the text around turns nothing else.
+    const shownDestination = dialog.querySelector("[data-dest-shown] code");
+    if (shownDestination) {
+        shownDestination.innerHTML = pathHtml(displayPath(destinationInput.value));
+    }
     refreshFittedDestination(dialog, mode === "files" && resultSuffix !== "" ? sourceDisplay : "", destinationInput.value);
     if (sourceNameOutput instanceof HTMLElement) {
         sourceNameOutput.textContent = sourceLabel;

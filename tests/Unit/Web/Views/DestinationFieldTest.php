@@ -59,13 +59,30 @@ final class DestinationFieldTest extends TestCase
         );
     }
 
+    /**
+     * An input draws its value as typed, so a folder name that turns the text around reads
+     * backwards in the field, and the line under it shows the same path with each name isolated.
+     */
+    public function testALineUnderTheFieldShowsTheDestinationWithEachNameIsolated(): void
+    {
+        $override = mb_chr(0x202E);
+        $html = $this->render('ctx-path-move-dest', [], '/media/' . $override . 'Movies/x');
+
+        self::assertStringContainsString(
+            '</div>' . "\n" . '<p class="ctx-dialog-note ctx-dialog-dest-shown" data-dest-shown aria-hidden="true">'
+            . '<code>/<bdi>media</bdi>/<bdi>' . $override . 'Movies</bdi>/<bdi>x</bdi></code></p>' . "\n"
+            . '<div id="ctx-path-move-dest-browse"',
+            $html,
+        );
+    }
+
     /** @param list<string> $favoritePaths */
-    private function render(string $inputId, array $favoritePaths): string
+    private function render(string $inputId, array $favoritePaths, string $prefillPath = '/media/Movies'): string
     {
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/ctx-dialog-dest-field.php', [
             'destInputId' => $inputId,
             'destStatusId' => 'status',
-            'prefillPath' => '/media/Movies',
+            'prefillPath' => $prefillPath,
             'favoritePaths' => $favoritePaths,
         ]);
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\System;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -73,7 +74,7 @@ class UpdateLibraryStatisticsSystemTask implements ExecutableTask
         $name = $libraryId !== null ? ($this->libraryRepository->loadNameMap()[$libraryId] ?? '') : '';
         $label = match (true) {
             $libraryId === null => 'all libraries',
-            $name !== ''        => 'the library ' . $name,
+            $name !== ''        => 'the library ' . LogText::name($name),
             default             => 'library #' . $libraryId,
         };
         $this->logger->debug('execute: jobId=' . $context->getJobId() . ' target=' . $label, LogCategory::forClass(self::class));

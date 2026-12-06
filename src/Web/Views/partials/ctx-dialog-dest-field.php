@@ -9,6 +9,9 @@ use App\Web\Presenters\ViewEscape;
  * The destination path field, shared by the universal move and copy dialogs.
  * Browse, Recent and Favorites join the end of the input, as the path-nav bar's buttons
  * sit beside its path, and each opens its region below the field when clicked.
+ * The line under the field shows the same path with each folder name isolated, because an
+ * input draws its value as typed, so a name that turns the text around reads the rest of the
+ * path backwards in the field. A screen reader reads the field, so the line is hidden from it.
  * @param list<string> $favoritePaths Seeds the Favorites star before its panel loads.
  */
 
@@ -18,6 +21,8 @@ $prefillPath = Cast::toString($prefillPath ?? '');
 $destPanelId = $destInputId . '-lists';
 $destBrowseId = $destInputId . '-browse';
 $favoritePathsJson = ViewEscape::jsonAttribute(array_values((array) ($favoritePaths ?? [])));
+require __DIR__ . '/_path-display.php';
+/** @var callable(string): string $showPath */
 
 ?>
 <label class="ctx-dialog-label" for="<?= ViewEscape::escape($destInputId) ?>">Destination Path</label>
@@ -62,4 +67,5 @@ $favoritePathsJson = ViewEscape::jsonAttribute(array_values((array) ($favoritePa
     <div id="<?= ViewEscape::escape($destPanelId) ?>" class="card card--flush ctx-dialog-dest-panel" data-destination-list-panel
          hx-params="mode,_csrf,id,path,label,group,icon" hidden></div>
 </div>
+<p class="ctx-dialog-note ctx-dialog-dest-shown" data-dest-shown aria-hidden="true"><code><?= ViewEscape::shownPath($showPath($prefillPath)) ?></code></p>
 <div id="<?= ViewEscape::escape($destBrowseId) ?>" class="ctx-dialog-browse-region" data-ctx-browse-region hidden></div>
