@@ -87,6 +87,32 @@ final class DirectoryWriteProbeRepositoryTest extends TestCase
     }
 
     /**
+     * A web worker's start leaves its record out after a short wait while another process holds
+     * runtime.db, rather than wait out the whole busy timeout for each folder it probed, and the
+     * next start stores it. A record that must be written still waits.
+     */
+    public function testAStartLeavesItsRecordOutAfterAShortWaitWhileRuntimeDatabaseIsHeld(): void
+    {
+        $repository = $this->repository();
+        $holder = new \App\Core\Database\SqliteConnection($this->tempDir . '/' . RuntimeDatabase::DB_FILE_NAME);
+        self::assertTrue($holder->exec('BEGIN IMMEDIATE'), 'The test could not hold runtime.db.');
+        try {
+            $startedAt = hrtime(true);
+            $left = $repository->record('/srv/tabularr/logs', WriteProbeKind::App, WriteProbeResult::writable(1), unlessBusy: true);
+            $seconds = (hrtime(true) - $startedAt) / 1e9;
+        } finally {
+            $holder->exec('ROLLBACK');
+            $holder->close();
+        }
+
+        self::assertTrue($left->isNoOp(), $left->getMessage());
+        self::assertLessThan(2.0, $seconds, sprintf('The record waited %.2f s for runtime.db.', $seconds));
+        self::assertSame([], $repository->all()->getValue());
+        $this->record($repository, '/srv/tabularr/logs', WriteProbeResult::writable(1));
+        self::assertArrayHasKey('/srv/tabularr/logs', $repository->all()->getValue());
+    }
+
+    /**
      * The next boot answers for this directory, and the last boot stops answering.
      *
      * There is no history, so fixing the permissions and restarting clears the row rather

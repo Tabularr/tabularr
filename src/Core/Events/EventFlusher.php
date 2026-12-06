@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Events;
 
 use App\Config\SettingsRegistry;
+use App\Core\Database\SqliteBusyRetry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\MonotonicClock;
@@ -35,6 +36,12 @@ class EventFlusher
     private ?float $faultFlushedAt = null;
     /** True while a warning or an error waits for a flush the spacing or a transaction held back. */
     private bool $faultPending = false;
+
+    /**
+     * The monotonic time before which a short-wait flush leaves the events in the buffer, because
+     * another process held runtime.db at its last try, or null.
+     */
+    private ?float $busyUntil = null;
 
     public function __construct(
         private readonly EventBuffer $buffer,
@@ -83,9 +90,37 @@ class EventFlusher
         $this->faultPending = true;
     }
 
+    /**
+     * Lands what the process buffered and waits the connection's whole busy timeout for
+     * runtime.db, because nothing flushes after the last flush of a process. A failure warns once
+     * and drops the entries.
+     */
     public function flush(): void
     {
+        $this->land(null);
+    }
+
+    /**
+     * Lands what a request buffered, between two requests of a worker that serves many, and waits
+     * only {@see SettingsRegistry::EVENTS_FLUSH_WAIT_MS} for runtime.db, because the flush runs on
+     * the thread that answers the next page. While another process holds runtime.db longer, the
+     * entries go back to the buffer, and the flushes of the next
+     * {@see SettingsRegistry::EVENTS_BUSY_RETRY_SECONDS} leave them there without asking for the
+     * lock, so the pages wait no longer and no event is lost. Any other failure warns once and
+     * drops the entries, as {@see flush()} does.
+     */
+    public function flushBetweenRequests(): void
+    {
+        $this->land(SettingsRegistry::EVENTS_FLUSH_WAIT_MS);
+    }
+
+    /** Writes the outbox and the drained buffer, waiting `$lockWaitMs` for runtime.db when given. */
+    private function land(?int $lockWaitMs): void
+    {
         $this->outboxFlush->flush();
+        if ($lockWaitMs !== null && $this->runtimeRecentlyBusy()) {
+            return;
+        }
 
         $entries = $this->buffer->drain();
         if ($entries === []) {
@@ -96,8 +131,17 @@ class EventFlusher
         // and the announcement still reach the file logs without re-entering this buffer.
         $this->buffer->suppress(true);
         try {
-            $result = $this->repository->insertBatch($entries, $this->coalesceCutoff());
+            $result = $this->repository->insertBatch($entries, $this->coalesceCutoff(), $lockWaitMs);
             if ($result->isFailure()) {
+                if ($lockWaitMs !== null && SqliteBusyRetry::isBusyOrLockedError(0, $result->getMessage())) {
+                    $this->buffer->requeue($entries);
+                    $this->busyUntil = $this->clock->now() + SettingsRegistry::EVENTS_BUSY_RETRY_SECONDS;
+                    $this->logger->debug(
+                        sprintf('Another connection held runtime.db for more than %d ms, so %d events wait for the next flush.', $lockWaitMs, count($entries)),
+                        LogCategory::forClass(self::class),
+                    );
+                    return;
+                }
                 if (!$this->warned) {
                     $this->resultHandler->log($result, __METHOD__);
                     $this->logger->warning(
@@ -120,9 +164,10 @@ class EventFlusher
      * Lands what a running task has buffered so far, so the Events page shows it before the
      * task ends.
      *
-     * It does nothing while a transaction is open on the shared connection, and entries a
-     * write refuses go back to the buffer for the next flush, so a mid-run flush never warns
-     * and never loses an event. The process's closing {@see flush()} reports a lasting failure.
+     * It does nothing while a transaction is open on the shared connection, it waits only
+     * {@see SettingsRegistry::EVENTS_FLUSH_WAIT_MS} for runtime.db, and entries a write refuses go
+     * back to the buffer for the next flush, so a mid-run flush never holds up the task for
+     * long, never warns, and never loses an event. The process's closing {@see flush()} reports a lasting failure.
      *
      * It returns true when the buffer is empty afterwards, and false when it waited out a
      * transaction or put refused entries back.
@@ -133,6 +178,9 @@ class EventFlusher
             return false;
         }
         $this->outboxFlush->flushDuringRun();
+        if ($this->runtimeRecentlyBusy()) {
+            return false;
+        }
 
         $entries = $this->buffer->drain();
         if ($entries === []) {
@@ -142,9 +190,12 @@ class EventFlusher
 
         $this->buffer->suppress(true);
         try {
-            $result = $this->repository->insertBatch($entries, $this->coalesceCutoff());
+            $result = $this->repository->insertBatch($entries, $this->coalesceCutoff(), SettingsRegistry::EVENTS_FLUSH_WAIT_MS);
             if ($result->isFailure()) {
                 $this->buffer->requeue($entries);
+                if (SqliteBusyRetry::isBusyOrLockedError(0, $result->getMessage())) {
+                    $this->busyUntil = $this->clock->now() + SettingsRegistry::EVENTS_BUSY_RETRY_SECONDS;
+                }
                 return false;
             }
             $this->faultPending = false;
@@ -155,6 +206,21 @@ class EventFlusher
         } finally {
             $this->buffer->suppress(false);
         }
+    }
+
+    /**
+     * True while the last short-wait flush found runtime.db held by another process less than
+     * {@see SettingsRegistry::EVENTS_BUSY_RETRY_SECONDS} ago, so the next one leaves the events in
+     * the buffer without asking for the lock.
+     */
+    private function runtimeRecentlyBusy(): bool
+    {
+        if ($this->busyUntil !== null && $this->clock->now() < $this->busyUntil) {
+            return true;
+        }
+        $this->busyUntil = null;
+
+        return false;
     }
 
     /** The oldest `last_at` a stored row may carry and still absorb a repeat. */

@@ -766,7 +766,10 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
      * that sorts first, its files, and the folders its name holds in other capital letters, or null
      * when the view is not kept, is stale, or holds another number of files than `$files`, the count
      * the same page read from it a moment before. A write that landed since is left to the next
-     * page, as the count is, so the page's folders and its count agree. A page reads them in place
+     * page, as the count is, so the page's folders and its count agree. Only a page whose count
+     * {@see totals()} answered reads them, because a view that could not be brought up to date,
+     * such as while another connection held runtime.db, still holds the folders from before the
+     * writes it missed, and a file moved from one folder to another keeps the number of files. A page reads them in place
      * of grouping every file of the view again, which took about 400 ms for a view of 700,000 files
      * after each commit of a scan, and up to 1.2 s while the commits went on.
      *
