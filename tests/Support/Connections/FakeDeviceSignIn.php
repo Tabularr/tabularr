@@ -43,6 +43,11 @@ final class FakeDeviceSignIn implements SignInDevices
         return true;
     }
 
+    public function approvalSite(): string
+    {
+        return '';
+    }
+
     public function needsAddress(): bool
     {
         return false;

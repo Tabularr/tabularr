@@ -777,6 +777,16 @@
     overflow-wrap: anywhere;
 }
 
+/* What a sign-in on another site does in the desktop window, where its page opens in the web
+   browser. The shell puts is-desktop-shell on <html>, and a browser tab never shows the line. */
+.setup-conn__line--desktop {
+    display: none;
+}
+
+.is-desktop-shell .setup-conn__line--desktop {
+    display: block;
+}
+
 .setup-conn__fields {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;

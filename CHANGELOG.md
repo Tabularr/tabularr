@@ -263,6 +263,11 @@ All notable changes to this project are documented here. The format follows
   approval.** The window opens plex.tv in the computer's web browser, which holds no Tabularr
   session, so the sign-in no longer asks plex.tv to send that browser back to Tabularr. Sign In
   with Plex in a browser tab still returns to Tabularr.
+- **Desktop — Sign In with Plex in the desktop window says when to come back.** plex.tv's page
+  after the approval says only that you signed in and may close the window, and never names
+  Tabularr. Before the browser opens, the Plex Account row of the connection dialog, the line under
+  a Plex that Setup found, and the dialog's status line say that plex.tv opens in your web browser
+  and that you come back to this window once plex.tv says that you signed in.
 - **Performance — Set Episode Order in Plex ends a series as soon as Plex has applied its order.**
   After it changes a series, Tabularr asks Plex every half second whether it is still updating
   metadata, and reads the series once it is done, rather than reading the series every 3 seconds

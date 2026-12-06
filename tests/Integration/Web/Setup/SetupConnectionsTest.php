@@ -87,6 +87,10 @@ final class SetupConnectionsTest extends SettingsControllerFixture
 
         self::assertStringNotContainsString('To use a key of your own instead', $html);
         self::assertStringContainsString('Sign in as an administrator of the Jellyfin server at the address above', $html);
+        // In the desktop window plex.tv opens in the web browser, and its page says only that the
+        // sign-in succeeded, so the Account row says there, before the click, to come back.
+        self::assertStringContainsString('"site":"plex.tv"', $html);
+        self::assertStringContainsString('"signInHelpInBrowser":{"plex":"Sign In with Plex opens plex.tv in your web browser. Once plex.tv says that you signed in, come back to this window, where you choose your server.', $html);
         self::assertMatchesRegularExpression(
             '~<div class="field modal-form-row" id="connection-sign-in-row-after" hidden>.*?<div class="modal-form-control" id="connection-sign-in-after"></div>\s*</div>\s*'
                 . preg_quote(OrDivider::html(['id' => 'connection-sign-in-or', 'hidden' => true]), '~') . '.*?<div class="field modal-form-row" id="connection-api-key-row">~s',
@@ -416,6 +420,7 @@ final class SetupConnectionsTest extends SettingsControllerFixture
         self::assertStringContainsString('data-server-id="f3a9c0e1d2b4a6c8"', $html);
         self::assertStringContainsString('data-action="setup.account-sign-in"', $html);
         self::assertStringContainsString('Sign In with Plex</button>', $html);
+        self::assertStringContainsString('<span class="setup-conn__line setup-conn__line--desktop">Sign In with Plex opens plex.tv in your web browser. Once plex.tv says that you signed in, come back to this window.</span>', $html, 'The desktop window says before the click where to go once plex.tv says it is done.');
         self::assertStringContainsString('data-connect-with="account"', $html);
         self::assertStringContainsString('Find the key under Get Info → View XML on any title in Plex Web.', $html, 'A found Plex takes a pasted key too.');
         self::assertStringContainsString('>Visit support.plex.tv</a>', $html);

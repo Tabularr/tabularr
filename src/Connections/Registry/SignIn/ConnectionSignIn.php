@@ -26,6 +26,12 @@ interface ConnectionSignIn extends ConnectionPort
     public function returnsHere(): bool;
 
     /**
+     * The site whose page approves the sign-in, such as plex.tv, which the dialog names when that
+     * page opens in the web browser, or "" when the server itself approves it.
+     */
+    public function approvalSite(): string;
+
+    /**
      * Whether the sign-in asks the server at the address entered, so the dialog offers it under
      * the key once there is one. A sign-in that finds the address offers it first.
      */

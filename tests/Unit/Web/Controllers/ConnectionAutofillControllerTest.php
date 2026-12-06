@@ -281,6 +281,11 @@ final class ConnectionAutofillControllerTest extends TestCase
                 return true;
             }
 
+            public function approvalSite(): string
+            {
+                return '';
+            }
+
             public function needsAddress(): bool
             {
                 return false;
