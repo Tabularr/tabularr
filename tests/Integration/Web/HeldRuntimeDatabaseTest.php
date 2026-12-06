@@ -13,6 +13,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Logging\BootError;
 use App\Kernel\Bootstrap;
 use App\Web\Http\Request;
+use App\Web\Query\KeptFolderViews;
 use App\Web\WebKernel;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -114,6 +115,134 @@ final class HeldRuntimeDatabaseTest extends TestCase
         }
 
         self::assertSame([], $problems, implode("\n", $problems) . "\nMeasured: " . (string) json_encode($measured));
+    }
+
+    /**
+     * The whole Media page, with the counts every page shows, answers within a few short waits
+     * while another process holds runtime.db, as the rows of the table do. The stored counts are
+     * kept in runtime.db, and storing one, or settling the count of the moved titles in a
+     * transaction that also locked runtime.db, waited out the whole busy timeout, so the page took
+     * over a minute. The events a request buffers are flushed to runtime.db after it, which still
+     * waits, so the page is read in a request that logs none.
+     */
+    public function testTheMediaPageAnswersWithinShortWaitsWhileAnotherProcessHoldsRuntimeDatabase(): void
+    {
+        $kernel = new WebKernel(new Bootstrap());
+        $kernel->warmRuntimeBootstrap();
+        $this->seed();
+        $this->servePage($kernel, '/media');
+        $free = $this->servePage($kernel, '/media');
+        // A write to what the counts read, so the page counts them again rather than read them.
+        $db = new SqliteConnection($this->root . '/db/tabularr.db');
+        self::assertTrue($db->exec('UPDATE media_files SET file_size = file_size + 1 WHERE id = 1'));
+        self::assertTrue($db->exec('UPDATE media_title_move_pairs SET open = open WHERE 0'));
+        $db->close();
+
+        $holder = new SqliteConnection($this->root . '/db/' . RuntimeDatabase::DB_FILE_NAME, SQLITE3_OPEN_READWRITE);
+        self::assertTrue($holder->exec('BEGIN EXCLUSIVE'), 'The test could not hold runtime.db.');
+        try {
+            $held = $this->servePage($kernel, '/media');
+        } finally {
+            $holder->exec('ROLLBACK');
+            $holder->close();
+        }
+
+        self::assertSame(200, $held['status'], substr($held['body'], 0, 300));
+        self::assertLessThan($free['seconds'] + self::ALLOWED_EXTRA_SECONDS, $held['seconds'], sprintf("The Media page took %.2f s while runtime.db was held, against %.2f s with it free. The writes that waited:
+%s", $held['seconds'], $free['seconds'], $this->slowWrites()));
+    }
+
+    /** The log's lines about a statement that took a second or more, or a lock it waited out. */
+    private function slowWrites(): string
+    {
+        $lines = [];
+        foreach (glob($this->root . '/log/*.log') ?: [] as $log) {
+            foreach (file($log, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+                if (preg_match('/Slow statement: .* took \d{4,}|database is locked|afterRequest took \d{4,}|\[WARNING\]|\[ERROR\]/', $line) === 1) {
+                    $lines[] = substr($line, 0, 300);
+                }
+            }
+        }
+
+        return implode("
+", array_slice(array_values(array_unique($lines)), 0, 40));
+    }
+
+    /**
+     * Serves the page `$path` as a browser asks for it and runs the work its answer leaves for
+     * after it is sent.
+     *
+     * @return array{seconds: float, status: int, body: string}
+     */
+    private function servePage(WebKernel $kernel, string $path): array
+    {
+        $startedAt = hrtime(true);
+        $response = $kernel->handle(new Request('GET', $path, [], ['Accept' => 'text/html']));
+        foreach ($response->afterSendWork() as $work) {
+            $work();
+        }
+
+        return ['seconds' => (hrtime(true) - $startedAt) / 1e9, 'status' => $response->getStatusCode(), 'body' => $response->getBody()];
+    }
+
+    /**
+     * A kept view that a held runtime.db keeps from being brought up to date is not read at all,
+     * so a file that moved to another folder, or whose record changed, shows where it is now in
+     * every view, both while runtime.db is held and after it is freed. A move keeps the number of
+     * files, which is the one thing the Folder view's kept folders were checked against.
+     */
+    public function testAChangeMadeBeforeRuntimeDatabaseIsHeldShowsInEveryViewWhileItIsHeldAndAfter(): void
+    {
+        $app = new Bootstrap();
+        $kernel = new WebKernel($app);
+        $kernel->warmRuntimeBootstrap();
+        $this->seed();
+        $problems = [];
+        foreach (self::VIEWS as $index => $view) {
+            $size = 100 + $index;
+            $this->serve($kernel, $view, $size);
+            $kept = $app->getContainer()->get(KeptFolderViews::class);
+            self::assertInstanceOf(KeptFolderViews::class, $kept);
+            $kept->buildBeforeRun();
+            $this->serve($kernel, $view, $size);
+            $this->serve($kernel, $view, $size);
+
+            $db = new SqliteConnection($this->root . '/db/tabularr.db');
+            $moved = $index + 1;
+            $from = $db->querySingle('SELECT file_path FROM media_files WHERE id = ' . $moved);
+            self::assertIsString($from);
+            $to = $this->root . '/media/Shows/Show Three/Season 0' . (3 + $index) . '/moved ' . $view . '.mkv';
+            $statement = $db->prepare('UPDATE media_files SET file_path = :path, filename = :name, file_size = file_size + 1 WHERE id = :id');
+            self::assertNotFalse($statement);
+            $statement->bindValue(':path', $to, SQLITE3_TEXT);
+            $statement->bindValue(':name', basename($to), SQLITE3_TEXT);
+            $statement->bindValue(':id', $moved, SQLITE3_INTEGER);
+            self::assertNotFalse($statement->execute(), $db->lastErrorMsg());
+            $db->close();
+
+            $holder = new SqliteConnection($this->root . '/db/' . RuntimeDatabase::DB_FILE_NAME, SQLITE3_OPEN_READWRITE);
+            self::assertTrue($holder->exec('BEGIN EXCLUSIVE'), 'The test could not hold runtime.db.');
+            try {
+                $held = $this->serve($kernel, $view, $size);
+            } finally {
+                $holder->exec('ROLLBACK');
+                $holder->close();
+            }
+            $after = $this->serve($kernel, $view, $size);
+            $fresh = $this->serve($kernel, $view, $size + 1000);
+            $fresh['body'] = str_replace((string) ($size + 1000), (string) $size, $fresh['body']);
+            if ($view !== 'posters' && !str_contains($held['body'], basename($to))) {
+                $problems[] = sprintf('The %s view did not list the moved file while runtime.db was held.', $view);
+            }
+            if ($held['body'] !== $after['body']) {
+                $problems[] = sprintf("The %s view answered other rows while runtime.db was held than after it was freed:\nheld:  %s\nafter: %s", $view, substr($held['body'], 0, 1500), substr($after['body'], 0, 1500));
+            }
+            if ($after['body'] !== $fresh['body']) {
+                $problems[] = sprintf("The %s view answered other rows after runtime.db was freed than a view never kept:\nafter: %s\nfresh: %s", $view, substr($after['body'], 0, 1500), substr($fresh['body'], 0, 1500));
+            }
+        }
+
+        self::assertSame([], $problems, implode("\n", $problems));
     }
 
     /**

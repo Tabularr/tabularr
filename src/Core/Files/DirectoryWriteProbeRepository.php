@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Files;
 
 use App\Config\Config;
+use App\Config\SettingsRegistry;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
@@ -12,6 +13,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -47,6 +49,7 @@ class DirectoryWriteProbeRepository implements DirectoryWriteAccess
 {
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $sqliteStatementRunner;
+    private readonly SqliteTransactionRunner $transactions;
 
     public function __construct(
         MainDatabase                  $mainDatabase,
@@ -62,6 +65,7 @@ class DirectoryWriteProbeRepository implements DirectoryWriteAccess
             $logger,
             SqliteRetryPolicy::defaultWrite(),
         );
+        $this->transactions = $sqliteRunnerFactory->createTransactionRunner($this->db, $logger);
     }
 
     /**
@@ -76,9 +80,15 @@ class DirectoryWriteProbeRepository implements DirectoryWriteAccess
      * missing is asked about every minute, and a commit per answer would drop every TEMP set
      * a web worker keeps on its connection.
      *
+     * With `$unlessBusy`, which a web worker's start passes, the write waits at most
+     * {@see SettingsRegistry::RUNTIME_CACHE_WRITE_WAIT_MS} for runtime.db's write lock and is
+     * left out after it, because the next start probes the folders again, and a start that waited
+     * out the whole busy timeout for each folder kept the worker from every page for minutes
+     * while another process held runtime.db.
+     *
      * @return Result<null>
      */
-    public function record(string $path, WriteProbeKind $kind, WriteProbeResult $result): Result
+    public function record(string $path, WriteProbeKind $kind, WriteProbeResult $result, bool $unlessBusy = false): Result
     {
         $normalized = PathNormalizer::normalize($path);
         if ($normalized === '') {
@@ -114,12 +124,30 @@ class DirectoryWriteProbeRepository implements DirectoryWriteAccess
         $stmt->bindValue(':now', DbClock::now(), SQLITE3_TEXT);
         $stmt->bindValue(':by', $this->config->getScriptName(), SQLITE3_TEXT);
 
-        if ($this->sqliteStatementRunner->executeWrite($stmt, 'DirectoryWriteProbeRepository record') === false) {
+        $changed = null;
+        $write = function () use ($stmt, &$changed): bool {
+            if ($this->sqliteStatementRunner->executeWrite($stmt, 'DirectoryWriteProbeRepository record') === false) {
+                return false;
+            }
+            $changed = $this->db->changes();
+
+            return true;
+        };
+        $written = $unlessBusy
+            ? $this->transactions->runImmediateOnUnlessBusy('runtime', 'directory_write_probes', $write, 'record a write probe', SettingsRegistry::RUNTIME_CACHE_WRITE_WAIT_MS)
+            : $write();
+        // A write that never ran was left out while another connection held runtime.db, and
+        // any other reason it could not begin is logged as an error by the transaction runner.
+        if ($written !== true && $unlessBusy && $changed === null) {
+            return Result::noOp('The write probe for ' . $normalized . ' was not stored, because another connection is writing runtime.db, so the next start stores it.', LogLevel::Debug)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($written !== true) {
             return Result::databaseFailure(
                 'Failed to store a write probe for ' . $normalized,
             )->withCategory(LogCategory::forClass(self::class));
         }
-        if ($this->db->changes() === 0) {
+        if ($changed === 0) {
             return Result::success('Write probe unchanged.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }

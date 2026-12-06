@@ -227,6 +227,16 @@ lock `tabularr.db` and hold up its writers, such as a scan, for the flush. It be
 and runs a no-row update on `runtime.events` first, so it holds the write lock before its
 coalescing lookup reads anything.
 
+A flush between two requests of a FrankenPHP worker, through `flushBetweenRequests()`, and a
+running task's `flushDuringRun()` wait at most `SettingsRegistry::EVENTS_FLUSH_WAIT_MS`, 250 ms,
+for that lock, because each runs on the thread that answers the next page or carries on the task,
+and a page that logged a warning while another process held `runtime.db` held its worker for the
+whole busy timeout. While the lock stays held, the entries go back to the buffer, and the flushes
+of the next `SettingsRegistry::EVENTS_BUSY_RETRY_SECONDS` leave them there without asking again.
+A process that serves one request, a command-line process's closing flush, and the last flush of
+a worker whose request loop ends, through `WebKernel::flushEventsBeforeExit()`, wait the whole
+busy timeout, because nothing flushes after them.
+
 Each flush first writes the notification outbox through the
 `OutboxFlush` port, so a warning about dropped notifications lands in the same flush. A batch
 task also writes the outbox after each batch through `OutboxFlush::flushDuringRun()`, so its

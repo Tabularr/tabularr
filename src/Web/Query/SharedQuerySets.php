@@ -260,12 +260,17 @@ class SharedQuerySets
         if (count($this->touched) > 4 * self::VIEWS_KEPT) {
             $this->touched = array_slice($this->touched, -self::VIEWS_KEPT, null, true);
         }
-        $this->unlessBusy(fn(): bool => $this->runner->execute(
+        $written = $this->unlessBusy(fn(): bool => $this->runner->execute(
             'UPDATE "runtime"."cache_query_sets" SET read_at = :now WHERE id = :id',
             [':now' => [$this->now(), SQLITE3_INTEGER], ':id' => [$id, SQLITE3_INTEGER]],
             'shared query set read',
             LogCategory::forClass(self::class),
         )->log($this->resultHandler, __METHOD__)->isSuccess(), 'note shared query set read');
+        // A read time left out, because another connection held runtime.db or the write failed,
+        // is written at the next read rather than half a minute later.
+        if ($written !== true) {
+            unset($this->touched[$id]);
+        }
     }
 
     /**

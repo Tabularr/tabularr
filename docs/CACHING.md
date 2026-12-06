@@ -168,7 +168,11 @@ journal, which DATABASE.md "Change journal" describes, and from the `media_files
 highest the view saw, runs only those files through the view's filter again with
 `FolderGroupQueryBuilder::buildMembershipQuery()`, and moves each file that left the view, joined
 it, or moved to another folder, so the totals equal those of a full count. The page then reads its
-folders from the kept view as well, so it reads none of the view's other files.
+folders from the kept view as well, so it reads none of the view's other files. A page whose count
+the kept view could not answer, such as while another process held `runtime.db` and the view's
+update was left out, counts its folders itself and reads none from the view, because the view
+still holds the folders from before the writes it missed, and a file that moved to another folder
+leaves the number of files the same.
 
 A view is built as a task run starts, before the run's first write, when a page read it in the
 last day, the first time it is counted while a task run is running otherwise, and as a run ends for
