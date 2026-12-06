@@ -2587,13 +2587,6 @@ final class SettingsRegistry
      * series before, so five series share that second and a row still shows every few seconds.
      */
     public const int SET_EPISODE_ORDER_READ_BATCH = 5;
-    /**
-     * How long the Set Episode Order in Plex dialog keeps a server's list of watch accounts, which
-     * Plex answers through plex.tv in about a second. The requests of one open and of the pages a
-     * person turns to share the list, and each open of the dialog lists the accounts again, so an
-     * account that came or went is seen at the next open, or after two minutes in an open dialog.
-     */
-    public const int SET_EPISODE_ORDER_ACCOUNTS_SECONDS = 120;
     /** A `.plexmatch` larger than this is someone else's, unread. The app's own of 20,000 lines is about 2 MB. */
     public const int PLEXMATCH_MAX_BYTES = 16 * 1024 * 1024;
     /** How long a run waits for Plex to show a series by its changed `.plexmatch`. An idle Plex takes about a second. */

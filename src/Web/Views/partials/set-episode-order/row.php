@@ -44,7 +44,7 @@ $badges = $preview->problem === '' ? $preview->markBadges() : [];
 $orderLabel = $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New Order';
 ?>
 <tr<?= $can ? '' : ' class="is-disabled"' ?> data-set-order-read data-set-order-order="<?= ViewEscape::escape($preview->wish()) ?>"
-    data-set-order-not-right="<?= (int) ($preview->plan?->notRight() ?? 0) ?>" data-set-order-mixes="<?= (int) ($preview->mixes() + $preview->moves()) ?>"<?= $preview->preservesWatchHistory() ? ' data-set-order-preserve' : '' ?><?= $can ? '' : ' data-set-order-blocked' ?><?= $preview->kept ? ' data-set-order-kept' : '' ?>>
+    data-set-order-not-right="<?= (int) ($preview->plan?->notRight() ?? 0) ?>" data-set-order-mixes="<?= (int) $preview->marksCanMove() ?>"<?= $preview->preservesWatchHistory() ? ' data-set-order-preserve' : '' ?><?= $can ? '' : ' data-set-order-blocked' ?><?= $preview->kept ? ' data-set-order-kept' : '' ?>>
     <td class="data-table__fit so-check"><input type="checkbox"<?= $can ? '' : ' disabled' ?> aria-label="<?= ViewEscape::escape($preview->name) ?>" data-set-order-check data-action-change="set-episode-order.checked"><template data-set-order-confirm>
         <td class="so-name"><span class="so-name__text"<?= ValueTitle::attribute($preview->name) ?>><?= ViewEscape::escape($preview->name) ?></span></td>
         <td class="so-order" data-so-label="<?= $orderLabel ?>"><span class="so-order-name"><?= ViewEscape::escape($orderName) ?></span><?php if ($orderKind !== ''): ?> <span class="so-order-kind"><?= ViewEscape::escape($orderKind) ?></span><?php endif; ?></td>

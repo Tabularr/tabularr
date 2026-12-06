@@ -25,7 +25,7 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
      */
     public function testAnOrderPlexDoesNotOfferPointsAtTheEpisodesAreaOfReviewMatches(): void
     {
-        $preview = new OrderPreview(7, 'Show', [], null, '', null, null, best: 'TMDB DVD Order');
+        $preview = new OrderPreview(7, 'Show', [], null, '', null, best: 'TMDB DVD Order');
 
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
             'preview'    => $preview,
@@ -51,7 +51,7 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
     public function testTheCalloutAndLookForNewOrdersNameTmdb(): void
     {
         $show = new ServerShow('900', 'plex://show/1', 'Show', 2002, '2', 'TV Shows', 'tmdbAiring', [new ShowOrder('tmdbAiring', 'The Movie Database (Aired)')], 'tmdbAiring', null, 4);
-        $preview = new OrderPreview(7, 'Show', [$show], null, '', null, null, groupsMissing: true, readAt: 1_700_000_000);
+        $preview = new OrderPreview(7, 'Show', [$show], null, '', null, groupsMissing: true, readAt: 1_700_000_000);
 
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
             'preview'       => $preview,
@@ -82,7 +82,7 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
             '900' => [self::episode('1', 'Serenity', 'Serenity'), self::episode('2', 'The Train Job', 'Bushwhacked'), self::episode('3', 'Bushwhacked', 'The Train Job')],
             '901' => [self::episode('11', 'Serenity', 'Serenity')],
         ]);
-        $preview = new OrderPreview(7, 'Firefly', $plan->shows, 'tvdbDvd', '', $plan, null);
+        $preview = new OrderPreview(7, 'Firefly', $plan->shows, 'tvdbDvd', '', $plan);
 
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
             'preview'    => $preview,

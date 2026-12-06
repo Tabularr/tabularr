@@ -545,17 +545,15 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         self::assertEquals($before, $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue());
     }
 
-    public function testThePreviewSaysWhatEachFileBecomesAndWhichMarksMix(): void
+    /** The plan says whose watch marks would mix with no account read, which is how the dialog counts them. */
+    public function testThePreviewSaysWhatEachFileBecomesAndWhoseMarksWouldMix(): void
     {
-        $this->server->mark('1', '5102', new WatchState(true, 1));
         $plan = $this->plan('tvdbDvd');
-        $marks = $this->markReader()->read($this->orderServer(), $plan->shows)->getValue();
 
         self::assertSame(['One', 'Two', 'Three', 'Four'], array_map(static fn($episode): string => $episode->held->name ?? '', $plan->of()));
         self::assertSame([false, true, true, true], array_map(static fn($episode): bool => $episode->changes(), $plan->of()));
-        self::assertSame([false, true, true, false], array_map(static fn($episode): bool => $marks->mixOn($episode), $plan->of()));
-        self::assertSame(2, $marks->mixes($plan));
-        self::assertSame(['Robin'], array_values(array_intersect_key($marks->names, $marks->on('5102'))));
+        self::assertSame([false, true, true, false], array_map(static fn($episode): bool => $episode->mixes(), $plan->of()));
+        self::assertSame([], $this->server->reads, 'No account is read for a plan.');
     }
 
     public function testAPreviewCountsAFileThatBecomesUnmatched(): void

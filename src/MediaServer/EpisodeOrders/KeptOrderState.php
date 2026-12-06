@@ -12,7 +12,6 @@ final readonly class KeptOrderState
 {
     /**
      * @param list<string> $remoteIds The server's ids of the series' shows.
-     * @param string|null $accounts The accounts its marks were read for, null with no marks.
      * @param array<string, KeptOrderSummary> $summaries By the order the dialog asked for, see {@see OrderTarget::summaryKey()}.
      */
     public function __construct(
@@ -20,7 +19,6 @@ final readonly class KeptOrderState
         public string $serverId,
         public string $fingerprint,
         public array $remoteIds,
-        public ?string $accounts,
         public int $readAt,
         public array $summaries,
     ) {}

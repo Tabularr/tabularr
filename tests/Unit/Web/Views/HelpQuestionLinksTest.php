@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
+use App\Connections\Registry\Connection;
+use App\Core\Utils\DateFormatter;
+use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\ShowOrder;
-use App\MediaServer\WatchHistory\UnreadWatchAccount;
 use App\MediaServer\WatchHistory\WatchHistorySave;
 use App\Web\Controllers\SetEpisodeOrderController;
 use App\Web\Help\HelpSubject;
@@ -41,7 +43,7 @@ final class HelpQuestionLinksTest extends TestCase
     {
         $shows = [self::show('100', 'Series'), self::show('200', 'Series 4K')];
         $html = $this->render('partials/set-episode-order/series.php', [
-            'preview'    => new OrderPreview(7, 'Show', $shows, null, '', null, null, best: 'TMDB DVD Order'),
+            'preview'    => new OrderPreview(7, 'Show', $shows, null, '', null, best: 'TMDB DVD Order'),
             'mode'       => SetEpisodeOrderController::SET,
             'connection' => 'plex_main',
             'allowed'    => true,
@@ -55,7 +57,7 @@ final class HelpQuestionLinksTest extends TestCase
     {
         $shows = [self::show('100', 'Series'), self::show('200', 'Series 4K'), self::show('300', 'Series Kids')];
         $html = $this->render('partials/set-episode-order/series.php', [
-            'preview'    => new OrderPreview(7, 'Show', $shows, null, '', null, null),
+            'preview'    => new OrderPreview(7, 'Show', $shows, null, '', null),
             'mode'       => SetEpisodeOrderController::SET,
             'connection' => 'plex_main',
             'allowed'    => true,
@@ -64,19 +66,29 @@ final class HelpQuestionLinksTest extends TestCase
         self::assertStringContainsString(self::link(HelpSubject::EpisodeOrderTwoLibraries, 'What does a series in several libraries mean?'), $html);
     }
 
-    public function testAccountsThatCannotBePutBackAskWhy(): void
+    /** The dialog reads no account, so Preserve Watch History asks why an account can be left out, before Set Order names one. */
+    public function testPreserveWatchHistoryAsksWhyAnAccountCannotBePutBack(): void
     {
-        $one = $this->render('partials/set-episode-order/accounts.php', [
-            'accounts' => ['names' => [], 'unread' => [new UnreadWatchAccount('Sam', 'Plex gives Tabularr no access to it.')]],
-            'problem'  => '',
-        ]);
-        $two = $this->render('partials/set-episode-order/accounts.php', [
-            'accounts' => ['names' => [], 'unread' => [new UnreadWatchAccount('Sam', 'Plex gives Tabularr no access to it.'), new UnreadWatchAccount('Alex', 'Plex gives Tabularr no access to it.')]],
-            'problem'  => '',
+        $connection = new Connection('plex_main', 'Plex', 'plex', true, '127.0.0.1', 32400, false, '', 'key', '');
+        $html = $this->render('partials/set-episode-order/dialog.php', [
+            'mode'         => SetEpisodeOrderController::SET,
+            'group'        => null,
+            'titleIds'     => [7],
+            'connections'  => [$connection],
+            'connection'   => $connection,
+            'targets'      => [new OrderTarget(7, 'Show', ['100'], '')],
+            'art'          => null,
+            'wish'         => '',
+            'kept'         => [],
+            'checked'      => [],
+            'pageSize'     => 20,
+            'refusal'      => '',
+            'putBackNote'  => '',
+            'putBackPlace' => '',
+            'dates'        => new DateFormatter(),
         ]);
 
-        self::assertStringContainsString(self::link(HelpSubject::EpisodeOrderUnreadAccounts, 'Why can this account not be put back?'), $one);
-        self::assertStringContainsString(self::link(HelpSubject::EpisodeOrderUnreadAccounts, 'Why can these accounts not be put back?'), $two);
+        self::assertStringContainsString(self::link(HelpSubject::EpisodeOrderUnreadAccounts, 'Why can some accounts not be put back?'), $html);
     }
 
     public function testARestoreToAServerThatTakesNoDateAsksWhyAMarkShowsWatchedToday(): void

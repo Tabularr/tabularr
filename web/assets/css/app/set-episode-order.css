@@ -137,31 +137,6 @@
     align-items: baseline;
 }
 
-/* A mix comes first as a badge and the accounts after it on the same line, cut where they do not
-   fit, so every row is one line tall. */
-.so-watch {
-    min-width: 190px;
-    font-size: var(--text-caption);
-}
-
-.so-watch__line {
-    display: flex;
-    gap: var(--space-3);
-    align-items: center;
-    min-width: 0;
-}
-
-.so-watch__line > .badge {
-    flex: none;
-}
-
-.so-watch__names {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 .so-name {
     min-width: 190px;
     white-space: nowrap;
@@ -392,18 +367,10 @@
         width: 8.5rem;
     }
 
-    .so-episodes__watch {
-        width: 15rem;
-    }
-
     .so-episodes > tbody > tr > td {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-    }
-
-    .so-episodes .so-watch {
-        min-width: 0;
     }
 }
 

@@ -20,8 +20,6 @@ use App\MediaServer\EpisodeOrders\KeptOrderState;
 use App\MediaServer\EpisodeOrders\KeptOrderSummary;
 use App\MediaServer\EpisodeOrders\OrderChange;
 use App\MediaServer\EpisodeOrders\OrderChangeRepository;
-use App\MediaServer\EpisodeOrders\OrderMarkReader;
-use App\MediaServer\EpisodeOrders\OrderMarks;
 use App\MediaServer\EpisodeOrders\OrderServer;
 use App\MediaServer\EpisodeOrders\OrderServerFactory;
 use App\MediaServer\EpisodeOrders\OrderTarget;
@@ -30,8 +28,6 @@ use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\OrderWishKind;
 use App\MediaServer\EpisodeOrders\ServerShow;
 use App\MediaServer\EpisodeOrders\TimedShowOrders;
-use App\MediaServer\WatchHistory\UnreadWatchAccount;
-use App\MediaServer\WatchHistory\WatchAccount;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\OrderPreview;
 
@@ -53,7 +49,6 @@ class SetEpisodeOrderPreview
         private readonly OrderTargetRepository $targets,
         private readonly OrderChangeRepository $changes,
         private readonly EpisodeOrderPlanner $planner,
-        private readonly OrderMarkReader $markReader,
         private readonly ConnectionRepository $connections,
         private readonly EpisodeOrderReview $review,
         private readonly KeptOrderRepository $kept,
@@ -131,11 +126,11 @@ class SetEpisodeOrderPreview
     }
 
     /**
-     * Several series, each in the order asked for it, by title id. They share one reading of the
-     * server's accounts, which Plex answers through plex.tv in about a second. With `$keptOnly` a
-     * series is drawn from its kept read alone, and one whose kept read lacks something the order
-     * asked for needs, such as the listing of that order or the watch marks, is left out, so Plex
-     * and its metadata service are asked nothing.
+     * Several series, each in the order asked for it, by title id. No account's watch history is
+     * read, because a server with dozens of accounts takes a request for each, and Set Order reads
+     * it for the series it saves. With `$keptOnly` a series is drawn from its kept read alone, and
+     * one whose kept read lacks something the order asked for needs, such as the listing of that
+     * order, is left out, so Plex and its metadata service are asked nothing.
      *
      * @param array<int, OrderWish|null> $wishes by title id
      * @return Result<array<int, Result<OrderPreview>>>
@@ -216,11 +211,10 @@ class SetEpisodeOrderPreview
 
     /**
      * Compares the kept reads of these series with what Plex answers now, and forgets each one that
-     * no longer holds: the server at the address is another one, a show changed or went away, a show
-     * in another library joined the series or left it, or an account came or went. It asks Plex for
-     * the server's id, the fingerprints of every show it kept and every show Tabularr names for the
-     * series now in one request per fifty, and the accounts when a read holds watch marks, and asks
-     * nothing for series without a kept read.
+     * no longer holds: the server at the address is another one, a show changed or went away, or a
+     * show in another library joined the series or left it. It asks Plex for
+     * the server's id and the fingerprints of every show it kept and every show Tabularr names for
+     * the series now in one request per fifty, and asks nothing for series without a kept read.
      *
      * @param list<int> $titleIds
      * @return Result<list<int>> the series whose kept read was forgotten
@@ -256,14 +250,6 @@ class SetEpisodeOrderPreview
         if ($fingerprints->isFailure()) {
             return $fingerprints;
         }
-        $accounts = null;
-        if (array_any($states->getValue(), static fn(KeptOrderState $state): bool => $state->accounts !== null)) {
-            $listed = $this->markReader->accounts($server);
-            if ($listed->isFailure()) {
-                return $listed;
-            }
-            $accounts = OrderMarkReader::accountIds($listed->getValue());
-        }
         $changed = [];
         foreach ($states->getValue() as $titleId => $state) {
             $now = array_intersect_key($fingerprints->getValue(), array_flip($state->remoteIds));
@@ -277,8 +263,7 @@ class SetEpisodeOrderPreview
             if ($state->serverId !== $identified->getValue()->id
                 || array_map(strval(...), $held) !== $kept
                 || count($now) !== count($state->remoteIds)
-                || KeptOrderRead::fingerprintOf($now) !== $state->fingerprint
-                || ($state->accounts !== null && $accounts !== null && $state->accounts !== $accounts)) {
+                || KeptOrderRead::fingerprintOf($now) !== $state->fingerprint) {
                 $changed[] = $titleId;
             }
         }
@@ -288,15 +273,13 @@ class SetEpisodeOrderPreview
     }
 
     /**
-     * Forgets the kept reads of these series and the server's kept list of accounts, so the dialog
-     * reads them from Plex again.
+     * Forgets the kept reads of these series, so the dialog reads them from Plex again.
      *
      * @param list<int> $titleIds
      * @return Result<int> how many were forgotten
      */
     public function forget(Connection $connection, array $titleIds): Result
     {
-        $this->markReader->forgetAccounts($connection);
         $rowId = $this->connections->getIdByConfigKey($connection->id);
 
         return $rowId->isFailure() ? $rowId : $this->kept->forget($rowId->getValue(), $titleIds);
@@ -317,7 +300,7 @@ class SetEpisodeOrderPreview
         $server = $this->servers->through($plain, $timed);
         $shows = $this->planner->shows($server, $target)->log($this->resultHandler, __METHOD__);
         if ($shows->isFailure()) {
-            return $orders->lacked() ? null : Result::successWithObject(new OrderPreview($target->titleId, $target->name, [], null, ReaderMessage::of($shows), null, null), '', LogLevel::Debug);
+            return $orders->lacked() ? null : Result::successWithObject(new OrderPreview($target->titleId, $target->name, [], null, ReaderMessage::of($shows), null), '', LogLevel::Debug);
         }
         $orderId = null;
         $problem = '';
@@ -332,39 +315,14 @@ class SetEpisodeOrderPreview
             $orderId = $resolved->isSuccess() ? $resolved->getValue() : null;
             $problem = $resolved->isFailure() ? ReaderMessage::of($resolved) : '';
         }
-        $marks = $kept?->marks;
-        $accounts = $kept?->accounts;
-        $marksLacked = false;
-        $marksMs = 0.0;
-        $accountCount = 0;
         $planned = $this->clock->now();
-        $preview = $this->preview($server, $target, $shows->getValue(), $orderId, $problem, function () use ($round, $server, $shows, $keptOnly, &$marks, &$accounts, &$marksLacked, &$marksMs, &$accountCount): ?OrderMarks {
-            if ($marks !== null) {
-                return $marks;
-            }
-            if ($keptOnly) {
-                $marksLacked = true;
-
-                return null;
-            }
-            $began = $this->clock->now();
-            $listed = $round->accounts ??= $this->markReader->accounts($server)->log($this->resultHandler, __METHOD__);
-            $read = $listed->isFailure() ? $listed : $this->markReader->read($server, $shows->getValue(), $listed->getValue())->log($this->resultHandler, __METHOD__);
-            $marksMs = ($this->clock->now() - $began) * 1000;
-            $accountCount = $listed->isSuccess() ? count($listed->getValue()->accounts) : 0;
-            if ($read->isSuccess() && $listed->isSuccess()) {
-                $marks = $read->getValue();
-                $accounts = OrderMarkReader::accountIds($listed->getValue());
-            }
-
-            return $read->isSuccess() ? $read->getValue() : null;
-        }, $orders->readAt(), $orders->isKept());
-        $planMs = ($this->clock->now() - $planned) * 1000 - $marksMs;
-        if ($orders->lacked() || $marksLacked) {
+        $preview = $this->preview($server, $target, $shows->getValue(), $orderId, $problem, $orders->readAt(), $orders->isKept());
+        $planMs = ($this->clock->now() - $planned) * 1000;
+        if ($orders->lacked()) {
             return null;
         }
         $this->logger->debug(sprintf(
-            'Set Episode Order in Plex read %s in %d ms%s: the series %d ms, its episodes %d ms, the order %d ms for %d seasons, the rest of the plan %d ms, the watch history %d ms for %d accounts.',
+            'Set Episode Order in Plex read %s in %d ms%s: the series %d ms, its episodes %d ms, the order %d ms for %d seasons, the rest of the plan %d ms.',
             $target->name,
             ($this->clock->now() - $started) * 1000,
             $orders->isKept() ? ', from its kept read' : '',
@@ -373,13 +331,11 @@ class SetEpisodeOrderPreview
             $timed->spent('inOrder'),
             $timed->seasons(),
             $planMs - $timed->spent('episodes') - $timed->spent('inOrder'),
-            $marksMs,
-            $accountCount,
         ), LogCategory::forClass(self::class));
-        if ($orders->askedTheServer() || ($marks !== null && $kept?->marks === null)) {
+        if ($orders->askedTheServer()) {
             $serverId = $kept->serverId ?? $this->serverId($round, $plain);
             if ($serverId !== '') {
-                $this->kept->keep($round->rowId, $target->titleId, new KeptOrderRead($serverId, $orders->readAt(), $shows->getValue(), $orders->episodesRead(), $marks, $marks === null ? null : $accounts))->log($this->resultHandler, __METHOD__);
+                $this->kept->keep($round->rowId, $target->titleId, new KeptOrderRead($serverId, $orders->readAt(), $shows->getValue(), $orders->episodesRead()))->log($this->resultHandler, __METHOD__);
             }
         }
         $this->kept->summarize($round->rowId, $target->titleId, $orders->readAt(), $target->summaryKey($wish?->toString() ?? ''), $preview->summary())->log($this->resultHandler, __METHOD__);
@@ -421,26 +377,6 @@ class SetEpisodeOrderPreview
     }
 
     /**
-     * The accounts of a server whose marks can be put back, and those that cannot. The dialog asks
-     * once at each open, so they are listed anew and kept for the other requests of the open.
-     *
-     * @return Result<array{names: list<string>, unread: list<UnreadWatchAccount>}>
-     */
-    public function accounts(Connection $connection): Result
-    {
-        $server = $this->servers->create($connection);
-        if ($server === null) {
-            return Result::successWithArray(['names' => [], 'unread' => []], '', LogLevel::Debug);
-        }
-        $accounts = $this->markReader->accounts($server, fresh: true);
-
-        return $accounts->isFailure() ? $accounts : Result::successWithArray([
-            'names'  => array_map(static fn(WatchAccount $account): string => $account->name, $accounts->getValue()->accounts),
-            'unread' => $accounts->getValue()->unread,
-        ], '', LogLevel::Debug);
-    }
-
-    /**
      * Asks Plex to fetch the series' metadata again, which is when it adds the orders TMDB offers
      * for it, and forgets the series' kept read.
      *
@@ -472,19 +408,16 @@ class SetEpisodeOrderPreview
 
     /**
      * @param non-empty-list<ServerShow> $shows
-     * @param \Closure(): (OrderMarks|null) $marksOf reads the watch marks, when the change needs them
      * @param int $readAt When Plex was asked about the series.
-     * @param bool $kept Whether the watch marks are those of a kept read.
+     * @param bool $kept Whether the answer is a kept read of an earlier open.
      */
-    private function preview(OrderServer $server, OrderTarget $target, array $shows, ?string $orderId, string $problem, \Closure $marksOf, int $readAt, bool $kept): OrderPreview
+    private function preview(OrderServer $server, OrderTarget $target, array $shows, ?string $orderId, string $problem, int $readAt, bool $kept): OrderPreview
     {
         $plan = null;
-        $marks = null;
         if ($orderId !== null) {
             $planned = $this->planner->plan($server, $target, $shows, $orderId)->log($this->resultHandler, __METHOD__);
             $plan = $planned->isSuccess() ? $planned->getValue() : null;
             $problem = $planned->isFailure() ? ReaderMessage::of($planned) : $problem;
-            $marks = $plan === null || $plan->isSame() ? null : $marksOf();
         }
         $lines = $this->review->linesFor($target->titleId)->log($this->resultHandler, __METHOD__);
         $best = array_find($lines->isSuccess() ? $lines->getValue() : [], static fn(EpisodeOrderLine $line): bool => $line->best);
@@ -498,7 +431,6 @@ class SetEpisodeOrderPreview
             $orderId,
             $problem,
             $plan,
-            $marks,
             $fits && $bestId !== '' && !$shows[0]->offers($bestId) ? $best->label : '',
             str_starts_with($bestId, ServerShow::GROUP_PREFIX) && !$shows[0]->offersGroups(),
             $readAt,

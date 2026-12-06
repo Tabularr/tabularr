@@ -60,7 +60,7 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
     {
         $series = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'TV Shows', '', [new ShowOrder('tmdbProduction', 'The Movie Database (Production Seasons)')], 'tmdbAiring', null, 3);
         $plan = new EpisodeOrderPlan(7, [$series], 'tmdbProduction', ['900' => [self::episode('2', 'The Train Job', 'Bushwhacked')]]);
-        $preview = new OrderPreview(7, 'Firefly', $plan->shows, 'tmdbProduction', '', $plan, null);
+        $preview = new OrderPreview(7, 'Firefly', $plan->shows, 'tmdbProduction', '', $plan);
 
         $html = self::render('partials/set-episode-order/row.php', [
             'preview'    => $preview,
