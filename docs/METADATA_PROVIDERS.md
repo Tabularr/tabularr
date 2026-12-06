@@ -784,7 +784,7 @@ and the merge the title is owed drops them from its canonical people.
 A title can hold a row of each connection of a provider, so every read that takes one row of a
 provider for a title takes the row of the lowest connection of that provider that is on and not
 deleted. A connection that is off or deleted gives nothing, and when no connection of a provider is
-on, that provider gives the title nothing at all, so the merge, the Media page, the Media Table,
+on, that provider gives the title nothing at all, so the merge, the Media Table,
 the Tabularr Metadata Provider, the NFO and `.plexmatch` writers, the episode map, and the episode
 orders all read the same row. `MetadataProviderWinningRow` holds the rule:
 `rowIdSql()` picks a title's row, `episodesRowIdSql()` the row whose episodes were fetched,
@@ -798,7 +798,7 @@ Matches, the connections that hold a title for a fetch, the provider artwork sou
 their own check of a usable connection, and the orders that no file was scored against yet. The test
 reads SQL, so a read that orders by connection and keeps the first row of each provider in PHP has
 to name the rule in its SQL too. `MediaDetailRepository::fetchMetadataProviderDetails()`, which
-fills the Sources tab and the overview of each source on the Media page, does: it orders the rows of
+fills the Sources tab and the overview of each source in the Media Table, does: it orders the rows of
 connections that are on first, so it shows the row the merge reads, and it still shows the lowest
 row of a provider whose every connection is off, with `connection_in_use` false, so the panel says
 beside it that the connection is turned off and its values are not used.
@@ -822,7 +822,7 @@ The IDs that anchor a title's match are the one read of those rows that keeps a 
 because a title whose anchor went away is searched again by its name.
 
 The merge stores what it chooses in `media_titles` and `media_title_details`, so a change of which
-connection is on changes nothing on the Media page until the title is merged again.
+connection is on changes nothing in the Media Table until the title is merged again.
 `ConnectionRepository::syncFromConfig()` therefore names every connection that a save took into use
 or out of it, by turning it on or off, deleting it, or bringing it back, to the
 `ConnectionUseChange` port, and `ConnectionUseOwedMerges` owes a plain merge of every title
@@ -851,7 +851,7 @@ episode groups. Jellyfin leaves `DisplayOrder` out for a series that sets no ord
 Emby series' `Aired` counts as no order of its own, as an empty one does. Emby carries `DisplayOrder`
 only when the request names it, so a listing that holds series asks for it.
 
-The Media page's Episode Order column of the Title group shows the order this chain resolves for each
+The Media Table's Episode Order column of the Title group shows the order this chain resolves for each
 series, once when every metadata provider that serves episodes resolves the same order and per
 provider when they differ, with the step that answered in its tooltip. `TitleEpisodeOrderColumnResolver`
 fills it after the page is read, so it sorts and filters nothing.
@@ -1491,13 +1491,13 @@ and Plex Movie behind it give the IDs, the other images, and the ratings.
 
 | Item | Fields | Read from |
 |---|---|---|
-| A show | `title`, `originallyAvailableAt`, `year`, `summary`, `tagline`, `originalTitle`, `contentRating`, `Genre`, `studio`, `Country`, `Collection`, `duration`, `Role`, `Director`, `Writer`, `Producer` | The title's row of the merge, and `media_title_people` for the credits. `originalTitle` only where it differs from the title answered, letter case aside. `duration` is the title's runtime in milliseconds. `Role` lists `{tag: name, role: character}` for each actor, and the other three `{tag: name}`, in the order the Media page shows them |
+| A show | `title`, `originallyAvailableAt`, `year`, `summary`, `tagline`, `originalTitle`, `contentRating`, `Genre`, `studio`, `Country`, `Collection`, `duration`, `Role`, `Director`, `Writer`, `Producer` | The title's row of the merge, and `media_title_people` for the credits. `originalTitle` only where it differs from the title answered, letter case aside. `duration` is the title's runtime in milliseconds. `Role` lists `{tag: name, role: character}` for each actor, and the other three `{tag: name}`, in the order the Media Table shows them |
 | A movie | The same as a show | The title's row of the merge, at the address of movies |
 | A season | `title`, `index`, `summary` | The season's row of the merge. `SeasonName` keeps a name only where it says more than the number, so "Season 2", "Specials", "Miniseries", and the same in other languages give Season N or Specials |
 | An episode | `title`, `index`, `parentIndex`, `originallyAvailableAt`, `year`, `summary`, `Director`, `Writer`, `thumb`, `Image` | The episode's row of the merge, and `metadataprovider_entries` for the crew and the still. `Director` and `Writer` list `{tag: name}`, as Plex's own API lists people, at most 20 of each, from the first provider in rank that names any. TheTVDB stores no episode crew. `thumb` is the episode's still at its public address, and `Image` lists it once as a `snapshot`, the way Plex's own example provider gives TMDB's stills. The still comes from the first provider in rank whose descriptor sets `stillsHandedOn`, which only TMDB does, so TheTVDB's stills are never given |
 
 Each field is the merge's own winner, read with `MetadataMergeService::pickMany()`, so the answer is
-what the Media page and the detail panel show, whichever source won it, under
+what the Media Table and the detail panel show, whichever source won it, under
 `metadata.source_precedence`, a field's own order, and a title's choices. `HandOnRule` decides for each
 field whether the winner may be passed on and ranks nothing itself:
 
@@ -1520,7 +1520,7 @@ field whether the winner may be passed on and ranks nothing itself:
   field is left out, Plex keeps its own text, and another source's different value never takes its place.
 
 The answer names each field it leaves out as a `LeftOut`. The Recent Requests list says how many were left
-out for TheTVDB's own key, and the Media page's Not Sent by Tabularr columns of the Plex Title, Plex
+out for TheTVDB's own key, and the Media Table's Not Sent by Tabularr columns of the Plex Title, Plex
 Season / Disc, and Plex Episode / Track groups name them, from one `SeriesTexts::leftOutOf()` call for a
 page of rows. A page of 200 episode rows
 took about 20 ms on a copy of a large library on 2026-11-29, and 1,000 rows about 100 ms.
@@ -1571,7 +1571,7 @@ What Plex 1.43.3 does with them, measured on a lab Plex on 2026-11-29:
   that list, so a title confirmed before Plex's next sync still reaches Plex. There the merge reads none of the
   fields the provider sends from Plex's rows, `MediaServerProviderEcho` lists them, and Plex's cast is
   an echo, as it is for an NFO file the app wrote. So TMDB's date of a title marked Not on TMDB, or
-  TheTVDB's text sent under a person's key that is gone, leaves the Media page at the next merge and
+  TheTVDB's text sent under a person's key that is gone, leaves the Media Table at the next merge and
   Plex at its next refresh. Plex cannot say which of a field's values came from the app and which from
   Plex Series or Plex Movie, so in such a library Plex's own value of a field the provider sends counts
   for nothing either, and the IDs, the ratings, and the fields the provider never sends still count. A
@@ -1582,7 +1582,7 @@ What Plex 1.43.3 does with them, measured on a lab Plex on 2026-11-29:
   next answer and lost at Plex's next refresh. It keeps them too where every Plex item was read from
   an NFO file Tabularr wrote, whose cast was the provider's, and `TitleCastEcho::predicate()` says when.
 - The text is the merge's, which reads each provider's lowest connection that is on, so a series
-  whose lower connection is off answers what the next connection fetched, as the Media page shows
+  whose lower connection is off answers what the next connection fetched, as the Media Table shows
   it, and a provider with no connection on gives nothing. An episode's directors, writers, and still
   come from every connection of the provider that is on and holds the episode, the lowest first, which
   `SeriesTextRepository::episodeConnections()` lists, because the connection the title's row comes

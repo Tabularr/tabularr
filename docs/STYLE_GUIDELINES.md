@@ -2117,7 +2117,7 @@ element itself takes its classes from `emptyLineClass()`.
   monitor's file list, and the Shared tab of a preset browser that nobody has shared to. Its
   title is `--text-xl` at 500 in `--text-emphasis`, its hint `--text-lg`, and it carries an
   `.empty-state__art` holding an `.empty-state__illustration`, a 5 by 3 box clamped to 150px
-  tall, near the 138px of a confirm dialog's robot. It is always `--plain`. The Media page's
+  tall, near the 138px of a confirm dialog's robot. It is always `--plain`. The Media Table's
   empty table also takes `empty-state--page`, because it fills a whole page rather than a
   dialog, so its robot may grow to 180px tall.
   While the panel is busy its title is an `.empty-state__busy`, a `spinner--lg` beside the
@@ -2529,7 +2529,7 @@ it. `readingTimeMs()` sets the time, and every place in the table above keeps it
 
 Stylesheet `inline-status.css`. Every message that says how an action went, beside what it
 reports on, is one: under a field, in a dialog body or footer, beside a Save button, and the
-media page's actions line. One markup source: `App\Web\Presenters\InlineStatus` in a view or a
+Media Table's actions line. One markup source: `App\Web\Presenters\InlineStatus` in a view or a
 controller, and `inlineStatusHtml()` and `setInlineStatus()` in `app/inline-status` in a script,
 which `ComponentMarkupComesFromItsPresenterTest` enforces. A holder a script fills later is a
 line with an empty message, in the element its row needs, as
@@ -3260,7 +3260,7 @@ task monitor, and the task log.
 ### Card
 
 Stylesheet `card.css`. The bordered surface that holds a page's or a dialog's content: every
-settings section, the media page's panel and table, the task dashboard's runs and history,
+settings section, the Media Table's panel and table, the task dashboard's runs and history,
 the staged files list, the title tag apps and browser, the task monitor's Run Info blocks,
 a file's tasks in the History dialog, the tag sync preview, the sidebar's task
 activity, and the sign-in and migration pages.

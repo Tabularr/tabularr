@@ -41,7 +41,7 @@ A scan covering the same folders was running or waiting, such as a {task:bb3ab06
 
 ### A scheduled scan left a library out
 
-The first scan of that library has not started, for example because you chose *Later* on the First Scan step of {page:Setup}. A scheduled scan reads a library only after its first scan has started, so it reads the other libraries and its task log names the one it left out. When no library has started, the schedule starts no run and {page:Settings.Events} has a warning that names the libraries. Press *Start First Scan* in the notice on the Media page or on {page:Settings.Libraries}.
+The first scan of that library has not started, for example because you chose *Later* on the First Scan step of {page:Setup}. A scheduled scan reads a library only after its first scan has started, so it reads the other libraries and its task log names the one it left out. When no library has started, the schedule starts no run and {page:Settings.Events} has a warning that names the libraries. Press *Start First Scan* in the notice in the {page:MediaTable} or on {page:Settings.Libraries}.
 
 ### Scan & Update skipped its turn
 

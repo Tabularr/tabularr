@@ -101,7 +101,7 @@ When a scan added titles, the library's statistics are counted again once its la
 
 ### A first scan shows files while it still looks for them
 
-A scan stores each file as it finds it, and an open Media page shows the new files in steps of 2,000 while the scan still goes through the folders. The count at the bottom of the table grows with them, and the banner above the table shows the library's totals once the scan has ended. A table that is sorted, filtered, or has a row selected stays that way as the files arrive.
+A scan stores each file as it finds it, and an open {page:MediaTable} shows the new files in steps of 2,000 while the scan still goes through the folders. The count at the bottom of the table grows with them, and the banner above the table shows the library's totals once the scan has ended. A table that is sorted, filtered, or has a row selected stays that way as the files arrive.
 
 ### A first scan shows titles before it ends
 
@@ -140,13 +140,13 @@ A change in a library whose first scan has not started starts no scan, and a sch
 - A change that {task:8f33f57a} reads.
 - A change that a trigger from Sonarr, Radarr, Lidarr, or Bazarr reports.
 
-So a library you added and chose *Later* for in *Setup* stays as it is until you start its first scan. The Media page and {page:Settings.Libraries} name each such library and have a *Start First Scan* button.
+So a library you added and chose *Later* for in *Setup* stays as it is until you start its first scan. The {page:MediaTable} and {page:Settings.Libraries} name each such library and have a *Start First Scan* button.
 
 A scheduled scan still reads the libraries that have started, and its task log names each library it left out and says why. When no library has started, the schedule starts no run at that time, and {page:Settings.Events} has a warning that names the libraries. *Run Now* on a schedule is a scan you start yourself, so it reads every library.
 
 A scan you start yourself, the scan of a script, or the scan of the API runs as before, and once a scan has started the library, changes start scans again and the schedules read it. A library has started once a library scan has added one of its files. A file that another task adds, such as the new file of a conversion, does not start it, so the library still waits for *Start First Scan*.
 
-A first scan that does not finish leaves a warning on the Media page and on {page:Settings.Libraries}, with a *Start First Scan Again* button, and the message of the scan that stopped says the same. That happens in two cases:
+A first scan that does not finish leaves a warning in the {page:MediaTable} and on {page:Settings.Libraries}, with a *Start First Scan Again* button, and the message of the scan that stopped says the same. That happens in two cases:
 
 - Tabularr or the computer was restarted, the scan failed, or someone canceled it.
 - The scan ended with a folder of the library that it could not open, such as a network share that was not mounted, because the files in that folder have not been read yet.

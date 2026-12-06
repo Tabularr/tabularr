@@ -127,7 +127,7 @@ A copy still in the trash has these buttons.
 
 | Button | Does |
 |---|---|
-| View | Plays or previews the copy as the Media page plays it, with its subtitles, and with its audio converted when the browser cannot play it |
+| View | Plays or previews the copy as the {page:MediaTable} plays it, with its subtitles, and with its audio converted when the browser cannot play it |
 | *Restore* | Puts it back, as below |
 | *Delete* | Deletes that copy for good, after asking |
 | Log | Opens the task log of the run that moved it, while the run's history lasts |
