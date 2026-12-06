@@ -120,6 +120,29 @@ final class SetEpisodeOrderStepsViewTest extends TestCase
         self::assertMatchesRegularExpression('~<span class="badge[^"]*" title="Plex holds it as the same show as Serenity \(2005\) in another library, which is set to another order" data-title-value><span class="so-result__text">Plex holds it~', $result[1] ?? '');
     }
 
+    /**
+     * The Result column holds its longest pill on one line wherever the columns show. "Plex holds
+     * this series as two different shows" and "No TMDB order is counted for this series yet" are
+     * the longest reasons a series cannot be set that are not cut to two lines on purpose, and their
+     * small warning badges measure 238 and 235 pixels in the browser, which with the cell's 8 pixels
+     * on each side need 254 pixels, so Result is given at least 16 rem. Series, Order Now, and New
+     * Order share what is left in parts, and those parts leave Result its room at 960 pixels, the
+     * narrowest list that shows the columns, so the table never has to squeeze Result back.
+     */
+    public function testTheResultColumnHoldsTheLongestPillOnOneLine(): void
+    {
+        $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/set-episode-order.css');
+        preg_match('~\.so-series__episodes\s*\{\s*width:\s*([\d.]+)rem;~', $css, $result);
+        self::assertNotEmpty($result, 'The Result column has a width of its own in rem.');
+        $resultPixels = (float) $result[1] * 16;
+        self::assertGreaterThanOrEqual(254.0, $resultPixels);
+
+        preg_match('~\.so-series__check\s*\{\s*width:\s*([\d.]+)rem;~', $css, $check);
+        preg_match_all('~\.so-series__(?:name|now|new)\s*\{\s*width:\s*([\d.]+)%;~', $css, $parts);
+        $sharedPixels = array_sum(array_map('floatval', $parts[1])) / 100 * 960;
+        self::assertLessThanOrEqual(960.0, $sharedPixels + (float) ($check[1] ?? 0) * 16 + $resultPixels);
+    }
+
     /** @param array<string, mixed> $values */
     private static function render(string $view, array $values): string
     {
