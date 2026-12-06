@@ -22,10 +22,13 @@ use App\Core\Utils\GzipFile;
  * leaves the copy uncompressed, because compressing a large database took 97 s of the time an
  * update keeps Tabularr on its update page, and compression is no part of a backup's success.
  * `bin/migrate.php` runs this after the update. It compresses each `pre_update_` copy in the
- * backup folder, and one still waiting beside the database, that has no archive yet, while
- * `backups.compress` is on. A copy an update made in another process, or one whose compression
- * was stopped, is compressed by the next update's run. The backup list repoints the row of a
- * copy to the archive it became, as it does for every backup compressed after its row.
+ * backup folder that has no archive yet, while `backups.compress` is on. A copy still waiting
+ * beside the database is left alone until a list of the backups delivers it to the backup folder,
+ * because that delivery holds no backup lock, so compressing the waiting copy while it moved could
+ * leave the plain copy and the archive of one backup, listed twice. A delivered copy, a copy an
+ * update made in another process, and one whose compression was stopped are compressed by the
+ * next update's run. The backup list repoints the row of a copy to the archive it became, as it
+ * does for every backup compressed after its row.
  */
 final readonly class PreUpdateBackupCompression
 {
@@ -45,23 +48,18 @@ final readonly class PreUpdateBackupCompression
             return Result::successWithInt(0, 'Backups are kept uncompressed, so the backup before the update is too.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        $folders = [
-            rtrim(BackupService::backupDirFor($this->config), '/\\'),
-            BackupWorkingFolder::besideDatabase($this->mainDatabase->getDatabasePath()),
-        ];
+        $folder = rtrim(BackupService::backupDirFor($this->config), '/\\');
 
-        $compressed = $this->runLock->whileRunning(function () use ($folders): int {
+        $compressed = $this->runLock->whileRunning(function () use ($folder): int {
             $compressed = 0;
-            foreach ($folders as $folder) {
-                foreach (glob($folder . '/' . PreUpdateBackupName::PREFIX . '*.db') ?: [] as $path) {
-                    if (!is_file($path) || file_exists($path . GzipFile::SUFFIX) || PreUpdateBackupName::parse(basename($path)) === null) {
-                        continue;
-                    }
-                    $startedAt = hrtime(true);
-                    if (BackupArchive::compress($path, $this->logger) !== $path) {
-                        $compressed++;
-                        $this->logger->info(sprintf('Compressed the backup from before the update in %.1f s: %s', (hrtime(true) - $startedAt) / 1e9, $path . GzipFile::SUFFIX), LogCategory::forClass(self::class));
-                    }
+            foreach (glob($folder . '/' . PreUpdateBackupName::PREFIX . '*.db') ?: [] as $path) {
+                if (!is_file($path) || file_exists($path . GzipFile::SUFFIX) || PreUpdateBackupName::parse(basename($path)) === null) {
+                    continue;
+                }
+                $startedAt = hrtime(true);
+                if (BackupArchive::compress($path, $this->logger) !== $path) {
+                    $compressed++;
+                    $this->logger->info(sprintf('Compressed the backup from before the update in %.1f s: %s', (hrtime(true) - $startedAt) / 1e9, $path . GzipFile::SUFFIX), LogCategory::forClass(self::class));
                 }
             }
 

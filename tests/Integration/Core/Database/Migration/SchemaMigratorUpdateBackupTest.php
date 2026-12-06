@@ -286,6 +286,35 @@ final class SchemaMigratorUpdateBackupTest extends TestCase
     }
 
     /**
+     * A copy that waits beside the database is left as it is until a list of the backups delivers
+     * it to the backup folder, because that delivery holds no backup lock, and a compression of the
+     * waiting copy while it was delivered left the plain copy and the archive of one backup listed
+     * twice. Once delivered, it is compressed in the backup folder.
+     */
+    public function testAWaitingCopyIsCompressedOnlyOnceItIsInTheBackupFolder(): void
+    {
+        $backups = $this->tempDir . '/backups';
+        mkdir($backups);
+        $this->migrator($this->preUpdateBackup($backups))->migrate();
+        $plainCopies = glob($backups . '/pre_update_*.db') ?: [];
+        self::assertCount(1, $plainCopies);
+        $waitingFolder = BackupWorkingFolder::besideDatabase($this->library->getDatabasePath());
+        @mkdir($waitingFolder, 0777, true);
+        $waiting = $waitingFolder . '/' . basename($plainCopies[0]);
+        self::assertTrue(rename($plainCopies[0], $waiting));
+
+        $whileWaiting = $this->compression($backups)->compressWaiting();
+
+        self::assertSame(0, $whileWaiting->getValue(), 'The waiting copy was compressed before it was delivered.');
+        self::assertFileExists($waiting);
+        self::assertFileDoesNotExist($waiting . GzipFile::SUFFIX);
+
+        self::assertTrue(rename($waiting, $plainCopies[0]));
+        self::assertSame(1, $this->compression($backups)->compressWaiting()->getValue(), 'The delivered copy is compressed.');
+        self::assertFileExists($plainCopies[0] . GzipFile::SUFFIX);
+    }
+
+    /**
      * On throwaway data, where `skip_update_backup` and `development_mode` are both on in
      * config.json, an update makes no backup and finishes. It writes one line that says why, never
      * a warning, and the state the Updating the Database page reads says that no backup was made,
