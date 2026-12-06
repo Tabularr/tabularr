@@ -25,7 +25,7 @@ final class ModalArtHeaderViewTest extends TestCase
         self::assertStringContainsString('<div class="modal-header__main"><h2 class="modal-title">Delete</h2></div>', $html);
         self::assertStringContainsString('<div class="modal-header__actions"><button class="modal-close"></button></div>', $html);
         self::assertStringContainsString('<img class="modal-art__poster" src="/media/7/artwork?type=poster" alt="" data-action-error="modal-art.poster-fallback">', $html);
-        self::assertStringContainsString('<p class="modal-art__name">Show</p>', $html);
+        self::assertStringContainsString('<p class="modal-art__name"><bdi>Show</bdi></p>', $html);
         self::assertStringContainsString('<p class="modal-art__meta parts parts--cut"><span>2007</span> <span>3 files</span></p>', $html);
     }
 
@@ -57,7 +57,7 @@ final class ModalArtHeaderViewTest extends TestCase
 
         self::assertStringNotContainsString('modal-art__poster', $html);
         self::assertStringNotContainsString('modal-art__meta', $html);
-        self::assertStringContainsString('<p class="modal-art__name">&lt;b&gt;Show&lt;/b&gt;</p>', $html);
+        self::assertStringContainsString('<p class="modal-art__name"><bdi>&lt;b&gt;Show&lt;/b&gt;</bdi></p>', $html);
     }
 
     /**

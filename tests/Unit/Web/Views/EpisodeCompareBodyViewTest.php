@@ -10,6 +10,7 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\Web\Presenters\EpisodeCompareRow;
 use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\ViewEscape;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 
@@ -109,7 +110,7 @@ final class EpisodeCompareBodyViewTest extends TestCase
         $html = $this->render([new EpisodeCompareRow(1, 'S01E01', $name, '', '', '', '', EpisodeMatchState::Sure, ['Name', 'Air Date', 'Runtime'], EpisodeOrderFit::Same, [['value' => 'auto', 'label' => 'Automatic']], 'auto')]);
         $whole = htmlspecialchars('S01E01 ' . $name, ENT_QUOTES);
 
-        self::assertStringContainsString('<td class="data-table__main eo-name" title="' . $whole . '" data-title-value><span class="eo-clip"><span class="eo-number">S01E01</span> ' . htmlspecialchars($name, ENT_QUOTES) . '</span></td>', $html);
+        self::assertStringContainsString('<td class="data-table__main eo-name" title="' . $whole . '" data-title-value><span class="eo-clip"><span class="eo-number">S01E01</span> ' . ViewEscape::name($name) . '</span></td>', $html);
         self::assertStringContainsString('<td class="data-table__muted eo-proofs" data-label="Proofs" title="Name, Air Date, Runtime" data-title-value><span class="eo-clip">Name, Air Date, Runtime</span></td>', $html);
 
         $bare = $this->render([$this->row(EpisodeMatchState::Sure, EpisodeOrderFit::Same), $this->row(EpisodeMatchState::Sure, EpisodeOrderFit::Same, proofs: ['Name'])]);

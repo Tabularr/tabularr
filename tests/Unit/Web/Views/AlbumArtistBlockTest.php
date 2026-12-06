@@ -32,7 +32,7 @@ final class AlbumArtistBlockTest extends TestCase
     {
         $block = $this->block(new AlbumArtistTexts(self::artist('Kelp & Co', 'A duo.'), [self::artist('Lanternfish', 'A trio.')], true));
 
-        self::assertStringContainsString('<h4 class="media-detail__block-title">Kelp &amp; Co</h4>', $block);
+        self::assertStringContainsString('<h4 class="media-detail__block-title"><bdi>Kelp &amp; Co</bdi></h4>', $block);
         self::assertStringNotContainsString('Lanternfish', $block);
         self::assertStringNotContainsString('A trio.', $block);
     }

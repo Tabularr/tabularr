@@ -274,7 +274,7 @@ final class TaskMonitorRowViewTest extends TestCase
 
             self::assertStringNotContainsString('S01E01', $html, 'the row is the title\'s, so the first file\'s name is not shown');
             self::assertStringContainsString('title="Star Trek Strange New Worlds → Star Trek - Strange New Worlds (2022)"', $html, $effect);
-            self::assertStringContainsString('>/tv/Star Trek Strange New Worlds</span>', $html, 'the path under the name is the title folder\'s');
+            self::assertStringContainsString('>' . ViewEscape::shownPath('/tv/Star Trek Strange New Worlds') . '</span>', $html, 'the path under the name is the title folder\'s');
             self::assertStringNotContainsString('>New name<', $html, 'the new name is in the row\'s name, not repeated as a detail');
         }
     }
@@ -291,7 +291,7 @@ final class TaskMonitorRowViewTest extends TestCase
         ], ['category' => 'rename']);
 
         self::assertStringContainsString('title="Severance (2022)"', $html);
-        self::assertStringContainsString('>/tv/Severance (2022)</span>', $html, 'the path under the name is the title folder\'s');
+        self::assertStringContainsString('>' . ViewEscape::shownPath('/tv/Severance (2022)') . '</span>', $html, 'the path under the name is the title folder\'s');
         self::assertStringContainsString('&quot;folder&quot;:true', $html, 'its menu opens the folder');
         self::assertStringNotContainsString('S01E01', $html);
     }
@@ -683,7 +683,7 @@ final class TaskMonitorRowViewTest extends TestCase
 
         self::assertStringContainsString('<span class="tmr-name-head">Other Show (2019)</span>', $html);
         self::assertStringContainsString('<span class="tmr-path-label">Folder</span>', $html);
-        self::assertStringContainsString('>/media/TV/Other Show (2019)</span>', $html);
+        self::assertStringContainsString('>' . ViewEscape::shownPath('/media/TV/Other Show (2019)') . '</span>', $html);
         self::assertStringNotContainsString('>/media/TV/Other Show (2019)/Season 01/Other Show (2019) - S01E01.mkv</span>', $html);
     }
 

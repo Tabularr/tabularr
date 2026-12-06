@@ -67,6 +67,9 @@ final class FilterRuleTextTest extends TestCase
             $source = Cast::toString($group['group'] ?? '');
             $field = Cast::toString(Cast::toStringKeyedArray(Cast::toList($group['fields'] ?? null)[0] ?? null)['field'] ?? '');
             $expected = ($menuNames[$source] ?? Cast::toString($group['label'] ?? ''));
+            if ($expected === '') {
+                self::fail($source . ' has no name in the builder.');
+            }
             self::assertStringStartsWith($expected, FilterRuleText::parts(['source' => $source, 'field' => $field, 'operator' => 'is_not_null'], new LibraryVocabulary(true))['field'], $source);
             // The builders call a subtitle track Subtitle, so no source, calculated ones included, says Text.
             self::assertDoesNotMatchRegularExpression('/\bText\b/', $expected, $source);

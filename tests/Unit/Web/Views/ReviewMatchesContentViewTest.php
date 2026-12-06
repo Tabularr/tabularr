@@ -161,7 +161,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('<span class="pm-way__mark">' . Icon::EpisodeWayUseOrder->html() . '</span>', $html);
         self::assertStringContainsString('<span class="pm-way__mark">' . Icon::EpisodeWayRename->html() . '</span>', $html);
         self::assertStringContainsString(' Use TMDB Seasons in Tabularr</button>', $html);
-        self::assertStringContainsString('<p class="pm-way__name">Use TMDB Seasons in Tabularr and in Plex', $html);
+        self::assertStringContainsString('<p class="pm-way__name"><bdi>Use TMDB Seasons in Tabularr and in Plex</bdi>', $html);
         self::assertStringContainsString('<span class="pm-shows__right">' . Icon::StatusCompleted->html('pm-shows__check') . ' ', $html);
     }
 
@@ -292,7 +292,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         ]);
 
         self::assertSame(3, substr_count($html, '<tr class="pm-wrong-head">'), 'Harbor Lights, Cold Water, then Harbor Lights again.');
-        self::assertSame(2, substr_count($html, '>Harbor Lights (2020)</a>'));
+        self::assertSame(2, substr_count($html, '><bdi>Harbor Lights (2020)</bdi></a>'));
         self::assertSame(2, substr_count($html, '<span class="pm-wrong-head__count">40 files</span>'), 'The count is the whole view\'s, not the page\'s run.');
         self::assertStringContainsString('<span class="pm-wrong-head__count">1 file</span>', $html);
         self::assertStringContainsString('hx-post="/ui/title/5/wrong-episodes/hide" hx-vals="' . htmlspecialchars('{"from":"review","group":"unmatched"}', ENT_QUOTES) . '"', $html);

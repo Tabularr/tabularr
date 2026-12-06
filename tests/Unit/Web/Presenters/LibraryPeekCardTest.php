@@ -108,7 +108,7 @@ final class LibraryPeekCardTest extends TestCase
             $html = (string) ob_get_clean();
         }
 
-        self::assertStringContainsString('<h3 class="library-stats-peek__title">Frieren &amp; Co</h3>', $html);
+        self::assertStringContainsString('<h3 class="library-stats-peek__title"><bdi>Frieren &amp; Co</bdi></h3>', $html);
         self::assertStringContainsString('background-image:url(/media/fanart.jpg)', $html);
         $probeNext = preg_match('~<img src="/media/fanart\.jpg" data-action-error="detail-panel\.header-fallback" data-backdrop-next="([^"]*)" hidden alt="">~', $html, $probe) === 1 ? $probe[1] : '';
         $nextImages = json_decode(html_entity_decode($probeNext, ENT_QUOTES, 'UTF-8'), true);

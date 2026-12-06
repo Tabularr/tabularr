@@ -394,7 +394,7 @@ final class MediaDetailPanelConnectionsTest extends TestCase
         self::assertStringNotContainsString('Metadata from', $this->between($band, 'media-detail__line--facts', 'media-detail__line--location'));
         self::assertSame(3, substr_count($line, 'class="media-detail__metadata-part"'), 'Each name is a part that never wraps inside.');
         self::assertStringContainsString('<span class="media-detail__metadata-word" data-tooltip="The sources this title&#039;s details came from, in the order of how many details each one gave.">Metadata</span> from <a class="provider-credit-link" href="http://sonarr.test/series/example" target="_blank" rel="noopener noreferrer" data-tooltip="Sonarr gave 12 of this title&#039;s details.">Sonarr</a>,</span>', $line);
-        self::assertStringContainsString('and <span class="media-detail__metadata-name" data-tooltip="NFO Files gave 2 of this title&#039;s details.">NFO Files</span></span>', $line);
+        self::assertStringContainsString('and <span class="media-detail__metadata-name" data-tooltip="NFO Files gave 2 of this title&#039;s details."><bdi>NFO Files</bdi></span></span>', $line);
         self::assertStringNotContainsString('artwork from', strtolower($band));
     }
 
@@ -553,7 +553,7 @@ final class MediaDetailPanelConnectionsTest extends TestCase
         };
         $band = $this->band($this->renderDetail(self::fileWithEverything(), filePanels: self::filePanels()));
 
-        if (preg_match('/<span class="media-detail__library"([^>]*)>TV</', $band, $library) !== 1) {
+        if (preg_match('/<span class="media-detail__library"([^>]*)><bdi>TV</', $band, $library) !== 1) {
             self::fail('The library chip is missing.');
         }
         self::assertFalse($hides($library[1]));

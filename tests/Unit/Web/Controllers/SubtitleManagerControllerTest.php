@@ -407,7 +407,7 @@ final class SubtitleManagerControllerTest extends TestCase
         self::assertMatchesRegularExpression('/data-after-options-toggle[^>]*>\s*Run Options/', $html);
         self::assertStringContainsString('Harbor Lights - S01E01 - Pilot Light<wbr><span class="text-nowrap">.en</span><span class="sm-c"><span class="text-nowrap">.sdh</span></span><span class="text-nowrap">.srt</span>', $html);
         self::assertStringContainsString('<span class="lang-field is-modified">', $html);
-        self::assertStringContainsString('<span class="lang-field-name" aria-hidden="true">French</span>', $html);
+        self::assertStringContainsString('<span class="lang-field-name" aria-hidden="true"><bdi>French</bdi></span>', $html);
         self::assertSame(2, substr_count($html, '<span class="badge badge--sm badge--accent-highlight">Modified</span>'));
         self::assertStringContainsString('data-action="subtitles.back"', $html);
         self::assertDoesNotMatchRegularExpression('/<script(?![^>]*type="application\/json")/', $html, 'A swapped response runs no script, and carries data only as JSON.');

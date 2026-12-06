@@ -57,7 +57,7 @@ $robotUrl = ($showIllustrations ?? true) ? SettingsRegistry::randomIllustrationU
             </ol>
             <?php // One paragraph, because the stack's gap would set the second sentence apart as a section of its own.?>
             <p class="field-help">You can use Tabularr while it scans. Closing this page does not stop the scan.<?php if ($firstRun): ?>
-                If you choose <?= OptionName::html('Later') ?>, Tabularr scans nothing in these libraries, on a schedule or after a change, until you press the <?= OptionName::html('Start First Scan') ?> button on the Media Table or on the <?= OptionName::html('Libraries') ?> page in <?= OptionName::html('Settings') ?>.<?php endif; ?></p>
+                If you choose <?= OptionName::html('Later') ?>, Tabularr scans nothing in these libraries, on a schedule or after a change, until you press the <?= OptionName::html('Start First Scan') ?> button on the <?= OptionName::html('Media Table') ?> or on the <?= OptionName::html('Libraries') ?> page in <?= OptionName::html('Settings') ?>.<?php endif; ?></p>
         </div>
     </div>
     <form class="setup-stack" data-setup-form data-save-url="/settings/scanning/save">

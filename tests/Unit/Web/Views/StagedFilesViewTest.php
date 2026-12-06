@@ -180,7 +180,7 @@ final class StagedFilesViewTest extends TestCase
 
         $path = htmlspecialchars(PathNormalizer::forDisplay($season . '/Show S01E03.mkv'), ENT_QUOTES);
         self::assertMatchesRegularExpression(
-            '~<span class="copy-slot"><span class="sf-out-name" title="Show S01E03\.mkv" data-title-value>Show S01E03\.mkv</span><button type="button" class="copy-slot__button" data-action="clipboard\.copy"\s+'
+            '~<span class="copy-slot"><span class="sf-out-name" title="Show S01E03\.mkv" data-title-value><bdi>Show S01E03\.mkv</bdi></span><button type="button" class="copy-slot__button" data-action="clipboard\.copy"\s+'
             . 'data-copy-text="' . preg_quote($path, '~') . '" data-tooltip="Copy the full path" aria-label="Copy the full path of Show S01E03\.mkv">~',
             $html,
         );
@@ -328,7 +328,7 @@ final class StagedFilesViewTest extends TestCase
             stagedAt: '2026-09-24 10:00:00',
         )]);
 
-        self::assertStringContainsString('<span class="sf-name" data-tooltip="' . htmlspecialchars(PathNormalizer::forDisplay('/tv/Show/Show S01E03.mp4'), ENT_QUOTES) . '">Show S01E03.mp4</span>', $html);
+        self::assertStringContainsString('<span class="sf-name" data-tooltip="' . htmlspecialchars(PathNormalizer::forDisplay('/tv/Show/Show S01E03.mp4'), ENT_QUOTES) . '"><bdi>Show S01E03.mp4</bdi></span>', $html);
         self::assertStringNotContainsString('sf-path', $html);
     }
 

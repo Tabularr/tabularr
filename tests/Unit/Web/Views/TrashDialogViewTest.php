@@ -127,7 +127,7 @@ final class TrashDialogViewTest extends TestCase
         $html = $this->render('titles', art: $this->art(2007));
 
         self::assertStringContainsString('<div class="modal-header modal-art">', $html);
-        self::assertStringContainsString('<p class="modal-art__name">Show</p>', $html);
+        self::assertStringContainsString('<p class="modal-art__name"><bdi>Show</bdi></p>', $html);
         self::assertStringContainsString('data-action="ctx.dismiss"', $html);
     }
 

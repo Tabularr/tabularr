@@ -30,8 +30,10 @@ export const STABLE_STYLE = `
        been quietly photographing the memory of whichever run took it.
        11ch because the longest reading the formatter can produce is 11 characters —
        number_format() caps a unit at 1024, so "1,024.00 MB" is the widest, and it measures
-       69.3px against a 6.91px "0" advance. 10ch would be 0.2px short of it. */
-    #mem-summary {
+       69.3px against a 6.91px "0" advance. 10ch would be 0.2px short of it.
+       A bar whose fit step shows the widget as its icon alone keeps the figure off the screen
+       itself, so the box is pinned only where the figure shows, and the step's own rule stands. */
+    .topbar:not([data-fit-steps~="memory-icon"]) #mem-summary {
         display: inline-block !important;
         width: 11ch !important;
         overflow: hidden !important;

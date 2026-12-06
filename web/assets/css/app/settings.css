@@ -109,11 +109,11 @@
 
 .settings-page .settings-action-bar-actions[data-save-beside] > .settings-save-status {
     position: absolute;
-    top: var(--save-line-top);
-    right: calc(var(--save-line-end) + var(--space-4));
+    top: var(--save-line-top, 0);
+    right: calc(var(--save-line-end, 0px) + var(--space-4));
     left: 0;
     align-items: center;
-    height: var(--save-line-height);
+    height: var(--save-line-height, auto);
     margin: 0;
     overflow: hidden;
 
