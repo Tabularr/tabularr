@@ -147,6 +147,33 @@ All notable changes to this project are documented here. The format follows
   server is read outside a library scan until the night's maintenance, read every file of each
   media server for each count.
 
+- **Performance — A library scan's check of the files a media server has not listed yet takes
+  seconds where it took minutes.** The *Unlisted files* step of a scan keys the folders a media
+  server holds once and looks each changed file up among them, where it compared every file with
+  every folder, and it records the reads it owes the server 500 to a transaction. The state of
+  each media server library it reads keys the library's folders once too, where it compared every
+  title with every library again under every library path. On a lab copy of a library of
+  690,831 files read by Plex, Jellyfin, and Emby, the step took 15 s for Emby where it took 252 s
+  on a scan that changed no file, the scan of 10,000 changed files went from 1,090 s to 742 s,
+  and the first scan after a busy week went from 1,818 s to 1,276 s, with Jellyfin's part of it
+  from 479 s to 5 s.
+
+- **Connections — A change to a Plex music library is read by its album.** Get Recent Changes from
+  Managers and Servers, and a scan's later pass over the titles it changed, read the tracks of the
+  changed albums by Plex's ID for each album, 200 albums in a request. Before, they read every
+  album of each artist folder that changed, and the whole music library once more than 50 artist
+  folders changed. A Plex that does not answer with exactly the albums asked for is read by artist
+  folder as before.
+
+- **Tasks — The Monitor dialog of a scan shows each step's state, its own count, and what it waits
+  for on lines of their own.** Each step's row has a column for its state, which is waiting,
+  running, done, nothing to do, stopped, or failed, and a count of the step's own work only, such
+  as the titles the merge step merged of the titles it has to merge, which stays empty until the
+  step starts. A step that waits for another is drawn as waiting and says in a sentence under its
+  name what it waits for, as in "TheTVDB waits for Sonarr to answer first.", where TheTVDB and
+  TMDB showed 938 of 938 while they waited, and a note about a step's work has a line of its own
+  under its name rather than sharing the row with the count.
+
 - **Performance — Automatic MediaInfo Workers reaches its number of reads within the first seconds
   of a read.** When MediaInfo Workers is Automatic, the measuring that doubles the reads at the
   start of a scan's MediaInfo step or of Read Detailed MediaInfo takes steps of a second rather
@@ -693,6 +720,11 @@ All notable changes to this project are documented here. The format follows
   or another one, allows no address but Tabularr's own, as before.
 
 ### Fixed
+
+- **Tasks — The Monitor dialog of a scan drops a step the scan drops.** A scan that finds no folder
+  for a media manager or media server once it has walked the files leaves that step out of its
+  plan, and the Monitor dialog, opened before then, kept the step's row waiting to the end. The
+  row now leaves the list when the scan drops the step.
 
 - **UI — The button that copies a title shows wherever the pointer is beside the title.** On the
   detail band of the Media page, the copy button showed only while the pointer was on the title's
