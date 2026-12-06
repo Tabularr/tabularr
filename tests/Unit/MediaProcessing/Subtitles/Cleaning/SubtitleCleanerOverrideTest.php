@@ -140,7 +140,8 @@ final class SubtitleCleanerOverrideTest extends TestCase
         );
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('every line in the subtitle', $result->getMessage());
+        self::assertStringContainsString('Cleaning stops, because it would remove every line of the subtitle. Check the cleaning options.', $result->getMessage());
+        self::assertStringNotContainsString('regex', $result->getMessage(), 'A person never set a regex, so the reason does not name one.');
         self::assertSame($source, file_get_contents($path));
     }
 

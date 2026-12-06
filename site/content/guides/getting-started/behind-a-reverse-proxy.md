@@ -212,7 +212,7 @@ Leave the other switches as they are, and save. The forward address is the one y
 Every visit through the proxy reaches Tabularr from the proxy's address. Until you list that address, Tabularr counts each of those visits as coming from outside your network, so the proxy's visitors get the *Local Network Only* page. To list it:
 
 1. Open Tabularr at its own address on port 7676 from a computer at home.
-2. Open {page:Settings.Security} and turn on *Show advanced* in the page header.
+2. Open {page:Settings.Security} and turn on *Show Advanced* in the page header.
 3. Put the proxy's address in {setting:security_trusted_proxies}, and choose *Save*.
 
 | Where the proxy runs | What to list |

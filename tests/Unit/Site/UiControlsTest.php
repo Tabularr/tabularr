@@ -40,7 +40,7 @@ final class UiControlsTest extends TestCase
         $script = <<<'JS'
             html += ctxItem("move", `${iconHtml("move-to")} Move to Folder…`, d(true));
             createComboBox({options: [{value: "rescan", label: "Rescan All", icon: iconClasses("rescan")}], checkmark: false});
-            createComboBox({footerButton: {label: "Edit filter presets", icon: "x"}});
+            createComboBox({footerButton: {label: "Edit Filter Presets", icon: "x"}});
             JS;
         $view = <<<'PHP'
             $options = [['value' => 'path-mappings', 'label' => 'Manage Path Mappings', 'icon' => 'fa-solid fa-x']];
@@ -48,7 +48,7 @@ final class UiControlsTest extends TestCase
             $actions = ['checkmark' => false, 'options' => $options];
             PHP;
 
-        self::assertSame(['Move to Folder', 'Rescan All', 'Edit filter presets'], UiControls::menuTexts($script));
+        self::assertSame(['Move to Folder', 'Rescan All', 'Edit Filter Presets'], UiControls::menuTexts($script));
         self::assertSame(['Manage Path Mappings'], UiControls::menuTexts($view));
         self::assertSame([], UiControls::menuTexts("\$options = [['value' => 'a', 'label' => 'Video', 'icon' => 'fa-film']];"));
 

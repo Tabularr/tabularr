@@ -72,7 +72,7 @@ A rule with *contains* or any other operator never shows the icon, because Tabul
 
 ## Build a preset
 
-*Edit filter presets* at the foot of the *Filters* menu opens the *Filter Preset Builder*. Each row of the builder is one rule.
+*Edit Filter Presets* at the foot of the *Filters* menu opens the *Filter Preset Builder*. Each row of the builder is one rule.
 
 ![The Filter Preset Builder with two audio language conditions and the column picker of the last one open](shot:filter-builder "Japanese first audio and English second, saved as one preset. The column picker groups the columns by their source.")
 

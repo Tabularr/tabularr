@@ -57,7 +57,7 @@ The trash keeps a file's folders below its title, so Tabularr can tell which lib
 
 ### It takes no folders
 
-*Run Task* names every trash folder as its target and asks for no folders, because it always looks through every trash. Files you selected on the Media page change nothing.
+*Run Task* names every trash folder as its target and asks for no folders, because it always looks through every trash. Files you selected in the {page:MediaTable} change nothing.
 
 ## Examples
 

@@ -186,8 +186,8 @@ class FileCleanupSystemTask implements ExecutableTask
         // row. A sweep that removed nothing is the idle tick and is not notable, which is
         // what keeps it out of that history.
         $message = $did === []
-            ? 'File cleanup finished; there was nothing to clean up.'
-            : 'File cleanup finished: cleaned up ' . ListWords::joined($did) . '.';
+            ? 'Clean Up Tabularr Data found nothing to clean up.'
+            : 'Clean Up Tabularr Data cleaned up ' . ListWords::joined($did) . '.';
 
         return Result::successWithObject(new SystemTaskOutcome($message, $did !== []), $message, $did !== [] ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));

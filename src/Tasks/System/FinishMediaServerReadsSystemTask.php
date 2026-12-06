@@ -38,8 +38,8 @@ final class FinishMediaServerReadsSystemTask implements ExecutableTask
         $changes = new ChangedRows();
         $titles = $this->runner->run($changes);
         $this->announcer->announce($context->getJobId(), $changes);
-        $message = $titles === 0 ? 'No media-server reads are due.'
-            : sprintf('Media-server follow-up read finished for %s.', CountFormatter::withNoun($titles, 'title scope', 'title scopes'));
+        $message = $titles === 0 ? 'No media server has a title left to read.'
+            : sprintf('Finished the reads the media servers had left: %s.', CountFormatter::withNoun($titles, 'title', 'titles'));
 
         return Result::successWithObject(new SystemTaskOutcome($message, $titles > 0), $message, $titles > 0 ? LogLevel::Verbose : LogLevel::Debug);
     }

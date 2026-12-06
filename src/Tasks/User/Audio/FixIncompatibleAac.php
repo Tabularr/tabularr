@@ -91,7 +91,7 @@ use DI\NotFoundException;
             'key'         => 'fallback_audio_bitrate',
             'type'        => 'text',
             'label'       => 'Fallback Audio Bitrate',
-            'description' => 'A track is re-encoded at this ffmpeg rate, such as 384k, when it reports no bitrate of its own and Output Audio Bitrate is 0.',
+            'description' => 'A track is re-encoded with FFmpeg at this bitrate, such as 384k, when it reports no bitrate of its own and Output Audio Bitrate is 0.',
             'folded'      => true,
         ],
     ],

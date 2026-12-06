@@ -107,6 +107,15 @@
     .toolbar-right .combobox--flat {
         max-width: 100%;
     }
+
+    /* A library's name is the person's own and can run to hundreds of characters, so the
+       Libraries control takes at most 15 percent of the toolbar and ellipsizes the rest, with
+       the whole name in its tooltip, rather than squeeze Styles, Columns, and Filters until their
+       words run over their icons. At 1,280 pixels the toolbar is full with the control at its
+       usual width, about 190 pixels, which is 15 percent of it, so a long name takes no more. */
+    .toolbar-right > :where(#library-preset-combo) {
+        max-width: 15%;
+    }
 }
 
 .toolbar-spacer {

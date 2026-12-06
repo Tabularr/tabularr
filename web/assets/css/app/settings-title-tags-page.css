@@ -410,8 +410,11 @@ a.ttag-sync-app-when--review:hover {
 
 /* The selection bar stands over the table's wrapper, whose sideways scroll would hold a sticky
    row still, and sticks under the bar of Settings at the pinned toolbars' top, so its actions stay
-   in reach down a long list. It takes the card's color so rows don't show through it. */
+   in reach down a long list. It takes the card's color so rows don't show through it. It is a
+   container, because its width is the pane's, beside the settings rail and the tag lists, and not
+   the window's, and its buttons drop their words by that width. */
 .ttag-bulk {
+    container: ttag-bulk / inline-size;
     position: sticky;
     top: var(--list-toolbar-pinned-top, 0);
     z-index: var(--z-content-header);
@@ -449,6 +452,23 @@ a.ttag-sync-app-when--review:hover {
    wraps that line to this width rather than cut it off. */
 .ttag-bulk .ttag-direction-menu {
     width: 340px;
+}
+
+/* Where the bar cannot hold its buttons' words on one line, the buttons keep only their icons,
+   and their tooltips and accessible names say what each does, so the bar never wraps a button
+   alone onto a second line. Each width is what the bar's words take on one line with a count of
+   five digits: 620 pixels for a list of tags, and 860 for a connection's Imported list, which adds
+   Direction, Unlink, and the line between them. */
+@container ttag-bulk (width < 620px) {
+    .ttag-bulk-label {
+        display: none;
+    }
+}
+
+@container ttag-bulk (width < 860px) {
+    .ttag-bulk--links .ttag-bulk-label {
+        display: none;
+    }
 }
 
 /* A line between the bar's tag actions and the link actions of a connection's Imported list. */

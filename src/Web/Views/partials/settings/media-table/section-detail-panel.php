@@ -169,7 +169,7 @@ use App\Web\Services\SettingsValueLabels;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Location</strong>
-                <span class="settings-row-desc">The band's folder line shows the library and the title folder under <?= OptionName::html('Short') ?>, the whole folder under <?= OptionName::html('Full Path') ?>, and nothing under <?= OptionName::html('Off') ?>.</span>
+                <span class="settings-row-desc">The band's folder line shows the folder the choice names, and <?= OptionName::html('Off') ?> leaves the line out.</span>
             </div>
             <div class="settings-row-value">
                 <div data-combo="<?= ViewEscape::jsonAttribute([

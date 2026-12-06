@@ -19,6 +19,7 @@ covers:
 help:
   - page:Settings.Logs
   - dialog:log-viewer#log-viewer
+  - dialog:support-download#support
 ---
 
 Come here when something went wrong and the [events](events.md) don't tell you enough. The log files are Tabularr's own detailed record, and {page:Settings.Events} keeps the short version for people to read.
@@ -27,7 +28,7 @@ Come here when something went wrong and the [events](events.md) don't tell you e
 
 | Setting | What it does |
 |---|---|
-| {setting:minimum_log_level} | The lowest level written to the log files. The list runs from *Debug*, which writes the most, through verbose, *Info*, notice, *Warning*, and *Error* to silent, which writes nothing. A change applies from the next line, without a restart. A new install uses *Info*. |
+| {setting:minimum_log_level} | The lowest level written to the log files. The list runs from *Debug*, which writes the most, through *Verbose*, *Info*, *Notice*, *Warning*, and *Error* to *Silent*, which writes nothing. A change applies from the next line, without a restart. A new install uses *Info*. |
 | {setting:logging.max_log_file_mb} | A log file is put aside as an archive and a new one started once it reaches this size, or once its first line is a week old. The archive is compressed to `.gz` two minutes later, after every process writing to it has switched to the new file. The default is 10 MB, and the field takes 1 to 1,024. Advanced. |
 | {setting:logging.retention_days} | Archives, and log files nothing is writing to any more, are deleted once they are older than this. 0 keeps them. Files another program put in the folder are never deleted. The default is 30 days, and the field takes 0 to 3,650. Advanced. |
 | {setting:logs.directory} | Where the files are written. You can't change it here, because it is set in `config.json` and needs a restart. |
@@ -61,6 +62,8 @@ What to send when someone helping you asks for it.
 |---|---|
 | *Support Export* | {task:a7825133} writes a copy of the database with every key, token, password, and notification address removed, also wherever a task log or an event repeats one, plus a smaller file of task logs and events. File paths, titles, and the account name are still in it. Send both, and never a backup, when someone asks for your database. The row names the folder they are saved to. |
 | *Support Logs* | {task:d1f1d7e4} writes the newest 20 MB of the main log and up to 1 MB of startup errors as one `.log.gz` file. Every stored key, token, and notification secret is replaced wherever a line repeats it. Read it before sending, because logs contain file paths and titles. |
+
+When an export is written, its row shows a button that downloads each file: *Download Library* and *Download Task Logs and Events* under *Support Export*, and *Download Logs* under *Support Logs*. A button opens the *Download Support Export* dialog, whose *Download* saves the file on the computer you are using. While sign-in is on, the dialog asks for your current password first, because the file holds the paths and titles of your library.
 
 ## Log Viewer
 

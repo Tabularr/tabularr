@@ -521,7 +521,7 @@ that do not:
 - A kept count never counted live. The same test fails when a steady request or the second worker
   counts again a value `SharedCounts` stores for every worker, or counts a Folder view's files that
   the kept count in `cache_folder_counts` answers. Its library has more folders than a block holds
-  rows, so the Media page in Folder view lists only some of them and cannot take the view's totals
+  rows, so the Media Table in Folder view lists only some of them and cannot take the view's totals
   from the folders it lists, which is the page a person's first load after an update meets.
 
 Every class that runs SQL for a request a person waits on is named by a test that reads
@@ -2124,7 +2124,7 @@ registry and the two stores.
   stays with the deployment's config.json. That split is intentional.
 
 - `advanced => true` is a visibility hint rather than a behavior change. It marks a key the
-  settings pages hide until the "Show advanced" switch is on. The row still renders, a change
+  settings pages hide until the "Show Advanced" switch is on. The row still renders, a change
   to it still posts, and Reset still covers it, and the hiding is one CSS rule keyed on
   `data-hide-advanced`. Never remove an advanced row from the DOM, because the dirty tracker
   and Reset read the form, and a key missing from it can be neither saved nor reset. The flag
@@ -2132,7 +2132,7 @@ registry and the two stores.
   from `partials/settings/_advanced.php`, spelling the key as a literal. A section whose every
   row is advanced carries the marker on its `<section>`, because hidden rows do not hide
   their section. Details and the reasoning:
-  [SETTINGS_UI.md, "Show advanced"](./SETTINGS_UI.md#show-advanced).
+  [SETTINGS_UI.md, "Show Advanced"](./SETTINGS_UI.md#show-advanced).
 - A settings page save sends only the settings changed on that page since it loaded or last
   saved, plus every setting a Reset loaded. The page form carries
   `data-settings-form-post="changed"`, `app/settings-form` drops the rest in

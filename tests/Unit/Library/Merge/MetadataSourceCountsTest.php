@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\Merge;
 
+use App\Config\Model\MetadataSource;
 use App\Library\Merge\MetadataSourceCounts;
 use PHPUnit\Framework\TestCase;
 
@@ -38,5 +39,14 @@ final class MetadataSourceCountsTest extends TestCase
 
         self::assertSame('MusicBrainz', $names['musicbrainz'] ?? null);
         self::assertSame('TheTVDB', $names['thetvdb'] ?? null);
+    }
+
+    /** A source has one name, so the band's Metadata line names it as Metadata Priority does. */
+    public function testASourceOfTheFilesIsNamedAsMetadataPriorityNamesIt(): void
+    {
+        foreach ([MetadataSource::NFO, MetadataSource::MEDIAINFO] as $key) {
+            self::assertSame(MetadataSource::from($key)->label(), MetadataSourceCounts::name($key), $key);
+        }
+        self::assertSame('File Tags', MetadataSourceCounts::name(MetadataSource::MEDIAINFO));
     }
 }

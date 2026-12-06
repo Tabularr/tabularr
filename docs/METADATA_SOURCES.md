@@ -473,7 +473,7 @@ Provider and Subtitle Score columns read what a subtitle manager such as Bazarr 
 connection is in use, so a Bazarr that is off leaves them empty as well.
 
 A read of a connection's own rows passes `everyConnection` to a winning row builder, as the Sources tab
-and the Overview on the Media page do, so they show what a connection that is off holds and say that
+and the Overview in the Media Table do, so they show what a connection that is off holds and say that
 its values are not used. `SourceRowReadsSkipConnectionsOffTest` reads every statement under `src/` and
 fails when one reads the media manager or media server rows of a title, a season, an episode, or a file
 without the rule. It names the reads that keep every connection's rows on purpose: a connection's own

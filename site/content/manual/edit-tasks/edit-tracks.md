@@ -32,7 +32,7 @@ The task writes the tracks you want, in the order you want, with the languages, 
 
 The edit comes from one of two places.
 
-- *Edit Tracks* on a file in the *Media Table* opens the track editor. What you set there is the plan, and *Apply Edits* starts the task on that file. [The track editor](#the-track-editor) says how it handles many files at once.
+- *Edit Tracks* on a file in the *Media Table* opens the track editor. What you set there is the plan, and *Apply Edits* starts the task on that file. [The Edit Tracks dialog](../media-table/edit-tracks.md) describes the editor, how many files it opens at once, and how it asks before it removes tracks.
 - *Run Task*, or a schedule, runs one or more presets made in the *Tracks Preset Builder*, which has [templates](/guides/tasks/task-presets#templates-of-track-presets) to start from. When the run starts, the presets turn into the same kind of plan for each file, and where two presets change one track, the earlier one wins. A file the presets would leave alone is left out of the run, and the launch names it.
 
 For each file, the task then does this.
@@ -45,12 +45,6 @@ For each file, the task then does this.
 The two kinds of change take very different time and space. mkvpropedit changes only the MKV's header, the part of the file that lists its tracks with their languages, titles, and flags, so it writes a few kilobytes however large the file is. FFmpeg cannot change an MP4 or M4V file where it stands and can only write a whole new file, so even an edit that copies every track unchanged reads and writes every byte, and the new file needs free space as large as the old one until it takes its place. Removing or reordering tracks needs mkvmerge, which writes a whole new file too. That new file is why a rewrite can wait in *Staged Files* and leaves the old file in the trash, while an in-place edit of an MKV does neither.
 
 The task monitor reports "Removed 2 tracks", with a tag for each track that went, or "Edited the tracks" when it only reordered or changed properties. A file that already matches the plan reads "The tracks already match the edit".
-
-### The track editor
-
-The editor opens at most 2,000 MKV, MP4, and M4V files at once, which holds a whole long series, such as an anime with more than a thousand episodes. Other files in the selection do not count toward that, and a selected folder adds only its video files, so the subtitles, artwork, and NFO files beside the episodes stay out of the list. For a larger show, open the editor on a few season folders at a time.
-
-Opened on several files, the editor has a search box and *Supported Files Only* to narrow the list, and a line says how many files they hide, with *Show All* to bring them back. A hidden file keeps your edits but sits out: the presets, *Apply Edits*, and the subtitle content check work on the files that show, and the footer counts the ones left out. Clicking the error or warning total in the footer shows only the files that have one. *Reset* clears hidden files too, and *Apply Edits* closes the editor, so both ask first when a hidden file has edits you made by hand.
 
 ### The Tracks Preset Builder
 
@@ -85,9 +79,7 @@ A *Custom Rules* rule on *Language* matches every region of it, so Portuguese ma
 
 ### Removing tracks
 
-A track you remove, or a preset removes, reads *Removed* on its row, and the foot of the editor counts the removed tracks. *Apply Edits* then asks first. It says how many tracks of how many files go and of which kinds, such as "This removes 4 tracks of 2 files: 2 audio tracks and 2 subtitles." Edits that remove none start at once.
-
-A preset that can remove tracks carries a *Removes Tracks* badge. From *Run Task*, a schedule, or a trigger nobody is asked, so a note under the presets says it, and the launch counts the tracks its presets remove.
+The track editor asks before *Apply Edits* removes a track, as [Removing tracks](../media-table/edit-tracks.md#removing-tracks) on its page describes. A preset that can remove tracks carries a *Removes Tracks* badge. From *Run Task*, a schedule, or a trigger nobody is asked, so a note under the presets says it, and the launch counts the tracks its presets remove.
 
 ### Undo
 
@@ -170,14 +162,6 @@ A language, title, or flag change on an MKV is written by mkvpropedit at once, e
 ### Restore refuses a file that changed
 
 A stored edit is written back only over the file the edit left. A different size or date, or a track that no longer holds the value the edit gave it, refuses with "The file has changed since this edit, so its track properties cannot be written back.", and the file stays as it is. To change such a file back, set the values in the track editor. *Restore Original* in the task monitor runs the same check and shows the same reason.
-
-### A preset that is not saved stays applied
-
-*Apply to These Tracks* in the *Tracks Preset Builder* runs the preset as its form holds it and saves nothing. The preset then shows *Modified* beside its name, on its chip and in the preset lists, and a preset that was never saved shows as *Unsaved Preset*. It stays applied while you choose or reorder other presets. *Save* stores it and brings the tracks up to date, and the × on its chip takes it away. The run the dialog starts names the version that was applied.
-
-### A reload keeps your edits
-
-Reloading the page opens the dialog again with its unsaved edits, its chosen presets, its selection, and a *Tracks Preset Builder* you had open. The *Undo* button starts with nothing to undo. *Cancel*, *Apply Edits*, and closing the tab drop the edits. A file whose tracks changed meanwhile comes back without them, and a message says so.
 
 ### Commentary and audio description can become the default
 

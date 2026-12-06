@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Backup\BackupEnd;
 use App\Backup\BackupStatus;
 use App\Backup\Recovery\PreUpdateBackupName;
 use App\Backup\SystemBackup;
@@ -107,18 +108,24 @@ foreach ($items as $item) {
             <?php // A backup that runs has no file in the backup folder until its copy is done, so
                   // its row shows no size, and it is marked, so `app/settings-database` knows the
                   // list already shows the backup and refreshes it when the run ends.
-            $running = $item->status === BackupStatus::Creating->value && $item->backupSizeBytes === 0; ?>
+            $running = $item->status === BackupStatus::Creating->value && $item->backupSizeBytes === 0;
+            // A backup that was stopped or that failed is listed for a day with why, and it has no
+            // file, so it shows no size and offers neither Download nor Restore.
+            $endReason = BackupEnd::reason($item); ?>
             <tr<?= $running ? ' data-backup-creating' : '' ?>>
+                <?php // The name is the part of its line that shortens, so the gz pill stays in view
+                      // beside a long name. The pill says that the size beside it is the compressed
+                      // size, without which a backup that reads as a quarter of the database looks
+                      // truncated. The tail keeps its spaces, so it is one line here. Why a backup
+                      // ended follows under the name and wraps, because a sentence beside it would
+                      // push the name out of the cell, and such a row is listed for a day only.?>
                 <td class="data-table__fill">
-                    <span<?= ValueTitle::attribute($item->backupName) ?>><?= ViewEscape::escape($item->backupName) ?></span>
-                    <?php if (str_ends_with($item->backupPath, GzipFile::SUFFIX)): ?>
-                        <?php // The size beside it is the compressed size, and the pill says so.
-                              // Without it, a backup that reads as a quarter of the
-                              // database looks truncated.?>
-                        <?= Badge::html('gz', BadgeTone::Muted, attributes: ['data-tooltip' => 'Compressed with gzip']) ?>
+                    <span class="data-table__cut"><span class="data-table__cut-head"<?= ValueTitle::attribute($item->backupName) ?>><?= ViewEscape::escape($item->backupName) ?></span><?php if (str_ends_with($item->backupPath, GzipFile::SUFFIX)): ?><span class="data-table__cut-tail"> <?= Badge::html('gz', BadgeTone::Muted, attributes: ['data-tooltip' => 'Compressed with gzip']) ?></span><?php endif; ?></span>
+                    <?php if ($endReason !== ''): ?>
+                        <span class="data-table__whole data-table__muted" data-backup-end-reason><?= ViewEscape::escape($endReason) ?></span>
                     <?php endif; ?>
                 </td>
-                <td class="data-table__num"><?= $running ? '' : ViewEscape::escape($formatBytes($item->backupSizeBytes)) ?></td>
+                <td class="data-table__num"><?= $running || $endReason !== '' ? '' : ViewEscape::escape($formatBytes($item->backupSizeBytes)) ?></td>
                 <td class="data-table__num data-table__muted settings-col-wide"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($item->createdAt) : ViewEscape::escape($item->createdAt) ?></td>
                 <?php $status = BackupStatus::tryFrom($item->status); ?>
                 <?php // The name cell cuts a long name short, so the mark that says why this
@@ -127,8 +134,9 @@ foreach ($items as $item) {
                     ? Badge::html('Kept', BadgeTone::Info, attributes: ['data-tooltip' => 'Tabularr keeps this backup outside Retention Count until the next update.'])
                         . ' ' . HelpIcon::popover('Kept Backup', 'This is the newest backup made before an update. Tabularr keeps it outside Retention Count until the next update makes another, because an older version of Tabularr offers to restore it when you go back.')
                     : match ($status) {
-                    BackupStatus::Creating => Badge::html($status->label(), BadgeTone::Info, attributes: ['data-tooltip' => 'This backup is still being written or checked.']),
-                    BackupStatus::Stopped => Badge::html($status->label(), BadgeTone::Warning, attributes: ['data-tooltip' => 'This backup stopped before it finished, so it cannot be restored.']),
+                    BackupStatus::Creating => Badge::html($status->label(), BadgeTone::Info, attributes: ['data-tooltip' => 'This backup is still being written or checked.', 'data-backup-status' => true]),
+                    BackupStatus::Stopped => Badge::html($status->label(), BadgeTone::Warning, attributes: ['data-tooltip' => 'This backup stopped before it finished, so it has no file. Its row goes a day after it stopped.']),
+                    BackupStatus::Failed => Badge::html($status->label(), BadgeTone::Danger, attributes: ['data-tooltip' => 'This backup failed, so it has no file. Its row goes a day after it failed.']),
                     BackupStatus::Created => Badge::html($status->label()),
                     null => Badge::html($item->status),
                 } ?></td>

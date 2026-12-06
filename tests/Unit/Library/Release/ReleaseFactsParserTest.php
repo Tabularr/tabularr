@@ -52,13 +52,16 @@ final class ReleaseFactsParserTest extends TestCase
         yield 'no source or resolution, so it never was a group' => ['Show - S01E04 - [x265] - Reunion.mkv', []];
         yield 'a spaced group with no tag block is still one' => ['Show S01E01 1080p WEBDL - LAZY.mkv', []];
         yield 'the last part of a hyphenated group' => ['Show - S01E04 - [Bluray-1080p] - Crisis -Team-subs.mkv', ['release_group' => ['subs']]];
-        yield 'a bracketed group was never cut' => ['[Team-subs] Show - 04 [1080p].mkv', []];
+        yield 'a bracketed group, whose episode number versions 1 to 5 read as the group' => ['[Team-subs] Show - 04 [1080p].mkv', ['release_group' => ['04']]];
         yield 'a group after a codec, which version 1 read as the present one does' => ['Film [DVD][x265] -x265-THC.mkv', []];
         yield 'a group beside an audio codec, which no version cut wrongly' => ['Film [DVD] -DTS-THC.mkv', []];
         yield '4K as a group' => ['Film WEB-DL-4K.mkv', ['release_group' => ['4K'], 'quality_name' => ['WEBDL']]];
         yield 'a source with 4K' => ['Film [Bluray] [UHD] Remux-LAZY.mkv', ['quality_name' => ['Bluray']]];
         yield 'a source with a p form' => ['Film.2160p.UHD.BluRay-LAZY.mkv', []];
         yield 'a DVD, whose quality name is the source alone' => ['Film [DVD]-LAZY.mkv', []];
+        yield 'an episode title before the quality tag of a Sonarr name' => ['Show (2019) - S02E04 - Return [HDTV-1080p].mkv', ['release_group' => ['Return']]];
+        yield 'a dotted episode title before the quality tag' => ['Show (2019) - S02E05 - Part.Two [WEBDL-1080p].mkv', ['release_group' => ['Part']]];
+        yield 'a group after the quality tag stays' => ['Show (2019) - S02E04 - Return [HDTV-1080p]-LAZY.mkv', []];
     }
 
     /** @param array<string, list<string>> $expected */
@@ -77,7 +80,7 @@ final class ReleaseFactsParserTest extends TestCase
                 self::assertNotContains($parser->parse($filename)->value($field), $values, $filename . ' ' . $field);
             }
         }
-        self::assertSame(5, ReleaseFactsParser::VERSION, 'A raise adds what the new version stops reading to retiredReadings(), and its cases to this test.');
+        self::assertSame(6, ReleaseFactsParser::VERSION, 'A raise adds what the new version stops reading to retiredReadings(), and its cases to this test.');
     }
 
     /** @return iterable<string, array{string, ?string}> */
@@ -94,6 +97,28 @@ final class ReleaseFactsParserTest extends TestCase
         yield 'a source' => ['Film [1080p] -WEB-THC.mkv', null];
         yield 'a group that starts like a codec' => ['Film [DVD] -x265GROUP.mkv', 'x265GROUP'];
         yield 'a hyphenated group' => ['Film [DVD] -Team-subs.mkv', 'Team-subs'];
+    }
+
+    /** @return iterable<string, array{string, ?string}> */
+    public static function sonarrNames(): iterable
+    {
+        yield 'an episode title before the quality tag' => ['Show (2019) - S02E04 - Return [HDTV-1080p].mkv', null];
+        yield 'a dotted episode title before the quality tag' => ['Show (2019) - S02E05 - Part.Two [WEBDL-1080p].mkv', null];
+        yield 'a group joined after the quality tag' => ['Show (2019) - S02E04 - Return [HDTV-1080p]-LAZY.mkv', 'LAZY'];
+        yield 'a bracketed group' => ['Show (2019) - S02E04 - Return [HDTV-1080p][LAZY].mkv', 'LAZY'];
+        yield 'a spaced group after the quality' => ['Show S01E01 1080p WEBDL - LAZY.mkv', 'LAZY'];
+        yield 'a bracketed group before an episode number' => ['[Team-subs] Show - 04 [1080p].mkv', 'Team-subs'];
+    }
+
+    /**
+     * Sonarr's default naming puts the episode title before the quality tag, so the spaced
+     * `- Title` form is read as a group only after a source or a resolution, and a group comes
+     * from a trailing `-GROUP` or a bracketed tag, never from the title part of the name.
+     */
+    #[DataProvider('sonarrNames')]
+    public function testAnEpisodeTitleOfASonarrNameIsNoGroup(string $filename, ?string $group): void
+    {
+        self::assertSame($group, (new ReleaseFactsParser())->parse($filename)->releaseGroup);
     }
 
     #[DataProvider('groupsAfterACodec')]

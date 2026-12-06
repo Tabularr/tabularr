@@ -65,7 +65,7 @@ A row carries these fields.
 | `store` | `STORE_FILE` for config.json's `global_config`, or `STORE_DB` for the `app_settings` table. |
 | `min`, `max` | The bounds of an `int` key. Every save route checks them through `intBoundError()`. |
 | `auto` | The key accepts `SettingsRegistry::AUTO` in place of a value. |
-| `advanced` | The settings pages hide the key until Show advanced is on. It changes nothing else. |
+| `advanced` | The settings pages hide the key until Show Advanced is on. It changes nothing else. |
 | `internal` | A key with no settings editor: app-written state, such as `config_sync.*` and `media_table.last_*`, or `security_claim_code`, which is decided before the first start and stored by provisioning. |
 
 The static helpers answer every question about a key, and each one reads the row.
@@ -76,7 +76,7 @@ The static helpers answer every question about a key, and each one reads the row
 | `typeFor()`, `categoryFor()` | The type and category, with `string` and `general` for an unknown key. |
 | `defaultFor()`, `defaultInt()`, `defaultBool()` | The default. They throw `\LogicException` for an unknown key, which is a typo rather than a runtime state. |
 | `intBounds()`, `intBoundError()` | The bounds, and the message a save shows for a value outside them. |
-| `isAdvanced()`, `advancedKeys()` | The Show advanced curation. |
+| `isAdvanced()`, `advancedKeys()` | The Show Advanced curation. |
 | `isAutoValue()` | Whether a stored value is the Automatic sentinel for a key that accepts it. |
 
 `defaultInt()` also throws for an auto-capable key, because `(int) 'auto'` is 0 and 0 is a
@@ -258,7 +258,7 @@ therefore never writes its stale values over a change made in another tab.
 `internal`, takes the type and category from the registry rather than from the request, and
 applies the same bounds and retention-order checks a page save does. It refuses every `store=file`
 key, because each one is saved by the page that validates it or by no page at all. The controls
-with no page form behind them use it: the Show advanced switch, the Schedules page's startup toggle, and in-app
+with no page form behind them use it: the Show Advanced switch, the Schedules page's startup toggle, and in-app
 preferences such as the table options, the filter options, and the top search scope.
 Movie Matching and Series Matching save here too, and their answer raises
 `provider-matches-changed`, so the top bar's Matches count follows at once. The save also publishes

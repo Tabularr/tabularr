@@ -9,7 +9,7 @@ use App\Web\Presenters\OptionName;
  * Performance section of the Scanning settings page: whether a library scan reads MediaInfo at
  * all, how many mediainfo processes read files, how the phases of a scan overlap, and how many of the parallel lookups run at
  * once. Every row is advanced, so the section goes
- * with the Show advanced switch. All variables and closures below are inherited from the
+ * with the Show Advanced switch. All variables and closures below are inherited from the
  * page.
  *
  * The worker count and the process count are the page's automatic fields. Each `'name' => '...'`

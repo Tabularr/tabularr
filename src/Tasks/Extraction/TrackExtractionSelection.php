@@ -61,7 +61,7 @@ final class TrackExtractionSelection
     public function decision(TrackSnapshot $track, int $kindCount, array $languages, array $codecs, bool $commentary, TrackSelectionRule $rule): TrackSelectionMatch
     {
         if (!$commentary && ($this->roles->isCommentary($track) || $this->roles->isDescriptiveAudio($track))) {
-            return new TrackSelectionMatch(false, 'Extract commentary tracks is off');
+            return new TrackSelectionMatch(false, 'Extract Commentary Tracks is off');
         }
         if ($languages !== [] && !$this->languages->matches($track->rawLanguage, $languages)) {
             return new TrackSelectionMatch(false, 'Outside Track Languages to Extract: ' . implode(', ', $languages));

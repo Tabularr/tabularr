@@ -321,7 +321,7 @@ library.
 - Opened as `localhost` or `<name>.localhost`, every connection waits about 300 ms. The browser
   tries IPv6 `::1` first, the server listens on `127.0.0.1` alone, and the browser falls back to
   IPv4 after its 300 ms timer. The built-in server closes the connection after each response, so
-  all of a page's roughly 250 requests pay it, six at a time. A media page measured 17 s at
+  all of a page's roughly 250 requests pay it, six at a time. The Media Table measured 17 s at
   `localhost`, 24 s at `<name>.localhost`, and 4.2 s at `127.0.0.1` on the same server. On Windows
   `php -S [::]:<port>` listens on IPv6 alone, so no single address serves both. Open the page at
   `127.0.0.1`, or use `tabularr-worker`, which listens on both and keeps connections open.
@@ -520,7 +520,7 @@ is production's except where it listens and how it stops.
   preview on its port from the old code. A program that is already gone when the watch begins,
   such as a script that ends with `Start-Process`, is left out, so the watch keeps to the tool.
 
-The same media page loads in 1.7 s warm, against 4.2 s for `php -S` at `127.0.0.1`. The worker
+The same Media Table loads in 1.7 s warm, against 4.2 s for `php -S` at `127.0.0.1`. The worker
 boots the app once, the hub serves live updates, and one connection carries the whole page.
 
 A bundled FrankenPHP ships no `php.ini` and loads no extensions. The app needs sqlite3,

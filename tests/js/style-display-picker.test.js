@@ -29,6 +29,12 @@ afterEach(() => {
 });
 
 describe("the Show As popover", () => {
+    it("names its shapes Show As, as the button that opens it does", () => {
+        open();
+        expect(picker().getAttribute("aria-label")).toBe("Show As");
+        expect(picker().querySelector('[role="group"]').getAttribute("aria-label")).toBe("Show As");
+    });
+
     it("shows the plain value with no range until something needs one", () => {
         open();
         expect(picker().querySelector('[aria-pressed="true"]').dataset.displayAs).toBe("value");

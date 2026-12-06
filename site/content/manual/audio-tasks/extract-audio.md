@@ -109,7 +109,7 @@ Extracted 1 audio track
 Outputs: Track 1 · English · AC-3 · L R C LFE Ls Rs
 
 Audio 1 selected: All tracks; Track Languages to Extract: en
-Audio 2 left unchanged: Extract commentary tracks is off
+Audio 2 left unchanged: Extract Commentary Tracks is off
 Audio 3 left unchanged: Outside Track Languages to Extract: en
 
 Movie (2010).en.mka

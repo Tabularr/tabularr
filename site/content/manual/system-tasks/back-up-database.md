@@ -27,7 +27,7 @@ Your library's titles, history, and settings live in one database, and a failed 
    - the disk
    - how much room the copy needs
    - how much room is free
-2. It writes a copy of the running database, without stopping Tabularr, in a hidden `.backup-working` folder beside the database.
+2. It writes a copy of the running database, without stopping Tabularr, in a hidden `.backup-working` folder beside the database. While it copies, checks, and compresses, the task monitor says how far it is, and *Backup History* on {page:Settings.Backups} shows the backup's row as *Creating* with the same percentage.
 3. It checks the copy for damage. A damaged copy is deleted, no older backup is removed, the task fails, and {page:Settings.Status} reports the damage. If the check cannot run because another program has the new file open, the copy is kept and no older backup is removed that time.
 4. It compresses the copy, unless {setting:backups.compress} is off.
 5. It moves the copy into the backup folder. To a folder on another disk or a network share, Tabularr:

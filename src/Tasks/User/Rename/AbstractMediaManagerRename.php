@@ -58,8 +58,8 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
     #[SkipReason(when: 'No Sonarr or Radarr connection has a root folder over the title, or the one that does has no title at its folder. Its answer follows the reason.', blocked: true)]
     private const string NO_TITLE = 'No media manager title could be resolved';
 
-    #[SkipReason(when: 'The media manager that owns the title offers no rename preview for its kind of title.', blocked: true)]
-    private const string NO_SUGGESTIONS = '{manager} suggests no file names';
+    #[SkipReason(when: 'The title belongs to Lidarr. Lidarr suggests file names too, but Tabularr renames files only through Sonarr and Radarr.', blocked: true)]
+    private const string NO_SUGGESTIONS = 'Tabularr renames files through Sonarr and Radarr, not {manager}';
 
     #[SkipReason(when: 'The rescan before the rename gives no answer before the wait ends, or ends in an error, which follows the reason.', blocked: true)]
     private const string RESCAN_UNFINISHED = 'The rescan did not finish';

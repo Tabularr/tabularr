@@ -24,7 +24,7 @@ use App\Web\Services\SettingsValueLabels;
  * It is on the settings shell (docs/SETTINGS_UI.md) with one form wrapping the
  * header, the five sections and the rail. The form is not a `SettingsPage` case, because
  * `SecurityController::save()` validates the policy fields as one unit, so the header
- * carries Save and no Reset, and the Show advanced switch renders unconditionally. The API
+ * carries Save and no Reset, and the Show Advanced switch renders unconditionally. The API
  * tokens section carries `data-settings-form-exclude`, because its buttons post on their
  * own. The New Token modal sits after the form in `partials/settings/security/modals.php`.
  *
@@ -51,7 +51,7 @@ use App\Web\Services\SettingsValueLabels;
  * @var list<array{id: string, label: string, icon: string, description: string, scopes: list<array{id: string, label: string, description: string}>}> $scopeGroups
  *      Grantable scopes grouped by category, for the create-token picker.
  * @var string $apiBasePath Base path of the external API (e.g. "/api/v1").
- * @var bool $showAdvancedSettings Stored state of the "Show advanced" switch.
+ * @var bool $showAdvancedSettings Stored state of the "Show Advanced" switch.
  */
 
 /** @var list<ApiToken> $tokens */

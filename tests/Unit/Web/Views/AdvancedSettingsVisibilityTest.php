@@ -33,7 +33,7 @@ use Tests\Support\Web\CheckedViewRenderer;
  *
  * The visibility helpers below mirror the one `settings.css` rule keyed on
  * `data-hide-advanced`. The stylesheet is the authority. Change a selector there and
- * these move with it. See docs/SETTINGS_UI.md, "Show advanced".
+ * these move with it. See docs/SETTINGS_UI.md, "Show Advanced".
  */
 final class AdvancedSettingsVisibilityTest extends TestCase
 {
@@ -98,7 +98,7 @@ final class AdvancedSettingsVisibilityTest extends TestCase
             [],
             $stranded,
             sprintf(
-                'On the %s page with Show advanced off, a .settings-section stays visible with every '
+                'On the %s page with Show Advanced off, a .settings-section stays visible with every '
                 . '.card inside it hidden, so its heading stands over nothing. Mark the '
                 . 'section itself with $adv() or data-advanced: %s',
                 $page->value,
@@ -145,7 +145,7 @@ final class AdvancedSettingsVisibilityTest extends TestCase
             [],
             $hollow,
             sprintf(
-                'On the %s page with Show advanced off, a section renders its heading and card with every '
+                'On the %s page with Show Advanced off, a section renders its heading and card with every '
                 . 'row under it hidden. Hidden rows do not hide their section, so mark the section itself '
                 . 'with $adv() or data-advanced: %s',
                 $page->value,
@@ -173,7 +173,7 @@ final class AdvancedSettingsVisibilityTest extends TestCase
             $shown,
             $hidden,
             sprintf(
-                'The %s page posts a different set of fields with Show advanced off. Hiding must be CSS only: '
+                'The %s page posts a different set of fields with Show Advanced off. Hiding must be CSS only: '
                 . 'a control that posts only what it drew is how a save wipes the stored value of a key the '
                 . 'user could not see.',
                 $page->value,

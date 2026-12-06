@@ -15,7 +15,7 @@ final class ReleaseFactsParser
      * reading to {@see retiredReadings()}, or Re-read Release Facts keeps the stored value, because
      * it cannot tell it from one a rename carried.
      */
-    public const int VERSION = 5;
+    public const int VERSION = 6;
 
     /**
      * A bare `WEB` is a web-dl to Sonarr when a resolution or a streaming service sits
@@ -147,7 +147,9 @@ final class ReleaseFactsParser
      *
      * Version 1 read the episode title after a tag block as the group, and only the last part of
      * a hyphenated group. Versions 1 and 2 read `4K` and `UHD` as a group and gave them no
-     * resolution, so a quality name there was the source alone.
+     * resolution, so a quality name there was the source alone. Versions 1 to 5 read the episode
+     * title of Sonarr's default naming, `Show - S02E04 - Return [HDTV-1080p]`, as the group,
+     * because the quality tag after it counted as the source the spaced form needs.
      *
      * @return array<string, list<string>>
      */
@@ -170,10 +172,10 @@ final class ReleaseFactsParser
     {
         $tail = self::withoutTrailingTag($stem);
         $groups = [];
-        if (preg_match('/\s-\s+([A-Za-z0-9][A-Za-z0-9.]*)$/', $tail, $matches) === 1
-            && preg_match('/\]\s+-\s/', $tail) === 1
-            && $this->hasSourceOrResolution($stem)) {
-            $groups[] = self::firstToken($matches[1]);
+        if (preg_match('/\s-\s+([A-Za-z0-9][A-Za-z0-9.]*)$/', $tail, $matches, PREG_OFFSET_CAPTURE) === 1
+            && $this->hasSourceOrResolution($stem)
+            && (preg_match('/\]\s+-\s/', $tail) === 1 || !$this->hasSourceOrResolution(substr($tail, 0, $matches[0][1])))) {
+            $groups[] = self::firstToken($matches[1][0]);
         }
         $candidate = $this->groupCandidate($stem);
         if ($candidate === null) {
@@ -321,8 +323,9 @@ final class ReleaseFactsParser
      *
      * A tracker tag such as `[rarbg]` is stripped before the `-GROUP` form is read, the
      * way Sonarr's ReleaseGroupRegex ignores it. The spaced `- LAZY` form needs a source
-     * or a resolution somewhere in the name, or every `Show - S01E01 - Pilot` in a Plex
-     * library stores its episode title as the group. Nor is it read after a bracketed tag
+     * or a resolution before it, or every `Show - S01E01 - Pilot` in a Plex library, and every
+     * `Show - S02E04 - Return [HDTV-1080p]` of Sonarr's default naming, whose quality tag
+     * follows the title, stores its episode title as the group. Nor is it read after a bracketed tag
      * block, as in `Show - S01E04 - 004 - [HDTV-1080p][x265] - Reunion`, where a naming
      * format puts the episode title after the tags; a group there is joined, as `]-GROUP`.
      *
@@ -359,10 +362,10 @@ final class ReleaseFactsParser
             || preg_match('/-([A-Za-z0-9][A-Za-z0-9.]*)$/', $tail, $matches) === 1) {
             return $matches[1];
         }
-        if (preg_match('/\s-\s+([A-Za-z0-9][A-Za-z0-9.]*)$/', $tail, $matches) === 1
-            && $this->hasSourceOrResolution($stem)
+        if (preg_match('/\s-\s+([A-Za-z0-9][A-Za-z0-9.]*)$/', $tail, $matches, PREG_OFFSET_CAPTURE) === 1
+            && $this->hasSourceOrResolution(substr($tail, 0, $matches[0][1]))
             && preg_match('/\]\s+-\s/', $tail) !== 1) {
-            return $matches[1];
+            return $matches[1][0];
         }
         if (preg_match('/^\s*\[\s*([A-Za-z0-9][A-Za-z0-9.-]*)\s*\]/', $stem, $matches) === 1
             || preg_match('/\[\s*([A-Za-z0-9][A-Za-z0-9.-]*)\s*\]\s*$/', $stem, $matches) === 1) {

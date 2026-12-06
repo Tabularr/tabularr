@@ -164,6 +164,64 @@ final class SqliteTransactionRunnerTest extends TestCase
         }
     }
 
+    /**
+     * A write that does not wait answers a no-op and writes nothing while another connection holds
+     * the write lock, does not run its callback, and leaves the connection's busy timeout as it
+     * was, so the caller can keep what it holds and try again.
+     */
+    public function testAWriteThatDoesNotWaitKeepsItsWorkWhileAnotherConnectionWrites(): void
+    {
+        $path = $this->createTemporaryDirectory('txn-unless-busy') . '/unless-busy.sqlite';
+        $subject = new SqliteConnection($path);
+        $subject->exec('PRAGMA journal_mode=WAL');
+        $subject->exec('CREATE TABLE t (id INTEGER PRIMARY KEY)');
+        $subject->busyTimeout(5000);
+        $other = new SqliteConnection($path);
+        $runner = new SqliteTransactionRunner($subject, $this->logger, new SqliteRetryPolicy(1, 0));
+        $ran = 0;
+        $write = static function () use ($subject, &$ran): \App\Core\Models\Result {
+            $ran++;
+            $subject->exec('INSERT INTO t (id) VALUES (' . $ran . ')');
+
+            return \App\Core\Models\Result::success();
+        };
+
+        try {
+            $other->exec('BEGIN IMMEDIATE');
+            $startedAt = microtime(true);
+            $kept = $this->withoutSqliteWarnings(fn() => $runner->runSavepointUnlessBusy($write, 'unless busy'));
+            $waited = microtime(true) - $startedAt;
+            $whileHeld = [$kept->isNoOp(), $ran, $subject->querySingle('PRAGMA busy_timeout')];
+            $other->exec('COMMIT');
+            $written = $runner->runSavepointUnlessBusy($write, 'unless busy');
+
+            self::assertSame([true, 0, 5000], $whileHeld);
+            self::assertLessThan(1.0, $waited, 'The write does not wait for the lock.');
+            self::assertTrue($written->isSuccess());
+            self::assertSame([1, 1], [$ran, (int) $subject->querySingle('SELECT COUNT(*) FROM t')]);
+        } finally {
+            $other->close();
+            $subject->close();
+        }
+    }
+
+    /** Inside an enclosing transaction the write is a savepoint, because the lock is held already. */
+    public function testAWriteThatDoesNotWaitIsASavepointInsideATransaction(): void
+    {
+        $this->db->exec('BEGIN IMMEDIATE');
+        $this->insert('outer');
+        $result = $this->runner->runSavepointUnlessBusy(function (): \App\Core\Models\Result {
+            $this->insert('inner');
+
+            return \App\Core\Models\Result::success();
+        }, 'nested');
+
+        self::assertTrue($this->db->inTransaction(), 'The enclosing transaction stays open.');
+        self::assertTrue($result->isSuccess());
+        $this->db->exec('ROLLBACK');
+        self::assertSame(0, $this->rowCount());
+    }
+
     /** @return array<string, array{bool, string}> */
     public static function refusedSavepointControls(): array
     {

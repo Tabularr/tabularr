@@ -459,6 +459,9 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['id=support-export-btn', 'outerHTML'],
             ['id=support-logs-export-btn', 'outerHTML'],
         ],
+        'partials/settings/logs/support-export-files.php' => [
+            ['id=(php)', 'outerHTML'],
+        ],
         'partials/settings/media-table/section-performance.php' => [
             ['hx-target=next .dir-status', 'innerHTML'],
         ],

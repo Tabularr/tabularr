@@ -126,7 +126,7 @@ The media panel above the table shows the selected title. Its band is the strip 
 | {setting:ui.media_panel_band} | *Full* draws the band 122 px tall, with tabs that open the sheet, and *Slim* draws it as one line 44 px tall, whether it shows the library, a file, or a selection, so the table stays where it is when you click a row or clear the selection. On the slim line, the *Explore Library* button still opens the library's drawer under it. |
 | {setting:ui.media_panel_ratings} | The band shows the first two ratings a title has, in the order IMDb, TMDB, Rotten Tomatoes, and Metacritic. On unless you turn it off. |
 | {setting:ui.media_panel_title_tags} | The title line shows the tags set to show in the panel. On unless you turn it off. |
-| {setting:ui.media_panel_location} | *Short* shows the library and the title folder, *Full Path* the whole folder, and *Off* nothing. |
+| {setting:ui.media_panel_location} | *Library and Title Folder* shows the library and the title folder, *Full Folder Path* the whole folder, and *Off* nothing. |
 | {setting:ui.media_panel_tab_summaries} | The tabs show a short summary or a count beside their names. On unless you turn it off. |
 | {setting:ui.media_panel_connections} | The band links to the title in each media manager and media server that has it. On unless you turn it off. |
 | {setting:ui.media_panel_ids} | The band links to the title on TVDB, TMDB, and IMDb, and to an album and its artist on MusicBrainz. On unless you turn it off. |

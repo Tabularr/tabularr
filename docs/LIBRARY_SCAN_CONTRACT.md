@@ -2209,7 +2209,7 @@ cost. This reads no file and fetches nothing, so it is neither a fill nor a swee
 
 ## A large scan builds the index of the file names once
 
-The index of the file names, `fts5_search_file_names`, which the Media page's Search box reads, is
+The index of the file names, `fts5_search_file_names`, which the Media Table's Search box reads, is
 written by three triggers on `media_files`, and a trigger writes it for each new file in that file's
 own write. A scan whose walk adds more than `SettingsRegistry::SCAN_FILE_NAME_INDEX_ASIDE_FILES`
 (20,000) new files drops the three triggers before its next write of new files, writes the rest of
@@ -3613,7 +3613,7 @@ every file in it, whenever the file arrived. Purge Scanned Data removes a librar
 and clears its stamps, so the library has not started again, and it waits for Start First Scan
 as a new library does.
 
-The Media page and Settings → Libraries name each library that has not started its first scan,
+The Media Table and Settings → Libraries name each library that has not started its first scan,
 say that a scheduled scan leaves it out and that changes there start no scan until it has, and
 offer Start First Scan, which queues one Library Scan of those libraries. The notice reloads
 when a scan changes state and when the scan button is nudged, so it goes away once the scan is
@@ -3644,7 +3644,7 @@ production's files, every video and audio file but 201, and the rest were images
 A first scan that a restart, a crash, or a cancel stops after it indexed a file and before its
 walk ended leaves the path started and unstamped. From then on `FirstScanHold` holds nothing
 there, because the path has started, so a trigger's scan of a few folders runs, the Start First
-Scan notice is gone, and the Media page shows a library that is only partly read with nothing to
+Scan notice is gone, and the Media Table shows a library that is only partly read with nothing to
 say so. On production on 2026-11-29 a restart cut off the first scan after a purge, a Sonarr
 scan of three folders ran next, and nothing but the logs said that the first scan had not
 finished. Tabularr therefore tells the person, and starts nothing.
@@ -3668,8 +3668,8 @@ reads only the folders that changed. A scheduled scan hides it, because it walks
 when a walk of the whole path stamps it, or when Purge Scanned Data clears the start, which
 makes it a library that has not started.
 
-The first scan notice on the Media page and on Settings → Libraries names these libraries under
-"The first scan of this library did not finish", as a warning, and says that the Media page
+The first scan notice in the Media Table and on Settings → Libraries names these libraries under
+"The first scan of this library did not finish", as a warning, and says that the Media Table
 does not show all of their files and that the files it shows may still lack details. A library
 that also has a path that has not started is named once, as not scanned yet. The button reads
 Start First Scan Again when the notice names no library that has not started, and Start First

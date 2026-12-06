@@ -55,7 +55,7 @@ use App\Tasks\Execution\TaskRunOptions;
             'key'         => 'ignored_error_patterns',
             'type'        => 'tag-input',
             'label'       => 'Ignored FFmpeg Errors',
-            'description' => 'An ffmpeg error counts as harmless when it contains any of these, case-insensitive; anything else lists the file as Corrupt and stops the check. Clearing this makes every reported error count.',
+            'description' => 'An FFmpeg error counts as harmless when it contains any of these, case-insensitive; anything else lists the file as Corrupt and stops the check. Clearing this makes every reported error count.',
         ],
         [
             'key'         => 'hardware_decoding',

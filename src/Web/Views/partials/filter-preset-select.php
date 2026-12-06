@@ -100,7 +100,7 @@ $comboConfig = [
         'searchAbove'  => 10,
         'searchPlaceholder' => 'Search presets',
         'footerButton' => [
-                'label'   => 'Edit filter presets…',
+                'label'   => 'Edit Filter Presets…',
                 'icon'    => Icon::Options->classes(),
                 'action'  => 'builder.open-filter-from-select',
         ],

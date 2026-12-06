@@ -70,6 +70,13 @@ SQLite refuses at once, as it does when waiting cannot help, is still tried agai
 so is every try on a connection whose busy timeout is shorter than the waits between the tries,
 because there the waits give the lock its time.
 
+`SqliteTransactionRunner::runSavepointUnlessBusy()` is the write that does not wait. It begins
+its transaction with a busy timeout of zero, and when another connection holds the write lock, at
+the BEGIN or at the COMMIT, it rolls back and returns a no-op, so the caller keeps its work and
+does something else meanwhile. A scan's MediaInfo writes use it, as
+[MEDIAINFO_READS.md](MEDIAINFO_READS.md) describes, so the reads go on while a media server step
+writes. Inside a caller's open transaction it is a savepoint, as `runSavepoint()` is.
+
 At `synchronous = NORMAL` a power cut can lose the last commits, while a file the app moved and
 synced stays moved. A record that must be on disk before a file changes, as the owed trash
 record before a move, is written inside `SqliteConnection::withSyncedCommits()`, which commits at
@@ -350,6 +357,12 @@ V304 gives Fewest Characters Kept in the Title of Shorten Long Paths for Windows
 of 12 in every preset, schedule, and waiting run that held the old default of 20, and in the preset
 a waiting run kept. A number a person chose stays, and a run that started or finished keeps the 20
 it ran with.
+
+V305 takes `und` out of Subtitle Languages to Keep of Remove Subtitles in Other Languages in every
+preset, schedule, and waiting run that held the old default of `en`, `und`, and `mul`, and in the
+preset a waiting run kept, because Remove Undetermined Subtitles decides a track tagged `und` before
+the list is read. A list a person chose stays, and a run that started or finished keeps the list it
+ran with.
 
 ### Change journal
 

@@ -867,6 +867,17 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
         return shown !== null && shown !== taskKey;
     }
 
+    /**
+     * The bar's label alone, which it shows while its presets load, so the row above the options
+     * reads Presets rather than standing as an empty band for as long as the request takes.
+     */
+    function presetLabel() {
+        const label = document.createElement("span");
+        label.className = "task-picker-preset-label-text";
+        label.textContent = "Presets";
+        return label;
+    }
+
     /** Loads the server-rendered preset bar and binds only this editor's controls. */
     async function loadPresets(selectedPresetId = null) {
         if (!bar || disposed) {
@@ -875,7 +886,7 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
         const request = ++presetLoad;
         destroyWidgets(bar);
         if (barIsForeign()) {
-            bar.replaceChildren();
+            bar.replaceChildren(presetLabel());
         }
         let url = "/partials/task-picker-preset-bar?task_key=" + encodeURIComponent(taskKey);
         if (selectedPresetId !== null && String(selectedPresetId) !== "") {
@@ -886,7 +897,7 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
                 return;
             }
             if (!disposed && barIsForeign()) {
-                bar.replaceChildren();
+                bar.replaceChildren(presetLabel());
                 return;
             }
             bar.removeEventListener("htmx:afterSettle", settle);

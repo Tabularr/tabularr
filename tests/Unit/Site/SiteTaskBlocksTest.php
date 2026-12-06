@@ -62,6 +62,26 @@ final class SiteTaskBlocksTest extends TestCase
         self::assertStringNotContainsString('no external tool', $needs);
     }
 
+    /**
+     * Files named with a clause set off by a comma, such as "A file with no stored media
+     * information, or one changed since it was read", close the clause with a second comma
+     * before "needs", because without it the clause runs into the verb. A list of three, such
+     * as "An MP4, M4V, or MOV", takes none.
+     */
+    public function testNeedsClosesAClauseOfTheFilesWithAComma(): void
+    {
+        $data = self::withNeeds(self::catalog()->toArray(), 'aaaa0002', 'tools_for', [
+            ['files' => 'A file with no stored media information, or one changed since it was read', 'tools' => [['name' => 'MediaInfo', 'setting' => 'tools.mediainfo_path']]],
+            ['files' => 'An MKV', 'tools' => [['name' => 'mkvmerge', 'setting' => 'tools.mkvmerge_path']]],
+            ['files' => 'An MP4, M4V, or MOV', 'tools' => [['name' => 'FFmpeg', 'setting' => 'tools.ffmpeg_path']]],
+        ]);
+        $needs = (new TaskBlocks(new TaskCatalog($data)))->expand('<!-- task:needs aaaa0002 -->')['markdown'];
+
+        self::assertStringContainsString('An MP4, M4V, or MOV needs {setting:tools.ffmpeg_path}.', $needs);
+        self::assertStringContainsString('A file with no stored media information, or one changed since it was read, needs {setting:tools.mediainfo_path}.', $needs);
+        self::assertStringContainsString('An MKV needs {setting:tools.mkvmerge_path}.', $needs);
+    }
+
     /** Run Task's unavailable state is named only for a task Run Task offers. */
     public function testAConnectionIsNamedAndRunTaskOnlyForATaskItOffers(): void
     {

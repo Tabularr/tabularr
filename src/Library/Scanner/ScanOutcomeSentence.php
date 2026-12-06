@@ -263,7 +263,7 @@ final class ScanOutcomeSentence
             }
 
             return 'nothing was refreshed, because '
-                . ($reasons === [] ? 'no connection is enabled for this update' : ListWords::joined($reasons));
+                . ($reasons === [] ? 'no connection that this task reads is enabled' : ListWords::joined($reasons));
         }
 
         $parts = [];

@@ -38,7 +38,7 @@ use App\Core\Utils\GzipFile;
  */
 final readonly class SupportLogExportService
 {
-    private const string NAME_PREFIX = 'support-logs_';
+    public const string NAME_PREFIX = 'support-logs_';
     private const string SCRATCH_SUFFIX = '.tmp';
 
     /** The archive's header line, and the end of the task's line, when the stored secrets could not be read. */

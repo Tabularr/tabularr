@@ -76,7 +76,7 @@ final class MediaInfoSyncRunnerTest extends TestCase
             'Elapsed=2.00s Throughput=5.00 files/s Workers=8',
         ], $logger->messagesAt(LogLevel::Debug));
         self::assertSame([
-            'MediaInfo sync complete: processed 10 files, refreshed 7, skipped 3 and failed 0.',
+            'Looked at 10 files: read the MediaInfo of 7, 3 needed no new read, and 0 failed.',
         ], $logger->messagesAt(LogLevel::Info));
     }
 
@@ -131,7 +131,7 @@ final class MediaInfoSyncRunnerTest extends TestCase
 
         self::assertSame([
             'Checked 10,000 of 20,000 files.',
-            'MediaInfo sync complete: processed 20,000 files, refreshed 0, skipped 20,000 and failed 0.',
+            'Looked at 20,000 files: read the MediaInfo of 0, 20,000 needed no new read, and 0 failed.',
         ], $logger->messagesAt(LogLevel::Info));
     }
 

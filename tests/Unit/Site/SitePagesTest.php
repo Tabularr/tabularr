@@ -70,7 +70,7 @@ final class SitePagesTest extends TestCase
         self::assertGreaterThan(100, count($names->toArray()['settings'] ?? []), 'The names file holds too few settings to have been read.');
         self::assertSame('Settings → General', $names->label('page', 'Settings.General'));
         // A view's button, an enum's option, a menu item with its ellipsis and a page's last part.
-        foreach (['Run Task', '30 Days', 'Edit filter presets', 'Libraries'] as $name) {
+        foreach (['Run Task', '30 Days', 'Edit Filter Presets', 'Libraries'] as $name) {
             self::assertTrue($ui->has($name), $name . ' is not among the names the app shows.');
         }
         self::assertFalse($ui->has('Run Tusk'));

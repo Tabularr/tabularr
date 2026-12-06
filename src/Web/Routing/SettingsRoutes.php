@@ -201,5 +201,7 @@ final class SettingsRoutes
         $router->post('/ui/system/backups/restore', fn(Request $request): Response => $settingsBackupController->backupRestore($request));
         $router->post('/ui/system/backups/{id}/download', fn(Request $request): Response => $settingsBackupController->backupDownloadTicket($request));
         $router->get('/ui/system/backups/{id}/download', fn(Request $request): Response => $settingsBackupController->backupDownload($request));
+        $router->post('/ui/system/support-exports/{file}/download', fn(Request $request): Response => $settingsBackupController->supportExportDownloadTicket($request));
+        $router->get('/ui/system/support-exports/{file}/download', fn(Request $request): Response => $settingsBackupController->supportExportDownload($request));
     }
 }

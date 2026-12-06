@@ -1253,7 +1253,7 @@
         "ui.media_panel_location": {
             "label": "Location",
             "page": "Settings.MediaTable",
-            "description": "The band's folder line shows the library and the title folder under Short, the whole folder under Full Path, and nothing under Off."
+            "description": "The band's folder line shows the folder the choice names, and Off leaves the line out."
         },
         "ui.media_panel_ratings": {
             "label": "Ratings on the Band",
@@ -2580,6 +2580,9 @@
         "style-preset-builder": {
             "label": "Style Preset Builder"
         },
+        "support-download": {
+            "label": "Download Support Export"
+        },
         "tag-appearance": {
             "label": "Set Appearance"
         },
@@ -3641,6 +3644,7 @@
         "` + iconHtml(\"close\") + \"",
         "action",
         "applyLabel",
+        "button",
         "cancel_requested",
         "data-after-options-changed",
         "data-subtitle-part",
@@ -3849,6 +3853,11 @@
         "Subtitle managers",
         "Sonarr Connection",
         "Radarr Connection",
+        "Verbose",
+        "Notice",
+        "Silent",
+        "TMDB Details",
+        "TVDB Details",
         "As Set in Bazarr",
         "Set in Bazarr",
         "Add to Sonarr",

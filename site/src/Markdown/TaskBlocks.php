@@ -36,6 +36,7 @@ final readonly class TaskBlocks
         'Modifies'       => 'It changes the files you give it and keeps a way back: the original goes to the trash, the run can be undone, or Restore in File History writes its edits back.',
         'Adds files'     => 'It adds new files and never changes the ones it reads.',
         'Connected apps' => 'It works on %s and changes none of your files.',
+        'Library data'   => 'It updates what Tabularr knows of your library and changes none of your files.',
         'Report only'    => 'It only reads your files and reports what it finds.',
     ];
 
@@ -207,7 +208,11 @@ final readonly class TaskBlocks
         foreach (self::rows($needs['tools_for'] ?? []) as $use) {
             $tools = self::toolNames($use['tools'] ?? []);
             if ($tools !== []) {
-                $items[] = self::text(self::string($use['files'] ?? '')) . ' needs ' . self::andList($tools) . '.';
+                $files   = self::string($use['files'] ?? '');
+                // A clause set off by one comma, as in "A file with no stored media information,
+                // or one changed since it was read", closes with a comma before the verb, while
+                // a list of three, as in "An MP4, M4V, or MOV", has two commas and takes none.
+                $items[] = self::text($files) . (substr_count($files, ',') === 1 ? ',' : '') . ' needs ' . self::andList($tools) . '.';
             }
         }
         $reread = !$system && ($changes['writes_files'] ?? false) === true && !self::hasLabel($task, 'Renames');

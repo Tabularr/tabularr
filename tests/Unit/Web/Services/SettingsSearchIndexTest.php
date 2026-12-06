@@ -70,7 +70,7 @@ final class SettingsSearchIndexTest extends TestCase
         'server.port',
         'server.worker_mode',
         'server.worker_watch',
-        // The Show advanced switch's own state, which is the settings UI rather than a
+        // The Show Advanced switch's own state, which is the settings UI rather than a
         // setting somebody looks for.
         'ui.show_advanced_settings',
         // The top search's entity types, chosen in that dropdown and saved by it.

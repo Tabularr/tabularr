@@ -215,7 +215,7 @@ final class FilterPresetSelectTest extends TestCase
         $result = $this->renderPartial();
 
         $this->assertArrayHasKey('footerButton', $result['config']);
-        $this->assertSame('Edit filter presets…', $result['config']['footerButton']['label']);
+        $this->assertSame('Edit Filter Presets…', $result['config']['footerButton']['label']);
         $this->assertSame('fa-solid fa-sliders', $result['config']['footerButton']['icon']);
         $this->assertSame('builder.open-filter-from-select', $result['config']['footerButton']['action']);
     }

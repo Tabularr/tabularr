@@ -158,7 +158,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
         $outcome = $this->outcomeOf($this->task($service)->execute($this->context($type), $this->reporter()));
 
         self::assertSame('completed', $outcome->terminalStatus());
-        self::assertSame('No enabled ' . MediaServerService::from($type)->label() . ' connections configured.', $outcome->terminalMessage());
+        self::assertSame('No ' . MediaServerService::from($type)->label() . ' connection is enabled, so nothing was read.', $outcome->terminalMessage());
         self::assertFalse($outcome->notable());
         self::assertSame(['running'], array_column($this->emitted, 'status'), 'the run\'s terminal event belongs to the worker');
     }

@@ -125,7 +125,9 @@ use App\Web\Presenters\SearchField;
                 */ ?>
                 <div class="task-picker-frame">
                     <div class="task-picker-preset-row">
-                        <div id="task-picker-preset-bar" class="task-picker-preset-bar"></div>
+                        <?php // The label stands alone until `app/task-options-editor` loads the task's presets,
+                              // so the row never shows as an empty band while the request runs.?>
+                        <div id="task-picker-preset-bar" class="task-picker-preset-bar"><span class="task-picker-preset-label-text">Presets</span></div>
                         <?= Badge::html('', BadgeTone::Accent, attributes: ['id' => 'task-picker-saved-banner', 'hidden' => true], tag: 'div') ?>
                         <div class="task-picker-preset-end">
                             <button type="button" class="btn btn--link" id="task-picker-reset-all" data-action="task-picker.reset-saved" hidden>Reset All</button>

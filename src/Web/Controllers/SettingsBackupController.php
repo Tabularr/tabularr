@@ -10,6 +10,7 @@ use App\Backup\LibraryList\LibraryListArchive;
 use App\Backup\LibraryList\LibraryListFolder;
 use App\Backup\RestoreReportService;
 use App\Backup\SettingsBundle\SettingsBundleService;
+use App\Backup\SupportExport\SupportExportFiles;
 use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
 use App\Core\Http\RequestJson;
@@ -76,6 +77,12 @@ class SettingsBackupController
     /** Shown when a backup download is asked for without the current password. */
     private const string CURRENT_PASSWORD_FOR_DOWNLOAD = 'Type the current password to download a backup.';
 
+    /** The answer for a support export file that is not in the support folder now. */
+    private const string SUPPORT_FILE_GONE = 'That support export file is not there anymore, because a newer export replaced it. Reload the Logs page.';
+
+    /** The refusal of a support export download without the current password while sign-in is on. */
+    private const string CURRENT_PASSWORD_FOR_SUPPORT_DOWNLOAD = 'Type the current password to download a support export.';
+
     /** Shown when an encrypted import is asked for without the current password. */
     private const string CURRENT_PASSWORD_FOR_IMPORT = "Type the current password to import Secrets or This Machine's Settings.";
 
@@ -102,6 +109,7 @@ class SettingsBackupController
         private readonly AuthPolicyFactory $authPolicyFactory,
         private readonly HeldLibrariesAnswers $heldLibraries,
         private readonly DownloadTicket $downloadTicket,
+        private readonly SupportExportFiles $supportExportFiles,
     ) {}
 
     /**
@@ -667,6 +675,80 @@ class SettingsBackupController
     private static function downloadSubject(int $backupId): string
     {
         return 'backup:' . $backupId;
+    }
+
+    /**
+     * GET /partials/settings/support-exports/{kind}, the files of the newest support export of
+     * one kind, `database` or `logs`, with a Download button each. The Logs page asks for it again
+     * when an export finishes.
+     */
+    public function supportExportFilesPartial(Request $request): Response
+    {
+        $kind = $request->getStringRoute('kind') === 'logs' ? 'logs' : 'database';
+
+        return Response::html($this->viewRenderer->render('partials/settings/logs/support-export-files.php', [
+            'supportKind'  => $kind,
+            'supportFiles' => $kind === 'logs' ? $this->supportExportFiles->logs() : $this->supportExportFiles->database(),
+        ]));
+    }
+
+    /**
+     * POST /ui/system/support-exports/{file}/download asks to download one file of a support export.
+     *
+     * A support export has its keys removed, but it still holds the paths and titles of the whole
+     * library and the account name, so it is guarded as a backup is: while sign-in is on the
+     * request checks the current password, and the answer is the address of the file with a ticket
+     * for that one file and this session. {@see DownloadTicket} says why.
+     */
+    public function supportExportDownloadTicket(Request $request): Response
+    {
+        $name = $request->getStringRoute('file');
+        $refusal = $this->currentPasswordCheck->refusal($request, self::CURRENT_PASSWORD_FOR_SUPPORT_DOWNLOAD);
+        if ($refusal !== null) {
+            $this->logger->notice('supportExportDownloadTicket refused: ' . $refusal, LogCategory::forClass(self::class));
+            return ApiResponder::error($refusal, 403, 'current_password_needed');
+        }
+        if ($this->supportExportFiles->downloadPath($name) === null) {
+            return ApiResponder::error(self::SUPPORT_FILE_GONE, 404, 'not_found');
+        }
+        $ticket = $this->downloadTicket->issue(self::supportDownloadSubject($name), session_id() ?: '');
+        if ($ticket === '') {
+            $this->logger->warning('supportExportDownloadTicket: no key to sign the download with.', LogCategory::forClass(self::class));
+            return ApiResponder::error('Tabularr could not sign the download, because it cannot write its key into the runtime folder. The Events page has the reason.', 500, 'download_ticket_failed');
+        }
+
+        return ApiResponder::ok(['url' => '/ui/system/support-exports/' . rawurlencode($name) . '/download?ticket=' . rawurlencode($ticket)]);
+    }
+
+    /**
+     * GET /ui/system/support-exports/{file}/download?ticket=... sends one file of a support export.
+     *
+     * Only a ticket that {@see supportExportDownloadTicket()} signed for this file and this session
+     * in the last minute opens it, and within that minute it answers every request of its session,
+     * as a backup's ticket does, so a download manager and a download that resumes save the file.
+     */
+    public function supportExportDownload(Request $request): Response
+    {
+        $name = $request->getStringRoute('file');
+        if (!$this->downloadTicket->opens($request->getStringQuery('ticket'), self::supportDownloadSubject($name), session_id() ?: '')) {
+            $this->logger->notice('supportExportDownload refused ' . $name . ': the ticket is missing, expired, or for another file or session.', LogCategory::forClass(self::class));
+            return ApiResponder::error('This download link has expired. Choose Download again in the Support section of the Logs page in Settings.', 403, 'download_ticket_refused');
+        }
+        $path = $this->supportExportFiles->downloadPath($name);
+        if ($path === null) {
+            return ApiResponder::error(self::SUPPORT_FILE_GONE, 404, 'not_found');
+        }
+        $this->logger->notice('Sent the support export file ' . $name . ' as a download.', LogCategory::forClass(self::class));
+
+        return Response::serveFile($path, str_ends_with($name, '.gz') ? 'application/gzip' : 'application/vnd.sqlite3', 0, $request->getHeader('range'))
+            ->withHeader('Content-Disposition', 'attachment; filename="' . $name . '"')
+            ->withHeader('Cache-Control', 'no-store');
+    }
+
+    /** What a download ticket for one support export file names, so it opens no other file. */
+    private static function supportDownloadSubject(string $name): string
+    {
+        return 'support:' . $name;
     }
 
     /** POST /partials/settings/support-logs-export launches the bounded log archive task. */

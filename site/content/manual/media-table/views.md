@@ -75,7 +75,7 @@ The table opens in the view you used last. {setting:ui.default_view_mode} on {pa
 
 A library can name the view the table switches to when you pick it, with *Default View* in its dialog on {page:Settings.Libraries}. A movie library holds one file in each folder, so *Folder View* only adds a row for each movie, and *Flat View* suits it. A TV library reads best in *Folder View*, with each season's episodes under their folder.
 
-- When you pick one library that names a view, the table shows that view. The same happens when you open the Media page with that library already picked.
+- When you pick one library that names a view, the table shows that view. The same happens when you open the {page:MediaTable} with that library already picked.
 - When you pick several libraries and every one of them names the same view, the table shows that view too.
 - Otherwise the table shows your own view, which is the view {setting:ui.default_view_mode} names, or the view you picked last when it is *Last Used*.
 

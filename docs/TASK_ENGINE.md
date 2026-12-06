@@ -1235,7 +1235,7 @@ and is what a trigger and `POST /api/v1/jobs` start. They start nothing else, as
   [Rebuild Title Metadata](../site/content/manual/system-tasks/rebuild-title-metadata.md), [Sync Title Tags](../site/content/manual/system-tasks/sync-title-tags.md) and [Re-read MediaInfo](../site/content/manual/system-tasks/re-read-mediainfo.md).
 - A task whose target is the media table's view declares `targetsTableView`, exposed as
   `targets_table_view`. [Export Table View as CSV](../site/content/manual/export-tasks/export-table-view-as-csv.md)
-  is the one. The modal offers it on the Media page alone, reads its target as This view, and
+  is the one. The modal offers it in the Media Table alone, reads its target as This view, and
   launches it with the table's query string in its `view` option and no files or folders.
 - A system task that reads no file or folder its launch names declares `fixedTarget`, what
   it covers in words, such as `every trash folder`, exposed as `fixed_target`. The modal
@@ -1421,13 +1421,19 @@ Run Task, a schedule, and the `/api/v1` jobs endpoints read none of this answer.
 
 Run Task shows labels beside a task's name on its tile and on its options step, so a user
 knows what a task does to their files before choosing it. `TaskEffect` names the one effect
-every user task has, and `TaskDefinition::effect()` works it out from declarations, so no task
-names its own. A system task has none.
+every user task has, and `TaskDefinition::effect()` works it out from declarations, so no user
+task names its own. A system task that Run Task offers declares its effect as `systemEffect`,
+because its declarations do not say it: Library data for the scans and the tasks that read
+again what Tabularr knows, Connected apps for Sync Title Tags, Adds files for Save Watch History
+and Export Table View as CSV, and Irreversible for Find Unrecorded Trash Files, whose Delete
+removes files for good. `SystemTaskLabelsTest` fails a system task that Run Task offers with
+none. A system task that Run Task does not offer shows no labels and has none.
 
 | Effect | Label | Rule, tried in this order |
 |---|---|---|
 | `ReportOnly` | Report only | `writesFiles` false and `changesConnectedApps` false |
 | `ConnectedApps` | Connected apps | `writesFiles` false and `changesConnectedApps` true |
+| `LibraryData` | Library data | Declared by a system task that changes no file and only updates what Tabularr knows |
 | `AddsFiles` | Adds files | `mutatesFiles` false |
 | `Renames` | Renames | `renamesOnly` true |
 | `Irreversible` | Irreversible | `keepsNoCopy` true, `offersUndo` false, and `fileHistoryRestores` false |
@@ -1465,7 +1471,10 @@ names its own. A system task has none.
 - `TaskEffectInventoryTest` holds every user task's effect and the lossy tasks, so a change of
   label is a reviewed diff.
 - `requiredConnections` names the connection roles a task cannot work without, and
-  `connectionKinds` narrows a media manager role to the managers of those media kinds. Each
+  `connectionKinds` narrows a media manager role to the managers of those media kinds. A task
+  built for one media server or one metadata provider, such as Get Latest from Plex or Get
+  Latest from TMDB, names that type as `mediaServerType` or `providerType`, which narrows its
+  role to that one service. Each
   connected service that serves the task adds a label with its name, such as Sonarr or Plex,
   from `TaskConnectionPreflight::connectedServices()`. The label carries the connection type as
   `color`, which names the service's token in `tokens.css`, and the badge leads with a dot in

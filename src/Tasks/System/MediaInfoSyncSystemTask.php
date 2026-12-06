@@ -124,7 +124,7 @@ class MediaInfoSyncSystemTask implements ExecutableTask
 
         // This emit is non-terminal, so it does not race the worker's single closing event.
         // It exists only to push the subprocess's captured output one last time.
-        $message = $lastLines[0] !== '' ? $lastLines[0] : ($lastLines[1] !== '' ? $lastLines[1] : 'MediaInfo sync completed.');
+        $message = $lastLines[0] !== '' ? $lastLines[0] : ($lastLines[1] !== '' ? $lastLines[1] : 'Read Missing MediaInfo finished.');
         $reporter->emit('running', 99, $message, null, 'info', ['raw_output' => $rawOutput]);
 
         return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));

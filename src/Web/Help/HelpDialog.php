@@ -34,6 +34,7 @@ enum HelpDialog: string
     case DirectoryPicker = 'directory-picker';
     case DismissTaskAlert = 'dismiss-task-alert';
     case DownloadBackup = 'backup-download';
+    case DownloadSupportExport = 'support-download';
     case EditSubtitles = 'edit-subtitles';
     case EditTitle = 'edit-title';
     case EditTitleTags = 'title-tags';
@@ -151,6 +152,7 @@ enum HelpDialog: string
             self::DirectoryPicker => 'Choose a Folder',
             self::DismissTaskAlert => 'Dismiss Task Alert',
             self::DownloadBackup => 'Download Backup',
+            self::DownloadSupportExport => 'Download Support Export',
             self::EditSubtitles => 'Edit Subtitles',
             self::EditTitle => 'Edit Title',
             self::EditTitleTags => 'Edit Title Tags',

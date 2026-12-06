@@ -78,8 +78,8 @@ final class SettingsRegistry
      * `auto => true` marks a key that accepts {@see AUTO} in place of a number. `min` and
      * `max` bound a hand-typed number and are never checked against the sentinel.
      *
-     * `advanced => true` hides the key behind the Show advanced switch. It affects
-     * visibility alone. See docs/SETTINGS_UI.md "Show advanced".
+     * `advanced => true` hides the key behind the Show Advanced switch. It affects
+     * visibility alone. See docs/SETTINGS_UI.md "Show Advanced".
      * `internal => true` marks a key with no settings editor: app-written state, or a switch such as
      * `security_claim_code` that is decided before the first start.
      *
@@ -241,7 +241,7 @@ final class SettingsRegistry
         'transfer.verify_full_hash' => ['type' => 'bool', 'category' => 'general', 'default' => '0', 'store' => self::STORE_DB, 'advanced' => true],
         'transcode_dir' => ['type' => 'string', 'category' => 'general', 'default' => '', 'store' => self::STORE_FILE],
         // Media Table UI.
-        // The settings pages' Show advanced switch. It applies to every settings page at
+        // The settings pages' Show Advanced switch. It applies to every settings page at
         // once. No page form owns it, so it stays out of every save list and Reset. It is
         // never flagged `advanced` itself, or it could hide itself.
         'ui.show_advanced_settings' => ['type' => 'bool', 'category' => 'ui', 'default' => '0', 'store' => self::STORE_DB],
@@ -2615,6 +2615,12 @@ final class SettingsRegistry
     public const int PLEXMATCH_OWED_SAVE_SECONDS = 43200;
     /** Export Table View as CSV renders every row of the view once, which takes minutes on a large library. */
     public const int EXPORT_AS_CSV_RUN_TIME_LIMIT_SECONDS = 3600;
+    /**
+     * How long Backup History shows a backup that was stopped or that failed, from when it ended,
+     * so a person who comes back later sees that it did not finish and why. The row is removed
+     * after that, because it has no file.
+     */
+    public const int ENDED_BACKUP_ROW_SECONDS = 86_400;
     /** Recent combined-log bytes kept in one support-log export. */
     public const int SUPPORT_LOG_EXPORT_APP_LIMIT_BYTES = 20 * 1024 * 1024;
     /** Boot-log bytes kept in one support-log export. */
@@ -2920,6 +2926,28 @@ final class SettingsRegistry
     public const int MEDIAINFO_APPLY_HEARTBEAT_INTERVAL_SECONDS = 5;
     /** Log a progress line after every this many saved mediainfo results. */
     public const int MEDIAINFO_PAYLOAD_PROGRESS_LOG_INTERVAL = 25;
+
+    /**
+     * How many files' MediaInfo a scan's reads write in one transaction. Beside the media server
+     * steps of a Scan & Update, one transaction for each file waited for the write lock 9,851
+     * times for 10,000 files, and the reads waited with it, because a write runs in the loop
+     * that starts the next reads.
+     */
+    public const int MEDIAINFO_WRITE_BATCH_FILES = 50;
+
+    /**
+     * The longest, in seconds, a file's MediaInfo waits for {@see MEDIAINFO_WRITE_BATCH_FILES}
+     * others before it is written, so a slow run still shows each file within a second or so.
+     */
+    public const float MEDIAINFO_WRITE_BATCH_SECONDS = 1.0;
+
+    /**
+     * The most files' MediaInfo a scan's reads keep while another connection holds the write
+     * lock. Below it a write that finds the lock taken keeps what it holds and the reads go on,
+     * and at it the write waits for the lock. A process killed meanwhile reads these files again
+     * in the next scan, which at the 25 files a second two reads take is about 20 seconds.
+     */
+    public const int MEDIAINFO_WRITE_HELD_MOST_FILES = 500;
 
     /**
      * How often, in seconds, Read Missing MediaInfo or Re-read MediaInfo writes how many files it
@@ -4538,6 +4566,15 @@ final class SettingsRegistry
     public const int MEDIASERVER_PAGE_RETRY_WAIT_SECONDS = 5;
 
     /**
+     * The most bytes the answer of a page a media server walk grows for a run of items that share
+     * one sort key may take, as the walk judges it from the page before. A page of episodes takes
+     * about five times its bytes once read, and a Jellyfin stand-in whose 17,202 episodes shared
+     * one sort name grew its page to 8,000 items, about 18 MB, and ran Finish Media Server Reads
+     * out of its memory. See {@see \App\MediaServer\Sync\MediaServerSatelliteWriter::eachPage()}.
+     */
+    public const int MEDIASERVER_TIED_PAGE_MAX_BYTES = 8 * 1024 * 1024;
+
+    /**
      * Estimated cost in microseconds of fetching one remote item by id, for a media server type
      * that declares no {@see \App\Connections\Registry\ConnectionScopeCosts}.
      * {@see \App\MediaServer\Support\MediaServerScopeDispatch} weighs it against a walk of the
@@ -6100,7 +6137,7 @@ final class SettingsRegistry
     }
 
     /**
-     * Is this key hidden until the Show advanced switch is on? False for an unknown key.
+     * Is this key hidden until the Show Advanced switch is on? False for an unknown key.
      */
     public static function isAdvanced(string $key): bool
     {

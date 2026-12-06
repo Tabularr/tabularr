@@ -1,5 +1,5 @@
 /**
- * The "Show advanced" switch on the settings pages, which flips one attribute and persists
+ * The "Show Advanced" switch on the settings pages, which flips one attribute and persists
  * one key.
  *
  * The switch hides every row SettingsRegistry flags as advanced. One rule in settings.css
@@ -33,7 +33,7 @@ const TOGGLE_ID = "show-advanced-toggle";
 const STATE_KEY = "ui.show_advanced_settings";
 
 /**
- * Binds the Show advanced switch on a settings page that has one.
+ * Binds the Show Advanced switch on a settings page that has one.
  *
  * It does nothing on a page with no advanced row, because the view renders no toggle there,
  * so a page that loses its last advanced key needs no change here.
@@ -71,11 +71,11 @@ export function initAdvancedSettingsToggle() {
             // page load will not honor.
             toggle.checked = !shown;
             page.toggleAttribute("data-hide-advanced", shown);
-            toast.error("The Show advanced switch could not be saved.");
+            toast.error("The Show Advanced switch could not be saved.");
         }).catch(function () {
             toggle.checked = !shown;
             page.toggleAttribute("data-hide-advanced", shown);
-            toast.error("The Show advanced switch could not be saved.");
+            toast.error("The Show Advanced switch could not be saved.");
         });
     });
 }

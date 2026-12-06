@@ -630,11 +630,11 @@ Two things bound it, so it is not a way to bypass the check:
 
 ### Searching
 
-`POST /api/v1/titles/search` and `/api/v1/files/search` take the conditions the media page's
+`POST /api/v1/titles/search` and `/api/v1/files/search` take the conditions the Media Table's
 filter builder stores. `anyOf` holds groups, each group's `allOf` holds conditions, and a file
 matches when every condition of one group holds. A title matches when one of its live files
 does. `filterPreset` runs a saved preset by its uid, and `anyOf` beside it is ANDed into each
-of the preset's groups, as the media page's temporary filter is.
+of the preset's groups, as the Media Table's temporary filter is.
 
 ```jsonc
 // POST /api/v1/files/search?sort=-sizeBytes&limit=100
@@ -677,7 +677,7 @@ of the preset's groups, as the media page's temporary filter is.
   the conditions over the library once, from a few milliseconds to about a second. A script
   that walks every match sorts by `id`. A search page names no index, because a sort index
   walked for a rare match reads the whole library.
-- `ConditionCatalog` publishes the keys from the media page's filter builder, and
+- `ConditionCatalog` publishes the keys from the Media Table's filter builder, and
   `ConditionKeysMatchTheSpecTest` holds `x-condition-keys` equal to it.
 
 ### Reading the running build

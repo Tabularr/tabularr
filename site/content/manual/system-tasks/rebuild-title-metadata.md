@@ -68,5 +68,5 @@ It only ranks what is already stored. A value no source has needs {task:df67aee3
 With Tabularr's default order of sources, a run that changes no title ends with this line.
 
 ```text title="Closing line"
-Canonical metadata re-merged under Sonarr, Radarr, Lidarr, NFO Files, Plex, Jellyfin, Emby, MediaInfo: 0 titles updated.
+Every title took its details again in the order of Metadata Priority, and 0 titles changed.
 ```
