@@ -1058,9 +1058,14 @@ a.pm-link:hover {
     min-width: 0;
 }
 
+/* The name is a flex item beside Edit on TMDB, which never shrinks below its longest word unless
+   allowed to, so a name with no spaces breaks where it meets the card's edge instead of running
+   past it. */
 .pm-candidate-title {
-    font-weight: 600;
+    min-width: 0;
     color: var(--text-emphasis);
+    font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 .pm-score {
