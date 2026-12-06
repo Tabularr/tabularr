@@ -9,7 +9,6 @@ import {randomIllustration} from "app/illustrations";
 import {appState} from "app/state";
 import {tableScrollSelector} from "app/dom";
 import {keepTreeAcrossReload} from "app/grid-tree";
-import {joinedList} from "app/list-words";
 import {getMediaGrid, onMediaGrid} from "app/media-grid";
 import {scaleAutoWidth} from "app/column-room";
 
