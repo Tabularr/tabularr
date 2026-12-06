@@ -8,9 +8,10 @@
 
 /* The page: the header and sections share the wide column, and the section rail takes
    the narrow one. The form is `display: contents` in settings.css, so its children are
-   the grid items. */
+   the grid items. A list's pinned toolbar sticks under the header, as the rail does. */
 .settings-page {
     --settings-header-clearance: 96px;
+    --list-toolbar-pinned-top: var(--settings-header-clearance);
 
     display: grid;
     grid-template-columns: minmax(0, 1fr) 190px;
@@ -520,6 +521,12 @@
     .settings-master-detail:not(.settings-master-detail--strip) .settings-col-depth {
         display: none;
     }
+}
+
+/* The sticky column headings of a list in a `card--clip` card stay under the card's pinned toolbar,
+   whose height the rail script measures onto the card. */
+.settings-page .card--clip .data-table--sticky {
+    --sticky-top: calc(var(--settings-header-clearance) + var(--pinned-toolbar-height, 0px));
 }
 
 /* The list is a `card card--sm` that stays in view beside a long detail. */

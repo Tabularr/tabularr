@@ -2332,11 +2332,12 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $plexApi->method('getFolderWatchStatus')->willReturn(Result::successWithObject(\App\Connections\Registry\FolderWatchStatus::Unknown));
         $plexApi->method('getIdentity')->willReturn(Result::successWithString('plex-machine'));
         $plexApi->expects(self::once())->method('getSections')->willReturn(Result::successWithArray([['key' => '1', 'type' => 'show', 'Location' => [['path' => '/media']]]]));
+        $plexApi->method('getSectionEpisodeOrder')->willReturn(Result::successWithString('tmdbAiring'));
         $plexApi->expects(self::once())->method('findTitlesByTitle')->with(self::anything(), self::anything(), '1', 2, 'Scrubs')->willReturn(Result::successWithArray([['ratingKey' => 10, 'title' => 'Scrubs']]));
         $plexApi->expects(self::once())->method('getMetadata')->willReturn(Result::successWithArray(['Location' => [['path' => $oldPath]]]));
         $plexApi->expects(self::never())->method('getSectionItems');
         $plexApi->expects(self::never())->method('getAllLeaves');
-        $plex = new \App\Connections\Plex\Services\PlexSyncService($plexApi, $writer, $titles, $entries, $files, new \App\MediaServer\Repositories\MediaServerTagRepository($main, $factory, $logger), $targets, new \App\Library\Identity\PeopleRepository($main, $factory, $logger), $connectionRepo, $handler, self::createStub(\App\MediaServer\FolderWatchStatusStore::class), new \App\Core\Utils\SystemMonotonicClock(), self::createStub(\App\MediaServer\ProviderSetup\ProviderPrimaryLibraries::class), new \App\Connections\Plex\ProviderSetup\PlexProviderAgentLibraries(self::createStub(\App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient::class)), self::createStub(\App\MediaServer\ProviderSetup\ProviderAgentLibraries::class));
+        $plex = new \App\Connections\Plex\Services\PlexSyncService($plexApi, $writer, $titles, $entries, $files, new \App\MediaServer\Repositories\MediaServerTagRepository($main, $factory, $logger), $targets, new \App\Library\Identity\PeopleRepository($main, $factory, $logger), $connectionRepo, $handler, self::createStub(\App\MediaServer\FolderWatchStatusStore::class), new \App\Core\Utils\SystemMonotonicClock(), self::createStub(\App\MediaServer\ProviderSetup\ProviderPrimaryLibraries::class), new \App\Connections\Plex\ProviderSetup\PlexProviderAgentLibraries(self::createStub(\App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient::class)), self::createStub(\App\MediaServer\ProviderSetup\ProviderAgentLibraries::class), $libraries);
         $familyApi = $this->createMock(\App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient::class);
         $familyApi->expects(self::exactly(2))->method('getLibraries')->willReturn(Result::successWithArray([['ItemId' => 'tv', 'CollectionType' => 'tvshows', 'Locations' => ['/media']]]));
         $familyApi->expects(self::exactly(2))->method('findTitlesByName')->with(self::anything(), self::anything(), 'tv', 'Series', 'Scrubs')->willReturn(Result::successWithArray([
@@ -4127,15 +4128,15 @@ final class ScanEnrichmentRunnerTest extends TestCase
 
     /**
      * An owed read pass with titles counts its own, never adding them to an earlier pass's, and
-     * the finished row names each pass with its count.
+     * the finished row counts its first pass and names each pass with its count in its note.
      */
     public function testAnOwedReadPassCountsItsOwnTitles(): void
     {
         $progress = $this->runWaveTwoLidarrPasses(sweepTitles: 2);
 
-        self::assertSame([null, null], $this->stageCounts($progress, ScanPhases::of('lidarr')));
-        self::assertStringStartsWith('10 ', $this->stageOf($progress, ScanPhases::of('lidarr'))->figure);
-        self::assertStringEndsWith(', then 2 titles not yet answered', $this->stageOf($progress, ScanPhases::of('lidarr'))->figure);
+        self::assertSame([10, 10], $this->stageCounts($progress, ScanPhases::of('lidarr')));
+        self::assertStringStartsWith('Lidarr read 10 ', $this->stageOf($progress, ScanPhases::of('lidarr'))->note);
+        self::assertStringEndsWith(', then 2 titles not yet answered.', $this->stageOf($progress, ScanPhases::of('lidarr'))->note);
     }
 
     /**
@@ -4172,7 +4173,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
             progress: $progress,
         );
 
-        self::assertSame(['pass 2 of 3: music · TV', 'pass 3 of 3: titles read during the scan · TV'], $notes);
+        self::assertSame(['Pass 2 of 3: music · TV', 'Pass 3 of 3: titles read during the scan · TV'], $notes);
     }
 
     /** A force shape whose wave 2 syncs 10 deferred albums for Lidarr, then runs each owed read pass. */

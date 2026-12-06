@@ -79,7 +79,7 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringNotContainsString('next-episode', $controller->hideNextEpisode($this->post([]))->getBody());
     }
 
-    /** The day Plex stops offering TheTVDB's orders follows the date format of Settings, as the tab's other dates do. */
+    /** The day Plex stopped offering TheTVDB's orders follows the date format of Settings, as the tab's other dates do. */
     public function testThePlexOffersItColumnNamesTheLastDayOfTheTvdbsOrdersInTheDateFormat(): void
     {
         $tvdb = new EpisodeOrderLine('thetvdb', 'TheTVDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), true);
@@ -88,7 +88,7 @@ final class EpisodeOrderControllerTest extends TestCase
 
         $body = $this->controller($orders)->tab($this->get())->getBody();
 
-        self::assertStringContainsString('<td>Until 2026-12-03</td>', $body);
+        self::assertStringContainsString('<td>Plex stopped offering it on 2026-12-03</td>', $body);
         self::assertStringNotContainsString('December 3', $body);
     }
 

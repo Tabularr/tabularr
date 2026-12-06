@@ -47,7 +47,7 @@ final class TitleFolderPlan
     /** A plan that keeps the folder's name for `$reason`, a clause after "because". */
     public static function kept(string $titlePath, string $reason, string $manager = ''): self
     {
-        return new self($titlePath, self::KEPT, manager: $manager, reason: $reason);
+        return new self($titlePath, self::KEPT, manager: $manager, reason: self::clause($reason));
     }
 
     public function oldName(): string
@@ -65,8 +65,18 @@ final class TitleFolderPlan
     public function keptBecause(string $reason): self
     {
         $this->state = self::KEPT;
-        $this->reason = $reason;
+        $this->reason = self::clause($reason);
 
         return $this;
+    }
+
+    /**
+     * The reason without the period that ends it, because each sentence that shows a reason puts
+     * its own period after it, and a reason that quotes a media manager's message ends with the
+     * message's. Three dots that end a cut name stay.
+     */
+    private static function clause(string $reason): string
+    {
+        return preg_replace('/(?<!\.)\.\z/', '', $reason) ?? $reason;
     }
 }

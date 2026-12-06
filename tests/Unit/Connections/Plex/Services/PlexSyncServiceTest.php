@@ -44,6 +44,7 @@ use App\MediaServer\Repositories\MediaServerTitleRepository;
 use App\MediaServer\Repositories\MediaServerVolumeRepository;
 use App\MediaServer\Support\MediaServerSyncStats;
 use App\MediaServer\Sync\MediaServerAdapters;
+use App\MediaServer\Sync\MediaServerFeedTitles;
 use App\MediaServer\Sync\MediaServerSatelliteWriter;
 use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncPipeline;
@@ -169,7 +170,11 @@ final class PlexSyncServiceTest extends TestCase
         self::assertSame([null, 'aired', null], array_map(static fn($library): ?string => $library->listingState?->episodeOrder, $libraries));
     }
 
-    /** A scan of one whole library reads that library's order alone, and one of a folder inside it reads none. */
+    /**
+     * A scan of one whole library reads that library's order alone, and one of a folder inside a
+     * library reads that library's order too while no read has stored one, and never a library it
+     * does not reach.
+     */
     public function testAScanOfOneWholeLibraryReadsItsOrderAlone(): void
     {
         $api = $this->createStub(PlexApiClient::class);
@@ -187,17 +192,43 @@ final class PlexSyncServiceTest extends TestCase
         self::assertTrue($this->service($api)->listLibraries($this->listingRun(scope: ['/media/tv']))->isSuccess());
         self::assertTrue($this->service($api)->listLibraries($this->listingRun(scope: ['/media/anime/Show']))->isSuccess());
 
-        self::assertSame(['2'], $asked);
+        self::assertSame(['2', '3'], $asked);
     }
 
-    /** A scan over selected paths reads no library's settings, so every library keeps its stored order. */
+    /**
+     * A first scan and a scan over selected folders read the order of each Plex library of shows
+     * they reach whose order no read has stored, one request a library, so the Episode Matching card
+     * names it before any pass over every library has run. A library whose order is stored, even as
+     * a library that answered that it has none, is asked nothing again.
+     */
+    public function testAScanOverSelectedPathsReadsTheOrderOfALibraryNoReadHasStored(): void
+    {
+        $api = $this->createMock(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([
+            ['key' => 2, 'type' => 'show', 'Location' => [['path' => '/media/tv']]],
+            ['key' => 3, 'type' => 'show', 'Location' => [['path' => '/media/anime']]],
+            ['key' => 4, 'type' => 'show', 'Location' => [['path' => '/media/cartoons']]],
+            ['key' => 5, 'type' => 'movie', 'Location' => [['path' => '/media/movies']]],
+        ]));
+        $now = '2026-12-05 00:00:00';
+        $this->db()->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, episode_order, created_at, updated_at)
+                           VALUES (1, 'plex', '3', 'Anime', 'show', '{$now}', 'tmdbAiring', '{$now}', '{$now}'),
+                                  (1, 'plex', '4', 'Cartoons', 'show', '{$now}', '', '{$now}', '{$now}')");
+        $api->expects(self::once())->method('getSectionEpisodeOrder')->with('https://plex.test', 'fake-token', '2')->willReturn(Result::successWithString('aired'));
+
+        $libraries = $this->service($api)->listLibraries($this->listingRun(fenced: true, scope: ['/media/tv/Show A', '/media/anime/Show B', '/media/cartoons/Show C', '/media/movies/Film']))->getValue();
+
+        self::assertSame(['aired', null, null, null], array_map(static fn($library): ?string => $library->listingState?->episodeOrder, $libraries));
+    }
+
+    /** A scan over selected paths reads the settings of no library it does not reach, so every such library keeps its stored order. */
     public function testAListingForAScanOverSelectedPathsReadsNoLibrarysOrder(): void
     {
         $api = $this->createMock(PlexApiClient::class);
-        $api->method('getSections')->willReturn(Result::successWithArray([['key' => 2, 'type' => 'show']]));
+        $api->method('getSections')->willReturn(Result::successWithArray([['key' => 2, 'type' => 'show', 'Location' => [['path' => '/media/tv']]]]));
         $api->expects(self::never())->method('getSectionEpisodeOrder');
 
-        $libraries = $this->service($api)->listLibraries($this->listingRun(fenced: true))->getValue();
+        $libraries = $this->service($api)->listLibraries($this->listingRun(fenced: true, scope: ['/media/anime/Show']))->getValue();
 
         self::assertSame([null], array_map(static fn($library): ?string => $library->listingState?->episodeOrder, $libraries));
     }
@@ -3196,8 +3227,8 @@ final class PlexSyncServiceTest extends TestCase
     // A plain scan's music pass reads the tracks under the changed album's artist folder
 
     /**
-     * One changed album reads the tracks Plex holds under its artist folder and writes that
-     * album alone. The section is never paged, and the folder's other album keeps the rows it
+     * One changed album Plex has given no id for reads the tracks Plex holds under its artist
+     * folder and writes that album alone. The section is never paged, and the folder's other album keeps the rows it
      * had, because its track is outside the scan's scope.
      */
     public function testAPlainScopedPassReadsTheChangedAlbumsArtistFolderAndNeverPagesTheSection(): void
@@ -3206,7 +3237,6 @@ final class PlexSyncServiceTest extends TestCase
         $other = '/media/Music/M2M/The Big Room/201 - Everything You Do.flac';
         $this->seedMusicChain(400, '/media/Music/M2M/Shades of Purple', $changed, 1, 1);
         $this->seedMusicChain(401, '/media/Music/M2M/The Big Room', $other, 1, 1);
-        $this->db()->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, library_type, created_at, updated_at) VALUES (400, 1, 'plex', 2, 6001, 'album', '{$this->old}', '{$this->old}')");
 
         $api = $this->createMock(PlexApiClient::class);
         $api->method('getSections')->willReturn(Result::successWithArray([$this->musicSection()]));
@@ -3232,6 +3262,162 @@ final class PlexSyncServiceTest extends TestCase
         self::assertSame(1, (int) $this->db()->querySingle("SELECT COUNT(*) FROM mediaserver_files f JOIN media_files m ON m.id = f.media_file_id WHERE m.file_path = '{$changed}'"));
         self::assertSame(0, (int) $this->db()->querySingle("SELECT COUNT(*) FROM mediaserver_files f JOIN media_files m ON m.id = f.media_file_id WHERE m.file_path = '{$other}'"));
         self::assertSame(['Pop'], json_decode(Cast::toString($this->scalar('SELECT genres_json FROM mediaserver_titles WHERE media_title_id = 400')), true, 512, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * A scope of more albums than the read by artist folder takes, each with the Plex id the last
+     * read stored, asks Plex for the albums by id, 200 at a time, and never walks the section or
+     * asks about a folder. On a guest with stand-ins, 430 albums of a feed's part walked all
+     * 296,286 tracks of the section, about 160 s, where a real Plex 1.43.6 answers 40 albums in
+     * 35 to 47 ms.
+     */
+    public function testAScopeOfManyArtistFoldersReadsTheAlbumsByTheirPlexIds(): void
+    {
+        $albums = SettingsRegistry::PLEX_ALBUMS_PER_REQUEST + 1;
+        $paths = [];
+        $tracks = [];
+        for ($i = 0; $i < $albums; $i++) {
+            $titleId = 1000 + $i;
+            $folder = "/media/Music/Artist {$i}/Album {$i}";
+            $this->seedMusicChain($titleId, $folder, "{$folder}/01 - Song.flac", 1, 1);
+            $this->db()->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, library_type, created_at, updated_at) VALUES ({$titleId}, 1, 'plex', 2, " . (60000 + $i) . ", 'album', '{$this->old}', '{$this->old}')");
+            $paths[] = $folder;
+            $tracks[(string) (60000 + $i)] = $this->trackItem(50000 + $i, 60000 + $i, 70000 + $i, 1, 1, "{$folder}/01 - Song.flac");
+        }
+
+        $asked = [];
+        $api = $this->createMock(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([$this->musicSection()]));
+        $api->expects(self::never())->method('getSectionItems');
+        $api->expects(self::never())->method('getSectionTracksUnderFolder');
+        $api->method('getSectionTracksOfAlbums')->willReturnCallback(static function (string $b, string $t, string $section, array $albumKeys, int $start) use ($tracks, &$asked): Result {
+            $asked[] = [$section, count($albumKeys), $start];
+            $items = [];
+            foreach ($albumKeys as $albumKey) {
+                if (is_string($albumKey) && isset($tracks[$albumKey])) {
+                    $items[] = $tracks[$albumKey];
+                }
+            }
+
+            return Result::successWithArray(['items' => $items, 'total' => count($items)]);
+        });
+        $api->method('getMetadataBatch')->willReturn(Result::successWithArray([]));
+
+        $stats = $this->syncScopedForPaths($this->scopedService($api), $paths, sweep: false)['plex_main'];
+
+        self::assertSame(0, $stats->getPagesFailed());
+        self::assertSame($albums, $stats->getFiles());
+        self::assertSame([['2', SettingsRegistry::PLEX_ALBUMS_PER_REQUEST, 0], ['2', 1, 0]], $asked, 'Plex is asked for 200 albums, then the one left, and the first page is read once');
+    }
+
+    /**
+     * An album Plex has not been read for yet carries the id of its album from the change feed,
+     * the `parentRatingKey` of its changed track, which the read asks for. The feed's id is asked
+     * for rather than an id an earlier read stored, because Plex may have given the album a new
+     * one since.
+     */
+    public function testTheFeedsAlbumIdIsAskedForInPlaceOfAStoredOne(): void
+    {
+        $first = '/media/Music/311/311 (1995)/01 - Down.mp3';
+        $second = '/media/Music/M2M/Shades of Purple/101 - Never Let You Go.flac';
+        $this->seedMusicChain(440, '/media/Music/311/311 (1995)', $first, 1, 1);
+        $this->seedMusicChain(441, '/media/Music/M2M/Shades of Purple', $second, 1, 1);
+        $this->db()->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, library_type, created_at, updated_at) VALUES (441, 1, 'plex', 2, 5999, 'album', '{$this->old}', '{$this->old}')");
+
+        $api = $this->createMock(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([$this->musicSection()]));
+        $api->expects(self::never())->method('getSectionItems');
+        $api->expects(self::never())->method('getSectionTracksUnderFolder');
+        $api->expects(self::once())->method('getSectionTracksOfAlbums')
+            ->with(self::anything(), self::anything(), '2', ['3487', '6001'], 0)
+            ->willReturn(Result::successWithArray(['items' => [
+                $this->trackItem(3488, 3487, 3329, 1, 1, $first),
+                $this->trackItem(5001, 6001, 7001, 1, 1, $second),
+            ], 'total' => 2]));
+        $api->method('getMetadataBatch')->willReturn(Result::successWithArray([]));
+
+        $stats = $this->syncScopedForPaths(
+            $this->scopedService($api),
+            ['/media/Music/311/311 (1995)', '/media/Music/M2M/Shades of Purple'],
+            sweep: false,
+            feedTitles: ['plex_main' => new MediaServerFeedTitles(
+                ['/media/Music/311/311 (1995)', '/media/Music/M2M/Shades of Purple'],
+                ['/media/Music/311/311 (1995)' => ['3487'], '/media/Music/M2M/Shades of Purple' => ['6001']],
+            )],
+        )['plex_main'];
+
+        self::assertSame(0, $stats->getPagesFailed());
+        self::assertSame(2, $stats->getFiles());
+    }
+
+    /**
+     * A Plex that does not know the album filter leaves it out and lists every track of the
+     * section, and one that reads it otherwise lists none of the albums. The first page of the
+     * answer shows it before anything is written, and the albums are read by artist folder.
+     */
+    #[DataProvider('albumAnswersThatAreNotTheAlbumsAsked')]
+    public function testAnAnswerThatIsNotTheAlbumsAskedForIsReadByArtistFolder(string $case): void
+    {
+        $changed = '/media/Music/M2M/Shades of Purple/101 - Never Let You Go.flac';
+        $outside = '/media/Music/Other/Album/01 - Song.mp3';
+        $this->seedMusicChain(400, '/media/Music/M2M/Shades of Purple', $changed, 1, 1);
+        $this->db()->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, library_type, created_at, updated_at) VALUES (400, 1, 'plex', 2, 6001, 'album', '{$this->old}', '{$this->old}')");
+        $answer = match ($case) {
+            'every track of the section' => [$this->trackItem(5001, 6001, 7001, 1, 1, $changed), $this->trackItem(8001, 8002, 8003, 1, 1, $outside)],
+            default => [],
+        };
+
+        $api = $this->createMock(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([$this->musicSection()]));
+        $api->expects(self::never())->method('getSectionItems');
+        $api->expects(self::once())->method('getSectionTracksOfAlbums')->willReturn(Result::successWithArray(['items' => $answer, 'total' => count($answer)]));
+        $api->expects(self::once())->method('getSectionTracksUnderFolder')
+            ->with(self::anything(), self::anything(), '2', '/media/Music/M2M/')
+            ->willReturn(Result::successWithArray(['items' => [$this->trackItem(5001, 6001, 7001, 1, 1, $changed)], 'total' => 1]));
+        $api->method('getMetadataBatch')->willReturn(Result::successWithArray([]));
+
+        $stats = $this->syncScopedForPaths($this->scopedService($api), ['/media/Music/M2M/Shades of Purple'], sweep: false)['plex_main'];
+
+        self::assertSame(0, $stats->getPagesFailed());
+        self::assertSame(1, $stats->getFiles());
+        self::assertSame(1, (int) $this->db()->querySingle('SELECT COUNT(*) FROM mediaserver_files'));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function albumAnswersThatAreNotTheAlbumsAsked(): iterable
+    {
+        yield 'every track of the section' => ['every track of the section'];
+        yield 'no track' => ['no track'];
+    }
+
+    /**
+     * An album asked for that no track of a later page names, as when Plex gave it a new id since
+     * the last read, sends the scope to the read by artist folder, which finds the album under its
+     * folder whatever its id.
+     */
+    public function testAnAlbumLeftOutOfTheAnswerIsReadByArtistFolder(): void
+    {
+        $first = '/media/Music/311/311 (1995)/01 - Down.mp3';
+        $second = '/media/Music/M2M/Shades of Purple/101 - Never Let You Go.flac';
+        $this->seedMusicChain(440, '/media/Music/311/311 (1995)', $first, 1, 1);
+        $this->seedMusicChain(441, '/media/Music/M2M/Shades of Purple', $second, 1, 1);
+        $this->db()->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, library_type, created_at, updated_at) VALUES (440, 1, 'plex', 2, 3487, 'album', '{$this->old}', '{$this->old}')");
+        $this->db()->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, library_type, created_at, updated_at) VALUES (441, 1, 'plex', 2, 5999, 'album', '{$this->old}', '{$this->old}')");
+
+        $api = $this->createMock(PlexApiClient::class);
+        $api->method('getSections')->willReturn(Result::successWithArray([$this->musicSection()]));
+        $api->expects(self::never())->method('getSectionItems');
+        $api->method('getSectionTracksOfAlbums')->willReturn(Result::successWithArray(['items' => [$this->trackItem(3488, 3487, 3329, 1, 1, $first)], 'total' => 1]));
+        $api->expects(self::exactly(2))->method('getSectionTracksUnderFolder')->willReturnCallback(fn(string $b, string $t, string $section, string $folder): Result => Result::successWithArray(['items' => match ($folder) {
+            '/media/Music/311/' => [$this->trackItem(3488, 3487, 3329, 1, 1, $first)],
+            default => [$this->trackItem(5001, 6001, 7001, 1, 1, $second)],
+        }, 'total' => 1]));
+        $api->method('getMetadataBatch')->willReturn(Result::successWithArray([]));
+
+        $stats = $this->syncScopedForPaths($this->scopedService($api), ['/media/Music/311/311 (1995)', '/media/Music/M2M/Shades of Purple'], sweep: false)['plex_main'];
+
+        self::assertSame(0, $stats->getPagesFailed());
+        self::assertSame(2, (int) $this->db()->querySingle('SELECT COUNT(*) FROM mediaserver_files'));
     }
 
     /**
@@ -4495,6 +4681,7 @@ final class PlexSyncServiceTest extends TestCase
             $providerPrimary ?? self::createStub(\App\MediaServer\ProviderSetup\ProviderPrimaryLibraries::class),
             new \App\Connections\Plex\ProviderSetup\PlexProviderAgentLibraries($agentClient ?? self::agentClient([], [])),
             $providerAgent ?? self::createStub(\App\MediaServer\ProviderSetup\ProviderAgentLibraries::class),
+            new MediaServerLibraryRepository($libDb, $factory, $logger),
         );
         $this->pipelines[$service] = $pipeline;
 
@@ -4828,6 +5015,7 @@ final class PlexSyncServiceTest extends TestCase
      * the adapter's own entry point took before the scan reached it through the port.
      *
      * @param list<string> $scopePaths
+     * @param array<string, MediaServerFeedTitles> $feedTitles
      * @return array<string, MediaServerSyncStats>
      */
     private function syncScopedForPaths(
@@ -4839,6 +5027,7 @@ final class PlexSyncServiceTest extends TestCase
         ?WorkProgressListener $progress = null,
         MusicSectionMode      $musicSections = MusicSectionMode::Include,
         ?DeferredMerge        $deferredMerge = null,
+        array                 $feedTitles = [],
     ): array {
         $sync = new MediaServerSync(
             $this->pipelines[$service],
@@ -4853,6 +5042,7 @@ final class PlexSyncServiceTest extends TestCase
             musicSections: $musicSections,
             progress: $progress,
             deferredMerge: $deferredMerge,
+            feedTitles: $feedTitles,
         ));
     }
 }

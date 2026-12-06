@@ -62,8 +62,8 @@ final class TaskMonitorStagesViewTest extends TestCase
 
         self::assertStringContainsString('data-run-over="0"', $html);
         self::assertStringContainsString(Icon::BusySpinner->classes() . ' fa-spin', $html);
-        self::assertStringContainsString('working…', $html);
-        self::assertStringContainsString('waiting', $html);
+        self::assertStringContainsString('<span class="tms-stage-state" data-stage-state>running</span>', $html);
+        self::assertStringContainsString('<span class="tms-stage-state" data-stage-state>waiting</span>', $html);
     }
 
     /**
@@ -83,11 +83,13 @@ final class TaskMonitorStagesViewTest extends TestCase
             $html,
             'a finished run has no row spinning in it',
         );
-        self::assertStringNotContainsString('working…', $html);
-        self::assertStringContainsString('stopped', $html);
+        self::assertStringNotContainsString('data-stage-state>running', $html);
+        self::assertStringContainsString('data-run-failed="1"', $html);
+        self::assertStringContainsString('<span class="tms-stage-state" data-stage-state>failed</span>', $html, 'the row where a failed run stopped says it failed');
         // "waiting" promises a future this run does not have.
-        self::assertStringNotContainsString('waiting', $html);
-        self::assertStringContainsString('not reached', $html);
+        self::assertStringNotContainsString('data-stage-state>waiting', $html);
+        self::assertStringContainsString('<span class="tms-stage-state" data-stage-state>not reached</span>', $html);
+        self::assertStringContainsString('<span class="tms-stage-state" data-stage-state>stopped</span>', $this->render('canceled', $this->snapshot(StageState::Active)), 'a canceled run stopped there');
     }
 
     /**
@@ -129,20 +131,37 @@ final class TaskMonitorStagesViewTest extends TestCase
      * stages were timed is this case.
      */
     /**
-     * The message, the counter and the duration are three cells, so a note that changes
-     * length never moves the counter. A row with no counter still has the cell, because it
-     * is a grid track and a missing one shifts the columns beside it.
+     * The note sits on a line of its own under the step's name, and the state, the counter, and
+     * the duration are cells of their own, so a note that changes length never moves them and
+     * the state cell holds the state alone. A row with no counter or no note still has the
+     * cell, because a missing one shifts the columns beside it.
      */
-    public function testTheMessageAndTheCounterAreSeparateCells(): void
+    public function testTheNoteTheStateAndTheCounterAreSeparateCells(): void
     {
         $html = $this->render('running', new StageSnapshot([
             new Stage('sonarr', 'Sonarr', StageState::Active, 10_719, 10_829, 'Bewitched (1964)', 1_166_000),
             new Stage('plex', 'Plex', StageState::Pending),
         ]));
 
-        self::assertStringContainsString('data-stage-detail title="Bewitched (1964)" data-title-value>Bewitched (1964)</span>', $html);
-        self::assertStringContainsString('<span class="tms-stage-count" data-stage-count>10,719 / 10,829</span>', $html);
+        self::assertMatchesRegularExpression('~<span class="tms-stage-name">\s*<span class="tms-stage-label"[^>]*>Sonarr</span>\s*<span class="tms-stage-note" data-stage-note>Bewitched \(1964\)</span>\s*</span>\s*<span class="tms-stage-state" data-stage-state>running</span>\s*<span class="tms-stage-count" data-stage-count>10,719 / 10,829</span>~', $html);
+        self::assertStringContainsString('<span class="tms-stage-note" data-stage-note hidden></span>', $html);
         self::assertStringContainsString('<span class="tms-stage-count" data-stage-count></span>', $html);
+    }
+
+    /**
+     * A step that has not started counts nothing, so its counter cell is empty whatever the
+     * producer sent. A scan's Monitor showed TVDB at `938 / 938` while it waited.
+     */
+    public function testAWaitingStepShowsNoCount(): void
+    {
+        $html = $this->render('running', new StageSnapshot([
+            new Stage('thetvdb', 'TVDB', StageState::Pending, 938, 938, 'TVDB waits for Radarr to answer first.'),
+        ]));
+
+        self::assertStringContainsString('<span class="tms-stage-note" data-stage-note>TVDB waits for Radarr to answer first.</span>', $html);
+        self::assertStringContainsString('<span class="tms-stage-state" data-stage-state>waiting</span>', $html);
+        self::assertStringContainsString('<span class="tms-stage-count" data-stage-count></span>', $html);
+        self::assertStringNotContainsString('938', $html);
     }
 
     /**
@@ -157,20 +176,22 @@ final class TaskMonitorStagesViewTest extends TestCase
             new Stage('plex', 'Plex', StageState::Done, null, null, '', 24_000, '71 titles, 3,707 files'),
         ]));
 
-        self::assertSame(2, substr_count($html, 'data-stage-detail title="done" data-title-value>done</span>'));
+        self::assertSame(2, substr_count($html, '<span class="tms-stage-state" data-stage-state>done</span>'));
         self::assertStringContainsString('<span class="tms-stage-count" data-stage-count>138,229 / 138,229</span>', $html);
         self::assertStringContainsString('<span class="tms-stage-count" data-stage-count>71 titles, 3,707 files</span>', $html);
         self::assertStringNotContainsString('files · done', $html);
     }
 
-    /** The pass a closed lane names stays in the message cell, beside the figure. */
+    /** The pass a closed lane names stays in its note, and its state cell says done alone. */
     public function testAClosedLaneKeepsItsPassBesideTheFigure(): void
     {
         $html = $this->render('running', new StageSnapshot([
             new Stage('plex', 'Plex', StageState::Done, null, null, 'pass 2 of 2: music', 24_000, '1,341 titles, 4,950 files'),
         ]));
 
-        self::assertStringContainsString('data-stage-detail title="pass 2 of 2: music · done" data-title-value>pass 2 of 2: music · done</span>', $html);
+        self::assertStringContainsString('<span class="tms-stage-note" data-stage-note>pass 2 of 2: music</span>', $html);
+        self::assertStringContainsString('<span class="tms-stage-state" data-stage-state>done</span>', $html);
+        self::assertStringNotContainsString('· done', $html);
         self::assertStringContainsString('data-stage-count>1,341 titles, 4,950 files</span>', $html);
     }
 
@@ -192,8 +213,8 @@ final class TaskMonitorStagesViewTest extends TestCase
             new Stage('plex', 'Plex', StageState::Skipped),
         ]));
 
-        self::assertStringContainsString('title="done" data-title-value>done', $html);
-        self::assertStringContainsString('title="nothing to do" data-title-value>nothing to do', $html);
+        self::assertStringContainsString('data-stage-state>done</span>', $html);
+        self::assertStringContainsString('data-stage-state>nothing to do</span>', $html);
         self::assertStringNotContainsString(
             'tms-stage-icon ' . Icon::BusySpinner->classes() . ' fa-spin',
             $html,

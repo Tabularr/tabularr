@@ -170,14 +170,20 @@ the rule that no session outlives the dialog.
   listing would change the URL of every recorded request. Emby answers `Aired` for a series that sets
   no order, so `JellyfinFamilyItemMapper::episodeOrder()` stores an Emby `Aired` as no order.
 - `mediaserver_libraries.episode_order` holds the ID of the order a library's shows follow when they
-  set none, which a Plex library's own settings hold as `tmdbAiring` or `aired`. A reading of a
-  Plex server's libraries reads it again for each library of shows the scan holds whole, one request
-  a library, so a scan of every library reads them all and a scan over selected paths reads none,
-  because it reads nothing outside its paths. A first scan of a new install is such a scan, so it
-  reads none. `KeptOrderRepository::keep()` stores it too, from each show's `libraryOrderId` in a read
+  set none, which a Plex library's own settings hold as `tmdbAiring` or `aired`, and an empty string
+  for a library that has no such setting. Plex's list of sections carries no `showOrdering`, so each
+  read is one request to the section's `prefs`. A reading of a Plex server's libraries reads it again
+  for each library of shows the scan holds whole, so a scan of every library reads them all. A scan
+  that reaches a library of shows without holding it whole, such as a first scan of a new install
+  or a scan over selected folders, reads it only while the library stores none, which
+  `MediaServerLibraryRepository::librariesWithEpisodeOrder()` says, so the Episode Matching card names
+  the library's order after the first scan and a later scan asks nothing new. The order is written to
+  the library's row with the rest of the listing, by the walk that creates the row or by the update
+  of a row that exists. `KeptOrderRepository::keep()` stores it too, from each show's `libraryOrderId` in a read
   of the Set Episode Order in Plex dialog, which asked the library's settings for it, and turns a
   show's `tvdbAiring` back into the library's `aired` through `ShowOrder::LIBRARY_ORDERS`. A library
-  the scan does not hold whole, or that cannot say, keeps the stored one. A show on its library's
+  the scan does not reach, a library it reaches whose order is stored, and a library that cannot say
+  keep the stored one. A show on its library's
   default follows exactly the order the library names, measured on Plex 1.43.6 on 2026-12-05: in a
   library set to Alternate, `aired`, it follows TVDB's aired order, which the show's own list then
   names "Deprecated - TheTVDB (Aired)", and in one set to The Movie Database, `tmdbAiring`, it follows
@@ -712,10 +718,14 @@ libraries costs two fetches.
   track Tabularr tracked since the library's last full walk is read once more, because Emby
   leaves a track with a guest artist out of the listing by album artist. The read is of the
   server's album that holds a track the server listed in the same folder, and the library is
-  walked when the album is still short. Plex reads a music section by artist
-  folder: it lists the tracks Plex holds under each folder's path, because Plex files a folder
-  under the artist its tags name, which need not be the folder's name. It never walks the
-  section for an album Plex did not list.
+  walked when the album is still short. Plex reads the albums in scope of a music section by
+  their Plex IDs, which the change feed gives for each changed track and Tabularr stores for each
+  album Plex listed before, and checks that the answer holds every album it asked for and no
+  other. A Plex that ignores the filter answers with every track of the section, so an answer with
+  an album it did not ask for, an album left out, or an album with no Plex ID yet makes the pass
+  read by artist folder instead: it lists the tracks Plex holds under each folder's path, because
+  Plex files a folder under the artist its tags name, which need not be the folder's name. It
+  never walks the section for an album Plex did not list.
   [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#fetching-less-is-only-allowed-when-the-pass-can-prove-it-fetched-enough)
   states the rule.
 - The forced fetch sweeps the rows it did not see only for the pairs of title and library it fetched, so
@@ -746,9 +756,10 @@ libraries costs two fetches.
   and no media manager gives, takes the kind of the one server library that holds its folder, so it
   is fetched by the feed's ID as well, but when two libraries hold the folder, or none does, or the
   one that does holds music or no kind, the title is walked, because the search by name needs a
-  kind too. Plex's change feed gives a movie's own rating key and an episode's show, its
-  `grandparentRatingKey`, so a movie whose file Plex replaced under a new rating key is fetched by
-  that key rather than by a walk of its section. LIBRARY_SCAN_CONTRACT.md
+  kind too. Plex's change feed gives a movie's own rating key, an episode's show, its
+  `grandparentRatingKey`, and a track's album, its `parentRatingKey`, so a movie whose file Plex
+  replaced under a new rating key is fetched by that key rather than by a walk of its section,
+  and an album Plex listed for the first time is read by that key with the other albums in scope. LIBRARY_SCAN_CONTRACT.md
   [A scan reads what each media server says changed before it reads the
   server](LIBRARY_SCAN_CONTRACT.md#a-scan-reads-what-each-media-server-says-changed-before-it-reads-the-server)
   holds the rule.

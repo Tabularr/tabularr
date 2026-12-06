@@ -332,6 +332,18 @@ describe('notificationFor', () => {
         expect(long.startsWith(body.slice(0, -1))).toBe(true);
     });
 
+    /**
+     * The bound counts characters as `RunSentence::SHOWN` does in PHP, so a character past U+FFFF,
+     * such as an emoji in a file name, counts once and is never cut in half, which would leave a
+     * lone surrogate that the desktop app cannot carry to the system's notification.
+     */
+    it('cuts a long sentence without spaces between whole characters', () => {
+        const long = 'x'.repeat(RUN_SENTENCE_SHOWN - 1) + '\u{1F600}'.repeat(10);
+        const body = notificationFor(finished({message: long})).body;
+        expect(body.isWellFormed()).toBe(true);
+        expect(body).toBe('x'.repeat(RUN_SENTENCE_SHOWN - 1) + '\u{1F600}…');
+    });
+
     it('shows nothing for an event that names no task', () => {
         expect(notificationFor(finished({task_label: ''}))).toBeNull();
     });

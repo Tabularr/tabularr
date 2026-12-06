@@ -252,9 +252,11 @@ final class PlexChangeFeed implements ConnectionChangeFeed
 
     /**
      * The rating key of the title an item belongs to, which a read by id fetches: a movie's own
-     * rating key and an episode's show, its `grandparentRatingKey`. A track gives none, because
-     * its album is no title a read by id fetches, and neither does an episode Plex names no show
-     * for. `$type` is the item type the section was asked for, one of {@see self::LEAF_TYPES}.
+     * rating key, an episode's show, its `grandparentRatingKey`, and a track's album, its
+     * `parentRatingKey`, which the music read asks for by album, see
+     * {@see PlexSyncService::readAlbumsById()}. An episode Plex names no show for and a track it
+     * names no album for give none. `$type` is the item type the section was asked for, one of
+     * {@see self::LEAF_TYPES}.
      *
      * @param array<array-key, mixed> $item
      */
@@ -263,6 +265,7 @@ final class PlexChangeFeed implements ConnectionChangeFeed
         $titleKey = match ($type) {
             self::LEAF_TYPES['movie'] => $ratingKey,
             self::LEAF_TYPES['show'] => Cast::toString($item['grandparentRatingKey'] ?? ''),
+            self::LEAF_TYPES['artist'] => Cast::toString($item['parentRatingKey'] ?? ''),
             default => '',
         };
 

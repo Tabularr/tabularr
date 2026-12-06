@@ -56,7 +56,7 @@ Below the cards, the left column narrows the list. It holds:
 - one entry for each connection
 - one entry for each group
 
-The list shows each tag with the connection tags it is linked to, its group, and how many titles have it. Checking tags enables *Set Group*, *Set Appearance…*, *Archive*, and *Clear* above the list, and a tag's own menu edits, links, merges, or deletes it. You can also drag a tag onto a group in the left column.
+The list shows each tag with the connection tags it is linked to, its group, and how many titles have it. Checking tags enables *Set Group*, *Set Appearance…*, *Archive*, and *Clear* above the list. That row stays pinned under the page's title while you scroll down the list, so you can act on the tags you checked from anywhere in it. A tag's own menu edits, links, merges, or deletes it. You can also drag a tag onto a group in the left column.
 
 A connection's entry in the left column lists its tags under *Imported*, *Skipped*, and *All*, and the *Imported* list shows each link's *Direction*, *Pull* or *Both Ways*. Checking links there enables the same *Set Group*, *Set Appearance…*, *Archive*, and *Clear*, which change the tags here that the links lead to. It also enables *Direction*, which sets each checked link to *Pull* or *Both Ways*, and *Unlink…*, which asks once and then unlinks each checked link. A row's menu is the tag's own menu, with *Direction* and *Unlink…* added for its link.
 

@@ -408,12 +408,19 @@ a.ttag-sync-app-when--review:hover {
     text-decoration: none;
 }
 
+/* The selection bar stands over the table's wrapper, whose sideways scroll would hold a sticky
+   row still, and sticks under the bar of Settings at the pinned toolbars' top, so its actions stay
+   in reach down a long list. It takes the card's color so rows don't show through it. */
 .ttag-bulk {
+    position: sticky;
+    top: var(--list-toolbar-pinned-top, 0);
+    z-index: var(--z-content-header);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-5);
     padding: var(--space-4) var(--space-6);
+    background: var(--bg-elevated);
     font-size: var(--text-sm);
 }
 
@@ -785,6 +792,7 @@ a.ttag-sync-app-when--review:hover {
     .ttag-pane.is-selecting .ttag-bulk {
         position: absolute;
         inset-inline: 0;
+        top: auto;
         bottom: calc(100% + var(--space-5));
         display: flex;
         flex-wrap: nowrap;

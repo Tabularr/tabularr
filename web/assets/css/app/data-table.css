@@ -233,6 +233,11 @@
     background: none;
 }
 
+/* A grouped head that stays on top covers the rows under it, so it takes the card's color it sits on. */
+.data-table--grouped.data-table--sticky thead th {
+    background: var(--bg-elevated);
+}
+
 .data-table--grouped .data-table__group > :is(th, td) {
     border-top: 0;
     padding-block: 0;

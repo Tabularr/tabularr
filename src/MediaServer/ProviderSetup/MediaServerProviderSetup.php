@@ -30,6 +30,15 @@ interface MediaServerProviderSetup extends ConnectionPort
      */
     public function providerPrimary(Connection $connection, string $baseUrl): Result;
 
+    /**
+     * The keys of the libraries whose agent holds the app's provider, read from the server now. The
+     * server's text in such a library is what the provider sent it, so a decision on Metadata Matches
+     * asks the server to refresh a title there.
+     *
+     * @return Result<list<string>>
+     */
+    public function agentLibraries(Connection $connection, string $baseUrl): Result;
+
     /** @return Result<list<ProviderLibrary>> the libraries of TV shows and of movies, each with whether it can take the provider */
     public function libraries(Connection $connection, string $baseUrl, ProviderAddress $provider): Result;
 

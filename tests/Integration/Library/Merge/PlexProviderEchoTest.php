@@ -7,13 +7,17 @@ namespace Tests\Integration\Library\Merge;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionDataClearRepository;
 use App\Connections\Registry\ConnectionProperty;
+use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypeChangePurge;
+use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\PeopleRepository;
 use App\Library\Identity\TitleCastEcho;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\Merge\MetadataMergeService;
+use App\MediaServer\ProviderSetup\MediaServerProviderSetup;
+use App\MediaServer\ProviderSetup\MediaServerProviderSetups;
 use App\MediaServer\ProviderSetup\ProviderAgentLibraries;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
 use App\MediaServer\Support\MediaServerProviderEcho;
@@ -188,13 +192,7 @@ final class PlexProviderEchoTest extends NfoWriterDatabaseTest
         $this->plexAlone();
         $idChanges = $this->createMock(MetadataProviderIdChanges::class);
         $idChanges->expects(self::once())->method('castLost')->with([1]);
-        $kept = new ProviderAgentLibraries(
-            new ConnectionRepository($this->main, $this->factory, $this->logger, self::createStub(ConnectionTypeChangePurge::class), new ConnectionDataClearRepository($this->main, $this->logger, $this->factory)),
-            new MediaServerTitleRepository($this->main, $this->factory, $this->logger),
-            new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory),
-            $idChanges,
-            new ResultHandler($this->logger),
-        );
+        $kept = $this->kept($idChanges, []);
         $plex = new Connection('plex-1', 'Plex', 'plex', true, 'plex.local', 32400, false, '', '', '');
 
         $kept->record($plex, ['1', '1']);
@@ -207,6 +205,44 @@ final class PlexProviderEchoTest extends NfoWriterDatabaseTest
         $kept->record($plex, []);
         self::assertSame([], $kept->held());
         self::assertSame([[1, 2]], $this->owed());
+    }
+
+    /**
+     * Add to Plex reads the server again once it has given libraries their agent, and keeps what it
+     * found as a sync would, so a decision on Metadata Matches reaches them before the next sync.
+     */
+    public function testAReadingOfTheServerKeepsTheLibrariesItFound(): void
+    {
+        $this->plexAlone();
+        $kept = $this->kept(self::createStub(MetadataProviderIdChanges::class), ['1']);
+        $plex = new Connection('plex-1', 'Plex', 'plex', true, 'plex.local', 32400, false, '', '', '');
+
+        self::assertSame(['1'], $kept->read($plex)->getValue());
+        self::assertSame(['plex-1' => ['1']], $kept->held());
+        self::assertSame([[1, 1]], $this->owed());
+
+        $jellyfin = new Connection('jellyfin-1', 'Jellyfin', 'jellyfin', true, 'jellyfin.local', 8096, false, '', '', '');
+        self::assertSame([], $kept->read($jellyfin)->getValue(), 'A server that cannot take the provider holds it in no library.');
+    }
+
+    /** @param list<string> $onTheServer the library keys whose agent holds the provider on the server */
+    private function kept(MetadataProviderIdChanges $idChanges, array $onTheServer): ProviderAgentLibraries
+    {
+        $setup = self::createStub(MediaServerProviderSetup::class);
+        $setup->method('types')->willReturn(['plex']);
+        $setup->method('agentLibraries')->willReturn(Result::successWithArray($onTheServer));
+        $registry = self::createStub(ConnectionRegistry::class);
+        $registry->method('buildConnectionBaseUrl')->willReturn('http://plex');
+
+        return new ProviderAgentLibraries(
+            new ConnectionRepository($this->main, $this->factory, $this->logger, self::createStub(ConnectionTypeChangePurge::class), new ConnectionDataClearRepository($this->main, $this->logger, $this->factory)),
+            new MediaServerTitleRepository($this->main, $this->factory, $this->logger),
+            new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory),
+            $idChanges,
+            $registry,
+            new MediaServerProviderSetups(['plex' => $setup]),
+            new ResultHandler($this->logger),
+        );
     }
 
     /** @return list<list<mixed>> each owed title and its generation */

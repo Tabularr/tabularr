@@ -13,6 +13,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\FolderRoots;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryPathCache;
@@ -360,11 +361,11 @@ class MediaServerOwedReads
         $unread = [];
         $unserved = [];
         foreach ($batch->rows as $row) {
-            $bound[$row['connection_id']] ??= array_map(PathNormalizer::normalize(...), $policy->pathsFor($row['connection_id']));
+            $bound[$row['connection_id']] ??= FolderRoots::of($policy->pathsFor($row['connection_id']));
             $server = $services[$row['connection_id']] ?? null;
             if ($server === null
                 || !self::canRead($server['scanRequests'], $server['watchStatus'], $row['app_change'])
-                || !self::underAny(PathNormalizer::normalize($row['title_path']), $bound[$row['connection_id']])) {
+                || !$bound[$row['connection_id']]->holds($row['title_path'])) {
                 $unserved[] = $row;
             } elseif (isset($read[$server['key']])) {
                 $served[] = $row;
@@ -436,8 +437,9 @@ class MediaServerOwedReads
             if (!in_array($server['service'], $services, true) || ($onlyConnectionId !== null && $onlyConnectionId !== $connectionId)) {
                 continue;
             }
-            $bound = array_map(PathNormalizer::normalize(...), $policy->pathsFor($connectionId));
-            if ($bound === []) {
+            // The folders are keyed once for every file asked about, see FolderRoots.
+            $bound = FolderRoots::of($policy->pathsFor($connectionId));
+            if ($bound->isEmpty()) {
                 continue;
             }
             $fileIdsToRead = array_values(array_unique([...$changedFileIds, ...$fill->owedFor($connectionId)]));
@@ -450,7 +452,7 @@ class MediaServerOwedReads
             }
             $covered = array_values(array_filter(
                 $files->getValue(),
-                static fn(array $file): bool => self::underAny(PathNormalizer::normalize($file['file_path']), $bound),
+                static fn(array $file): bool => $bound->holds($file['file_path']),
             ));
             $titlePaths = array_values(array_unique(array_column($covered, 'title_path')));
             $marks = null;
@@ -481,12 +483,13 @@ class MediaServerOwedReads
                 $written += $this->recordLibraryWaits($connectionId, $server, $covered, $readMarks(), $now, $appChange, $fileIds, $late);
                 continue;
             }
-            $held = $this->heldFolders->heldFolders($server['connection']);
-            if ($held !== null) {
+            $heldFolders = $this->heldFolders->heldFolders($server['connection']);
+            if ($heldFolders !== null) {
+                $held = FolderRoots::of($heldFolders);
                 $inBound = count($covered);
                 $covered = array_values(array_filter(
                     $covered,
-                    static fn(array $file): bool => self::underAny(PathNormalizer::normalize($file['file_path']), $held),
+                    static fn(array $file): bool => $held->holds($file['file_path']),
                 ));
                 if (count($covered) < $inBound) {
                     $this->logger->debug(sprintf(
@@ -854,9 +857,9 @@ class MediaServerOwedReads
             if (in_array($connectionId, $leftOutIds, true) || !$fence->holds($row['title_path'])) {
                 continue;
             }
-            $bound[$connectionId] ??= array_map(PathNormalizer::normalize(...), $policy->pathsFor($connectionId));
+            $bound[$connectionId] ??= FolderRoots::of($policy->pathsFor($connectionId));
             if (!isset($services[$connectionId])
-                || !self::underAny(PathNormalizer::normalize($row['title_path']), $bound[$connectionId])) {
+                || !$bound[$connectionId]->holds($row['title_path'])) {
                 $ended[] = $row;
             } elseif (self::aged($row['owed_at'], $now)) {
                 $aged[] = $row;
@@ -1422,28 +1425,5 @@ class MediaServerOwedReads
                 CountFormatter::withNoun($files[$titlePath] ?? 0, 'changed file', 'changed files'),
             ), LogCategory::forClass(self::class));
         }
-    }
-
-    /**
-     * Whether the path is one of the roots or lies under one, compared as this host's
-     * filesystem compares names. A Windows server reports `D:/TV` for a library stored as
-     * `d:/tv`, and the two are one folder here.
-     *
-     * @param list<string> $roots
-     */
-    private static function underAny(string $path, array $roots): bool
-    {
-        $key = PathNormalizer::onDiskKey($path);
-        foreach ($roots as $root) {
-            if ($root === '') {
-                continue;
-            }
-            $rootKey = rtrim(PathNormalizer::onDiskKey($root), '/');
-            if ($key === $rootKey || str_starts_with($key, $rootKey . '/')) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

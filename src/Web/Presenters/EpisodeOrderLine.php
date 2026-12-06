@@ -20,7 +20,7 @@ final readonly class EpisodeOrderLine
     public const string OFFERED = 'Yes';
     public const string NOT_OFFERED = 'No';
 
-    /** The day Plex stops offering TheTVDB's orders, after which it drops them. */
+    /** The day Plex stops offering TheTVDB's orders. From that day on the card says Plex stopped offering them. */
     public const string OFFERED_UNTIL_DAY = '2026-12-03';
 
     /** A show Plex has not refreshed names no TMDB order. */
@@ -50,24 +50,54 @@ final readonly class EpisodeOrderLine
         public string $inPlexNow = '',
     ) {}
 
-    /** What the Plex Offers It column says of TheTVDB's orders, the day in the date format of Settings. */
-    public static function offeredUntil(DateFormatter $dates): string
+    /**
+     * What the Plex Offers It column says of TheTVDB's orders, the day in the date format of
+     * Settings: "Until December 3" before {@see OFFERED_UNTIL_DAY}, and from that day on "Plex
+     * stopped offering it on December 3, 2026". `$today` is the configured zone's today unless given.
+     */
+    public static function offeredUntil(DateFormatter $dates, ?string $today = null): string
     {
-        return ucfirst($dates->untilDay(self::OFFERED_UNTIL_DAY));
+        return self::stopped($dates, $today) ?? ucfirst($dates->untilDay(self::OFFERED_UNTIL_DAY));
     }
 
     /**
      * What the In Plex column of the Episode Matching card says of TheTVDB's order: until when
      * Plex offers it, which Plex shows the series in now, as "Current until December 3", or which
-     * its library sets, as "Library Default until December 3".
+     * its library sets, as "Library Default until December 3". From {@see OFFERED_UNTIL_DAY} on it
+     * says that Plex stopped offering it, as "Current, but Plex stopped offering it on December 3, 2026".
      */
-    public static function tvdbInPlexText(DateFormatter $dates, string $inPlexNow): string
+    public static function tvdbInPlexText(DateFormatter $dates, string $inPlexNow, ?string $today = null): string
     {
+        $stopped = self::stopped($dates, $today);
+        if ($stopped !== null) {
+            return match ($inPlexNow) {
+                self::PLEX_CURRENT => 'Current, but ' . $stopped,
+                self::PLEX_LIBRARY => 'Library Default, but ' . $stopped,
+                default            => $stopped,
+            };
+        }
+
         return match ($inPlexNow) {
             self::PLEX_CURRENT => 'Current ' . $dates->untilDay(self::OFFERED_UNTIL_DAY),
             self::PLEX_LIBRARY => 'Library Default ' . $dates->untilDay(self::OFFERED_UNTIL_DAY),
-            default            => self::offeredUntil($dates),
+            default            => self::offeredUntil($dates, $today),
         };
+    }
+
+    /** The warning of Set Episode Order in Plex about what happens to TVDB data, before and from {@see OFFERED_UNTIL_DAY}. */
+    public static function tvdbDataWarning(DateFormatter $dates, ?string $today = null): string
+    {
+        return ($today ?? $dates->today()) >= self::OFFERED_UNTIL_DAY
+            ? 'Plex stopped offering TVDB data ' . $dates->onPassedDay(self::OFFERED_UNTIL_DAY) . ', and said that the TVDB data a series already has stays. What Plex does with a pinned series since then has not been seen yet.'
+            : 'Plex offers TVDB data ' . $dates->untilDay(self::OFFERED_UNTIL_DAY) . ', and said that the TVDB data a series already has stays after that day. What Plex does with a pinned series after that day has not been seen yet.';
+    }
+
+    /** "Plex stopped offering it on December 3, 2026" from {@see OFFERED_UNTIL_DAY} on, else null. */
+    private static function stopped(DateFormatter $dates, ?string $today): ?string
+    {
+        return ($today ?? $dates->today()) >= self::OFFERED_UNTIL_DAY
+            ? 'Plex stopped offering it ' . $dates->onPassedDay(self::OFFERED_UNTIL_DAY)
+            : null;
     }
 
     public function withScore(EpisodeOrderScore $score): self

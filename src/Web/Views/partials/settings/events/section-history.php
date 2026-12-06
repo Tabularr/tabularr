@@ -33,8 +33,8 @@ $historyActionsHtml = Cast::toString(ob_get_clean());
 ?>
 <section class="settings-section" id="history">
     <?= $sectionHead('history', $historyActionsHtml) ?>
-    <div id="events-filters" class="card card--flush" data-settings-form-exclude>
-        <div class="list-toolbar list-toolbar--inset">
+    <div id="events-filters" class="card card--flush card--clip" data-settings-form-exclude>
+        <div class="list-toolbar list-toolbar--inset list-toolbar--pinned">
             <div id="events-filter-level" data-tooltip="Severity"
                  data-combo="<?= ViewEscape::jsonAttribute(['name' => 'level', 'options' => $levelOptions, 'value' => $minLevel, 'className' => 'combobox--sm']) ?>"
                  hx-get="/settings/events/table" hx-target="#events-table" hx-include="#events-filters" hx-trigger="change"></div>

@@ -6,6 +6,7 @@ namespace Tests\Unit\Library\Scanner;
 
 use App\Core\Logging\LoggerInterface;
 use App\Core\Progress\ProgressCount;
+use App\Core\Progress\StageState;
 use App\Core\Utils\MonotonicClock;
 use App\Library\Scanner\ScanProgressReporter;
 use App\Library\ValueObjects\ScanGates;
@@ -363,19 +364,19 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->setParentLane(ScanPhases::of('lidarr'), 'held albums', 2);
         $reporter->advance(0, 4);
         self::assertStringContainsString('Lidarr 0/4', $this->listener->last()[2], 'the pass takes the lane over');
-        self::assertSame('pass 2 of 3: held albums', $this->stage($reporter, 'lidarr')->note);
+        self::assertSame('Pass 2 of 3: held albums', $this->stage($reporter, 'lidarr')->note);
         $reporter->advance(4, 4);
         $reporter->setParentLane(ScanPhases::of('lidarr'), 'never matched titles');
         $reporter->advance(0, 2);
         $reporter->advance(1, 2, 'Some Album');
         $lidarr = $this->stage($reporter, 'lidarr');
-        self::assertSame([1, 2, 'pass 3 of 3: never matched titles · Some Album'], [$lidarr->done, $lidarr->total, $lidarr->note]);
+        self::assertSame([1, 2, 'Pass 3 of 3: never matched titles · Some Album'], [$lidarr->done, $lidarr->total, $lidarr->note]);
         $reporter->advance(2, 2);
         $reporter->endLane(ScanPhases::of('lidarr'));
         $reporter->endConcurrentGroup();
 
         $lidarr = $this->stage($reporter, 'lidarr');
-        self::assertSame([null, null, '', '10 titles, then 4 held albums, then 2 never matched titles'], [$lidarr->done, $lidarr->total, $lidarr->note, $lidarr->figure]);
+        self::assertSame([10, 10, 'Lidarr read 10 titles, then 4 held albums, then 2 never matched titles.', ''], [$lidarr->done, $lidarr->total, $lidarr->note, $lidarr->figure]);
     }
 
     /** A pass counting from 0 never rewinds the bar the passes before it earned. */
@@ -476,7 +477,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->advanceLane(ScanPhase::mediaInfo(), 5, 10);
 
         self::assertSame(
-            ['', 'Some Show (still working, 1 minute 5 seconds since the last change)'],
+            ['', 'Some Show. It is still working, and its count last changed 1 minute 5 seconds ago.'],
             [$this->stage($reporter, 'mediainfo')->note, $this->stage($reporter, 'sonarr')->note],
         );
 
@@ -533,16 +534,17 @@ final class ScanProgressReporterTest extends TestCase
         }
 
         self::assertSame(
-            ['pass 1: all but the held albums', 'pass 1: titles found by the file scan', 'pass 1: all but music'],
+            ['Pass 1: all but the held albums', 'Pass 1: titles found by the file scan', 'Pass 1: all but music'],
             [$this->stage($reporter, 'lidarr')->note, $this->stage($reporter, 'sonarr')->note, $this->stage($reporter, 'plex')->note],
         );
     }
 
     /**
-     * A finished lane that counted in more than one pass names each pass with its own count. The
-     * fourth purge's Radarr row read `8 / 8` after a 50-minute first pass over 35,733 titles,
-     * because the owed read pass counted its own 8 titles over the first pass's. The passes are
-     * not summed, because an owed pass can read titles the first pass already counted.
+     * A finished lane that counted in more than one pass counts its first pass, and its note names
+     * each pass with its own count in a sentence. The fourth purge's Radarr row read `8 / 8` after
+     * a 50-minute first pass over 35,733 titles, because the owed read pass counted its own 8
+     * titles over the first pass's. The passes are not summed, because an owed pass can read
+     * titles the first pass already counted.
      */
     public function testAFinishedLaneNamesEveryPassThatCountedWithItsOwnCount(): void
     {
@@ -564,9 +566,8 @@ final class ScanProgressReporterTest extends TestCase
         $row = $this->stage($reporter, 'radarr');
 
         foreach ([$closed, $row] as $stage) {
-            // The counts of the passes stand in the count cell, and the message is left to say done.
-            self::assertSame([null, null, ''], [$stage->done, $stage->total, $stage->note]);
-            self::assertSame('35,733 titles found by the file scan, then 8 titles not yet answered', $stage->figure);
+            self::assertSame([35733, 35733, ''], [$stage->done, $stage->total, $stage->figure]);
+            self::assertSame('Radarr read 35,733 titles found by the file scan, then 8 titles not yet answered.', $stage->note);
         }
     }
 
@@ -585,7 +586,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->endLane($sonarr);
         $reporter->endConcurrentGroup();
 
-        self::assertSame('900 of 1,000 titles found by the file scan, then 2 titles not yet answered', $this->stage($reporter, 'sonarr')->figure);
+        self::assertSame('Sonarr read 900 of 1,000 titles found by the file scan, then 2 titles not yet answered.', $this->stage($reporter, 'sonarr')->note);
     }
 
     /**
@@ -626,11 +627,12 @@ final class ScanProgressReporterTest extends TestCase
         $this->clock->advance(65.0);
         $reporter->advanceLane(ScanPhase::mediaInfo(), 5, 10);
 
-        self::assertSame('pass 1: titles found by the file scan · waiting for media info', $this->stage($reporter, 'radarr')->note);
+        self::assertSame('Radarr reads the rest of its titles once MediaInfo has read the new files.', $this->stage($reporter, 'radarr')->note);
+        self::assertSame(StageState::Pending, $this->stage($reporter, 'radarr')->state, 'a waiting lane is not the row doing work');
 
         // Wave 2 takes one lane at a time, so once media info ends the lane waits for its turn.
         $reporter->endLane(ScanPhase::mediaInfo());
-        self::assertSame('pass 1: titles found by the file scan · waiting for its turn', $this->stage($reporter, 'radarr')->note);
+        self::assertSame('Radarr reads the rest of its titles when the steps ahead of it are done.', $this->stage($reporter, 'radarr')->note);
 
         $reporter->setParentLane($radarr, 'never matched titles');
         self::assertStringNotContainsString('still working', $this->stage($reporter, 'radarr')->note, 'the pass has just started');
@@ -727,15 +729,15 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->endLane($radarr);
         $reporter->setParentLane($lidarr, 'held albums and new titles', 2);
         $reporter->advance(0, 141);
-        self::assertSame('pass 2 of 3: held albums and new titles', $this->stage($reporter, 'lidarr')->note);
+        self::assertSame('Pass 2 of 3: held albums and new titles', $this->stage($reporter, 'lidarr')->note);
         $reporter->advance(141, 141);
         $reporter->setParentLane($lidarr, 'never matched titles');
         $reporter->endLane($lidarr);
 
         $radarrRow = $this->stage($reporter, 'radarr');
-        self::assertSame([1058, 1058, 'titles found by the file scan'], [$radarrRow->done, $radarrRow->total, $radarrRow->note]);
+        self::assertSame([1058, 1058, 'Titles found by the file scan'], [$radarrRow->done, $radarrRow->total, $radarrRow->note]);
         $lidarrRow = $this->stage($reporter, 'lidarr');
-        self::assertSame([141, 141, 'held albums and new titles'], [$lidarrRow->done, $lidarrRow->total, $lidarrRow->note]);
+        self::assertSame([141, 141, 'Held albums and new titles'], [$lidarrRow->done, $lidarrRow->total, $lidarrRow->note]);
     }
 
     public function testARowWhosePassesAllWorkedNamesTheLastOfThem(): void
@@ -753,7 +755,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->note('Series: reading full metadata for matched titles');
         $reporter->endLane($plex);
 
-        self::assertSame('pass 3 of 3: titles read during the scan · Series: reading full metadata for matched titles', $this->stage($reporter, 'plex')->note);
+        self::assertSame('Pass 3 of 3: titles read during the scan · Series: reading full metadata for matched titles', $this->stage($reporter, 'plex')->note);
     }
 
     /**
@@ -776,7 +778,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->endLane($plex);
 
         $closed = $this->stage($reporter, 'plex');
-        self::assertSame(['pass 2 of 2: music', '1,341 titles, 4,950 files'], [$closed->note, $closed->figure]);
+        self::assertSame(['Pass 2 of 2: music', '1,341 titles, 4,950 files'], [$closed->note, $closed->figure]);
         $reporter->endConcurrentGroup();
         $row = $this->stage($reporter, 'plex');
         self::assertSame([null, null, '', '1,341 titles, 4,950 files'], [$row->done, $row->total, $row->note, $row->figure]);
@@ -802,17 +804,19 @@ final class ScanProgressReporterTest extends TestCase
         self::assertSame(['', '1,200 titles, 3,100 files'], [$this->stage($reporter, 'plex')->note, $this->stage($reporter, 'plex')->figure]);
 
         $reporter->showCorrections();
-        self::assertSame('none corrected', $this->stage($reporter, 'plex')->note);
+        self::assertSame('Plex checked 1,200 titles and corrected none.', $this->stage($reporter, 'plex')->note);
 
         $reporter->recordCorrected($plex, 1234, 1234);
-        self::assertSame('1,234 corrected', $this->stage($reporter, 'plex')->note);
+        self::assertSame('Plex checked 2,434 titles and corrected 1,234.', $this->stage($reporter, 'plex')->note);
     }
 
     /**
-     * A recheck's row says what its closing line says of a source that failed or stopped: how many
-     * titles could not be checked, that the rest were not checked when the source stopped answering,
-     * and no title checked rather than none corrected when it checked none, because "none corrected"
-     * beside a full counter reads as a source that checked every title and found nothing wrong.
+     * A recheck's row says in sentences what its closing line says of a source that failed or
+     * stopped: how many titles could not be checked, that the rest were not checked when the
+     * source stopped answering, and no title checked rather than none corrected when it checked
+     * none. Its counter counts the titles the source checked, because "none corrected" or
+     * `134 / 134` beside a source that checked none reads as one that checked every title and
+     * found nothing wrong.
      */
     public function testARecheckedRowSaysWhatItCouldNotCheckWhenTheSourceStopped(): void
     {
@@ -828,11 +832,13 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->recordCorrected($tmdb, 0, 12, 12, true);
         $reporter->showCorrections();
 
-        self::assertSame('1 corrected, 14 could not be checked, and the rest were not checked', $this->stage($reporter, 'thetvdb')->note);
-        self::assertSame('no title checked, 12 could not be checked, and the rest were not checked', $this->stage($reporter, 'themoviedb')->note);
+        self::assertSame('TVDB checked 10 titles and corrected 1. It could not check 14 titles, and it stopped answering before it checked the rest.', $this->stage($reporter, 'thetvdb')->note);
+        self::assertSame([10, 134], [$this->stage($reporter, 'thetvdb')->done, $this->stage($reporter, 'thetvdb')->total]);
+        self::assertSame('TMDB checked no title. It could not check 12 titles, and it stopped answering before it checked the rest.', $this->stage($reporter, 'themoviedb')->note);
+        self::assertSame([0, 134], [$this->stage($reporter, 'themoviedb')->done, $this->stage($reporter, 'themoviedb')->total]);
 
         $reporter->recordCorrected($tvdb, 0, 3, 3, false);
-        self::assertSame('1 corrected, 17 could not be checked, and the rest were not checked', $this->stage($reporter, 'thetvdb')->note);
+        self::assertSame('TVDB checked 10 titles and corrected 1. It could not check 17 titles, and it stopped answering before it checked the rest.', $this->stage($reporter, 'thetvdb')->note);
     }
 
     /**
@@ -904,13 +910,13 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->setParentLane($emby, 'music', 2);
         $reporter->note('Music: 500 of 1,850 tracks', 0.27, new ProgressCount('Music', 500, 1850, 'tracks'));
         $row = $this->stage($reporter, 'emby');
-        self::assertSame(['pass 2 of 3: music · Music', '500 of 1,850 tracks'], [$row->note, $row->figure]);
+        self::assertSame(['Pass 2 of 3: music · Music', '500 of 1,850 tracks'], [$row->note, $row->figure]);
 
         $reporter->setParentLane($emby, 'titles read during the scan');
         $reporter->advance(0, 40, 'titles');
         $reporter->advance(10, 40, 'titles');
         $row = $this->stage($reporter, 'emby');
-        self::assertSame([null, null, 'pass 3 of 3: titles read during the scan', '10 of 40 titles'], [$row->done, $row->total, $row->note, $row->figure]);
+        self::assertSame([null, null, 'Pass 3 of 3: titles read during the scan', '10 of 40 titles'], [$row->done, $row->total, $row->note, $row->figure]);
     }
 
     /** A sequential media server phase shows its walk's count in the count cell too. */

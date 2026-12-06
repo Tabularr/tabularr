@@ -80,6 +80,64 @@ final class MediaServerSyncPipelineTest extends TestCase
         self::assertSame([], $this->pipeline()->libraryMarks($adapter, $this->plex(), []));
     }
 
+    /**
+     * Reading the marks keys each library's folders once, so its cost does not grow with the
+     * library folders Tabularr has. Comparing each title path with each library location, and
+     * spelling the location again under every library folder for each pair, made a lab scan's
+     * marks for one Jellyfin take minutes with 25 library folders.
+     */
+    public function testTheMarksDoNotGrowWithTheLibraryFoldersTabularrHas(): void
+    {
+        $libraries = [];
+        for ($library = 1; $library <= 6; $library++) {
+            $libraries[] = $this->library((string) $library, MediaKind::Series, '/media/Shows' . $library);
+        }
+        $titlePaths = [];
+        for ($title = 0; $title < 3000; $title++) {
+            $titlePaths[] = '/media/Shows' . ($title % 6 + 1) . '/Show ' . $title;
+        }
+        $row = static fn(int $id, string $path): array => ['id' => $id, 'path' => $path, 'media_type' => 'series', 'title_depth' => 1, 'media_server_connection_ids' => [1, 2]];
+        $few = [$row(1, '/media')];
+        $many = [];
+        for ($folder = 1; $folder <= 200; $folder++) {
+            $many[] = $row($folder, '/elsewhere/Folder ' . $folder);
+        }
+        $many[] = $row(201, '/media');
+
+        $this->timedMarks($libraries, $titlePaths, $few);
+        $one = $this->timedMarks($libraries, $titlePaths, $few);
+        $two = $this->timedMarks($libraries, $titlePaths, $many);
+
+        self::assertLessThan(4 * max($one, 1_000_000), $two, sprintf(
+            '3,000 title paths took %.0f ms against 201 library folders and %.0f ms against one.',
+            $two / 1e6,
+            $one / 1e6,
+        ));
+    }
+
+    /**
+     * How long the marks of these libraries took to read against these library path rows, in
+     * nanoseconds, after checking that each of the six libraries kept its 500 title paths.
+     *
+     * @param list<MediaServerLibrary> $libraries
+     * @param list<string> $titlePaths
+     * @param list<array{id: int, path: string, media_type: string, title_depth: int, media_server_connection_ids: list<int>}> $paths
+     */
+    private function timedMarks(array $libraries, array $titlePaths, array $paths): int
+    {
+        $pipeline = $this->pipeline(paths: $paths);
+        $started = hrtime(true);
+        $marks = $pipeline->libraryMarks(new FakeMediaServerSyncAdapter($libraries), $this->plex(), $titlePaths);
+        $took = hrtime(true) - $started;
+        self::assertNotNull($marks);
+        self::assertCount(6, $marks);
+        foreach ($marks as $mark) {
+            self::assertCount(500, $mark['title_paths']);
+        }
+
+        return $took;
+    }
+
     /** A server that cannot list its libraries gives no marks. */
     public function testLibraryMarksAreNullWhenTheListingFails(): void
     {

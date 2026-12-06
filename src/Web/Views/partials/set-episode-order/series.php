@@ -47,7 +47,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
     <?php if ($show !== null && $preview->groupsMissing && $mode === SetEpisodeOrderController::SET): ?>
         <div data-set-order-refresh>
             <?= Callout::open(CalloutTone::Info, small: true) ?>
-                <div class="callout-body">Plex lists no TMDB order for this series but The Movie Database's own. It adds the others when it refreshes a series<?php if ($show->refreshedAt !== null && $dateFormatter !== null): ?>, and it last refreshed this one on <?= ViewEscape::escape($dateFormatter->absolute($show->refreshedAt)) ?><?php endif; ?>.</div>
+                <div class="callout-body">Plex lists only TMDB's aired order for this series. It adds TMDB's other orders when it refreshes a series<?php if ($show->refreshedAt !== null && $dateFormatter !== null): ?>, and it last refreshed this one on <?= ViewEscape::escape($dateFormatter->absolute($show->refreshedAt)) ?><?php endif; ?>.</div>
                 <?php if ($allowed): ?>
                     <button type="button" class="btn btn--sm" hx-post="/ui/title/<?= (int) $preview->titleId ?>/set-episode-order/refresh" hx-vals="<?= ViewEscape::jsonAttribute(['connection' => $connection]) ?>" hx-target="closest [data-set-order-refresh]" hx-swap="innerHTML"><?= Icon::Rescan->html() ?> Refresh in Plex</button>
                 <?php endif; ?>
@@ -117,7 +117,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
             <div class="list-toolbar__end so-toolbar__end">
                 <?php if ($preview->readAt !== null): ?><?php $compact = false; require __DIR__ . '/read.php'; ?><?php endif; ?>
                 <?php if ($show !== null && $mode === SetEpisodeOrderController::SET): ?>
-                    <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-tooltip="Fetches the series' orders from The Movie Database again and asks Plex to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
+                    <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-tooltip="Fetches the series' orders from TMDB again and asks Plex to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
                 <?php endif; ?>
                 <a class="btn btn--sm" href="/ui/title/<?= (int) $preview->titleId ?>/set-episode-order.csv?<?= ViewEscape::escape($query) ?>" download><?= Icon::Export->html() ?> Export Table as CSV</a>
             </div>
@@ -129,7 +129,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
         <div class="so-read-line">
             <?php $compact = false; require __DIR__ . '/read.php'; ?>
             <?php if ($show !== null && $mode === SetEpisodeOrderController::SET): ?>
-                <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-tooltip="Fetches the series' orders from The Movie Database again and asks Plex to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
+                <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-tooltip="Fetches the series' orders from TMDB again and asks Plex to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
             <?php endif; ?>
         </div>
     <?php endif; ?>

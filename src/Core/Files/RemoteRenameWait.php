@@ -43,7 +43,7 @@ class RemoteRenameWait
         $deadline = $this->clock->now() + SettingsRegistry::REMOTE_RENAME_WAIT_SECONDS;
 
         while (true) {
-            if (!$this->exists($oldPath) && $this->exists($newPath)) {
+            if ($this->seenNow($oldPath, $newPath)) {
                 return true;
             }
             if ($this->clock->now() >= $deadline) {
@@ -53,6 +53,12 @@ class RemoteRenameWait
                 usleep(SettingsRegistry::REMOTE_RENAME_POLL_MICROSECONDS);
             }
         }
+    }
+
+    /** Returns whether this host sees the old path gone and the new path present now, without waiting. */
+    public function seenNow(string $oldPath, string $newPath): bool
+    {
+        return !$this->exists($oldPath) && $this->exists($newPath);
     }
 
     private function exists(string $path): bool
