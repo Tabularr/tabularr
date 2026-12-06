@@ -88,6 +88,9 @@ final class SettingsBackupControllerTest extends TestCase
     /** The stored sign-in method the current-password check reads. */
     private string $signInMethod = 'none';
 
+    /** The support folder the controller's support export files are read from. */
+    private string $supportFolder = '';
+
     /** The account the current-password check asks about, or null for none. */
     private ?User $account = null;
 
@@ -167,6 +170,7 @@ final class SettingsBackupControllerTest extends TestCase
             new AuthPolicyFactory($config),
             $this->heldLibraries = self::createStub(HeldLibrariesAnswers::class),
             new \App\Web\Security\DownloadTicket(\Tests\Support\UnusedTempPath::with('download-ticket-', '.key')),
+            new \App\Backup\SupportExport\SupportExportFiles($this->supportFolder = $this->createTemporaryDirectory('support-download')),
         );
     }
 
@@ -555,6 +559,75 @@ final class SettingsBackupControllerTest extends TestCase
 
         self::assertSame(404, $answer->getStatusCode());
         self::assertStringNotContainsString('ticket', $answer->getBody());
+    }
+
+    /**
+     * A support export has its keys removed but holds the paths and titles of the library, so its
+     * download is guarded as a backup's is: the current password while sign-in is on, and a ticket
+     * for that one file and this session.
+     */
+    public function testASupportExportDownloadNeedsTheCurrentPasswordAndItsOwnTicket(): void
+    {
+        $this->signInIsOn();
+        $name = 'support-logs_0.1.0_20261205_101700.log.gz';
+        file_put_contents($this->supportFolder . '/' . $name, 'logs');
+        file_put_contents($this->supportFolder . '/support-export_0.1.0_20261205_101500.db.gz', 'library');
+
+        $missing = $this->controller->supportExportDownloadTicket($this->supportRouted('POST', $name));
+        $right = $this->controller->supportExportDownloadTicket($this->supportRouted('POST', $name, ['current_password' => 'stored-password']));
+
+        self::assertSame(403, $missing->getStatusCode());
+        self::assertStringContainsString('Type the current password to download a support export.', $missing->getBody());
+        self::assertSame(200, $right->getStatusCode(), $right->getBody());
+        $url = self::downloadUrl($right->getBody());
+        self::assertStringStartsWith('/ui/system/support-exports/' . $name . '/download?ticket=', $url);
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        $ticket = Cast::toStringKeyedArray($query);
+
+        $file = $this->controller->supportExportDownload($this->supportRouted('GET', $name, [], $ticket));
+        self::assertSame(200, $file->getStatusCode());
+        self::assertSame('attachment; filename="' . $name . '"', $file->getHeaders()['Content-Disposition'] ?? null);
+        self::assertSame('no-store', $file->getHeaders()['Cache-Control'] ?? null);
+        self::assertSame('application/gzip', $file->getHeaders()['Content-Type'] ?? null);
+
+        self::assertSame(403, $this->controller->supportExportDownload($this->supportRouted('GET', $name))->getStatusCode(), 'no ticket');
+        self::assertSame(403, $this->controller->supportExportDownload($this->supportRouted('GET', 'support-export_0.1.0_20261205_101500.db.gz', [], $ticket))->getStatusCode(), 'the ticket of another file');
+    }
+
+    /** Only a file of a support export is handed out, so a name reaches nothing else in or outside the folder. */
+    public function testASupportExportDownloadRefusesANameThatIsNotAnExportFile(): void
+    {
+        file_put_contents($this->supportFolder . '/notes.txt', 'private');
+
+        foreach (['notes.txt', '../config.json', 'support-logs_0.1.0_20261205_101700.log.gz'] as $name) {
+            $answer = $this->controller->supportExportDownloadTicket($this->supportRouted('POST', $name));
+            self::assertSame(404, $answer->getStatusCode(), $name);
+            self::assertStringNotContainsString('ticket', $answer->getBody(), $name);
+        }
+    }
+
+    /** The Support section's list of one kind, which the Logs page asks for again after an export. */
+    public function testTheSupportFilesPartialListsTheFilesOfItsKind(): void
+    {
+        file_put_contents($this->supportFolder . '/support-logs_0.1.0_20261205_101700.log.gz', 'logs');
+        $this->viewRenderer->expects($this->once())->method('render')
+            ->with('partials/settings/logs/support-export-files.php', [
+                'supportKind' => 'logs',
+                'supportFiles' => [['name' => 'support-logs_0.1.0_20261205_101700.log.gz', 'label' => 'Logs', 'size_bytes' => 4]],
+            ])->willReturn('<div></div>');
+
+        $request = (new Request('GET', '/partials/settings/support-exports/logs'))->withRouteParams(['kind' => 'logs']);
+
+        self::assertSame(200, $this->controller->supportExportFilesPartial($request)->getStatusCode());
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     * @param array<string, mixed> $query
+     */
+    private function supportRouted(string $method, string $name, array $body = [], array $query = []): Request
+    {
+        return (new Request($method, '/ui/system/support-exports/' . rawurlencode($name) . '/download', $query, [], $body))->withRouteParams(['file' => $name]);
     }
 
     /** A backup file in a temporary folder, which the service double hands out for `$id`. */

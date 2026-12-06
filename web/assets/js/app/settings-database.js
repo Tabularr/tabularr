@@ -52,14 +52,14 @@ const ACTIONS = {
     "support-export": {
         queued: "Support export queued.",
         running: "Copying the database and removing credentials...",
-        complete: "Support export complete - see the support folder named above.",
+        complete: "Support export complete. Download its two files below.",
         failed: "Support export failed.",
         target: "support-export-status",
     },
     "support-logs-export": {
         queued: "Support log export queued.",
         running: "Collecting recent support logs...",
-        complete: "Support log export complete - see the support folder named above.",
+        complete: "Support log export complete. Download it below.",
         failed: "Support log export failed.",
         target: "support-logs-export-status",
     },
@@ -268,6 +268,13 @@ function finishActiveAction(success, message = "") {
 
     if (success && (current.action === "backup" || current.action === "restore")) {
         document.getElementById("backup-list-table")?.dispatchEvent(new Event("refresh"));
+    }
+    // A finished support export replaced the files its row offers for download.
+    if (success && current.action === "support-export") {
+        document.getElementById("support-database-files")?.dispatchEvent(new Event("refresh"));
+    }
+    if (success && current.action === "support-logs-export") {
+        document.getElementById("support-logs-files")?.dispatchEvent(new Event("refresh"));
     }
     // A backup writes a library list too when Export Library List with Each Backup is on.
     if (success && (current.action === "backup" || current.action === "library-list")) {
@@ -1107,40 +1114,72 @@ function initLibraryListExportModal() {
 
 /**
  * Wires the Download Backup dialog. A finished row's Download button in Backup History opens it
- * with the backup's name, and the rows come and go with the table's swaps, so the click is caught
- * on the body. Its Download asks the server for the file's address, which checks the current
- * password while sign-in is on, and then saves the file from that address through a link, so the
- * browser writes it to disk a piece at a time rather than holding a large database in the page.
- * A refusal, such as a wrong password, stays in the dialog.
+ * with the backup's name. {@link wireDownloadDialog} says how the dialog saves the file.
  */
 function initBackupDownloadModal() {
-    const modal = document.getElementById("backup-download-modal");
-    const form = document.getElementById("backup-download-form");
+    wireDownloadDialog("backup", (opener) => {
+        const id = String(opener.dataset.backupDownload || "");
+        return /^\d+$/.test(id)
+            ? {name: String(opener.dataset.backupName || ""), url: "/ui/system/backups/" + id + "/download"}
+            : null;
+    });
+}
+
+/**
+ * Wires the Download Support Export dialog of the Logs page. Each file of a support export has a
+ * Download button in the Support section, which opens the dialog with the file's name.
+ */
+function initSupportDownloadModal() {
+    wireDownloadDialog("support", (opener) => {
+        const name = String(opener.dataset.supportDownload || "");
+        return name === ""
+            ? null
+            : {name, url: "/ui/system/support-exports/" + encodeURIComponent(name) + "/download"};
+    });
+}
+
+/**
+ * Wires a dialog that downloads one guarded file, the backup's or a support export's.
+ *
+ * The buttons that open it come and go with their list's swaps, so the click is caught on the
+ * body, from any element with `data-<kind>-download`. The dialog's Download posts to the file's
+ * address, which checks the current password while sign-in is on and answers with the address
+ * and a ticket, and then saves the file from that address through a link, so the browser writes
+ * it to disk a piece at a time rather than holding a large database in the page. A refusal, such
+ * as a wrong password, stays in the dialog.
+ *
+ * @param {string} kind `backup` or `support`, the prefix of the dialog's ids and attributes.
+ * @param {(opener: HTMLElement) => ({name: string, url: string} | null)} fileOf The file a button names.
+ */
+function wireDownloadDialog(kind, fileOf) {
+    const modal = document.getElementById(kind + "-download-modal");
+    const form = document.getElementById(kind + "-download-form");
     if (!modal || !form) {
         return;
     }
-    const message = modal.querySelector("[data-backup-download-message]");
-    const password = /** @type {HTMLInputElement | null} */ (document.getElementById("backup-download-current-password"));
-    let backupId = "";
+    const message = modal.querySelector("[data-" + kind + "-download-message]");
+    const password = /** @type {HTMLInputElement | null} */ (document.getElementById(kind + "-download-current-password"));
+    /** @type {{name: string, url: string} | null} */
+    let file = null;
     const close = () => {
         if (password) {
             password.value = "";
         }
         closeModal(modal);
     };
-    modal.querySelectorAll("[data-backup-download-close]").forEach((button) => button.addEventListener("click", close));
+    modal.querySelectorAll("[data-" + kind + "-download-close]").forEach((button) => button.addEventListener("click", close));
     wireModalBackdropClose(modal, close);
 
     document.body.addEventListener("click", (event) => {
         const target = event.target instanceof Element ? event.target : null;
-        const opener = /** @type {HTMLElement | null} */ (target?.closest("[data-backup-download]") ?? null);
+        const opener = /** @type {HTMLElement | null} */ (target?.closest("[data-" + kind + "-download]") ?? null);
         if (!opener) {
             return;
         }
-        backupId = String(opener.dataset.backupDownload || "");
-        const name = modal.querySelector("[data-backup-download-name]");
+        file = fileOf(opener);
+        const name = modal.querySelector("[data-" + kind + "-download-name]");
         if (name) {
-            name.textContent = String(opener.dataset.backupName || "");
+            name.textContent = file?.name ?? "";
         }
         setModalMessageEl(message, "", "");
         openModal(modal);
@@ -1149,20 +1188,20 @@ function initBackupDownloadModal() {
 
     form.addEventListener("submit", (event) => {
         event.preventDefault();
-        if (/^\d+$/.test(backupId)) {
-            void download(backupId);
+        if (file) {
+            void download(file.url);
         }
     });
 
-    /** @param {string} id */
-    async function download(id) {
+    /** @param {string} address */
+    async function download(address) {
         setModalMessageEl(message, "Checking…", "pending");
-        const answer = await requestJson("/ui/system/backups/" + id + "/download", {
+        const answer = await requestJson(address, {
             form: password ? {current_password: password.value} : {},
             headers: {Accept: "application/json"},
         });
         const url = String(answer.data?.data?.url || "");
-        if (!answer.ok || !url.startsWith("/ui/system/backups/")) {
+        if (!answer.ok || !url.startsWith(address.slice(0, address.lastIndexOf("/") + 1))) {
             setModalMessageEl(message, answer.message || "Tabularr did not answer with the address of the file.", "error");
             return;
         }
@@ -1179,6 +1218,7 @@ function initBackupDownloadModal() {
 /** Initializes the support exports of the Logs page, which run as the Backups actions do. */
 export function initSupportExports() {
     installHtmxListeners();
+    initSupportDownloadModal();
 }
 
 export function initDatabasePage() {

@@ -825,3 +825,69 @@ describe('Download Backup dialog', () => {
         expect(modal.querySelector('[data-backup-download-message]').textContent).toContain('The current password is wrong.');
     });
 });
+
+describe('Download Support Export dialog', () => {
+    /** Puts the Support section's file list and the dialog the Logs page draws into the page. */
+    function drawFilesAndDialog() {
+        const slot = document.createElement('div');
+        slot.innerHTML = `
+            <div id="support-database-files">
+                <button type="button" data-support-download="support-export_0.1.0_20261205_101500_runtime.db.gz">Download Task Logs and Events</button>
+            </div>
+            <div id="support-download-modal" class="modal-backdrop" hidden>
+                <form id="support-download-form">
+                    <code data-support-download-name></code>
+                    <input type="password" id="support-download-current-password" name="current_password">
+                    <span data-support-download-message></span>
+                    <button type="button" data-support-download-close>Cancel</button>
+                    <button type="submit" id="support-download-submit">Download</button>
+                </form>
+            </div>`;
+        container.appendChild(slot);
+
+        return document.getElementById('support-download-modal');
+    }
+
+    async function settle() {
+        for (let hop = 0; hop < 8; hop++) {
+            await Promise.resolve();
+        }
+    }
+
+    it('names the file and saves it from the address the server answers, after the password', async () => {
+        const modal = drawFilesAndDialog();
+        const saved = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+            saved.href = this.getAttribute('href');
+        });
+        const name = 'support-export_0.1.0_20261205_101500_runtime.db.gz';
+        globalThis.fetch = vi.fn(() => Promise.resolve({ok: true, status: 200, json: () => Promise.resolve({ok: true, data: {url: '/ui/system/support-exports/' + name + '/download?ticket=abc'}})}));
+        mod.initSupportExports();
+        document.querySelector('[data-support-download]').click();
+        expect(modal.hidden).toBe(false);
+        expect(modal.querySelector('[data-support-download-name]').textContent).toBe(name);
+        document.getElementById('support-download-current-password').value = 'secret-words';
+
+        document.getElementById('support-download-form').dispatchEvent(new Event('submit', {cancelable: true, bubbles: true}));
+        await settle();
+
+        const [url, init] = globalThis.fetch.mock.calls[0];
+        expect(url).toBe('/ui/system/support-exports/' + name + '/download');
+        expect(init.body.get('current_password')).toBe('secret-words');
+        expect(saved.href).toBe('/ui/system/support-exports/' + name + '/download?ticket=abc');
+        expect(modal.hidden).toBe(true);
+    });
+
+    it('saves nothing from an address outside the file it asked for', async () => {
+        const modal = drawFilesAndDialog();
+        const saved = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+        globalThis.fetch = vi.fn(() => Promise.resolve({ok: true, status: 200, json: () => Promise.resolve({ok: true, data: {url: 'https://elsewhere.example/file'}})}));
+        mod.initSupportExports();
+        document.querySelector('[data-support-download]').click();
+
+        document.getElementById('support-download-form').dispatchEvent(new Event('submit', {cancelable: true, bubbles: true}));
+        await settle();
+
+        expect(saved).not.toHaveBeenCalled();
+        expect(modal.hidden).toBe(false);
+    });
+});

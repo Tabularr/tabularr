@@ -52,9 +52,9 @@ It changes no media file. It does replace the previous support export.
 
 <!-- task:needs a7825133 -->
 
-It needs free space in the data folder's `support` folder. There is no download button, so the closing line says where the files are.
+It needs free space in the data folder's `support` folder. Once it has run, the *Support* section of the [Logs](../settings/logs.md#support) page in Settings has a Download button for each of the two files, which saves the file on the computer you are using.
 
-The `support` folder is in Tabularr's data folder, which depends on how you installed Tabularr:
+The closing line also says where the files are. To copy them out of the `support` folder yourself, find the folder in Tabularr's data folder, which depends on how you installed Tabularr:
 
 | Install | The `support` folder | How to copy the files out |
 |---|---|---|

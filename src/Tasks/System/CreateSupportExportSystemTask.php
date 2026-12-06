@@ -67,9 +67,9 @@ class CreateSupportExportSystemTask implements ExecutableTask
         $tasksPath = Cast::toString($value['tasks_path'] ?? '');
         $tasksSizeBytes = Cast::toInt($value['tasks_size_bytes'] ?? 0);
 
-        // The path is why the outcome line exists. There is no download button, so
-        // this sentence is how the user finds the file they just asked for. The size rides
-        // along because it decides how they send it.
+        // The path says where the files are for a person who copies them out of the folder
+        // rather than with the Download buttons of Settings, Logs. The size rides along
+        // because it decides how they send it.
         $message = 'Support export written to ' . $path;
         if ($sizeBytes > 0) {
             $message .= ' (' . $this->byteFormatter->format($sizeBytes) . ')';
