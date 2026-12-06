@@ -183,14 +183,17 @@ dismissed message and forget every owed refresh. It holds tens of rows, so every
 one full-table query.
 
 A help tip is a case of `App\Web\Help\HelpTip` with a version string. Raising the version
-shows a rewritten tip again to everyone who dismissed the old one. A tip is any callout that
-teaches how to use a dialog or a page, and the view that draws it passes the case to
+shows a rewritten tip again to everyone who dismissed the old one. A tip is any information
+callout that teaches how to use a dialog or a page, or explains how something works, such as
+when schedules run on the Desktop install, and the view that draws it passes the case to
 `Callout`, which draws the X that hides it, and asks `HelpTipCallout::shows()` whether to draw
 it at all. A tip a script builds gets its key from `data-tip-id` and `data-tip-key` on the
 element it builds into, which the view writes only while the tip shows. The X posts the
 stored key to `/notices/dismiss` through the `tip.hide` action of `app/help-tips`, so a hidden
-tip stays hidden in every browser. A callout that warns, reports an error, or says something
-about the title or the file on screen is not a tip. `HelpTipCallout::tipHtml()` draws the
+tip stays hidden in every browser. A callout that warns, reports an error, says how something
+stands now, such as a connection that is off or a scan that did not finish, or says something
+about the title or the file on screen is not a tip, because hiding it would hide a fact that
+can change. `HelpTipCallout::tipHtml()` draws the
 tips that shorten a help page, and such a tip names the help topic its Learn More link opens,
 which draws while some shipped help page claims that topic, as docs/HELP_PAGES.md
 "Help topics" says.

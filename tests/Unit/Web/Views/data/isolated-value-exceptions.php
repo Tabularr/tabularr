@@ -11,6 +11,31 @@ declare(strict_types=1);
  */
 return [
     [
+        'view' => 'partials/task-monitor-state.php',
+        'value' => '$stateTitle',
+        'why' => 'The title is the state of the run, such as Queued or Task failed, and names nothing a person named.',
+    ],
+    [
+        'view' => 'partials/_subtitle-step-files.php',
+        'value' => "\$line['name']",
+        'why' => 'A file name that waits for a change of its own, because the subtitle step draws it only for a file Tabularr can open, which a review whose library files this computer cannot open could not look at.',
+    ],
+    [
+        'view' => 'partials/track-preset-builder/_result-file.php',
+        'value' => "\$sampleFile['name']",
+        'why' => 'A file name that waits for a change of its own, because the builder draws it only for a sample file Tabularr can open, which a review whose library files this computer cannot open could not look at.',
+    ],
+    [
+        'view' => 'partials/settings/tags/pane-tags.php',
+        'value' => '$row->archiveConnectionName',
+        'why' => 'A connection name that waits for a change of its own, because it shows only for a tag a connection deleted, which the review had none of to look at.',
+    ],
+    [
+        'view' => 'partials/settings/tags/review-link-dialog.php',
+        'value' => "\$row === null ? 'Link to a tag here' : 'Link ' . \$row->remoteName",
+        'why' => 'A tag name that waits for a change of its own, because it shows only for a tag that waits for a link, which the review had none of to look at.',
+    ],
+    [
         'view' => 'partials/track-preset-builder/_setting-forced.php',
         'value' => "ListWords::joined(\$forcedWords, 'or')",
         'why' => 'The words are the ones Tabularr reads in a track title, such as Forced, and name nothing a person named.',

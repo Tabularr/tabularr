@@ -92,7 +92,7 @@ $styleAttr = $style === null ? '' : sprintf(
                     <?= EmptyState::open(small: true, attributes: ['role' => 'status', 'data-step-pending' => true, 'data-video-id' => (string) (int) $panel['videoId'], 'data-mercure-url' => $panel['mercureUrl']]) ?>
                         <?= Spinner::html() ?>
                         <span>The video's subtitles are being read. The preview appears when they are ready.</span>
-                        <button type="button" class="btn btn--sm" data-action="subtitles.step-refresh">Check Again</button>
+                        <button type="button" class="btn btn--sm" data-recheck="subtitle-step" data-action="subtitles.step-refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>
                     <?= EmptyState::close() ?>
                 <?php elseif ($panel['state'] !== 'ready'): ?>
                     <?= EmptyState::open(small: true, error: true, tag: 'p') ?><?= ViewEscape::escape($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>

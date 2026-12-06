@@ -26,7 +26,7 @@ const LIST_ID = "script-tasks-list";
 registerActions({
     "script-tasks.toggle": (element) => void toggleScriptTask(/** @type {HTMLInputElement} */ (element)),
     "script-tasks.remove": (element) => void removeScriptTask(element),
-    "script-tasks.check-again": () => void checkAgain(),
+    "script-tasks.check-again": () => checkAgain(),
     "script-tasks.new-key": () => void showNewKey(),
     "script-tasks.show-steps": (element) => showSteps(/** @type {HTMLInputElement} */ (element).value),
 });

@@ -13,6 +13,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\StaleReadSnapshot;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Logging\LogThreshold;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -82,11 +83,28 @@ class EventRepository
      * connection's whole busy timeout, and fails as a busy database fails when another
      * connection holds the lock longer, so the caller can keep the entries for a later flush.
      *
+     * The connection's last error is left as the batch found it. A command-line run lands a
+     * warning or an error as soon as it is logged, on the connection whose write just failed, and
+     * the code that logged the failure reads it afterwards, so the batch's own answer, such as a
+     * rollback that found no transaction on a full disk, must not take its place.
+     *
      * @param list<EventEntry> $entries
      * @param string|null $coalesceCutoff UTC `Y-m-d H:i:s.v`; null disables coalescing.
      * @return Result<int> rows written (inserted + coalesced)
      */
     public function insertBatch(array $entries, ?string $coalesceCutoff = null, ?int $lockWaitMs = null): Result
+    {
+        /** @var Result<int> */
+        return $this->db->keepingLastError(fn(): Result => $this->insertBatchInOneTransaction($entries, $coalesceCutoff, $lockWaitMs));
+    }
+
+    /**
+     * {@see insertBatch()}, which keeps the connection's last error around this.
+     *
+     * @param list<EventEntry> $entries
+     * @return Result<int>
+     */
+    private function insertBatchInOneTransaction(array $entries, ?string $coalesceCutoff, ?int $lockWaitMs): Result
     {
         if ($entries === []) {
             return Result::successWithInt(0, 'No events to insert.', LogLevel::Debug)
@@ -334,9 +352,12 @@ class EventRepository
                 : 'kind IN (' . implode(',', $placeholders) . ')';
         }
 
-        $search = trim($search);
+        // A row isolates each right-to-left name it holds between two marks a person does not
+        // see, so the search compares the row and the search without them, and a path pasted
+        // from a file manager, or words that run across a name, still find the row.
+        $search = trim(LogText::withoutIsolates($search));
         if ($search !== '') {
-            $where[] = 'message LIKE :search';
+            $where[] = "REPLACE(REPLACE(message, char(8296), ''), char(8297), '') LIKE :search";
             $bindings[':search'] = ['%' . $search . '%', SQLITE3_TEXT];
         }
 

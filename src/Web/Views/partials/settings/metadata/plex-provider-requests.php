@@ -45,7 +45,7 @@ $totalPages = max(1, (int) ceil($total / $perPage));
     <div id="plex-provider-requests-outcome" data-tooltip="Outcome"
          data-combo="<?= ViewEscape::jsonAttribute(['name' => 'outcome', 'options' => $outcomeOptions ?? [], 'value' => $outcome ?? '', 'className' => 'combobox--sm']) ?>"
          hx-get="/partials/settings/plex-provider/requests" hx-target="#plex-provider-requests-list" hx-include="#plex-provider-requests-filters" hx-trigger="change"></div>
-    <button type="button" class="btn btn--sm" hx-get="/partials/settings/plex-provider/requests" hx-target="#plex-provider-requests-list" hx-include="#plex-provider-requests-filters">Refresh</button>
+    <button type="button" class="btn btn--sm" data-recheck="plex-provider-requests" hx-get="/partials/settings/plex-provider/requests" hx-target="#plex-provider-requests-list" hx-include="#plex-provider-requests-filters"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button>
 </div>
 <?php if (($problem ?? '') !== ''): ?>
     <p class="field-help"><?= ViewEscape::escape((string) $problem) ?></p>

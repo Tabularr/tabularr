@@ -76,7 +76,7 @@ final class LibraryStatsPanelStaleComputeTest extends TestCase
         );
 
         self::assertStringContainsString(
-            'hx-trigger="libraryStatsReady, every ' . SettingsRegistry::LIBRARY_STATS_STALE_POLL_SECONDS . 's, live-updates-opened from:body"',
+            'hx-trigger="libraryStatsReady consume, every ' . SettingsRegistry::LIBRARY_STATS_STALE_POLL_SECONDS . 's, live-updates-opened from:body"',
             $this->renderStalePanel(),
         );
     }
@@ -136,7 +136,7 @@ final class LibraryStatsPanelStaleComputeTest extends TestCase
 
         self::assertStringContainsString('id="library-stats-watcher"', $html);
         self::assertStringContainsString(
-            'hx-trigger="libraryStatsReady, every ' . SettingsRegistry::LIBRARY_STATS_STALE_POLL_SECONDS . 's, live-updates-opened from:body"',
+            'hx-trigger="libraryStatsReady consume, every ' . SettingsRegistry::LIBRARY_STATS_STALE_POLL_SECONDS . 's, live-updates-opened from:body"',
             $html,
         );
     }

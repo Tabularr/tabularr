@@ -23,10 +23,12 @@ declare(strict_types=1);
 use App\Core\Utils\Cast;
 use App\Tools\Provisioning\InstallInstruction;
 use App\Web\Config\Icon;
+use App\Web\Help\HelpTip;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\HelpTipCallout;
 use App\Web\Presenters\InstallInstructionPresenter;
 use App\Web\Presenters\ViewEscape;
 
@@ -42,9 +44,13 @@ $instruction = ($instruction ?? null) instanceof InstallInstruction ? $instructi
     // A callout rather than prose. This is the answer to "why is there no Install button
     // here", and it names the command to run instead. That is a notice about how the
     // section behaves on this platform, which is what the callout treatment is for. As a
-    // paragraph it reads like more of the description above it.
+    // paragraph it reads like more of the description above it. Alone it explains how the
+    // platform works, so it is a tip the person can hide, but with the command to run it says
+    // what to do now and stays.
+    $toolsTip = $instruction === null ? HelpTip::ToolsPlatformCopies : null;
     ?>
-    <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true) ?>
+    <?php if ($toolsTip === null || HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::ToolsPlatformCopies)): ?>
+    <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true, tip: $toolsTip) ?>
         <span>
             On this platform, external tools come from the system or the container image, which
             updates them, so Tabularr does not keep private copies.
@@ -53,6 +59,7 @@ $instruction = ($instruction ?? null) instanceof InstallInstruction ? $instructi
             <?php endif; ?>
         </span>
     <?= Callout::close() ?>
+    <?php endif; ?>
 <?php else: ?>
     <div class="settings-list">
         <?php foreach ($rows as $row): ?>

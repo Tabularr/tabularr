@@ -64,6 +64,8 @@ final class SqliteTransactionRunnerMutationTest extends TestCase
             return $sql !== 'COMMIT' || ++$commits !== 1;
         });
         $db->method('keepingLastError')->willReturnCallback(static fn(callable $operation): mixed => $operation());
+        // A busy COMMIT leaves the transaction open, so the runner rolls it back itself.
+        $db->method('inTransaction')->willReturn(true);
         $db->method('lastErrorCode')->willReturn(5);
         $db->method('lastErrorMsg')->willReturn('database is locked');
         $runner = new SqliteTransactionRunner($db, self::createStub(LoggerInterface::class), new SqliteRetryPolicy(3, 7));

@@ -2202,7 +2202,9 @@ class FileTransfer
         if ($readout === null) {
             $this->pruneStagingDirectory($stagingDirectory);
             if ($lostShareFailure !== null) {
-                $atDestination = str_contains($lostShareFailure->getMessage(), $stagingDirectory);
+                // The failure names the staging folder isolated when it opened no file there, so the
+                // question reads the path both ways.
+                $atDestination = LogText::names($lostShareFailure->getMessage(), $stagingDirectory);
                 $share = $this->holdingShare->nameOf($atDestination ? $stagingDirectory : $source);
 
                 return $this->failOnLostShare($lastFailure ?? $lostShareFailure, $options, $source, $destination, $atDestination, $share, $attempts);

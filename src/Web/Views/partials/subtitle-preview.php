@@ -189,13 +189,13 @@ $state = $preview['state'] ?? 'missing';
             <?= EmptyState::open(small: true, attributes: ['role' => 'status']) ?>
                 <?= Spinner::html() ?>
                 <span>Reading the subtitle tracks from the video. The cues appear when it finishes.</span>
-                <button type="button" class="btn btn--sm" data-action="subtitle-preview.refresh">Check Again</button>
+                <button type="button" class="btn btn--sm" data-recheck="subtitle-preview" data-action="subtitle-preview.refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>
             <?= EmptyState::close() ?>
 <?php else: ?>
 <?php if ($state === 'failed'): ?>
             <?= EmptyState::open(small: true) ?>
                 <?= Icon::StatusWarning->html('empty-state__icon') ?><span><?= ViewEscape::escape($preview['reason']) ?></span>
-                <button type="button" class="btn btn--sm" data-action="subtitle-preview.refresh">Try Again</button>
+                <button type="button" class="btn btn--sm" data-recheck="subtitle-preview" data-action="subtitle-preview.refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Try Again</button>
             <?= EmptyState::close() ?>
 <?php else: ?>
             <?= EmptyState::line($preview['reason'], Icon::StatusWarning) ?>

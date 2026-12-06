@@ -143,6 +143,10 @@
        it in paint order by one rank. See .top-search-type-filter. */
     --z-search-filter: 21;
     --z-content-header: 50;
+    /* The bar of a Settings page that holds Save stands one rank over the rows its page pins
+       under it, because a pinned row rides up with the end of its card as the card leaves the
+       screen and passes under the bar. See .settings-action-bar. */
+    --z-settings-action-bar: 51;
     --z-topbar: 100;
     --z-popover: 200;
     --z-filter-autocomplete: 260;

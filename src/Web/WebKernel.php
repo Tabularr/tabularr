@@ -1889,6 +1889,11 @@ class WebKernel
         if (session_status() !== PHP_SESSION_ACTIVE) {
             $this->applySessionCookiePolicy();
             $incoming = $_COOKIE[session_name()] ?? '';
+            // PHP starts a session on a disk with no free block, because it creates the file
+            // empty, and loses it when it writes the file at the end, so a new one is refused first.
+            if (SessionStartFailure::refusesNewSession(is_string($incoming) ? $incoming : '', @disk_free_space((string) ini_get('session.save_path')))) {
+                throw new \RuntimeException('Could not start PHP session (session.save_path=' . ini_get('session.save_path') . '). No space left on device: less than a megabyte is free there.');
+            }
             $warning = '';
             set_error_handler(static function (int $level, string $text) use (&$warning): bool {
                 $warning .= ($warning === '' ? '' : ' ') . $text;

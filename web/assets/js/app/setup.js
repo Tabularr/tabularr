@@ -94,7 +94,6 @@ const WEBHOOK_RESULTS = "[data-setup-webhook-results]";
 /** The event that draws the webhook results block again. */
 const WEBHOOK_UPDATED_EVENT = "setup-webhooks-updated";
 
-/** What the commit says when an app's webhook job failed and the block gave no line for it. */
 /** Joins the apps Save and Continue waits for into a list a person reads, such as "Radarr and Sonarr". */
 const APP_LIST = new Intl.ListFormat("en", {style: "long", type: "conjunction"});
 
@@ -114,6 +113,7 @@ function waitedApps(json) {
     }
 }
 
+/** What the commit says when an app's webhook job failed and the block gave no line for it. */
 const WEBHOOK_FAILED_TEXT = "An app did not save its webhook, and this step says which and why. Check that app, then press the button again, or press Skip.";
 
 /** Whether a request that draws the webhook results block again runs now. */

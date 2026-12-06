@@ -487,9 +487,19 @@ final class SqliteTransactionRunner
         }
     }
 
+    /**
+     * Rolls back the open transaction, keeping the error that ended it readable.
+     *
+     * SQLite rolls a transaction back by itself after some errors, such as a full disk, and a
+     * `ROLLBACK` then fails with "cannot rollback - no transaction is active", which would take the
+     * place of the error a person can act on, so it runs only while a transaction is open.
+     */
     private function rollBack(): void
     {
         $db = $this->db;
+        if (!$db->inTransaction()) {
+            return;
+        }
         $db->keepingLastError(static fn(): bool => $db->exec('ROLLBACK'));
     }
 

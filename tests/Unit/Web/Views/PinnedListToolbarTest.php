@@ -86,6 +86,28 @@ final class PinnedListToolbarTest extends TestCase
     }
 
     /**
+     * The bar that holds Save stands over the pinned rows of its page. A pinned row rides up with
+     * the end of its card as the card leaves the screen, and the Logs page's toolbar, drawn after
+     * the bar at the same rank, covered the page's title and Save while it passed under them.
+     */
+    public function testTheBarThatHoldsSaveStandsOverThePinnedRowsThatLeaveUnderIt(): void
+    {
+        $root = dirname(__DIR__, 4);
+        $tokens = (string) file_get_contents($root . '/web/assets/css/app/tokens.css');
+        $settings = (string) file_get_contents($root . '/web/assets/css/app/settings.css');
+
+        $rank = static function (string $token) use ($tokens): int {
+            self::assertSame(1, preg_match('/--' . $token . ': (\d+);/', $tokens, $found), 'tokens.css ranks --' . $token . '.');
+
+            return (int) ($found[1] ?? 0);
+        };
+        $bar = $rank('z-settings-action-bar');
+        self::assertGreaterThan($rank('z-content-header'), $bar);
+        self::assertLessThan($rank('z-topbar'), $bar, 'The top bar and its menus still stand over it.');
+        self::assertMatchesRegularExpression('/\.settings-page \.settings-action-bar \{[^}]*position: sticky;[^}]*z-index: var\(--z-settings-action-bar\);/s', $settings);
+    }
+
+    /**
      * The selection bar of the Title Tags page sticks under the bar of Settings at the pinned
      * toolbars' top, so its actions stay in reach down a long list. It stands before the table's
      * wrapper, whose sideways scroll would hold a sticky row still, in a card that clips.

@@ -442,6 +442,14 @@ group is open by default.
   deferred module would otherwise correct the server's guess a frame later, and a group would
   open and snap shut on every navigation.
 - More than one group may be open at a time.
+- The sidebar keeps its place from one Settings page to the next, because each page is a whole
+  page load that would otherwise draw it at its top. `app/settings-navigation` keeps how far it
+  is scrolled in the tab's `sessionStorage` under `SettingsNavigation::PLACE_KEY` as a page is
+  left, with the entry chosen and where it stood when the page is left by a click on one, and
+  the snippet in `layout.php` puts it back before first paint. The chosen entry stands where it
+  stood, as near as the list's length allows when a group closes, and the page in view is
+  brought into the sidebar's view when its entry is above or below it, such as after a link from
+  elsewhere.
 - Below 960px the menu shows only icons. Every group is open and no heading shows, a line tells
   one group from the next, the search stays at the top, and nothing is stored. The page in view
   is scrolled into the menu's view. `app/icon-names` gives each link its name as a tooltip on

@@ -42,6 +42,7 @@ final class RequestNulByteTest extends TestCase
         self::assertNull($request->getStringQueryOrNull('folder'));
         self::assertSame('', $request->getStringInput('target'));
         self::assertNull($request->getStringInputOrNull('target'));
+        self::assertNull($request->getStringInputIfSent('target'));
         self::assertSame('', $request->getStringRoute('name'));
         self::assertSame('', $request->getStringInput('folder'));
     }

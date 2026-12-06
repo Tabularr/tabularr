@@ -615,7 +615,7 @@ function watchJobs(ids) {
         }
         pendingJobs.delete(id);
         if (pendingJobs.size === 0) {
-            refreshTree();
+            void refreshTree();
         }
     });
     // A task that ended while live updates were down sent its end to nobody, so each one still
@@ -624,7 +624,7 @@ function watchJobs(ids) {
         [...pendingJobs].forEach((id) => followJob(id, () => {
             pendingJobs.delete(id);
             if (pendingJobs.size === 0) {
-                refreshTree();
+                void refreshTree();
             }
         }));
     });
@@ -718,18 +718,20 @@ function followStripRedraws() {
  * then loads the preview column of the focused subtitle again, so the cue list and the player
  * show the file as a step left it. The column's player is kept for the same video, so the play
  * position stays.
+ *
+ * @returns {Promise<void>} settles once the tree and the preview are drawn again
  */
 function refreshTree() {
     const root = managerRoot();
     const region = document.getElementById("subtitle-tree-region");
     showRefresh(false);
     if (!root || !region || !window.htmx) {
-        return;
+        return Promise.resolve();
     }
     // The scope can name a thousand files, which is too long for an address, so it is posted.
     const source = jsonBodySource();
     const values = htmxValuesOf(new URLSearchParams(String(root.dataset.scope || "")));
-    Promise.resolve(window.htmx.ajax("POST", "/partials/subtitles/tree", {source, target: region, swap: "innerHTML", values}))
+    return Promise.resolve(window.htmx.ajax("POST", "/partials/subtitles/tree", {source, target: region, swap: "innerHTML", values}))
         .finally(() => source.remove())
         .then(() => loadPreview(focusedPreviewKey()))
         .then(() => clearNote())

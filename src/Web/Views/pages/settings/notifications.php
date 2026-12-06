@@ -61,7 +61,7 @@ foreach (NotificationTargetGroup::cases() as $group) {
             <p class="settings-header-sub">A target receives the events it subscribes to as each one happens.</p>
         </div>
         <div class="settings-action-bar-actions">
-            <button type="button" class="btn btn--ghost"
+            <button type="button" class="btn btn--ghost" data-recheck="notifications-list"
                     hx-get="/settings/notifications/list" hx-target="#notifications-list" hx-swap="innerHTML">
                 <i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh
             </button>

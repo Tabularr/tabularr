@@ -291,7 +291,7 @@ function drawReview(type) {
         region.classList.add("preset-review--one");
         region.innerHTML = '<div class="preset-review-col"><div class="preset-review-problem">'
             + calloutHtml(state.message, {tone: "danger", icon: "error-alert"})
-            + (state.retry ? '<button class="btn btn--secondary btn--sm" type="button" data-action="builder.review-retry">Try Again</button>' : "")
+            + (state.retry ? '<button class="btn btn--secondary btn--sm" type="button" data-recheck="preset-review" data-action="builder.review-retry"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Try Again</button>' : "")
             + "</div></div>";
     } else if (state.review && state.mode === "update") {
         region.classList.add("preset-review--even");

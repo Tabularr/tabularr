@@ -37,7 +37,6 @@ final class FailedSystemRunLinesTest extends TestCase
         'InstallUpdateSystemTask.php ReaderMessage::of($checked)' => 'The update check\'s sentence for a reader.',
         'MatcherCalibrationSystemTask.php ReaderMessage::of($run)' => 'A development tool\'s line, which a developer reads.',
         'UpdateCheckSystemTask.php ReaderMessage::of($result)' => 'The update check\'s sentence for a reader.',
-        'UpdateLibraryStatisticsSystemTask.php \'Library statistics computation failed: \' . $e->getMessage()' => 'Not part of the pass that moved the library tasks, and listed in the private plans for the next one.',
     ];
 
     public function testEveryFailedSystemRunLineSaysWhatFailedInTabularrsWords(): void

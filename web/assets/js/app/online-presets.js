@@ -214,7 +214,7 @@ function waitText(state) {
 
 /** Try Again, which waits as long as the server does. @param {OnlineState} state @param {string} classes */
 function retryButtonHtml(state, classes) {
-    return `<button class="btn ${classes}" type="button" data-action="builder.online-retry"${isWaiting(state) ? " disabled" : ""}>Try Again</button>`;
+    return `<button class="btn ${classes}" type="button" data-recheck="online-presets" data-action="builder.online-retry"${isWaiting(state) ? " disabled" : ""}><i class="fa-solid fa-rotate" aria-hidden="true"></i> Try Again</button>`;
 }
 
 /** That the website lists more than Tabularr reads, and how many presets the list holds. @param {OnlineState} state */

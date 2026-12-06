@@ -873,6 +873,24 @@ final class BackupServiceTest extends TestCase
         );
     }
 
+    /**
+     * A backup folder on a full disk is refused with advice to free some space there, because
+     * its ownership and permissions are right and checking them would not help. The lab guest's
+     * full data folder answered "Failed to open stream: No space left on device".
+     */
+    public function testCreateBackupOnAFullDiskAdvisesFreeingSpaceRatherThanPermissions(): void
+    {
+        $service = $this->createService(
+            $this->backupDir,
+            directoryWriteAccess: FixedDirectoryWriteAccess::refusing([$this->backupDir => 'Failed to open stream: No space left on device']),
+        );
+
+        $message = $service->createBackup('doomed')->getMessage();
+
+        self::assertStringContainsString('Free some space on the disk that holds it', $message);
+        self::assertStringNotContainsString('ownership', $message);
+    }
+
     /** A directory nothing has probed is not refused, which is every install until it restarts. */
     public function testCreateBackupIsNotRefusedByADirectoryWithNoProbe(): void
     {

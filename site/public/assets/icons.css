@@ -1,6 +1,6 @@
-/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 125 glyphs a page
+/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 126 glyphs a page
    of the website can show. Icons: CC BY 4.0. Font: SIL OFL 1.1. https://fontawesome.com/license/free
-   icons.woff2 sha256: 41371c48418b8f8200897dee81643792cd738ec0ca7d880de3fb342c405d4261 */
+   icons.woff2 sha256: c5dd92a0c60eee0c6422f1f029c8564a18f59ba726adcdf33def6f7591eb4cbd */
 @font-face { font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-display: block; src: url("icons.woff2") format("woff2"); }
 /* stylelint-disable-next-line font-family-no-missing-generic-family-keyword -- a generic family would draw an icon's codepoint as a box. */
 .fa-solid { display: inline-block; font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-variant: normal; line-height: 1; text-rendering: auto; }
@@ -26,6 +26,7 @@
 .fa-bullseye::before { content: "\f140"; }
 .fa-calendar::before { content: "\f133"; }
 .fa-calendar-check::before { content: "\f274"; }
+.fa-caret-down::before { content: "\f0d7"; }
 .fa-chart-bar::before { content: "\f080"; }
 .fa-check::before { content: "\f00c"; }
 .fa-chevron-down::before { content: "\f078"; }

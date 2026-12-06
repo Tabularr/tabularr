@@ -135,26 +135,27 @@ function waitForExtraction(column, state) {
             }
         }
         if (Number(payload?.media_file_id) === state.videoId) {
-            refreshColumn(column);
+            void refreshColumn(column);
         }
     }));
     // An extraction that ended before the video's topic reached the hub, or while live updates
     // were down, sent its end to nobody, so the column is asked for again each time they open.
-    state.offs.push(onMercureOpen(() => refreshColumn(column)));
+    state.offs.push(onMercureOpen(() => void refreshColumn(column)));
 }
 
 /**
  * Asks the server for the column again, which swaps it in place.
  *
- * @param {HTMLElement} column
+ * @param {HTMLElement} column * @returns {Promise<void>} settles once the answer is swapped in
  */
 function refreshColumn(column) {
     const url = column.dataset.refreshUrl;
     if (!url || !window.htmx) {
-        return;
+        return Promise.resolve();
     }
     const collapsed = column.classList.contains("is-collapsed") ? "&collapsed=1" : "";
-    window.htmx.ajax("GET", url + collapsed, {target: column, swap: "outerHTML"});
+
+    return Promise.resolve(window.htmx.ajax("GET", url + collapsed, {target: column, swap: "outerHTML"}));
 }
 
 /**
@@ -456,9 +457,8 @@ registerActions({
     "subtitle-preview.expand": (element) => setColumnCollapsed(element, false),
     "subtitle-preview.refresh": (element) => {
         const found = columnOf(element);
-        if (found) {
-            refreshColumn(found.column);
-        }
+
+        return found ? refreshColumn(found.column) : undefined;
     },
     "subtitle-preview.toggle-raw": (element) => {
         const found = columnOf(element);

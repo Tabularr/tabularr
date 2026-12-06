@@ -556,9 +556,10 @@ function getLibraryNameMap() {
 
 /**
  * The empty table's two lines when its filters match files in libraries the Libraries menu leaves
- * out, or null: the heading "No files found in this library.", or "in these libraries." when the
- * menu chooses several, and under it a count such as "212 files in other libraries match these
- * filters.". Neither names a library, because a name of any length would wrap, and the chips
+ * out, or null: the heading "No files found in this library.", and under it a count such as "212
+ * files in other libraries match these filters.". The Libraries menu chooses one library at a
+ * time, and a list of libraries in the URL is narrowed to its first, so the heading speaks of one.
+ * Neither line names the library, because a name of any length would wrap, and the chips
  * under them name the libraries already. The server counts the filters over all libraries only
  * for an empty table the menu narrows, and writes the count on the table as
  * `data-all-library-matches`. A count of 0 leaves the overlay as it is, because no library holds
@@ -574,7 +575,7 @@ function filesInOtherLibraries() {
         return null;
     }
     return {
-        title: ids.length === 1 ? "No files found in this library." : "No files found in these libraries.",
+        title: "No files found in this library.",
         hint: count === 1 ? "1 file in another library matches these filters." : `${formatCount(count)} files in other libraries match these filters.`,
     };
 }
