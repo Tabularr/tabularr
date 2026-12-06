@@ -354,7 +354,7 @@ final class SqliteTransactionRunner
      */
     private function beginWithin(int $waitMs, ?string $lockSql = null): bool
     {
-        $timeout = $this->db->querySingle('PRAGMA busy_timeout');
+        $timeout = $this->db->currentBusyTimeout();
         $this->db->busyTimeout($waitMs);
         try {
             if ($lockSql === null) {
@@ -371,7 +371,7 @@ final class SqliteTransactionRunner
 
             return false;
         } finally {
-            $this->db->keepingLastError(fn(): bool => $this->db->busyTimeout(is_int($timeout) ? $timeout : SettingsRegistry::SQLITE_BUSY_TIMEOUT_MS));
+            $this->db->keepingLastError(fn(): bool => $this->db->busyTimeout($timeout ?? SettingsRegistry::SQLITE_BUSY_TIMEOUT_MS));
         }
     }
 

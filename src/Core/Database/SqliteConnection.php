@@ -43,6 +43,9 @@ class SqliteConnection
     /** `SELECT changes()`, prepared on first use and dropped with the handle. */
     private ?PDOStatement $changesStatement = null;
 
+    /** The busy timeout {@see busyTimeout()} last set, or null while this object has set none. */
+    private ?int $busyTimeoutMs = null;
+
     private ?QueryPlanAuditor $auditor = null;
 
     /** The re-entrancy guard, true while the auditor issues its own EXPLAIN prepare. */
@@ -483,7 +486,27 @@ class SqliteConnection
     /** Sets how long a statement waits for a lock, in milliseconds, through the PRAGMA. */
     public function busyTimeout(int $milliseconds): bool
     {
-        return $this->handle()->exec('PRAGMA busy_timeout = ' . $milliseconds) !== false;
+        if ($this->handle()->exec('PRAGMA busy_timeout = ' . $milliseconds) === false) {
+            return false;
+        }
+        $this->busyTimeoutMs = $milliseconds;
+
+        return true;
+    }
+
+    /**
+     * How long a statement waits for a lock, in milliseconds: the value {@see busyTimeout()} last
+     * set, which a caller that shortens the wait for a while puts back without a statement, or
+     * the PRAGMA's answer while this object has set none.
+     */
+    public function currentBusyTimeout(): ?int
+    {
+        if ($this->busyTimeoutMs !== null) {
+            return $this->busyTimeoutMs;
+        }
+        $timeout = $this->querySingle('PRAGMA busy_timeout');
+
+        return is_int($timeout) ? $timeout : null;
     }
 
     /**

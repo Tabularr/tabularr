@@ -127,6 +127,21 @@ final class SqliteConnectionContractTest extends TestCase
     private const string OVERFLOW_ON_THE_THIRD_ROW
         = 'SELECT CASE WHEN id = 3 THEN abs(-9223372036854775807 - 1) ELSE id END AS n FROM t ORDER BY id';
 
+    /**
+     * The busy timeout a caller reads back is the one the connection set, without a statement once
+     * it set one, so a write that shortens the wait for a while puts back what was there.
+     */
+    public function testTheBusyTimeoutReadsBackAsItWasSet(): void
+    {
+        $db = new SqliteConnection(':memory:');
+        self::assertSame($db->querySingle('PRAGMA busy_timeout'), $db->currentBusyTimeout(), 'With none set, the PRAGMA answers.');
+
+        self::assertTrue($db->busyTimeout(1_234));
+        self::assertSame(1_234, $db->currentBusyTimeout());
+        self::assertSame(1_234, $db->querySingle('PRAGMA busy_timeout'));
+        $db->close();
+    }
+
     public function testAStatementRunsTwiceBeforeItsFirstRow(): void
     {
         $observations = $this->observeBoth(static function (string $engine): array {
