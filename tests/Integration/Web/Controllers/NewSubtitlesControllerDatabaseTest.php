@@ -739,18 +739,76 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
     }
 
     /**
-     * A subtitle file's row shows a file icon in the chip a track shows its number in, and its
-     * Move to Trash button is sized as the buttons beside it.
+     * A subtitle file's row names it the way a player does, by its language, with the end of its
+     * name after its video's name under it beside the button that copies its full path, and draws
+     * no file icon, file box, or External Subtitle. Its Move to Trash button is sized as the
+     * buttons beside it.
      */
-    public function testAFileRowShowsTheFileIconAndATrashButtonSizedAsItsNeighbors(): void
+    public function testAFileRowNamesItsLanguageOverTheEndOfItsName(): void
     {
         $html = $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody();
         $row = $this->rowOf(self::ENGLISH, $html);
 
-        self::assertSame(1, preg_match('/<span class="sm-tn sm-tn--file" data-tooltip="Subtitle file" aria-hidden="true"><i class="[^"]*fa-file-lines[^"]*"/', $row), 'The chip is a file icon.');
-        self::assertStringNotContainsString('>F</span>', $row);
+        self::assertSame(1, preg_match('/<span class="ns-subtitle">\s*<span class="ns-lang">.*?<span class="ns-lang-name"><bdi>English<\/bdi><\/span>\s*<\/span>\s*<span class="ns-subtitle-detail">\s*<span class="ns-subtitle-text" data-tooltip="episode.en.srt"><bdi>.en.srt<\/bdi><\/span>\s*<button type="button" class="ns-copy"/s', $row), 'The language stands over the end of the name and the copy button.');
+        self::assertStringNotContainsString('External Subtitle', $row);
+        self::assertStringNotContainsString('sm-tn', $row);
+        self::assertStringNotContainsString('sm-origin', $row);
         self::assertSame(1, preg_match('/<button type="button" class="btn btn--sm btn--danger ns-icon-btn" data-action="new-subtitles.open"/', $row), 'The trash button has the padding of a small button.');
         self::assertStringNotContainsString('btn--icon', $row);
+    }
+
+    /**
+     * A file whose name does not start with its video's name shows its whole name under its
+     * language, because the end alone would say nothing of what it is.
+     */
+    public function testAFileNotNamedAfterItsVideoShowsItsWholeName(): void
+    {
+        $this->db->exec("UPDATE media_files SET filename = 'Example.Friends.English.srt' WHERE id = 4");
+
+        $row = $this->rowOf(self::ENGLISH, $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody());
+
+        self::assertStringContainsString('<span class="ns-subtitle-text" data-tooltip="Example.Friends.English.srt"><bdi>Example.Friends.English.srt</bdi></span>', $row);
+    }
+
+    /**
+     * A track's row puts its number before its language, with no separate mark that it is a
+     * track, and shows its own title under the language, or no second line when it has none.
+     */
+    public function testATrackRowPutsItsNumberBeforeItsLanguageAndItsTitleUnderIt(): void
+    {
+        $untitled = $this->trackRow($this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody());
+        self::assertSame(1, preg_match('/<span class="ns-lang">\s*<span class="sm-tn"[^>]*><span class="sr-only">Track <\/span>2<span class="sr-only">,<\/span><\/span>.*?<span class="ns-lang-name"><bdi>English<\/bdi><\/span>\s*<\/span>\s*<\/span>/s', $untitled), 'The number stands before the language, and nothing stands under it.');
+        self::assertStringNotContainsString('ns-subtitle-detail', $untitled);
+        self::assertStringNotContainsString('sm-origin', $untitled);
+        self::assertStringNotContainsString('No title', $untitled);
+
+        $this->db->exec("UPDATE mediainfo_text_tracks SET title = 'Signs & Songs' WHERE media_file_id = 1");
+        $titled = $this->trackRow($this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody());
+        self::assertStringContainsString('<span class="ns-subtitle-detail"><span class="ns-subtitle-text" data-tooltip="Signs &amp; Songs"><bdi>Signs &amp; Songs</bdi></span></span>', $titled);
+    }
+
+    /**
+     * A movie is a group of its own, so its Video cell says which of its videos the subtitle
+     * belongs to: the edition and the quality Radarr holds for the file, else the ones Tabularr
+     * read from its name, else the resolution MediaInfo measured, so the cell is never empty.
+     */
+    public function testAMoviesVideoCellNamesItsEditionAndRelease(): void
+    {
+        $this->db->exec("UPDATE media_titles SET kind = 'movie'");
+        $video = fn(): string => $this->videoCell($this->rowOf(self::ENGLISH, $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody()));
+
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>1080p</bdi></span></span>', $video(), 'With nothing else held, the resolution MediaInfo measured names the video.');
+
+        $now = '2026-11-28 10:00:00';
+        $this->insert('media_file_releases', ['media_file_id' => 1, 'quality_name' => 'WEBDL-720p', 'edition' => 'Director\'s Cut', 'parsed_from' => 'episode.mkv', 'parser_version' => 6, 'created_at' => $now, 'updated_at' => $now]);
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Director&#039;s Cut</bdi></span><span class="ns-video-detail"><bdi>WEBDL-720p</bdi></span></span>', $video(), 'The name\'s edition and quality name the video.');
+
+        $this->insert('connections', ['id' => 2, 'config_key' => 'radarr', 'name' => 'Radarr', 'type' => 'radarr']);
+        $this->insert('mediamanager_files', ['media_file_id' => 1, 'connection_id' => 2, 'service' => 'radarr', 'remote_file_id' => '1', 'quality_name' => 'Bluray-1080p', 'edition' => 'Extended Cut', 'created_at' => $now, 'updated_at' => $now]);
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Extended Cut</bdi></span><span class="ns-video-detail"><bdi>Bluray-1080p</bdi></span></span>', $video(), 'What Radarr holds comes before what the name says.');
+
+        $this->db->exec('UPDATE connections SET enabled = 0 WHERE id = 2');
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Director&#039;s Cut</bdi></span><span class="ns-video-detail"><bdi>WEBDL-720p</bdi></span></span>', $video(), 'A Radarr turned off gives the video nothing.');
     }
 
     /** Writes `$text` as the row's subtitle file and keeps the hash of its bytes on the row, as a scan would. */
@@ -796,7 +854,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         self::assertSame('10', $this->column(self::TRACK, 'media_item_id'));
         $html = $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody();
         self::assertStringContainsString('<span class="ns-group-sub">Season 4</span>', $html);
-        self::assertStringContainsString('<span class="ns-episode-code">S04E09</span>', $this->rowOf(self::ENGLISH, $html));
+        self::assertStringContainsString('<span class="ns-video-name ns-video-name--episode"><bdi>S04E09</bdi></span>', $this->rowOf(self::ENGLISH, $html));
         self::assertStringContainsString('data-group="1:4"', $this->rowOf(self::ENGLISH, $html));
     }
 
@@ -830,6 +888,14 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
     private function rowOf(int $id, string $html): string
     {
         self::assertSame(1, preg_match('/<div class="ns-row[^"]*" id="new-subtitle-' . $id . '".*?(?=<div class="ns-row|$)/s', $html, $match), 'The response draws row ' . $id . '.');
+
+        return $match[0] ?? '';
+    }
+
+    /** The Video cell of a row's markup. */
+    private function videoCell(string $row): string
+    {
+        self::assertSame(1, preg_match('/<span class="ns-video">.*?<\/span><\/span>|<span class="ns-video"><\/span>/s', $row, $match), 'The row draws its Video cell.');
 
         return $match[0] ?? '';
     }

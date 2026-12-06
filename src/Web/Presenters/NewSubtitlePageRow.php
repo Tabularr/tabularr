@@ -63,11 +63,46 @@ final readonly class NewSubtitlePageRow
         public bool $asksManager = false,
         public string $refusal = '',
         public ?string $downloadAgainAt = null,
+        public string $videoFileName = '',
+        public string $videoEdition = '',
+        public string $videoRelease = '',
     ) {}
 
     public function withJustMarked(): self
     {
-        return new self($this->listing, $this->status, $this->episodeTitle, $this->languageCode, $this->languageName, $this->forced, $this->default, $this->hearingImpaired, $this->trackTitle, $this->trackKey, $this->alerts, $this->ignoredAt, true, $this->videoId, $this->commentary, $this->factsWaitUrl, $this->factsWaitVideo, $this->download, $this->downloadOwed, $this->request, $this->asksManager, $this->refusal, $this->downloadAgainAt);
+        return new self($this->listing, $this->status, $this->episodeTitle, $this->languageCode, $this->languageName, $this->forced, $this->default, $this->hearingImpaired, $this->trackTitle, $this->trackKey, $this->alerts, $this->ignoredAt, true, $this->videoId, $this->commentary, $this->factsWaitUrl, $this->factsWaitVideo, $this->download, $this->downloadOwed, $this->request, $this->asksManager, $this->refusal, $this->downloadAgainAt, $this->videoFileName, $this->videoEdition, $this->videoRelease);
+    }
+
+    /**
+     * The two lines of the Video cell, which says which of the group's videos the subtitle belongs
+     * to, because the group's heading already names the title. An episode gives its number, such
+     * as S02E01, over its title. A movie, and a series video Tabularr has not linked to an episode,
+     * gives its edition, such as Extended Cut, over its release, such as Bluray-1080p, or the
+     * release alone when it has no edition, so the cell tells two videos of a movie apart and is
+     * never empty while anything holds either. The second line is empty when there is nothing for it.
+     *
+     * @return array{string, string}
+     */
+    public function videoLines(): array
+    {
+        $episode = NewSubtitleRowText::episode($this->listing);
+        if ($episode !== '') {
+            return [$episode, $this->episodeTitle];
+        }
+        if ($this->videoEdition !== '') {
+            return [$this->videoEdition, $this->videoRelease];
+        }
+
+        return [$this->videoRelease, ''];
+    }
+
+    /**
+     * The line under a subtitle file's language: the end of its name after its video's name, such
+     * as `.en.sdh.srt`, or its whole name when it does not start with the video's name.
+     */
+    public function nameAfterVideo(): string
+    {
+        return NewSubtitleRowText::nameAfterVideo($this->listing->fileName, $this->videoFileName === '' ? null : $this->videoFileName);
     }
 
     /**

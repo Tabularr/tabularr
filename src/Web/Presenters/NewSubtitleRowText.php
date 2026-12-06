@@ -75,6 +75,36 @@ final class NewSubtitleRowText
     }
 
     /**
+     * What tells a video apart from another video of the same movie, such as Bluray-1080p: the
+     * quality Radarr or Sonarr holds, or the one Tabularr read from the file's name, else the
+     * resolution, such as 1080p, or empty when nothing holds either.
+     */
+    public static function release(?string $quality, ?int $resolution): string
+    {
+        $quality = trim((string) $quality);
+        if ($quality !== '') {
+            return $quality;
+        }
+
+        return $resolution === null || $resolution <= 0 ? '' : $resolution . 'p';
+    }
+
+    /**
+     * The end of a subtitle file's name after its video's own name, such as `.en.sdh.srt`, which
+     * says what the name tells a player, or the whole name when it does not start with the
+     * video's name or no video is known.
+     */
+    public static function nameAfterVideo(string $fileName, ?string $videoFileName): string
+    {
+        $stem = $videoFileName === null || $videoFileName === '' ? '' : pathinfo($videoFileName, PATHINFO_FILENAME);
+        if ($stem === '' || !str_starts_with($fileName, $stem) || strlen($fileName) === strlen($stem)) {
+            return $fileName;
+        }
+
+        return substr($fileName, strlen($stem));
+    }
+
+    /**
      * The subtitle's name for a screen reader and a tooltip: the file's name, or the track's
      * number and the video's name.
      */

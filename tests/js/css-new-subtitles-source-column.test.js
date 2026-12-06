@@ -31,9 +31,9 @@ function declared(selector, media) {
     return values;
 }
 
-/** @param {string} columns the --ns-cols value, whose sixth track is the Source column */
+/** @param {string} columns the --ns-cols value, whose fifth track is the Source column */
 function sourceWidth(columns) {
-    return Number.parseFloat(columns.split(/\s+(?![^(]*\))/)[5] ?? "0");
+    return Number.parseFloat(columns.split(/\s+(?![^(]*\))/)[4] ?? "0");
 }
 
 describe("the Source column of New Subtitles", () => {
@@ -61,14 +61,14 @@ const PAGE_MARGINS = 64;
 
 /**
  * The narrowest list that holds every column of a layout: each track at its least width, the
- * gaps between the eight tracks, and the inset on both sides of a row.
+ * gaps between the tracks, and the inset on both sides of a row.
  *
  * @param {Record<string, string>} list the declarations of .ns-list in one layout
  */
 function leastWidth(list) {
     const tracks = (list["--ns-cols"] ?? "").split(/\s+(?![^(]*\))/);
     const least = tracks.map((track) => Number.parseFloat(track.replace(/^minmax\(/, "")));
-    return least.reduce((sum, width) => sum + width, 0) + 7 * (SPACE[list["--ns-gap"] ?? ""] ?? Number.NaN) + 2 * (SPACE[list["--ns-inset"] ?? ""] ?? Number.NaN);
+    return least.reduce((sum, width) => sum + width, 0) + (tracks.length - 1) * (SPACE[list["--ns-gap"] ?? ""] ?? Number.NaN) + 2 * (SPACE[list["--ns-inset"] ?? ""] ?? Number.NaN);
 }
 
 /**
@@ -86,17 +86,19 @@ describe("the columns of New Subtitles", () => {
         expect(leastWidth(declared(".ns-list", "(width < 1440px)")) + PAGE_MARGINS).toBeLessThanOrEqual(1280);
     });
 
-    it("keep the name of a subtitle whole between 1280 and 1440 pixels", () => {
-        // An icon, the kind's mark, External Subtitle, and the copy button measured 196 pixels.
-        const tracks = (declared(".ns-list", "(width < 1440px)")["--ns-cols"] ?? "").split(/\s+(?![^(]*\))/);
-        expect(Number.parseFloat((tracks[1] ?? "").replace(/^minmax\(/, ""))).toBeGreaterThanOrEqual(196);
+    it("keep a movie's longest release whole in the Video column down to 1280 pixels", () => {
+        // Bluray-1080p Remux measured 135 pixels at the page's size.
+        for (const media of [undefined, "(width < 1440px)"]) {
+            const tracks = (declared(".ns-list", media)["--ns-cols"] ?? "").split(/\s+(?![^(]*\))/);
+            expect(Number.parseFloat((tracks[1] ?? "").replace(/^minmax\(/, ""))).toBeGreaterThanOrEqual(135);
+        }
     });
 
     it("give the buttons' column the width of four icon buttons below 1280 pixels", () => {
         // Review, Delete and Blacklist, Move to Trash, and Checked measured 38, 40, 40, and 34
         // pixels with three gaps of 6, and a narrower column lets the first one cover the alerts.
         const tracks = (declared(".ns-list", "(width < 1280px)")["--ns-cols"] ?? "").split(/\s+(?![^(]*\))/);
-        expect(Number.parseFloat(tracks[7] ?? "0")).toBeGreaterThanOrEqual(170);
+        expect(Number.parseFloat(tracks[6] ?? "0")).toBeGreaterThanOrEqual(170);
     });
 
     it("fit a window of 960 pixels with the icons alone", () => {
@@ -104,5 +106,26 @@ describe("the columns of New Subtitles", () => {
         const compact = {...narrower, ...declared(".ns-list", "(width < 1280px)")};
         expect(declared(".ns-btn-label", "(width < 1280px)").display).toBe("none");
         expect(leastWidth(compact) + PAGE_MARGINS).toBeLessThanOrEqual(960);
+    });
+});
+
+/**
+ * The copy button beside a file's name is drawn only while the pointer is over the name's line or
+ * the button's place, or while the button has the keyboard's focus, so its icon never stands
+ * crooked beside the flags' icons in every row. It is hidden by its opacity alone, so its place
+ * keeps its width and stays the button a pointer finds.
+ */
+describe("the copy button of New Subtitles", () => {
+    it("is hidden until its line is hovered or it has the focus, and keeps its place", () => {
+        const copy = declared(".ns-copy");
+        expect(copy.opacity).toBe("0");
+        expect(copy.visibility).toBeUndefined();
+        expect(copy.display).toBeUndefined();
+        expect(declared(".ns-subtitle-detail:hover .ns-copy").opacity).toBe("1");
+        expect(declared(".ns-copy:focus-visible").opacity).toBe("1");
+    });
+
+    it("is drawn always on a screen with no pointer that hovers", () => {
+        expect(declared(".ns-copy", "(hover: none)").opacity).toBe("1");
     });
 });

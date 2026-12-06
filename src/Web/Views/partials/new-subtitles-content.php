@@ -206,9 +206,8 @@ foreach ($subtitles['rows'] as $pageRow) {
                     <span id="ns-select-all-reason" class="sr-only"><?= ViewEscape::escape($nothingWaits) ?></span>
                 <?php endif; ?>
             <?php endif; ?>
+            <span class="list-head__name">Video</span>
             <span class="list-head__name">Subtitle</span>
-            <span class="list-head__name">Episode</span>
-            <span class="list-head__name">Language</span>
             <span class="list-head__name">Flags</span>
             <span class="list-head__name">Source</span>
             <span class="list-head__name">Alerts</span>

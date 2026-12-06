@@ -92,7 +92,13 @@ When the list has more than one page, the line says how many of the new subtitle
 
 ## Reading a row
 
-Each row names the subtitle, its episode, its language, and its flags, which say whether the subtitle is forced, the video's default, for the hearing impaired, or a commentary, in the order *Edit Subtitles* shows them. A flag that is on is teal, except the forced flag, which is gold, and a flag that is off is a faint gray, so the flags that are on stand out. A subtitle file is the default only when its name says so with `default`, such as `Movie (2019).en.default.srt`, because Plex and Jellyfin read a file without it as not the default. A subtitle file shows a file icon where a track inside a video shows its track number, so the names line up, and a track shows its title in place of a file name. The copy button beside a file's name copies the file's full path.
+The heading of each group names the movie, or the show and its season, so each row starts with what tells it apart from the other rows under that heading.
+
+*Video* says which video the subtitle belongs to. An episode shows its number, such as S02E01, with its title under it. A movie shows its edition, such as Extended Cut, with its release under it, such as Bluray-1080p, or its release alone when it has no edition, so two videos of the same movie are told apart. The edition and the release are the ones Radarr holds for the file, or the ones Tabularr read from the file's name, and a video with neither shows its resolution, such as 1080p.
+
+*Subtitle* names the subtitle the way a player does, by its language with its flag. Under the language, a subtitle file shows the end of its name after its video's name, such as `.en.sdh.srt`, which is what tells a player its language and flags, or its whole name when it does not start with its video's name. A name that says `.en` over a subtitle whose text reads as French is what the Reads as French alert is about. Point at the end of the name, or at the blank spot after it, and a copy button shows, which copies the file's full path. A subtitle track inside a video shows its track number before its language, and its own title under the language, or nothing under it when it has no title. Files and tracks read the same way, whether {setting:new_subtitles.list_embedded} is on or off.
+
+*Flags* say whether the subtitle is forced, the video's default, for the hearing impaired, or a commentary, in the order *Edit Subtitles* shows them. A flag that is on is teal, except the forced flag, which is gold, and a flag that is off is a faint gray, so the flags that are on stand out. A subtitle file is the default only when its name says so with `default`, such as `Movie (2019).en.default.srt`, because Plex and Jellyfin read a file without it as not the default.
 
 *Source* says how the subtitle arrived and how long ago, each on one line:
 
