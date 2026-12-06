@@ -44,7 +44,7 @@
     {
         "name": "mac-login-items",
         "service": "macOS 27.2.1, set to US English, System Settings",
-        "shows": "Background App Activity in Login Items, with the Mac's other entries blacked out and Tabularr running with its own icon",
+        "shows": "Background App Activity in Login Items, with its heading and Tabularr's row alone, Tabularr running with its own icon",
         "taken": "2026-12-06",
         "text": "Background App Activity\nThese apps can automatically run in the background to do things like sync data and check for updates.\nTabularr\nRunning in background"
     },

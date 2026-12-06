@@ -233,6 +233,12 @@ All notable changes to this project are documented here. The format follows
   Long Paths for Windows and Rename Files to Episode Order moved when their tasks were renamed, and
   a bookmark or a link to `/manual/rename-tasks/shorten-long-filenames` or
   `/manual/rename-tasks/rename-to-episode-order` now opens the page at its new address.
+- **Docs — The Mac guides say more about Login Items and the local network question.** The
+  Homebrew on a Mac guide says that macOS 15 and earlier can show "Item from unidentified
+  developer" under Tabularr's name in Login Items, and that the entry is still Tabularr's own
+  service. Both Mac guides say that Tabularr is listed under System Settings → Privacy & Security →
+  Local Network, where you can turn it on later, and their Login Items picture shows Tabularr's row
+  alone.
 - **Docs — The manual says how automatic matching weighs each signal.** "How a title gets matched
   by name" on the Metadata Matches page says how much the name, the year, the seasons, the
   runtime, the audio language, and the provider's own order each count, how a near year or

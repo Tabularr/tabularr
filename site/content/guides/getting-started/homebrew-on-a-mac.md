@@ -75,13 +75,13 @@ $ brew services start tabularr
 
 Tabularr now runs in the background, starts again each time you sign in, and comes back by itself if it crashes. *Shut Down*, in the menu under the power button at the top right of Tabularr, stops it until you sign in again or run `brew services start tabularr`.
 
-macOS says in a notification that Tabularr can run in the background, and System Settings → General → Login Items & Extensions lists the service as Tabularr.
+macOS says in a notification that Tabularr can run in the background, and System Settings → General → Login Items & Extensions lists the service as Tabularr. On macOS 15 and earlier, Login Items can show "Item from unidentified developer" under Tabularr's name. It is still Tabularr's own service, which Homebrew set up, so leave it turned on.
 
 ![App Background Activity: "Tabularr" can run in the background](shot:mac-background-notice "The notification macOS shows when the service is set up."){.narrow}
 
-![Login Items in System Settings, with Tabularr running in the background](shot:mac-login-items "Login Items lists the service as Tabularr. The other entries belong to the Mac the shot was taken on."){.narrow}
+![Login Items in System Settings, with Tabularr running in the background](shot:mac-login-items "Login Items lists the service as Tabularr."){.narrow}
 
-macOS also asks once whether Tabularr may find devices on local networks, the first time Tabularr looks for apps on your network, often within a minute of its first start. Choose Allow, because Tabularr reaches Sonarr, Radarr, Plex, and the other apps you connect through your network, and without it Tabularr cannot reach any app on another computer. System Settings → Privacy & Security → Local Network lists the answer as Tabularr, and turning it on there later has the same effect.
+macOS also asks once whether Tabularr may find devices on local networks, the first time Tabularr looks for apps on your network, often within a minute of its first start. Choose Allow, because Tabularr reaches Sonarr, Radarr, Plex, and the other apps you connect through your network, and without it Tabularr cannot reach any app on another computer. Tabularr is listed under System Settings → Privacy & Security → Local Network, where you can turn it on later if you chose Don't Allow.
 
 <!-- fold What is a background service on a Mac? -->
 
