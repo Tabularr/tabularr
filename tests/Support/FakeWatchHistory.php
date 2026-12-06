@@ -60,6 +60,9 @@ final class FakeWatchHistory implements MediaServerWatchHistory
 
     public bool $forgets = false;
 
+    /** Whether every write fails and changes nothing, as a server that refuses marks does. */
+    public bool $refuses = false;
+
     /** @var array<array-key, list<string>> library ids by account id, every library when an account has none here */
     public array $sees = [];
 
@@ -227,6 +230,9 @@ final class FakeWatchHistory implements MediaServerWatchHistory
         $this->writes[] = $account->name . ' ' . $now->remoteId;
         if ($this->forgets) {
             return Result::success();
+        }
+        if ($this->refuses) {
+            return Result::dependencyFailure('The server refused the mark.');
         }
         if ($this->diesAfterPlays !== null) {
             $this->states[$account->id][$now->stateKey] = new WatchState($this->diesAfterPlays > 0, $this->diesAfterPlays, $this->diesAfterPlays > 0 ? $this->clock : null);

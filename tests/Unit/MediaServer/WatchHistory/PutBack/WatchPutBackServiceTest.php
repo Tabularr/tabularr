@@ -375,6 +375,28 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         self::assertTrue($this->server->states['2']['5105']->watched);
     }
 
+    /**
+     * A server that refused the marks leaves them where the rename put them, so the put-back is
+     * owed again and the next try puts them back.
+     */
+    public function testMarksTheServerRefusedAreTriedAgain(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $this->rename($ledger, 'S02E01.mkv', 'S01E05.mkv', '5201', '5105', 5);
+        $ledger->release();
+        $this->server->refuses = true;
+
+        $outcome = $this->putBack();
+
+        self::assertTrue($outcome->again);
+        self::assertFalse($this->server->state('1', '5105')->watched);
+
+        $this->server->refuses = false;
+        self::assertFalse($this->putBack()->again);
+        self::assertTrue($this->server->states['1']['5105']->watched);
+    }
+
     /** A server that has not read a series to its end lists none of its episodes for a while. */
     public function testASeriesTheServerShowsNoEpisodeOfStopsTheRun(): void
     {

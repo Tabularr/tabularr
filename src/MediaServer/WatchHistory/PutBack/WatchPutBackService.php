@@ -398,7 +398,10 @@ class WatchPutBackService
             $this->logger->info(LogText::name($connection->name) . ' dropped marks that were put back, so they were put back again.', LogCategory::forClass(self::class));
         }
 
-        return ['report' => $report, 'problems' => $problems, 'again' => $again];
+        // A mark the server refused is still where the rename left it, so the save stays owed.
+        $refused = $report !== null && $report->total('failed') > 0;
+
+        return ['report' => $report, 'problems' => $problems, 'again' => $again || $refused];
     }
 
     /**
