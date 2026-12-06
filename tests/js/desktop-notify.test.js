@@ -13,6 +13,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {
     installDesktopNotifications,
     notificationFor,
+    RUN_SENTENCE_SHOWN,
     resetDesktopNotifyForTests,
     setNotificationPlatform,
     shouldAnnounce,
@@ -316,6 +317,19 @@ describe('notificationFor', () => {
     it('prefers the task closing sentence to a generic line', () => {
         expect(notificationFor(finished()).body).toBe('Imported 12 files.');
         expect(notificationFor(finished({message: '   '})).body).toBe('Tabularr');
+    });
+
+    /**
+     * A run's sentence past 600 characters, which only a tool's output or a long path makes, is
+     * cut at a word with an ellipsis, as the Task Dashboard row and a chat notification cut it,
+     * because Run Info shows the whole sentence.
+     */
+    it('cuts a long closing sentence at the bound the dashboard keeps', () => {
+        const long = 'The title folder "A Title of an Ordinary Length (2019)" keeps its name. '.repeat(100).trim();
+        const body = notificationFor(finished({message: long})).body;
+        expect(body.length).toBeLessThanOrEqual(RUN_SENTENCE_SHOWN + 1);
+        expect(body.endsWith('…')).toBe(true);
+        expect(long.startsWith(body.slice(0, -1))).toBe(true);
     });
 
     it('shows nothing for an event that names no task', () => {

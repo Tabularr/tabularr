@@ -262,6 +262,15 @@ the stamp each set was built at. `RuntimeSchema` creates them, and R95 adds them
 and every set past the newest sixteen, so the tables hold at most sixteen views' titles.
 VIRTUAL_SCROLL.md "Its blocks" says when a stored set is read.
 
+`cache_query_sets`, `cache_query_set_keys`, `cache_query_set_groups`, and `cache_query_set_folders`
+in `runtime.db` hold the filter sets, the rollups of calculated fields, the folders, the
+Additional Files matches, and the Posters view's matches and sort values that the Media table builds
+for a request, stored once for both web workers by `SharedQuerySets`, with the change counts each was
+built at. A rollup is a table of its own, `calc_rollup_shared_<key>_<id>`, keyed on its join columns
+without a rowid, and a column's sort values are one too, `title_values_shared_<id>`, because each
+has its own columns. CACHING.md "Shared Media table sets" describes them. `RuntimeSchema` creates them, and R102 adds them to an existing
+`runtime.db`. They are safe to empty, because a request that finds no set builds it.
+
 ### Change counts
 
 `Schema\TableChangeCounts` lists the tables whose changes a kept value can follow, in the main
@@ -331,6 +340,16 @@ label the system schedule, the presets, and the triggers Tabularr named after Sh
 Filenames, and removes the task's two options that counted words from every preset, schedule, run,
 and recorded default, so each takes the default of the options that count characters. R100 gives
 the task's events the handle of the new label.
+
+V303 names after the new label Rename Files to Episode Order the presets and triggers Tabularr named
+after Rename to Episode Order, and keeps every name a person gave. R101 gives the task's events the
+handle of the new label, so the Events page's source filter finds the events from before the rename
+beside the new ones.
+
+V304 gives Fewest Characters Kept in the Title of Shorten Long Paths for Windows its new default
+of 12 in every preset, schedule, and waiting run that held the old default of 20, and in the preset
+a waiting run kept. A number a person chose stays, and a run that started or finished keeps the 20
+it ran with.
 
 ### Change journal
 

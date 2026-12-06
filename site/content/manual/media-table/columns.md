@@ -44,7 +44,7 @@ help:
 
 *Columns* in the toolbar lists your column presets, with a search box once there are more than ten. *Default* is the built-in set of columns the table shows until you save a preset of your own. [*Posters View*](views.md#what-the-titles-sort-by) remembers its own preset separately, and shows its columns after its five fixed ones. The table opens on the preset you used last, and {setting:ui.default_column_preset} on {page:Settings.MediaTable} can name a fixed one instead.
 
-*Default* shows the file name, *Year*, *Resolution*, *Video Codec*, *File Type*, *File Size*, and *File Modified*. In a view of music libraries alone it leaves out *Resolution* and *Video Codec*, which music files do not have, as [Columns for one kind of file](#columns-for-one-kind-of-file) explains. A preset you saved keeps its own columns. *File Type* names each file the way Windows Explorer names its type, such as MKV Video, FLAC Audio, SRT Subtitle, JPG Image, or NFO File. A file whose extension Tabularr doesn't know shows the extension in capitals and the word File, such as XYZ File, and a folder's row in *Folder View* shows Folder. A sort by *File Type* puts the files without an extension, whose type is File, ahead of every other type. The first scan of a library fills the year from each folder's name and reads the resolution and the codec from each file, so these columns have values before any connection is set up.
+*Default* shows the file name, *Year*, *Resolution*, *Video Codec*, *File Type*, *File Size*, and *File Modified*. In a view of music libraries alone it leaves out *Resolution* and *Video Codec*, which music files do not have, as [Columns for one kind of file](#columns-for-one-kind-of-file) explains. A preset you saved keeps its own columns. The first scan of a library fills the year from each folder's name and reads the resolution and the codec from each file, so these columns have values before any connection is set up. *File Type* names each file the way Windows Explorer names its type, such as MKV Video, FLAC Audio, SRT Subtitle, JPG Image, or NFO File. A file whose extension Tabularr doesn't know shows the extension in capitals and the word File, such as XYZ File, and a folder's row in *Folder View* shows Folder. A sort by *File Type* puts the files without an extension, whose type is File, ahead of every other type.
 
 ### Columns for one kind of file
 
@@ -118,13 +118,13 @@ The *Name* field at the top of the builder names the preset, and the *Descriptio
 | Source | Holds |
 |---|---|
 | *File* | The file's name, path, type, size, and dates, and the folder that holds it: *Folder Name*, *Folder Path*, and *Root Folder*, the first folder of the path with its drive or network share, such as `C:/Movies`, and empty for a file in the top folder |
-| *Title*, *Season / Disc*, and *Episode / Track* | What the library knows about the title the file belongs to, one value per field, taken from the first source that has one in the order of [Metadata Priority](../settings/metadata.md#metadata-priority). *TVDB ID* and *TMDB ID* show the ID the provider's data is based on once Sonarr's or Radarr's other IDs confirm it, while a filter or a sort uses the ID the media manager has. *First Source* is the source that comes first for the title, and *Metadata Choices* is what was chosen for this title alone, such as its episode order. *Metadata Sources* lists the sources the title's details came from, the source that gave the most first, as the bottom right of the media panel names them, and its filter finds the titles a source gave anything to. *Next Episode* is the number and day of a series' next episode, written in the form {setting:general.date_format} sets, and *Next Episode Fit* says whether TMDB's order has it at that number. *Episode Order* is the order of a series' episodes that Tabularr uses with each metadata provider, such as DVD, once when every provider uses the same order and for each provider when they differ, and pointing at a cell says where the order comes from: the series' own choice, Sonarr, the media server, or the provider's default. Tabularr works it out after it reads each page, so it can't be sorted or filtered, and a style can't mark it |
+| *Title*, *Season / Disc*, and *Episode / Track* | What the library knows about the title the file belongs to, one value per field, taken from the first source that has one in the order of [Metadata Priority](../settings/metadata.md#metadata-priority). [The title's own fields](#the-titles-own-fields) describes the ones that need more than a name |
 | *Container*, *Video*, *Audio*, and *Subtitle* | What is in the file's tracks, read when the file was scanned. *Container* holds the facts of the file as a whole, which MediaInfo calls its general track |
 | *Extra* | Facts from other places, such as the release details in the file's name |
 | *Calculated* | Values worked out from other files, such as a season's average size. *Calc: Subtitle* also has *Subtitle Provider* and *Subtitle Score*, which Bazarr's history recorded for a subtitle file that [New subtitles](new-subtitles.md) lists |
-| *Media Manager*, *Plex*, *Jellyfin*, and *Emby* | What each connection reports about the title and the file. The media manager's *Season / Disc* and *Episode / Track* sources need a Sonarr or Lidarr connection, because Radarr keeps no seasons or episodes. Each source's *Season / Disc* group has a *Season Number*, and its *Episode / Track* group a *Season Number* and an *Episode Number*, the numbers that source shows, which can differ from the numbers in the file's name. The media manager's season group also has Sonarr's *Episodes with Files*, *Total Episodes*, and *Size on Disk* of the season, as Sonarr counts them. Plex's groups of the title, the season, and the episode each have a *Not Sent by Tabularr* column, which names the fields that Tabularr shows and does not send to Plex through the [Tabularr Metadata Provider](../reference/tabularr-metadata-provider.md), and pointing at a cell says why each is left out. Tabularr works these out after it reads each page, so they can't be sorted or filtered, and a style can't mark them. The column template *Tabularr Metadata Provider* shows them beside the fields Tabularr sends |
+| *Media Manager*, *Plex*, *Jellyfin*, and *Emby* | What each connection reports about the title and the file. The media manager's *Season / Disc* and *Episode / Track* sources need a Sonarr or Lidarr connection, because Radarr keeps no seasons or episodes. Each source's *Season / Disc* group has a *Season Number*, and its *Episode / Track* group a *Season Number* and an *Episode Number*, the numbers that source shows, which can differ from the numbers in the file's name. The media manager's season group also has Sonarr's *Episodes with Files*, *Total Episodes*, and *Size on Disk* of the season, as Sonarr counts them. Plex's groups also have *Not Sent by Tabularr*, which [Columns Tabularr works out](#columns-tabularr-works-out) describes |
 | *NFO File*, *NFO Title*, *NFO Season*, and *NFO Episode* | How Tabularr read a video's or an album's [NFO file](../settings/libraries.md#nfo-files), in *NFO* and *NFO File*, and what the NFO file for the title, the season, or the episode says. They show up once a library path reads NFO files |
-| *TVDB* and *TMDB* | What the provider has about the title, its seasons, and its episodes, plots included, and how the title and each episode were matched. *Requested Language*, *Requested Country*, and *Fetched With Your API Key* show how Tabularr asked about the title, *Last Fetched* shows when it last asked, and *Match Score* shows how sure the match is, from 0 to 1. *Files at Their Number*, *Files at Another Number*, and *Files Without an Episode* count a series' files in the provider's order. *Networks*, *Last Air Date*, *Next Air Date*, *Budget*, *Box Office*, *Wikidata ID*, *Finale*, and the other facts a provider answers are there too, and each provider's sources list only the fields that provider answers, so *Vote Count* is on *TMDB* alone and *Air Days* on *TVDB* alone. *Air Time* is the network's own time of day, in the time zone of its country |
+| *TVDB* and *TMDB* | What the provider has about the title, its seasons, and its episodes, plots included, and how the title and each episode were matched. *Requested Language*, *Requested Country*, and *Fetched With Your API Key* show how Tabularr asked about the title, *Last Fetched* shows when it last asked, and *Match Score* shows how sure the match is, from 0 to 1. *Files at Their Number*, *Files at Another Number*, and *Files Without an Episode* count a series' files in the provider's order. The other facts a provider answers are listed in [TMDB and TVDB facts](#tmdb-and-tvdb-facts) |
 | TMDB Details and TVDB Details | What the provider keeps about the title while its connection's *Details to Keep* is *Detailed*, which [Keep more details](../../guides/connections/thetvdb-and-tmdb.md#keep-more-details) describes. *Keywords*, *Companies*, and *Ratings* list the title's keywords, its companies, and its rating in each country, and TVDB alone gives the *Official Lists* a title is on. *Releases* lists each release of a movie with its date, its country, or Worldwide for a release in every country, its kind, such as *Theatrical* or *Digital*, and its certification. *Creators*, *Showrunners*, *Executive Producers*, and *Hosts* list the people with those roles, for a title that takes its cast from the provider. TVDB alone gives *Trailers*, the awards a movie won or was nominated for under *Awards*, and what a movie is based on, such as a book, under *Based On*. *Official Site*, *Facebook*, *Instagram*, *X (Twitter)*, *YouTube*, *Reddit*, and *TikTok* hold the address of each page, where TMDB gives only the Facebook, Instagram, and X accounts |
 
 The names of the season and episode groups follow the libraries. With only series libraries the groups say *Season* and *Episode*, so Plex's season group reads Plex Season, with only music libraries they say *Disc* and *Track*, and with both they say *Season / Disc* and *Episode / Track*. The column list, the filter builder, and the *Calculated* groups use the same names.
@@ -141,9 +141,30 @@ One title can be in two libraries on the same server, such as a documentary seri
 
 A connection's source shows in the list once you have a connection of that kind. A preset that uses a source with no connection keeps those columns, and the builder warns that they stay empty until you add one. The list marks fields that no file has a value for yet.
 
+### The title's own fields
+
+These fields of the *Title* source need more than their name says:
+
+| Field | What it holds |
+|---|---|
+| *TVDB ID* and *TMDB ID* | The ID the provider's data is based on, once Sonarr's or Radarr's other IDs confirm it. A filter or a sort uses the ID the media manager has |
+| *First Source* | The source that comes first for the title |
+| *Metadata Choices* | What was chosen for this title alone, such as its episode order |
+| *Metadata Sources* | The sources the title's details came from, the source that gave the most first, as the bottom right of the media panel names them. Its filter finds the titles a source gave anything to. Sonarr's details come from TVDB, Radarr's from TMDB, and Lidarr's from MusicBrainz, so the column names that source right after Sonarr, Radarr, or Lidarr, as the media panel does, and a filter on one of those sources also finds the titles whose details came from its media manager |
+| *Next Episode* | The number and day of a series' next episode, written in the form {setting:general.date_format} sets |
+| *Next Episode Fit* | Whether TMDB's order has the next episode at that number |
+| *Episode Order* | The order of a series' episodes that Tabularr uses with each metadata provider, such as DVD. It shows once when every provider uses the same order, and for each provider when they differ. Pointing at a cell says where the order comes from: the series' own choice, Sonarr, the media server, or the provider's default |
+
+### Columns Tabularr works out
+
+A few columns are worked out after Tabularr reads each page of the table, so they can't be sorted or filtered, and a style can't mark them:
+
+- *Episode Order*, described above.
+- *Not Sent by Tabularr*, in Plex's groups of the title, the season, and the episode. It names the fields that Tabularr shows and does not send to Plex through the [Tabularr Metadata Provider](../reference/tabularr-metadata-provider.md), and pointing at a cell says why each is left out. The column template *Tabularr Metadata Provider* shows these columns beside the fields Tabularr sends.
+
 ### TMDB and TVDB facts
 
-These fields are in each provider's own groups of the column list, whose headings name the provider and what a row is, such as TMDB Title, TMDB Season, and TMDB Episode. Each provider's sources list only the fields it answers, and a title Tabularr fetched before it kept these fields shows them empty until its next fetch.
+These fields are in each provider's own groups of the column list, whose headings name the provider and what a row is, such as TMDB Title, TMDB Season, and TMDB Episode. Each provider's sources list only the fields it answers, so *Vote Count* is on *TMDB* alone and *Air Days* on *TVDB* alone, and a title Tabularr fetched before it kept these fields shows them empty until its next fetch.
 
 | Field | What it holds | From |
 |---|---|---|
@@ -186,13 +207,13 @@ A width you drag or fit in the table lasts until the page reloads, you choose an
 
 ## The preset's sort
 
-The sort button on a row makes the table open sorted by that column. You can still click any header in the table to sort by it for now. Every column but *Title* and *Duration* sorts a cell with no value after every value in both directions, so a title with no season number never sits among the seasons as 0 would. A preset with no sort of its own opens in the order {setting:ui.default_sort_field} and {setting:ui.default_sort_direction} set.
+The sort button on a row makes the table open sorted by that column. You can still click any header in the table to sort by it for now. [How rows sort](views.md#how-rows-sort) says where a cell with no value goes. A preset with no sort of its own opens in the order {setting:ui.default_sort_field} and {setting:ui.default_sort_direction} set.
 
 In *Folder View* the preset's sort orders the files within each folder, as the help icon over the sort buttons says, and the folders stay in name order. Clicking a header in the table [sorts the folders too](views.md#what-the-folders-sort-by). In *Posters View* it orders the titles, when the column can have one value per title.
 
 ## Share and reuse presets
 
-The menu beside *Preset* in the builder has the rest.
+The menu beside *Preset* in the builder has the rest. This section and the ones after it, up to [Hide a preset](#hide-a-preset), work the same in the filter and style builders, which link here.
 
 | Item | Does |
 |---|---|
@@ -233,7 +254,6 @@ The originals stay as they are. *Hide the Originals*, on at first, [takes them o
 - A filter or a style on *Library* stores the library's name, and applies to your library with that name. A filter that names a library you don't have is refused, and a style that names one is left out. So is one from before files stored names.
 - A file in a format only a later version reads is refused, and the message says a later version made it. Update Tabularr and import it again.
 - A preset with nothing usable left is refused, and so is one over a size limit, such as 500 styles, 60 filter rules, or 512 KB. The message names the limit.
-
 - A file can name its preset's [author and license](#the-author-of-a-preset), and *Save* keeps both. A file without them, or with ones that can't be read, is still accepted.
 
 A preset you saved earlier with a part that is no longer supported opens the same way: the note says what changed, and *Save* keeps the change.
@@ -251,16 +271,17 @@ A preset you saved earlier with a part that is no longer supported opens the sam
 | *Sort* | *Name* or *Category*. *Online* adds *Best Rated*, *Most Saved*, *Newest*, and *Recently Updated* |
 | *Expanded*, *Compact*, *List* | Large cards three to a row, small cards with a smaller sample, or one row a preset that a header sorts. Every builder keeps the view you chose |
 
-<!-- fold What does an open preset show? -->
-A click opens a preset in the whole builder, with the facts about it on the right and arrows to the one before and after it.
+### An open preset
 
-- **Columns**, **Rules**, or **Styles** shows all of it as its builder shows it, and you can read it but not change it. A big preset has a search of its own, which keeps the rows that hold every word you type.
-- **Preview** draws it on your own library as soon as you open the tab. A filter shows how many of your files it finds and the first hundred of them as the table draws them. A style preset shows how many of your files meet its conditions, counted up to 1,000, and the first hundred of them, and when more than 1,000 files meet them, it says so and draws the first hundred files of your library with its styles on them. A column preset shows its own columns at their own widths over the first hundred files. A column or filter preset is drawn with the style presets your Media page has on, so each value looks as it does in your table. Your server does this, one preset at a time, and nothing about your library is sent anywhere. When you move to another preset or close the builder before it is done, your server stops drawing it. On a large library a column preset and most style presets draw in under a second, and most filters in about a second.
-- **JSON** is the file *Export* would write of it.
-- **Back** returns to the cards, and *Back* there returns to the builder.
+A click opens a preset in the whole builder, with the facts about it on the right and arrows to the one before and after it. Its tabs show:
+
+- *Columns*, *Rules*, or *Styles*: all of the preset as its builder shows it, which you can read but not change. A big preset has a search of its own, which keeps the rows that hold every word you type.
+- *Preview*: the preset drawn on your own library as soon as you open the tab. A filter shows how many of your files it finds and the first hundred of them as the table draws them. A style preset shows how many of your files meet its conditions, counted up to 1,000, and the first hundred of them, and when more than 1,000 files meet them, it says so and draws the first hundred files of your library with its styles on them. A column preset shows its own columns at their own widths over the first hundred files. A column or filter preset is drawn with the style presets your Media page has on, so each value looks as it does in your table. Your server does this, one preset at a time, and nothing about your library is sent anywhere. When you move to another preset or close the builder before it is done, your server stops drawing it. On a large library a column preset and most style presets draw in under a second, and most filters in about a second.
+- *JSON*: the file *Export* would write of it.
+
+*Back* returns to the cards, and *Back* there returns to the builder.
 
 With *Select Multiple* on, a click checks a preset of *Included* instead, and *Import Selected* or *Add to Preset* takes every one you checked.
-<!-- /fold -->
 
 ## Presets from the website
 
@@ -268,12 +289,12 @@ With *Select Multiple* on, a click checks a preset of *Included* instead, and *I
 
 *Online* is off at first. It explains in one sentence what it would ask the website, and *Turn On* turns it on for all three builders. {setting:ui.online_presets} on {page:Settings.MediaTable} turns it on or off too.
 
-- **What is asked.** Tabularr asks presets.tabularr.com for its list of presets at most once a day, asks once for each preset you preview, and tells the site once more when you save one. It asks from the server Tabularr runs on, so the website sees this server's internet address and the version of Tabularr, and nothing about your library. [Privacy](../reference/privacy.md#online-presets) has the rest.
-- **The list** shows each preset's stars, how many people saved it, and who made it, and *Updated* on one that changed this week. Searching, sorting, and narrowing work on this machine. It leaves out the presets that came with your version, so it can be empty, and *Works With This Version* hides the ones your version cannot read.
-- **A preset** opens with no request when the list carries it, which the website's newer list does. With an older list, opening a preset asks for it once. *More by* lists what its author shared, and the link opens its page on the website.
-- **Import…** asks whether the preset is still there, then opens the same review as *Import* and saves nothing. *Back* returns to the preset.
-- **A filter that would lose a rule** cannot be imported, because without the rule it would match more files. The message names the rule.
-- **A preset that was taken down** after the list was fetched says so at *Import…*.
+- Tabularr asks presets.tabularr.com for its list of presets at most once a day, asks once for each preset you preview, and tells the site once more when you save one. It asks from the server Tabularr runs on, so the website sees this server's internet address and the version of Tabularr, and nothing about your library. [Privacy](../reference/privacy.md#online-presets) has the rest.
+- The list shows each preset's stars, how many people saved it, and who made it, and *Updated* on one that changed this week. Searching, sorting, and narrowing work on this machine. It leaves out the presets that came with your version, so it can be empty, and *Works With This Version* hides the ones your version cannot read.
+- A preset opens with no request when the list carries it, which the website's newer list does. With an older list, opening a preset asks for it once. *More by* lists what its author shared, and the link opens its page on the website.
+- *Import…* asks whether the preset is still there, then opens the same review as *Import* and saves nothing. *Back* returns to the preset.
+- A filter that would lose a rule cannot be imported, because without the rule it would match more files. The message names the rule.
+- A preset that was taken down after the list was fetched says so at *Import…*.
 
 A saved preset never updates itself. [The author of a preset](#the-author-of-a-preset) says what is kept with it.
 

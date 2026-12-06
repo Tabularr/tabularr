@@ -1,7 +1,7 @@
 ---
 title: Find Unrecorded Trash Files
 description: Find Unrecorded Trash Files lists the files in the trash that Tabularr has no record of, and records or deletes them when you choose.
-order: 56
+order: 41
 covers:
   - task:ee46c31f
   - src/Tasks/System/FindUnrecordedTrashSystemTask.php
@@ -17,13 +17,13 @@ Start it with *Find Unrecorded Files* on {page:Settings.Trash}, which lists and 
 
 ## What it does
 
-A task that was stopped in an older version could leave files in the trash that Tabularr has no record of. [The trash](/manual/tasks/trash) does not list them, *Restore* cannot put them back, and retention never removes them. This task finds them, so you can keep them where the trash lists them, or delete them.
+A task that was stopped in an older version could leave files in the trash that Tabularr has no record of. [The trash](../tasks/trash.md) does not list them, *Restore* cannot put them back, and retention never removes them. This task finds them, so you can keep them where the trash lists them, or delete them.
 
 ## How it works
 
 <!-- task:summary ee46c31f -->
 
-1. It looks through the trash folder set in {page:Settings.General}, and the `.trash` folder of each library.
+1. It looks through the folder that {setting:trash_dir} names, and the `.trash` folder of each library.
 2. It takes only names that end in `.trashed`, which Tabularr gives every file it trashes. A trash folder shared with Sonarr's or Radarr's own recycle bin keeps their files out of it.
 3. It skips each file a record names, and each file a running task is moving.
 4. With *Record in Trash*, a file that was a library file Tabularr knows of becomes that file's copy in the trash, so *Restore* puts it back where it was. Any other file is listed as *Found in the trash*.

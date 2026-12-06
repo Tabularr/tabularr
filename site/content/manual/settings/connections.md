@@ -54,6 +54,14 @@ A metadata provider, TVDB or TMDB, is an online service, so its dialog doesn't a
 | *Priority* | Its place in *Metadata Priority* on {page:Settings.Metadata}, and the number opens that section. The list there also holds sources that are not connections, such as NFO files, and gives Radarr, Sonarr, and Lidarr one place, so a number can be missing from this column |
 | *Status* | *Enabled*, *Disabled*, or *Unavailable* with how long it hasn't answered, *Paused* for a media server that answers as another server, *Deleting* or *Clearing* while a task deletes its data, and *Missing* for one that is no longer in `config.json` |
 
+The *Update* column shows the connection's *Scan Requests* choice:
+
+| Choice in *Scan Requests* | A media manager is asked to rescan after |
+|---|---|
+| *All Changes* | Everything below, plus a changed file a scan finds that the media manager doesn't list, such as a file renamed by hand |
+| *Tabularr's Changes* | A move, a rename, a delete, or a task's new file, and a title folder Tabularr renamed |
+| *Off* | Nothing, unless a task asks for it |
+
 A media server that doesn't watch its folders, with *Scan Requests* set to anything but *All Changes*, misses some changes until its own next scan. A gray line under its *Update* choice says which, and hovering over the line says why.
 
 The menu at the end of a row offers *Edit Connection*, *Manage Path Mappings*, a rescan of every title for Sonarr, Radarr, and Lidarr, *Clear Data*, *Forget Earlier Server* for Plex, Jellyfin, and Emby, and *Delete Connection*. Bazarr's menu has no *Clear Data*, because Tabularr reads what Bazarr recorded of a subtitle once and keeps it.
@@ -112,19 +120,32 @@ Changing a connection's type by hand in `config.json` also marks the old one *Mi
 
 A library path keeps the connection it names, so a connection you add again works with it as before. Its path mappings were lost with it, so enter them again.
 
-| Choice in *Scan Requests* | A media manager is asked to rescan after |
-|---|---|
-| *All Changes* | Everything below, plus a changed file a scan finds that the media manager doesn't list, such as a file renamed by hand |
-| *Tabularr's Changes* | A move, a rename, a delete, or a task's new file, and a title folder Tabularr renamed |
-| *Off* | Nothing, unless a task asks for it |
-
 ### What each permission changes
 
-The permissions of a media server, under a heading such as Plex Permissions in its dialog, say what the tasks you run may change there. Each switch is off until you turn it on, and nothing changes by itself. *Allow Writing Watch History* lets {task:56b77da5} put a saved watch history back, and lets {task:79e7bc1a} put back the marks an order change moved. *Allow Setting Episode Orders*, on a Plex connection, lets {task:79e7bc1a} set which order a series follows. *Allow Locking Metadata*, on a Plex connection, lets {task:20c92dd9} and {task:f716a4f8} lock and unlock titles and summaries. *Allow Changing Library Agents*, on a Plex connection, lets *Add to Plex* on {page:Settings.Metadata} switch the libraries you check to another agent. Reading needs no permission. A task refused for want of one says which permission is off in which connection.
+The permissions of a media server, under a heading such as Plex Permissions in its dialog, say what the tasks you run may change there. Each switch is off until you turn it on, and nothing changes by itself. Reading needs no permission.
+
+| Permission | Connection | What it allows |
+|---|---|---|
+| *Allow Writing Watch History* | Plex, Jellyfin, or Emby | {task:56b77da5} puts a saved watch history back, and {task:79e7bc1a} puts back the marks an order change moved. |
+| *Allow Setting Episode Orders* | Plex | {task:79e7bc1a} sets which order a series follows. |
+| *Allow Locking Metadata* | Plex | {task:20c92dd9} and {task:f716a4f8} lock and unlock titles and summaries. |
+| *Allow Changing Library Agents* | Plex | *Add to Plex* on {page:Settings.Metadata} switches the libraries you check to another agent. |
+
+A task refused for want of one says which permission is off in which connection.
 
 ### Details to Keep
 
-*Details to Keep*, in the dialog of a TMDB or TVDB connection, is *Standard* or *Detailed*. *Detailed* also keeps each title's keywords, companies, ratings in every country, and TVDB's official lists, every release of a movie, the country, the language, or the type of each of the title's other names, its creators, showrunners, executive producers, and hosts, its official site and social pages, and TVDB's trailers, awards, and the works a movie is based on, which the TMDB Details and TVDB Details groups of the column, filter, and style builders show. It asks the provider again about every title of the connection over the next 60 days to fill them in, a share of the titles each day, and the *Last Fetched* column keeps showing the day each title was really fetched until then. Switching back to *Standard* shows how many rows go before {task:5e7bdd12} deletes them. [Keep more details](../../guides/connections/thetvdb-and-tmdb.md#keep-more-details) has more. Tabularr reads a title from the connection of that provider added first, so when two connections of one provider have the title and the first keeps *Standard*, the details the second keeps never show.
+*Details to Keep*, in the dialog of a TMDB or TVDB connection, is *Standard* or *Detailed*. *Detailed* also keeps these, which the TMDB Details and TVDB Details groups of the column, filter, and style builders show:
+
+- each title's keywords, companies, and ratings in every country
+- TVDB's official lists
+- every release of a movie
+- the country, the language, or the type of each of the title's other names
+- its creators, showrunners, executive producers, and hosts
+- its official site and social pages
+- TVDB's trailers and awards, and the works a movie is based on
+
+*Detailed* asks the provider again about every title of the connection over the next 60 days to fill them in, a share of the titles each day, and the *Last Fetched* column keeps showing the day each title was really fetched until then. Switching back to *Standard* shows how many rows go before {task:5e7bdd12} deletes them. [Keep more details](../../guides/connections/thetvdb-and-tmdb.md#keep-more-details) has more. Tabularr reads a title from the connection of that provider added first, so when two connections of one provider have the title and the first keeps *Standard*, the details the second keeps never show.
 
 ## Path Mappings
 

@@ -8,7 +8,7 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {installActionDelegation} from 'app/actions';
-import {showSteps} from 'app/settings-script-tasks';
+import {initScriptTasksPage, showSteps} from 'app/settings-script-tasks';
 import {initSystemMenu} from 'app/system-menu';
 
 installActionDelegation();
@@ -87,5 +87,41 @@ describe('Remove', () => {
         expect(ask.mock.calls[0][0].message).toBe('This removes the record of Gone.php, and its past runs show its key in place of its name.'
             + ' If the file comes back, it is New and waits to be switched on again.');
         ask.mockRestore();
+    });
+});
+
+describe('the list after the live updates connect', () => {
+    beforeEach(() => {
+        document.body.innerHTML = '<div id="script-tasks-list"></div>';
+        window.htmx = {trigger: vi.fn()};
+    });
+
+    /**
+     * A check that ends while the page's live updates are down, as they are while Tabularr
+     * restarts, sends its update to nobody, so the page reads its list again each time they
+     * connect.
+     */
+    it('reads the list again each time the live updates connect', () => {
+        /** @type {Array<() => void>} */
+        const opens = [];
+        initScriptTasksPage((handler) => {
+            opens.push(handler);
+            return () => {};
+        });
+
+        expect(opens).toHaveLength(1);
+        opens[0]();
+        expect(window.htmx.trigger).toHaveBeenCalledWith(document.getElementById('script-tasks-list'), 'script-tasks-refresh');
+    });
+
+    /** The page can be drawn again, and one update still reads the list once. */
+    it('reads the list once for an update after the page was drawn twice', () => {
+        const onOpen = () => () => {};
+        initScriptTasksPage(onOpen);
+        initScriptTasksPage(onOpen);
+
+        document.body.dispatchEvent(new CustomEvent('script-tasks-updated', {bubbles: true}));
+
+        expect(window.htmx.trigger).toHaveBeenCalledTimes(1);
     });
 });

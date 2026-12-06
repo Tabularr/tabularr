@@ -1,7 +1,7 @@
 ---
 title: Re-read Absolute Numbers
 description: Re-read Absolute Numbers reads the file names again and fills the absolute episode numbers a title is missing.
-order: 9
+order: 5
 covers:
   - task:0f412423
   - src/Tasks/System/LibraryScanSystemTask.php
@@ -13,7 +13,7 @@ help:
 
 ## When to use it
 
-Use it when anime episodes show no absolute number even though their names include one. [How the scan tasks work](/manual/system-tasks/scan-tasks) covers what it shares with the other scans.
+Use it when anime episodes show no absolute number even though their names include one. [How the scan tasks work](scan-tasks.md) covers what it shares with the other scans.
 
 ## What it does
 
@@ -41,13 +41,9 @@ It changes no media file, so there is nothing to undo. It only updates Tabularr'
 
 <!-- task:options 0f412423 -->
 
-### Include All Libraries and Libraries to Cover
+*Include All Libraries*, *Libraries to Cover*, and *Worker Memory Limit* work as they do in every scan, which [Options every scan shares](scan-tasks.md#options-every-scan-shares) describes.
 
-A run that names folders scans those folders. With none named, *Include All Libraries* covers every library, and *Libraries to Cover* covers the libraries it lists by ID. *Run Task* asks for folders, so these two matter only to a script and the scan buttons, which set them for you. A schedule cannot run this task, because it repairs the library after a change and has nothing to do until you make one. A run with no folders and neither option set does not start.
-
-### Worker Memory Limit
-
-The scan's process stops when it reaches this much memory, and it can never use more than the machine has free. Raise it only when a scan of a large library ends with a memory error.
+*Run Task* asks for folders, so *Include All Libraries* and *Libraries to Cover* matter only to a script and the scan buttons, which set them for you. A schedule cannot run this task, because it repairs the library after a change and has nothing to do until you make one.
 
 ## What it skips
 
@@ -69,7 +65,7 @@ The run adds new files and marks missing ones as a scan does, though its descrip
 
 ## Examples
 
-On a test series whose file names include `001`, `002`, and so on.
+On a series whose file names include `001`, `002`, and so on.
 
 | Run | Closing line |
 |---|---|

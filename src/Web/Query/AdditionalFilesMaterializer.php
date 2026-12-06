@@ -25,43 +25,39 @@ use App\MediaTable\Presets\AdditionalFiles;
 use App\Web\Models\MediaQueryState;
 
 /**
- * Materializes a filter's matches once for requests that show additional files.
- * Per-connection TEMP tables share membership across counts, pages and folder queries.
+ * Materializes a filter's matches once for requests that show additional files, and keeps them
+ * for every web worker's later requests. Counts, pages and folder queries share the membership.
  *
- * When {@see ConnectionChangeProbe} reports a database change, a kept set whose statements read
- * only tables and columns that `app_table_changes` counts, or TEMP filter sets kept on such counts,
- * is kept while none of those counts moved, so a scan's or a task's commit to any other table keeps
- * it, and every other set is dropped. A connection that was opened again has lost its TEMP tables,
- * so every set is dropped then. See docs/FILTERS.md "Kept match sets".
+ * The matches are read into TEMP tables of this worker's connection and, when every table and
+ * column their statements read is counted by `app_table_changes`, or is a filter set kept on such
+ * counts, stored in runtime.db for every worker, see {@see SharedQuerySets}. A later request of
+ * either worker for the same filter reads them through the TEMP views
+ * `tbr_additional_files_groups_s<id>` and `tbr_additional_files_items_s<id>` while none of those
+ * counts moved, so a scan's or a task's commit to any other table keeps them. When two workers need
+ * one set at once, one builds it and the other waits for it, or reads the membership inline once
+ * the wait passes the lock's limit. At most {@see SettingsRegistry::ADDITIONAL_FILES_KEPT_MATCH_SETS}
+ * sets are kept, and the one read longest ago makes room. A set whose statements read what no count
+ * covers serves its request alone. See docs/FILTERS.md "Kept match sets".
  *
- * @phpstan-type KeptMatchSet = array{slot: int, groups: string, items: string|null, untitled: bool, groups_count: int, matches: int, watched: array<string, int>|null}
+ * @phpstan-type KeptMatchSet = array{groups: string, items: string|null, untitled: bool, groups_count: int, matches: int}
  */
 class AdditionalFilesMaterializer
 {
-    /** Table-name prefix shared by every kept set's tables. */
+    /** Table-name prefix shared by every kept set's tables and views. */
     public const string TABLE_PREFIX = 'tbr_additional_files_';
 
     private readonly SqliteStatementRunner $sqliteStatementRunner;
 
-    /**
-     * Kept sets by key, least recently used first. `slot` numbers the set's table names, and
-     * `watched` holds the change counts of what the set's statements read, read before the fill,
-     * or null when no count covers one of those reads.
-     *
-     * @var array<string, KeptMatchSet>
-     */
-    private array $keptSets = [];
+    /** @var KeptMatchSet|null The set the open request reads. */
+    private ?array $requestSet = null;
 
-    /** The key of the set the open request reads, or null. */
-    private ?string $requestKey = null;
+    /** @var list<string> The TEMP tables of the open request's set when it is not stored, which closeRequest() drops. */
+    private array $requestTables = [];
 
     private bool $requestOpen = false;
 
-    /** The data version {@see self::openRequest()} read, which every kept set was filled at or after. */
-    private ?int $dataVersion = null;
-
-    /** This connection's change count when {@see self::closeRequest()} last released the kept sets. */
-    private ?int $totalChanges = null;
+    /** Numbers the TEMP tables this worker fills. */
+    private int $fills = 0;
 
     public function __construct(
         private readonly MonotonicClock $monotonicClock,
@@ -71,6 +67,7 @@ class AdditionalFilesMaterializer
         private readonly ResultHandler $resultHandler,
         private readonly MediaTableQueryBuilder $mediaTableQueryBuilder,
         private readonly ConnectionChangeProbe $connectionChangeProbe,
+        private readonly SharedQuerySets $sharedQuerySets,
     ) {
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner(
             $mainDatabase->getDb(),
@@ -79,61 +76,15 @@ class AdditionalFilesMaterializer
         );
     }
 
-    /**
-     * Starts a request, and drops each kept set that no longer holds when the database changed
-     * since {@see self::closeRequest()} released them. A fetch calls it before its own TEMP writes,
-     * because they move this connection's change count too.
-     */
+    /** Starts a request. A fetch calls it before its other work. */
     public function openRequest(): void
     {
         $this->requestOpen = true;
-        $this->requestKey = null;
-
-        $marks = $this->connectionChangeProbe->read(self::TABLE_PREFIX);
-        if ($marks === null) {
-            $this->dataVersion = null;
-            $this->dropKeptSets();
-            return;
-        }
-
-        if ($marks->changedSince($this->dataVersion, $this->totalChanges, $this->keptTableCount())) {
-            $this->keepWhatHolds($marks->tables);
-        }
-        $this->dataVersion = $marks->dataVersion;
+        $this->requestSet = null;
     }
 
     /**
-     * Keeps each set whose change counts have not moved, and drops the rest. A connection that was
-     * opened again, or a TEMP table no set records, which a failed drop leaves and which would fail
-     * the count every time, drops every set.
-     */
-    private function keepWhatHolds(int $tables): void
-    {
-        $sets = count($this->keptSets);
-        if ($this->dataVersion === null || $tables !== $this->keptTableCount()) {
-            if ($sets > 0 || $tables > 0) {
-                $this->dropKeptSets();
-            }
-        } else {
-            foreach ($this->keptSets as $key => $set) {
-                if (!$this->connectionChangeProbe->stillCounted($set['watched'])) {
-                    $this->dropTables($set['slot']);
-                    unset($this->keptSets[$key]);
-                }
-            }
-        }
-        $dropped = $sets - count($this->keptSets);
-        if ($dropped > 0) {
-            $this->logger->debug(sprintf(
-                'Additional files dropped %s of %s kept match sets, because the database changed.',
-                CountFormatter::format($dropped),
-                CountFormatter::format($sets),
-            ), LogCategory::forClass(self::class));
-        }
-    }
-
-    /**
-     * The copy of `$state` the request's statements run in, which tests membership in a kept
+     * The copy of `$state` the request's statements run in, which tests membership in a stored
      * set or in one this call filled, or null when Additional files does not apply. The caller
      * calls {@see self::closeRequest()} once its fetching is done.
      */
@@ -151,24 +102,39 @@ class AdditionalFilesMaterializer
         $matchSet = $this->mediaTableQueryBuilder->buildFilterMatchSetQuery($match);
         $key = self::setKey($state->additionalFiles, $match, $matchSet);
 
-        $set = $this->keptSets[$key] ?? null;
-        $reused = $set !== null;
-        if ($set !== null) {
-            unset($this->keptSets[$key]);
-        } else {
-            $set = $this->fill($state->additionalFiles, $matchSet, $this->freeSlot());
-            if ($set === null) {
-                $this->logger->debug('Additional files tables failed, so the request tests the inline membership.', LogCategory::forClass(self::class));
-                return self::inlineState($state);
-            }
+        $how = 'reused the kept';
+        $set = $this->held($key);
+        if ($set === null) {
+            $how = 'filled';
+            $set = $this->sharedQuerySets->alone(
+                SharedQuerySets::MATCHES,
+                $key,
+                function () use ($key, $state, $matchSet, &$how): ?array {
+                    $again = $this->held($key, false);
+                    if ($again !== null) {
+                        $how = 'reused, after waiting for another worker, the kept';
+
+                        return $again;
+                    }
+
+                    return $this->build($key, $state->additionalFiles, $matchSet);
+                },
+                static fn(): bool => false,
+            );
         }
-        $this->keptSets[$key] = $set;
-        $this->requestKey = $key;
+        if (!is_array($set)) {
+            $this->logger->debug($set === false
+                ? 'Additional files: another worker is filling these matches, so the request tests the inline membership.'
+                : 'Additional files tables failed, so the request tests the inline membership.', LogCategory::forClass(self::class));
+
+            return self::inlineState($state);
+        }
+        $this->requestSet = $set;
 
         $this->logger->debug(sprintf(
             'Additional files %s: %s %s folder and title groups in %.1fms.',
             $state->additionalFiles->value,
-            $reused ? 'reused the kept' : 'filled',
+            $how,
             CountFormatter::format($set['groups_count']),
             ($this->monotonicClock->now() - $startedAt) * 1000,
         ), LogCategory::forClass(self::class));
@@ -193,7 +159,7 @@ class AdditionalFilesMaterializer
     /** The number of matches in the open request's set, or null when it reads none. */
     public function totalMatches(): ?int
     {
-        return $this->requestKey === null ? null : ($this->keptSets[$this->requestKey]['matches'] ?? null);
+        return $this->requestSet['matches'] ?? null;
     }
 
     /**
@@ -205,7 +171,7 @@ class AdditionalFilesMaterializer
      */
     public function matchCountsByDirectory(array $directories): array
     {
-        $groups = $this->requestKey === null ? null : ($this->keptSets[$this->requestKey]['groups'] ?? null);
+        $groups = $this->requestSet['groups'] ?? null;
         if ($directories === [] || $groups === null) {
             return [];
         }
@@ -233,9 +199,8 @@ class AdditionalFilesMaterializer
     }
 
     /**
-     * Ends the request and keeps its sets for the next one. It records this connection's
-     * change count after the request's own TEMP writes, so only a later write drops them.
-     * It does nothing without an open request.
+     * Ends the request, and drops the TEMP tables of its set when it was not stored. It does
+     * nothing without an open request.
      */
     public function closeRequest(): void
     {
@@ -243,51 +208,103 @@ class AdditionalFilesMaterializer
             return;
         }
         $this->requestOpen = false;
-        $this->requestKey = null;
-        if ($this->keptSets === []) {
-            return;
+        $this->requestSet = null;
+        foreach ($this->requestTables as $name) {
+            $this->dropTable($name);
         }
-
-        $totalChanges = $this->connectionChangeProbe->totalChanges();
-        if ($this->dataVersion === null || $totalChanges === null) {
-            $this->dropKeptSets();
-            return;
-        }
-        $this->totalChanges = $totalChanges;
-    }
-
-    /** Drops the tables of every slot, so the next request fills its set again. */
-    public function dropKeptSets(): void
-    {
-        for ($slot = 1; $slot <= SettingsRegistry::ADDITIONAL_FILES_KEPT_MATCH_SETS; $slot++) {
-            $this->dropTables($slot);
-        }
-
-        $this->keptSets = [];
-        $this->requestKey = null;
+        $this->requestTables = [];
     }
 
     /**
-     * Fills the tables of `$slot` for `$mode` from `$matchSet`, or returns null when a
-     * statement failed, after dropping what it created.
+     * Drops every Additional Files TEMP table and view on this connection. The sets stored in
+     * runtime.db stay, and the next request reads them through new views.
+     */
+    public function dropKeptSets(): void
+    {
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            "SELECT name, type FROM temp.sqlite_master WHERE type IN ('table', 'view') AND name GLOB :pattern",
+            [':pattern' => [self::TABLE_PREFIX . '*', SQLITE3_TEXT]],
+            'additional files tables',
+            LogCategory::forClass(self::class),
+        )->log($this->resultHandler, __METHOD__);
+        foreach ($rows->isSuccess() ? $rows->getValue() : [] as $row) {
+            $name = RowCast::string($row['name'] ?? '');
+            if (RowCast::string($row['type'] ?? '') === 'view') {
+                $this->connectionChangeProbe->forgetTempSet($name);
+                $this->sharedQuerySets->dropView($name);
+            } else {
+                $this->dropTable($name);
+            }
+        }
+        $this->requestTables = [];
+        $this->requestSet = null;
+    }
+
+    /**
+     * The stored set of `$key`, read through this connection's views, when it still holds. A set
+     * that no longer holds is logged as dropped when `$note` says so, once a request.
      *
      * @return KeptMatchSet|null
      */
-    private function fill(AdditionalFiles $mode, BuiltQuery $matchSet, int $slot): ?array
+    private function held(string $key, bool $note = true): ?array
     {
-        [$groupsName, $itemsName] = self::tableNames($slot);
-        $this->forgetTables($slot);
+        $stored = $this->sharedQuerySets->find(SharedQuerySets::MATCHES, [$key])[$key] ?? null;
+        if ($stored === null) {
+            return null;
+        }
+        if (!SharedQuerySets::holds($stored['watched'], $this->connectionChangeProbe->changeCounts())) {
+            if (!$note) {
+                return null;
+            }
+            $this->logger->debug('Additional files dropped 1 of 1 kept match sets, because the database changed.', LogCategory::forClass(self::class));
+
+            return null;
+        }
+        $id = $stored['id'];
+        $groups = self::TABLE_PREFIX . 'groups_s' . $id;
+        $items = ($stored['meta']['items'] ?? false) === true ? self::TABLE_PREFIX . 'items_s' . $id : null;
+        if (!$this->sharedQuerySets->view($groups, 'SELECT directory, media_title_id, match_count FROM "runtime"."cache_query_set_groups" WHERE set_id = ' . $id)
+            || ($items !== null && !$this->sharedQuerySets->view($items, 'SELECT id FROM "runtime"."cache_query_set_keys" WHERE set_id = ' . $id, [$groups]))
+        ) {
+            return null;
+        }
+        $this->connectionChangeProbe->keepTempSet($groups, $stored['watched']);
+        if ($items !== null) {
+            $this->connectionChangeProbe->keepTempSet($items, $stored['watched']);
+        }
+        $this->sharedQuerySets->touch($id);
+
+        return [
+            'groups' => $groups,
+            'items' => $items,
+            'untitled' => ($stored['meta']['untitled'] ?? false) === true,
+            'groups_count' => RowCast::int($stored['meta']['groups_count'] ?? null),
+            'matches' => RowCast::int($stored['meta']['matches'] ?? null),
+        ];
+    }
+
+    /**
+     * Fills TEMP tables for `$mode` from `$matchSet`, and stores them for every worker when a count
+     * covers what they read, or keeps them for this request alone. Returns null when a statement
+     * failed, after dropping what it created.
+     *
+     * @return KeptMatchSet|null
+     */
+    private function build(string $key, AdditionalFiles $mode, BuiltQuery $matchSet): ?array
+    {
+        $n = ++$this->fills;
+        $groupsName = self::TABLE_PREFIX . 'groups_t' . $n;
+        $itemsName = self::TABLE_PREFIX . 'items_t' . $n;
         $before = $this->connectionChangeProbe->countsBefore();
         $groups = SqlIdentifier::quote($groupsName)->quoted;
         $statements = [
-            ['DROP TABLE IF EXISTS ' . SqlIdentifier::quote('temp.' . $groupsName)->quoted, []],
-            ['DROP TABLE IF EXISTS ' . SqlIdentifier::quote('temp.' . $itemsName)->quoted, []],
             ['CREATE TEMP TABLE ' . $groups . ' (directory TEXT NOT NULL, media_title_id INTEGER, match_count INTEGER NOT NULL)', []],
             ['INSERT INTO ' . $groups . ' (directory, media_title_id, match_count) ' . $matchSet->sql, $matchSet->bindings],
             ['CREATE INDEX ' . SqlIdentifier::quote('idx_' . $groupsName)->quoted . ' ON ' . $groups . ' (directory, media_title_id)', []],
         ];
         $reads = [$matchSet->sql];
-        if ($mode === AdditionalFiles::WholeTitle) {
+        $whole = $mode === AdditionalFiles::WholeTitle;
+        if ($whole) {
             $items = SqlIdentifier::quote($itemsName)->quoted;
             $itemsSql = 'SELECT mi.id FROM'
                 . ' (SELECT DISTINCT media_title_id FROM ' . $groups . ' WHERE media_title_id IS NOT NULL) matched'
@@ -297,15 +314,12 @@ class AdditionalFilesMaterializer
             $reads[] = $itemsSql;
         }
         if (!$this->run($statements)) {
-            $this->dropTables($slot);
+            $this->dropTable($groupsName);
+            $this->dropTable($itemsName);
             return null;
         }
         // The match set is read again under the authorizer only, never run, so its bindings do not matter.
         $watched = $this->connectionChangeProbe->watchedSince($before, $reads, [$groupsName]);
-        $this->connectionChangeProbe->keepTempSet($groupsName, $watched);
-        if ($mode === AdditionalFiles::WholeTitle) {
-            $this->connectionChangeProbe->keepTempSet($itemsName, $watched);
-        }
 
         $totals = $this->sqliteStatementRunner
             ->fetchOne(
@@ -318,18 +332,47 @@ class AdditionalFilesMaterializer
             ->log($this->resultHandler, __METHOD__);
         $row = $totals->isSuccess() ? $totals->getValue() : null;
         if ($row === null) {
-            $this->dropTables($slot);
+            $this->dropTable($groupsName);
+            $this->dropTable($itemsName);
             return null;
+        }
+        $meta = [
+            'items' => $whole,
+            'untitled' => RowCast::int($row['untitled'] ?? null) > 0,
+            'groups_count' => RowCast::int($row['groups_count'] ?? null),
+            'matches' => RowCast::int($row['matches'] ?? null),
+        ];
+        $id = $watched === null ? null : $this->sharedQuerySets->store(
+            SharedQuerySets::MATCHES,
+            $key,
+            $watched,
+            $meta,
+            fn(int $id): bool => $this->run(array_merge(
+                [['INSERT INTO "runtime"."cache_query_set_groups" (set_id, directory, media_title_id, match_count) SELECT :id, directory, media_title_id, match_count FROM temp.' . $groups, [':id' => [$id, SQLITE3_INTEGER]]]],
+                $whole ? [['INSERT INTO "runtime"."cache_query_set_keys" (set_id, id) SELECT :id, id FROM temp.' . SqlIdentifier::quote($itemsName)->quoted, [':id' => [$id, SQLITE3_INTEGER]]]] : [],
+            )),
+            SettingsRegistry::ADDITIONAL_FILES_KEPT_MATCH_SETS,
+        );
+        if ($id !== null) {
+            $this->dropTable($groupsName);
+            $this->dropTable($itemsName);
+
+            return $this->held($key);
+        }
+        // No count covers what the set read, or it could not be stored, so it serves this request alone.
+        $this->connectionChangeProbe->keepTempSet($groupsName, $watched);
+        $this->requestTables[] = $groupsName;
+        if ($whole) {
+            $this->connectionChangeProbe->keepTempSet($itemsName, $watched);
+            $this->requestTables[] = $itemsName;
         }
 
         return [
-            'slot'         => $slot,
-            'groups'       => $groupsName,
-            'items'        => $mode === AdditionalFiles::WholeTitle ? $itemsName : null,
-            'untitled'     => RowCast::int($row['untitled'] ?? null) > 0,
-            'groups_count' => RowCast::int($row['groups_count'] ?? null),
-            'matches'      => RowCast::int($row['matches'] ?? null),
-            'watched'      => $watched,
+            'groups' => $groupsName,
+            'items' => $whole ? $itemsName : null,
+            'untitled' => $meta['untitled'],
+            'groups_count' => $meta['groups_count'],
+            'matches' => $meta['matches'],
         ];
     }
 
@@ -349,65 +392,17 @@ class AdditionalFilesMaterializer
         return true;
     }
 
-    /**
-     * The lowest slot no kept set holds. With every slot taken, the least recently used set is
-     * dropped and its slot is reused, so the table names stay a bounded set.
-     */
-    private function freeSlot(): int
+    private function dropTable(string $name): void
     {
-        $taken = array_column($this->keptSets, 'slot');
-        for ($slot = 1; $slot <= SettingsRegistry::ADDITIONAL_FILES_KEPT_MATCH_SETS; $slot++) {
-            if (!in_array($slot, $taken, true)) {
-                return $slot;
-            }
-        }
-
-        $oldest = (string) array_key_first($this->keptSets);
-        $slot = $this->keptSets[$oldest]['slot'];
-        $this->dropTables($slot);
-        unset($this->keptSets[$oldest]);
-
-        return $slot;
-    }
-
-    private function dropTables(int $slot): void
-    {
-        $this->forgetTables($slot);
-        foreach (self::tableNames($slot) as $name) {
-            $this->sqliteStatementRunner
-                ->execute('DROP TABLE IF EXISTS ' . SqlIdentifier::quote('temp.' . $name), [], 'drop ' . $name, LogCategory::forClass(self::class))
-                ->log($this->resultHandler, __METHOD__);
-        }
-    }
-
-    /** Tells the probe that the tables of `$slot` hold no kept set, before they are filled again or dropped. */
-    private function forgetTables(int $slot): void
-    {
-        foreach (self::tableNames($slot) as $name) {
-            $this->connectionChangeProbe->forgetTempSet($name);
-        }
-    }
-
-    /** The number of tables the kept sets hold, which the TEMP schema must still list. */
-    private function keptTableCount(): int
-    {
-        $count = 0;
-        foreach ($this->keptSets as $set) {
-            $count += $set['items'] === null ? 1 : 2;
-        }
-
-        return $count;
-    }
-
-    /** @return array{0: string, 1: string} The groups and items table names of `$slot`. */
-    private static function tableNames(int $slot): array
-    {
-        return [self::TABLE_PREFIX . 'groups_' . $slot, self::TABLE_PREFIX . 'items_' . $slot];
+        $this->connectionChangeProbe->forgetTempSet($name);
+        $this->sqliteStatementRunner
+            ->execute('DROP TABLE IF EXISTS ' . SqlIdentifier::quote('temp.' . $name), [], 'drop ' . $name, LogCategory::forClass(self::class))
+            ->log($this->resultHandler, __METHOD__);
     }
 
     /**
      * The key a kept set answers. The statement carries what the rules compile to now, such as
-     * a relative date, and the match state names the rules a TEMP filter set it reads holds.
+     * a relative date, and the match state names the rules a filter set it reads holds.
      */
     private static function setKey(AdditionalFiles $mode, MediaQueryState $match, BuiltQuery $matchSet): string
     {

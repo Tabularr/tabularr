@@ -204,6 +204,21 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Launch, String> 
     Ok(launch)
 }
 
+/// The arguments as text, or a complaint that names the first one that is not.
+///
+/// The system hands a program its arguments as bytes on Linux and macOS and as UTF-16 on Windows,
+/// and either can hold what is not text. `std::env::args` ends the process on such an argument, so
+/// main() reads them through this and refuses the launch with a message instead.
+pub fn texts<I: IntoIterator<Item = std::ffi::OsString>>(args: I) -> Result<Vec<String>, String> {
+    args.into_iter()
+        .map(|argument| {
+            argument
+                .into_string()
+                .map_err(|argument| format!("The option {} is not text, so Tabularr cannot read it.", argument.to_string_lossy()))
+        })
+        .collect()
+}
+
 /// Whether an argument is the `-psn_` serial number macOS's Launch Services can add when Finder or
 /// the Dock opens an app. It is never one of this window's own options.
 pub fn is_process_serial_number(argument: &str) -> bool {
@@ -425,5 +440,25 @@ mod tests {
         assert!(USAGE.contains(TRAY_FLAG));
         assert!(USAGE.contains(START_AT_SIGN_IN_FLAG));
         assert!(USAGE.contains("no arguments"));
+    }
+
+    /// An argument that is not text is refused with a complaint that names it, where
+    /// `std::env::args` would end the process, and text arguments pass as they are.
+    #[test]
+    fn an_argument_that_is_not_text_is_refused() {
+        #[cfg(unix)]
+        let not_text = {
+            use std::os::unix::ffi::OsStringExt;
+            std::ffi::OsString::from_vec(b"--port=\xff".to_vec())
+        };
+        #[cfg(windows)]
+        let not_text = {
+            use std::os::windows::ffi::OsStringExt;
+            std::ffi::OsString::from_wide(&[0x2D, 0x2D, 0x70, 0xD800])
+        };
+
+        let complaint = texts([std::ffi::OsString::from("--focus"), not_text]).expect_err("an argument that is not text");
+        assert!(complaint.contains("is not text"), "{complaint}");
+        assert_eq!(texts(["--focus".into(), "naïve ✓".into()]), Ok(vec!["--focus".to_string(), "naïve ✓".to_string()]));
     }
 }

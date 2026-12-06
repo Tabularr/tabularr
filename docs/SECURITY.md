@@ -1493,7 +1493,10 @@ not one.
 | `library-path` | The whole filesystem: `/`, or every drive letter the server can open on Windows, with the `server` allowlist beside them so a library on a share stays in reach. |
 
 A parent that resolves to a filesystem root is refused, because the app infers that parent
-rather than reading it from configuration.
+rather than reading it from configuration. A folder that is gone, such as a title folder a run
+moved since the picker listed it, lists the nearest folder above it that is still there, and the
+climb stops at the first parent spelled outside the roots, so it never asks the disk about a
+path the roots do not hold.
 
 `library-path` is the one scope that holds the whole disk, and it serves the *Path* field of
 Add Library Path alone. A new library is new media, which lies outside every directory the
@@ -2242,14 +2245,12 @@ The POST checks the current password and answers with the file's address, which 
 time, rather than through the page's memory. The ticket is an expiry a minute away, a nonce, and
 an HMAC of both, the backup's ID, and a hash of the session ID under
 `runtime/download-ticket.key`, so it opens that one backup for a minute and only in the browser
-session that asked for it, and any worker checks it. It opens the file once: the GET that it
-opens leaves an empty file named by the expiry and the nonce in `runtime/download-tickets-used/`,
-made by an exclusive create, so a second GET with the same ticket, in any worker, is refused,
-and the marks go once their tickets have expired. A HEAD request, which a browser or a download
-manager can send first to learn the file's size, checks the ticket the same way and leaves it
-unused for the GET. A request for a piece of the file after the first GET, as a resumed download
-or a download manager sends, is refused, because the ticket is used. The address alone, from a
-history, a log, or another signed-in browser, therefore downloads nothing. The GET still needs a signed-in browser,
+session that asked for it, and any worker checks it. Within that minute it answers every request
+of that session: the GET of the browser, the HEAD a browser or a download manager can send first
+to learn the file's size, and the requests a download manager sends a moment later, often several
+at once that each ask for a range of bytes, as a download that resumes does. Nothing is written
+when it is used. The address alone, from a history, a log, or another signed-in browser, therefore
+downloads nothing, and it downloads nothing after its minute. The GET still needs a signed-in browser,
 as every page does, and the file is served with `Cache-Control: no-store`. Only a finished
 backup whose file is a `.db` or `.db.gz` in the backup folder and neither live database is
 handed out, because a row can come from a restored database and its path alone decides nothing.

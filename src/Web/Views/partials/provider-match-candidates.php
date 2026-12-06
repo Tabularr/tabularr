@@ -44,6 +44,7 @@ use App\Web\Presenters\ViewEscape;
  * @param string               $from       `review` on Metadata Matches, else `detail`.
  * @param string               $empty      The line shown when there is no candidate.
  * @param ?ReviewMatchDetails   $details    The title's Details, or null when they could not be read.
+ * @param bool                 $detailsOpen Whether the page draws each candidate's Details open, as a view whose Details start on does.
  */
 
 $titleId = Cast::toInt($titleId ?? 0);
@@ -55,6 +56,7 @@ $candidates = is_array($candidates ?? null) ? $candidates : [];
 $from = Cast::toString($from ?? 'detail');
 $empty = Cast::toString($empty ?? 'No candidates.');
 $details = ($details ?? null) instanceof ReviewMatchDetails ? $details : null;
+$detailsOpen = $details !== null && ($detailsOpen ?? false) === true;
 $percent = static fn(?float $value): string => $value === null ? 'unknown' : (int) round($value * 100) . '%';
 $providerLabel = ConnectionTypes::find($service)->label ?? $service;
 ?>
@@ -70,7 +72,7 @@ $providerLabel = ConnectionTypes::find($service)->label ?? $service;
             $vals = Json::encodeValue(['service' => $service, 'provider_id' => $candidate->providerId, 'from' => $from]) ?? '{}';
             $name = TitleYear::name($candidate->title, $candidate->year);
             ?>
-            <li class="pm-candidate">
+            <li class="pm-candidate<?= $detailsOpen ? ' is-details' : '' ?>">
                 <?php if ($posters && $candidate->posterPath !== ''): ?>
                     <span class="media-panel-poster pm-poster" data-empty-icon="<?= ViewEscape::escape(Icon::ReviewMatches->value) ?>"><img src="/ui/provider-match/poster?<?= ViewEscape::escape(http_build_query(['service' => $service, 'path' => $candidate->posterPath])) ?>" alt="" loading="lazy" width="60" height="90" data-action-error="detail-panel.poster-fallback"></span>
                 <?php else: ?>
@@ -100,7 +102,7 @@ $providerLabel = ConnectionTypes::find($service)->label ?? $service;
                 </div>
                 <b class="pm-score" data-tooltip="The match score">Score <?= ViewEscape::escape($percent($candidate->score)) ?></b>
                 <?php if ($details !== null): ?>
-                    <button type="button" class="pm-candidate-toggle" aria-expanded="false" aria-label="<?= ViewEscape::escape('Details of ' . $name . ', ' . $providerLabel . ' ' . $candidate->providerId) ?>" data-action="review-matches.candidate-details" data-on-mount="review-matches.candidate-details-mount"><?= Icon::CandidateDetails->html() ?></button>
+                    <button type="button" class="pm-candidate-toggle" aria-expanded="<?= $detailsOpen ? 'true' : 'false' ?>" aria-label="<?= ViewEscape::escape('Details of ' . $name . ', ' . $providerLabel . ' ' . $candidate->providerId) ?>" data-action="review-matches.candidate-details" data-on-mount="review-matches.candidate-details-mount"><?= Icon::CandidateDetails->html() ?></button>
                 <?php endif; ?>
                 <button type="button" class="btn btn--sm btn--primary pm-confirm"
                         hx-post="/ui/title/<?= $titleId ?>/provider-match" hx-vals="<?= ViewEscape::escape($vals) ?>"
@@ -137,7 +139,7 @@ $providerLabel = ConnectionTypes::find($service)->label ?? $service;
                                         <?php $cut = !ReviewMatchDetails::wraps($line['signal']); ?>
                                         <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['titleLinks'] ?? []; $idText = $line['title']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
                                         <td class="pm-details-arrow"><?= Icon::SignalSides->html() ?></td>
-                                        <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['candidateLinks'] ?? []; $idText = $line['candidate']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
+                                        <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['candidateLinks'] ?? []; $idText = $line['candidate']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?><?php if (($line['candidateNote'] ?? '') !== ''): ?><span class="pm-details-note"><?= ViewEscape::escape($line['candidateNote'] ?? '') ?></span><?php endif; ?></td>
                                         <td class="pm-details-sign"><?= $line['match'] === '' ? '' : Icon::SignalScore->html() ?></td>
                                         <td class="pm-details-match"><?= ViewEscape::escape($line['match']) ?></td>
                                     </tr>

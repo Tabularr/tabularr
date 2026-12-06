@@ -13,11 +13,11 @@ help:
 
 ## When to use it
 
-You never pick this task yourself. Pressing *Accept* on [Staged Files](/manual/tasks/staged-files) starts it, once for all the rows you accepted together. It finishes the work the staging task held back.
+You never pick this task yourself. Pressing *Accept* on [Staged Files](../tasks/staged-files.md) starts it, once for all the rows you accepted together. It finishes the work the staging task held back.
 
 ## What it does
 
-This task puts each new file you accepted in place of its original, as the staging run would have done straight away. [Staged Files](/manual/tasks/staged-files) explains why a file waits there, and how to check it before you accept it.
+This task puts each new file you accepted in place of its original, as the staging run would have done straight away. [Staged Files](../tasks/staged-files.md) explains why a file waits there, and how to check it before you accept it.
 
 ## How it works
 
@@ -26,13 +26,23 @@ This task puts each new file you accepted in place of its original, as the stagi
 1. One run covers the accepted rows of one staging run, and uses that run's *Ask Connections to Rescan* choice.
 2. For each row it checks that the output is still waiting. A row that was accepted or rejected elsewhere first is skipped.
 3. It checks that the original is still the file the staging run read, with the same size and modified time. If the original changed, the row fails with "The original changed after its output was staged. Reject the output and run the task again.", and the original stays as it is.
-4. It installs the new file in place of the original, and the original goes to [the trash](/manual/tasks/trash), into the folder of the task that made the new file, such as `ConvertToMkv`. A split installs its parts side by side with their subtitle files, and only when every part's name is free, and it moves the original's subtitle files and the other files named after it, such as its NFO file, its thumbnail, and the pictures of its Jellyfin `.trickplay` folder, to the trash with the original. The original's own folder in its `Subs` folder is removed once it holds nothing else, and so is the `Subs` folder when nothing is left in it. It looks for those other files again when you accept, so one that Sonarr or a media server wrote while the parts waited goes too. They go as they are when you accept, so an NFO file that Sonarr wrote again while the parts waited refuses nothing, and one that is gone by then is passed over. If the trash cannot take the original, the files named after it stay beside it. A split whose original has a subtitle file, beside it or in its `Subs` folder, that the split did not cut, such as one downloaded while the parts waited, fails with "The subtitle file ... of the original was not cut with it, so no part would get it", and so does one whose subtitle file changed since, with "... changed after the file was split". Nothing has moved then: reject the output and run the task again, so the new subtitle is cut with the others. A split whose run stopped while it put the parts in place, as [Split Multi-Episode Files](/manual/manage-tasks/split-multi-episode-files#a-split-that-stopped-partway) describes, passes over each part already at its name and puts the rest in place, and when that run had already sent the original to the trash, it finishes the split from there, with the original in the trash. A join moves every part to the trash, and installs only when no part has changed since. A join whose run stopped while it put the joined file in place, as [Join Video Parts](/manual/manage-tasks/join-video-parts#a-join-that-stopped-partway) describes, makes the moves the run had left, wherever it stopped. No other task can change a part while the install runs.
+4. It installs the new file in place of the original, and the original goes to [the trash](../tasks/trash.md), into the folder of the task that made the new file, such as `ConvertToMkv`.
+
+   A split and a join, which have several files, install this way:
+
+   - A split installs its parts side by side with their subtitle files, and only when every part's name is free, and it moves the original's subtitle files and the other files named after it, such as its NFO file, its thumbnail, and the pictures of its Jellyfin `.trickplay` folder, to the trash with the original. The original's own folder in its `Subs` folder is removed once it holds nothing else, and so is the `Subs` folder when nothing is left in it. It looks for those other files again when you accept, so one that Sonarr or a media server wrote while the parts waited goes too. They go as they are when you accept, so an NFO file that Sonarr wrote again while the parts waited refuses nothing, and one that is gone by then is passed over. If the trash cannot take the original, the files named after it stay beside it.
+   - A split whose original has a subtitle file, beside it or in its `Subs` folder, that the split did not cut, such as one downloaded while the parts waited, fails with "The subtitle file ... of the original was not cut with it, so no part would get it", and so does one whose subtitle file changed since, with "... changed after the file was split". Nothing has moved then: reject the output and run the task again, so the new subtitle is cut with the others.
+   - A split whose run stopped while it put the parts in place, as [Split Multi-Episode Files](split-multi-episode-files.md#a-split-that-stopped-partway) describes, passes over each part already at its name and puts the rest in place, and when that run had already sent the original to the trash, it finishes the split from there, with the original in the trash.
+   - A join moves every part to the trash, and installs only when no part has changed since.
+   - A join whose run stopped while it put the joined file in place, as [Join Video Parts](join-video-parts.md#a-join-that-stopped-partway) describes, makes the moves the run had left, wherever it stopped.
+
+   No other task can change a part while the install runs.
 5. It records the file as processed by the staging task, so *Skip Processed Files* passes over it on that task's next run, and marks the file as changed in the staging run's results. For {task:48523bc2}, the new file is recorded as processed too, as a run with *Auto-accept Output* on records it, so the next run of {task:48523bc2} reports it as "Already processed by this task" rather than remuxing it again.
 6. The rescans the staging run held back happen now.
 
 ### Undo
 
-The original is in [the trash](/manual/tasks/trash), and the file's [File History](/manual/tasks/file-history) shows the new version after it. *Restore* on the original's version puts it back and moves the new file to the trash.
+The original is in [the trash](../tasks/trash.md), and the file's [File History](../tasks/file-history.md) shows the new version after it. *Restore* on the original's version puts it back and moves the new file to the trash.
 
 ## What it needs
 

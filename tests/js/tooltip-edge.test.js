@@ -10,7 +10,7 @@
 
 import {beforeEach, describe, it, expect, vi} from 'vitest';
 import {confirmAsk} from 'app/confirm';
-import {initTooltipChips} from 'app/tooltip-edge';
+import {glueTooltipTexts, initTooltipChips} from 'app/tooltip-edge';
 
 // Clamping math (extracted from repositionTooltip)
 
@@ -308,5 +308,21 @@ describe('Escape with a confirm dialog open', () => {
         document.body.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key: 'Escape'}));
         expect(chip.classList.contains('is-open')).toBe(false);
         expect(document.activeElement).toBe(chip);
+    });
+});
+
+describe('glueTooltipTexts()', () => {
+    /** A value that wraps in a table cell keeps its last two words together, and a short one stays as it is. */
+    it('holds the last two words of each text in a chip tooltip together', () => {
+        document.body.innerHTML = `<span class="chip-tooltip"><table class="chip-tooltip-table chip-tooltip-table--wrap"><tbody>
+            <tr><td class="chip-tooltip-label">Episode</td><td class="chip-tooltip-num">The One Where Ross Finds Out</td></tr>
+            <tr><td class="chip-tooltip-label">Aired On</td><td class="chip-tooltip-num">May 2</td></tr></tbody></table></span>`;
+        const tooltip = /** @type {HTMLElement} */ (document.querySelector('.chip-tooltip'));
+
+        glueTooltipTexts(tooltip);
+        glueTooltipTexts(tooltip);
+
+        const values = [...tooltip.querySelectorAll('td')].map((cell) => cell.textContent);
+        expect(values).toEqual(['Episode', 'The One Where Ross Finds\u00a0Out', 'Aired On', 'May 2']);
     });
 });

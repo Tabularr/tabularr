@@ -7,9 +7,11 @@ namespace Tests\Unit\Site;
 use PHPUnit\Framework\TestCase;
 use Site\Changelog\Changelog;
 use Site\Changelog\ChangelogReader;
+use Site\Changelog\ChangelogVersion;
 use Site\Data\SiteData;
 use Site\Http\Request;
 use Site\SiteApp;
+use Site\View\ChangelogView;
 use Tests\Support\Site\WritesSiteContent;
 
 /**
@@ -211,7 +213,16 @@ final class SiteChangelogTest extends TestCase
         $full = $app->handle(new Request('GET', '/changelog/' . $newest['slug']));
         self::assertSame(200, $full->status);
         self::assertStringContainsString('<details class="area-list">', $full->body);
-        self::assertStringNotContainsString('<details class="area-list" open', $full->body);
+        $before = ChangelogView::kindKey(ChangelogVersion::BEFORE_YOU_UPDATE);
+        foreach (array_slice(explode('<div data-kind="', $full->body), 1) as $kind) {
+            self::assertSame(
+                str_starts_with($kind, $before . '"') && str_contains($kind, '<details'),
+                str_contains($kind, '<details class="area-list" open'),
+                'Only Before You Update opens its lists, because a reader acts on it before updating.',
+            );
+        }
+        $actsFirst = array_filter($newest['entries'], static fn(array $entry): bool => $entry['kind'] === ChangelogVersion::BEFORE_YOU_UPDATE);
+        self::assertSame($actsFirst !== [], str_contains($highlights->body, '<div data-kind="' . $before . '">'), 'The highlights show every Before You Update entry.');
         self::assertSame(0, preg_match('~<script(?![^>]*\bsrc=)|\sstyle=|<style~', $full->body), 'An inline script or style breaks under the policy.');
 
         foreach (['/changelog/nothing', '/changelog/next/more', '/changelog/Unreleased'] as $path) {

@@ -86,7 +86,7 @@ final class SiteRoutingTest extends TestCase
     public function testTheMenuListsTheTaskCategoriesWithoutTheirTasksAndMarksATasksCategory(): void
     {
         $elsewhere = $this->get('/manual/media-table/' . self::firstPage('manual', 'media-table'))->body;
-        self::assertStringContainsString('<div class="docs-nav-head"><span class="docs-nav-heading">Task categories</span></div>' . "\n"
+        self::assertStringContainsString('<div class="docs-nav-head"><span class="docs-nav-heading"><i class="fa-solid fa-layer-group docs-nav-icon" aria-hidden="true"></i>Task categories</span></div>' . "\n"
             . '                <a class="docs-nav-category" href="/manual/audio-tasks"><i class="fa-solid fa-volume-high docs-nav-icon" aria-hidden="true"></i>Audio</a>', $elsewhere);
         self::assertStringContainsString('<a class="docs-nav-category" href="/manual/system-tasks">', $elsewhere);
         self::assertStringNotContainsString('<a href="/manual/subtitle-tasks/rename-subtitle-files"', $elsewhere);

@@ -761,7 +761,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (2, 2, 'plex', '901', '" . $this->orders->guid . "', '" . self::NOW . "', '" . self::NOW . "')");
         $other = $this->writers()->claim(SeriesWriters::RENAME, ['/tv4k/Some Show'])->getValue();
 
-        self::assertSame(['Some Show' => 'Rename to Episode Order is working on it. Run this again when that has ended.'], $this->setOrder('order:tvdbDvd')->left);
+        self::assertSame(['Some Show' => 'Rename Files to Episode Order is working on it. Run this again when that has ended.'], $this->setOrder('order:tvdbDvd')->left);
         $other->release();
     }
 

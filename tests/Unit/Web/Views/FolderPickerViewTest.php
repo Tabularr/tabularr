@@ -66,6 +66,29 @@ final class FolderPickerViewTest extends TestCase
         self::assertStringNotContainsString('data-fp-folder', $html);
     }
 
+    /**
+     * The Libraries level starts with All Library Paths, which leads back to the list of every
+     * library's paths as a crumb does and has no check box, and no other level draws it.
+     */
+    public function testTheLibrariesLevelStartsWithARowThatLeadsBackToLibraryPaths(): void
+    {
+        $level = fn(string $level, array $children): string => $this->renderer->render('partials/folder-picker-rows.php', [
+            'children' => $children,
+            'crumbs' => [['label' => 'Libraries', 'path' => '', 'isCurrent' => true, 'level' => 'libraries', 'library' => 0]],
+            'parentPath' => '',
+            'level' => $level,
+            'libraryId' => 0,
+        ]);
+        $libraries = $level('libraries', [['name' => 'Films', 'path' => '', 'libraryId' => 7, 'paths' => ['/media/Movies']]]);
+        $paths = $level('', [['name' => 'Movies', 'path' => '/media/Movies']]);
+
+        self::assertMatchesRegularExpression('~<div class="folder-picker__rows"[^>]*>\s*<div class="folder-picker__row folder-picker__row--all-paths">\s*<span class="folder-picker__row-select" aria-hidden="true"></span>\s*<button type="button" class="folder-picker__row-open" data-fp-crumb data-path="" data-level="" data-library="0">~', $libraries);
+        self::assertStringContainsString('<span class="folder-picker__row-name">All Library Paths</span>', $libraries);
+        self::assertLessThan(strpos($libraries, 'data-fp-library="7"'), strpos($libraries, 'All Library Paths'));
+        self::assertStringNotContainsString('All Library Paths', $paths);
+        self::assertStringNotContainsString('All Library Paths', $level('libraries', []));
+    }
+
     public function testAPathRowNamesItsLibraryAndTheUpButtonLeadsToLibraries(): void
     {
         $html = $this->renderer->render('partials/folder-picker-rows.php', [
@@ -78,9 +101,27 @@ final class FolderPickerViewTest extends TestCase
         ]);
 
         self::assertSame(1, substr_count($html, 'folder-picker__row-meta'));
-        self::assertStringContainsString('<span class="folder-picker__row-meta">in the Films library</span>', $html);
+        self::assertStringContainsString('<span class="folder-picker__row-meta" title="in the Films library" data-title-value>in the <bdi>Films</bdi> library</span>', $html);
         self::assertMatchesRegularExpression('/data-fp-up\s+data-path="" data-level="libraries"\s+data-library="0">/', $html);
         self::assertStringContainsString('data-fp-crumb', $html);
+    }
+
+    /**
+     * A library's name inside the note after a path keeps its text direction to itself, so a
+     * right-to-left name does not turn the words after it around, and the note shows whole on
+     * hover, because a long name cuts it short.
+     */
+    public function testAPathRowIsolatesItsLibraryNameAndShowsTheNoteOnHover(): void
+    {
+        $name = "\u{202E}Films " . str_repeat('x', 300);
+        $html = $this->renderer->render('partials/folder-picker-rows.php', [
+            'children' => [['name' => 'Movies', 'path' => '/media/a/Movies', 'libraryName' => $name]],
+            'crumbs' => [['label' => 'Library Paths', 'path' => '', 'isCurrent' => true, 'level' => '', 'library' => 0]],
+            'parentPath' => '',
+        ]);
+
+        self::assertStringContainsString('in the <bdi>' . $name . '</bdi> library</span>', $html);
+        self::assertStringContainsString('title="in the ' . $name . ' library" data-title-value>', $html);
     }
 
     public function testOnlyAPickerWithTheLibrariesLevelCarriesTheLibraries(): void

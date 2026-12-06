@@ -183,7 +183,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         $this->onPlex();
         $service = $this->createMock(WatchPutBackService::class);
         $service->expects(self::once())->method('begin')
-            ->with([$this->show], ['plex-1' => ['900' => 'Show']], 'Rename to Episode Order')
+            ->with([$this->show], ['plex-1' => ['900' => 'Show']], 'Rename Files to Episode Order')
             ->willReturn(Result::successWithObject(new WatchPutBackStart(['Plex'])));
 
         $this->runTask([], watchHistory: $service);
@@ -859,7 +859,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
             $held = $this->writers()->claim(SeriesWriters::SET_EPISODE_ORDER, [$this->show])->getMessage();
         });
 
-        self::assertSame('Rename to Episode Order is working on it. Run this again when that has ended.', $held);
+        self::assertSame('Rename Files to Episode Order is working on it. Run this again when that has ended.', $held);
     }
 
     public function testNothingIsRenamedWhileMarksAreOwedThoughNoneAreSaved(): void

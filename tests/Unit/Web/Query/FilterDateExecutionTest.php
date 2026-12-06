@@ -341,9 +341,10 @@ final class FilterDateExecutionTest extends TestCase
         $clock = new SystemMonotonicClock();
         $state = self::state($rule);
         $probe = new ConnectionChangeProbe($this->main, $factory, $logger, $handler);
-        $rollups = new CalculatedRollupMaterializer($clock, $this->main, $factory, $logger, $handler, new MediaTableQueryBuilder(), $probe);
+        $shared = \Tests\Support\Web\SharedQuerySetsFixture::store($this->main, $logger);
+        $rollups = new CalculatedRollupMaterializer($clock, $this->main, $factory, $logger, $handler, new MediaTableQueryBuilder(), $probe, $shared);
         $rollups->materializeForRequest($state, []);
-        $sets = new FilterSetMaterializer($clock, $this->main, $factory, $logger, $handler, new FilterConditionBuilder(), $probe);
+        $sets = new FilterSetMaterializer($clock, $this->main, $factory, $logger, $handler, new FilterConditionBuilder(), $probe, $shared);
         $offered = (new FilterConditionBuilder())->collectFilterSetSources([$rule], $state->useMaterializedCalcRollups);
         $sets->materializeForRequest($state);
         self::assertCount(count($offered), $state->materializedFilterSets, json_encode($rule, JSON_THROW_ON_ERROR) . ' lost its key set');

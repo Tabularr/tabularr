@@ -28,12 +28,12 @@ A copy for a friend's drive, a second library, or a backup folder should leave t
 2. The run skips a file it can no longer find, a file that is already in the destination folder, and a file whose name the destination already has. Nothing is overwritten.
 3. It shortens a name that is too long for the destination, following {setting:library.long_names}.
 4. It creates the destination folder if needed, copies the file into a temporary file there, and gives the copy its name once it is complete. The copy keeps the original's modified time. A video's subtitles and other sidecars are copied with it and named to match.
-5. A copy inside a library becomes a library file with its own history, just as if a scan had found it. A copy outside every library is not tracked.
+5. A copy inside a library becomes a library file with its own history, as if a scan had found it. A copy outside every library is not tracked.
 6. If you checked *Ask Connections to Rescan* in the dialog, the run asks the connections that cover the copies' titles to rescan them when it ends.
 
 ### Undo
 
-The original is never touched, so there is nothing to put back. Move a copy you no longer want to [the trash](/manual/tasks/trash) with *Move to Trash*. A copy inside a library starts its own [File History](/manual/tasks/file-history), with the copy as its first version.
+The original is never touched, so there is nothing to put back. Move a copy you no longer want to [the trash](../tasks/trash.md) with *Move to Trash*. A copy inside a library starts its own [File History](../tasks/file-history.md), with the copy as its first version.
 
 ## What it needs
 
@@ -71,7 +71,7 @@ A video's subtitles, images, and other sidecars are copied with it, and each cop
 
 ### A share stops answering during the copy
 
-When the server of a share at either end stops answering while a file is copied, the file fails with "The share stopped answering", and the sentence under it names the share's folder and says that the original is untouched. The run can wait for many minutes before the file fails, and *Cancel Task* in the task monitor ends that wait at once. Once the share answers again, run the same copy again: it removes the partial copy and copies the files that are left.
+When the server of a share at either end stops answering while a file is copied, the file fails with "The share stopped answering", and the original is untouched. Once the share answers again, run the same copy again, which removes the partial copy and copies the files that are left. [A share stops answering during the move](move-files.md#a-share-stops-answering-during-the-move) explains the wait before the file fails.
 
 ## Examples
 

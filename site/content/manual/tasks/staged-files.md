@@ -79,7 +79,7 @@ Each row shows the task and its run, the file, what the task changed, and the si
 
 ![The Changes panel of a staged file](shot:staged-changes "Changes lists only what differs from the original, here the container and the size.")
 
-A right click on a row opens its *Outputs*, *Changes*, *Accept*, and *Reject* in a menu at the mouse. The menu ends with *Copy Full Path*, which copies the original's path, and *Copy Folder Path*, which copies the folder that holds it. When *Client Path Translation* names client mounts, both follow again under a heading that names your computer, and copy the paths as your computer reaches them, as [the Media Table's menu](../media-table/views.md#the-right-click-menu) describes. The Menu key or Shift+F10 on a button of the row opens the menu under the row, the arrow keys move through it, and Escape closes it and returns to the button. A right click on a link, a field, or text you selected, or with Shift held, opens the browser's own menu.
+A right click on a row opens its *Outputs*, *Changes*, *Accept*, and *Reject* in a menu at the mouse. The menu ends with *Copy Full Path*, which copies the original's path, and *Copy Folder Path*, which copies the folder that holds it. The paths for your own computer and the keys that open the menu work as on [the Task Dashboard's menu](task-dashboard.md#the-right-click-menu).
 
 Check rows to accept or reject many files at once, with the bar at the bottom.
 

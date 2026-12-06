@@ -16,7 +16,7 @@ use App\Core\Utils\SettingsPath;
 /**
  * Refuses a database directory on a network filesystem before anything opens SQLite.
  *
- * README.md "Keep the databases on local storage" states the rule. Measured on a fresh
+ * docs/PACKAGING.md "Keep the databases on local storage" states the rule. Measured on a fresh
  * clone with the data root on an SMB share, the app provisions the whole tree, creates a
  * 0-byte `tabularr.db`, and then never serves. The container reports
  * `health=starting` forever and the `logs/` directory it just created stays empty. The

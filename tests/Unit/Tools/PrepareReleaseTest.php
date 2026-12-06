@@ -30,6 +30,7 @@ use Site\View\Templates;
 use Symfony\Component\Yaml\Yaml;
 use TarFile;
 use Tests\Support\Deployment\MadeUpCodeSigning;
+use Tests\Support\Deployment\MadeUpDeveloperId;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Updates\ThrowawaySigningKey;
 use UnexpectedValueException;
@@ -475,7 +476,8 @@ final class PrepareReleaseTest extends TestCase
     public static function wrongDiskImages(): iterable
     {
         yield 'unsigned' => [self::diskImage(signature: ''), 'cannot be published, because it is not signed.'];
-        yield 'signed ad hoc' => [self::diskImage(certificate: ''), 'because its signature names no Developer ID Application certificate.'];
+        yield 'signed ad hoc' => [self::diskImage(signer: null), 'because its signature names no Developer ID Application certificate.'];
+        yield 'a blob that only names Developer ID' => [self::diskImage(cms: 'Developer ID Application: A Publisher'), 'because its signature names no Developer ID Application certificate.'];
         yield 'not notarized' => [self::diskImage(ticket: ''), 'because it carries no notarization ticket.'];
         yield 'another build' => [self::diskImage(build: '12599'), 'holds an app of build 12599, commit abcdef012.'];
         yield 'another commit' => [self::diskImage(commit: '123456789'), 'holds an app of build 12600, commit 123456789.'];
@@ -500,12 +502,15 @@ final class PrepareReleaseTest extends TestCase
     {
         $bundle = 'tabularr/deploy/macos/server-bundle/Tabularr.app/Contents/MacOS/frankenphp';
         yield 'not signed' => [self::serverTarball(frankenphp: self::machO(signature: false)), 'tabularr/runtime/frankenphp/frankenphp is not signed'];
-        yield 'signed ad hoc' => [self::serverTarball(frankenphp: self::machO(certificate: '', team: null, flags: 0x10002)), 'tabularr/runtime/frankenphp/frankenphp is signed ad hoc, with no Developer ID Application certificate'];
+        yield 'signed ad hoc' => [self::serverTarball(frankenphp: self::machO(signer: null, team: null, flags: 0x10002)), 'tabularr/runtime/frankenphp/frankenphp is signed ad hoc, with no Developer ID Application certificate'];
+        yield 'a blob that only names Developer ID' => [self::serverTarball(frankenphp: self::machO(cms: 'Developer ID Application: A Publisher')), 'tabularr/runtime/frankenphp/frankenphp carries no Developer ID Application certificate'];
+        yield 'a certificate of another authority' => [self::serverTarball(frankenphp: self::machO(cms: MadeUpDeveloperId::cms('ABCDE12345', authority: 'Made-up Certification Authority'))), 'tabularr/runtime/frankenphp/frankenphp carries no Developer ID Application certificate'];
+        yield 'a code directory of another team than its certificate' => [self::serverTarball(bundle: self::machO(signer: 'ZZZZZ99999')), $bundle . ' names the Team ID ABCDE12345, but its certificate is of ZZZZZ99999'];
         yield 'no Team ID' => [self::serverTarball(bundle: self::machO(team: null)), $bundle . ' carries no Team ID'];
         yield 'no hardened runtime' => [self::serverTarball(bundle: self::machO(flags: 0)), $bundle . ' is not signed with the hardened runtime'];
         yield 'no server bundle' => [self::serverTarball(bundle: ''), 'it carries no ' . $bundle];
         yield 'an unsealed bundle' => [self::serverTarball(sealed: false), 'its server bundle carries no seal, _CodeSignature/CodeResources'];
-        yield 'two teams' => [self::serverTarball(bundle: self::machO(team: 'ZZZZZ99999')), 'its frankenphp and its server bundle carry two Team IDs'];
+        yield 'two teams' => [self::serverTarball(bundle: self::machO(team: 'ZZZZZ99999', signer: 'ZZZZZ99999')), 'its frankenphp and its server bundle carry two Team IDs'];
         yield 'not a Mach-O file' => [self::serverTarball(frankenphp: 'a script'), 'tabularr/runtime/frankenphp/frankenphp is not a 64-bit Mach-O file'];
         yield 'not gzip' => ["\x1F\x8Bmacos-server", 'it carries no tabularr/runtime/frankenphp/frankenphp'];
     }
@@ -524,6 +529,39 @@ final class PrepareReleaseTest extends TestCase
             ["macos-server: macos-server.file cannot be published, because {$reason}. Build it again with TABULARR_SIGNING_IDENTITY naming the signing file, as docs/PACKAGING.md \"Developer ID signing\" describes, and prepare the release again."],
             new ReleaseInputs($this->facts(), [$this->folder])->problems,
         );
+    }
+
+    /**
+     * The Mac window trusts the Server by the team of its own signature, so a tarball signed by one
+     * team, but not by the team that signed the disk image, would give Homebrew a Server the
+     * release's window refuses.
+     */
+    public function testAMacServerTarballOfAnotherTeamThanTheDiskImageIsRefused(): void
+    {
+        $tarball = self::serverTarball(frankenphp: self::machO(team: 'ZZZZZ99999', signer: 'ZZZZZ99999'), bundle: self::machO(team: 'ZZZZZ99999', signer: 'ZZZZZ99999'));
+        $this->package('macos-server', $tarball);
+        file_put_contents($this->folder . '/Tabularr-' . self::VERSION . '.dmg', self::diskImage(server: $tarball));
+
+        self::assertSame(
+            ['macos: Tabularr-' . self::VERSION . '.dmg is signed by the team ABCDE12345 and macos-server.file by the team ZZZZZ99999, so the Mac window of this release would refuse the Server that Homebrew installs. Build both with TABULARR_SIGNING_IDENTITY naming the one signing file, as docs/PACKAGING.md "Developer ID signing" describes, and prepare the release again.'],
+            new ReleaseInputs($this->facts(), [$this->folder])->problems,
+        );
+    }
+
+    /**
+     * Some signers write the CMS blob's outer sequence with an indefinite length, as Docker's
+     * Developer ID signature has it, and its certificate is read the same.
+     */
+    public function testACmsBlobWithAnIndefiniteLengthIsRead(): void
+    {
+        $definite = MadeUpDeveloperId::cms('ABCDE12345');
+        $length = 2 + (ord($definite[1]) & 0x7F);
+        $indefinite = "\x30\x80" . substr($definite, $length) . "\0\0";
+        $tarball = self::serverTarball(frankenphp: self::machO(cms: $indefinite), bundle: self::machO(cms: $indefinite));
+        $this->package('macos-server', $tarball);
+        file_put_contents($this->folder . '/Tabularr-' . self::VERSION . '.dmg', self::diskImage(cms: $indefinite, server: $tarball));
+
+        self::assertSame([], new ReleaseInputs($this->facts(), [$this->folder])->problems);
     }
 
     /** A signature past the first 64 KiB of the file is read as well as one inside it. */
@@ -701,7 +739,7 @@ final class PrepareReleaseTest extends TestCase
         self::assertStringNotContainsString("\r", $steps);
         self::assertStringNotContainsString('dry run', (string) file_get_contents($out . '/STEPS.md'));
         self::assertSame('The post.', file_get_contents($out . '/' . ReleasePost::FILE));
-        self::assertStringContainsString('with the title `Tabularr 0.2 beta` and the text of `POST.md`', (string) file_get_contents($out . '/STEPS.md'));
+        self::assertStringContainsString('with the title `Tabularr 0.2.0 beta` and the text of `POST.md`', (string) file_get_contents($out . '/STEPS.md'));
     }
 
     /** openSUSE's steps import the key from the host, which an empty address says is not there. */
@@ -827,7 +865,7 @@ final class PrepareReleaseTest extends TestCase
         $releases = Releases::from(Yaml::parse($yaml));
 
         self::assertInstanceOf(Releases::class, $releases, is_array($releases) ? implode("\n", $releases) : '');
-        self::assertSame(['1.0.0', '1.0'], [$releases->version, $releases->label]);
+        self::assertSame(['1.0.0', '1.0.0'], [$releases->version, $releases->label]);
     }
 
     /**
@@ -960,7 +998,7 @@ final class PrepareReleaseTest extends TestCase
         $releases = Releases::from(Yaml::parse($yaml));
 
         self::assertInstanceOf(Releases::class, $releases, is_array($releases) ? implode("\n", $releases) : '');
-        self::assertSame(['0.2.0-beta', '0.2 beta', AppVersion::REPOSITORY_URL . '/releases/download/v0.2.0-beta/SHA256SUMS'], [$releases->version, $releases->label, $releases->checksums]);
+        self::assertSame(['0.2.0-beta', '0.2.0 beta', AppVersion::REPOSITORY_URL . '/releases/download/v0.2.0-beta/SHA256SUMS'], [$releases->version, $releases->label, $releases->checksums]);
         $names = [];
         foreach ($releases->platforms as $platform) {
             $names[$platform->id] = $platform->files === [] ? $platform->image : $platform->files[0]->name;
@@ -1109,7 +1147,7 @@ final class PrepareReleaseTest extends TestCase
         $facts = ReleaseFacts::fromGit('0.2.0-beta', $git);
 
         self::assertInstanceOf(ReleaseFacts::class, $facts, is_string($facts) ? $facts : '');
-        self::assertSame([self::VERSION, self::COMMIT, 'beta', '0.2 beta', self::RECIPE, ['linux-x86_64' => 'abc', 'linux-aarch64' => ''], 'the keys', 'the list'], [$facts->version, $facts->commit, $facts->channel, $facts->label(), $facts->recipe, $facts->runtimes, $facts->keys, $facts->caList]);
+        self::assertSame([self::VERSION, self::COMMIT, 'beta', '0.2.0 beta', self::RECIPE, ['linux-x86_64' => 'abc', 'linux-aarch64' => ''], 'the keys', 'the list'], [$facts->version, $facts->commit, $facts->channel, $facts->label(), $facts->recipe, $facts->runtimes, $facts->keys, $facts->caList]);
         self::assertSame(
             ['runtime-windows' => ['name' => '', 'sha256' => ''], 'runtime-macos' => ['name' => 'frankenphp-1-mac', 'sha256' => str_repeat('b', 64)], 'runtime-sources' => ['name' => 'frankenphp-1-sources.tar', 'sha256' => str_repeat('c', 64)]],
             $facts->builders,
@@ -1274,7 +1312,7 @@ final class PrepareReleaseTest extends TestCase
 
     public function testAStableReleaseAndAPatchReadAsTheyAre(): void
     {
-        self::assertSame('1.0', new ReleaseFacts('1.0.0', '1.0.0.1', '', 'stable', '', [])->label());
+        self::assertSame('1.0.0', new ReleaseFacts('1.0.0', '1.0.0.1', '', 'stable', '', [])->label());
         self::assertSame('0.1.2 beta', new ReleaseFacts('0.1.2-beta', '0.1.2.1-beta', '', 'beta', '', [])->label());
     }
 
@@ -1434,11 +1472,13 @@ final class PrepareReleaseTest extends TestCase
 
     /**
      * A 64-bit Mach-O file with one load command, LC_CODE_SIGNATURE, whose signature at `$at`
-     * holds a code directory with `$flags` and `$team`, and a CMS blob naming `$certificate`, which
-     * an ad-hoc signature leaves empty.
+     * holds a code directory with `$flags` and `$team`, and a CMS blob with a made-up Developer ID
+     * certificate of `$signer`, which an ad-hoc signature, with `$signer` null, leaves empty. `$cms`
+     * gives the blob's bytes instead.
      */
-    private static function machO(?string $team = 'ABCDE12345', string $certificate = 'Developer ID Application: A Publisher', int $flags = 0x10000, bool $signature = true, int $at = 4096): string
+    private static function machO(?string $team = 'ABCDE12345', ?string $signer = 'ABCDE12345', ?string $cms = null, int $flags = 0x10000, bool $signature = true, int $at = 4096): string
     {
+        $certificate = $cms ?? ($signer === null ? '' : MadeUpDeveloperId::cms($signer));
         $identifier = "frankenphp\0";
         $teamText = $team === null ? '' : $team . "\0";
         $directory = pack('NNNNNNNNNCCCCNNN', 0xfade0c02, 52 + strlen($identifier . $teamText), 0x20200, $flags, 0, 52, 0, 0, 0, 32, 2, 0, 12, 0, 0, $team === null ? 0 : 52 + strlen($identifier))
@@ -1464,9 +1504,14 @@ final class PrepareReleaseTest extends TestCase
         return $tar . str_repeat("\0", 1024);
     }
 
-    /** A disk image of two blocks with an app's stamp, a signature and a notarization ticket. */
-    private static function diskImage(string $build = '12600', string $commit = 'abcdef012', ?string $signature = null, string $certificate = 'Developer ID Application: A Publisher', string $ticket = 'a ticket', bool $split = false, ?string $server = null): string
+    /**
+     * A disk image of two blocks with an app's stamp, a signature and a notarization ticket. The
+     * signature's CMS blob carries a made-up Developer ID certificate of `$signer`, or nothing for a
+     * null one, or the bytes `$cms` gives.
+     */
+    private static function diskImage(string $build = '12600', string $commit = 'abcdef012', ?string $signature = null, ?string $signer = 'ABCDE12345', ?string $cms = null, string $ticket = 'a ticket', bool $split = false, ?string $server = null): string
     {
+        $certificate = $cms ?? ($signer === null ? '' : MadeUpDeveloperId::cms($signer));
         $text = "x const string BUILD = '{$build}'; const string COMMIT = '{$commit}'; server-tarball-sha256 = " . hash('sha256', $server ?? self::serverTarball()) . "\ny";
         $cut = $split ? (int) strpos($text, "'{$build}") + 2 : strlen($text);
         $first = (string) gzcompress(substr($text, 0, $cut));

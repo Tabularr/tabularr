@@ -30,6 +30,38 @@ final class SiteCreditsTest extends TestCase
         );
     }
 
+    /**
+     * README.md's Thank you section holds the same two lists as the About page, between the
+     * exporter's two marker comments, so the README cannot fall behind the app's credits.
+     */
+    public function testTheReadmeCreditsMatchTheApp(): void
+    {
+        $readme = (string) file_get_contents(dirname(self::SITE) . '/README.md');
+
+        self::assertSame(1, substr_count($readme, SITE_CREDITS_README_START), 'README.md has no start marker of the credits, or more than one.');
+        self::assertSame(1, substr_count($readme, SITE_CREDITS_README_END), 'README.md has no end marker of the credits, or more than one.');
+        self::assertSame(
+            site_credits_readme_with_lists($readme),
+            $readme,
+            "The credits in README.md are stale. Run:\n    php tools/export-site-credits.php\n",
+        );
+    }
+
+    /**
+     * Each list in README.md opens with the sentence the About page puts before it, so the
+     * README thanks the projects in the website's words. The About page keeps a navigation path's
+     * arrow on its line with no-break spaces, which the README writes as plain spaces.
+     */
+    public function testTheReadmeListsOpenWithTheAboutPageSentences(): void
+    {
+        $about = str_replace("\u{00A0}", ' ', html_entity_decode($this->page('/about'), ENT_QUOTES | ENT_HTML5));
+
+        self::assertStringContainsString('<p>' . SITE_CREDITS_THANKS_LEAD . '</p>', $about);
+        self::assertStringContainsString('<p>' . SITE_CREDITS_INSPIRED_LEAD . '</p>', $about);
+        self::assertStringContainsString(SITE_CREDITS_THANKS_LEAD . "\n", site_credits_readme_lists());
+        self::assertStringContainsString(SITE_CREDITS_INSPIRED_LEAD . "\n", site_credits_readme_lists());
+    }
+
     public function testTheHomePageNamesEachBuiltWithProjectAndLinksTheFullList(): void
     {
         $html = $this->page('/');

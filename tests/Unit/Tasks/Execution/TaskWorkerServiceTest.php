@@ -1048,7 +1048,7 @@ final class TaskWorkerServiceTest extends TestCase
         $this->assertNotNull($this->markFinished);
         $this->assertSame('completed_with_errors', $this->markFinished['status']);
         $this->assertNotNull($this->markFinished['error']);
-        $this->assertStringContainsString('1 file failed', (string) $this->markFinished['error']);
+        $this->assertStringContainsString('1 of 3 files failed', (string) $this->markFinished['error']);
     }
 
     /**

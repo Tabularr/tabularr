@@ -1,7 +1,7 @@
 ---
 title: Restore File Version
-description: Restore File Version puts an ended version of a file back at its path as the live file, and moves the version that replaced it to the trash.
-order: 22
+description: Restore File Version puts an earlier version of a file back at its path, and moves the version that replaced it to the trash.
+order: 36
 covers:
   - task:397a792f
   - src/Tasks/System/FileRestoreSystemTask.php
@@ -13,7 +13,7 @@ help:
 
 ## When to use it
 
-It is the task behind *Restore* in a file's [File History](/manual/tasks/file-history) and on {page:Settings.Trash}. It runs in the background, because restoring from a trash on another disk means copying the whole file.
+It is the task behind *Restore* in a file's [File History](../tasks/file-history.md) and on {page:Settings.Trash}. It runs in the background, because restoring from a trash on another disk means copying the whole file.
 
 ## What it does
 
@@ -33,7 +33,7 @@ A file that {task:0dd0c39e} split into episodes has no one version in its place,
 
 ### Undo
 
-A restore can itself be undone. The version it replaced goes to [the trash](/manual/tasks/trash) and stays in the file's [File History](/manual/tasks/file-history), where *Restore* brings it back.
+A restore can itself be undone. The version it replaced goes to [the trash](../tasks/trash.md) and stays in the file's [File History](../tasks/file-history.md), where *Restore* brings it back.
 
 ## What it needs
 

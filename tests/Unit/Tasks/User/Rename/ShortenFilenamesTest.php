@@ -314,7 +314,7 @@ final class ShortenFilenamesTest extends TestCase
         self::assertSame(FileReport::CODE_WHOLE_NAME, $outcome->report->code);
         self::assertStringStartsWith('The path is ' . strlen($this->longSeriesPath()) . ' characters, and it has to be 54 or fewer, so that a file ending in .en.forced.srt beside it also fits within 64. The folders take 32 of its characters.', $outcome->report->details[0]->text);
         self::assertSame('Shorten the name of the folder "Show Name", whose name is 9 characters long.', $outcome->report->details[1]->text);
-        self::assertStringStartsWith('To keep the first 22 characters of the episode title, it would have to lose ', $outcome->report->details[2]->text);
+        self::assertStringStartsWith('To keep the first 14 characters of the episode title, it would have to lose ', $outcome->report->details[2]->text);
         self::assertStringEndsWith(', which is more than its name has.', $outcome->report->details[2]->text);
     }
 

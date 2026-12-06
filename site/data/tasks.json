@@ -2199,7 +2199,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, Rename to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason."
+                    "when": "Set Episode Order in Plex, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason."
                 },
                 {
                     "reason": "Its .plexmatch holds these lines already",
@@ -2311,7 +2311,7 @@
                     "label": "Fewest Characters Kept in the Title",
                     "type": "number",
                     "description": "The episode title, or the movie's title, keeps at least this many of its first characters, and a title no longer than this is never cut. A cut still ends after a whole word, so the title keeps its first whole words that reach this many characters, followed by three dots. A word ends at a space, the wide space of Japanese text, a dot, or an underscore, so a dash on its own is not a word. A title with none of these, as a Japanese or Thai title often has, is cut after a whole character instead. The quality, the source, the codec, and the release group of a name are no part of its title, so no cut drops them. A file that does not fit with this many characters kept fails rather than losing more.",
-                    "default": 20,
+                    "default": 12,
                     "min": 1,
                     "max": 200,
                     "unit": "characters"
@@ -2337,7 +2337,7 @@
                     "key": "shorten_title_folder",
                     "label": "Shorten the Title Folder",
                     "type": "checkbox",
-                    "description": "The title folder of a file that still cannot fit, once its own name is cut to its fewest characters, gets a shorter title too, cut after a whole word with three dots, by the most that any file of the title needs. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut, and no season folder, library folder, or other folder changes. Sonarr or Radarr moves the folder, so it holds the new path, and the media servers are told. A title that no Sonarr or Radarr holds keeps its folder, and its files fail as they do when this is off. The shorter name is kept on purpose, so Rename Title Folders to Match Media Manager does not give the folder its long name back.",
+                    "description": "The title folder of a file that still cannot fit, once its own name is cut to its fewest characters, gets a shorter title too, cut after a whole word with three dots, by the most that any file of the title needs. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut, and no season folder, library folder, or other folder changes. Sonarr or Radarr moves the folder, so it holds the new path, and the media servers are told. A title that no Sonarr or Radarr holds keeps its folder, and so does a folder whose name holds no ID tag that each media server showing its library reads, such as {tmdb-603} for Plex or [tmdbid-603] for Jellyfin, because a media server matches a folder without one by its name and could match the shorter name to another work. Their files fail as they do when this is off, and the result says how to add the ID through the folder format in Sonarr or Radarr. The shorter name is kept on purpose, so Rename Title Folders to Match Media Manager does not give the folder its long name back.",
                     "default": false,
                     "warning": "Sonarr or Radarr moves the whole title folder, with the files outside this run."
                 },
@@ -2394,10 +2394,6 @@
                 {
                     "reason": "The path is {length}, within the limit of {target}",
                     "when": "The full path, counted as the media server sees it, is no longer than *Maximum Path Length*."
-                },
-                {
-                    "reason": "The path is {length} in the shorter title folder, within the limit of {target}",
-                    "when": "*Shorten the Title Folder* shortened the title folder, or in a dry run would, and the path then fits with the file's whole name."
                 }
             ]
         },
@@ -3058,7 +3054,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, Rename to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason."
+                    "when": "Set Episode Order in Plex, Rename Files to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason."
                 },
                 {
                     "reason": "It is not in Plex",
@@ -5204,7 +5200,7 @@
             "skips": []
         },
         "3b3ffe32": {
-            "label": "Rename to Episode Order",
+            "label": "Rename Files to Episode Order",
             "description": "A series' files take the season and episode numbers of a TMDB order.",
             "notice": "",
             "category": "rename",
@@ -10711,7 +10707,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, Rename to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason."
+                    "when": "Set Episode Order in Plex, Rename Files to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason."
                 },
                 {
                     "reason": "Its .plexmatch holds these lines already",
@@ -20000,7 +19996,7 @@
                 },
                 {
                     "reason": "Another task is working on the series",
-                    "when": "Set Episode Order in Plex, Rename to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason."
+                    "when": "Set Episode Order in Plex, Rename Files to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason."
                 },
                 {
                     "reason": "It is not in Plex",

@@ -36,6 +36,7 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\NoBreakText;
 use App\Web\Presenters\TagAppsIsland;
+use App\Web\Presenters\TagRemoteName;
 use App\Web\Presenters\TagSyncDialogPresenter;
 use App\Web\Query\TagPageSummaryQuery;
 use App\Web\Query\TagSyncDialogQuery;
@@ -604,10 +605,10 @@ final class TitleTagSyncControllerTest extends TestCase
         $skipped = $this->preview(self::FORM, ['show' => 'skipped'])->getBody();
         $search = $this->preview(self::FORM, ['q' => 'DONT'])->getBody();
 
-        self::assertStringContainsString('<code class="code-token">-mark</code>', $skipped);
-        self::assertStringNotContainsString('<code class="code-token">anime</code>', $skipped);
-        self::assertStringContainsString('<code class="code-token">dont-dl-x265</code>', $search);
-        self::assertStringNotContainsString('<code class="code-token">anime</code>', $search);
+        self::assertStringContainsString(TagRemoteName::html('-mark'), $skipped);
+        self::assertStringNotContainsString(TagRemoteName::html('anime'), $skipped);
+        self::assertStringContainsString(TagRemoteName::html('dont-dl-x265'), $search);
+        self::assertStringNotContainsString(TagRemoteName::html('anime'), $search);
     }
 
     /**
@@ -654,7 +655,7 @@ final class TitleTagSyncControllerTest extends TestCase
 
         self::assertStringContainsString(NoBreakText::html(TagSyncEngine::CHANGED_SINCE_PREVIEW), $response->getBody());
         self::assertStringContainsString('callout callout--warning callout--sm ttag-preview-notice', $response->getBody());
-        self::assertStringContainsString('<code class="code-token">hdr</code>', $response->getBody());
+        self::assertStringContainsString(TagRemoteName::html('hdr'), $response->getBody());
         self::assertNotSame($fingerprint, $this->fingerprintIn($response->getBody()));
         self::assertSame(0, RowCast::int($this->db->querySingle('SELECT COUNT(*) FROM tag_mappings WHERE connection_id = 2')));
         self::assertSame(TagSyncMode::Off, $this->mode(2));

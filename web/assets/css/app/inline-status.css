@@ -49,6 +49,16 @@
     font-size: var(--text-caption);
 }
 
+/* At most two lines of the message, for a row among many, such as a run on the Task Dashboard
+   page, whose tooltip and detail hold the whole text. */
+.inline-status--two-lines > .inline-status__text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
 .inline-status--error {
     color: var(--danger-text);
 }

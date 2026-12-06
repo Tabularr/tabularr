@@ -37,7 +37,10 @@ final class EveryIndexIsNamedByAPlanTestTest extends TestCase
     use CreatesTemporaryDirectories;
 
     /** @var array<string, string> Indexes kept with no plan test, by name, each with its reason. */
-    private const array KEPT_WITHOUT_PLAN_TEST = [];
+    private const array KEPT_WITHOUT_PLAN_TEST = [
+        'idx_media_file_events_job' => 'No statement reads it. The foreign key `media_file_events.job_id` sets the column to NULL when its job is deleted, and SQLite finds the events of that job through this index rather than reading every event, once for each job the pruning deletes.',
+        'idx_media_subtitle_checks_item' => 'No statement reads it. The foreign key `media_subtitle_checks.media_item_id` deletes the checks of a media item that a confirmed purge deletes, and SQLite finds them through this index rather than reading every check, once for each item.',
+    ];
 
     private const string WITHOUT_PLAN_TEST_FILE = __DIR__ . '/../../../Unit/Meta/fixtures/indexes-without-plan-tests.txt';
 

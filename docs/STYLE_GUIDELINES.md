@@ -801,7 +801,7 @@ A meaning takes one tone on every page. The element decides the tone from this t
 | A delete button, an error, a failed row or task | `danger` | `--ctl-danger-*` or `--ctl-primary-danger-*` on a control, `--danger-text`, `--danger-icon`, `--danger-bg` |
 | A completed task, a healthy check | `success` | `--success-text`, `--success-icon`, `--success-bg` |
 | Something wrong, or something that needs care before acting: a non-fatal problem, a failed or refused check, a run completed with errors, an action that cannot be taken back, a mark such as Experimental, Deprecated, Lossy, or Removes Tracks | `warning` | `--warning-text`, `--warning-icon`, `--warning-bg` |
-| News, a person's own choice, a limit, or an ordinary event: a newer release, an update of a tool, a section shown because developer options are on, an override the person made, a feature the person turned off, a list cut at its limit, a file that moved or was renamed | `info` | `--info-text`, `--info-icon`, `--info-bg` |
+| News, a person's own choice, a limit, or an ordinary event: a newer release, an update of a tool, an override the person made, a feature the person turned off, a list cut at its limit, a file that moved or was renamed | `info` | `--info-text`, `--info-icon`, `--info-bg` |
 | Help: a help tip | `info`, as [Help widgets](#help-widgets) sets | `--info-icon`, `--info-bg` |
 | The help button and every other help question mark | Neither, the text color, as the top bar's help button has | `--ctl-ghost-text`, and `--ctl-ghost-text-hover` under the pointer and on focus |
 | A help icon beside a control | Neither, the muted text gray | `--text-muted`, and `--text-emphasis` under the pointer and on focus |
@@ -1106,7 +1106,7 @@ never builds a copy under its own prefix (CO9).
 | [Tabs](#tabs) | `tabs.css` | default |
 | [Progress](#progress) | `progress.css` | `progress--sm`, default; `progress--warning`, `--danger`, `--busy` |
 | [Data table](#data-table) | `data-table.css` | `data-table--sm`, default, `data-table--lg`, the settings list, with `data-table--one-line` for rows of one line, `data-table--log`, a long log; `data-table--inset`, `--flush`, `--grouped`, `--share`, `--sticky`, `--fixed`, `--pin-actions`, `--top`, `--prose`, `--roomy`, `--hover`, `--select` |
-| [List toolbar](#list-toolbar) | `list-toolbar.css` | default, `list-toolbar--inset`, `list-toolbar--dense` |
+| [List toolbar](#list-toolbar) | `list-toolbar.css` | default, `list-toolbar--inset`, `list-toolbar--dense`, `list-toolbar--pinned` |
 | [Card](#card) | `card.css` | `card--xs`, `card--sm`, default, `card--lg`; `card--flush`, `card--raised`, `card--accent`, `card--danger`, `card--stripe` |
 | [Breakdown](#breakdown) | `breakdown.css` | default |
 | [Media panel](#media-panel) | `media-panel.css` | default; `media-panel-poster--square`, `media-panel-poster--empty` |
@@ -1124,7 +1124,7 @@ never builds a copy under its own prefix (CO9).
 | [Drop zone](#drop-zone) | `drop-zone.css` | `drop-zone--sm`, default |
 | [Drop line](#drop-line) | `drop-line.css` | default, `drop-line--x` |
 | [Choice card](#choice-card) | `choice-card.css` | default, `choice-card--roomy` |
-| [Icon tile](#icon-tile) | `icon-tile.css` | `icon-tile--xs`, `icon-tile--sm`, default, `icon-tile--lg`; `icon-tile--info`, `--neutral`, `--tone`, `--empty` |
+| [Icon tile](#icon-tile) | `icon-tile.css` | `icon-tile--xs`, `icon-tile--sm`, default, `icon-tile--lg`; `icon-tile--neutral`, `--tone`, `--empty` |
 | [Logo](#logo) | `logo.css` | default; `logo--mono` |
 | [List head](#list-head) | `list-head.css` | `list-head--sm`, default |
 | [Stat tile](#stat-tile) | `stat-tile.css` | default; `stat-tile--warning`, `stat-tile--mark`, `stat-tile--loading` |
@@ -2460,6 +2460,14 @@ lists the checks that run when a page is drawn.
   would be clipped by that body and cannot flip.
 - The tooltip is 280px wide at most, `--text-xs` on `--bg-elevated`, at `--z-overlay`, so it
   clears a modal, and `pointer-events: none`.
+- A tooltip that runs past one line starts each sentence on a line of its own, and no line it ends
+  with holds one word alone. `app/tooltip-lines` works the lines out before the tooltip shows, from
+  a canvas measure in the tooltip's font: it widens the tooltip a pixel at a time up to 320px to
+  take a lone word up, and past that moves words down, so the last line holds three words, or two.
+  It puts the breaks in the text, which `white-space: pre-line` keeps, because WebKitGTK and older
+  Safari, which draw the desktop windows, have no `text-wrap: pretty`. A chip tooltip's table
+  cell cannot widen its column, so `app/tooltip-edge` holds the last two words of each of its
+  texts together instead.
 
 ### Toast
 
@@ -3212,6 +3220,11 @@ task monitor, and the task log.
   `search-field--sm`, 242px down to 150px.
   `list-toolbar__end` pushes a group, usually the search, to the end of the row, and its
   controls keep their size.
+- `list-toolbar--pinned` keeps the row under the top bar while its page scrolls a long list,
+  on the page's own `--bg-main` and over the list that passes under it, as Metadata Matches and
+  New Subtitles do. A page whose list scrolls in a box of its own, such as the task dashboard's
+  history, a Settings section that already pins its action bar at the top, and a dialog leave
+  the row unpinned. `PinnedListToolbarTest` lists the views that pin it.
 - Controls in a dialog header, such as the log viewer's file, level, and search, are the
   header's own row rather than a list toolbar.
 
@@ -3605,6 +3618,15 @@ pointer and then fades in, so the text after it slides rather than jumps.
   show copy buttons.
 - `--copy-slot-hover` is the button's ground under the pointer, which a feature sets on artwork
   to `--header-control-bg-hover`.
+- `CopySlot::html()` is the one markup source, which the detail panel and Metadata Matches draw
+  every copy button through. The slot is a flex box, which drops the spaces between inline
+  pieces, so a value of several pieces, such as a site's name, an ID, and a mark, stands in a span
+  of its own.
+- `copy-slot--room` keeps the button's room after the value as padding, which the button takes
+  over as it shows, so what follows the slot never moves and the pointer on that room shows the
+  button too. That is how an ID whose site's name is a link carries a slot on Metadata Matches:
+  the link stays where it is under the pointer. `copy-slot--line` makes the slot take the whole
+  line it stands on, so the pointer anywhere on the line shows the button.
 
 ```html
 <span class="copy-slot"><h2 class="media-detail__title">Severance</h2><button type="button" class="copy-slot__button"
@@ -4153,9 +4175,8 @@ groups, a library's media type, and the audio player.
 
 - The default is the 40px tile of a pane header. `--xs` is 22px inside a line of text, `--sm`
   28px for a section head or a list row, and `--lg` 52px for a player.
-- A tile takes the accent wash and the accent glyph. `--info` takes the info tone, as a developer-only
-  Settings section does, and `--neutral` is the muted bordered tile of the Other media type
-  and of a library that has no path yet.
+- A tile takes the accent wash and the accent glyph. `--neutral` is the muted bordered tile of
+  the Other media type and of a library that has no path yet.
 - `--tone` tints the tile from `--icon-tile-tone`, a color that is data, as a tag group's tile
   does, and stays muted while none is set. `--empty` is the dashed outline of a group with no
   color.
@@ -4657,11 +4678,12 @@ through the `topbar-pages-changed` body event its answer names, which the alerts
 When the bar is short of room, it gives way in this order: the alerts where nothing waits fold
 into the three-dot More Pages button, the alerts where something waits drop their names, the
 marks drop their words, every alert folds into More Pages, Tasks and Settings drop their names,
-the brand shows only its mark, and the memory widget shows only its icon. What waits stays in the
-bar longest, Tasks and Settings never fold, and each control keeps its name as its tooltip and its
-accessible name. The More Pages button shows only while an alert has folded into it, and its menu
-lists the folded pages, each row with the page's icon, its full name, and its count or None
-waiting.
+the brand shows only its mark, the memory widget shows only its icon, and in the desktop app Back,
+Forward, and Reload leave the bar, as they do below 960 pixels, because Alt+Left, Alt+Right, and F5
+still do what they do. What waits stays in the bar longest, Tasks and Settings never fold, and each
+control keeps its name as its tooltip and its accessible name. The More Pages button shows only
+while an alert has folded into it, and its menu lists the folded pages, each row with the page's
+icon, its full name, and its count or None waiting.
 
 The bar takes the first of those steps that leaves the search box 340 pixels, or 280 in the desktop
 app, whose window buttons and Back, Forward, and Reload take room a browser does not spend. An
@@ -4672,7 +4694,9 @@ when anything in the bar changes, such as a count that arrives. The steps are th
 shows the sum of the counts only once every alert has folded into it, so a count never shows twice,
 and its tooltip then lists each count on a line of its own. While only the alerts where nothing
 waits have folded, it is named More Pages alone, because nothing it holds waits. The partial
-renders both names, and the script after the bar gives the button the one its step needs. An
+renders both names, and the script after the bar gives the button the one its step needs. An open
+More Pages menu closes when the bar hides its button, as a wider window does, because it would
+otherwise hang from nothing and show no row. An
 alert, a row of the More Pages menu, and each line of the button's tooltip are named by the page's
 name and its count alone, such as "New Subtitles, 16 waiting" or "Staged Files, none waiting", and
 the tooltip of an alert is that same name, so a screen reader hears the page once and never again

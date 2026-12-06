@@ -34,7 +34,7 @@ The task reads each episode's audio languages from its media information and com
 
 Under each file's line, *Audio* shows the file's layout as one chip for each audio track, in track order, and *Season layouts* shows each layout of the season as a row of its own, so English, English, and English reads as three tracks.
 
-The run's link to the results opens the *Media Table* on the files of the mixed seasons, with the columns *Language Layout*, *Audio Tracks* and, for each season, *Distinct Layouts*.
+The run's link to the results opens the *Media Table* on the files of the mixed seasons, with the columns *Language Layout*, *Audio Tracks*, and, for each season, *Distinct Layouts*.
 
 ### Undo
 
@@ -108,5 +108,5 @@ The same season with *Compare Default Track Only* on, where English is the defau
 
 | File | Result | Its line in the task monitor |
 |---|---|---|
-| `Show (2019) - S02E01.mkv` | *Not a match* | The season's episodes share the English layout |
-| `Show (2019) - S02E02.mkv` | *Not a match* | The season's episodes share the English layout |
+| `Show (2019) - S02E01.mkv` | *Not a match* | The season's episodes share one audio layout |
+| `Show (2019) - S02E02.mkv` | *Not a match* | The season's episodes share one audio layout |

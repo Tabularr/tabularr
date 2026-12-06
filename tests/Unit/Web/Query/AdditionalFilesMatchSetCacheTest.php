@@ -49,6 +49,8 @@ final class AdditionalFilesMatchSetCacheTest extends TestCase
     private SqliteConnection $db;
     private SqliteConnection $otherProcess;
     private SpyLogger $logger;
+    /** The Unix time and the monotonic time of the worker's shared sets. */
+    private float $now = 1000.0;
     private MediaTableRepository $repository;
     private AdditionalFilesMaterializer $materializer;
 
@@ -69,7 +71,10 @@ final class AdditionalFilesMatchSetCacheTest extends TestCase
         $cache = new MissingCountCache();
         $handler = self::createStub(ResultHandler::class);
         $hydrator = RowHydratorFactory::withoutDiskCheck();
-        $this->materializer = new AdditionalFilesMaterializer($clock, $database, $factory, $this->logger, $handler, $builder, new ConnectionChangeProbe($database, $factory, $this->logger, $handler));
+        $now = self::createStub(\App\Core\Utils\MonotonicClock::class);
+        $now->method('now')->willReturnCallback(fn(): float => $this->now);
+        $shared = \Tests\Support\Web\SharedQuerySetsFixture::store($database, $this->logger, null, $now, fn(): int => (int) $this->now);
+        $this->materializer = new AdditionalFilesMaterializer($clock, $database, $factory, $this->logger, $handler, $builder, new ConnectionChangeProbe($database, $factory, $this->logger, $handler), $shared);
         $this->repository = new MediaTableRepository(
             $clock,
             $database,
@@ -114,7 +119,7 @@ final class AdditionalFilesMatchSetCacheTest extends TestCase
         self::assertSame(1, $second['total_matches']);
         self::assertSame(['filled', 'reused'], $this->setEvents());
         self::assertSame(
-            ['tbr_additional_files_groups_1', 'tbr_additional_files_items_1'],
+            ['tbr_additional_files_groups_s1', 'tbr_additional_files_items_s1'],
             $this->tempTables(),
         );
     }
@@ -177,14 +182,15 @@ final class AdditionalFilesMatchSetCacheTest extends TestCase
         self::assertSame(['filled', 'reused', 'dropped', 'filled'], $this->setEvents());
     }
 
-    public function testAMissingTableFillsTheSetAgain(): void
+    public function testAConnectionOpenedAgainReadsTheStoredSetThroughNewViews(): void
     {
         $this->fetch($this->state('title'));
-        // A reopened connection has lost every TEMP table, and a DROP moves no change count.
-        $this->db->exec('DROP TABLE temp.tbr_additional_files_items_1');
+        // A reopened connection has lost every TEMP view, and the set stays in runtime.db.
+        self::assertTrue($this->db->exec('DROP VIEW temp.tbr_additional_files_items_s1'));
+        self::assertTrue($this->db->exec('DROP VIEW temp.tbr_additional_files_groups_s1'));
 
         self::assertSame([101, 102, 103], $this->rowIds($this->fetch($this->state('title'))['rows']));
-        self::assertSame(['filled', 'dropped', 'filled'], $this->setEvents());
+        self::assertSame(['filled', 'reused'], $this->setEvents());
     }
 
     public function testAnotherFilterOrModeKeepsASetOfItsOwnUpToTheCap(): void
@@ -198,11 +204,17 @@ final class AdditionalFilesMatchSetCacheTest extends TestCase
             $this->fetch($this->state('folder', 'S0' . $i));
         }
 
-        self::assertCount(SettingsRegistry::ADDITIONAL_FILES_KEPT_MATCH_SETS, preg_grep('/^tbr_additional_files_groups_/', $this->tempTables()) ?: []);
+        // Every set was read within the grace, so a request of another worker may still read it.
+        self::assertSame(SettingsRegistry::ADDITIONAL_FILES_KEPT_MATCH_SETS + 2, $this->stored());
+
+        $this->now += \App\Web\Query\SharedQuerySets::GRACE_SECONDS + 1;
         $this->logger->entries = [];
         $this->fetch($this->state('folder', 'S0' . (SettingsRegistry::ADDITIONAL_FILES_KEPT_MATCH_SETS - 1)));
+        $this->fetch($this->state('folder', 'S9'));
+        self::assertSame(SettingsRegistry::ADDITIONAL_FILES_KEPT_MATCH_SETS, $this->stored());
+        // The title set was read longest ago, so it made room.
         $this->fetch($this->state('title'));
-        self::assertSame(['reused', 'filled'], $this->setEvents());
+        self::assertSame(['reused', 'filled', 'filled'], $this->setEvents());
     }
 
     private function state(string $mode, string $value = 'MATCH'): MediaQueryState
@@ -253,8 +265,24 @@ final class AdditionalFilesMatchSetCacheTest extends TestCase
      */
     private function tempTables(): array
     {
+        return $this->connectionSets();
+    }
+
+    /** How many match sets runtime.db holds for every worker. */
+    private function stored(): int
+    {
+        return RowCast::int($this->db->querySingle("SELECT COUNT(*) FROM runtime.cache_query_sets WHERE kind = 'matches'"));
+    }
+
+    /**
+     * The Additional Files tables and views this connection holds.
+     *
+     * @return list<string>
+     */
+    private function connectionSets(): array
+    {
         $tables = [];
-        $result = $this->db->query("SELECT name FROM sqlite_temp_master WHERE type = 'table' AND name <> '" . ConnectionChangeProbe::COUNTS_MARKER . "' ORDER BY name");
+        $result = $this->db->query("SELECT name FROM sqlite_temp_master WHERE type IN ('table', 'view') AND name LIKE 'tbr_additional_files_%' ORDER BY name");
         self::assertNotFalse($result);
         while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
             $tables[] = RowCast::string($row['name'] ?? '');

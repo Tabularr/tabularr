@@ -269,6 +269,9 @@ final class ViewEchoScanner
         // kind and carries its options in the JSON that ViewEscape::jsonAttribute() escapes.
         'TagRowMenu::attributeHtml' => \App\Web\Presenters\TagRowMenu::class,
         'TagRowMenu::html' => \App\Web\Presenters\TagRowMenu::class,
+        // A connection's tag name escapes the one name it is given, in its value title and its
+        // fixed token.
+        'TagRemoteName::html' => \App\Web\Presenters\TagRemoteName::class,
         // A library's Default View escapes each id, name, value, and label, and draws each
         // view's icon through MediaViewIcon.
         'LibraryDefaultViewControl::html' => \App\Web\Presenters\LibraryDefaultViewControl::class,
@@ -374,8 +377,11 @@ final class ViewEchoScanner
         // An ID with its site escapes the site's name, the ID, and the web address, and the rest
         // of its link is fixed markup. An ID under its site's heading escapes the ID, the site's
         // name, and the web address, and its button's icon is an enum case. A site's name alone as
-        // the link escapes the site's name, the ID, and the web address too.
+        // the link escapes the site's name, the ID, and the web address too. An ID with its copy
+        // slot adds the escaped mark, its escaped hover, and the slot, whose copy text and label
+        // CopySlot escapes.
         'SiteIdLink::html' => \App\Web\Presenters\SiteIdLink::class,
+        'SiteIdLink::withCopy' => \App\Web\Presenters\SiteIdLink::class,
         'SiteIdLink::siteOnly' => \App\Web\Presenters\SiteIdLink::class,
         'SiteIdLink::idThenButton' => \App\Web\Presenters\SiteIdLink::class,
         // A state dot escapes its label, and its tone is an enum case.

@@ -1580,6 +1580,13 @@ final class SettingsRegistry
     public const int TITLE_SETS_SHARED = 8;
 
     /**
+     * How many columns' sort values of the Posters view runtime.db keeps for every web worker, see
+     * {@see \App\Web\Query\TitleSetMaterializer}. Each is one row for every title of the library,
+     * about 1 MB for 70,000 titles.
+     */
+    public const int TITLE_VALUES_SHARED = 4;
+
+    /**
      * How long, in seconds, the blocks of an open Posters view go on reading its set after the
      * database changed. A scan writes all the time, and each change would match the library again.
      */

@@ -43,11 +43,11 @@ use Site\View\Html;
     <p>A license cannot be taken back from a copy someone already has.</p>
 
     <h2>What happens then</h2>
-    <p>Someone of the project looks at each preset by hand. They approve it, put a word right and approve it, or refuse it with a reason, which you read under Your presets. A public preset that breaks a rule is removed, and an account that breaks them again and again is blocked.</p>
-    <p>Anyone can report a public preset, without an account. Three reports from different people hide it until someone has looked. If reports turn out to be right, the preset is removed, and the third one of an author removed so blocks the account.</p>
+    <p>A person from the project looks at each preset by hand. They approve it, put a word right and approve it, or refuse it with a reason, which you read under Your presets. A public preset that breaks a rule is removed, and an account that breaks them again and again is blocked.</p>
+    <p>Anyone can report a public preset, without an account. Three reports from different people hide it until someone has looked. If reports turn out to be right, the preset is removed, and an author whose third preset is removed this way is blocked.</p>
     <p>A new version of a public preset goes the same way. The public one stays until the new one is approved, and then stays as a download.</p>
     <h2>Ratings</h2>
-    <p>You can give one to five stars to a preset you copied or downloaded while you were signed in, once your GitHub account is 30 days old. You can change your rating and take it back, and you cannot rate your own preset. A rating shows once there are five. Ratings made together to raise or lower a score do not count.</p>
+    <p>You can give one to five stars to a preset you copied or downloaded while you were signed in, or one whose page you opened with Rate It in Tabularr and marked with I Use This in Tabularr, once your GitHub account is 30 days old. You can change your rating and take it back, and you cannot rate your own preset. A rating shows once there are five. Ratings made together to raise or lower a score do not count.</p>
     <h2>How many at a time</h2>
     <p>You can have 30 presets checked in an hour and send three in a day. Five can wait at once, new versions included, and one while your GitHub account is younger than 30 days. You can rate 60 presets and report five in a day.</p>
 </div>

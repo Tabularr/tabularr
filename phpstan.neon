@@ -345,7 +345,7 @@ services:
                 # docs/DATABASE.md "Schema and migrations".
                 - App\Core\Database\Migration\SchemaMigrator
                 # Migration steps receive their connection at apply time, outside DI.
-                # V148, V151, V159, V161, V193, V196, V200, V207, V238, V251, V256, V260, V263, V265, V275, V277, and V302 build their runner and handler for that connection only.
+                # V148, V151, V159, V161, V193, V196, V200, V207, V238, V251, V256, V260, V263, V265, V275, V277, V302, and V303 build their runner and handler for that connection only.
                 - App\Core\Database\Migration\Steps\V148UniqueTaskPresetNames
                 - App\Core\Database\Migration\Steps\V151RottenTomatoesPercent
                 - App\Core\Database\Migration\Steps\V159ApiTokenScopes
@@ -363,6 +363,7 @@ services:
                 - App\Core\Database\Migration\Steps\V275ColumnTemplatesLeaveTitle
                 - App\Core\Database\Migration\Steps\V277TabularrDefaultBarsUnderNumber
                 - App\Core\Database\Migration\Steps\V302ShortenLongPaths
+                - App\Core\Database\Migration\Steps\V304ShortenTitleFloor
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See
@@ -467,6 +468,9 @@ services:
                 # And for the split's subtitle cutter: a split test builds the real cutter over a
                 # temp folder, so a part's subtitle is cut, written and named as a run does it.
                 - Tests\Support\SplitSubtitleCutters
+                # And for the shared query sets: a test of two web workers builds the real store
+                # over each worker's own connection, so both read one runtime.db as the workers do.
+                - Tests\Support\Web\SharedQuerySetsFixture
                 - '*Factory'
                 - '*Test'
         tags:

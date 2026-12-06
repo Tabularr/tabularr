@@ -33,7 +33,7 @@ The task reads each episode's release group from its file name and compares the 
 4. In a mixed season, it finds the most common group. Each file with another group is marked *Different*, and the rest are marked *Majority*.
 5. When two groups tie for the most common, every file of the season is marked *Different*.
 
-The run's link to the results opens the *Media Table* on the files of the mixed seasons, with the columns *Release Group*, *Platform* and, for each season, *Distinct Release Groups*.
+The run's link to the results opens the *Media Table* on the files of the mixed seasons, with the columns *Release Group*, *Platform*, and, for each season, *Distinct Release Groups*.
 
 The *Platform* column names the streaming platform the file name gives, such as NF or AMZN, read from every platform Tabularr knows, and it plays no part in the comparison. {task:c3c0d7e8} compares the platforms themselves.
 

@@ -222,6 +222,12 @@ The run then follows the files to the new folder and tells the media servers. Ea
 gives a file is recorded in `media_file_shortened_names`, by the file's path, so Rename Files in
 Media Manager leaves it alone until something else renames the file.
 
+It cuts only a folder whose name holds an ID tag that every media server the library path lists
+reads, which `MediaServerFolderIds` decides, because a media server matches a folder without one
+by its name and could match the shorter name to another work. CONNECTIONS.md "Folder IDs" lists
+the spellings each server reads. A file that fits only because the folder is shorter keeps its
+own name and counts as changed, because its path changes.
+
 ### Sidecar allowance
 
 A video's budget is the limit less the longest sidecar suffix beyond its own extension. The
@@ -295,7 +301,7 @@ CODING_STANDARDS "Task options — three tiers, one owner".
 
 | Task | Long Name Handling |
 |---|---|
-| [Rename Files](../site/content/manual/manage-tasks/rename-files.md), [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md), [Rename from MediaInfo](../site/content/manual/rename-tasks/rename-from-mediainfo.md), [Rename to Episode Order](../site/content/manual/rename-tasks/rename-to-episode-order.md), [Replace Special Characters in Filenames](../site/content/manual/rename-tasks/replace-special-characters-in-filenames.md) | Declares the option |
+| [Rename Files](../site/content/manual/manage-tasks/rename-files.md), [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md), [Rename from MediaInfo](../site/content/manual/rename-tasks/rename-from-mediainfo.md), [Rename Files to Episode Order](../site/content/manual/rename-tasks/rename-files-to-episode-order.md), [Replace Special Characters in Filenames](../site/content/manual/rename-tasks/replace-special-characters-in-filenames.md) | Declares the option |
 | [Rename Temporary Episode Names](../site/content/manual/rename-tasks/rename-temporary-episode-names.md), [Rename Files in Media Manager](../site/content/manual/rename-tasks/rename-files-in-media-manager.md) | Declares the option, and a shortened suggestion is written by the app |
 | Bulk Rename dialog | The same choice, neither saved with a preset nor remembered |
 | [Rename Subtitle Files](../site/content/manual/subtitle-tasks/rename-subtitle-files.md) | Follows the setting and refuses rather than cuts, because it writes sidecars |
@@ -312,7 +318,8 @@ An undo of a rename is never fitted, because it restores names exactly.
 - Shorten Long Paths for Windows reports what each title kept and the new path length, under the code
   `FileReport::CODE_WHOLE_NAME`, so the task monitor shows the whole name, wrapping, with the cut
   words struck through. A file it cannot fit fails under the same code, with the lengths and the
-  folder to shorten, and the run's closing note names each such folder once. A sidecar of a
+  folder to shorten, and the run's closing note names at most three such folders, the ones that
+  must lose the most, and counts the rest. A sidecar of a
   video is no row of its own, because the task carries sidecars as every renaming task does,
   and the video's row names each one under Sidecars. Two files of one folder whose shorter names
   would be the same both fail before either is renamed, because the folder's shorter names are

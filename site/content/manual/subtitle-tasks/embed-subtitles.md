@@ -29,7 +29,7 @@ The task reads each file's language and type from its name, as `Show - S01E01.en
 3. A file whose name carries no language takes one from *Missing Subtitle Language*: none, the language its text reads as, or the one language you set. It keeps the files in a language of *Subtitle Languages to Embed*, or every file when that is blank.
 4. With *Keep Embedded Subtitle Files* and *Keep Existing Subtitle Tracks* on, it leaves out a text file an MKV already carries: a track of the same format, language, and forced flag with as many lines. A video that carries every file is left with "The video already carries every subtitle file beside it".
 5. It converts each text file to UTF-8 for the embed when it is in another encoding, and with *Clean New Subtitle Tracks* on cleans it on the way, as {task:4b48ea81} cleans a file. The files beside the video stay as they are.
-6. It writes a new video with mkvmerge, or with ffmpeg for an MP4 that keeps its container. With *Keep Existing Subtitle Tracks* on, the video keeps its tracks and gains the new ones. With it off, the new tracks replace every subtitle track the video held. A video that cannot be read whole, as from a failing disk, stays as it was.
+6. It writes a new video with mkvmerge, or with FFmpeg for an MP4 that keeps its container. With *Keep Existing Subtitle Tracks* on, the video keeps its tracks and gains the new ones. With it off, the new tracks replace every subtitle track the video held. A video that cannot be read whole, as from a failing disk, stays as it was.
 7. It keeps the original video and installs the new one in its place. With *Keep Embedded Subtitle Files* off, its default, each embedded file moves to the trash.
 
 The task monitor's line says "Embedded 2 subtitles", with an *Embedded* tag for each, such as "English (Forced) · SRT", and a line for each file whose language came from *Missing Subtitle Language*.
@@ -42,7 +42,7 @@ The task never holds its output in *Staged Files*. The original video moves to [
 
 <!-- task:needs 22da6dcb -->
 
-It needs mkvmerge for an MKV and for *Convert Video to MKV*, and ffmpeg for an MP4 that keeps its container. {page:Settings.Tools} shows where Tabularr finds each tool. *Detect from Text* reads the subtitle's text, so it works for SRT, ASS, SSA, and VTT files, and leaves an image subtitle undetermined.
+It needs mkvmerge for an MKV and for *Convert Video to MKV*, and FFmpeg for an MP4 that keeps its container. {page:Settings.Tools} shows where Tabularr finds each tool. *Detect from Text* reads the subtitle's text, so it works for SRT, ASS, SSA, and VTT files, and leaves an image subtitle undetermined.
 
 ## Options
 
@@ -90,7 +90,7 @@ A video whose folder Tabularr may not list fails with "Could not look for subtit
 
 With *Keep Embedded Subtitle Files* on, the files stay beside the video. A second run over an MKV compares each text file with the tracks the media information lists, and leaves out the ones the video carries. An MP4's timed text and an image file such as PGS carry no line count to compare, so a second run over an MP4, or with an image file, embeds them again. Leave *Keep Embedded Subtitle Files* off for those, so each file is in the video once.
 
-A schedule and a trigger therefore can't run the task with *Keep Embedded Subtitle Files* on, unless *Keep Existing Subtitle Tracks* and *Convert Video to MKV* are on too, so that every video ends as an MKV whose tracks the next run checks. Bazarr calls a trigger once for each subtitle it saves beside a video, and on a test MP4 three such calls left the English subtitle in it three times and the French one twice. [A trigger whose preset would change the video again at each call](/manual/settings/triggers#a-trigger-whose-preset-would-change-the-video-again-at-each-call) says what happens to a trigger saved with it.
+A schedule and a trigger therefore cannot run the task with *Keep Embedded Subtitle Files* on, unless *Keep Existing Subtitle Tracks* and *Convert Video to MKV* are on too, so that every video ends as an MKV whose tracks the next run checks. Bazarr calls a trigger once for each subtitle it saves beside a video, so each call would embed the subtitles beside an MP4 again, and the video would hold the same subtitle more than once. [A trigger whose preset would change the video again at each call](/manual/settings/triggers#a-trigger-whose-preset-would-change-the-video-again-at-each-call) says what happens to a trigger saved with it.
 
 A file cleaned on the way in, with *Clean New Subtitle Tracks* on, may lose lines, and then reads as a different file on the next run. Turn *Keep Existing Subtitle Tracks* off for that run, so the new tracks replace the old ones.
 

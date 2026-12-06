@@ -20,6 +20,7 @@ use App\Web\Query\FolderCountLock;
 use App\Web\Query\KeptFolderViews;
 use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Query\PreparedSortFiles;
+use App\Web\Query\SharedQuerySets;
 use App\Web\Query\SharedTitleSets;
 use App\Web\Query\TitleSetMaterializer;
 use App\Web\Query\TitleSortValues;
@@ -45,8 +46,14 @@ trait BuildsPostersViewWorkers
     /** @var list<RowCountingSqliteConnection> */
     private array $workerConnections = [];
 
-    /** The Posters view of a worker that reads `$db`, which has runtime.db attached. */
-    private function postersWorker(SqliteConnection $db, string $databasePath, string $sortsFolder, LoggerInterface $logger): TitleCardRepository
+    /**
+     * The Posters view of a worker that reads `$db`, which has runtime.db attached. `$whileWaiting`
+     * runs when the worker first asks for the lock of a set it builds, before it takes it, as the
+     * other worker's build does while this one waits for it.
+     *
+     * @param (\Closure(): void)|null $whileWaiting
+     */
+    private function postersWorker(SqliteConnection $db, string $databasePath, string $sortsFolder, LoggerInterface $logger, ?\Closure $whileWaiting = null): TitleCardRepository
     {
         $main = $this->createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($db);
@@ -75,11 +82,44 @@ trait BuildsPostersViewWorkers
                 }
             }, $clock, new FolderCountLock($sortsFolder)),
             new FolderCountLock($sortsFolder),
+            new SharedQuerySets($main, $factory, $logger, $results, $clock, self::setLock($sortsFolder . '/shared-sets', $whileWaiting), fn(): int => (int) $this->now),
         );
         $table = $this->createStub(MediaTableRepository::class);
         $table->method('inFilterRequest')->willReturnCallback(static fn(MediaQueryState $state, \Closure $read): mixed => $read($state));
 
         return new TitleCardRepository($main, $logger, $factory, $table, $sets);
+    }
+
+    /**
+     * The lock of the stored sets, in a folder of its own as the app keeps it, which runs
+     * `$whileWaiting` once before the first lock a worker asks for.
+     *
+     * @param (\Closure(): void)|null $whileWaiting
+     */
+    private static function setLock(string $folder, ?\Closure $whileWaiting): FolderCountLock
+    {
+        if ($whileWaiting === null) {
+            return new FolderCountLock($folder);
+        }
+
+        return new class ($folder, $whileWaiting) extends FolderCountLock {
+            /** @param (\Closure(): void)|null $whileWaiting */
+            public function __construct(string $directory, private ?\Closure $whileWaiting)
+            {
+                parent::__construct($directory);
+            }
+
+            public function runAlone(string $key, \Closure $work, \Closure $otherwise): mixed
+            {
+                $waiting = $this->whileWaiting;
+                $this->whileWaiting = null;
+                if ($waiting !== null) {
+                    $waiting();
+                }
+
+                return parent::runAlone($key, $work, $otherwise);
+            }
+        };
     }
 
     /** Another worker's connection to the database file, with runtime.db attached, counting what it runs. */
@@ -97,7 +137,7 @@ trait BuildsPostersViewWorkers
     private function attachRuntimeOf(SqliteConnection $db, string $runtimePath): void
     {
         Assert::assertTrue($db->exec("ATTACH DATABASE '" . $runtimePath . "' AS runtime"), $db->lastErrorMsg());
-        foreach ([...RuntimeSchema::sharedTitleSetStatements(), ...RuntimeSchema::keptFolderViewStatements(), ...RuntimeSchema::keptFolderViewReadStatements()] as $sql) {
+        foreach ([...RuntimeSchema::sharedTitleSetStatements(), ...RuntimeSchema::sharedQuerySetStatements(), ...RuntimeSchema::keptFolderViewStatements(), ...RuntimeSchema::keptFolderViewReadStatements()] as $sql) {
             Assert::assertTrue($db->exec($sql), $db->lastErrorMsg());
         }
     }
@@ -120,6 +160,19 @@ trait BuildsPostersViewWorkers
         $built = array_filter($db->counts, static fn(StatementCount $count): bool => preg_match('/(INSERT INTO|CREATE TEMP TABLE) "?tbr_titles_|GROUP BY mi_ts\.media_title_id/', $count->sql) === 1);
 
         return array_values(array_map(static fn(StatementCount $count): string => substr($count->sql, 0, 120), $built));
+    }
+
+    /**
+     * The statements a worker ran that read the files `$needle` names in a statement of its own,
+     * such as the match of the library or the values of a sort, rather than copy them from runtime.db.
+     *
+     * @return list<string>
+     */
+    private static function statementsReading(RowCountingSqliteConnection $db, string $needle): array
+    {
+        $read = array_filter($db->counts, static fn(StatementCount $count): bool => str_contains($count->sql, $needle) && !str_contains($count->sql, '"runtime".'));
+
+        return array_values(array_map(static fn(StatementCount $count): string => substr($count->sql, 0, 160), $read));
     }
 
     private static function postersState(int $perPage = 200, int $page = 1): MediaQueryState

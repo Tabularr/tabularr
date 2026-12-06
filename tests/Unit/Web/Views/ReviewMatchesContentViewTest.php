@@ -58,7 +58,7 @@ final class ReviewMatchesContentViewTest extends TestCase
             self::assertStringContainsString('<h2 class="pm-view-name">' . $icon . $label . ' <span class="pm-view-count" id="review-matches-total">3</span></h2>', $html, $view);
             $description = strpos($html, '<p class="pm-view-sub" id="review-matches-view-sub">' . $opening);
             self::assertNotFalse($description, $view . ' describes itself as "' . $opening . '".');
-            self::assertLessThan((int) strpos($html, 'class="list-toolbar pm-toolbar"'), $description, $view . "'s description sits over the toolbar.");
+            self::assertLessThan((int) strpos($html, 'class="list-toolbar list-toolbar--pinned pm-toolbar"'), $description, $view . "'s description sits over the toolbar.");
             self::assertStringNotContainsString('tabs__count', $html, $view . ': the views are the Matches list\'s, never tabs over the rows.');
         }
     }
@@ -76,7 +76,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         self::assertStringContainsString('<h2 class="pm-view-name">Ready to Switch <span class="pm-view-count" id="review-matches-total">133</span></h2>', $html);
         self::assertStringContainsString('<p class="pm-view-sub" id="review-matches-view-sub">' . EpisodeOrderGroup::Switch->description(), $html);
-        $toolbar = (int) strpos($html, 'class="list-toolbar pm-toolbar"');
+        $toolbar = (int) strpos($html, 'class="list-toolbar list-toolbar--pinned pm-toolbar"');
         self::assertGreaterThan($toolbar, (int) strpos($html, 'data-season-picker'), 'The picker is in the toolbar.');
         self::assertLessThan((int) strpos($html, 'id="review-matches-search"'), (int) strpos($html, 'data-season-picker'), 'The picker is on the left of the search.');
         self::assertStringContainsString('data-action="review-matches.season-swap"', $html);
@@ -273,6 +273,21 @@ final class ReviewMatchesContentViewTest extends TestCase
         $table = substr($html, (int) strpos($html, '<table class="data-table data-table--inset data-table--fixed pm-wrong-table">'));
         self::assertStringNotContainsString(' title="', substr($table, 0, (int) strpos($table, '</table>')), 'Every hover in the table is the tooltip of Tabularr, never a title of the browser.');
         self::assertStringContainsString('data-tooltip="Hide every file of this series listed here"', $html);
+    }
+
+    /**
+     * The view's params hold the address that draws its page again without moving the address bar,
+     * and the page's own address, which `app/review-matches-refill` fetches and puts in the address
+     * bar after a Hide, a Hide All, or an Unhide took rows off the page.
+     */
+    public function testTheParamsHoldTheAddressesThatDrawThePageAgainInPlace(): void
+    {
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'seriesFiles' => [], 'groups' => ['another' => 0, 'unmatched' => 41], 'series' => '', 'total' => 41, 'page' => 3, 'pages' => 3, 'label' => 'Wrong Episodes', 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, page: 3, group: 'unmatched', providers: self::PROVIDERS),
+        ]);
+
+        self::assertMatchesRegularExpression('~<div id="review-matches-params" hidden data-refill-url="/partials/metadata-matches/refresh\?view=wrong[^"]*&amp;page=3[^"]*" data-page-url="/metadata-matches/[a-z-]+\?view=wrong[^"]*&amp;page=3~', $html);
     }
 
     /**
@@ -614,15 +629,20 @@ final class ReviewMatchesContentViewTest extends TestCase
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-comparison.php', ['row' => $row, 'comparison' => $row->comparison()]);
     }
 
-    /** A link among a row's facts takes its own text only, and the dot before it stays outside it. */
+    /**
+     * A link among a row's facts takes its own text only, and the dot before it stays outside it.
+     * Each ID carries its copy slot, whose button copies the ID alone, and an ID its own provider
+     * answered it no longer holds says so beside it.
+     */
     public function testALinkAmongARowsFactsTakesOnlyItsText(): void
     {
-        $row = new ReviewMatchRow(7, 'themoviedb', 'TMDB', 'Heat', 'Heat (1995)', MediaKind::Movie, 1995, '', new MatchEvidence(runtimeSeconds: 6000.0), ['tvdb_id' => '415849', 'imdb_id' => 'tt0113277'], [], 'review', true, [], ['tvdb_id' => 'TVDB'], 'tmdb_id');
+        $row = new ReviewMatchRow(7, 'themoviedb', 'TMDB', 'Heat', 'Heat (1995)', MediaKind::Movie, 1995, '', new MatchEvidence(runtimeSeconds: 6000.0), ['tvdb_id' => '415849', 'imdb_id' => 'tt0113277'], [], 'review', true, [], ['tvdb_id' => 'TVDB'], 'tmdb_id', goneIds: ['tvdb_id' => '415849']);
         $html = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [$row], 1);
 
         self::assertSame(1, preg_match('~<p class="pm-row-facts">(.*?)</p>~s', $html, $facts));
-        self::assertSame(2, preg_match_all('~<span><a class="pm-link" href="[^"]+" target="_blank" rel="noreferrer noopener" aria-label="Open [^"]+" data-tooltip="Opens [^"]+">[^<]+</a> [^<]+</span>~', $facts[1] ?? ''), 'Each link sits in a span of its own, which takes the dot.');
-        self::assertSame(0, preg_match('~(?<!<span>)<a ~', $facts[1] ?? ''), 'No link is itself an item of the row, because the dot would be part of it.');
+        self::assertSame(2, preg_match_all('~<span><span class="copy-slot copy-slot--room"><span><a class="pm-link" href="[^"]+" target="_blank" rel="noreferrer noopener" aria-label="Open [^"]+" data-tooltip="Opens [^"]+">[^<]+</a> ([^< ]+)(?: <span class="pm-id-gone"[^>]*>No longer exists</span>)?</span><button type="button" class="copy-slot__button" data-action="clipboard.copy" data-copy-text="\1"~', $facts[1] ?? ''), 'Each link sits in a span of its own, which takes the dot, with the copy slot of its ID.');
+        self::assertSame(0, preg_match('~(?<!<span class="copy-slot copy-slot--room"><span>)<a ~', $facts[1] ?? ''), 'No link is itself an item of the row, because the dot would be part of it.');
+        self::assertSame(1, substr_count($facts[1] ?? '', '>No longer exists</span>'), 'Only the TVDB ID that TheTVDB no longer holds says so.');
     }
 
     /** Each title's box opens with a bar that says it needs a match, and a matched title's bar says what it holds. */
@@ -633,7 +653,27 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         self::assertSame(2, preg_match_all('~<article class="card card--sm pm-row" data-match-target>\s*<p class="pm-row-bar"><i class="fa-solid fa-user-check pm-row-bar__icon" aria-hidden="true"></i> Needs a match</p>~', $toDecide), 'A title to decide shows a person with a check mark, because a person decides it, not the magnifying glass of Search Match.');
         self::assertStringNotContainsString('pm-label--needs', $toDecide, 'The bar says it once, not the label over the name too.');
-        self::assertMatchesRegularExpression('~<article class="card card--sm pm-row pm-row--matched" data-match-target>\s*<p class="pm-row-bar"><i class="fa-solid fa-check pm-row-bar__icon" aria-hidden="true"></i> Matched</p>~', $matched);
+        self::assertMatchesRegularExpression('~<article class="card card--sm pm-row pm-row--matched is-details" data-match-target>\s*<p class="pm-row-bar"><i class="fa-solid fa-check pm-row-bar__icon" aria-hidden="true"></i> Matched</p>~', $matched);
+    }
+
+    /**
+     * A Matched view is drawn with Details on, its switch on, and each title's comparison and
+     * candidates open, and every other view of Title Matching with Details off, so the script
+     * that applies a choice remembered for the view moves nothing on a view shown as it starts.
+     * The switch names its view and that default for the script.
+     */
+    public function testAMatchedViewIsDrawnWithDetailsOnAndEveryOtherViewWithItOff(): void
+    {
+        $toDecide = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [self::row('review')], 1);
+        $matched = $this->render(new ReviewMatchesQuery(ReviewMatchesQuery::MATCHED_PREFIX . 'themoviedb', providers: self::PROVIDERS), [self::row('matched')], 1, 'Matched TMDB');
+
+        self::assertMatchesRegularExpression('~<input type="checkbox"[^>]*data-details-view="matched-themoviedb" data-details-default="on" checked>~', $matched);
+        self::assertStringContainsString('aria-pressed="true" data-row-action="details"', $matched);
+        self::assertStringContainsString('<li class="pm-candidate is-details">', $matched);
+        self::assertDoesNotMatchRegularExpression('~<input type="checkbox"[^>]* checked~', $toDecide);
+        self::assertStringContainsString('data-details-view="review" data-details-default="off"', $toDecide);
+        self::assertStringContainsString('<li class="pm-candidate">', $toDecide);
+        self::assertStringNotContainsString('is-details', $toDecide);
     }
 
     /**

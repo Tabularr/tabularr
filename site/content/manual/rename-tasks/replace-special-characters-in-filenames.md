@@ -38,7 +38,7 @@ Titles contain stars, music notes, curly apostrophes, and accented letters, and 
 
    A no-break space and the brackets 【 and 】 become spaces, and several spaces in a row become one.
 5. When nothing changed, the file is left with "The name has no character to replace".
-6. It shortens the name if *Long Name Handling* says so, and renames the file. Sidecars such as an `.en.srt` subtitle, a `.nfo`, or a picture are renamed to match. A sidecar is never a file of its own in a run of this task, because it goes along with its video, so the task monitor lists it under its video, in a row called *Sidecars* with its new name and its old name on hover, and never as a file the run could not find. A dry run lists the same row, so it names every sidecar the real run would rename, and leaves out one whose new name another file already holds, which stays where it is. The sidecar's own ending, what comes after the video's name, such as `.en.srt` or `-thumb.jpg`, is cleaned by the same rules, so `Movie.en♥.srt` becomes `Movie.en_.srt`. That happens also when the video's own name needs no change: the video keeps its name, its row says how many sidecar names were cleaned, and *Sidecars* names each one. An ending that would lose the dot or the dash that pairs it with its video keeps its name.
+6. It shortens the name if *Long Name Handling* says so, and renames the file with its sidecars, such as an `.en.srt` subtitle, a `.nfo`, or a picture, which the task monitor lists under the video in a row called *Sidecars*. A sidecar's own ending, what comes after the video's name, such as `.en.srt` or `-thumb.jpg`, is cleaned by the same rules, so `Movie.en♥.srt` becomes `Movie.en_.srt`, also when the video's own name needs no change. An ending that would lose the dot or the dash that pairs it with its video keeps its name.
 
 The task monitor lists each character it replaced, and shows its code point when you hover over it.
 
@@ -96,15 +96,15 @@ A curly apostrophe becomes `'`, and so does a straight double quote, which Windo
 
 ### Folders beside a video
 
-A folder with the video's name and `.trickplay` after it, where Jellyfin keeps its seek previews, is renamed with the video, and so is a folder with the video's name inside `Subs`, such as `Subs/Lanternfish - S02E01 - Deep Water`, as {task:3b3ffe32} renames them. A folder that two videos with the same name share, such as an `.mkv` and an `.mp4`, stays. A folder is renamed completely or not at all, so one that a program has a file open in keeps its name until a later run can rename it. On Windows, a folder inside `Subs` keeps its name when the video's new name ends in a dot or a space, because Windows keeps no folder name that ends in one.
+A folder with the video's name and `.trickplay` after it, where Jellyfin keeps its seek previews, and a folder with the video's name inside `Subs` are renamed with the video, as {task:3b3ffe32} renames them. [Folders beside a video](/manual/rename-tasks/rename-from-template#folders-beside-a-video) on the page of {task:edf12298} says when such a folder keeps its name.
 
 ### A run stopped between a video and its subtitles
 
-The task renames the video first and its subtitles, NFO file, and pictures after it. When Tabularr or the computer stops in between, the video already has its new name and the files beside it still have the old one. Tabularr writes those files down before it renames the video, so the next run of any task that changes files gives each of them the video's new name before it starts on its own files. A file whose new name another file already has keeps its name, because nothing is overwritten. A file that another program holds open, or a file on a network share that is away at that moment, keeps its old name until a later run can move it, and the log of the first run that cannot move it names the file and says why. When Tabularr still cannot move it after 30 days, it stops trying, and the log of that run names each file it leaves at the old name. Tabularr also changes the names in its library, so the next library scan has nothing to correct. With *Ask Connections to Rescan* on, that run asks the media servers to read the folder, as a finished rename does. A run that starts while another run moves those files leaves them out of its own files and says so in its log, and a dry run names each move the real run would make first, in its log, and changes nothing.
+The task renames the video first and its subtitles, NFO file, and pictures after it. When Tabularr or the computer stops in between, the next run of any task that changes files gives those files the video's new name before it starts on its own files. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of {task:edf12298} says what happens to a file that another program holds open or whose new name is taken.
 
 ## Examples
 
-Each example is the name the task gives a file with the task's defaults. A test holds these examples to the task.
+Each example is the name the task gives a file with the task's defaults.
 
 | Before | After |
 |---|---|

@@ -6,6 +6,7 @@ use PresetSite\Accounts\Session;
 use PresetSite\Reports\Report;
 use PresetSite\View\ReportView;
 use Site\View\Html;
+use Site\View\SiteUrls;
 
 /**
  * Reports a preset. It needs no account.
@@ -15,8 +16,8 @@ use Site\View\Html;
 ?>
 <div class="wrap ps-narrow ps-account">
     <h1>Report <?= Html::e($view->name) ?></h1>
-    <p>Someone of the project reads each report and looks at the preset. Three reports from different people hide it until then.</p>
-    <p>Write about a security problem to contact@tabularr.com instead.</p>
+    <p>A person from the project reads each report and looks at the preset. Three reports from different people hide it until then.</p>
+    <p>Report a security problem through <a href="<?= Html::e(SiteUrls::GITHUB . '/security/advisories/new') ?>">GitHub’s private reporting</a> instead, where it stays private until a fix is out.</p>
 <?php if ($view->isReadOnly): ?>
     <p class="ps-note">The website is read only at the moment, so no report can be taken. Write to contact@tabularr.com.</p>
 <?php else: ?>

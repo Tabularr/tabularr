@@ -109,6 +109,8 @@ final class FilterSetEquivalenceExecutionTest extends TestCase
             'title JSON name array'     => [[self::rule('title', 'genres', 'eq', ['Drama'])], [1]],
             'title metadata source'     => [[self::rule('title', 'metadata_sources', 'eq', ['themoviedb'])], [1]],
             'neq on a metadata source'  => [[self::rule('title', 'metadata_sources', 'neq', ['themoviedb'])], [2, 3, 4, 5]],
+            'a manager upstream source' => [[self::rule('title', 'metadata_sources', 'eq', ['thetvdb'])], [1]],
+            'neq on a manager upstream' => [[self::rule('title', 'metadata_sources', 'neq', ['thetvdb'])], [2, 3, 4, 5]],
             'media-server JSON array'   => [[self::rule('emby_title', 'collections', 'is_not_null')], [1]],
             'media-server list value'   => [[self::rule('emby_title', 'collections', 'eq', ['Noir'])], [1]],
             'media-server list substring' => [[self::rule('emby_title', 'collections', 'contains', ['oi'])], [1]],
@@ -265,7 +267,7 @@ final class FilterSetEquivalenceExecutionTest extends TestCase
         $materializer = $this->materializer(maxKeys: 1, maxTitleKeys: 2);
 
         self::assertTrue($materializer->materializeForRequest($state));
-        self::assertSame(['g0:rule:0' => 'tbr_filter_set_media_title_id_0'], $state->materializedFilterSets);
+        self::assertSame(['g0:rule:0' => 'tbr_filter_set_media_title_id_s1'], $state->materializedFilterSets);
         self::assertSame([1, 4], $this->runIdsQuery($state));
 
         $materializer->dropKeptSets();
@@ -280,13 +282,13 @@ final class FilterSetEquivalenceExecutionTest extends TestCase
         $state = $this->stateFor([self::rule('emby_title', 'title')]);
 
         self::assertTrue($this->materializer->materializeForRequest($state));
-        self::assertSame(['g0:rule:0' => 'tbr_filter_set_media_item_id_0'], $state->materializedFilterSets);
-        self::assertSame('11,12,31', $this->db->querySingle('SELECT GROUP_CONCAT(id) FROM (SELECT id FROM tbr_filter_set_media_item_id_0 ORDER BY id)'));
-        self::assertNull($this->db->querySingle("SELECT 1 FROM sqlite_temp_master WHERE name = 'tbr_filter_set_media_title_id_0'"));
+        self::assertSame(['g0:rule:0' => 'tbr_filter_set_media_item_id_s1'], $state->materializedFilterSets);
+        self::assertSame('11,12,31', $this->db->querySingle('SELECT GROUP_CONCAT(id) FROM (SELECT id FROM tbr_filter_set_media_item_id_s1 ORDER BY id)'));
+        self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_temp_master WHERE name LIKE 'tbr_filter_set_media_title_id_%'"));
         self::assertSame([1, 4], $this->runIdsQuery($state));
 
         $this->materializer->dropKeptSets();
-        self::assertNull($this->db->querySingle("SELECT 1 FROM sqlite_temp_master WHERE name = 'tbr_filter_set_media_item_id_0'"));
+        self::assertNull($this->db->querySingle("SELECT 1 FROM sqlite_temp_master WHERE name = 'tbr_filter_set_media_item_id_s1'"));
     }
 
     /** Dropping the kept sets leaves no filter set table on the connection. */
@@ -310,24 +312,31 @@ final class FilterSetEquivalenceExecutionTest extends TestCase
         self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_temp_master WHERE name LIKE 'tbr_filter_set_%'"));
     }
 
-    /** A set exactly at its cap retains the indexed materialized query path. */
+    /** A set exactly at its cap is kept and read through its index in runtime.db. */
     public function testSetsAtTheirCapKeepAnIndexAndExpandTitleKeys(): void
     {
         $materializer = $this->materializer(maxKeys: 2, maxTitleKeys: 2);
         $state = $this->stateFor([self::rule('music', 'album')]);
         self::assertTrue($materializer->materializeForRequest($state));
         self::assertSame([1, 3], $this->runIdsQuery($state));
-        self::assertSame(1, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_temp_master WHERE type = 'index' AND tbl_name = 'tbr_filter_set_id_0'"));
+        self::assertSame(2, $this->db->querySingle('SELECT COUNT(*) FROM tbr_filter_set_id_s1'));
+        $plan = $this->db->query('EXPLAIN QUERY PLAN SELECT id FROM tbr_filter_set_id_s1');
+        self::assertNotFalse($plan);
+        $details = '';
+        while (($step = $plan->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $details .= ' ' . (is_string($step['detail'] ?? null) ? $step['detail'] : '');
+        }
+        self::assertStringContainsString('idx_cache_query_set_keys', $details);
         $materializer->dropKeptSets();
 
         $state = $this->stateFor([self::rule('emby_title', 'title')]);
         self::assertTrue($materializer->materializeForRequest($state));
-        self::assertSame(['g0:rule:0' => 'tbr_filter_set_media_item_id_0'], $state->materializedFilterSets);
+        self::assertSame(['g0:rule:0' => 'tbr_filter_set_media_item_id_s2'], $state->materializedFilterSets);
         self::assertSame([1, 4], $this->runIdsQuery($state));
         $materializer->dropKeptSets();
     }
 
-    /** Another rule on a reused connection fills a slot of its own, and dropping removes every set. */
+    /** Another rule on a reused connection stores a set of its own, and dropping leaves no set on the connection. */
     public function testAnotherRuleFillsTheNextSlotAndDroppingRemovesEverySet(): void
     {
         $first = $this->stateFor([self::rule('music', 'album', 'eq', ['Solaris OST'])]);
@@ -340,10 +349,10 @@ final class FilterSetEquivalenceExecutionTest extends TestCase
             self::rule('general', 'encoded_library_name'),
         ]);
         self::assertTrue($this->materializer->materializeForRequest($next));
-        self::assertSame(['g0:rule:0' => 'tbr_filter_set_id_1', 'g0:rule:1' => 'tbr_filter_set_id_2'], $next->materializedFilterSets);
+        self::assertSame(['g0:rule:0' => 'tbr_filter_set_id_s2', 'g0:rule:1' => 'tbr_filter_set_id_s3'], $next->materializedFilterSets);
         self::assertSame([], $this->runIdsQuery($next));
-        self::assertSame('3', $this->db->querySingle('SELECT GROUP_CONCAT(id) FROM tbr_filter_set_id_1'));
-        self::assertSame('1', $this->db->querySingle('SELECT GROUP_CONCAT(id) FROM tbr_filter_set_id_0'));
+        self::assertSame('3', $this->db->querySingle('SELECT GROUP_CONCAT(id) FROM tbr_filter_set_id_s2'));
+        self::assertSame('1', $this->db->querySingle('SELECT GROUP_CONCAT(id) FROM tbr_filter_set_id_s1'));
         $this->materializer->dropKeptSets();
         $this->materializer->dropKeptSets();
         self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_temp_master WHERE name LIKE 'tbr_filter_set_%'"));
@@ -508,6 +517,7 @@ final class FilterSetEquivalenceExecutionTest extends TestCase
             $handler,
             new FilterConditionBuilder(),
             new ConnectionChangeProbe($database, new SqliteRunnerFactory(), $logger, $handler),
+            \Tests\Support\Web\SharedQuerySetsFixture::store($database, $logger),
             $maxKeys,
             $maxTitleKeys,
         );
@@ -535,6 +545,7 @@ final class FilterSetEquivalenceExecutionTest extends TestCase
             self::createStub(ResultHandler::class),
             new MediaTableQueryBuilder(),
             new ConnectionChangeProbe($this->mainDatabase(), new SqliteRunnerFactory(), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class)),
+            \Tests\Support\Web\SharedQuerySetsFixture::store($this->mainDatabase(), self::createStub(LoggerInterface::class)),
         );
     }
 

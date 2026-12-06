@@ -36,9 +36,9 @@ The task monitor reports "Remuxed to rewrite the statistics of 3 tracks", with a
 
 ### Undo
 
-With *Auto-accept Output* off, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
+With *Auto-accept Output* off, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs it, and *Reject* moves it to the trash, so nothing has changed.
 
-Once installed, the old file is in [the trash](/manual/tasks/trash). Its [File History](/manual/tasks/file-history) shows the remux, and *Restore* on the old version puts it back.
+With *Auto-accept Output* on, the original video moves to [the trash](/manual/tasks/trash) and the new one takes its path. [File History](/manual/tasks/file-history) records the remux as the next version, and *Restore* there puts the original back while the trash keeps it.
 
 ## What it needs
 

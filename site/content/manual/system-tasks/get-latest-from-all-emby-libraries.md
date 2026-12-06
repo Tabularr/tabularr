@@ -1,7 +1,7 @@
 ---
 title: Get Latest from All Emby Libraries
-description: Get Latest from All Emby Libraries reads every enabled Emby connection whole and reapplies the metadata priority order, with no disk walk.
-order: 18
+description: Get Latest from All Emby Libraries reads every library of each Emby connection that is turned on, without walking your folders, and applies your metadata priority order again.
+order: 16
 covers:
   - task:17fdcb5c
   - src/Tasks/System/MediaServerSyncSystemTask.php
@@ -11,7 +11,7 @@ help:
 
 ## When to use it
 
-Give it a schedule to keep Tabularr up to date with Emby on a timetable of its own. [How the Get Latest from All Libraries tasks work](/manual/system-tasks/media-server-sync) covers what it shares with the other two.
+Give it a schedule to keep Tabularr up to date with Emby on a timetable of its own. [How the Get Latest from All Libraries tasks work](media-server-sync.md) covers what it shares with the other two.
 
 ## What it does
 
@@ -33,7 +33,7 @@ It changes no file, so there is nothing to undo.
 
 <!-- task:needs 17fdcb5c -->
 
-*Run Task* does not offer it. Add it as a schedule on {page:Settings.Schedules} and use *Run Now*, or run `bin/run.php --run get-latest-from-all-emby-libraries` on the command line. It needs a Emby connection that is turned on, on {page:Settings.Connections}, and a library path that names it.
+*Run Task* does not offer it. Add it as a schedule on {page:Settings.Schedules} and use *Run Now* on its row there. It needs an Emby connection that is turned on, on {page:Settings.Connections}, and a library path that names it.
 
 ## Options
 

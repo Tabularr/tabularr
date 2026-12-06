@@ -12,6 +12,9 @@ use Site\View\ProductView;
  * screenshots, what a user shares and the preset website it is shared on, the ways to extend
  * Tabularr, the open source projects it is built with, and the download call.
  *
+ * The timeline under How it began is the website's one telling of where Tabularr came from, which
+ * the About page links to by its `how-it-began` id. It names no person and carries no byline.
+ *
  * The headline keeps each sentence on one line, so a narrow screen breaks it only between them.
  * The number of fields under "Columns from every source" is held to the column catalog by
  * `SiteHomeFieldCountTest`.
@@ -52,7 +55,7 @@ $releases = $view->releases;
             <p>Choose the columns, filter by anything in the file, and style cells by their values. Each one saves as a preset you switch in one click.</p>
         </div>
         <div class="row-trio">
-            <div class="feat top"><h3>Columns from every source</h3><p>Pick from more than 700 fields across the file, its tracks, and every connected service, and set each column's order and width.</p><?= $shots->frameHtml('column-builder', 'The Column Preset Builder', 'zoom') ?></div>
+            <div class="feat top"><h3>Columns from every source</h3><p>Pick from more than 700 distinct fields across the file, its tracks, and every connected service, and set each column's order and width.</p><?= $shots->frameHtml('column-builder', 'The Column Preset Builder', 'zoom') ?></div>
             <div class="feat top"><h3>Filters on anything</h3><p>Combine conditions from any source. Here <code>@video</code> keeps only video files, because it stands for every video file extension, and two more conditions ask for Japanese first audio and English second.</p><?= $shots->frameHtml('filter-builder', 'The Filter Preset Builder with three conditions: a file extension of @video, Japanese first audio, and English second audio, with the column picker of the last condition open on the columns grouped by source', 'zoom') ?></div>
             <div class="feat top"><h3>Styles that stand out</h3><p>Color, mark, or flag a cell by its value, or let a style draw it for you:</p><ul class="feat-list"><li>Bars and meters for sizes and scores</li><li>Stars for ratings</li><li>Flags for languages and countries</li><li>Colors on a scale from low to high</li></ul><?= $shots->frameHtml('style-builder', 'The right side of the Style Preset Builder on the Tabularr Default preset, with when each style applies, the style, and a preview of each', 'zoom') ?></div>
         </div>
@@ -141,12 +144,12 @@ $releases = $view->releases;
         <div class="row-split flip wide-copy">
             <div class="copy">
                 <h3>Names for the episodes Plex cannot match</h3>
-                <p>The <a href="/guides/connections/tabularr-metadata-provider">Tabularr Metadata Provider</a> is a custom metadata provider for Plex. When Plex cannot match an episode, Plex asks Tabularr after Plex Series, and the episode gets its name, its date, and its summary. Plex keeps everything it already has. Plex calls custom metadata providers experimental. <a href="/guides/connections/tabularr-metadata-provider">Fill in what Plex cannot match</a></p>
+                <p>The <a href="/guides/connections/tabularr-metadata-provider">Tabularr Metadata Provider</a> is a custom metadata provider for Plex, for TV shows and for movies. When Plex cannot match an episode, Plex asks Tabularr after Plex Series, and the episode gets its name, its date, and its summary. Plex keeps everything it already has. Plex calls custom metadata providers experimental. <a href="/guides/connections/tabularr-metadata-provider">Fill in what Plex cannot match</a></p>
                 <ul>
                     <li>Turn on the Tabularr Metadata Provider in the Custom Metadata Provider for Plex section of <?= Html::e(NavigationPaths::of('Settings', 'Metadata')) ?>, which shows once Show advanced is on</li>
                     <li>The Add to Plex button adds it to the Plex libraries you check</li>
-                    <li>Plex Series stays the primary provider, so it still decides which episode a file is</li>
-                    <li>To go back, choose Plex Series again as the library's agent in Plex</li>
+                    <li>Plex Series, or Plex Movie for movies, stays the primary provider, so it still decides which episode or movie a file is</li>
+                    <li>To go back, choose Plex Series or Plex Movie again as the library's agent in Plex</li>
                 </ul>
             </div>
             <?= $shots->frameHtml('plex-provider-host', 'The Custom Metadata Provider for Plex section of the Metadata settings, with the Tabularr Metadata Provider turned on, its address, and the Add to Plex button') ?>
@@ -199,8 +202,8 @@ $releases = $view->releases;
                 <h3>Every task in one picker</h3>
                 <p>Run Task opens every task Tabularr has, grouped by what it does, with a search box and a line on what each one changes.</p>
                 <ul>
-                    <li>Audio, Check, Convert, Edit, Find, and Fix</li>
-                    <li>Manage, Rename, Report, Subtitles, and System</li>
+                    <li>Audio, Check, Connections, Convert, Edit, Export, and Find</li>
+                    <li>Fix, Manage, Metadata, Rename, Subtitles, and System</li>
                     <li>Pin the ones you use to the right-click menu</li>
                 </ul>
             </div>
@@ -236,7 +239,7 @@ $releases = $view->releases;
         <div class="row-split flip">
             <div class="copy">
                 <h3>Presets from other people</h3>
-                <p>The Templates button in a preset builder opens the preset browser. Each preset shows what it holds before Import saves it as your own.</p>
+                <p>Templates… in the menu beside Preset in a preset builder opens the preset browser. Each preset shows what it holds before Import saves it as your own.</p>
                 <ul>
                     <li>The Included tab holds the templates that come with Tabularr</li>
                     <li>The Online tab lists the presets that people share on the preset website</li>
@@ -295,16 +298,17 @@ $releases = $view->releases;
         </div>
     </section>
 
-    <section class="group">
+    <section class="group" id="how-it-began">
         <div class="group-head">
             <div class="kicker">How it began</div>
             <h2>It started one file at a time</h2>
+            <p>Every step below solved what the step before it could not, and each one left something behind in Tabularr.</p>
         </div>
         <ol class="story">
             <li><div class="when">Before 2018</div><h3>Desktop tools</h3><p>MKVToolNix, HandBrake, and other GUI tools fixed one file at a time, by hand.</p></li>
             <li><div class="when">2020</div><h3>Bash scripts</h3><p>Batch scripting began, though each fix was still a command typed by hand, with the path pasted in.</p></li>
             <li><div class="when">2023</div><h3>PHP scripts</h3><p>Scripts cached the MediaInfo output in JSON files, which made larger batches and clearer console output possible.</p></li>
-            <li><div class="when">2024</div><h3>SQLite database</h3><p>JSON data moved to SQLite, and any question became a quick query.</p></li>
+            <li><div class="when">2024</div><h3>SQLite database</h3><p>JSON data moved to SQLite, and any question became a quick query, such as every episode with Japanese audio and no English subtitles.</p></li>
             <li><div class="when">2026</div><h3>Tabularr</h3><p>A table with columns you choose and data from every source made a whole library easy to manage.</p></li>
         </ol>
     </section>

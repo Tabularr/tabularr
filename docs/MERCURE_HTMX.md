@@ -341,6 +341,12 @@ A missing row is a bug in the write path, a disposition that does not update
   every tick and rereads its own state on the second, because the hub replays nothing sent
   while the tab was away. A configured hub that is unreachable still reads as configured, so
   configuration answers neither question.
+- The worker reports the socket closed on every error of the socket it holds, also while the
+  browser reconnects that socket on its own, as it does after a restart of the hub. The open
+  that follows is then a change every tab hears, so each `onMercureOpen()` listener rereads
+  what it missed. A page whose drawn state waits on a frame that can come before its stream
+  first opens, such as Settings → Script Tasks with a check still running, registers its
+  listener when it starts, so the first open rereads it as well.
 
 A region that a task's events refresh carries `data-live-morph`, and `app/live-morph` patches
 every HTMX swap into it with `app/dom-morph` rather than replacing it. A refresh then changes

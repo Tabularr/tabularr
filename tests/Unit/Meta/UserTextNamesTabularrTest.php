@@ -177,6 +177,7 @@ final class UserTextNamesTabularrTest extends TestCase
         'src/Tasks/Batch/Results/BlockedReasons.php: The app' => 'The words an earlier release stored in a run, which old runs are still matched by.',
         'site/templates/about.php: This application' => 'TMDB requires its attribution notice in its own words.',
         'deploy/notices/components.json: This application' => 'TMDB requires its attribution notice in its own words.',
+        'README.md: This application' => 'TMDB requires its attribution notice in its own words.',
     ];
 
     public function testNoTextAPersonReadsCallsTabularrTheApp(): void

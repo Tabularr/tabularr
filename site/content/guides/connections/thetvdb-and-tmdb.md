@@ -10,6 +10,7 @@ covers:
   - src/Web/Views/partials/settings/metadata/section-metadata-providers.php
   - src/Web/Views/partials/settings/metadata/section-title-matching.php
   - src/Web/Views/partials/settings/status/section-version.php
+  - src/Web/Views/pages/settings/about.php
   - src/Web/Presenters/ProviderCredit.php
   - setting:metadata.source_precedence
   - setting:metadata.field_precedence
@@ -33,7 +34,7 @@ A provider looks a title up by an ID another source already holds, such as Sonar
 | TVDB | Episode names, air dates, and runtimes, numbered the way Sonarr numbers your files. A title's original language, original title, country, release dates, certification, genres, and network |
 | TMDB | A title's original language, original title, countries, release dates, certification, genres, and TMDB rating |
 
-The *Countries* column on *Title* is filled by these two alone.
+The *Countries* column, in the *Title* group of the column list, is filled by these two alone.
 
 Each provider's own columns, under the "TMDB Title" and "TVDB Title" headings of the column list and their season and episode headings, hold more of what it knows:
 
@@ -104,7 +105,7 @@ If you would rather not answer those questions, turn {setting:metadata.match_tit
 
 {setting:metadata.provider_language} is the language TVDB and TMDB answer in, such as English (United States) or French (Canada). A title's name, its episode names, the plots, and a movie's collection come back in it where the provider holds a translation. A plot it holds in another language alone is left out. {setting:metadata.certification_country} is the country whose certification they report, such as TV-14 in the United States or 12A in the United Kingdom.
 
-Both are under *Metadata Providers* on {page:Settings.Metadata}. A library path or one title can have another language or country, and [Names and Episode Numbers in Each App](names-and-episode-numbers-in-each-app.md) shows the settings beside Plex's and Sonarr's. After a change, the next {task:dd26fdf5} fetches every title again in the new language or country, which takes about 12 minutes for a library of 9,400 movies and series. To do it now, run that task yourself.
+Both are under *Metadata Providers* on {page:Settings.Metadata}. A library path or one title can have another language or country, and [Names and episode numbers in each app](names-and-episode-numbers-in-each-app.md) shows the settings beside Plex's and Sonarr's. After a change, the next {task:dd26fdf5} fetches every title again in the new language or country, which takes about 12 minutes for each provider on a library of 9,200 titles. To do it now, run that task yourself.
 
 ## Keep more details
 
@@ -123,7 +124,7 @@ Turning *Detailed* on asks the provider again about every title of that connecti
 
 ## Keep the data up to date
 
-{task:dd26fdf5} runs every morning at 06:30, and {page:Settings.SystemSchedules} can change that. It asks each provider which titles changed since the last run and fetches only those, so the daily run stays small. The first run after an upgrade from a version that stored no plots fetches every title once, for its plots, a movie's collection, and its episodes' directors and writers. The upgrade that adds the networks, the budgets, the finales, and the other columns above has each title fetched once more over the following two weeks, a fifteenth of the library a day, so the new columns fill in over those days and no day asks a provider for the whole library.
+{task:dd26fdf5} runs every morning at 06:30, and {page:Settings.SystemSchedules} can change that. It asks each provider which titles changed since the last run and fetches only those, so the daily run stays small.
 
 TMDB's terms allow its data to be kept for six months, so the refresh fetches a title again once its data is 150 days old, and Tabularr deletes provider data older than 180 days. TVDB's data follows the same rule. A title a provider stops answering for loses that provider's data after six months, and your own services' data stays.
 
@@ -136,9 +137,9 @@ TVDB's terms ask for a credit by its name, with a direct link to thetvdb.com whe
 - The name "TheTVDB" in the line at the bottom right of a title's media panel that names the sources of its details, when TVDB gave the title details or the title comes from Sonarr, whose details come from TVDB.
 - "Candidates from TheTVDB" on *Metadata Matches*, and in *Metadata Matches* in the media panel, while they list TVDB's candidates.
 - "Metadata from TheTVDB" in each view of *Compare Providers* that lists something.
-- "Metadata provided by TheTVDB" under Credits on {page:Settings.Status}.
+- "Metadata provided by TheTVDB" in the *Metadata* section of {page:Settings.About}.
 
-TMDB's terms ask for a credit on an about page, so TMDB's logo and its notice that Tabularr uses TMDB's API without its endorsement stand under Credits on {page:Settings.Status}.
+TMDB's terms ask for a credit on an about page, so TMDB's logo and its notice that Tabularr uses TMDB's API without its endorsement stand in the *Metadata* section of {page:Settings.About}.
 
 A provider's images carry no credit of their own, as in Sonarr and Plex, which show the same images. The rights to those images stay with their owners.
 

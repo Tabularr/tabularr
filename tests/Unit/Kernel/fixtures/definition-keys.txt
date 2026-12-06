@@ -491,6 +491,7 @@ App\Web\Query\FolderGroupQueryBuilder
 App\Web\Query\MediaTableQueryBuilder
 App\Web\Query\MediaTableTitleTagRuleMatcher
 App\Web\Query\PreparedSortFiles
+App\Web\Query\SharedQuerySets
 App\Web\Query\StyleWhenQueryBuilder
 App\Web\Query\TransientCountMemo
 App\Web\Repositories\MediaTableRepository

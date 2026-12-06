@@ -75,9 +75,9 @@ Wherever *Read Only* turns something off, Tabularr says so right there and links
 |---|---|
 | {setting:general.theme} | The color scheme of every page. *Auto* follows the light or dark setting of the device you browse from. A new install opens light. The pages Tabularr shows while it cannot read its database, such as *Updating the Database* after an update, use the theme that this browser last showed on another page of Tabularr, and in a browser that has not shown one they follow the light or dark setting of the device. |
 | {setting:ui.title_tag_style} | *Simple* keeps tag chips neutral and shows each tag's color on its icon or a dot. *Colorful* fills each chip with its tag's color. |
-| {setting:ui.thin_scrollbars} | Draws slim scrollbars in the theme's color everywhere except the *Media Table*, which has its own switch on {page:Settings.MediaTable}. |
-| {setting:ui.illustrations} | Shows the robot drawings in warning and danger dialogs, in *Setup*, and on empty screens, such as the *Media Table* with no results. When this setting is off, those dialogs are plain, with a colored line across the top and a Warning or Danger label, and the empty screens show only their text. |
-| {setting:ui.mediainfo_friendly_labels} | Shows common format names, such as SRT for UTF-8 subtitles. Filters and styles match a track by its stored name or its common name, whichever this shows, and tasks match the stored names. |
+| {setting:ui.thin_scrollbars} | Draws slim scrollbars in the theme's color everywhere except the *Media Table*, which has its own switch on {page:Settings.MediaTable}. On unless you turn it off. |
+| {setting:ui.illustrations} | Shows the robot drawings in warning and danger dialogs, in {page:Setup}, and on empty screens, such as the *Media Table* with no results. When this setting is off, those dialogs are plain, with a colored line across the top and a Warning or Danger label, and the empty screens show only their text. |
+| {setting:ui.mediainfo_friendly_labels} | Shows common format names, such as SRT for UTF-8 subtitles. Filters and styles match a track by its stored name or its common name, whichever this shows, and tasks match the stored names. On unless you turn it off. |
 
 *Show All Translations* under *Friendly Format Labels* lists every name it changes.
 
@@ -99,8 +99,8 @@ The two settings in this section decide how every time in Tabularr reads and whi
 | Setting | What it does |
 |---|---|
 | {setting:server.app_address} | The address a chat or push notification links to, including `http://` or `https://`. Tabularr also accepts its host name. If blank, notifications have no link. |
-| {setting:updates.channel} | The release channel that the *Updates* card on {page:Settings.Status} follows, such as Stable. *Automatic* follows the channel this build of Tabularr came from. The row only shows when this installation has an update feed. |
-| Data Folder | Where the config file is kept, along with the databases, logs, and backups that no setting puts elsewhere. You can't change it here, because it is set with the `TABULARR_DATA_DIR` environment variable before Tabularr starts. |
+| {setting:updates.channel} | The release channel that the *Updates* card on {page:Settings.Status} follows, such as Beta. *Automatic* follows the channel this build of Tabularr came from. The row only shows when this installation has an update feed. |
+| {setting:install.data_dir} | Where the config file is kept, along with the databases, logs, and backups that no setting puts elsewhere. You can't change it here, because it is set with the `TABULARR_DATA_DIR` environment variable before Tabularr starts. |
 
 [Notifications](../../guides/monitoring/notifications.md) shows where the link appears.
 
@@ -110,8 +110,8 @@ Every setting here is advanced.
 
 | Setting | What it does |
 |---|---|
-| {setting:general.memory_breakdown} | The memory panel in the top bar lists how much memory each part of Tabularr uses. It asks the server each time the panel opens, so it starts off. |
-| {setting:memory.auto_release_enabled} | Tabularr clears its caches after it has been idle for the time below. The first page after that is slower while they fill again. |
+| {setting:general.memory_breakdown} | The memory panel in the top bar lists how much memory each part of Tabularr uses. It asks the server each time the panel opens, so it starts off. Off until you turn it on. |
+| {setting:memory.auto_release_enabled} | Tabularr clears its caches after it has been idle for the time below. The first page after that is slower while they fill again. On unless you turn it off. |
 | {setting:memory.auto_release_idle_minutes} | How long Tabularr waits with no page loads or actions before it clears its caches, from 5 to 480 minutes. |
 
 ## Web Server

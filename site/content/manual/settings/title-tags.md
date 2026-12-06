@@ -42,7 +42,7 @@ help:
   - dialog:tag-sync-preview#sync-preview
 ---
 
-A tag belongs to a whole title, a movie, a series, or an album, and applies to every file of that title. It survives a file being replaced, a rename, and a rescan. {page:Settings.Tags} is where your tags live, and {task:15411cb5} keeps them in step with the connections.
+Come here to make tags for your titles, to have rules add and remove them, and to send them to Sonarr, Radarr, and Lidarr. A tag belongs to a whole title, a movie, a series, or an album, and applies to every file of that title. It survives a file being replaced, a rename, and a rescan. {page:Settings.Tags} is where your tags live, and {task:15411cb5} keeps them in step with the connections.
 
 ## The Title Tags page
 
@@ -66,7 +66,7 @@ In a window narrower than 960 pixels, a button showing the open view replaces th
 
 ## Tags on one title
 
-*Edit Title Tags* opens from *Edit* > *Title Tags* in the title commands of the [media panel](/manual/media-table/the-detail-panel), and changes the tags of the whole title in any view. The dialog lists the tags set here first, then a section for each connection that has the title, named after that connection.
+*Edit Title Tags* opens from *Title Tags…* under *Edit* in the title commands of the [media panel](/manual/media-table/the-detail-panel), and changes the tags of the whole title in any view. The dialog lists the tags set here first, then a section for each connection that has the title, named after that connection.
 
 *Save Tags* writes the changes to those connections in one go, whatever the connection's sync settings say. Until then, a removed tag is shown with a dashed edge, and *Cancel* throws away all the pending changes.
 
@@ -176,20 +176,11 @@ which adds them all at once with their groups.
 
 ### Make a rule
 
-*New Rule* and *Edit Rule* open the same dialog. *Start From*, *Name*, and *Enabled* sit at the
-top, and under them the rule reads as one sentence: "Tag a title when *any file* among its
-`@video` files meets the conditions, and *leave the tag on* when it stops." The sentence holds
-three of the rule's choices, the conditions follow it at the dialog's full width, and the tags the
-rule gives and the connections it sends them to share the last band. In a new rule, *Start From* fills the dialog from
-a starter rule, switched off, and shows its preview. A starter's tag that doesn't exist yet
-shows under *Output Tags* as a new tag, and *Save Rule* makes it. A starter's tag that you
-archived shows there as archived, and *Save Rule* brings it back. Nothing is made or brought back
-before the rule saves, so *Cancel*, *Empty Rule*, or a save that is refused or fails leaves your
-tags as they were. *Edit Rule* shows a tag you archived after the rule was saved by its name,
-and says under *Output Tags* that the tag is archived. The rule keeps that tag through every save,
-*Enable All*, and its *On* switch, but gives it to no title and takes it from none while it is
-archived. Restore the tag from the *Archived* list on {page:Settings.Tags}, and the next
-{task:15411cb5} run applies the rule to every title again. Two rules can't share a name.
+*New Rule* and *Edit Rule* open the same dialog. *Start From*, *Name*, and *Enabled* sit at the top, and under them the rule reads as one sentence: "Tag a title when *any file* among its `@video` files meets the conditions, and *leave the tag on* when it stops." The sentence holds three of the rule's choices, the conditions follow it at the dialog's full width, and the tags the rule gives and the connections it sends them to share the last band. Two rules can't share a name.
+
+In a new rule, *Start From* fills the dialog from a starter rule, switched off, and shows its preview. A starter's tag that doesn't exist yet shows under *Output Tags* as a new tag, and *Save Rule* makes it. A starter's tag that you archived shows there as archived, and *Save Rule* brings it back. Nothing is made or brought back before the rule saves, so *Cancel*, *Empty Rule*, or a save that is refused or fails leaves your tags as they were.
+
+*Edit Rule* shows a tag you archived after the rule was saved by its name, and says under *Output Tags* that the tag is archived. The rule keeps that tag through every save, *Enable All*, and its *On* switch, but gives it to no title and takes it from none while it is archived. Restore the tag from the *Archived* list on {page:Settings.Tags}, and the next {task:15411cb5} run applies the rule to every title again.
 
 | Part | What it decides |
 |---|---|
@@ -204,7 +195,7 @@ archived. Restore the tag from the *Archived* list on {page:Settings.Tags}, and 
 
 ![An Auto Tagging rule that tags 4K titles by file name](shot:auto-tagging "Preview Matches shows the titles a rule would tag before you save it.")
 
-The field takes the same extensions and groups as the extension fields of {page:Settings.Scanning}, and the *Extension Groups* section there lists the groups, such as `@video`, `@audio`, and `@disc`. A file whose extension isn't in the field is no part of the rule. It doesn't match, it doesn't count against *every file*, and it doesn't leave its title undecided when MediaInfo hasn't read it. So a rule on subtitle tracks with `@video` looks only at a title's videos, and the cover image or the subtitle file beside them doesn't change what it decides. A new rule starts with `@video`. A rule you saved before Tabularr had this field opens with it empty and keeps looking at every file. *Save Rule* refuses a word that isn't an extension, such as `*.mkv`, and a group Tabularr doesn't have, and says why.
+The field takes the same extensions and groups as the extension fields of {page:Settings.Scanning}, and the *Extension Groups* section there lists the groups, such as `@video`, `@audio`, and `@disc`. A file whose extension isn't in the field is no part of the rule. It doesn't match, it doesn't count against *every file*, and it doesn't leave its title undecided when MediaInfo hasn't read it. So a rule on subtitle tracks with `@video` looks only at a title's videos, and the cover image or the subtitle file beside them doesn't change what it decides. A new rule starts with `@video`. A rule whose field is empty looks at every file. *Save Rule* refuses a word that isn't an extension, such as `*.mkv`, and a group Tabularr doesn't have, and says why.
 
 *Preview Matches*, in the bar under the conditions, lists the titles the rule would tag, and skips any condition you haven't given a value yet. The bar keeps the last count, and once you change the sentence or a condition, it says that the count is from before the change until you press *Preview Matches* again. Nothing in the preview is saved. The line under the count names the files the rule looks at, such as "among the @video files". *Edit as JSON* shows the conditions as text. *Save Rule* saves it. *Save Rule* refuses a condition with no value, and one that compares two fields, which only a filter can do.
 
@@ -214,9 +205,9 @@ With *no file*, a title waits as undecided while MediaInfo hasn't read one of th
 
 ### When a rule runs
 
-A title a library scan finds gets its rule tags when that scan ends. The scan runs each rule over the titles it found or changed, and no others, so it costs little. On a large library, three rules over 500 new titles took less than a fifth of a second.
+A title a library scan finds gets its rule tags when that scan ends. The scan runs each rule over the titles it found or changed, and no others, so it costs little. It takes a moment even on a large library.
 
-A saved rule, a rule turned on, and a change of its conditions apply to the whole library at the next {task:15411cb5} run, and *Run Now* applies a rule at once. The whole of that library took about a second for each rule.
+A saved rule, a rule turned on, and a change of its conditions apply to the whole library at the next {task:15411cb5} run, and *Run Now* applies a rule at once.
 
 A tag reaches Sonarr, Radarr, and Lidarr at the next {task:15411cb5} run, which also runs after *Scan & Update* for a connection that syncs its tags with Tabularr. A plain library scan sends nothing to a connection. A tag is not sent to a series, movie, or artist ID that names another title there now, as it can after the database of Sonarr, Radarr, or Lidarr was restored from a backup. The tag waits, and its line asks you to run {task:df67aee3}, which reads every title there again.
 
@@ -265,13 +256,13 @@ Tags a title with a video file or a disc image that has no English subtitle trac
 
 | Column | Track | Operator | Value | And/Or |
 |---|---|---|---|---|
-| General › *Video Count* | *Any* | `≥` | 1 | And |
+| Container › *Video Count* | *Any* | `≥` | 1 | And |
 | Subtitle › *Language Normalized* | *No Track* | `=` | *English* | And |
 | Subtitle › *Forced* | *No Track* | `≠` | *Yes* | |
 
 In the sentence: *any file* and `@video, @disc`. The two rules on *No Track* look for a file without the track, rather than for a file with another track: a file matches when none of its subtitle tracks is English and not forced. *Language Normalized* reads *English* for every English tag, such as `en`, `eng`, `en-US`, and `en-GB`, where *Language* holds the tag as the file has it, so `en` there misses `en-US`. *Forced* `≠` *Yes* counts a track whose file doesn't say whether it is forced, such as a TV recording's closed captions, as English subtitles. `@video, @disc` keeps a music album out, because it has no video and so needs no subtitles, and it leaves out a subtitle file and a cover image beside a video, which MediaInfo doesn't read. `@disc` takes in a disc image, such as an ISO file, whose subtitle tracks MediaInfo reads as it reads a video's. *Video Count* leaves out a file with a video extension that holds no picture. A video MediaInfo has read and that has no subtitle track has no English subtitles, so it is tagged. A video MediaInfo hasn't read yet leaves its title undecided until it has. A series is tagged when one of its episodes has no English subtitles, so the tag says which series to look at. These are the rules of the No English Subtitles [filter template](../media-table/filters.md), so the tag and the filter find the same titles.
 
-A rule you added from an earlier form of this starter, and never changed, takes these rules and `@video, @disc` when Tabularr updates. The other starters you added and never changed take their extensions the same way, so a copy of a starter about a video's picture, sound, or subtitles that looks at `@video` alone takes `@disc` too. Remux by File Name and Wrong Plex Match keep `@video`, because a disc image is no remux and a media server doesn't match one to an episode. A rule you changed, renamed with other conditions, gave file extensions of your own, or made yourself stays as it is. An earlier form tagged music albums. The updated rule decides that an album doesn't match, so with *Maintain* it takes the tag off the album at the next {task:15411cb5} run, and with *Add only* the tag stays until you remove it on the *Title Tags* page. A copy that takes `@disc` can tag a title whose only video is a disc image at the next run.
+Most starters about a video's picture, sound, or subtitles look at `@video, @disc`. Remux by File Name and Wrong Plex Match look at `@video` alone, because a disc image is no remux and a media server doesn't match one to an episode.
 
 #### A wrong Plex episode match
 
@@ -384,7 +375,17 @@ A workspace opens the {page:MediaTable} on one tag's titles, with its own *Colum
 
 *Export Configuration* writes your tags as JSON. *Everything* includes the tags, their groups, rules, policies, connection links, sync settings, and skipped connection tags. *Only the Tags I Pick* includes each picked tag with its group, its connection links, and every rule or policy that assigns or protects it. Which titles have a tag isn't exported. *Copy to Clipboard* and *Download File* get the result.
 
-*Import Configuration* reads that JSON from a file or the text box. The JSON is at most 2 MB, as with every *Load from File…* in Tabularr, and a larger file is refused with its size before Tabularr reads it. New tags are added, and a tag, group, rule, policy, or link that already exists here stays as it is. A rule whose conditions can't be read is left out and named, and so is one that names a library this install doesn't have. A rule the file brings that is an unchanged copy of a starter rule as an earlier Tabularr shipped it arrives as that starter reads now, so a file from before an update doesn't bring back the older rule. A rule the file adds arrives turned off, whatever the file says, because the next {task:15411cb5} would apply it and could send its tags to your connections. The message names each one. Check its conditions under [Auto Tagging](#auto-tagging) and turn it on there, and the next run covers every title. A safety policy arrives on or off as it is in the file, because it protects files. A connection still on its default sync settings takes the file's, and its own schedule arrives turned off, for you to turn on under {page:Settings.SystemSchedules}. A connection link goes to the connection with the same name and type, and one with no such connection is left out and named. A Sonarr, Radarr, or Lidarr link keeps the connection tag name the file gives it, so when that connection names the tag's number otherwise here, the link arrives stopped and waits for *Keep New Name* or *Link Another Tag*, as [A link that stops](#a-link-that-stops) says. {page:Settings.Backups} includes the same data in a settings file.
+*Import Configuration* reads that JSON from a file or the text box. The JSON is at most 2 MB, as with every *Load from File…* in Tabularr, and a larger file is refused with its size before Tabularr reads it. {page:Settings.Backups} includes the same data in a settings file. An import:
+
+- adds new tags, and leaves a tag, group, rule, policy, or link that already exists here as it is
+- leaves out a rule whose conditions can't be read, and one that names a library this install doesn't have, and names each
+- brings a rule that is an unchanged copy of a starter rule as an earlier Tabularr shipped it as that starter reads now, so a file from before an update doesn't bring back the older rule
+- turns off every rule it adds, whatever the file says, because the next {task:15411cb5} would apply it and could send its tags to your connections. The message names each one. Check its conditions under [Auto Tagging](#auto-tagging) and turn it on there, and the next run covers every title.
+- brings a safety policy on or off as it is in the file, because it protects files
+- gives a connection still on its default sync settings the file's, and its own schedule arrives turned off, for you to turn on under {page:Settings.SystemSchedules}
+- gives each connection link to the connection with the same name and type, and leaves out and names a link with no such connection
+
+A Sonarr, Radarr, or Lidarr link keeps the connection tag name the file gives it, so when that connection names the tag's number otherwise here, the link arrives stopped and waits for *Keep New Name* or *Link Another Tag*, as [A link that stops](#a-link-that-stops) says.
 
 ## Sync settings
 

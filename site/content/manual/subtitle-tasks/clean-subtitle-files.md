@@ -120,7 +120,7 @@ It is the one number worth changing, and the default suits most libraries. At 2,
 | *Repair Broken Characters* | Text saved in the wrong encoding, such as `â€™` for `'` and `Γ©` for `é` |
 | *Remove Escape Codes* | Turns a `\h` between two words into a space, removes any other `\h`, and turns `\"` into a quote |
 | *Remove Stray Cue Numbers* | Removes a number on the last row of a cue when it is within 2 of the cue's own number, as an OCR pass leaves the next cue's number |
-| *Remove Malformed Timing Lines* | Removes the number and the timing line of another cue that a malformed subtitle file left inside a cue's text, such as `299 00:15: 00:15:14,145`, and keeps the text on each side of it. It runs before every other correction, and before *Fix Subtitle Files* wraps or measures a line. A cue that only mentions a time or a number, such as "Meet me at 10:30" or "Room 299", is kept as it is, because a timing line holds a time with its milliseconds, which no line of dialogue writes |
+| *Remove Malformed Timing Lines* | Removes the number and the timing line of another cue that a malformed subtitle file left inside a cue's text, such as `299 00:15: 00:15:14,145`, and keeps the text on each side of it. It runs before every other correction, and before *Fix Subtitle Files* wraps or measures a line. A cue that only mentions a time or a number, such as "Meet me at 10:30", "Room 299", or "At 00:00:10,000 we leave.", is kept as it is, because a timing line holds more than one time alone: a cue number, an arrow or a tilde between two times, or a second time |
 
 ### Strings to Keep and Strings to Remove
 
@@ -155,7 +155,7 @@ A subtitle with a second name on disk, such as a file Sonarr hard-linked from it
 
 ### A cue between an advertisement and the dialogue stays
 
-*Adjacent Cue Removal Gap* removes a cue along with a removed neighbor only at the start or end of the file, or between two removed cues. That is cautious on purpose, so a line of dialogue right after an advertisement is never lost. A short line such as "Enjoy the show." a fifth of a second after an opening credit therefore stays when dialogue follows it, as [the second example](#a-line-after-the-opening-credit) shows. The *Clean* step of *Edit Subtitles* offers *Remove* only on a flagged cue, so it cannot remove this one either.
+*Adjacent Cue Removal Gap* removes a cue along with a removed neighbor only at the start or end of the file, or between two removed cues. That is cautious on purpose, so a line of dialogue right after an advertisement is never lost. A short line such as "Enjoy the show." a fifth of a second after an opening credit therefore stays when dialogue follows it, as [the second example](#a-line-after-the-opening-credit) shows. The *Clean* step of *Edit Subtitles* offers *Remove* only on a flagged or trimmed cue, and this one is neither, so it cannot remove it either.
 
 ### A line of dialogue beside a credit stays
 

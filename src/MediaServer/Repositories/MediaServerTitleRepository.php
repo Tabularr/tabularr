@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Repositories;
 
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SharedStrings;
 use App\Core\Database\SqlFragment;
@@ -405,6 +406,34 @@ class MediaServerTitleRepository
         $ids = array_map(static fn(array $row): int => RowCast::int($row['media_title_id'] ?? null), $rows->getValue());
 
         return Result::successWithArray(array_values(array_filter($ids, static fn(int $id): bool => $id > 0)), '', LogLevel::Debug);
+    }
+
+    /**
+     * Each media server item of a title, with its connection's key, its library, and the TMDB and
+     * TheTVDB IDs the server holds for it, which say what the server matched the title to. A
+     * connection that is off holds none here, because nothing would ask it to refresh the title.
+     *
+     * @return Result<list<array{connection: string, libraryId: string, tmdbId: string, tvdbId: string}>>
+     */
+    public function itemsOfTitle(int $mediaTitleId): Result
+    {
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT c.config_key, t.remote_library_id, t.tmdb_id, t.tvdb_id FROM mediaserver_titles t JOIN connections c ON c.id = t.connection_id WHERE t.media_title_id = :media_title_id AND +t.connection_id IN ' . ConnectionInUseSql::IN_USE_IDS,
+            [':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER]],
+            'media server items of a title',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $items = array_map(static fn(array $row): array => [
+            'connection'   => RowCast::string($row['config_key'] ?? null),
+            'libraryId'    => RowCast::string($row['remote_library_id'] ?? null),
+            'tmdbId'       => RowCast::int($row['tmdb_id'] ?? null) > 0 ? (string) RowCast::int($row['tmdb_id'] ?? null) : '',
+            'tvdbId'       => RowCast::int($row['tvdb_id'] ?? null) > 0 ? (string) RowCast::int($row['tvdb_id'] ?? null) : '',
+        ], $rows->getValue());
+
+        return Result::successWithArray($items, 'Media server items of a title read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

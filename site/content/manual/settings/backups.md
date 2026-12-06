@@ -47,8 +47,8 @@ Come here before a risky change, to take a backup you can go back to. When someo
 |---|---|
 | {setting:db_backup_dir} | The folder backups are written to. If blank, Tabularr uses `backups` in the data folder, and the hint shows that path. A folder on another disk or a network share works, because each backup is made beside the database first and moved there whole. |
 | {setting:backups.retention_count} | How many backups are kept, 4 by default. After every backup, whether scheduled, by hand, before an update, or before a restore, the oldest ones beyond this number in the backup folder are deleted. A backup counts whatever it is named, because Tabularr looks inside each `.db` and `.db.gz` file in the backup folder. A file that a restore would refuse, because it can't be read, has no schema version, or comes from a version too old or too new for this one, doesn't count and isn't deleted, so it never pushes out a backup you can restore. Other programs' files there are neither listed nor deleted, and a backup in a previous backup folder stays until you delete it. 0 keeps every backup. |
-| {setting:backups.compress} | Saves each backup as `.db.gz`, about a quarter of the size. A restore unpacks it automatically. |
-| {setting:backups.auto_backup_before_restore} | Backs up the current database before a restore replaces it, so the restore itself can be undone. A restore that waits for the next start takes another backup just before it goes through. |
+| {setting:backups.compress} | Saves each backup as `.db.gz`, about a quarter of the size. A restore unpacks it automatically. On unless you turn it off. |
+| {setting:backups.auto_backup_before_restore} | Backs up the current database before a restore replaces it, so the restore itself can be undone. A restore that waits for the next start takes another backup just before it goes through. On unless you turn it off. |
 
 ## Schedule
 
@@ -56,11 +56,11 @@ Come here before a risky change, to take a backup you can go back to. When someo
 
 ## Backup History
 
-The list shows each backup with its size and status. *Created* is a backup that finished and passed its check. *Creating* is one still being written or checked. *Stopped* is one that *Cancel* on the *Tasks* page, a restart, or an upgrade ended before it finished, and it can't be restored. The line under the list counts only the backups that finished, and the size beside the count adds every file the list shows, because each of them takes space in the backup folder. A backup contains the library database and `config.json`, with every connection's API key, every notification address, the API tokens, and the sign-in password's hash, so keep backup files as private as the database. It doesn't include the event history, the task logs, or the media files.
+The list shows each backup with its size and status. *Created* is a backup that finished and passed its check. *Creating* is one still being written or checked, which shows on top of the list as soon as it starts, also when another tab or a schedule started it, and the list changes it to *Created* by itself when it finishes. *Stopped* is one that *Cancel* on the *Tasks* page, a restart, or an upgrade ended before it finished, and it can't be restored. The line under the list counts only the backups that finished, and the size beside the count adds every file the list shows, because each of them takes space in the backup folder. A backup contains the library database and `config.json`, with every connection's API key, every notification address, the API tokens, and the sign-in password's hash, so keep backup files as private as the database. It doesn't include the event history, the task logs, or the media files.
 
 - *Create Backup* takes one now, after asking.
 - *Restore* on a row puts that backup back, and *Restore Latest* puts back the newest one that finished. Only a *Created* row has *Restore*. Both ask first, listing what they replace: the database, the libraries, the connections with their API keys, and a few preferences.
-- *Download* on a row saves that backup on the computer you are browsing from. While sign-in is on, it asks first for the *Current Password* you sign in with, because the file holds the sign-in account and every API key. The download works once, in the browser that asked for it, within a minute. Only a *Created* row has *Download*.
+- *Download* on a row saves that backup on the computer you are browsing from. While sign-in is on, it asks first for the *Current Password* you sign in with, because the file holds the sign-in account and every API key. The download starts within a minute, in the browser that asked for it, and a download manager that the browser hands it to, such as Internet Download Manager, can fetch the file in several parts at once during that minute. Only a *Created* row has *Download*.
 - *Export Library List* opens the dialog below.
 
 To restore a downloaded backup in another install, such as a new computer or a new container, copy the file into that install's backup folder, named by {setting:db_backup_dir}. It then shows in *Backup History* with *Restore*, whatever it is named.
@@ -73,7 +73,15 @@ A restore takes the install back to the moment of the backup, without a restart.
 - names the backup taken first as the point to roll back to
 - lists anything that needs your attention, such as a library path that doesn't open on this machine, or a connection whose permissions were on in the backup and are off now
 
-A schedule that came back already overdue moves to its next run instead of starting at once. A task that was waiting or running when the backup was made comes back canceled, with *The backup was restored.* as its reason, so it never runs on today's files. *Restore Complete* says how many were waiting, and you can start again any you still want. A connection the restore turns on, or checks for a library path, is read in full for that library, just as when you add it in {page:Settings.Connections}. When the restore turns a connection on or off, {task:ea85805a} then works out again the titles that connection holds, as turning it on or off in {page:Settings.Connections} does. A backup without settings, such as one made by an older version or a database file copied by hand, only brings back the database. The libraries and connections then stay as this install has them, and no connection is read again. If those libraries would drop too many of the backup's files from the library, {setting:library.bulk_delete_guard_percent} keeps the backup's libraries on hold instead, and *Libraries on Hold* in *Restore Complete* names them and offers two buttons, as [Libraries on hold](#libraries-on-hold) explains. The same happens with a backup whose settings are damaged or come from a newer version. A preset or schedule in such a backup that names a library this install doesn't have then shows *Removed Library* and doesn't fall back to another library. A backup taken before any connection was added keeps this install's connections. A connection the backup's database knows about but its settings don't have is marked *Missing* in {page:Settings.Connections}, and Tabularr keeps its data until you clear it or add the connection again.
+After a restore:
+
+- A schedule that came back already overdue moves to its next run instead of starting at once.
+- A task that was waiting or running when the backup was made comes back canceled, with *The backup was restored.* as its reason, so it never runs on today's files. *Restore Complete* says how many were waiting, and you can start again any you still want.
+- A connection the restore turns on, or checks for a library path, is read in full for that library, just as when you add it in {page:Settings.Connections}.
+- When the restore turns a connection on or off, {task:ea85805a} then works out again the titles that connection holds, as turning it on or off in {page:Settings.Connections} does.
+- A connection the backup's database knows about but its settings don't have is marked *Missing* in {page:Settings.Connections}, and Tabularr keeps its data until you clear it or add the connection again. A backup taken before any connection was added keeps this install's connections.
+
+A backup without settings, such as a database file copied by hand, only brings back the database. The libraries and connections then stay as this install has them, and no connection is read again. If those libraries would drop too many of the backup's files from the library, {setting:library.bulk_delete_guard_percent} keeps the backup's libraries on hold instead, and *Libraries on Hold* in *Restore Complete* names them and offers two buttons, as [Libraries on hold](#libraries-on-hold) explains. The same happens with a backup whose settings are damaged or come from a newer version. A preset or schedule in such a backup that names a library this install doesn't have then shows *Removed Library* and doesn't fall back to another library.
 
 A restore first makes a copy of the backup beside the database. When the disk that holds the database is too full for that copy, the restore stops before it changes anything, and the message says:
 
@@ -95,7 +103,7 @@ A restore won't start while a task is running, because what the task does after 
 
 ### Libraries on hold
 
-After such a restore, Tabularr has two lists of libraries: the backup's, in the database with their files, and this install's, in `config.json`. Until you choose one, no library, library path, or work folder can be added, changed, or removed, and trying says why, with a link. {page:Settings.Status} shows the same two buttons.
+A restore of a backup without settings, or with settings that are damaged or come from a newer version, keeps the backup's libraries on hold when this install's libraries would drop too many of the backup's files. Tabularr then has two lists of libraries: the backup's, in the database with their files, and this install's, in `config.json`. Until you choose one, no library, library path, or work folder can be added, changed, or removed, and trying says why, with a link. {page:Settings.Status} shows the same two buttons.
 
 Press *Remove Held Libraries* when the libraries were taken out of `config.json` on purpose, or press *Keep Held Libraries* when `config.json` is wrong, as it can be after a restore, and `config.json` then takes the libraries in Tabularr's database in place of its own. Each button says the same when you rest the pointer on it.
 
@@ -160,9 +168,9 @@ Check the parts you want under *Shareable Parts*. *File Contents* shows the file
 |---|---|
 | *Settings* | The preferences on the settings pages, except the few that *Libraries & Connections* and *This Machine's Settings* include. |
 | *Favorites & Recent Paths* | The folders under Favorites, with their names, icons, and groups, and the folders under Recent. An import replaces both lists. |
-| *Task Presets* | The saved option sets of tasks. A task preset from the file replaces the preset here that it was exported from, or else the preset of the same task that has the same name, and *Import Complete* names each one whose options or description the file changed under *Presets Replaced*, with its task. A file you exported from this install changes none of them, so it names none. A file from a version before Add Locking Tags became {task:5184af5c} and {task:ae01d58d} has its presets, schedules, and triggers of that task split the same way the update split this install's, and *Import Complete* says what became of each. |
+| *Task Presets* | The saved option sets of tasks. A task preset from the file replaces the preset here that it was exported from, or else the preset of the same task that has the same name, and *Import Complete* names each one whose options or description the file changed under *Presets Replaced*, with its task. A file you exported from this install changes none of them, so it names none. |
 | *Schedules* | Recurring task runs with their timing and target paths. A built-in schedule only includes its timing. |
-| *Triggers* | The webhooks other apps call, with their number, task, and presets. A trigger from a file written before a task was renamed keeps the name Tabularr gave it, its source and its task, with the task's name now, so a Sonarr trigger the file names after Sync Subtitle Files comes in named after {task:e4fe9391}. A name you wrote stays as it is. |
+| *Triggers* | The webhooks other apps call, with their ID, task, and presets. |
 | *Notifications* | Notification targets with their events and conditions. A *Script* target arrives switched off, so you switch it on where its script runs. |
 | *Saved Presets* | Column, filter, style, rename, and track title presets. A preset from the file replaces the preset here that has the same name, and *Import Complete* names each one whose settings the file changed under *Presets Replaced*. Tag workspaces stay behind. |
 | *Title Tags* | The same data as the [title tags export](title-tags.md#export-and-import). |
@@ -205,7 +213,7 @@ Two kinds of settings can stay as this install has them, and *Import Complete* s
 
 An import adds and updates. A schedule, preset, trigger, target, tag, connection, or library that isn't in the file stays as it is, and so does any part you uncheck. Favorites, recent paths, the client path mappings, and the paths of a library both installs have are replaced by the file's. A library in the file that has the name of a library here is that library, even when the two installs gave it different IDs, so it is updated and no second library of the same name appears. *Import Complete* then counts what each part brought in, and closing it reloads the page so the new settings take effect.
 
-The default column, filter, and style presets on {page:Settings.MediaTable} are matched by name, so the *Media Table* opens here with the presets of the same names. A preset that doesn't exist here is left out, and *Import Complete* names it. When none of a default's presets exist here, the default stays as it is. A default also stays as it is when an older version wrote the file, because such a file uses preset numbers that mean different presets here.
+The default column, filter, and style presets on {page:Settings.MediaTable} are matched by name, so the *Media Table* opens here with the presets of the same names. A preset that doesn't exist here is left out, and *Import Complete* names it. When none of a default's presets exist here, the default stays as it is.
 
 Libraries, connections, and presets are matched by name rather than by number, so a task preset that scans TV scans the library called TV here. This covers the options of task presets and schedules, {setting:ui.default_library}, the rules of filter and style presets and of tag rules, and a notification's libraries. Anything this install doesn't have is left out, and *Import Complete* names it:
 
@@ -213,9 +221,17 @@ Libraries, connections, and presets are matched by name rather than by number, s
 - A schedule or trigger whose preset doesn't exist here is left out, because it would run with the task's own defaults. So is one whose presets, options, or paths can't be read, which can happen after a mistake in an edited file.
 - A filter preset or a tag rule that names a library that doesn't exist here is left out entirely. A style preset is imported without the style that names it.
 - A name shared by two libraries, connections, or rename presets matches neither.
-- A file from an older version uses numbers, which mean different things here. Anything that uses one is left out.
 
-A file that isn't encrypted never starts any work by itself. A tag rule it adds arrives turned off, and so does a connection's own tag sync schedule. A tag rule this install already has by name keeps its own conditions and stays on or off as it is here, and a safety policy arrives as it is in the file, because it protects files. A schedule or trigger the file adds arrives turned off, and so does one it changes: a different task, presets, options, or paths, a different interval, or a different app calling the trigger. When the file changes a task preset's options, every schedule and trigger that uses the preset is switched off too. One the file doesn't change stays on or off as it is here, and the file can turn a schedule off but never on. A schedule is left out when this install doesn't have its task, or when it runs more often than {setting:schedules.minimum_interval_minutes} on {page:Settings.Tasks} allows. A schedule of a task that can't run on a schedule, such as {task:48523bc2}, arrives turned off from any file, an encrypted one too, and *Import Complete* says why. *Import Complete* names each one under *Schedules, Triggers, and Tag Rules Switched Off*, so you can check what it does and switch it on. An encrypted file keeps its schedules, triggers, and tag rules on or off as they are in the file, and the next {task:15411cb5} applies each tag rule that arrives on to every title.
+A file that isn't encrypted never starts any work by itself:
+
+- A tag rule it adds arrives turned off, and so does a connection's own tag sync schedule. A tag rule this install already has by name keeps its own conditions and stays on or off as it is here.
+- A safety policy arrives as it is in the file, because it protects files.
+- A schedule or trigger the file adds arrives turned off, and so does one it changes: a different task, presets, options, or paths, a different interval, or a different app calling the trigger. When the file changes a task preset's options, every schedule and trigger that uses the preset is switched off too.
+- One the file doesn't change stays on or off as it is here, and the file can turn a schedule off but never on.
+
+A schedule is left out when this install doesn't have its task, or when it runs more often than {setting:schedules.minimum_interval_minutes} on {page:Settings.Tasks} allows. A schedule of a task that can't run on a schedule, such as {task:48523bc2}, arrives turned off from any file, an encrypted one too, and *Import Complete* says why. *Import Complete* names each one under *Schedules, Triggers, and Tag Rules Switched Off*, so you can check what it does and switch it on.
+
+An encrypted file keeps its schedules, triggers, and tag rules on or off as they are in the file, and the next {task:15411cb5} applies each tag rule that arrives on to every title.
 
 An import that fails stops there, and the message says which parts were already applied. Those parts stay. Fix what the message names, and import the file again.
 
@@ -225,7 +241,7 @@ A trigger keeps its ID, so the webhook URL in Sonarr, Radarr, Lidarr, or Bazarr 
 Each trigger has an ID of 32 letters and digits, which is part of its URL, such as `/hooks/triggers/5be08c21d9f84a7a8e0f3c6d2b1a9e47/radarr-clean-subtitle-files`. Tabularr finds the trigger by that ID alone, and the name at the end is only there for you to read. A call to an ID that doesn't exist here starts nothing.
 <!-- /fold -->
 
-A file exported by an older version of Tabularr still imports, and its favorites and recent paths arrive under *Favorites & Recent Paths*. A file from a newer version asks you to update first.
+A file exported by an older version of Tabularr still imports. A file from a newer version asks you to update first.
 
 ## Pitfalls
 
@@ -304,7 +320,7 @@ The default folder is next to the database. Point {setting:library_list_dir} at 
 
 ### A backup on another computer
 
-A backup belongs to this machine. Use a settings file to move your setup to another install. A shareable file leaves out this machine's folders and every secret, and a file with *Encrypted Parts* checked includes them.
+A backup restored on another install brings back the database, the libraries, and the connections, but that install keeps its own folders, tool paths, server, and security settings, so *Restore Complete* lists each library path that doesn't open there. To move only your setup, and not what Tabularr knows about your media, use a settings file instead. A shareable file leaves out this machine's folders and every secret, and a file with *Encrypted Parts* checked includes them.
 
 ### The encrypted file's password is lost
 
@@ -312,7 +328,7 @@ Nothing can open the file without it. Export a new one from the old install, if 
 
 ### A webhook fires the wrong task after an import
 
-The trigger it calls arrived at a different URL, because a trigger here already had its name, or because the file was exported before triggers had IDs. *Import Complete* named the new URL, and the trigger's row on {page:Settings.Triggers} says its URL changed. Choose *Copy URL* in its menu, and paste the URL into the webhook of the calling app.
+The trigger it calls arrived at a different URL, because a trigger here already had its name. *Import Complete* named the new URL, and the trigger's row on {page:Settings.Triggers} says its URL changed. Choose *Copy URL* in its menu, and paste the URL into the webhook of the calling app.
 
 ### A folder or tool path did not come across
 

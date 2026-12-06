@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
+use App\Library\Merge\MetadataSourceCounts;
 use App\Library\Rename\FilenameTemplateTokenTable;
 use App\Library\Rename\TemplateFieldValueSource;
 use App\MediaTable\Fields\FieldValueNames;
@@ -128,7 +129,7 @@ final class CatalogTemplateFieldValueSource implements TemplateFieldValueSource
             $codes = Json::decodeValue((string) $value, $error);
 
             return $error === null && is_array($codes)
-                ? implode(', ', array_map(static fn(int|string $code): string => FieldValueNames::nameOf($key, (string) $code), array_keys($codes)))
+                ? implode(', ', array_map(static fn(string $code): string => FieldValueNames::nameOf($key, $code), MetadataSourceCounts::withUpstreams(array_map(strval(...), array_keys($codes)))))
                 : $value;
         }
         $group = Cast::toString($column['group'] ?? '');

@@ -13,7 +13,14 @@ final readonly class ShowOrder
      * The id a show lists for an order its library names in another way: a Plex library calls
      * TheTVDB's aired order `aired`, and a show that Plex refreshed calls it `tvdbAiring`.
      */
-    public const array LIBRARY_ORDERS = ['aired' => 'tvdbAiring'];
+    public const array LIBRARY_ORDERS = [self::LIBRARY_ALTERNATE => 'tvdbAiring'];
+
+    /**
+     * The id of the library order Plex names Alternate since it dropped TheTVDB. A show on Library
+     * default in such a library follows TheTVDB's aired order, which Plex then names "Deprecated -
+     * TheTVDB (Aired)" in the show's own list, and does not choose an order by its files.
+     */
+    public const string LIBRARY_ALTERNATE = 'aired';
 
     /**
      * The names of the two orders a library can follow, for a show whose list leaves one out, in

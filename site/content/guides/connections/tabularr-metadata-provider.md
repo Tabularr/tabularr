@@ -93,7 +93,7 @@ A picture you chose for an episode in Plex stays through every refresh, because 
 - *Plex Series* or *Plex Movie* stays the primary provider, so it still decides which show a folder is, which episode a file is, and which movie a file is. Tabularr never moves a file to another episode, and it never renames a file.
 - What Plex already has stays as it is: titles, summaries, posters, and matches.
 - Tabularr sends no picture except TMDB's still image of an episode. It sends no ratings, no IDs, and nothing for music.
-- The people Tabularr names are the ones the Media page shows: the cast, the directors, the writers, and the producers of a show or a movie, and the directors and writers of an episode.
+- The people Tabularr names are the ones the {page:MediaTable} shows: the cast, the directors, the writers, and the producers of a show or a movie, and the directors and writers of an episode.
 - Watched marks, positions, ratings, and locked fields stay as they are, and so does every collection a show or a movie is in. A show or a movie that *Plex Series* or *Plex Movie* gave no collection goes into the collection Tabularr names, which Plex creates in the library when it has none of that name.
 - Tabularr answers only about a show, a movie, or an episode it is sure of. One it is unsure of, such as a movie found by its name alone, gets nothing, and Plex leaves it as it was.
 - A field you locked in Plex keeps your text through every refresh, even with Tabularr dragged first, such as a summary you wrote for a movie or a title you wrote for an episode.
@@ -284,7 +284,7 @@ Plex matches every show and episode again under Tabularr's IDs, which is why you
 - Moving the library back to an agent with *Plex Series* as its primary provider and refreshing it brings back the marks of both libraries, and every GUID, ID, title, summary, and chosen poster.
 - Plays made in the second library meanwhile are added to the old ones, so a play count becomes the sum of both.
 
-Tabularr warns about such a library on {page:Settings.Status}, on {page:Settings.Events}, and beside the library in the *Add to Plex* dialog. A library of movies on an agent with Tabularr as its primary provider gets the same warning. {task:56b77da5} waits while any library has Tabularr as its primary provider, because a restore made then doubles every play count once the library moves back. {task:56b77da5} with *Clear Marks Not in the Save* turned on lowered every count back to the save's, so it is the repair for doubled counts.
+Tabularr warns about such a library on {page:Settings.Status}, on {page:Settings.Events}, and beside the library in the *Add to Plex* dialog. A library of movies on an agent with Tabularr as its primary provider gets the same warning. {task:56b77da5} waits while any library has Tabularr as its primary provider, because a restore made then doubles every play count once the library moves back. {task:56b77da5} with *Clear Marks Not in the Save* turned on lowers every count back to the save's, so it is the repair for doubled counts.
 
 ### A library that moves to another primary provider
 
@@ -308,6 +308,8 @@ This page does not cover these, because Plex has not said how they behave with a
 2. Choose *Refresh Metadata* from the show's menu, or wait until the refresh of the whole library has passed it.
 3. Open the episode. It now has its name, its date, and a summary.
 
+You do not need to refresh a show or a movie in Plex after you choose its match on {page:ReviewMatches}. When you confirm a candidate there, Tabularr fetches the title from TMDB or TVDB and then asks each Plex that takes the title's text from Tabularr to refresh it, and the line after *Confirm* says so. When that Plex has matched the title to another show or movie, the line says that too, because Tabularr's text follows the match Plex holds, so choose *Fix Match* in the show's or the movie's menu in Plex to change it.
+
 In Tabularr, *Last Asked* on {page:Settings.Metadata} first says how many seasons Tabularr has answered with text since the address was made, such as "Tabularr has answered 16 seasons since this address was made.", and then says for each Plex server when it asked last, such as "Plex on Attic asked on 2026-11-28 09:18:05." Open the page again to see the newest answer.
 
 *Show Recent Requests* beside it opens *Recent Requests*, which starts closed, and *Hide Recent Requests* closes it again. The list shows what each Plex server asked in the last seven days, newest first, and each row holds these:
@@ -320,9 +322,16 @@ In Tabularr, *Last Asked* on {page:Settings.Metadata} first says how many season
 
 An answer that left fields out says how many, such as "Answered with 1 item. 2 fields were left out, because TVDB's text needs a key of your own in the TVDB connection." Choose a server or an answer above the list to see only those. The list keeps no address and no token.
 
-On the Media page, the column template *Tabularr Metadata Provider* shows the fields Tabularr sends of each show or movie and the *Not Sent by Tabularr* columns of the Plex groups, which name each field that Tabularr shows and leaves out. Point at a cell to read why.
+In the {page:MediaTable}, the column template *Tabularr Metadata Provider* shows the fields Tabularr sends of each show or movie and the *Not Sent by Tabularr* columns of the Plex groups, which name each field that Tabularr shows and leaves out. Point at a cell to read why.
 
-Tabularr knows a Plex that it has a connection to by the network address its requests come from. Such a request is listed under the name of its connection, such as Plex on Attic, and choosing that name in the server list above the list shows only that Plex's requests. When two of your Plex servers run on one machine, their requests come from one address, so Tabularr tells them apart by the ID each Plex sends with its requests. When Plex runs in a container on the computer that Tabularr runs on, on Docker's own network, its requests come from the container's address on that network, which your connection does not name, so Tabularr knows it by the ID it sends instead, once saving the connection or a sync has recorded that ID. When your connection names the computer by a name rather than by its address, Tabularr looks the name up in the background, so a Plex whose connection you saved a moment ago is known within a few seconds. A request from any other address is listed under the name it gave and says that it did not come from the address of a Plex connection. If your own Plex's requests say that, Tabularr reaches Plex at another address than the one Plex's requests come from, for example when Plex reaches Tabularr through a reverse proxy that is not listed under {setting:security_trusted_proxies} on {page:Settings.Security}. Tabularr still answers them, but they share the allowance described under [How long it takes](#how-long-it-takes) with every other caller.
+Tabularr knows each Plex that it has a connection to, and lists its requests under that connection's name, such as Plex on Attic. Choosing that name in the server list above the list shows only that Plex's requests. Tabularr knows a Plex in one of these ways:
+
+- By the network address its requests come from, which is the address the connection names.
+- By the ID each Plex sends with its requests, when two of your Plex servers run on one machine and so share one address.
+- By that ID as well, when Plex runs in a container on Docker's own network on the computer that runs Tabularr, so its requests come from an address the connection does not name. Tabularr learns the ID once saving the connection or a sync has recorded it.
+- By the address its name stands for, when the connection names the computer by a name. Tabularr looks the name up in the background, so a Plex whose connection you saved a moment ago is known within a few seconds.
+
+A request from any other address is listed under the name it gave and says that it did not come from the address of a Plex connection. If your own Plex's requests say that, Tabularr reaches Plex at another address than the one Plex's requests come from, for example when Plex reaches Tabularr through a reverse proxy that is not listed under {setting:security_trusted_proxies} on {page:Settings.Security}. Tabularr still answers them, but they share the allowance described under [How long it takes](#how-long-it-takes) with every other caller.
 
 ## How long it takes
 
@@ -384,7 +393,7 @@ A restore made while a library had Tabularr as its primary provider counts every
 
 ### Plex answered HTTP 400
 
-The whole message was "Plex answered HTTP 400. An unknown network error occurred while trying to reach the provider URL." Plex could not reach the address under *Address for Plex*. Enter and save an address that Plex's own computer or container reaches, as [Check the address for Plex](#check-the-address-for-plex) explains, and check that {page:Settings.Security} lets it in. Then choose *Add to Plex* again.
+The message reads "Plex answered HTTP 400. An unknown network error occurred while trying to reach the provider URL." Plex could not reach the address under *Address for Plex*. Enter and save an address that Plex's own computer or container reaches, as [Check the address for Plex](#check-the-address-for-plex) explains, and check that {page:Settings.Security} lets it in. Then choose *Add to Plex* again.
 
 ### Plex knows this provider under another host
 

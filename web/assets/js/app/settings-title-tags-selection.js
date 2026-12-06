@@ -13,6 +13,7 @@
 
 import {countText, formatCount} from "app/count-formatter";
 import {openMenu} from "app/menu-controller";
+import {opensTowardStart, pinPopoverToAnchor} from "app/popover-anchor";
 import {postToPane} from "app/settings-title-tags-dialogs";
 
 /** The class a checked row wears. */
@@ -202,7 +203,9 @@ const escapeLayers = new WeakMap();
 
 /**
  * Opens one of the bar's menus under its button. It is fixed to the viewport, because the
- * table card clips what overflows it.
+ * table card clips what overflows it, and held inside the window, opening toward the side with
+ * more room, because a button near the bar's right end in a narrow window would otherwise hang
+ * its menu past the window's edge.
  *
  * @param {HTMLElement} pane
  * @param {HTMLElement} button
@@ -214,10 +217,8 @@ function openPopup(pane, button, id) {
     if (!popup) {
         return;
     }
-    const rect = button.getBoundingClientRect();
-    popup.style.top = Math.round(rect.bottom + 4) + "px";
-    popup.style.left = Math.round(rect.left) + "px";
     popup.hidden = false;
+    pinPopoverToAnchor(button, popup, {below: true, end: opensTowardStart(button)});
     button.setAttribute("aria-expanded", "true");
     // The menu controller closes any other open menu and closes this one on an outside
     // click. Escape closes it alone and returns focus to its button.

@@ -302,7 +302,7 @@ fn main() {
     // skipped. The fallback is the installed app on 7676 rather than doing nothing, so a
     // mistyped --port opened a window onto a different installation that looked like the one
     // asked for. args.rs records the measurement before loosening this.
-    let launch = match args::parse(std::env::args().skip(1)) {
+    let launch = match args::texts(std::env::args_os().skip(1)).and_then(args::parse) {
         Ok(launch) => launch,
         Err(complaint) => {
             args::refuse(&complaint);
@@ -543,7 +543,7 @@ fn main() {
                 std::thread::spawn(move || {
                     let inner = handle.clone();
                     let _ = handle.run_on_main_thread(move || {
-                        answer_a_second_launch(&inner, true);
+                        answer_a_second_launch(&inner, true, Asker::ThisProcess);
                     });
                 });
             }
@@ -658,7 +658,7 @@ fn on_tray_menu(app: &tauri::AppHandle, id: &str) {
             std::thread::spawn(move || {
                 let inner = handle.clone();
                 let _ = handle.run_on_main_thread(move || {
-                    answer_a_second_launch(&inner, focus);
+                    answer_a_second_launch(&inner, focus, Asker::ThisProcess);
                 });
             });
         }
@@ -987,6 +987,12 @@ fn kept_port_note(argv: &[String], own: u16) -> Option<String> {
 /// `argv` is the later launch's whole argument list, its own path first.
 fn answer_another_launch(app: &tauri::AppHandle, argv: &[String]) {
     let kept = app.try_state::<Arc<Shell>>().and_then(|shell| kept_port_note(argv, shell.endpoint.port()));
+    // The launch's activation token, taken now so a later raise that no launch asked for gets
+    // none. Only Linux carries one. See `focus_a_window`.
+    #[cfg(not(target_os = "macos"))]
+    let token = tauri_plugin_single_instance::activation_token(app);
+    #[cfg(target_os = "macos")]
+    let token: Option<String> = None;
     let front_first = match what_a_later_launch_asks(argv, A_LAUNCH_OPENS_ANOTHER_WINDOW) {
         LaterLaunch::Nothing => return,
         LaterLaunch::TellEveryWindow(event) => {
@@ -1024,7 +1030,7 @@ fn answer_another_launch(app: &tauri::AppHandle, argv: &[String]) {
     let handle = app.clone();
     std::thread::spawn(move || {
         let _ = handle.clone().run_on_main_thread(move || {
-            let shown = answer_a_second_launch(&handle, front_first);
+            let shown = answer_a_second_launch(&handle, front_first, Asker::LaterLaunch(token));
             if let (Some(window), Some(kept)) = (shown, kept) {
                 say_which_port_was_kept(&window, kept);
             }
@@ -1037,6 +1043,17 @@ fn answer_another_launch(app: &tauri::AppHandle, argv: &[String]) {
     appkit::bring_to_front();
 }
 
+/// What asks for a window to come forward.
+enum Asker {
+    /// A later launch of the app, with the activation token it carried on Linux. Only Linux
+    /// reads the token, and the other systems carry none.
+    LaterLaunch(#[cfg_attr(not(target_os = "linux"), allow(dead_code))] Option<String>),
+    /// This process itself: an item of the Linux tray's menu, or the Dock icon of the Mac app.
+    /// The Windows tray icon is the supervisor's, which reaches the window by a launch.
+    #[cfg_attr(target_os = "windows", allow(dead_code))]
+    ThisProcess,
+}
+
 /// Front a window or open another, for a launch or a tray item while this process is running.
 ///
 /// `front_first` is true for everything that shows the app, which opens a window only when none
@@ -1044,9 +1061,9 @@ fn answer_another_launch(app: &tauri::AppHandle, argv: &[String]) {
 /// Windows, and the New Window item of the Linux and macOS tray.
 ///
 /// It returns the window it opened or brought forward.
-fn answer_a_second_launch(app: &tauri::AppHandle, front_first: bool) -> Option<WebviewWindow> {
+fn answer_a_second_launch(app: &tauri::AppHandle, front_first: bool, asker: Asker) -> Option<WebviewWindow> {
     if front_first {
-        if let Some(window) = focus_a_window(app) {
+        if let Some(window) = focus_a_window(app, &asker) {
             return Some(window);
         }
     }
@@ -1060,7 +1077,7 @@ fn answer_a_second_launch(app: &tauri::AppHandle, front_first: bool) -> Option<W
             eprintln!("[shell] a second window could not be opened: {error}");
 
             // Fall back to fronting a window, so the launch does something.
-            focus_a_window(app)
+            focus_a_window(app, &asker)
         }
     }
 }
@@ -1151,8 +1168,9 @@ fn open_window_at(
 ///
 /// All three calls run, in this order: `unminimize` for a window minimized to the taskbar,
 /// `show` for one hidden outright, and `set_focus` to raise it. Each is a no-op when it does
-/// not apply, and skipping any of them leaves a case where Open appears to do nothing.
-fn focus_a_window(app: &tauri::AppHandle) -> Option<WebviewWindow> {
+/// not apply, and skipping any of them leaves a case where Open appears to do nothing. On Linux
+/// a later launch raises the window with its activation token in place of `set_focus`.
+fn focus_a_window(app: &tauri::AppHandle, asker: &Asker) -> Option<WebviewWindow> {
     let windows = app.webview_windows();
 
     let preferred = app
@@ -1166,6 +1184,17 @@ fn focus_a_window(app: &tauri::AppHandle) -> Option<WebviewWindow> {
     let window = window?;
     let _ = window.unminimize();
     let _ = window.show();
+    // On Linux a later launch raises the window with its own activation token, because KWin
+    // refuses `set_focus`, which carries this process's last input time, and marks the taskbar
+    // button instead. See `gtk_window::raise_for_launch`.
+    #[cfg(target_os = "linux")]
+    if let Asker::LaterLaunch(token) = asker {
+        if gtk_window::raise_for_launch(&window, token.as_deref()) {
+            return Some(window);
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = asker;
     let _ = window.set_focus();
 
     Some(window)
