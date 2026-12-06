@@ -806,6 +806,9 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
         $this->insert('connections', ['id' => 2, 'config_key' => 'radarr', 'name' => 'Radarr', 'type' => 'radarr']);
         $this->insert('mediamanager_files', ['media_file_id' => 1, 'connection_id' => 2, 'service' => 'radarr', 'remote_file_id' => '1', 'quality_name' => 'Bluray-1080p', 'edition' => 'Extended Cut', 'created_at' => $now, 'updated_at' => $now]);
         self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Extended Cut</bdi></span><span class="ns-video-detail"><bdi>Bluray-1080p</bdi></span></span>', $video(), 'What Radarr holds comes before what the name says.');
+
+        $this->db->exec('UPDATE connections SET enabled = 0 WHERE id = 2');
+        self::assertSame('<span class="ns-video"><span class="ns-video-name"><bdi>Director&#039;s Cut</bdi></span><span class="ns-video-detail"><bdi>WEBDL-720p</bdi></span></span>', $video(), 'A Radarr turned off gives the video nothing.');
     }
 
     /** Writes `$text` as the row's subtitle file and keeps the hash of its bytes on the row, as a scan would. */

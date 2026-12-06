@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Repositories;
 
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -99,9 +100,9 @@ class NewSubtitleDetailsRepository
      * from another video of the same movie, by video id. A length or a frame rate that no scan has
      * read is null.
      *
-     * The edition and the quality, such as Extended Cut and Bluray-1080p, are what Radarr or Sonarr
-     * holds for the file, else what Tabularr read from its name, in the order the rename templates
-     * read them. The resolution is the one the name gives, else the one MediaInfo measured of the
+     * The edition and the quality, such as Extended Cut and Bluray-1080p, are what a Radarr or
+     * Sonarr connection that is turned on holds for the file, else what Tabularr read from its name,
+     * in the order the rename templates read them. The resolution is the one the name gives, else the one MediaInfo measured of the
      * first video track, as a quality name rates a picture of that size. Each is null when nothing
      * holds it.
      *
@@ -114,12 +115,13 @@ class NewSubtitleDetailsRepository
         if ($videoIds === [] || $idList === null) {
             return Result::successWithArray([]);
         }
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal column name */
         $rows = $this->runner->fetchAll(
             "SELECT mf.id, mf.filename, mf.file_size, mf.file_mtime, g.duration,
                     vt.frame_rate, vt.width, vt.height, r.resolution AS release_resolution,
-                    coalesce((SELECT trim(mm.edition) FROM mediamanager_files mm WHERE mm.media_file_id = mf.id AND trim(coalesce(mm.edition, '')) <> '' ORDER BY mm.id LIMIT 1),
+                    coalesce((SELECT trim(mm.edition) FROM mediamanager_files mm WHERE mm.media_file_id = mf.id AND trim(coalesce(mm.edition, '')) <> '' AND " . ConnectionInUseSql::predicate('mm.connection_id') . " ORDER BY mm.id LIMIT 1),
                              nullif(trim(r.edition), '')) AS edition,
-                    coalesce((SELECT trim(mm.quality_name) FROM mediamanager_files mm WHERE mm.media_file_id = mf.id AND trim(coalesce(mm.quality_name, '')) <> '' ORDER BY mm.id LIMIT 1),
+                    coalesce((SELECT trim(mm.quality_name) FROM mediamanager_files mm WHERE mm.media_file_id = mf.id AND trim(coalesce(mm.quality_name, '')) <> '' AND " . ConnectionInUseSql::predicate('mm.connection_id') . " ORDER BY mm.id LIMIT 1),
                              nullif(trim(r.quality_name), '')) AS quality
                FROM media_files mf
                LEFT JOIN mediainfo_general_tracks g ON g.media_file_id = mf.id
