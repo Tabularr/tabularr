@@ -904,7 +904,7 @@ async function lookForNewOrders(button) {
     /** @type {HTMLButtonElement} */ (button).disabled = false;
     const sentences = [];
     if (fetched > 0) {
-        sentences.push("Tabularr fetched the orders of " + countText(fetched, "series", "series") + " from The Movie Database again.");
+        sentences.push("Tabularr fetched the orders of " + countText(fetched, "series", "series") + " from TMDB again.");
     }
     sentences.push(refreshNote(refreshed, allowed));
     say(root, [...sentences, ...new Set(problems)].join(" "), {tone: problems.length > 0 ? "warning" : ""});

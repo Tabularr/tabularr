@@ -166,7 +166,7 @@ $commit = match ($mode) {
                     <?php if ($several): ?></div><?php endif; ?>
                 <?php endif; ?>
                 <?php if ($mode === SetEpisodeOrderController::PIN): ?>
-                    <?= Callout::html('Plex offers TVDB data ' . ViewEscape::escape($dates->untilDay(EpisodeOrderLine::OFFERED_UNTIL_DAY)) . ', and said that the TVDB data a series already has stays after that day. What Plex does with a pinned series after that day has not been seen yet.', CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
+                    <?= Callout::html(ViewEscape::escape(EpisodeOrderLine::tvdbDataWarning($dates)), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
                 <?php endif; ?>
                 <?= InlineStatus::html('', attributes: ['data-set-order-status' => true, 'role' => 'status']) ?>
             </div>

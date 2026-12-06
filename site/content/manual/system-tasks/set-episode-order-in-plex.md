@@ -146,7 +146,7 @@ The dialog names each account whose marks can be neither saved nor restored, suc
 
 ### Plex no longer gets new data from TVDB
 
-Since December 3, 2026, Plex gets no new data from TVDB. What Plex already holds for a series stays, and the change is about what comes after, which is new seasons and new episodes. [Plex after TVDB](../../guides/connections/plex-after-thetvdb.md) explains which of your series that touches and what each way forward costs.
+Since December 3, 2026, Plex gets no new data from TVDB. What Plex already holds for a series stays, and the change is about what comes after, which is new seasons and new episodes. What Plex does with a series pinned to TVDB since then is not known yet, and the dialog of *Pin to TVDB* says so. [Plex after TVDB](../../guides/connections/plex-after-thetvdb.md) explains which of your series that touches and what each way forward costs.
 
 ### It takes a while
 

@@ -150,7 +150,7 @@ final class SettingsTrashViewTest extends TestCase
         $html = $this->renderPage();
 
         self::assertStringContainsString(
-            '<div id="trash-filters" class="card card--flush" data-settings-form-exclude>',
+            '<div id="trash-filters" class="card card--flush card--clip" data-settings-form-exclude>',
             $html,
         );
         self::assertStringNotContainsString('<form id="trash-filters"', $html);

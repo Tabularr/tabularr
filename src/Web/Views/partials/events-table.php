@@ -67,7 +67,7 @@ foreach (EventDomain::cases() as $domain) {
         <?= $filtered ? 'No events match these filters.' : 'No events yet.' ?>
     </p>
 <?php else: ?>
-    <table class="data-table data-table--share data-table--log data-table--inset">
+    <table class="data-table data-table--share data-table--log data-table--inset data-table--sticky">
         <thead>
             <tr>
                 <th class="data-table__fit">Time<?= DataTable::reserve($dateFormatter?->widestEventTimes() ?? []) ?></th>

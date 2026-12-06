@@ -104,7 +104,7 @@ When filters hide some of a folder's files, the dialog says how many and offers 
 
 ## Trashed Files
 
-*Trashed Files* on {page:Settings.Trash} lists everything Tabularr moved to the trash, but not files another program put there. Each file you or a task deleted has a row, and so does each backup copy a task kept, such as a subtitle before a fix.
+*Trashed Files* on {page:Settings.Trash} lists everything Tabularr moved to the trash, but not files another program put there. Each file you or a task deleted has a row, and so does each backup copy a task kept, such as a subtitle before a fix. The filters, the search box, and the column headings stay pinned under the page's title and *Save* while you scroll down the list. In a narrow window, where each file is a block of its own with no column headings, the filters and the search box stay pinned alone.
 
 | Column | Shows |
 |---|---|

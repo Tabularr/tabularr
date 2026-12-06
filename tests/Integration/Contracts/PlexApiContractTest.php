@@ -146,6 +146,7 @@ final class PlexApiContractTest extends TestCase
             self::createStub(\App\MediaServer\ProviderSetup\ProviderPrimaryLibraries::class),
             new \App\Connections\Plex\ProviderSetup\PlexProviderAgentLibraries(self::createStub(\App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient::class)),
             self::createStub(\App\MediaServer\ProviderSetup\ProviderAgentLibraries::class),
+            self::createStub(\App\MediaServer\Repositories\MediaServerLibraryRepository::class),
         );
         $run = MediaServerSyncRun::start(
             new Connection('plex', 'Plex', 'plex', true, 'plex.fixture', 32400, false, '', self::TOKEN, ''),
