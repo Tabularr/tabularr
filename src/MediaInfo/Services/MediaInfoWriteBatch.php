@@ -18,6 +18,9 @@ use App\MediaInfo\Models\MediaInfoRecord;
  * that hears that a file was read reads its row, and the row is in the database only once its
  * transaction commits.
  *
+ * A write that finds another connection writing keeps the records and the calls, and the reads
+ * go on, until {@see mayKeep()} says it must wait.
+ *
  * A process that ends before a write loses the records it held. Each of those files keeps the
  * MediaInfo it had before, which a changed file, given a row of its own by the walk, does not
  * have, so the next scan reads it again.
@@ -40,6 +43,24 @@ final class MediaInfoWriteBatch
         unset($this->records[$mediaFileId]);
         $this->records[$mediaFileId] = $record;
         $this->heldSince ??= $now;
+    }
+
+    /**
+     * Whether a write of `$held` records may keep them when another connection holds the write
+     * lock, rather than wait for it. Past {@see SettingsRegistry::MEDIAINFO_WRITE_HELD_MOST_FILES}
+     * records, and at the end of a run, a write waits as every write does, because SQLite gives a
+     * waiting writer no turn and the lanes' writes could otherwise keep the records from ever
+     * being written.
+     */
+    public static function mayKeep(int $held, bool $finish): bool
+    {
+        return !$finish && $held < SettingsRegistry::MEDIAINFO_WRITE_HELD_MOST_FILES;
+    }
+
+    /** How many records are held. */
+    public function count(): int
+    {
+        return count($this->records);
     }
 
     /** Whether a record of the file is held. */
@@ -68,18 +89,27 @@ final class MediaInfoWriteBatch
     }
 
     /**
-     * The records held, in the order they came, and the hook calls held, which then stay held no
-     * longer.
+     * The records held, in the order they came.
      *
-     * @return array{list<MediaInfoRecord>, list<array{int, string}>}
+     * @return list<MediaInfoRecord>
      */
-    public function take(): array
+    public function records(): array
     {
-        $taken = [array_values($this->records), $this->calls];
+        return array_values($this->records);
+    }
+
+    /**
+     * The hook calls held, once the records are written, after which nothing is held.
+     *
+     * @return list<array{int, string}>
+     */
+    public function takeCalls(): array
+    {
+        $calls = $this->calls;
         $this->records = [];
         $this->calls = [];
         $this->heldSince = null;
 
-        return $taken;
+        return $calls;
     }
 }

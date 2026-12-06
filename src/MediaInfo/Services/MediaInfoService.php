@@ -2296,8 +2296,13 @@ class MediaInfoService
         if ($batch === null || $batch->isEmpty() || (!$finish && !$batch->isDue($this->monotonicClock->now()))) {
             return;
         }
-        [$records, $calls] = $batch->take();
-        $unstored = $this->writeRecords($records);
+        $unstored = $this->writeRecords($batch->records(), MediaInfoWriteBatch::mayKeep($batch->count(), $finish));
+        if ($unstored === null) {
+            // Another connection is writing, so the records stay held and the reads go on, and
+            // the next pass of the read pool tries again.
+            return;
+        }
+        $calls = $batch->takeCalls();
         foreach ($calls as [$mediaFileId, $stage]) {
             if ($stage === 'after' && isset($unstored[$mediaFileId])) {
                 $stats['refreshed']--;
@@ -2311,19 +2316,23 @@ class MediaInfoService
     }
 
     /**
-     * Writes `$records` in one transaction and returns the media file IDs of those not stored.
+     * Writes `$records` in one transaction and returns the media file IDs of those not stored, or
+     * null when `$mayKeep` lets it leave them unwritten because another connection is writing.
      * Each file of a transaction that failed as a whole keeps the MediaInfo it had.
      *
      * @param list<MediaInfoRecord> $records
-     * @return array<int, true>
+     * @return array<int, true>|null
      */
-    private function writeRecords(array $records): array
+    private function writeRecords(array $records, bool $mayKeep): ?array
     {
         if ($records === []) {
             return [];
         }
         $startedAt = $this->monotonicClock->now();
-        $written = $this->mediainfoRepository->replaceRecords($records)->log($this->resultHandler, __METHOD__);
+        $written = $this->mediainfoRepository->replaceRecords($records, !$mayKeep)->log($this->resultHandler, __METHOD__);
+        if ($written->isNoOp()) {
+            return null;
+        }
         $this->logger->debug(sprintf(
             'Wrote the MediaInfo of %s in one transaction in %.0f ms.',
             CountFormatter::withNoun(count($records), 'file', 'files'),

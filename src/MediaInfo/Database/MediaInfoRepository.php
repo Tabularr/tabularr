@@ -843,16 +843,18 @@ class MediaInfoRepository
      *
      * A scan's reads write through here about fifty files at a time, because one transaction a
      * file took the write lock once for each and waited for it beside the media server steps.
+     * With `$waitForTheLock` false a lock another connection holds is not waited for: nothing is
+     * stored, and the answer is a no-op, so the reads can go on and the caller try again.
      *
      * @param list<MediaInfoRecord> $records
      * @return Result<list<int>> The media file IDs whose records were not stored, each failure
      *         logged. A failure means the transaction itself failed and stored none of them.
      */
-    public function replaceRecords(array $records): Result
+    public function replaceRecords(array $records, bool $waitForTheLock = true): Result
     {
         /** @var list<int> $unstored */
         $unstored = [];
-        $written = $this->transactions->runSavepoint(function () use ($records, &$unstored): Result {
+        $operation = function () use ($records, &$unstored): Result {
             // A busy BEGIN or COMMIT runs this again, so it starts from nothing each time.
             $unstored = [];
             foreach ($records as $record) {
@@ -863,8 +865,11 @@ class MediaInfoRepository
             }
 
             return Result::success();
-        }, 'replaceRecords');
-        if ($written->isFailure()) {
+        };
+        $written = $waitForTheLock
+            ? $this->transactions->runSavepoint($operation, 'replaceRecords')
+            : $this->transactions->runSavepointUnlessBusy($operation, 'replaceRecords');
+        if ($written->isFailureOrNoOp()) {
             return $written->withCategory(LogCategory::forClass(self::class));
         }
 

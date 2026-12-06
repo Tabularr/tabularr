@@ -2937,6 +2937,14 @@ final class SettingsRegistry
     public const float MEDIAINFO_WRITE_BATCH_SECONDS = 1.0;
 
     /**
+     * The most files' MediaInfo a scan's reads keep while another connection holds the write
+     * lock. Below it a write that finds the lock taken keeps what it holds and the reads go on,
+     * and at it the write waits for the lock. A process killed meanwhile reads these files again
+     * in the next scan, which at the 25 files a second two reads take is about 20 seconds.
+     */
+    public const int MEDIAINFO_WRITE_HELD_MOST_FILES = 500;
+
+    /**
      * How often, in seconds, Read Missing MediaInfo or Re-read MediaInfo writes how many files it
      * has checked to its log. Read Missing MediaInfo's task progress moves on the same line, because
      * it reaches the task through the sync's output.

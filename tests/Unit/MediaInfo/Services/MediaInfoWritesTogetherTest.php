@@ -27,6 +27,7 @@ use App\MediaInfo\Parsing\MediaInfoJsonParser;
 use App\MediaInfo\Parsing\MusicTagNormalizer;
 use App\MediaInfo\Services\FfprobeFallbackProber;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaInfo\Services\MediaInfoWriteBatch;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Files\FixedHeldFileProbe;
@@ -163,6 +164,50 @@ final class MediaInfoWritesTogetherTest extends TestCase
         self::assertSame(['processed' => 10, 'skipped' => 0, 'refreshed' => 9, 'failed' => 1, 'gone' => 0], $stats);
         self::assertSame(9, $this->storedFiles());
         self::assertSame('failed', $stages[$refused] ?? null);
+    }
+
+    /**
+     * While another connection holds the write lock, as a media server step writing a page does,
+     * the reads go on and their records are kept, and they are written once the lock is free. A
+     * write that waited for the lock left the read slots empty for the whole wait, and here it
+     * waits until it gives up, because the lock is released only once 110 files are read.
+     */
+    public function testTheReadsGoOnWhileAnotherConnectionHoldsTheWriteLock(): void
+    {
+        $ids = $this->seedFiles(120);
+        $this->db->busyTimeout(100);
+        $lane = new \PDO('sqlite:' . $this->tempDir . '/tabularr.db');
+        $lane->exec('BEGIN IMMEDIATE');
+        $read = 0;
+        $storedWhileHeld = null;
+        $hook = function (int $mediaFileId, string $stage) use ($lane, &$read, &$storedWhileHeld): void {
+            if ($stage === 'before' && ++$read === 110) {
+                $storedWhileHeld = $this->storedFiles();
+                $lane->exec('COMMIT');
+            }
+        };
+
+        $stats = $this->service(new SettableMonotonicClock())->populateForMediaFileIds($ids, $hook);
+
+        self::assertSame(0, $storedWhileHeld, 'Nothing is written while the lock is held.');
+        self::assertSame(['processed' => 120, 'skipped' => 0, 'refreshed' => 120, 'failed' => 0, 'gone' => 0], $stats);
+        self::assertSame(120, $this->storedFiles());
+    }
+
+    /**
+     * Past the ceiling of records held, and at the end of a run, a write waits for the lock as
+     * every write does, so a lock held for good cannot hold an unbounded number of records.
+     */
+    public function testAWriteWaitsForTheLockPastTheCeilingAndAtTheEnd(): void
+    {
+        self::assertSame(
+            [true, false, false],
+            [
+                MediaInfoWriteBatch::mayKeep(SettingsRegistry::MEDIAINFO_WRITE_HELD_MOST_FILES - 1, false),
+                MediaInfoWriteBatch::mayKeep(SettingsRegistry::MEDIAINFO_WRITE_HELD_MOST_FILES, false),
+                MediaInfoWriteBatch::mayKeep(1, true),
+            ],
+        );
     }
 
     /** A service with two reads at once and a stand-in mediainfo that answers at once. */
