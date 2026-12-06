@@ -112,7 +112,7 @@ final class CreateSupportExportSystemTaskTest extends TestCase
         self::assertSame(['failed', 100, $line, null, 'error'], end($events));
     }
 
-    /** @param Result<array<string, mixed>|null> $export */
+    /** @param Result<mixed> $export */
     private function task(Result $export, ?SpyLogger $logger = null): CreateSupportExportSystemTask
     {
         $logger ??= new SpyLogger();
