@@ -45,29 +45,29 @@
         "name": "mac-login-items",
         "service": "macOS 27.2.1, set to US English, System Settings",
         "shows": "Background App Activity in Login Items, with the Mac's other entries blacked out and Tabularr running with its own icon",
-        "taken": "2026-12-02",
+        "taken": "2026-12-06",
         "text": "Background App Activity\nThese apps can automatically run in the background to do things like sync data and check for updates.\nTabularr\nRunning in background"
     },
     {
         "name": "mac-folder-prompt",
         "service": "macOS 27.2.1, set to US English, privacy prompt",
         "shows": "The request to read the Documents folder, naming Tabularr, cropped to the request",
-        "taken": "2026-12-02",
+        "taken": "2026-12-06",
         "text": "“Tabularr” would like to access files in your Documents folder.\nTabularr reads and organizes the libraries you keep in Documents.\nDon’t Allow\nAllow"
     },
     {
         "name": "mac-menu-bar",
-        "service": "macOS 27.2.1, set to US English, Tabularr's Mac app 0.1.0.19413",
-        "shows": "The menu bar icon's menu while the server runs, cropped to the icon and its menu, with the clock painted over",
-        "taken": "2026-12-02",
+        "service": "macOS 27.2.1, set to US English, Tabularr's Mac app 0.1.0.20490",
+        "shows": "The menu bar icon's menu while the server runs, cropped to the icon and its menu, short of the clock",
+        "taken": "2026-12-06",
         "text": "Running on port 7676\nOpen Tabularr\nNew Window\nStart Server\nStop Server\nOpen in the Menu Bar When I Sign In\nQuit"
     },
     {
         "name": "mac-window",
-        "service": "macOS 27.2.1, set to US English, Tabularr's Mac app 0.1.0.19416",
+        "service": "macOS 27.2.1, set to US English, Tabularr's Mac app 0.1.0.20490",
         "shows": "Tabularr's window alone on Settings → Desktop, with the theme following macOS, captured as a window with its own corners",
-        "taken": "2026-12-02",
-        "text": "Desktop Settings\nTabularr\nSearch files, titles, TVDB, TMDB, IMDb, MusicBrainz...\nMatches\nPages\nTasks\nSettings\nSETTINGS\nSetup\nMEDIA & LIBRARY\nTASKS & AUTOMATION\nSYSTEM\nGeneral\nKeyboard\nDesktop\nSecurity\nNotifications\nMedia Tools\nDatabase\nBackups\nSystem Schedules\nSTATUS & LOGS\nStatus\nEvents\nLogs\nAbout\nDesktop\nReset Defaults\nSave\nDefault Apps\nYour Apps\nWindow\nKeep Running When I Close the Window\nWindows and Linux only\nON THIS PAGE"
+        "taken": "2026-12-06",
+        "text": "Desktop Settings\nTabularr\nSearch files, titles, TVDB, TMDB, IMDb, MusicBrainz...\nRead only\nPages\nTasks\nSettings\nSETTINGS\nSetup\nMEDIA & LIBRARY\nTASKS & AUTOMATION\nSYSTEM\nGeneral\nKeyboard\nDesktop\nSecurity\nNotifications\nMedia Tools\nDatabase\nBackups\nSystem Schedules\nSTATUS & LOGS\nAbout\nDesktop\nReset Defaults\nSave\nDefault Apps\nYour Apps\nWindow\nKeep Running When I Close the Window\nWindows and Linux only\nON THIS PAGE"
     },
     {
         "name": "homepage-tile",
@@ -113,16 +113,16 @@
     },
     {
         "name": "mac-stop-server",
-        "service": "macOS 27.2.1, set to US English, Tabularr's Mac app 0.1.0.19413",
+        "service": "macOS 27.2.1, set to US English, Tabularr's Mac app 0.1.0.20490",
         "shows": "The question the menu bar icon's Stop Server asks, cropped to the question",
-        "taken": "2026-12-02",
-        "text": "Stop Server\nStop Tabularr Server?\nIt stays stopped until it is started again from this menu or at your next sign-in. If a task is running, stopping the server ends it.\nKeep Running\nStop Server"
+        "taken": "2026-12-06",
+        "text": "Stop Tabularr Server?\nIt stays stopped until it is started again from this menu or at your next sign-in. If a task is running, stopping the server ends it.\nKeep Running\nStop Server"
     },
     {
         "name": "mac-update-replace",
         "service": "macOS 27.2.1, set to US English, Finder",
         "shows": "Finder's question when a newer Tabularr is dragged onto Applications over the older one, cropped to the question",
-        "taken": "2026-12-02",
+        "taken": "2026-12-06",
         "text": "An older item named “Tabularr” already exists in this location. Do you want to replace it with the newer one you’re copying?\nKeep Both\nStop\nReplace"
     }
 ]
