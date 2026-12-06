@@ -102,7 +102,7 @@ final class SetupBazarrTriggerTest extends SettingsControllerFixture
     public function testSaveWritesTheTriggerAndItsTokenIntoBazarrOnce(): void
     {
         $page = $this->automationPage();
-        self::assertStringContainsString('Sets the webhook of Bazarr, so each subtitle it downloads shows on the New Subtitles page', $page);
+        self::assertStringContainsString('Sets the webhook of <bdi>Bazarr</bdi>, so each subtitle it downloads shows on the New Subtitles page', $page);
         self::assertStringNotContainsString('Check from', $page, 'Bazarr sends no test message to an address it has not saved');
 
         self::assertSucceeded($this->saveNow(self::ADDRESS, [], ['bazarr']));

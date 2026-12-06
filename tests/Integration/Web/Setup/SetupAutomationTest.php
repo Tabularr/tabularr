@@ -299,7 +299,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
         $page = $this->automationPage();
 
         self::assertStringContainsString('name="trigger[]" value="sonarr" data-setup-trigger>', $page, 'it is not checked');
-        self::assertStringContainsString('holds no webhook named Tabularr that calls the trigger Sonarr: Library Scan. Checked, Save gives that trigger a new token', $page);
+        self::assertStringContainsString('holds no webhook named Tabularr that calls the trigger <bdi>Sonarr: Library Scan</bdi>. Checked, Save gives that trigger a new token', $page);
         self::assertStringNotContainsString('name="trigger_set[]"', $page);
 
         self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], [], []));
@@ -410,7 +410,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
         $page = $this->automationPage();
 
         self::assertStringContainsString('name="trigger[]" value="sonarr" disabled>', $page);
-        self::assertStringContainsString('Sonarr did not answer, so Save leaves its trigger and webhook alone.', $page);
+        self::assertStringContainsString('<bdi>Sonarr</bdi> did not answer, so Save leaves its trigger and webhook alone.', $page);
         self::assertTrue($this->saveNow('http://192.168.1.10:7676', [], ['sonarr'])->isFailure());
         self::assertSame($token, $this->triggerTokenId());
         self::assertCount(1, $this->service(ApiTokenRepository::class)->listAll()->getValue(), 'no token is minted for an app that does not answer');
