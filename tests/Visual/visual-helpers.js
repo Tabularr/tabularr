@@ -135,6 +135,13 @@ export async function addNoncedStyle(page, css) {
         }
         style.textContent = content;
         document.head.appendChild(style);
+        // The top bar fits itself when it or the root's class list changes, and a new style
+        // element is neither, so the bar kept the fit it measured with the live memory reading
+        // before the shim fixed that widget's width, and a 960 pixel window showed Settings with
+        // its name on one run and as an icon on the next. A class put on the root and taken off
+        // again makes the bar fit itself once more against the shim's widths.
+        document.documentElement.classList.add("visual-suite-refit");
+        document.documentElement.classList.remove("visual-suite-refit");
     }, css);
 }
 

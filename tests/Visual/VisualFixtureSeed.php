@@ -183,8 +183,9 @@ final class VisualFixtureSeed
                 'client_filesystem' => 'windows',
                 'client_mounts'     => [VisualFixtureSeed::MEDIA_CLIENT_ROOT => $fixtureMediaRoot],
             ],
-            // Settings → Connections reads ConnectionRegistry, which reads config.json and nothing else
-            // there is deliberately no `connections` row to seed alongside these. Addresses are
+            // Settings → Connections reads ConnectionRegistry, which reads config.json, and
+            // prepare-fixture.php writes these into the `connections` table through the same sync an
+            // install runs, so the pages that read the table, such as Title Tags, see them too. Addresses are
             // RFC5737 documentation IPs so that nothing here can resolve, let alone be contacted: the
             // page renders from configuration alone, and a fixture that could reach a real Sonarr would
             // be a fixture whose screenshot depends on whether that Sonarr is up.

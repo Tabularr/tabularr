@@ -67,6 +67,34 @@ for (const {slug, route, label} of pages) {
         for (const selector of options.removed ?? []) {
             await page.locator(selector).evaluateAll((elements) => elements.forEach((element) => element.remove()));
         }
+        // The Status page's health items name each missing tool by its path, which lies under the
+        // worker slot's own data root, so the sentence read slot-9 on one run and slot-11 on the
+        // next. Each such path is pinned to one clipped box, as every other path in the suite is.
+        await page.evaluate((missingTools) => {
+            const pattern = new RegExp(`[^\\s()]*/${missingTools}/[^\\s()]*`, "g");
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            const nodes = [];
+            for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+                if (node.nodeValue.includes(`/${missingTools}/`)) {
+                    nodes.push(node);
+                }
+            }
+            for (const node of nodes) {
+                const parts = node.nodeValue.split(pattern);
+                const paths = node.nodeValue.match(pattern) ?? [];
+                const fragment = document.createDocumentFragment();
+                parts.forEach((part, index) => {
+                    fragment.append(part);
+                    if (index < paths.length) {
+                        const span = document.createElement("span");
+                        span.setAttribute("data-visual-nondeterministic", "text");
+                        span.textContent = paths[index];
+                        fragment.append(span);
+                    }
+                });
+                node.replaceWith(fragment);
+            }
+        }, "no-tools");
 
         if (slug === "trash") {
             const button = page.locator("#trash-empty");
