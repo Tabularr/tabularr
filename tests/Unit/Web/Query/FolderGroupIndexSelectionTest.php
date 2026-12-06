@@ -1079,6 +1079,30 @@ final class FolderGroupIndexSelectionTest extends TestCase
         self::assertStringNotContainsString(self::EXTENSION, (new FolderGroupQueryBuilder())->buildGroupCountQuery($state, [], 1)->sql);
     }
 
+    /**
+     * A File Extension rule that is not some extensions keeps every other file, so its count, its
+     * folders, and its breadth never read the extensions it leaves out as the files it keeps. With
+     * two values the rule compiles to a negated `IN`, whose comparison the seek once took for the
+     * rule and added beside it, so the Folder view showed no file at all.
+     */
+    public function testANotExtensionRuleCountsAndListsTheOtherFiles(): void
+    {
+        $state = $this->extensionState('srt');
+        $state->filterRules[0]['operator'] = 'neq';
+        $state->filterRules[0]['values'] = ['srt', 'jpg'];
+        $builder = new FolderGroupQueryBuilder();
+        $others = RowCast::int($this->db->querySingle("SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL AND file_extension NOT IN ('srt', 'jpg')"));
+        self::assertGreaterThan(1, $others);
+
+        foreach ([1, null] as $known) {
+            $count = $builder->buildGroupCountQuery($state, [], $known);
+            self::assertStringNotContainsString(self::EXTENSION, $count->sql);
+            self::assertSame($others, $this->countRowFor($this->inline($count))['total_files']);
+            self::assertSame($others, array_sum(array_column($this->rowsForQuery($builder->buildGroupStructureQuery($state, [], $known)), 1)));
+        }
+        self::assertNull($builder->buildFilterBreadthQuery($state), 'A rule that keeps the files of every other extension has no breadth in the extension index.');
+    }
+
     /** A folder-view state whose one rule is File Extension is `$extension`, over files that are mkv but one srt. */
     private function extensionState(string $extension): MediaQueryState
     {
