@@ -423,6 +423,23 @@ class MediaServerLibraryFillRepository
     }
 
     /**
+     * How many live files of the library were added since `$since`, the files
+     * {@see liveFileIds()} returns, which the scan's progress bar counts before the scan owes them.
+     *
+     * @return Result<int>
+     */
+    public function liveFileCount(int $libraryId, string $since): Result
+    {
+        return $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT COUNT(*) FROM media_files
+              WHERE library_id = :library AND deleted_at IS NULL AND created_at >= :since',
+            [':library' => [$libraryId, SQLITE3_INTEGER], ':since' => [$since, SQLITE3_TEXT]],
+            'liveFileCount',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * The title folders of the library's live files added since `$since`, which a scan reads on
      * every media server for a library an earlier scan left open. A file with no title has no
      * folder to read.

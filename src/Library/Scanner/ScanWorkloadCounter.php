@@ -6,6 +6,7 @@ namespace App\Library\Scanner;
 
 use App\Config\Model\MediaKind;
 use App\Config\Registry\LibraryRegistry;
+use App\Config\SettingsRegistry;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\LiveFileSnapshotRepository;
@@ -197,7 +198,50 @@ final readonly class ScanWorkloadCounter
             ? ScanFence::everyLibrary()
             : ScanFence::selected($walkRoots, ScanFence::librariesOf($this->libraries));
 
-        return [...$this->mediaServerFillSeconds($plan, $walkRoots, $fence), ...$this->owedReadSeconds($plan, $fence)];
+        return [
+            ...$this->mediaServerFillSeconds($plan, $walkRoots, $fence),
+            ...$this->owedReadSeconds($plan, $fence),
+            ...$this->unlistedFillSeconds($plan, $walkRoots, $fence),
+        ];
+    }
+
+    /**
+     * Seconds the unlisted-file check will spend on the files each media server of the plan is
+     * owed for the libraries an earlier scan left unsettled, keyed by the check's phase value, at
+     * {@see SettingsRegistry::SCAN_UNLISTED_OWED_FILE_COST_MICROSECONDS} a file. The check asks
+     * each server about every file it is owed beside the scan's changed files, so a catch-up scan
+     * of a library no server settled asks about all of its files, and a repeat scan of settled
+     * libraries asks about none of them.
+     *
+     * @param list<string>|null $walkRoots
+     * @return array<string, float>
+     */
+    private function unlistedFillSeconds(ScanPlan $plan, ?array $walkRoots, ScanFence $fence): array
+    {
+        if (!$plan->includes(ScanPhase::unlisted())) {
+            return [];
+        }
+        $owed = array_sum($this->fillEstimate->owedFilesByService($this->plannedMediaServers($plan), $fence, $walkRoots));
+
+        return $owed > 0 ? [ScanPhase::unlisted()->value => $owed * SettingsRegistry::SCAN_UNLISTED_OWED_FILE_COST_MICROSECONDS / 1_000_000] : [];
+    }
+
+    /**
+     * The media servers whose phase the plan holds.
+     *
+     * @return list<MediaServerService>
+     */
+    private function plannedMediaServers(ScanPlan $plan): array
+    {
+        $services = [];
+        foreach (ScanPhase::mediaServers() as $phase) {
+            $service = $plan->includes($phase) ? MediaServerService::tryFrom($phase->mediaServerType() ?? '') : null;
+            if ($service !== null) {
+                $services[] = $service;
+            }
+        }
+
+        return $services;
     }
 
     /**

@@ -3372,6 +3372,14 @@ final class SettingsRegistry
      */
     public const int SCAN_UNLISTED_SERVER_COST_MICROSECONDS = 1_230_000;
 
+    /**
+     * Time in microseconds the unlisted-file check takes for each file a media server is owed for
+     * a library an earlier scan left unsettled, which it asks that server about on top of the
+     * scan's changed files. SPEED-HUNT-FOLLOWUPS measured 27 µs a file on Emby's 570,989 and
+     * 22 µs on Plex's 373,714 on 2026-12-05.
+     */
+    public const int SCAN_UNLISTED_OWED_FILE_COST_MICROSECONDS = 27;
+
     /** Time in microseconds the final merge takes per title. Production merged 13,800 in about 15.7 s on 2026-11-20. */
     public const int SCAN_MERGE_TITLE_COST_MICROSECONDS = 1_130;
 

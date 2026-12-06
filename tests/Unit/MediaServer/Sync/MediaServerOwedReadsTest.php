@@ -2060,6 +2060,27 @@ final class MediaServerOwedReadsTest extends TestCase
     }
 
     /**
+     * The next scan's progress bar counts, before its own walk opens anything, the files each type
+     * of media server will be asked about for the libraries a dead scan left owing, and the scan
+     * owes each server those files. A settled library owes none.
+     */
+    public function testTheOwedFilesAreCountedAsTheScanWillOweThem(): void
+    {
+        $this->settledMoviesLibrary();
+        self::assertSame([], $this->fills()->owedFileCounts(), 'a settled library owes nothing');
+        $this->fills()->openLibraryOf('/m/Movies/Ten/Ten.mkv');
+        foreach ([11, 12] as $id) {
+            $this->seedTitleChain($id, '/m/Movies/T' . $id, '/m/Movies/T' . $id . '/T' . $id . '.mkv');
+            $this->connection->exec("UPDATE media_files SET library_id = 7, created_at = '2026-11-02 00:00:00' WHERE filename = 'T{$id}.mkv'");
+        }
+
+        self::assertSame(['plex' => 2, 'jellyfin' => 2], $this->fills()->owedFileCounts());
+        $fill = $this->service()->openScan(ScanFence::everyLibrary(), [], false);
+        self::assertCount(2, $fill->owedFor(1));
+        self::assertCount(2, $fill->owedFor(2));
+    }
+
+    /**
      * A rename, a move or a changed file gives the file a new row, so a dead scan's renamed file
      * is owed as an added one is. The superseded row is not.
      */
