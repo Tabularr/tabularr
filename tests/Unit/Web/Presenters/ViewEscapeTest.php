@@ -67,6 +67,13 @@ final class ViewEscapeTest extends TestCase
         self::assertSame("<bdi>\u{202E}Films &lt;b&gt;</bdi>", ViewEscape::name("\u{202E}Films <b>"));
     }
 
+    /** A name inside an option, where no element can go, is isolated by marks when it reads right to left. */
+    public function testATextNameIsIsolatedByMarksWhenItReadsRightToLeft(): void
+    {
+        self::assertSame("\u{2068}סרטים בעברית 4K (2024).mkv\u{2069}", ViewEscape::textName('סרטים בעברית 4K (2024).mkv'));
+        self::assertSame('Tom &amp; Jerry 2', ViewEscape::textName('Tom & Jerry 2'));
+    }
+
     /**
      * A value that opens an isolate and never closes it would take the element's own close, so
      * an override before it would run on past the element and turn the rest of the line around.

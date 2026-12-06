@@ -193,14 +193,17 @@ if (($rows ?? null) instanceof TagViewPage && $kind === 'app') {
     foreach ($rows->counts as $countKey => $count) {
         if (str_starts_with($countKey, 'app:')) {
             $id = substr($countKey, 4);
-            $switches[] = [$summary?->connection((int) $id)->name ?? 'Connection ' . $id, $count, $openApp === $id, ['app' => $id]];
+            $switches[] = [$summary?->connection((int) $id)->name ?? 'Connection ' . $id, $count, $openApp === $id, ['app' => $id], true];
         }
     }
 }
 $switchHtml = '';
 if ($switches !== []) {
     $switchHtml = '<div class="segmented-control ttag-state-switch" role="group" aria-label="' . ($kind === 'app' ? 'Which tags to show' : 'Which connection to show') . '">';
-    foreach ($switches as [$label, $count, $pressed, $change]) {
+    // A connection's switch is labeled with its name, which keeps its own direction.
+    foreach ($switches as $switch) {
+        [$label, $count, $pressed, $change] = $switch;
+        $labelHtml = ($switch[4] ?? false) ? ViewEscape::name($label) : ViewEscape::escape($label);
         $target = array_diff_key($query, ['page' => true]);
         foreach ($change as $key => $value) {
             if ($value === null) {
@@ -210,12 +213,12 @@ if ($switches !== []) {
             }
         }
         $switchHtml .= '<button type="button" class="segmented-control__item" aria-pressed="' . ($pressed ? 'true' : 'false') . '"'
-            . ' hx-get="' . ViewEscape::escape($paneUrl($target)) . '" hx-target="#ttag-pane" hx-swap="outerHTML">' . ViewEscape::escape($label)
+            . ' hx-get="' . ViewEscape::escape($paneUrl($target)) . '" hx-target="#ttag-pane" hx-swap="outerHTML">' . $labelHtml
             . ($count === null ? '' : ' <span class="ttag-state-count">' . CountFormatter::format($count) . '</span>') . '</button>';
     }
     $switchHtml .= '</div>';
 }
-/** @var string $switchHtml the view's switch, built above from escaped labels and numbers */
+/** @var string $switchHtml the view's switch, built above from escaped labels, isolated names, and numbers */
 ?>
 <section id="ttag-pane" class="ttag-pane" data-view="<?= ViewEscape::escape($view) ?>"<?= $afterAction ? ' data-selection="clear"' : '' ?> aria-labelledby="ttag-pane-title"
          hx-get="/partials/tags/view" hx-include="#ttag-pane-state, #ttag-pane-search" hx-disinherit="hx-include"

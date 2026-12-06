@@ -21,6 +21,6 @@ $selectId = 'tpb-' . rtrim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower
         <option value="<?= ViewEscape::escape($selectValue) ?>" selected><?= ViewEscape::escape($selectValue) ?></option>
     <?php endif; ?>
     <?php foreach ($languageNames as $optionCode => $optionName): ?>
-        <option value="<?= ViewEscape::escape($optionCode) ?>"<?= $optionCode === $selectValue ? ' selected' : '' ?>><?= ViewEscape::escape($optionName) ?></option>
+        <option value="<?= ViewEscape::escape($optionCode) ?>"<?= $optionCode === $selectValue ? ' selected' : '' ?>><?= ViewEscape::textName($optionName) ?></option>
     <?php endforeach; ?>
 </select>

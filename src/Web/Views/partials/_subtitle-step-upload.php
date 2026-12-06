@@ -20,7 +20,7 @@ use App\Web\Presenters\ViewEscape;
  * starts with no choice and a Decide badge.
  */
 
-/** @var array{rows: list<array{key: string, code: string, name: string, reason: string, targetName: string, shownName: array{stem: string, suffix: string}, language: string, type: string, converted: bool, taken: bool, conflict: string, selected: bool, keepBoth: string, videoId: int, lastCueMs: int, runtimeMs: int}>, languages: list<array{code: string, name: string}>, controls: array{language: string, type: string, conflict: string}, hasTaken: bool, applies: string, focus: array{key: string, videoId: int}|null} $panel */
+/** @var array{rows: list<array{key: string, videoName: string, name: string, reason: string, targetName: string, shownName: array{stem: string, suffix: string}, language: string, type: string, converted: bool, taken: bool, conflict: string, selected: bool, keepBoth: string, videoId: int, lastCueMs: int, runtimeMs: int}>, languages: list<array{code: string, name: string}>, controls: array{language: string, type: string, conflict: string}, hasTaken: bool, applies: string, focus: array{key: string, videoId: int}|null} $panel */
 /** @var bool $hasRefused */
 $controls = $panel['controls'];
 $focus = $panel['focus'];
@@ -39,7 +39,7 @@ $conflicts = ['replace' => 'Replace', 'keep_both' => 'Keep Both', 'skip' => 'Ski
             <?php if ($controls['language'] === 'mixed'): ?><option value="mixed" selected disabled>Mixed</option><?php endif; ?>
             <option value=""<?= $controls['language'] === '' ? ' selected' : '' ?>>Choose…</option>
             <?php foreach ($panel['languages'] as $language): ?>
-                <option value="<?= ViewEscape::escape($language['code']) ?>"<?= $controls['language'] === $language['code'] ? ' selected' : '' ?>><?= ViewEscape::escape($language['name']) ?></option>
+                <option value="<?= ViewEscape::escape($language['code']) ?>"<?= $controls['language'] === $language['code'] ? ' selected' : '' ?>><?= ViewEscape::textName($language['name']) ?></option>
             <?php endforeach; ?>
         </select>
     </label>
@@ -80,13 +80,13 @@ $conflicts = ['replace' => 'Replace', 'keep_both' => 'Keep Both', 'skip' => 'Ski
             <tbody>
             <?php foreach ($panel['rows'] as $row): ?>
                 <tr class="<?= $row['selected'] ? 'is-selected' : '' ?><?= $row['taken'] ? ' is-warning' : '' ?>" data-step-row="<?= ViewEscape::escape($row['key']) ?>">
-                    <td class="sm-ep"><?= ViewEscape::escape($row['code']) ?></td>
-                    <td><span class="sm-fn is-old"><?= FileNameText::html($row['name']) ?></span>
+                    <td class="sm-ep"><?= ViewEscape::name($row['videoName']) ?></td>
+                    <td><span class="sm-fn is-old"><?= FileNameText::name($row['name']) ?></span>
                         <?php if ($row['reason'] !== ''): ?><div class="sm-upload-evidence"><?= Badge::html($row['reason'], BadgeTone::Muted, small: true) ?></div><?php endif; ?>
                         <?php if ($row['converted']): ?><div class="sm-upload-evidence"><?= Badge::html('Converted to SRT', BadgeTone::Muted, small: true) ?></div><?php endif; ?>
                     </td>
                     <td class="sm-arrow" aria-hidden="true"><?= Icon::Forward->html() ?></td>
-                    <td><span class="sm-fn"<?= ValueTitle::attribute($row['targetName']) ?>><?= FileNameText::html($row['shownName']['stem']) ?><wbr><span class="sm-c"><?= FileNameText::html($row['shownName']['suffix']) ?></span></span>
+                    <td><span class="sm-fn"<?= ValueTitle::attribute($row['targetName']) ?>><bdi><?= FileNameText::html($row['shownName']['stem']) ?><wbr><span class="sm-c"><?= FileNameText::html($row['shownName']['suffix']) ?></span></bdi></span>
                         <?php if ($row['taken']): ?>
                             <div class="sm-warn-line"><?= Icon::StatusWarning->html() ?> A file with this name exists.
                                 <?php if ($row['conflict'] === ''): ?><?= Badge::html('Decide', BadgeTone::Warning, small: true) ?><?php endif; ?>
@@ -107,7 +107,7 @@ $conflicts = ['replace' => 'Replace', 'keep_both' => 'Keep Both', 'skip' => 'Ski
                     <td><select class="control control--sm sm-upload-row-select" aria-label="Language for <?= ViewEscape::escape($row['name']) ?>" data-action-change="subtitles.upload-row-select" data-field="language">
                         <option value=""<?= $row['language'] === '' ? ' selected' : '' ?>>Choose…</option>
                         <?php foreach ($panel['languages'] as $language): ?>
-                            <option value="<?= ViewEscape::escape($language['code']) ?>"<?= $row['language'] === $language['code'] ? ' selected' : '' ?>><?= ViewEscape::escape($language['name']) ?></option>
+                            <option value="<?= ViewEscape::escape($language['code']) ?>"<?= $row['language'] === $language['code'] ? ' selected' : '' ?>><?= ViewEscape::textName($language['name']) ?></option>
                         <?php endforeach; ?>
                     </select></td>
                     <td><select class="control control--sm sm-upload-row-select" aria-label="Type for <?= ViewEscape::escape($row['name']) ?>" data-action-change="subtitles.upload-row-select" data-field="type">

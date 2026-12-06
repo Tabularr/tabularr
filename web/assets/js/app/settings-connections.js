@@ -15,7 +15,7 @@
 import {guardField, installFillGuard} from "app/fill-guard";
 import {requestJson} from "app/json-request";
 import {setCalloutText} from "app/callout";
-import {extractErrorMessage, pathHtml, setParts} from "app/core";
+import {extractErrorMessage, isolate, pathHtml, setParts} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {joinedList} from "app/list-words";
 import {closeModal, openModal, setModalMessageEl as setModalMessage, settleModalFormRequest, showFolderState, wireModalBackdropClose} from "app/settings-editor-core";
@@ -274,6 +274,17 @@ let pathMappingsRequest = null;
  * nothing once it has moved on.
  */
 let pathMappingModalGeneration = 0;
+
+/**
+ * The question the Delete Connection confirmation asks. The name keeps its own direction, so a
+ * right-to-left name or one that ends in digits reads whole between its quotation marks.
+ *
+ * @param {string} name the connection's name, or "" when it has none
+ * @returns {string}
+ */
+export function deleteConnectionMessage(name) {
+    return name !== "" ? `Delete the connection "${isolate(name)}"?` : "Delete this connection?";
+}
 
 /**
  * Converts a display name into the stable, readable id config.json uses.
@@ -2240,7 +2251,7 @@ async function deleteConnection(configKey, name) {
         variant: "danger",
         okLabel: "Delete",
         okVariant: "danger",
-        message: name !== "" ? 'Delete the connection "' + name + '"?' : "Delete this connection?",
+        message: deleteConnectionMessage(name),
         detail: String(data.stays_after_deletion),
         listLabel: "What is deleted:",
         list: data.deleted.map(String),

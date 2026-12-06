@@ -407,6 +407,16 @@ function dialogDataNow() {
     return JSON.parse(document.getElementById('connection-dialog-data')?.textContent || '{}');
 }
 
+describe('deleteConnectionMessage()', () => {
+    it('keeps a right-to-left name whole inside the question', () => {
+        expect(mod.deleteConnectionMessage('סרטים בעברית 4K')).toBe('Delete the connection "⁨סרטים בעברית 4K⁩"?');
+    });
+
+    it('asks about this connection when it has no name', () => {
+        expect(mod.deleteConnectionMessage('')).toBe('Delete this connection?');
+    });
+});
+
 describe('connectionIdFromName()', () => {
     it('creates a lowercase underscored ID', () => {
         expect(mod.connectionIdFromName('  Sonarr Main 4K  ')).toBe('sonarr_main_4k');
@@ -1043,7 +1053,7 @@ describe('Delete action', () => {
 
         expect(fetch.mock.calls.some(([url]) => url === '/settings/connections/data?id=sonarr_main')).toBe(true);
         const opts = confirmMock.confirmAsk.mock.calls.find(([o]) => o.title === 'Delete Connection')[0];
-        expect(opts.message).toBe('Delete the connection "Sonarr Main"?');
+        expect(opts.message).toBe('Delete the connection "⁨Sonarr Main⁩"?');
         expect(opts.variant).toBe('danger');
         expect(opts.okVariant).toBe('danger');
         expect(opts.okLabel).toBe('Delete');

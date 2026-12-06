@@ -75,7 +75,7 @@ $directions = ['inbound' => 'Pull', 'bidirectional' => 'Both Ways'];
         <div class="ttag-link-row<?= $link->isHeld() ? ' ttag-link-row--held' : '' ?>">
             <?= ServiceMark::html($link->connectionType, 'sm') ?>
             <span class="ttag-link-connection"><?= ViewEscape::name($link->connectionName) ?></span>
-            <code class="code-token code-token--clip"><?= ViewEscape::escape($link->remoteName !== '' ? $link->remoteName : $link->remoteKey) ?></code>
+            <code class="code-token code-token--clip"><?= ViewEscape::name($link->remoteName !== '' ? $link->remoteName : $link->remoteKey) ?></code>
             <span class="ttag-link-titles"><?= ViewEscape::escape($titles($link->titleCount)) ?></span>
             <span class="ttag-link-gap"></span>
             <?php if ($link->direction === 'outbound'): ?>

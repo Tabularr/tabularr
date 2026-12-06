@@ -43,7 +43,7 @@ final class SubtitleFileActionStepTest extends TestCase
         $panel = $this->panel(SubtitleApplyAction::Extract, $inventory, [$english, $sdh, $pgs], SubtitleOrigin::Embedded);
 
         self::assertSame('extract', $panel['action']);
-        self::assertSame('S01E04', $panel['groups'][0]['code']);
+        self::assertSame('S01E04', $panel['groups'][0]['videoName']);
         self::assertSame(
             ['Show - S01E04 - Tide.track2.en.srt', 'Show - S01E04 - Tide.en.sdh.srt', 'Show - S01E04 - Tide.en.sup'],
             array_column($panel['groups'][0]['lines'], 'result'),

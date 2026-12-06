@@ -31,7 +31,7 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
  * @phpstan-type SampleCue array{lines: list<string>, italic: bool, top: bool}
  * @phpstan-type Sample array{before: SampleCue, after: SampleCue, style: array{font: string, size: int, color: string, outline: float, shadow: float, margin: int}|null}
- * @phpstan-type ConvertPanel array{focus: string, external: bool, code: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, target: string, targetLabel: string, summary: string, cleanNote: string, sample: Sample|null, after: array{kind: string, text: string}|null, diff: CueDiff|null, options: StepOptionsView, videoId: int, result: RowResult|null}
+ * @phpstan-type ConvertPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, playerKind: string, target: string, targetLabel: string, summary: string, cleanNote: string, sample: Sample|null, after: array{kind: string, text: string}|null, diff: CueDiff|null, options: StepOptionsView, videoId: int, result: RowResult|null}
  */
 final readonly class SubtitleConvertPanelPresenter
 {
@@ -70,7 +70,7 @@ final readonly class SubtitleConvertPanelPresenter
         return [
             'focus' => $focus,
             'external' => $source->isExternal(),
-            'code' => $video->episodeCode() !== '' ? $video->episodeCode() : $video->titleName,
+            'videoName' => $video->episodeCode() !== '' ? $video->episodeCode() : $video->titleName,
             'name' => $this->nameOf($source),
             'position' => $position + 1,
             'total' => count($keys),
@@ -269,7 +269,7 @@ final readonly class SubtitleConvertPanelPresenter
         return [
             'focus' => '',
             'external' => false,
-            'code' => '',
+            'videoName' => '',
             'name' => '',
             'position' => 0,
             'total' => $total,

@@ -18,7 +18,7 @@ final class SubtitleLabelStepViewTest extends TestCase
             'applies' => '1 subtitle',
             'rows' => [[
                 'key' => 'embedded:1:1',
-                'code' => 'S01E01',
+                'videoName' => 'S01E01',
                 'external' => false,
                 'number' => '1',
                 'format' => 'ASS',
@@ -60,7 +60,7 @@ final class SubtitleLabelStepViewTest extends TestCase
             'applies' => '1 subtitle',
             'rows' => [[
                 'key' => 'external:1',
-                'code' => 'S01E01',
+                'videoName' => 'S01E01',
                 'external' => true,
                 'number' => '',
                 'format' => 'SRT',

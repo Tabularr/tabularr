@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Logging\LogText;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
@@ -35,9 +36,9 @@ use App\Web\ValueCatalogs\LanguageCatalog;
  *
  * @phpstan-type StepRow array{key: string, external: bool, name: string, number: string, included: bool, focused: bool, chips: list<array{text: string, kind: string}>, changed: bool|null, fingerprint: string}
  * @phpstan-type LabelFlag array{field: string, on: bool, changed: bool}
- * @phpstan-type NameRow array{key: string, code: string, external: bool, number: string, format: string, now: string, after: array{prefix: string, changed: string, suffix: string}, language: array{code: string, name: string, changed: bool}, flags: list<LabelFlag>, title: array{value: string, changed: bool}, note: string, modified: bool, taken: bool, conflict: string, keepBoth: string, selected: bool}
+ * @phpstan-type NameRow array{key: string, videoName: string, external: bool, number: string, format: string, now: string, after: array{prefix: string, changed: string, suffix: string}, language: array{code: string, name: string, changed: bool}, flags: list<LabelFlag>, title: array{value: string, changed: bool}, note: string, modified: bool, taken: bool, conflict: string, keepBoth: string, selected: bool}
  * @phpstan-type NamePanel array{rows: list<NameRow>, languages: list<array{code: string, name: string}>, languageNames: array<string, string>, controls: array<string, string>, applies: string, hasExternal: bool, warnings: list<string>}
- * @phpstan-type StepView array{action: string, previewable: bool, status: string, groups: list<array{code: string, title: string, rows: list<StepRow>}>, refused: list<array{external: bool, label: string, reason: string}>, footerNote: string, footerWarnings: list<string>, stagedNoun: string, applyCount: int, applyLabel: string, panel: NamePanel|null, actionPanel: array<string, mixed>|null}
+ * @phpstan-type StepView array{action: string, previewable: bool, status: string, groups: list<array{videoName: string, title: string, rows: list<StepRow>}>, refused: list<array{external: bool, label: string, reason: string}>, footerNote: string, footerWarnings: list<string>, stagedNoun: string, applyCount: int, applyLabel: string, panel: NamePanel|null, actionPanel: array<string, mixed>|null}
  * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
  */
 final readonly class SubtitleStepPresenter
@@ -102,10 +103,10 @@ final readonly class SubtitleStepPresenter
             $sourceCount++;
             $fileIds[$source->videoId] = true;
             if (isset($refusedReasons[$key])) {
-                $refused[] = ['external' => $source->isExternal(), 'label' => self::codeOf($video) . ', ' . $this->label($source), 'reason' => $refusedReasons[$key]];
+                $refused[] = ['external' => $source->isExternal(), 'label' => LogText::name(self::codeOf($video)) . ', ' . $this->label($source), 'reason' => $refusedReasons[$key]];
                 continue;
             }
-            $groups[$source->videoId] ??= ['code' => self::codeOf($video), 'title' => self::titleOf($video), 'rows' => []];
+            $groups[$source->videoId] ??= ['videoName' => self::codeOf($video), 'title' => self::titleOf($video), 'rows' => []];
             $outcome = $routing->outcomes[$key] ?? null;
             $result = $results[$key] ?? null;
             $groups[$source->videoId]['rows'][] = [
@@ -195,7 +196,7 @@ final readonly class SubtitleStepPresenter
             $after = $outcome->after;
             $rows[] = [
                 'key' => $key,
-                'code' => $video === null ? '' : self::codeOf($video),
+                'videoName' => $video === null ? '' : self::codeOf($video),
                 'external' => $outcome->isExternal(),
                 'number' => $source->isExternal() || $source->streamOrder === null ? '' : (string) $source->streamOrder,
                 'format' => $source->format->label(),

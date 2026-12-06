@@ -59,7 +59,7 @@ final class SubtitleCleanPanelPresenterTest extends TestCase
         $panel = $this->present($this->file->key(), $preview);
 
         self::assertSame(['ready', 'S01E04', 'Show - S01E04 - Tide.en.srt', 1, 2, '', $this->track->key()], [
-            $panel['state'], $panel['code'], $panel['name'], $panel['position'], $panel['total'], $panel['previous'], $panel['next'],
+            $panel['state'], $panel['videoName'], $panel['name'], $panel['position'], $panel['total'], $panel['previous'], $panel['next'],
         ]);
         self::assertTrue($panel['external']);
         self::assertSame('text', $panel['playerKind']);

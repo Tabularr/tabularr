@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Core\Logging\BootError;
+use App\Core\Logging\LogText;
 use App\Core\Utils\Json;
 use App\Core\Utils\ListWords;
 
@@ -58,6 +59,18 @@ final class ViewEscape
         }
 
         return $html;
+    }
+
+    /**
+     * A name the page shows inside an element whose content is text alone, such as an option of
+     * a select, where a `<bdi>` element cannot go. A right-to-left name is written between a
+     * first-strong isolate and the mark that closes it, as {@see LogText::name()} writes it, so
+     * "סרטים בעברית 4K" still reads whole in the closed select, and a name in a left-to-right
+     * script is written as it is.
+     */
+    public static function textName(string|int|float|null $value): string
+    {
+        return self::escape(LogText::name((string) $value));
     }
 
     /**

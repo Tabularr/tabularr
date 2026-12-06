@@ -12,13 +12,14 @@ namespace App\Web\Presenters;
  * lists keep it in a column as wide as its content. The token's wrapper, `.ttag-remote-name` in
  * settings-title-tags-page.css, holds it to a width, and the token ends in an ellipsis, so a long name
  * leaves room for the rest of its row, and its whole text is its value title, which the browser
- * shows on hover.
+ * shows on hover. The name keeps its own direction inside the token, so a right-to-left name or one
+ * that ends in digits reads whole.
  */
 final class TagRemoteName
 {
     public static function html(string $name): string
     {
         return '<span class="ttag-remote-name"' . ValueTitle::attribute($name) . '><code class="code-token code-token--clip">'
-            . ViewEscape::escape($name) . '</code></span>';
+            . ViewEscape::name($name) . '</code></span>';
     }
 }

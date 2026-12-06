@@ -61,10 +61,8 @@ foreach ($tags as $tag) {
                     <div class="modal-form-row">
                         <div class="modal-form-key">
                             <label class="modal-form-label" for="ttag-link-tag-input">Tag Here</label>
-                            <p class="modal-form-desc"><?= ViewEscape::escape('Every title that carries ' . $row->remoteName . ' in ' . $connection->name . ' gets this tag.'
-                                . ($connection->settings->direction === TagSyncDirection::Both
-                                    ? ' The link runs both ways, so ' . $connection->name . ' also gets ' . $row->remoteName . ' on each of its titles that has this tag here.'
-                                    : '')) ?></p>
+                            <p class="modal-form-desc">Every title that carries <?= ViewEscape::name($row->remoteName) ?> in <?= ViewEscape::name($connection->name) ?> gets this tag.<?php if ($connection->settings->direction === TagSyncDirection::Both): ?>
+                                The link runs both ways, so <?= ViewEscape::name($connection->name) ?> also gets <?= ViewEscape::name($row->remoteName) ?> on each of its titles that has this tag here.<?php endif; ?></p>
                         </div>
                         <div class="modal-form-control">
                             <div id="ttag-link-tag" data-combo="<?= ViewEscape::jsonAttribute([

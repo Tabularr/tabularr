@@ -46,7 +46,7 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * @phpstan-import-type FixPreviewData from FixPreview
  * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
  * @phpstan-import-type StepOptionsView from SubtitleStepOptions
- * @phpstan-type FixPanel array{focus: string, external: bool, code: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, options: StepOptionsView, videoId: int, diff: CueDiff|null, beforeText: string, afterText: string, warning: string, result: RowResult|null}
+ * @phpstan-type FixPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, options: StepOptionsView, videoId: int, diff: CueDiff|null, beforeText: string, afterText: string, warning: string, result: RowResult|null}
  */
 final readonly class SubtitleFixStep
 {
@@ -106,7 +106,7 @@ final readonly class SubtitleFixStep
         $panel = [
             'focus' => $focus,
             'external' => $source?->isExternal() ?? false,
-            'code' => $video === null ? '' : ($video->episodeCode() !== '' ? $video->episodeCode() : $video->titleName),
+            'videoName' => $video === null ? '' : ($video->episodeCode() !== '' ? $video->episodeCode() : $video->titleName),
             'name' => $source === null ? '' : $this->nameOf($source),
             'position' => $position === false ? 0 : $position + 1,
             'total' => count($keys),

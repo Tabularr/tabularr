@@ -514,7 +514,7 @@ final class TitleTagPageControllerTest extends TestCase
 
         self::assertMatchesRegularExpression('/<button type="button" class="btn ttag-views" data-ttag-views aria-expanded="false" aria-controls="ttag-nav">/', $pane);
         self::assertStringContainsString('<span class="ttag-views-label"><bdi>All tags</bdi></span>', $pane);
-        self::assertMatchesRegularExpression('~<span class="ttag-group-name">([^<]+)</span><button type="button" class="ttag-group-peek" data-help data-help-title="\\1" aria-expanded="false" aria-label="Group: \\1">[^<]+</button><span data-help-body hidden>\d+ tags? (is|are) in this group\.</span>~', $pane);
+        self::assertMatchesRegularExpression('~<span class="ttag-group-name"><bdi>([^<]+)</bdi></span><button type="button" class="ttag-group-peek" data-help data-help-title="\\1" aria-expanded="false" aria-label="Group: \\1">[^<]+</button><span data-help-body hidden>\d+ tags? (is|are) in this group\.</span>~', $pane);
     }
 
     public function testATagWithManyLinksOffersTheRest(): void
@@ -656,7 +656,7 @@ final class TitleTagPageControllerTest extends TestCase
         self::assertSame('1:user', $this->scalar('SELECT is_archived || \':\' || archive_kind FROM tags WHERE id = 2'));
 
         $archived = $this->controller->view(new Request('GET', '/partials/tags/view', ['view' => 'archived']))->getBody();
-        self::assertMatchesRegularExpression('/<span class="ttag-archive-why">\s*<span class="settings-mark[^"]*"[^>]*><span class="logo settings-mark__logo" data-logo="sonarr"[^>]*><\/span><\/span>\s*Deleted in Sonarr B/', $archived);
+        self::assertMatchesRegularExpression('/<span class="ttag-archive-why">\s*<span class="settings-mark[^"]*"[^>]*><span class="logo settings-mark__logo" data-logo="sonarr"[^>]*><\/span><\/span>\s*Deleted in <bdi>Sonarr B<\/bdi>/', $archived);
         self::assertStringContainsString('Archived by you', $archived);
         self::assertStringNotContainsString('data-ttag-select name=', $archived);
         self::assertMatchesRegularExpression('/hx-post="\/ui\/tags\/archive-many" hx-vals="\{&quot;archived&quot;:&quot;0&quot;,&quot;tag_ids\[\]&quot;:&quot;1&quot;\}"/', $archived);
@@ -816,7 +816,7 @@ final class TitleTagPageControllerTest extends TestCase
         self::assertStringContainsString('hx-get="/partials/tags/view?view=app%3A2&amp;sort=remote&amp;dir=desc&amp;state=all&amp;per=1"', $pane);
         self::assertStringContainsString('hx-get="/partials/tags/view?view=app%3A2&amp;sort=remote&amp;dir=asc&amp;per=1"', $pane);
         self::assertStringContainsString('hx-get="/partials/tags/view?view=app%3A2&amp;sort=remote&amp;dir=asc&amp;state=all&amp;per=1&amp;page=3"', $pane);
-        self::assertStringContainsString('>dual</code>', $pane);
+        self::assertStringContainsString('><bdi>dual</bdi></code>', $pane);
         self::assertStringNotContainsString('>anime</code>', $pane);
     }
 
@@ -930,8 +930,8 @@ final class TitleTagPageControllerTest extends TestCase
 
         $pane = $this->pane(['view' => 'review']);
         self::assertMatchesRegularExpression('/All <span class="ttag-state-count">4<\/span>/', $pane);
-        self::assertMatchesRegularExpression('/Sonarr A <span class="ttag-state-count">1<\/span>/', $pane);
-        self::assertMatchesRegularExpression('/Sonarr B <span class="ttag-state-count">3<\/span>/', $pane);
+        self::assertMatchesRegularExpression('/<bdi>Sonarr A<\/bdi> <span class="ttag-state-count">1<\/span>/', $pane);
+        self::assertMatchesRegularExpression('/<bdi>Sonarr B<\/bdi> <span class="ttag-state-count">3<\/span>/', $pane);
 
         $html = $this->reviewPost(['action' => 'import', 'all' => '1', 'view' => 'review', 'app' => '2', 'q' => 'd']);
 
@@ -949,7 +949,8 @@ final class TitleTagPageControllerTest extends TestCase
         $dialog = $this->controller->reviewLinkDialog(new Request('GET', '/partials/tags/review/link', [
             'connection_id' => '2', 'remote_key' => '7', 'view' => 'review',
         ]))->getBody();
-        self::assertStringContainsString('Link anime', $dialog);
+        self::assertStringContainsString('Link <bdi>anime</bdi>', $dialog);
+        self::assertStringContainsString('Every title that carries <bdi>anime</bdi> in <bdi>Sonarr B</bdi> gets this tag.', $dialog, 'Each name in the sentence keeps its own direction.');
         self::assertStringContainsString('name="rows[]" value="2:7"', $dialog);
         self::assertStringContainsString('&quot;label&quot;:&quot;Kids&quot;', $dialog);
         self::assertStringContainsString('&quot;label&quot;:&quot;Mine&quot;', $dialog);
@@ -994,7 +995,7 @@ final class TitleTagPageControllerTest extends TestCase
         $pane = $this->pane(['view' => 'unlinked']);
         self::assertStringContainsString('data-view="unlinked"', $pane);
         self::assertStringContainsString('><bdi>Unlinked</bdi></h2>', $pane);
-        self::assertStringContainsString('>anime</code>', $pane);
+        self::assertStringContainsString('><bdi>anime</bdi></code>', $pane);
         self::assertStringContainsString('Remove Block', $pane);
         self::assertStringContainsString('hx-post="/ui/tags/skips/unblock"', $pane);
 
@@ -1007,7 +1008,7 @@ final class TitleTagPageControllerTest extends TestCase
         self::assertMatchesRegularExpression('/data-view="unlinked"[^>]*>.*?Unlinked<\/span><span class="ttag-nav-count">0<\/span>/s', $response->getBody());
         self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM tag_remote_skips'));
         self::assertSame(0, $this->scalarInt("SELECT COUNT(*) FROM tag_mappings WHERE connection_id = 2"));
-        self::assertStringContainsString('>anime</code>', $this->pane(['view' => 'app:2', 'state' => 'all']));
+        self::assertStringContainsString('><bdi>anime</bdi></code>', $this->pane(['view' => 'app:2', 'state' => 'all']));
 
         $again = $this->controller->unblockSkip(new Request('POST', '/ui/tags/skips/unblock', body: [
             'connection_id' => '2', 'remote_key' => '7', 'view' => 'unlinked',

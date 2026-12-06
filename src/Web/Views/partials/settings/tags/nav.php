@@ -23,7 +23,9 @@ use App\Web\Query\TagPageSummary;
  * because the island does not know which pane is open when it refreshes.
  *
  * Each item carries `$iconHtml`, its glyph, and `$countHtml`, its count or badge, both built
- * in this file from Icon, ServiceMark, a group color and numbers.
+ * in this file from Icon, ServiceMark, a group color and numbers. The label of a connection or a
+ * group is a name a person chose, so `$named` lists those views and their labels keep their own
+ * direction, while every other label is a fixed word of the page.
  *
  * @param TagPageSummary $summary
  * @param string $activeView the view whose item starts marked, on the page's first render
@@ -41,9 +43,11 @@ $dot = static fn(?string $color): string => $color === null
 $reviewCount = $summary->reviewCount();
 
 $apps = [];
+$named = [];
 if ($summary->connections !== []) {
     foreach ($summary->connections as $card) {
         $off = $card->mode === TagSyncMode::Off;
+        $named['app:' . $card->connectionId] = true;
         $apps[] = ['app:' . $card->connectionId, ServiceMark::html($card->type, 'sm'), $card->name,
             $off ? '<span class="ttag-nav-count">Off</span>' : $count($card->linkCount), $off ? ' is-off' : ''];
     }
@@ -59,6 +63,7 @@ foreach ($summary->groups as $group) {
     $groupIcon = $group->icon === null ? $dot($groupColor)
         : '<i class="fa-solid ' . ViewEscape::escape($group->icon) . ' section-nav-item__icon"'
         . ($groupColor === null ? '' : ' style="color:' . ViewEscape::escape($groupColor) . '"') . ' aria-hidden="true"></i>';
+    $named['group:' . $group->id] = true;
     $groups[] = ['group:' . $group->id, $groupIcon, $group->name, $count($summary->groupTagCount($group->id)), ''];
 }
 usort($groups, static fn(array $a, array $b): int => strnatcasecmp($a[2], $b[2]));
@@ -105,7 +110,7 @@ $sections = array_filter($sections, static fn(array $items): bool => $items !== 
             ?>
             <a class="section-nav-item ttag-nav-item<?= ViewEscape::escape($extraClass) ?><?= $active ? ' is-active' : '' ?>" href="<?= ViewEscape::escape($url) ?>" data-view="<?= ViewEscape::escape($view) ?>"<?= $settingKey === '' ? '' : ' data-setting-key="' . ViewEscape::escape($settingKey) . '"' ?><?= str_starts_with($view, 'group:') || $view === 'ungrouped' ? ' data-ttag-drop-group="' . ($view === 'ungrouped' ? '0' : (int) substr($view, 6)) . '"' : '' ?><?= $active ? ' aria-current="page"' : '' ?>
                hx-get="/partials/tags/view?view=<?= ViewEscape::escape(rawurlencode($view)) ?>" hx-target="#ttag-pane" hx-swap="outerHTML"
-               hx-replace-url="<?= ViewEscape::escape($url) ?>"><?= $iconHtml ?><span class="ttag-nav-label"><?= ViewEscape::escape($label) ?></span><?= $countHtml ?></a>
+               hx-replace-url="<?= ViewEscape::escape($url) ?>"><?= $iconHtml ?><span class="ttag-nav-label"><?= isset($named[$view]) ? ViewEscape::name($label) : ViewEscape::escape($label) ?></span><?= $countHtml ?></a>
         <?php endforeach; ?>
     <?php endforeach; ?>
 </nav>

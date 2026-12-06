@@ -27,7 +27,7 @@ use App\Web\ValueCatalogs\LanguageCatalog;
  * left on Skip stays received rather than being launched and discarded.
  *
  * @phpstan-type UploadLeftRow array{key: string, external: bool, name: string, number: string, included: bool, chips: list<array{text: string, kind: string}>}
- * @phpstan-type UploadRow array{key: string, code: string, name: string, videoId: int, reason: string, targetName: string, shownName: array{stem: string, suffix: string}, language: string, type: string, converted: bool, taken: bool, conflict: string, selected: bool, keepBoth: string, lastCueMs: int, runtimeMs: int}
+ * @phpstan-type UploadRow array{key: string, videoName: string, name: string, videoId: int, reason: string, targetName: string, shownName: array{stem: string, suffix: string}, language: string, type: string, converted: bool, taken: bool, conflict: string, selected: bool, keepBoth: string, lastCueMs: int, runtimeMs: int}
  * @phpstan-type UploadEntry array{received_id: string, session_key: string, source_name: string, source_size: int, source_sha256: string, video_id: int, video_path: string, target_name: string, on_conflict: string, convert_to_srt: bool}
  */
 final readonly class SubtitleUploadStepPresenter
@@ -47,7 +47,7 @@ final readonly class SubtitleUploadStepPresenter
 
     /**
      * @param array<string, mixed> $body
-     * @return Result<array{step: array{action: string, status: string, groups: list<array{code: string, title: string, rows: list<UploadLeftRow>}>, refused: list<array{external: bool, label: string, reason: string}>, footerNote: string, applyCount: int, applyLabel: string, panel: array{rows: list<UploadRow>, languages: list<array{code: string, name: string}>, controls: array{language: string, type: string, conflict: string}, hasTaken: bool, applies: string, focus: UploadRow|null}, uploadPlan: array{version: int, entries: list<UploadEntry>, ask_connections_to_rescan: bool}}, videoPaths: list<string>}>
+     * @return Result<array{step: array{action: string, status: string, groups: list<array{videoName: string, title: string, rows: list<UploadLeftRow>}>, refused: list<array{external: bool, label: string, reason: string}>, footerNote: string, applyCount: int, applyLabel: string, panel: array{rows: list<UploadRow>, languages: list<array{code: string, name: string}>, controls: array{language: string, type: string, conflict: string}, hasTaken: bool, applies: string, focus: UploadRow|null}, uploadPlan: array{version: int, entries: list<UploadEntry>, ask_connections_to_rescan: bool}}, videoPaths: list<string>}>
      */
     public function present(array $body, string $sessionId): Result
     {
@@ -103,7 +103,7 @@ final readonly class SubtitleUploadStepPresenter
                 continue;
             }
             $code = $video->episodeCode() !== '' ? $video->episodeCode() : pathinfo($video->fileName(), PATHINFO_FILENAME);
-            $groups[$video->videoId] ??= ['code' => $code, 'title' => $video->entryTitle, 'rows' => []];
+            $groups[$video->videoId] ??= ['videoName' => $code, 'title' => $video->entryTitle, 'rows' => []];
             $values = is_array($raw['values'] ?? null) ? $raw['values'] : [];
             $language = Cast::toString($values['language'] ?? '');
             $type = Cast::toString($values['type'] ?? 'full');
@@ -138,7 +138,7 @@ final readonly class SubtitleUploadStepPresenter
             }
 
             $drafts[$key] = [
-                'key' => $key, 'code' => $code, 'name' => $name, 'videoId' => $video->videoId,
+                'key' => $key, 'videoName' => $code, 'name' => $name, 'videoId' => $video->videoId,
                 'reason' => Cast::toString($raw['match_reason'] ?? ''), 'targetName' => $targetName,
                 'shownName' => self::shownName($conflict === 'keep_both' ? $keepBoth : $targetName, $videoStem, $video->episodeCode()),
                 'language' => $language, 'type' => $type, 'converted' => $convert,

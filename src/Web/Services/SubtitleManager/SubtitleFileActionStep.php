@@ -34,7 +34,7 @@ use App\Tasks\User\Subtitles\ExtractSubtitles;
  *
  * @phpstan-import-type StepOptionsView from SubtitleStepOptions
  * @phpstan-type FileLine array{external: bool, name: string, number: string, about: string, result: string, resultIsFile: bool, resultNote: string, warn: bool}
- * @phpstan-type FileGroup array{code: string, title: string, lines: list<FileLine>, notes: list<array{text: string, warn: bool}>}
+ * @phpstan-type FileGroup array{videoName: string, title: string, lines: list<FileLine>, notes: list<array{text: string, warn: bool}>}
  * @phpstan-type FilePanel array{action: string, heading: string, description: string, options: StepOptionsView|null, groups: list<FileGroup>}
  */
 final readonly class SubtitleFileActionStep
@@ -94,7 +94,7 @@ final readonly class SubtitleFileActionStep
                 SubtitleApplyAction::Embed => $this->embedGroup($video, $sources, $request->options),
                 default => $this->trashGroup($sources),
             };
-            $groups[] = ['code' => SubtitleStepPresenter::codeOf($video), 'title' => SubtitleStepPresenter::titleOf($video), ...$group];
+            $groups[] = ['videoName' => SubtitleStepPresenter::codeOf($video), 'title' => SubtitleStepPresenter::titleOf($video), ...$group];
         }
 
         return [
