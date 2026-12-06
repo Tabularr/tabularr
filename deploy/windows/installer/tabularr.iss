@@ -587,11 +587,6 @@ var
   // Desktop install keeps whatever its Startup shortcut says, so an upgrade never turns a
   // preference back on. RememberRegisteredLogonTaskUser answers it on both paths.
   HadDesktopInstallation: Boolean;
-  // Whether post-install.ps1 moves a kept service to NetworkService, from the offer or from
-  // /SERVICEACCOUNT=NetworkService. ServiceAccountOfferApplies says when the offer is made.
-  MoveServiceAccount: Boolean;
-  // The offer's recorded answer, 'moved' or 'kept', or '' while it has not been made.
-  ServiceAccountOfferAnswer: String;
 
 // Index of the "remove" radio on the maintenance page. It is named because "1" appears in
 // NextButtonClick, where being off by one turns a repair into an uninstall.
@@ -887,60 +882,6 @@ begin
 
   Result := MsgBox(ServiceReachWarning(List) + #13#10 + #13#10 + 'Use the Windows service anyway?',
     mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
-end;
-
-// The account the registered service runs as, or '' when none is registered.
-//
-// It reads the service's registry entry rather than asking sc.exe, so it pumps no messages.
-function RegisteredServiceAccount(): String;
-begin
-  if not RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Services\{#ServiceName}', 'ObjectName', Result) then
-    Result := '';
-end;
-
-// Whether /SERVICEACCOUNT=NetworkService asks to move a kept service, with or without a
-// wizard. It is how an administrator moves a service later, after the offer was declined.
-function ServiceAccountMoveRequested(): Boolean;
-begin
-  Result := CompareText(ExpandConstant('{param:ServiceAccount|}'), 'NetworkService') = 0;
-end;
-
-// Whether this run makes the offer to move the service off LocalSystem.
-//
-// A new service already runs as NetworkService, so only a service setup.exe keeps on
-// LocalSystem is offered the move. It is offered once, to a person: an answer is recorded
-// in RegisterPreviousData, and a silent run never moves a service it was not asked to.
-function ServiceAccountOfferApplies(): Boolean;
-begin
-  Result := (not WizardSilent) and (ServiceAccountOfferAnswer = '') and not MoveServiceAccount
-    and ShapeIsService() and (CompareText(RegisteredServiceAccount(), 'LocalSystem') = 0);
-end;
-
-// Asks whether to move the kept service to NetworkService, and records the answer.
-procedure OfferServiceAccountMove();
-begin
-  MoveServiceAccount := MsgBox('Run the Tabularr service without administrator rights?' + #13#10 + #13#10
-    + 'The service runs as Local System, which can change anything on this computer. Setup'
-    + ' can move it to Network Service, which cannot. A network share sees this computer''s'
-    + ' account either way.' + #13#10 + #13#10
-    + 'After the move, Tabularr changes only its own data and the local library folders'
-    + ' Setup grants it. A library added later in a folder that refuses the service needs'
-    + ' Setup run again. An update found inside Tabularr is downloaded for you to run.'
-    + #13#10 + #13#10
-    + 'Setup asks this once. To move the service later, run Setup with'
-    + ' /SERVICEACCOUNT=NetworkService.',
-    mbConfirmation, MB_YESNO) = IDYES;
-
-  if MoveServiceAccount then
-    ServiceAccountOfferAnswer := 'moved'
-  else
-    ServiceAccountOfferAnswer := 'kept';
-end;
-
-// Keeps the offer's answer in the uninstall entry, where GetPreviousData finds it next run.
-procedure RegisterPreviousData(PreviousDataKey: Integer);
-begin
-  SetPreviousData(PreviousDataKey, 'ServiceAccountOffer', ServiceAccountOfferAnswer);
 end;
 
 // The account a task-shape install is already registered for, cached.
@@ -1515,8 +1456,6 @@ begin
   ShapePage := nil;
   MigrateStartAtLogon := False;
   HadDesktopInstallation := False;
-  MoveServiceAccount := ServiceAccountMoveRequested();
-  ServiceAccountOfferAnswer := GetPreviousData('ServiceAccountOffer', '');
   DeleteDataIndex := -1;
   RemovalDone := False;
 
@@ -1858,8 +1797,6 @@ begin
       Result := False;
       Exit;
     end;
-    if ServiceAccountOfferApplies() then
-      OfferServiceAccountMove();
     ExamineTools();
   end;
 end;
@@ -3398,9 +3335,6 @@ begin
   // The service shape grants the person at the keyboard control of the service.
   else if SelectedControlUser() <> '' then
     Params := Params + ' -ControlUser "' + SelectedControlUser() + '"';
-  // A kept service moves to NetworkService only on the offer's Yes or the switch.
-  if ShapeIsService() and MoveServiceAccount then
-    Params := Params + ' -MoveServiceAccount';
   // A new install asks for a claim code only when Setup runs with /CLAIMCODE, and an install
   // that already has a config.json is not changed by it.
   if ClaimCodeRequested() then

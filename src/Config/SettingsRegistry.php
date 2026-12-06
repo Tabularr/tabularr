@@ -189,7 +189,6 @@ final class SettingsRegistry
         // When an upgrade last moved this Desktop install to this computer alone, once its
         // Events row is written. It keeps the row to one per move. The app writes it, and it
         // has no UI.
-        'security.listen_move_recorded' => ['type' => 'string', 'category' => 'security', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
         // The combined log every component also writes to, inside the log directory. The
         // per-process logs beside it are named after their script, such as index.log and
         // task-worker.log.

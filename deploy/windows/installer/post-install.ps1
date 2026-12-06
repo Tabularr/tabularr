@@ -105,11 +105,6 @@
     The Desktop shape was not installed before this run, so writing the Startup shortcut also
     clears Windows' own switch for it. An update leaves that switch as the user set it.
 
-.PARAMETER MoveServiceAccount
-    With `-Shape service`, register a service setup.exe kept as NT AUTHORITY\NetworkService,
-    the account a new service gets, instead of keeping its account. setup.exe passes it when
-    the person says Yes to its one offer, or when it runs with /SERVICEACCOUNT=NetworkService.
-
 .PARAMETER SkipFirewall
     Do not touch the firewall.
 
@@ -132,7 +127,6 @@ param(
     [string] $ControlUser = '',
     [switch] $StartAtLogon,
     [switch] $NewDesktopInstall,
-    [switch] $MoveServiceAccount,
     [switch] $SkipFirewall,
     [switch] $ClaimCode
 )
@@ -647,13 +641,12 @@ if ($isDesktopShape) {
     #
     # -KeepServiceAccount for a service setup.exe kept, because an update is not a request
     # to move a service off the account that reaches its library's share. The scrub above
-    # took that account's grant away, and the script gives it back. -MoveServiceAccount is
-    # that request, and it is made only by the person running Setup.
+    # took that account's grant away, and the script gives it back.
     #
     # -ControlUser only with a name. Windows PowerShell drops an empty argument on its way to
     # a native program, and the child would then read the next flag as the missing value.
     $accountArgs = @('-KeepServiceAccount')
-    if ($MoveServiceAccount -or -not (Test-ServiceStillRegistered)) {
+    if (-not (Test-ServiceStillRegistered)) {
         $accountArgs = @('-ServiceAccount', $NewServiceAccount)
     }
     Write-Log "registering the Windows service ($($accountArgs -join ' '))"

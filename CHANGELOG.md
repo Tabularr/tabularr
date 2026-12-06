@@ -44,8 +44,9 @@ All notable changes to this project are documented here. The format follows
   each media server showing its library reads, such as `{tmdb-603}` for Plex or `[tmdbid-603]` for
   Jellyfin, keeps its name too, because a media server matches a folder without one by its name and
   could match the shorter name to another work, and the result says how to add the ID through the
-  folder format in Sonarr or Radarr. The title and its files keep their history in Tabularr at the
-  new folder. A dry run lists each folder it would rename once, with the files the shorter folder
+  folder format in Sonarr or Radarr. Plex also reads an IMDb ID in brackets, such as
+  `[imdbid-tt0133093]`, so a folder named that way for Jellyfin is cut on a library both show. The
+  title and its files keep their history in Tabularr at the new folder. A dry run lists each folder it would rename once, with the files the shorter folder
   lets fit, and a file that fits only because its folder is shorter counts as one that would
   change, or in a real run as one that was renamed, because its path changes.
 
@@ -168,6 +169,15 @@ All notable changes to this project are documented here. The format follows
   credits, so the README keeps up with the About page.
 
 ### Changed
+
+- **Deploy — Tabularr drops the steps it took for installs made before 0.1.0-beta.** Windows Setup
+  no longer offers to move a kept service off Local System, a Desktop install that stores no
+  network setting is no longer moved to this computer alone with a notice, an Events row, and a
+  Status item, and a claim code nobody entered is removed without a notice. Every supported install
+  went through 0.1.0-beta, which made those changes already.
+
+- **Docs — The Tracks Preset Builder is described on the manual's Edit Tracks page,** with every
+  setting, how each one treats a track, and *Result*, and the Task Presets guide links there.
 
 - **Performance — The Posters view opens sooner the first time for a filter.** The browser asks
   for the first two blocks of the Posters view at once, and each of Tabularr's two workers worked
@@ -1009,6 +1019,19 @@ All notable changes to this project are documented here. The format follows
   line starts each sentence on a line of its own, and it took the period of "Mr.", "Dr.", "St.",
   or initials such as "U.S." for the end of a sentence, so it broke names such as Mr. Robot over
   two lines. A period after an initial or after such a short form now leaves the name together.
+- **Docs — The guides were followed step by step on real systems, and the steps that did not work
+  as written were corrected.** The openSUSE guide says what `zypper` asks when the signing key is
+  missing and shows the folder listing as SELinux prints it. Home Assistant's restart names the
+  choice in the window that opens. The uptime monitor guide gives the address a monitor uses under
+  rootless Podman 4. The Homebrew guide says when Homebrew asks nothing, which versions record and
+  check the trust in a formula, and that uninstalling forgets it. Both Docker Desktop guides name
+  the versions they were followed with, and say in one sentence that the first start asks you to
+  accept Docker's Subscription Service Agreement and which companies pay for Docker Desktop.
+
+- **Docs — Links to the triggers guide and the episode numbers guide use the pages' current
+  titles,** and a button the app fills in with a value, such as *Update to* and a version on
+  Install Update's page, or a name the app builds as it runs, such as *Media managers*, now reads
+  as the app draws it.
 
 - **Library — A title folder is never moved onto a folder or file that is already there.** Rename
   Title Folders to Match Media Manager and the Shorten the Title Folder option of Shorten Long Paths

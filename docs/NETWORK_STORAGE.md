@@ -271,10 +271,8 @@ A local folder that takes new files and refuses to delete them gets the same adv
 says that the folder does not let the account delete files, because the account is let in.
 A share keeps its own advice, because Setup grants nothing on one.
 
-A service installed on LocalSystem stays there through updates. An interactive Setup asks once
-whether to move it to NetworkService and remembers the answer. A silent Setup never moves it
-unless it runs with `/SERVICEACCOUNT=NetworkService`, which also moves a service after the
-question was answered No.
+A service an update keeps stays on the account it runs as, because an update is not a request to
+move it off the account that reaches its library's share.
 
 ## The install-shape question: a service, or your own session
 

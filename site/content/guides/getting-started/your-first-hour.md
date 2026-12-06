@@ -144,7 +144,7 @@ An NFO file is a small text file beside a video or in a show's folder that holds
 
 <!-- /fold -->
 
-*Compare with the Settings of Your Other Apps* opens a list of questions, such as where names come from and how episodes are numbered, and says where each app answers them. The apps you connected show first, and a button shows the others. [Names and Episode Numbers in Each App](../connections/names-and-episode-numbers-in-each-app.md) explains each answer.
+*Compare with the Settings of Your Other Apps* opens a list of questions, such as where names come from and how episodes are numbered, and says where each app answers them. The apps you connected show first, and a button shows the others. [Names and episode numbers in each app](../connections/names-and-episode-numbers-in-each-app.md) explains each answer.
 
 ## Choose your libraries
 
@@ -198,7 +198,7 @@ Under *Triggers*, check the apps that should tell Tabularr the moment something 
 - Sonarr, Radarr, or Lidarr tells Tabularr when it imports, upgrades, or renames a file.
 - Bazarr tells Tabularr of each subtitle it downloads.
 
-Saving the step adds a webhook in that app, so there is nothing to set up on its side. Tabularr asks each app in the background after the save, and the step shows each app's result as soon as that app answers, so you can go on to the next step meanwhile. The step shows *Triggers* only once an app is connected. *Tabularr Address* is the address those apps reach Tabularr at, and the check button beside it asks each app to send Tabularr a test message. [Triggers from Sonarr and Radarr](../connections/triggers-from-sonarr-and-radarr.md) explains what the webhook sends.
+Saving the step adds a webhook in that app, so there is nothing to set up on its side. Tabularr asks each app in the background after the save, and the step shows each app's result as soon as that app answers, so you can go on to the next step meanwhile. The step shows *Triggers* only once an app is connected. *Tabularr Address* is the address those apps reach Tabularr at, and the check button beside it asks each app to send Tabularr a test message. [Triggers from other apps](../connections/triggers-from-sonarr-and-radarr.md) explains what the webhook sends.
 
 ## Choose the features you want
 
@@ -249,5 +249,5 @@ Nothing has changed on disk so far. A task that changes files waits for *Read an
 ## Where to go next
 
 - [Sign in and secure it](sign-in-and-secure-it.md) sets a password before you reach Tabularr from anywhere else.
-- [Triggers from Sonarr and Radarr](../connections/triggers-from-sonarr-and-radarr.md) run a preset when a file is imported.
+- [Triggers from other apps](../connections/triggers-from-sonarr-and-radarr.md) run a preset when a file is imported.
 - [Library Access](/manual/settings/general#safety) in the manual covers read only for the whole install and for one library.

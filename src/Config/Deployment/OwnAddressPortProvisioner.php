@@ -18,7 +18,7 @@ use App\Config\SettingsRegistry;
  * there is not Tabularr's. A container is left alone, because Docker or Podman maps its port on
  * the host, so the address a person opens keeps the host's port when the container's changes.
  *
- * It is pure, like {@see ListenScopeProvisioner}: a decoded document and three facts go in, and an
+ * It is pure, like {@see SecretProvisioner}: a decoded document and three facts go in, and an
  * {@see OwnAddressPortDecision} comes out. `bin/provision.php` writes it.
  */
 final class OwnAddressPortProvisioner

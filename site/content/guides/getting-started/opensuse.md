@@ -90,7 +90,7 @@ $ sudo rpm --import https://packages.tabularr.com/tabularr.asc
 $ sudo zypper install ./{file:opensuse}
 ```
 
-`zypper` refuses a file signed with a key it does not know. For a computer with no internet, save `https://packages.tabularr.com/tabularr.asc` on another computer, copy it beside the package, and write `./tabularr.asc` in place of the address. The `./` tells `zypper` to install this file rather than look for the package online. If you add the repository later, the next upgrade comes from it and keeps your data.
+Without that key, `zypper` stops with `Signature verification failed` and asks `Abort, retry, ignore?`. Answer `a`, because ignoring it installs a file nothing checked. For a computer with no internet, save `https://packages.tabularr.com/tabularr.asc` on another computer, copy it beside the package, and write `./tabularr.asc` in place of the address. The `./` tells `zypper` to install this file rather than look for the package online. If you add the repository later, the next upgrade comes from it and keeps your data.
 
 <!-- /repository -->
 
@@ -149,7 +149,7 @@ The service runs as its own account, `tabularr`. Add that account to the group t
 
 ```console title="Terminal"
 $ ls -ld [[/srv/media]]
-drwxrwsr-x 12 sonarr media 4096 Nov  2 10:14 /srv/media
+drwxrwsr-x. 12 sonarr media 4096 Nov  2 10:14 /srv/media
 $ sudo usermod -aG [[media]] tabularr
 $ sudo systemctl restart tabularr
 ```

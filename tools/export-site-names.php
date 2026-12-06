@@ -17,7 +17,9 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
+use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
+use App\Core\Utils\TitleCase;
 use App\Kernel\Definitions\ConnectionsDefinitions;
 use App\Tasks\Execution\TaskRegistry;
 use App\Web\Config\AppDestination;
@@ -42,8 +44,10 @@ use Site\Content\UiControls;
  * app draws as a button and as a menu item, as `UiControls` reads them, `button_icons` the
  * glyph of each button the app draws as an icon alone, and `other_controls` the controls that
  * `OtherControls` lists, because the app's code does not hold them as a whole string.
+ * `built_names` lists the names the app builds at run time from parts, as `site_built_names()`
+ * says, so a page may mark them although no whole string in the code holds them.
  *
- * @return array{settings: array<string, array{label: string, page: string, description: string}>, tasks: array<string, array{label: string, description: string, icon: string}>, pages: array<string, array{label: string, icon: string}>, help_pages: array<string, array{label: string}>, dialogs: array<string, array{label: string}>, subjects: array<string, array{label: string}>, icons: array<string, string>, buttons: list<string>, button_icons: array<string, string>, menu_items: list<string>, either_buttons: list<string>, other_controls: list<string>}
+ * @return array{settings: array<string, array{label: string, page: string, description: string}>, tasks: array<string, array{label: string, description: string, icon: string}>, pages: array<string, array{label: string, icon: string}>, help_pages: array<string, array{label: string}>, dialogs: array<string, array{label: string}>, subjects: array<string, array{label: string}>, icons: array<string, string>, buttons: list<string>, button_icons: array<string, string>, menu_items: list<string>, either_buttons: list<string>, other_controls: list<string>, built_names: list<string>}
  */
 function site_app_names(string $repository): array
 {
@@ -137,7 +141,29 @@ function site_app_names(string $repository): array
         'menu_items'   => $controls->menuItems,
         'either_buttons' => $controls->eitherButtons,
         'other_controls' => array_keys(OtherControls::NAMES),
+        'built_names'    => site_built_names(),
     ];
+}
+
+/**
+ * The names the app builds at run time from parts, so the code holds no whole string a page could
+ * match. Each connection role's name and its plural, such as Media managers, which names a card of
+ * the trigger wizard and a group of Settings → Connections, are built that way, in sentence case and
+ * in the title case a heading gives them.
+ *
+ * @return list<string>
+ */
+function site_built_names(): array
+{
+    $names = [];
+    foreach (ConnectionRole::cases() as $role) {
+        foreach ([$role->label(), $role->pluralLabel()] as $name) {
+            $names[] = $name;
+            $names[] = TitleCase::apply($name);
+        }
+    }
+
+    return array_values(array_unique($names));
 }
 
 /**

@@ -69,11 +69,12 @@ final class PlexModule implements ConnectionModule
 
     /**
      * The ID tags Plex matches a show's or a movie's folder by, rather than by its name, by the
-     * library's kind. See docs/CONNECTIONS.md "Folder IDs".
+     * library's kind. It reads every ID in braces and an IMDb ID in brackets with either separator,
+     * but passes over a TMDB or TheTVDB ID in brackets. See docs/CONNECTIONS.md "Folder IDs".
      */
     private const array FOLDER_ID_TAGS = [
-        'series' => ['{tvdb-', '{tmdb-', '{imdb-'],
-        'movie'  => ['{tmdb-', '{imdb-'],
+        'series' => ['{tvdb-', '{tmdb-', '{imdb-', '[imdbid-', '[imdbid='],
+        'movie'  => ['{tmdb-', '{imdb-', '[imdbid-', '[imdbid='],
     ];
 
     /**
