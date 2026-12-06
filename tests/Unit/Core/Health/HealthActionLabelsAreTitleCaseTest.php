@@ -90,7 +90,7 @@ final class HealthActionLabelsAreTitleCaseTest extends TestCase
      * The string literals of one expression that no `.` joins to another part and that are no array key, read from the token
      * at `$start` to the comma or the closing bracket that ends the expression.
      *
-     * @param list<mixed> $tokens
+     * @param list<array{0: int, 1: string, 2: int}|string> $tokens
      * @return list<string>
      */
     private function wholeLiterals(array $tokens, int $start): array
