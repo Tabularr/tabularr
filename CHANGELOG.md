@@ -1175,6 +1175,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — *Undo* after *Use in Tabularr* puts back the series' first source.** On an episode
+  order card of *Metadata Matches*, a *Use* that made TMDB the first source of a series whose first
+  source was the default kept TMDB first after its *Undo*, so the series kept TMDB's name, season
+  names, episode names, genres, and certification. *Undo* now puts the default back.
+- **UI — *Undo* after *Use in Tabularr* says when its refetch could not be queued, and the toast of
+  the *Use* leaves.** The toast of an *Undo* said that the series' episodes were fetched again even
+  when the refetch could not be queued, and the toast of the *Use* it reversed stayed beside it. The
+  *Undo*'s toast now says that the refetch could not be queued and why, and the toast of the *Use*
+  leaves when the *Undo* answers.
+- **UI — A long record name stays inside its card on *Metadata Matches*.** A TMDB or TVDB record
+  whose name holds a long word with no spaces ran past the card in *To Decide* and in the card
+  *Confirm* draws, and gave the page a sideways scrollbar. The name now breaks at the card's edge.
 - **UI — Names read in their own direction, and small tables keep even rows.** Every name a page
   shows, such as a library, a title, a tag, or a file, and every name a task's log line joins, is
   isolated, so a name written right to left no longer turns the words around it. The small tables
