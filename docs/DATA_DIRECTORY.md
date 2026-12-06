@@ -134,7 +134,10 @@ launcher. Nothing rotates them and `LogFilePruner` cannot see them, because it
 works inside the log directory. They stay small because `ConsoleOutput` silences
 the console channel in every detached child, and `RuntimeLogCapper` in
 `clean-up-tabularr-data` caps their size as the backstop. Without the silencing,
-`worker-bootstrap.log` reached 321 MB on a production server.
+`worker-bootstrap.log` reached 321 MB on a production server. On Windows a child that
+`NonInheritingSpawn` starts writes a `<log>.<16 hex>.part` file beside its log, which its
+`cmd.exe` appends to the log when the child ends, so a cancelled task can leave one behind, and
+`RuntimeLogCapper` deletes those as it deletes an old per-job log in `runtime/task-worker/`.
 
 Trash is not part of the root. A trash move stays a same-device rename, so
 `trash_dir` overrides the default `.trash` folder inside each library. A blank setting
