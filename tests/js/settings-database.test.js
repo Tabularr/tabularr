@@ -632,7 +632,7 @@ describe('responsive database action state', () => {
  * Backup History follows every backup, also one another tab, a schedule, or a reload started,
  * because a page that did not start the backup holds no action of its own to finish.
  */
-describe('Backup History follows a backup it did not start', () => {
+describe('Backup History follows every backup', () => {
     /** Counts the refreshes the history table receives. */
     function countRefreshes() {
         const counted = {refreshes: 0};
@@ -676,6 +676,25 @@ describe('Backup History follows a backup it did not start', () => {
     it('refreshes the list once when such a backup runs and the list shows no running backup yet', () => {
         mod.initDatabasePage();
         const counted = countRefreshes();
+
+        progress('back-up-database', 'running');
+        document.getElementById('backup-list-table').insertAdjacentHTML('beforeend', '<table data-backup-creating></table>');
+        progress('back-up-database', 'running');
+
+        expect(counted.refreshes).toBe(1);
+    });
+
+    it('shows the Creating row of a backup this page started, so its percentage has a row to show on', () => {
+        mod.initDatabasePage();
+        const counted = countRefreshes();
+        const button = document.getElementById('backup-create-btn');
+        document.body.dispatchEvent(new CustomEvent('htmx:configRequest', {detail: {elt: button, parameters: {}}}));
+        document.body.dispatchEvent(new CustomEvent('htmx:beforeRequest', {detail: {elt: button}}));
+        const status = document.getElementById(button.dataset.statusTarget);
+        status.dataset.databaseAction = 'backup';
+        status.dataset.databaseActionState = 'running';
+        status.dataset.taskJobId = '77';
+        document.body.dispatchEvent(new CustomEvent('htmx:afterSwap', {detail: {target: status}}));
 
         progress('back-up-database', 'running');
         document.getElementById('backup-list-table').insertAdjacentHTML('beforeend', '<table data-backup-creating></table>');

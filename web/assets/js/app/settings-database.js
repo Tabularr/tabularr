@@ -342,13 +342,13 @@ export function handleDatabaseTaskProgressEvent(event) {
 }
 
 /**
- * Keeps Backup History in step with a backup that this page did not start, such as one another
- * tab, a schedule, or the page before a reload started, which no action of this page finishes.
- * The list fetches itself again when such a backup ends, so its row stops saying Creating, and
- * once while it runs when the list does not show it yet, which a backup that started after the
- * list was drawn needs. The list marks a running backup's row with `data-backup-creating`, so the
- * events of one run refresh it once. A backup this page started is finished by its own action,
- * which refreshes the list on success.
+ * Keeps Backup History in step with every backup. While a backup runs and the list does not show
+ * it yet, which a backup that started after the list was drawn needs, this page's own included,
+ * the list fetches itself again, so the run's Creating row is there to show how far it is. The
+ * list marks that row with `data-backup-creating`, so the events of one run refresh it once.
+ * When a backup this page did not start ends, such as one another tab, a schedule, or the page
+ * before a reload started, the list fetches itself again so its row stops saying Creating. A
+ * backup this page started is finished by its own action, which refreshes the list.
  *
  * @param {any} payload
  */
@@ -359,15 +359,15 @@ function followBackupHistory(payload) {
         return;
     }
     showBackupProgress(list, payload);
-    if (activeAction && matchesActiveAction(payload)) {
-        return;
-    }
     const status = String(payload.status || "").toLowerCase();
-    if (TERMINAL_STATUSES.has(status)) {
+    if (status === "running" && !list.querySelector("[data-backup-creating]")) {
         list.dispatchEvent(new Event("refresh"));
         return;
     }
-    if (status === "running" && !list.querySelector("[data-backup-creating]")) {
+    if (activeAction && matchesActiveAction(payload)) {
+        return;
+    }
+    if (TERMINAL_STATUSES.has(status)) {
         list.dispatchEvent(new Event("refresh"));
     }
 }
