@@ -845,7 +845,8 @@ $__pageLayout = match (true) {
             </div>
             <?php // The group page ids are computed above the topbar.?>
             <nav class="settings-nav" aria-label="Settings navigation"
-                 data-nav-storage-key="<?= ViewEscape::escape(SettingsNavigation::STORAGE_KEY); ?>">
+                 data-nav-storage-key="<?= ViewEscape::escape(SettingsNavigation::STORAGE_KEY); ?>"
+                 data-nav-place-key="<?= ViewEscape::escape(SettingsNavigation::PLACE_KEY); ?>">
                 <?php // Setup leads the sidebar for good, and opens the setup on its Summary. It names the settings
                 // page it is on, so Exit Setup returns to that page.
                 $__setupFrom = array_values(array_filter(SettingsDestination::cases(), static fn(SettingsDestination $page): bool => $page->pageId() === $__settingsActiveNav))[0] ?? null; ?>
@@ -885,7 +886,15 @@ $__pageLayout = match (true) {
                  Settings navigation.
 
                  Below 960px the menu shows only icons, and every group is open there so that
-                 every page is reachable. The page you are on is scrolled into view.
+                 every page is reachable.
+
+                 It then puts the list back where the last page left it, which the module keeps
+                 in sessionStorage as it leaves a page. When that page was left by choosing an
+                 entry of the list, the entry of this page stands where it stood when it was
+                 chosen, so the list does not move under the pointer even when the groups open
+                 differently here. Otherwise the list keeps how far it was scrolled. Either way
+                 the page you are on is brought into view when its entry is above or below it,
+                 such as after a link from elsewhere.
 
                  It does nothing else: no binding, no writing, no remembering. The module
                  app/settings-navigation owns all of that, and re-applies the same
@@ -919,10 +928,29 @@ $__pageLayout = match (true) {
                     }
                     var sidebar = nav.closest(".sidebar");
                     var active = nav.querySelector(".nav-link.is-active");
-                    if (sidebar && active) {
-                        var below = active.getBoundingClientRect().bottom + 40 - sidebar.getBoundingClientRect().bottom;
+                    if (!sidebar) {
+                        return;
+                    }
+                    try {
+                        var place = JSON.parse(sessionStorage.getItem(nav.dataset.navPlaceKey));
+                        if (place && typeof place.scroll === "number") {
+                            if (active && typeof place.top === "number" && place.href === active.getAttribute("href")) {
+                                sidebar.scrollTop += active.getBoundingClientRect().top - sidebar.getBoundingClientRect().top - place.top;
+                            } else {
+                                sidebar.scrollTop = place.scroll;
+                            }
+                        }
+                    } catch (e) {
+                        // A blocked storage area or a place it cannot read leaves the list at its top.
+                    }
+                    if (active) {
+                        var box = sidebar.getBoundingClientRect();
+                        var entry = active.getBoundingClientRect();
+                        var below = entry.bottom + 40 - box.bottom;
                         if (below > 0) {
                             sidebar.scrollTop += below;
+                        } else if (entry.top < box.top) {
+                            sidebar.scrollTop -= box.top - entry.top + 8;
                         }
                     }
                 })();

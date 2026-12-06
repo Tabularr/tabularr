@@ -32,6 +32,56 @@ const ICONS_ONLY = "(width < 960px)";
 // a stored value is a route, and a route is renamed.
 const LAST_PAGE_KEY = "settings-last-page-v2";
 
+/** @type {HTMLAnchorElement|null} the side list's entry this page is being left by */
+let chosenEntry = null;
+
+/** Whether the listeners that keep the side list's place are bound, which happens once. */
+let placeKept = false;
+
+/**
+ * Keeps the side list's place for the next page, which layout.php's pre-paint snippet puts
+ * back: how far the sidebar is scrolled and, when the page is left by an entry of the list,
+ * that entry and where it stands from the sidebar's top. It is kept as the page is left,
+ * under the key the nav names in `data-nav-place-key`, which PHP writes from
+ * {@see \App\Web\Config\SettingsNavigation::PLACE_KEY}.
+ */
+function rememberNavPlace() {
+    const nav = /** @type {HTMLElement|null} */ (document.querySelector("nav.settings-nav[data-nav-place-key]"));
+    const sidebar = nav?.closest(".sidebar");
+    if (!nav || !(sidebar instanceof HTMLElement)) {
+        return;
+    }
+    /** @type {{scroll: number, href?: string, top?: number}} */
+    const place = {scroll: sidebar.scrollTop};
+    if (chosenEntry !== null && chosenEntry.isConnected && nav.contains(chosenEntry)) {
+        place.href = chosenEntry.getAttribute("href") ?? "";
+        place.top = chosenEntry.getBoundingClientRect().top - sidebar.getBoundingClientRect().top;
+    }
+    try {
+        sessionStorage.setItem(nav.dataset.navPlaceKey ?? "", JSON.stringify(place));
+    } catch {
+        // A blocked or full storage area costs the place rather than the navigation.
+    }
+}
+
+/**
+ * Notes the entry a plain click leaves the page by, and keeps the place as the page goes. A
+ * click with a modifier opens the entry in another tab or window, which leaves this page as it
+ * is, so it chooses nothing.
+ */
+function keepNavPlace() {
+    if (placeKept) {
+        return;
+    }
+    placeKept = true;
+    document.addEventListener("click", (event) => {
+        const entry = event.target instanceof Element ? event.target.closest("nav.settings-nav a.nav-link") : null;
+        const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0;
+        chosenEntry = entry instanceof HTMLAnchorElement && plain ? entry : null;
+    }, true);
+    window.addEventListener("pagehide", rememberNavPlace);
+}
+
 /**
  * The sidebar's own destinations, in DOM order. It is empty on a page without the sidebar,
  * such as the Media Table and the task dashboard, which render full-bleed.
@@ -142,6 +192,7 @@ export function initSettingsNavigation() {
     // sidebar, because the gear is in the topbar and every page has one.
     rememberSettingsPage();
     pointGearAtLastSettingsPage();
+    keepNavPlace();
 
     const groups = /** @type {NodeListOf<HTMLDetailsElement>} */ (
         document.querySelectorAll("details[data-settings-nav-group]")
