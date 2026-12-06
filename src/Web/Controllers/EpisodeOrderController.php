@@ -166,9 +166,11 @@ final class EpisodeOrderController
     }
 
     /**
-     * POST /ui/title/{id}/episode-orders/undo-use, which takes back a Use on Metadata Matches: it
-     * chooses again the order chosen before and saves again the first source Use moved, and the
-     * card draws itself again with the Use button back where the Undo stood.
+     * POST /ui/title/{id}/episode-orders/undo-use, which takes back a Set in Tabularr on Metadata
+     * Matches: it chooses again the order chosen before and saves again the first source Set in
+     * Tabularr moved, and the card draws itself again with the Set in Tabularr button back where the
+     * Undo stood. Undo on a row of the Set in Tabularr view sends `refill`, and its page is drawn
+     * again in place instead.
      */
     public function undoUse(Request $request): Response
     {
@@ -181,6 +183,10 @@ final class EpisodeOrderController
         $firstSource = $request->getInputParam('first_source') === null ? null : $request->getStringInput('first_source');
         $done = $this->choices->undoUse($titleId, $request->getStringInput('service'), $request->getStringInput('order'), $firstSource)
             ->log($this->resultHandler, __METHOD__);
+        // Undo on a row of Set in Tabularr draws the page again in place, so the row leaves and the later rows move up.
+        if ($request->getStringInput('refill') === '1' && $done->isSuccess()) {
+            return MetadataChoicesController::announceOrder($this->matchesChanged->refill(Response::html(''), [$titleId]), $titleId, $this->logger);
+        }
         $response = $this->card($titleId, $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null, self::pressedAt($request), $request->getStringInput('used_service'), $request->getStringInput('used'));
 
         return $done->isFailure() ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
@@ -342,7 +348,7 @@ final class EpisodeOrderController
     public function exportGroup(Request $request): Response
     {
         $group = EpisodeOrderGroup::tryFrom($request->getStringQuery('group')) ?? EpisodeOrderGroup::Needs;
-        if ($group === EpisodeOrderGroup::Changed) {
+        if ($group->listsWhatWasSet()) {
             return Response::html(self::errorLine('This group has no CSV file.'), 404);
         }
         $read = $this->orders->page($group, -1, 0, TitleSearch::of($request->getStringQuery('q')))->log($this->resultHandler, __METHOD__);

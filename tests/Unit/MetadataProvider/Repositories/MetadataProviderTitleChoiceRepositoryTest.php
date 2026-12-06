@@ -6,7 +6,10 @@ namespace Tests\Unit\MetadataProvider\Repositories;
 
 use App\Config\Model\MediaKind;
 use App\Core\Database\TitleSearch;
+use App\MetadataProvider\Models\EpisodeOrder;
+use App\MetadataProvider\Models\MetadataProviderEpisodeOrder;
 use App\MetadataProvider\Models\PersonDecision;
+use App\MetadataProvider\Models\PersonOrderChoice;
 use App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository;
 use Tests\Support\LibraryMutationDatabaseTest;
 
@@ -95,6 +98,35 @@ final class MetadataProviderTitleChoiceRepositoryTest extends LibraryMutationDat
         self::assertTrue($choices->clearMatch(3, 'thetvdb')->isSuccess());
         self::assertSame(2, $choices->decisionsCount($both, $kinds)->getValue(), 'A cleared decision leaves the list.');
         self::assertSame(0, $choices->decisionsCount([], $kinds)->getValue());
+    }
+
+    /**
+     * Set in Tabularr of Episode Matching lists each series whose episode order a person set in
+     * Tabularr on one provider, newest first, with the order's name and when it was set, and a
+     * series whose choice was cleared leaves it.
+     */
+    public function testTheOrdersAPersonSetAreListedNewestFirstAndCounted(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (4, 'Ozark', '/tv/Ozark', 'series', 'now', 'now')");
+        $choices = $this->repository();
+        self::assertTrue($choices->chooseOrder(2, 'themoviedb', new MetadataProviderEpisodeOrder(EpisodeOrder::Alternate, 'Seasons', '62e3'))->isSuccess());
+        self::assertTrue($choices->chooseOrder(4, 'themoviedb', new MetadataProviderEpisodeOrder(EpisodeOrder::Aired, ''))->isSuccess());
+        self::assertTrue($choices->chooseOrder(4, 'thetvdb', new MetadataProviderEpisodeOrder(EpisodeOrder::Dvd, ''))->isSuccess());
+        $this->exec("UPDATE metadataprovider_title_choices SET episode_order_chosen_at = '2026-12-01 10:00:00' WHERE media_title_id = 2");
+        $this->exec("UPDATE metadataprovider_title_choices SET episode_order_chosen_at = '2026-12-02 10:00:00' WHERE media_title_id = 4");
+
+        $page = $choices->chosenOrdersPage('themoviedb', 10, 0)->getValue();
+
+        self::assertSame([[4, 'Ozark', 'aired', '', '', '2026-12-02 10:00:00'], [2, 'Dark', 'alternate', '62e3', 'Seasons', '2026-12-01 10:00:00']], array_map(
+            static fn(PersonOrderChoice $choice): array => [$choice->titleId, $choice->title, $choice->order->value, $choice->groupId, $choice->name, $choice->chosenAt],
+            $page,
+        ));
+        self::assertSame(2, $choices->chosenOrdersCount('themoviedb')->getValue());
+        self::assertSame(1, $choices->chosenOrdersCount('themoviedb', TitleSearch::of('dark'))->getValue());
+        self::assertSame([2], array_map(static fn(PersonOrderChoice $choice): int => $choice->titleId, $choices->chosenOrdersPage('themoviedb', 1, 1)->getValue()), 'A page starts at its offset.');
+
+        self::assertTrue($choices->chooseOrder(4, 'themoviedb', null)->isSuccess());
+        self::assertSame(1, $choices->chosenOrdersCount('themoviedb')->getValue(), 'A cleared choice leaves the list.');
     }
 
     private function repository(): MetadataProviderTitleChoiceRepository

@@ -136,7 +136,7 @@ $actions = static function () use ($hasOffers, $canFetch, $titleId): void {
                             <button type="button" class="btn btn--sm" disabled>In Use</button>
                         <?php else: ?>
                             <button type="button" class="btn btn--sm" hx-post="/ui/title/<?= (int) $titleId ?>/episode-orders/use" hx-vals="<?= ViewEscape::escape($vals) ?>"
-                                    hx-target="closest .eo-block" hx-swap="outerHTML">Use</button>
+                                    hx-target="closest .eo-block" hx-swap="outerHTML">Set in Tabularr</button>
                         <?php endif; ?>
                     </td>
                 </tr>

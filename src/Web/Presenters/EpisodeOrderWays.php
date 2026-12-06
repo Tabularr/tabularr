@@ -70,24 +70,24 @@ final class EpisodeOrderWays
         }
         $use = $best->inUse ? [] : [EpisodeOrderWayAction::UseOrder];
         if (!$plex) {
-            $sentences[] = 'Use makes Tabularr number TMDB\'s episodes by it, so your files take their episode names and dates from it.';
+            $sentences[] = 'Set in Tabularr makes Tabularr number TMDB\'s episodes by it, so your files take their episode names and dates from it.';
 
-            return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, 'Use ' . $best->name() . ' in Tabularr', $sentences, EpisodeOrderWayState::Best, $use);
+            return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, 'Set Episode Order in Tabularr', $sentences, EpisodeOrderWayState::Best, $use, order: $best->name());
         }
-        $name = 'Use ' . $best->name() . ' in Tabularr and in Plex';
+        $name = 'Set Episode Order in Tabularr and Plex';
         if ($best->offered === EpisodeOrderLine::NOT_OFFERED) {
             $sentences[] = 'Plex does not list this order for the series, so Set in Plex cannot set it.';
             $sentences[] = $best->inUse
                 ? 'Tabularr numbers TMDB\'s episodes by it already, so your files take their episode names and dates from it.'
-                : 'Use still makes Tabularr number TMDB\'s episodes by it, so your files take their episode names and dates from it.';
+                : 'Set in Tabularr still makes Tabularr number TMDB\'s episodes by it, so your files take their episode names and dates from it.';
 
-            return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, $name, $sentences, EpisodeOrderWayState::Out, $use);
+            return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, $name, $sentences, EpisodeOrderWayState::Out, $use, order: $best->name());
         }
         $sentences[] = $best->offered === EpisodeOrderLine::OFFERED_UNKNOWN
             ? 'Plex lists TMDB\'s orders for a series only after it refreshes the series, so refresh it in Plex and sync to see whether Plex offers this one.'
             : 'Plex then shows every file as the right episode.';
 
-        return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, $name, $sentences, EpisodeOrderWayState::Best, [...$use, EpisodeOrderWayAction::SetInPlex]);
+        return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, $name, $sentences, EpisodeOrderWayState::Best, [...$use, EpisodeOrderWayAction::SetInPlex], order: $best->name());
     }
 
     private static function plexmatch(EpisodeOrderReviewRow $row, EpisodeOrderLine $best, EpisodeOrderWay $use): EpisodeOrderWay
@@ -183,7 +183,7 @@ final class EpisodeOrderWays
         $inUse = array_find($row->lines, static fn(EpisodeOrderLine $line): bool => $line->inUse && $line->service === $best->service);
         $offered = 'Offered, because no media manager manages this series, so a rename lasts.';
         if ($inUse === null) {
-            return new EpisodeOrderWay(Icon::EpisodeWayRename, $name, [$offered, 'Use a TMDB order first, because a rename gives the files the numbers of the order Tabularr uses for the series.'], EpisodeOrderWayState::Open);
+            return new EpisodeOrderWay(Icon::EpisodeWayRename, $name, [$offered, 'Set a TMDB order in Tabularr first, because a rename gives the files the numbers of the order Tabularr uses for the series.'], EpisodeOrderWayState::Open);
         }
         $sentences = [$offered];
         $other = $inUse->score->other ?? 0;
@@ -191,7 +191,7 @@ final class EpisodeOrderWays
             ? 'It gives ' . CountFormatter::withNoun($other, 'file', 'files') . ' the numbers of ' . $inUse->name() . ', the order Tabularr uses for this series.'
             : 'It gives the files the numbers of ' . $inUse->name() . ', the order Tabularr uses for this series.';
         if ($inUse !== $best) {
-            $sentences[] = 'Use ' . $best->name() . ' first to rename to the closest order instead.';
+            $sentences[] = 'Set ' . $best->name() . ' in Tabularr first to rename to the closest order instead.';
         }
         $sentences[] = 'Every media server then shows the files as the right episodes.';
 
@@ -217,8 +217,8 @@ final class EpisodeOrderWays
 
         return match (count($names)) {
             0 => [],
-            1 => [$names[0] . ' fits as well, but Plex does not offer it. Click its name in the table to use it in Tabularr instead.'],
-            default => [ListWords::joined($names) . ' fit as well, but Plex does not offer them. Click a name in the table to use one of them in Tabularr instead.'],
+            1 => [$names[0] . ' fits as well, but Plex does not offer it. Click its name in the table to set it in Tabularr instead.'],
+            default => [ListWords::joined($names) . ' fit as well, but Plex does not offer them. Click a name in the table to set one of them in Tabularr instead.'],
         };
     }
 

@@ -159,7 +159,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
     <div class="pm-view-head" id="review-matches-head">
         <div>
             <h2 class="pm-view-name"><?= ViewEscape::escape($orderGroup->label()) ?> <span class="pm-view-count" id="review-matches-total"><?= ViewEscape::escape(CountFormatter::format($review['groups'][$orderGroup->value] ?? $total)) ?></span></h2>
-            <p class="pm-view-sub" id="review-matches-view-sub"><?= MatchesArea::sentenceHtml($orderGroup->description()) ?><?php if ($orderGroup !== EpisodeOrderGroup::Changed): ?> <?= MatchesArea::sentenceHtml($viewText) ?><?php endif; ?></p>
+            <p class="pm-view-sub" id="review-matches-view-sub"><?= MatchesArea::sentenceHtml($orderGroup->description()) ?><?php if (!$orderGroup->listsWhatWasSet()): ?> <?= MatchesArea::sentenceHtml($viewText) ?><?php endif; ?></p>
         </div>
         <?php if ($orderGroup === EpisodeOrderGroup::Changed && $review['changes'] !== []): ?>
             <button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-mode="undo" data-set-order-group="changed">Undo All…</button>
@@ -189,7 +189,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
     </div>
 <?php endif; ?>
 <?php if ($review['error'] === ''): ?>
-    <?php $showsPicker = !($titlesView || $hiddenFiles) && !($wrong && $review['groups'] !== []) && $orders && $query->orderGroup() !== EpisodeOrderGroup::Changed; ?>
+    <?php $showsPicker = !($titlesView || $hiddenFiles) && !($wrong && $review['groups'] !== []) && $orders && !$query->orderGroup()->listsWhatWasSet(); ?>
     <div class="list-toolbar list-toolbar--pinned pm-toolbar<?= $showsPicker ? ' list-toolbar--top' : '' ?>">
         <?php if ($titlesView || $hiddenFiles): ?>
             <div class="pm-toolbar__start">

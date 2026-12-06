@@ -119,7 +119,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO metadataprovider_title_choices (media_title_id, service, not_on_provider_at, not_on_provider_folder) VALUES (13, 'themoviedb', '" . self::NOW . "', 'Series 13')");
 
         self::assertSame(
-            ['switch' => 1, 'needs' => 3, 'ended' => 1, 'unmatched' => 1, 'unfetched' => 1, 'not' => 2, 'fits' => 2, 'hidden' => 1, 'changed' => 0],
+            ['switch' => 1, 'needs' => 3, 'ended' => 1, 'unmatched' => 1, 'unfetched' => 1, 'not' => 2, 'fits' => 2, 'hidden' => 1, 'chosen' => 0, 'changed' => 0],
             $this->review()->counts()->getValue(),
             'Series 8 is not counted yet, so it is in none.',
         );
@@ -1197,6 +1197,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             ),
             new \App\MetadataProvider\EpisodeRename\EpisodeRenameRepository($this->main, $this->factory, $this->logger),
             new \App\MediaServer\Plexmatch\PlexmatchReaders([]),
+            new \App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory),
         );
     }
 

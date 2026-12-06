@@ -15,7 +15,7 @@
  *
  * In an Episode Matching card each order's name opens its menu, which `toggleOrderMenu()` places
  * in the window under the name, because the table scrolls sideways inside a box that would cut a
- * menu off at its edge. After Use in Tabularr or its Undo the card is drawn again with the button
+ * menu off at its edge. After Set in Tabularr or its Undo the card is drawn again with the button
  * that now stands where the pressed one did carrying what it did, which `showDone()` shows as a
  * toast beside it before it gives that button the focus.
  */
@@ -433,7 +433,7 @@ function underSeasons(name) {
 }
 
 /**
- * Shows what Use in Tabularr or its Undo did as a toast beside the button that now stands where
+ * Shows what Set in Tabularr or its Undo did as a toast beside the button that now stands where
  * the pressed one did, under the season table and its notes for an order's name, and gives that
  * button the focus, once the card drawn again is in the page.
  * The button forgets the message, so a later mount of the same card shows it no more. A holder

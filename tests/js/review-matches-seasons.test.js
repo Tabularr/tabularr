@@ -264,7 +264,7 @@ describe("The menu of an order's name in an Episode Matching card", () => {
         document.body.innerHTML = `
             <table><tbody><tr><th><button type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="pm-order-menu-5-1" data-action="review-matches.order-menu">TMDB Seasons</button></th></tr></tbody></table>
             <div class="menu menu--fixed pm-order-menu" id="pm-order-menu-5-1" role="menu" hidden>
-                <div class="menu-item" role="menuitem" aria-disabled="true">Use in Tabularr</div>
+                <div class="menu-item" role="menuitem" aria-disabled="true">Set in Tabularr</div>
                 <button type="button" class="menu-item" role="menuitem">Compare Episodes</button>
             </div>`;
     });
@@ -309,7 +309,7 @@ describe("The menu of an order's name in an Episode Matching card", () => {
     });
 });
 
-describe("What Use in Tabularr or its Undo did on an Episode Matching card", () => {
+describe("What Set in Tabularr or its Undo did on an Episode Matching card", () => {
     beforeEach(() => {
         document.body.innerHTML = `
             <div class="pm-way__act"><button type="button" data-row-action="undo-use" data-done-notice="Saved. TMDB fetches this series' episodes again in the background." data-done-tone="success" data-on-mount="review-matches.done-toast">Undo</button></div>
@@ -368,7 +368,7 @@ describe("What Use in Tabularr or its Undo did on an Episode Matching card", () 
         showDone(button);
         const used = /** @type {HTMLElement} */ (Array.from(document.querySelectorAll(".toast")).at(-1));
         // The Undo draws the card again, so the button the Use's toast was shown beside leaves the page.
-        button.replaceWith(Object.assign(document.createElement("button"), {textContent: "Use in Tabularr"}));
+        button.replaceWith(Object.assign(document.createElement("button"), {textContent: "Set in Tabularr"}));
         const again = /** @type {HTMLElement} */ (document.querySelector(".pm-way__act button"));
         again.dataset.doneNotice = "Undone. Tabularr numbers this series as it did before.";
         again.dataset.doneTone = "success";

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\MediaServer\EpisodeOrders\OrderChange;
+use App\MetadataProvider\Models\PersonOrderChoice;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\EpisodeOrderGroup;
@@ -14,14 +15,18 @@ use App\Web\Presenters\ReviewMatchesQuery;
  * `review-matches-order-card.php`. The view's head, the comparison picker, and the group's
  * buttons are in the toolbar the content partial draws.
  *
- * @var array{orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, groups: array<string, int>} $review
+ * @var array{orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, chosen?: list<array{choice: PersonOrderChoice, provider: string, poster: string}>, groups: array<string, int>} $review
  * @var ReviewMatchesQuery $query
  */
 
 $group = $query->orderGroup();
 ?>
-<?php if ($query->search !== '' && $review['changes'] === [] && $review['orders'] === []): ?>
+<?php if ($query->search !== '' && $review['changes'] === [] && $review['orders'] === [] && ($review['chosen'] ?? []) === []): ?>
     <?= EmptyState::html('No series in this group matches “' . $query->search . '”.', 'The search looks in each series\' name, year, and folder name. Clear the search field to list every series in this group.', icon: Icon::Search) ?>
+<?php elseif ($group === EpisodeOrderGroup::Chosen && ($review['chosen'] ?? []) === []): ?>
+    <?= EmptyState::html('You have set no episode order in Tabularr.', 'Set in Tabularr on a series of Episode Matching, or on the Order tab of a series, sets the order Tabularr numbers its episodes by, and the series is listed here with its Undo.', icon: Icon::ReviewMatches) ?>
+<?php elseif ($group === EpisodeOrderGroup::Chosen): ?>
+    <?php $chosen = $review['chosen'] ?? []; require __DIR__ . '/review-matches-order-chosen.php'; ?>
 <?php elseif ($group === EpisodeOrderGroup::Changed && $review['changes'] === []): ?>
     <?= EmptyState::html('Tabularr set no order in Plex.', 'Set in Plex sets the order of a series, and it is listed here with its undo.', icon: Icon::ReviewMatches) ?>
 <?php elseif ($group === EpisodeOrderGroup::Changed): ?>

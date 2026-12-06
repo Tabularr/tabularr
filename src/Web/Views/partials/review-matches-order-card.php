@@ -9,6 +9,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\EpisodeOrderGroup;
+use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderWay;
 use App\Web\Presenters\EpisodeOrderWayAction;
@@ -24,11 +25,13 @@ use App\Web\Presenters\ViewEscape;
 /**
  * One series of Metadata Matches' Episode Matching area: its season table, the ways out in the
  * order to try them, and what each media server shows of it. The list draws one per series, and
- * Use and its Undo draw it again in place, so Set in Plex stays one click away after Use. The
- * Undo stands where the pressed Use button stood, the button of the ways out or the item of the
- * order's menu, for as long as the card offers it, and after the Undo the Use button is back. What
- * either did is a toast beside the button that now stands in that place, which
- * `app/review-matches-seasons` shows and gives the focus to once the card is in the page.
+ * Set in Tabularr and its Undo draw it again in place, so Set in Plex stays one click away after
+ * Set in Tabularr. The Undo stands where the pressed Set in Tabularr button stood, the button of the
+ * ways out or the item of the order's menu, and after the Undo the Set in Tabularr button is back.
+ * Where the card drawn again lists no way out, because the series now shows right, it keeps the row
+ * of the way that was pressed, saying it is done, with the Undo in its button's place. What either
+ * did is a toast beside the button that now stands in that place, which `app/review-matches-seasons`
+ * shows and gives the focus to once the card is in the page.
  *
  * Every button that changes the series marks the card busy while it runs, which disables the
  * button, shows its spinner, and dims the card's other buttons until the answer arrives.
@@ -65,6 +68,9 @@ $wayUndo = $undoVals !== '' && $doneAt !== 'menu' && $useWay !== null;
 $wayUse = $useWay !== null && $best !== null && in_array(EpisodeOrderWayAction::UseOrder, $useWay->actions, true);
 $seasonDoneIndex = $doneAt !== 'menu' ? null : array_find_key($seasonTable['rows'], static fn(array $line): bool => $line['service'] !== '' && $line['service'] === ($done['usedService'] ?? '') && $line['value'] === ($done['used'] ?? ''));
 $placed = $seasonDoneIndex !== null || ($doneAt !== 'menu' && ($wayUndo || $wayUse));
+// Set in Tabularr pressed in the ways out of a series whose card now lists none keeps that way's row with its Undo.
+$usedLine = $done === null ? null : array_find($row->lines, static fn(EpisodeOrderLine $line): bool => $line->service === ($done['usedService'] ?? '') && $line->value === ($done['used'] ?? ''));
+$keptWay = !$placed && $doneAt !== 'menu' && $undoVals !== '' && $ways === [] && $usedLine !== null;
 ?>
 <article class="card card--sm pm-row pm-row--episodes" data-match-target>
     <header class="pm-row-head"<?= RowMenu::row('review-title', TitleYear::name($row->title, $row->year)) ?><?= RowMenu::paths([['path' => $row->folder, 'folder' => true]]) ?>>
@@ -101,7 +107,7 @@ $placed = $seasonDoneIndex !== null || ($doneAt !== 'menu' && ($wayUndo || $wayU
             <?php endif; ?>
         </div>
     </header>
-    <?php if ($done !== null && !$placed): ?>
+    <?php if ($done !== null && !$placed && !$keptWay): ?>
         <?php // Where the pressed button has no place on the card drawn again, the Undo, or the toast alone, stands here.?>
         <div class="pm-done">
             <?php if ($undoVals !== ''): ?>
@@ -135,7 +141,7 @@ $placed = $seasonDoneIndex !== null || ($doneAt !== 'menu' && ($wayUndo || $wayU
                         <?php $wayIconHtml = $way->icon->html(); ?>
                         <span class="pm-way__mark"><?= $wayIconHtml ?></span>
                         <div>
-                            <p class="pm-way__name"><span class="parts"><?= LineParts::htmlOf([ViewEscape::name($way->name), $way->state === EpisodeOrderWayState::Best ? Badge::html('Fits this series best', BadgeTone::Accent, small: true) : ($way->mark !== '' ? Badge::html($way->mark, small: true) : '')]) ?></span></p>
+                            <p class="pm-way__name"><span class="parts"><?= LineParts::htmlOf([ViewEscape::name($way->name) . ($way->order === '' ? '' : ': <span class="pm-way__order">' . ViewEscape::name($way->order) . '</span>'), $way->state === EpisodeOrderWayState::Best ? Badge::html('Fits this series best', BadgeTone::Accent, small: true) : ($way->mark !== '' ? Badge::html($way->mark, small: true) : '')]) ?></span></p>
                             <p class="pm-way__why"><?= ViewEscape::escape($way->why()) ?></p>
                         </div>
                         <?php $undoHere = $wayUndo && $way === $useWay; ?>
@@ -151,7 +157,7 @@ $placed = $seasonDoneIndex !== null || ($doneAt !== 'menu' && ($wayUndo || $wayU
                                     <?php if ($action === EpisodeOrderWayAction::UseOrder && $undoHere): ?>
                                     <?php elseif ($action === EpisodeOrderWayAction::UseOrder && $best !== null): ?>
                                         <button type="button" class="btn btn--sm btn--holds-press<?= $primary ?>" data-row-action="use-order" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/use" hx-vals="<?= ViewEscape::escape($useVals) ?>"
-                                                hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?><?= $way === $useWay && !$wayUndo && $doneAt !== 'menu' ? $doneAttrs : '' ?> data-tooltip="<?= ViewEscape::escape('Number ' . $best->provider . '\'s episodes by ' . $best->label) ?>"><?= $spinner ?> <?= ViewEscape::escape('Use ' . $best->name() . ' in Tabularr') ?></button>
+                                                hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?><?= $way === $useWay && !$wayUndo && $doneAt !== 'menu' ? $doneAttrs : '' ?> data-tooltip="<?= ViewEscape::escape('Numbers ' . $best->provider . '\'s episodes by ' . $best->label . ' in Tabularr') ?>"><?= $spinner ?> Set in Tabularr</button>
                                     <?php elseif ($action === EpisodeOrderWayAction::SetInPlex): ?>
                                         <button type="button" class="btn btn--sm<?= $primary ?>" data-row-action="set-in-plex" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $row->titleId ?>" data-set-order-wish="best">Set in Plex…</button>
                                     <?php elseif ($action === EpisodeOrderWayAction::WritePlexmatch): ?>
@@ -175,6 +181,22 @@ $placed = $seasonDoneIndex !== null || ($doneAt !== 'menu' && ($wayUndo || $wayU
             </ol>
         <?php endif; ?>
     <?php endforeach; ?>
+    <?php if ($keptWay && $usedLine !== null): ?>
+        <h3 class="pm-ways-head">Ways Out, in the Order to Try Them</h3>
+        <ol class="pm-ways">
+            <li class="pm-way is-best">
+                <span class="pm-way__mark"><?= Icon::EpisodeWayUseOrder->html() ?></span>
+                <div>
+                    <p class="pm-way__name"><?= ViewEscape::name('Set Episode Order in Tabularr') ?>: <span class="pm-way__order"><?= ViewEscape::name($usedLine->name()) ?></span></p>
+                    <p class="pm-way__why"><?= ViewEscape::escape('Done. Tabularr numbers ' . $usedLine->provider . '\'s episodes by ' . $usedLine->name() . ' now.') ?></p>
+                </div>
+                <div class="pm-way__act">
+                    <button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use" hx-post="/ui/title/<?= (int) $row->titleId ?>/episode-orders/undo-use" hx-vals="<?= ViewEscape::escape($undoVals) ?>"
+                            hx-target="closest [data-match-target]" hx-swap="outerHTML"<?= $busy ?><?= $doneAttrs ?>><?= $spinner ?> Undo</button>
+                </div>
+            </li>
+        </ol>
+    <?php endif; ?>
     <h3 class="pm-ways-head">What Each Media Server Shows</h3>
     <?php if ($row->servers === []): ?>
         <p class="pm-server-note">No media server shows this series.</p>

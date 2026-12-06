@@ -49,15 +49,17 @@ use App\MetadataProvider\Models\EpisodeOrderSource;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderLocale;
 use App\MetadataProvider\Models\MetadataProviderTitle;
+use App\MetadataProvider\Models\PersonOrderChoice;
+use App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository;
 use App\MetadataProvider\Support\MetadataProviderTitlePage;
 use App\Web\Presenters\EpisodeCompareRow;
 use App\Web\Presenters\EpisodeOrderFailureText;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderListedNow;
 use App\Web\Presenters\EpisodeOrderPanel;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeServerShows;
-use App\Web\Presenters\EpisodeOrderListedNow;
 use App\Web\Repositories\EpisodeOrderReviewRepository;
 
 /**
@@ -87,6 +89,7 @@ class EpisodeOrderReview
         private readonly WrongEpisodeReview $wrong,
         private readonly EpisodeRenameRepository $renames,
         private readonly PlexmatchReaders $plexmatchReaders,
+        private readonly MetadataProviderTitleChoiceRepository $titleChoices,
     ) {}
 
     /** Whether the view has a provider whose orders it can show. */
@@ -133,6 +136,11 @@ class EpisodeOrderReview
             return $changed;
         }
         $counts[EpisodeOrderGroup::Changed->value] = $changed->getValue();
+        $chosen = $this->titleChoices->chosenOrdersCount($this->service(ExternalIdScheme::Tmdb));
+        if ($chosen->isFailure()) {
+            return $chosen;
+        }
+        $counts[EpisodeOrderGroup::Chosen->value] = $chosen->getValue();
 
         return Result::successWithArray($counts, 'Episode order groups counted.', LogLevel::Debug);
     }
@@ -202,6 +210,9 @@ class EpisodeOrderReview
     {
         if ($group === EpisodeOrderGroup::Changed) {
             return $this->changes->count($search);
+        }
+        if ($group === EpisodeOrderGroup::Chosen) {
+            return $this->titleChoices->chosenOrdersCount($this->service(ExternalIdScheme::Tmdb), $search);
         }
         $snapshot = $this->review->snapshot();
 
@@ -310,6 +321,18 @@ class EpisodeOrderReview
     }
 
     /**
+     * One page of the series whose TMDB episode order a person set in Tabularr, the newest first,
+     * which Set in Tabularr lists. A negative limit reads them all. A search keeps the series whose
+     * name, year, or folder holds its text.
+     *
+     * @return Result<list<PersonOrderChoice>>
+     */
+    public function chosen(int $limit, int $offset, ?TitleSearch $search = null): Result
+    {
+        return $this->titleChoices->chosenOrdersPage($this->service(ExternalIdScheme::Tmdb), $limit, $offset, $search);
+    }
+
+    /**
      * The sentence that names the views of Episode Matching these series are listed under now,
      * which the toast of a finished Set Episode Order in Plex adds, '' when none is listed.
      *
@@ -345,6 +368,11 @@ class EpisodeOrderReview
      */
     public function titleIds(EpisodeOrderGroup $group): Result
     {
+        if ($group === EpisodeOrderGroup::Chosen) {
+            $chosen = $this->chosen(-1, 0);
+
+            return $chosen->isFailure() ? $chosen : Result::successWithArray(array_map(static fn(PersonOrderChoice $choice): int => $choice->titleId, $chosen->getValue()), '', LogLevel::Debug);
+        }
         if ($group === EpisodeOrderGroup::Changed) {
             $changes = $this->changes->page(-1, 0);
 

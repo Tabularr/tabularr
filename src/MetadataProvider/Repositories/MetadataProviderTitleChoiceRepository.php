@@ -22,6 +22,7 @@ use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\EpisodeOrderSource;
 use App\MetadataProvider\Models\MetadataProviderEpisodeOrder;
 use App\MetadataProvider\Models\PersonDecision;
+use App\MetadataProvider\Models\PersonOrderChoice;
 use App\MetadataProvider\Models\ResolvedEpisodeOrder;
 
 /**
@@ -170,6 +171,82 @@ class MetadataProviderTitleChoiceRepository
             $in->sql . " AND ((c.provider_id IS NOT NULL AND c.provider_id <> '' AND c.confirmed_at IS NOT NULL) OR c.not_on_provider_at IS NOT NULL) AND " . $kindIn->sql
                 . ($searched === null ? '' : ' AND ' . $searched->sql),
             [...$in->bindings, ...$kindIn->bindings, ...($searched->bindings ?? [])],
+        );
+    }
+
+    /**
+     * One page of the series whose episode order a person set in Tabularr on one provider, newest
+     * first, which Set in Tabularr of Episode Matching lists. A search keeps the series whose name,
+     * year, or folder holds its text.
+     *
+     * @return Result<list<PersonOrderChoice>>
+     */
+    public function chosenOrdersPage(string $service, int $limit, int $offset, ?TitleSearch $search = null): Result
+    {
+        $where = self::chosenWhere($service, $search);
+        $rows = $this->runner->fetchAll(
+            'SELECT c.media_title_id, c.service, c.episode_order, c.episode_order_group, c.episode_order_name, c.episode_order_chosen_at,
+                    mt.title, mt.title_path, mt.release_year
+               FROM metadataprovider_title_choices c
+               JOIN media_titles mt ON mt.id = c.media_title_id
+              WHERE ' . $where->sql . '
+              ORDER BY c.episode_order_chosen_at DESC, mt.title COLLATE NOCASE, c.media_title_id
+              LIMIT :limit OFFSET :offset',
+            [...$where->bindings, ':limit' => [$limit, SQLITE3_INTEGER], ':offset' => [$offset, SQLITE3_INTEGER]],
+            'episode orders a person set',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $out = [];
+        foreach ($rows->getValue() as $row) {
+            $order = EpisodeOrder::tryFrom(RowCast::string($row['episode_order'] ?? null));
+            if ($order === null) {
+                continue;
+            }
+            $out[] = new PersonOrderChoice(
+                RowCast::int($row['media_title_id'] ?? null),
+                RowCast::string($row['service'] ?? null),
+                RowCast::string($row['title'] ?? null),
+                RowCast::string($row['title_path'] ?? null),
+                RowCast::nullableInt($row['release_year'] ?? null),
+                $order,
+                RowCast::string($row['episode_order_group'] ?? null),
+                RowCast::string($row['episode_order_name'] ?? null),
+                RowCast::string($row['episode_order_chosen_at'] ?? null),
+            );
+        }
+
+        return Result::successWithArray($out, 'Orders a person set read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * How many series {@see chosenOrdersPage()} lists over every page.
+     *
+     * @return Result<int>
+     */
+    public function chosenOrdersCount(string $service, ?TitleSearch $search = null): Result
+    {
+        $where = self::chosenWhere($service, $search);
+        $row = $this->runner->fetchOne(
+            'SELECT COUNT(*) AS n FROM metadataprovider_title_choices c JOIN media_titles mt ON mt.id = c.media_title_id WHERE ' . $where->sql,
+            $where->bindings,
+            'episode orders a person set, counted',
+            LogCategory::forClass(self::class),
+        );
+
+        return $row->isFailure() ? $row : Result::successWithInt(RowCast::int(($row->getValue() ?? [])['n'] ?? null), 'Orders a person set counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** The condition of an episode order a person set on one provider, kept to a search where one is given. */
+    private static function chosenWhere(string $service, ?TitleSearch $search): SqlFragment
+    {
+        $searched = $search?->condition('mt', ':chosen_search');
+
+        return new SqlFragment(
+            'c.service = :service AND c.episode_order IS NOT NULL AND c.episode_order_chosen_at IS NOT NULL' . ($searched === null ? '' : ' AND ' . $searched->sql),
+            [':service' => [$service, SQLITE3_TEXT], ...($searched->bindings ?? [])],
         );
     }
 

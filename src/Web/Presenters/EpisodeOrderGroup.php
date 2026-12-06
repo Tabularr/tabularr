@@ -7,8 +7,8 @@ namespace App\Web\Presenters;
 /**
  * The groups of Metadata Matches' Episode Matching area, in the order the Matches list shows them: first the
  * two that wait for a person, the one a click finishes before the one that needs a choice, then
- * the series that need nothing now, and last Hidden and Set in Plex. A series in Set in
- * Plex is in its other group too.
+ * the series that need nothing now, and last Hidden, Set in Tabularr, and Set in Plex. A series
+ * in Set in Tabularr or Set in Plex is in its other group too.
  */
 enum EpisodeOrderGroup: string
 {
@@ -20,12 +20,22 @@ enum EpisodeOrderGroup: string
     case NotOnTmdb = 'not';
     case Fits = 'fits';
     case Hidden = 'hidden';
+    case Chosen = 'chosen';
     case Changed = 'changed';
 
     /** Whether the view lists the group only while it holds a series. */
     public function whileFilled(): bool
     {
-        return $this === self::NotMatched || $this === self::NotFetched || $this === self::Hidden || $this === self::Changed;
+        return $this === self::NotMatched || $this === self::NotFetched || $this === self::Hidden || $this === self::Chosen || $this === self::Changed;
+    }
+
+    /**
+     * Whether the view lists what a person did rather than a group of the stored groups: Set in
+     * Tabularr and Set in Plex, whose series are each in a group of their own too.
+     */
+    public function listsWhatWasSet(): bool
+    {
+        return $this === self::Chosen || $this === self::Changed;
     }
 
     /** Whether the app holds none of TMDB's episodes of the group's series. */
@@ -62,6 +72,7 @@ enum EpisodeOrderGroup: string
             self::NotOnTmdb  => 'Not on TMDB',
             self::Fits       => 'Shows Right',
             self::Hidden     => 'Hidden',
+            self::Chosen     => 'Set in Tabularr',
             self::Changed    => 'Set in Plex',
         };
     }
@@ -77,6 +88,7 @@ enum EpisodeOrderGroup: string
             self::NotOnTmdb  => 'Each series listed here has no episodes on its TMDB page, or you marked it as not on TMDB. Add the episodes on TMDB, or choose Clear Decision on the Overview tab of the series.',
             self::Fits       => 'Each series listed here fits the order its media server uses. Nothing needs to be done.',
             self::Hidden     => 'Each series listed here is one you hid from its group. Unhide a series to list it in its group again.',
+            self::Chosen     => 'Each series listed here has an episode order that you set in Tabularr, the newest first. Undo hands the series back to the order Tabularr chooses itself.',
             self::Changed    => 'Each series listed here has an order that Tabularr set in Plex. Undo… sets the order it had before.',
         };
     }

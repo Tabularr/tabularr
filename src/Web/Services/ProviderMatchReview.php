@@ -42,6 +42,7 @@ use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderMatchKind;
 use App\MetadataProvider\Models\MetadataProviderMatchState;
 use App\MetadataProvider\Models\PersonDecision;
+use App\MetadataProvider\Models\PersonOrderChoice;
 use App\MetadataProvider\Models\ProviderRecordFacts;
 use App\MetadataProvider\Repositories\MatchEvidenceRepository;
 use App\MetadataProvider\Repositories\MetadataProviderMatchRepository;
@@ -128,7 +129,7 @@ class ProviderMatchReview
      * `absent` is the sentence that says which view the address named and why it is not there,
      * when To Decide is shown in its place, and '' otherwise.
      *
-     * @return Result<array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, wrong: list<array{row: ShownEpisodeRow, link: string}>, yours: list<YourMatchRow>, seriesFiles?: array<int, int>, groups: array<string, int>, whole: int, kinds: array<string, int>, series: string, total: int, page: int, pages: int, label: string, episodes: bool, absent: string}>
+     * @return Result<array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, chosen: list<array{choice: PersonOrderChoice, provider: string, poster: string}>, wrong: list<array{row: ShownEpisodeRow, link: string}>, yours: list<YourMatchRow>, seriesFiles?: array<int, int>, groups: array<string, int>, whole: int, kinds: array<string, int>, series: string, total: int, page: int, pages: int, label: string, episodes: bool, absent: string}>
      */
     public function page(ReviewMatchesQuery $query): Result
     {
@@ -198,10 +199,20 @@ class ProviderMatchReview
         $page = min($query->page, $pages);
         $offset = ($page - 1) * $query->pageSize;
         $model = [
-            'rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'yours' => [], 'groups' => $groups, 'whole' => $whole, 'kinds' => $kinds, 'series' => $series,
+            'rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'chosen' => [], 'wrong' => [], 'yours' => [], 'groups' => $groups, 'whole' => $whole, 'kinds' => $kinds, 'series' => $series,
             'total' => $total, 'page' => $page, 'pages' => $pages, 'label' => $this->viewLabel($query), 'episodes' => $this->orders->available(),
             'absent' => $this->absentView($query->asked),
         ];
+        if ($query->isOrders() && $query->orderGroup() === EpisodeOrderGroup::Chosen) {
+            $chosen = $this->orders->chosen($query->pageSize, $offset, $search);
+
+            return $chosen->isFailure()
+                ? $chosen
+                : Result::successWithArray(['chosen' => array_map(
+                    fn(PersonOrderChoice $choice): array => ['choice' => $choice, 'provider' => self::label($choice->service), 'poster' => $this->artworkUrls->build($choice->titleId, ArtworkKind::Poster->value)],
+                    $chosen->getValue(),
+                )] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
         if ($query->isOrders() && $query->orderGroup() === EpisodeOrderGroup::Changed) {
             $changes = $this->orders->changes($query->pageSize, $offset, $search);
 

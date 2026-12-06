@@ -68,6 +68,23 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertSame(400, $controller->listed(new Request('GET', '/ui/episode-orders/listed', ['titles' => '']))->getStatusCode());
     }
 
+    /**
+     * Undo on a row of Set in Tabularr hands the series back to the order Tabularr chooses itself,
+     * and the answer swaps nothing and draws the page again in place, so the row leaves and the
+     * later rows move up, in this tab and every other.
+     */
+    public function testUndoOnSetInTabularrDrawsThePageAgainInPlace(): void
+    {
+        $choices = $this->createMock(EpisodeOrderChoices::class);
+        $choices->expects(self::once())->method('undoUse')->with(1, 'themoviedb', 'auto', null)->willReturn(Result::successWithString('Undone.'));
+
+        $answer = $this->controller(choices: $choices)->undoUse(new Request('POST', '/ui/title/1/episode-orders/undo-use', [], [], ['service' => 'themoviedb', 'order' => 'auto', 'from' => 'review', 'refill' => '1'], ['id' => '1']));
+
+        self::assertSame('', $answer->getBody());
+        self::assertSame('none', $answer->getHeaders()['HX-Reswap'] ?? null);
+        self::assertStringContainsString('review-matches-refill', $answer->getHeaders()['HX-Trigger'] ?? '');
+    }
+
     /** The counts leave the specials out, and the tab says how many, which the Episodes tab counts. */
     public function testTheTabSaysHowManySpecialsItDoesNotCount(): void
     {
@@ -477,6 +494,31 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringNotContainsString('Undo First Source', $body);
     }
 
+    /**
+     * Set in Tabularr pressed in the ways out of a series that then shows right, so the card drawn
+     * again lists no way out, keeps the row of the way that was pressed, saying it is done, with the
+     * Undo in its button's place, and no line under the header.
+     */
+    public function testSetInTabularrOnACardThatNowShowsRightKeepsThePressedWaysRowWithItsUndo(): void
+    {
+        $right = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Fits, [1 => 2], [
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), true, EpisodeOrderLine::OFFERED, true),
+        ], 'Plex: the library\'s default order', '', '', false, true, tmdbService: 'themoviedb', tmdbId: '7');
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('rowFor')->willReturn(Result::successWithNullableObject($right, EpisodeOrderReviewRow::class, ''));
+        $choices = self::createStub(EpisodeOrderChoices::class);
+        $choices->method('chosenValue')->willReturn(Result::successWithString('aired:'));
+        $choices->method('choose')->willReturn(Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved.')));
+
+        $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'at' => 'way', 'service' => 'themoviedb', 'order' => 'alternate:g1']))->getBody();
+
+        self::assertStringNotContainsString('class="pm-done"', $body, 'The Undo does not move to the top of the card.');
+        self::assertStringContainsString('<bdi>Set Episode Order in Tabularr</bdi>: <span class="pm-way__order"><bdi>TMDB Seasons</bdi></span>', $body);
+        self::assertStringContainsString('Done. Tabularr numbers TMDB\'s episodes by TMDB Seasons now.', html_entity_decode($body, ENT_QUOTES));
+        self::assertMatchesRegularExpression('~<div class="pm-way__act">\s*<button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use"[^>]*data-done-notice="Saved\."~', $body, 'The Undo stands in the place of the button that was pressed.');
+        self::assertSame(1, substr_count($body, 'data-row-action="undo-use"'));
+    }
+
     /** Undo chooses the order chosen before and puts the first source back, and the card draws itself again with no Undo of its own. */
     public function testUndoOnACardChoosesTheOrderBeforeAndDrawsTheCardAgain(): void
     {
@@ -534,7 +576,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $choices->method('choose')->willReturn(Result::successWithObject(new EpisodeOrderPanel(1, 'themoviedb', 'TMDB', [], 'auto', [], 'Saved.')));
         $body = $this->controller($orders, choices: $choices)->useOrder($this->post(['from' => 'review', 'at' => 'menu', 'service' => 'themoviedb', 'order' => 'alternate:g1']))->getBody();
 
-        self::assertMatchesRegularExpression('~<button type="button" class="menu-item" role="menuitem" data-row-action="undo-use" hx-post="/ui/title/1/episode-orders/undo-use"\s*hx-vals="[^"]*&quot;at&quot;:&quot;menu&quot;[^"]*"[^>]*>Undo Use in Tabularr</button>~', $body, 'The menu offers the Undo where its Use stood.');
+        self::assertMatchesRegularExpression('~<button type="button" class="menu-item" role="menuitem" data-row-action="undo-use" hx-post="/ui/title/1/episode-orders/undo-use"\s*hx-vals="[^"]*&quot;at&quot;:&quot;menu&quot;[^"]*"[^>]*>Undo Set in Tabularr</button>~', $body, 'The menu offers the Undo where its Set in Tabularr stood.');
         self::assertMatchesRegularExpression('~data-action="review-matches\.order-menu" data-done-notice="Saved\." data-done-tone="success" data-on-mount="review-matches\.done-toast"~', $body, 'The toast stands beside the order\'s name.');
         self::assertStringNotContainsString('<div class="pm-way__act">' . "\n" . '<button type="button" class="btn btn--sm btn--holds-press" data-row-action="undo-use"', $body);
         self::assertSame(1, substr_count($body, 'data-row-action="undo-use"'), 'The way keeps its Use, so the Undo is offered once.');

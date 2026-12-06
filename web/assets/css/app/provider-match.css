@@ -571,6 +571,11 @@
     font-weight: 600;
 }
 
+/* The order a way sets, or Set in Tabularr names, in the accent's text color after what it does. */
+.pm-way__order {
+    color: var(--accent-text);
+}
+
 .pm-way__why {
     margin: var(--space-1) 0 0;
     font-size: var(--text-sm);

@@ -216,9 +216,9 @@ final class MatchesOverviewModelTest extends TestCase
         self::assertSame(MatchesArea::Episodes, $menu->currentArea());
         self::assertSame([
             'To Decide' => MatchesTone::Wait, 'Not Found' => MatchesTone::Wait, 'Missing TMDB' => MatchesTone::Quiet, 'Moved Titles' => MatchesTone::Quiet,
-            'Ready to Switch' => MatchesTone::Wait, 'Needs You' => MatchesTone::Wait, 'Fits' => MatchesTone::Quiet,
+            'Ready to Switch' => MatchesTone::Wait, 'Needs You' => MatchesTone::Wait, 'Shows Right' => MatchesTone::Quiet,
             'Wrong Episodes' => MatchesTone::Worry, 'Waiting for Episode Matching' => MatchesTone::Quiet,
-        ], self::tones($menu, ['To Decide', 'Not Found', 'Missing TMDB', 'Moved Titles', 'Ready to Switch', 'Needs You', 'Fits', 'Wrong Episodes', 'Waiting for Episode Matching']), 'A view that holds nothing is quiet whatever its kind.');
+        ], self::tones($menu, ['To Decide', 'Not Found', 'Missing TMDB', 'Moved Titles', 'Ready to Switch', 'Needs You', 'Shows Right', 'Wrong Episodes', 'Waiting for Episode Matching']), 'A view that holds nothing is quiet whatever its kind.');
         self::assertSame([[EpisodeOrderGroup::Switch->label(), true]], array_values(array_map(static fn(array $view): array => [$view['label'], $view['current']], array_filter($menu->areas[1]['views'], static fn(array $view): bool => $view['current']))));
         self::assertNotContains(EpisodeOrderGroup::Changed->label(), array_column($menu->areas[1]['views'], 'label'), 'A group listed only while it holds a series is left out while it holds none.');
         self::assertSame([28, 451, 600, 0], array_column($menu->areas, 'waiting'));

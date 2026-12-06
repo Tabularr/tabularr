@@ -333,6 +333,9 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=next .pm-way__status', 'innerHTML'],
             ['hx-target=next .pm-way__status', 'innerHTML'],
         ],
+        'partials/review-matches-order-chosen.php' => [
+            ['hx-target=closest [data-match-target]', 'outerHTML'],
+        ],
         'partials/review-matches-search.php' => [
             ['hx-target=#review-matches-search', 'outerHTML'],
         ],

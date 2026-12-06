@@ -39,9 +39,9 @@ use App\Web\Presenters\ViewEscape;
  * @var string $seasonUsedSource Where the order Tabularr uses came from, such as "from Sonarr" or "your choice", or '' when it is not known.
  * @var int $seasonTitleId The series the orders belong to, which a row that names an order opens the dialog for.
  * @var bool $seasonOrderMenus Whether each order's name opens its menu and the two order columns show.
- * @var int|null $seasonDoneIndex The row whose menu's Use in Tabularr the person pressed, or null.
+ * @var int|null $seasonDoneIndex The row whose menu's Set in Tabularr the person pressed, or null.
  * @var string $seasonDoneAttrs The attributes that show what Use or its Undo did as a toast beside that row's name, or ''.
- * @var string $seasonUndoVals What the Undo in that row's menu posts, in place of its Use in Tabularr, or '' for none.
+ * @var string $seasonUndoVals What the Undo in that row's menu posts, in place of its Set in Tabularr, or '' for none.
  */
 $seasonUsedSource ??= '';
 $seasonTitleId ??= 0;
@@ -58,7 +58,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
         <p class="pm-season-marks" data-season-marks></p>
     <?php endif; ?>
     <?php if ($menus && HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::EpisodeOrderNames)): ?>
-        <?= Callout::html('Click an order\'s name to use it in Tabularr, set it in Plex, or compare its episodes.', CalloutTone::Guide, Icon::Guide, small: true, extra: 'pm-order-tip', tip: HelpTip::EpisodeOrderNames) ?>
+        <?= Callout::html('Click an order\'s name to set it in Tabularr or in Plex, or to compare its episodes.', CalloutTone::Guide, Icon::Guide, small: true, extra: 'pm-order-tip', tip: HelpTip::EpisodeOrderNames) ?>
     <?php endif; ?>
     <div class="pm-seasons-box">
         <table class="pm-seasons<?= $menus ? ' pm-seasons--orders' : '' ?>">
@@ -121,13 +121,13 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
             <?php elseif ($rowIndex === $seasonDoneIndex && $seasonUndoVals !== ''): ?>
                 <button type="button" class="menu-item" role="menuitem" data-row-action="undo-use" hx-post="/ui/title/<?= (int) $seasonTitleId ?>/episode-orders/undo-use"
                         hx-vals="<?= ViewEscape::escape($seasonUndoVals) ?>"
-                        hx-target="closest [data-match-target]" hx-swap="outerHTML" hx-indicator="closest [data-match-target]">Undo Use in Tabularr</button>
+                        hx-target="closest [data-match-target]" hx-swap="outerHTML" hx-indicator="closest [data-match-target]">Undo Set in Tabularr</button>
             <?php elseif ($line['inUse'] ?? false): ?>
-                <div class="menu-item menu-item--described" role="menuitem" aria-disabled="true"><span class="menu-item-label">Use in Tabularr<span class="menu-item-description">Tabularr numbers this series by it already.</span></span></div>
+                <div class="menu-item menu-item--described" role="menuitem" aria-disabled="true"><span class="menu-item-label">Set in Tabularr<span class="menu-item-description">Tabularr numbers this series by it already.</span></span></div>
             <?php else: ?>
                 <button type="button" class="menu-item" role="menuitem" data-row-action="use-order" hx-post="/ui/title/<?= (int) $seasonTitleId ?>/episode-orders/use"
                         hx-vals="<?= ViewEscape::escape(Json::encodeValue(['from' => 'review', 'at' => 'menu', 'service' => $line['service'] ?? '', 'order' => $line['value'] ?? '']) ?? '{}') ?>"
-                        hx-target="closest [data-match-target]" hx-swap="outerHTML" hx-indicator="closest [data-match-target]">Use in Tabularr</button>
+                        hx-target="closest [data-match-target]" hx-swap="outerHTML" hx-indicator="closest [data-match-target]">Set in Tabularr</button>
             <?php endif; ?>
             <?php if ($wish !== ''): ?>
                 <button type="button" class="menu-item" role="menuitem" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $seasonTitleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>">Set in Plex…</button>

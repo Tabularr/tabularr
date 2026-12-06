@@ -127,7 +127,7 @@ final readonly class MatchesOverviewModel
         ]);
         $counted = 0;
         foreach (EpisodeOrderGroup::cases() as $group) {
-            if ($group !== EpisodeOrderGroup::Hidden && $group !== EpisodeOrderGroup::Changed) {
+            if ($group !== EpisodeOrderGroup::Hidden && !$group->listsWhatWasSet()) {
                 $counted += $figures->group($group);
             }
         }

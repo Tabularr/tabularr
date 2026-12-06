@@ -12,7 +12,9 @@ use App\MetadataProvider\Matching\MatchCandidate;
 use App\MetadataProvider\Matching\MatchCandidateFacts;
 use App\MetadataProvider\Matching\MatchEvidence;
 use App\MetadataProvider\Matching\MatchSignal;
+use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\PersonDecision;
+use App\MetadataProvider\Models\PersonOrderChoice;
 use App\MetadataProvider\Models\ProviderRecordFacts;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EpisodeOrderGroup;
@@ -162,8 +164,8 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringNotContainsString('class="pm-badges"', $html);
         self::assertStringContainsString('<span class="pm-way__mark">' . Icon::EpisodeWayUseOrder->html() . '</span>', $html);
         self::assertStringContainsString('<span class="pm-way__mark">' . Icon::EpisodeWayRename->html() . '</span>', $html);
-        self::assertStringContainsString(' Use TMDB Seasons in Tabularr</button>', $html);
-        self::assertStringContainsString('<p class="pm-way__name"><span class="parts"><span><bdi>Use TMDB Seasons in Tabularr and in Plex</bdi></span>', $html);
+        self::assertStringContainsString(' Set in Tabularr</button>', $html);
+        self::assertStringContainsString('<p class="pm-way__name"><span class="parts"><span><bdi>Set Episode Order in Tabularr and Plex</bdi>: <span class="pm-way__order"><bdi>TMDB Seasons</bdi></span></span>', $html);
         self::assertStringContainsString('<span class="pm-shows__right">' . Icon::StatusCompleted->html('pm-shows__check') . ' ', $html);
     }
 
@@ -780,6 +782,50 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         self::assertStringContainsString('You have decided no title match yet.', $html);
         self::assertStringContainsString('A match you confirm, or a Mark as Not on you choose, in the To Decide or Not Found view or in the Metadata Matches dialog of a title is listed here.', $html);
+    }
+
+    /**
+     * Set in Tabularr lists each series whose episode order a person set in Tabularr, newest
+     * first, naming the order and when it was set, with Undo on each row, which hands the series
+     * back to the order Tabularr chooses itself and draws the page again once it answers. A long or
+     * right-to-left name is isolated and breaks inside the row.
+     */
+    public function testSetInTabularrListsEachOrderAPersonSetWithUndo(): void
+    {
+        $long = str_repeat('Supercalifragilistic', 15);
+        $chosen = [
+            ['choice' => new PersonOrderChoice(2, 'themoviedb', 'שעת נעילה', '/tv/Neilah', 2022, EpisodeOrder::Alternate, '62e3', 'Seasons', '2026-12-03 09:00:00'), 'provider' => 'TMDB', 'poster' => ''],
+            ['choice' => new PersonOrderChoice(1, 'themoviedb', $long, '/tv/Long', 1995, EpisodeOrder::Aired, '', '', '2026-12-01 10:00:00'), 'provider' => 'TMDB', 'poster' => '/poster/1'],
+        ];
+
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'chosen' => $chosen, 'wrong' => [], 'groups' => ['chosen' => 2], 'series' => '', 'total' => 2, 'page' => 1, 'pages' => 1, 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Chosen->value, providers: self::PROVIDERS),
+        ]);
+
+        self::assertStringContainsString('<h2 class="pm-view-name">Set in Tabularr <span class="pm-view-count" id="review-matches-total">2</span></h2>', $html);
+        self::assertStringContainsString('Each series listed here has an episode order that you set in Tabularr', $html);
+        self::assertSame(2, substr_count($html, 'data-row-action="undo-set-in-tabularr"'));
+        self::assertStringContainsString('hx-post="/ui/title/2/episode-orders/undo-use" hx-vals="{&quot;service&quot;:&quot;themoviedb&quot;,&quot;order&quot;:&quot;auto&quot;,&quot;from&quot;:&quot;review&quot;,&quot;refill&quot;:&quot;1&quot;}"', $html);
+        self::assertStringContainsString('<bdi>שעת נעילה (2022)</bdi>', $html);
+        self::assertStringContainsString('<bdi>' . $long . ' (1995)</bdi>', $html);
+        self::assertStringContainsString('You set <span class="pm-way__order"><bdi>TMDB Seasons</bdi></span>', $html);
+        self::assertStringContainsString('You set <span class="pm-way__order"><bdi>TMDB Aired</bdi></span>', $html);
+        self::assertSame(2, substr_count($html, '<span>Set <'));
+        self::assertLessThan((int) strpos($html, $long), (int) strpos($html, 'שעת נעילה'), 'The newest order set comes first, as the page lists them.');
+        self::assertStringNotContainsString('Export Table as CSV', $html, 'The view has no CSV file, as Set in Plex has none.');
+    }
+
+    /** With no order set, Set in Tabularr says in a sentence where an order is set that it lists. */
+    public function testSetInTabularrWithNoOrderSaysWhereOneIsSet(): void
+    {
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'chosen' => [], 'wrong' => [], 'groups' => [], 'series' => '', 'total' => 0, 'page' => 1, 'pages' => 1, 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Chosen->value, providers: self::PROVIDERS),
+        ]);
+
+        self::assertStringContainsString('You have set no episode order in Tabularr.', $html);
+        self::assertStringContainsString('Set in Tabularr on a series of Episode Matching, or on the Order tab of a series, sets the order Tabularr numbers its episodes by, and the series is listed here with its Undo.', $html);
     }
 
     /** @param list<YourMatchRow> $rows */
