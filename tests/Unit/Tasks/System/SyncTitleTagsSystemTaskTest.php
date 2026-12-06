@@ -297,9 +297,11 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         // and a preview compared against a stale copy reports the wrong difference.
         self::assertSame(['readSnapshot'], $this->calls);
         self::assertSame([], $this->gateway->applied);
-        // The queued row is untouched and the comparison wrote none of its own.
+        // The queued row is untouched and the comparison wrote none of its own. The connection is
+        // off, so its run is the read alone, and the dry run records that read and nothing else.
         self::assertSame([[11, 'add']], $this->owedPushRows());
-        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM tag_sync_connections'));
+        self::assertSame(1, $this->db->querySingle("SELECT COUNT(*) FROM tag_sync_connections WHERE sync_kind = 'off' AND last_run_at IS NOT NULL"));
+        self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM tag_sync_connections WHERE sync_kind <> 'off'"));
     }
 
     public function testARunThatSentTagChangesRefreshesTheCatalog(): void

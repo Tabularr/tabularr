@@ -502,7 +502,9 @@ A connection that was never read, with no catalog rows and no recorded run, has 
 sync dialog's Name Preview to show, as on a new install before its first library scan. The
 dialog then offers Read Tags Now, `POST /ui/tags/sync/{id}/read`, which launches a preview run
 of Sync Title Tags scoped to that connection. The preview reads the app and writes the catalog,
-as every run does, and applies no plan, so the mode does not matter. The answer is a waiting
+as every run does, and applies no plan, so the mode does not matter. A preview of an off
+connection records its run as well, because an off connection's run is that read alone, so an
+app that holds no tag reads as read afterwards and the dialog says it has none. The answer is a waiting
 line that names the run's job, and `app/settings-title-tags-sync` asks for the dialog's live
 parts again when the live update says that job ended.
 

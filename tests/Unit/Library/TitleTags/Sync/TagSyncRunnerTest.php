@@ -353,6 +353,23 @@ final class TagSyncRunnerTest extends TestCase
         self::assertNull($this->db->querySingle('SELECT last_run_at FROM tag_sync_connections WHERE connection_id = 1'));
     }
 
+    /**
+     * An off connection's run is a read alone, so its dry run is the same read and records it, and a
+     * tag sync dialog's Read Tags Now on an app that holds no tags then says the app has none rather
+     * than offering the read again.
+     */
+    public function testADryRunOfAnOffConnectionRecordsItsRead(): void
+    {
+        $this->exec('DELETE FROM tag_sync_connections');
+
+        $outcomes = $this->sync([self::MAIN], dryRun: true);
+
+        self::assertFalse($outcomes[0]->failed());
+        self::assertSame([self::MAIN], $this->gateway->reads);
+        self::assertNotNull($this->db->querySingle('SELECT last_run_at FROM tag_sync_connections WHERE connection_id = 1'));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM tag_mappings'));
+    }
+
     public function testARunNamesAnOwnSchedulesRowAfterItsConnection(): void
     {
         self::assertTrue($this->sync->settings->save(self::MAIN, ['mode' => 'review', 'schedule' => 'own', 'interval_minutes' => 60])->isSuccess());

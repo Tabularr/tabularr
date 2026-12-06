@@ -35,7 +35,9 @@ final class TagSyncRunner
 
     /**
      * Syncs every connection in `$connectionIds`, or every connection a reconcile covers when it
-     * is null. A dry run reads the apps and plans, and writes no tag, link or run record.
+     * is null. A dry run reads the apps and plans, and writes no tag or link. It records the run of
+     * an off connection only, because an off connection's run is the read alone, so its dry run
+     * did all of it, and the tag sync dialog then knows the app was read even when it holds no tag.
      *
      * @param list<int>|null $connectionIds
      * @return Result<list<TagSyncConnectionOutcome>>
@@ -50,9 +52,11 @@ final class TagSyncRunner
         $outcomes = [];
         foreach ($targets->getValue() as $connection) {
             $outcome = $this->syncOne($connection, $dryRun);
-            if (!$dryRun) {
+            if (!$dryRun || $connection->settings->mode === TagSyncMode::Off) {
                 $this->settingsService->recordRun($connection->connectionId, $outcome->error)
                     ->log($this->resultHandler, __METHOD__);
+            }
+            if (!$dryRun) {
                 $this->keepSchedule($connection);
             }
             $outcomes[] = $outcome;
