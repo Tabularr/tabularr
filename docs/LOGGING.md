@@ -73,6 +73,10 @@ such as a file name, a title, and a tool's output, so a newline in it starts a l
 without the mark. A carriage return, an escape sequence other than a color, every other control
 character, a Unicode line separator, a character that changes text direction, and a byte that is not
 UTF-8 are written as their escapes, so a log is always UTF-8 text. `EventRecorder` and `BootError` use the same class.
+A run's sentence takes the direction characters alone through `LogText::directionSafe()` where it
+is stored, shown, and sent in a Mercure message, because a name that holds a right-to-left
+override would otherwise turn around the rest of the sentence on the Task Dashboard row, in Run
+Info, in a toast, and in a desktop notification.
 
 Every line then passes through `App\Core\Net\AddressRedactor` before any channel sees it, so no
 sink writes a public address, the user's own host names, a home folder name, or the secret part of
