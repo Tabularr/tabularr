@@ -23,6 +23,7 @@ use App\MediaManager\Models\MediaManagerFolderRenameState;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Covers renameTitleDirectory()'s branch logic (non-title skip, lookup failure,
@@ -33,6 +34,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class ServarrFolderRenameProcessorTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     /** @var array{url?: string, body?: array<array-key, mixed>} */
     private array $put = [];
 
@@ -536,6 +539,64 @@ final class ServarrFolderRenameProcessorTest extends TestCase
         self::assertTrue($moved->isSuccess());
         self::assertSame(['/media/Series/Old... (1999) {tmdb-603}', 'tmdb-603'], [$moved->getValue()->newTitlePath, $moved->getValue()->managerId]);
         self::assertSame([], $this->put);
+    }
+
+    /**
+     * Sonarr and Radarr move a title folder onto a folder that is already there by moving its
+     * files into that folder, replacing any file of the same name, as Radarr 6 did on a lab
+     * guest. So a move or a rename whose new folder is taken asks nothing, in a dry run as well,
+     * and a rename that changes only the letter case of the same folder still asks.
+     *
+     * @param 'move'|'rename' $how
+     */
+    #[DataProvider('folderMovesProvider')]
+    public function testAFolderMoveOntoAFolderThatIsAlreadyThereAsksNothing(string $how, bool $dryRun): void
+    {
+        $root = $this->scratchLibrary();
+        mkdir($root . '/Old Folder');
+        mkdir($root . '/New Folder');
+        file_put_contents($root . '/New Folder/Old Folder.mkv', 'a file a person keeps');
+        $sut = $this->makeProcessor(MediaKind::Series, ['folder' => 'New Folder'], 'Old Folder', dryRun: $dryRun, item: ['path' => $root . '/Old Folder']);
+        $context = new ServarrContext($this->context()->getMeta(), $root . '/Old Folder', 'http://host', 'api-key');
+
+        $asked = $how === 'move'
+            ? $sut->moveTitleDirectory($context, ['id' => 5, 'tvdbId' => 1, ...$this->resolvedItem], 'New Folder')
+            : $sut->renameTitleDirectory($context, ['id' => 5, 'tvdbId' => 1, 'tmdbId' => 1, ...$this->resolvedItem]);
+
+        self::assertTrue($asked->isFailure(), 'a move onto a folder that is there is refused');
+        self::assertStringContainsString('"New Folder" is already there', $asked->getMessage());
+        self::assertSame([], $this->put);
+        self::assertSame('a file a person keeps', file_get_contents($root . '/New Folder/Old Folder.mkv'));
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function folderMovesProvider(): array
+    {
+        return [
+            'a move'                => ['move', false],
+            'a move in a dry run'   => ['move', true],
+            'a rename'              => ['rename', false],
+            'a rename in a dry run' => ['rename', true],
+        ];
+    }
+
+    public function testAMoveThatChangesOnlyTheLetterCaseOfItsFolderStillAsks(): void
+    {
+        $root = $this->scratchLibrary();
+        mkdir($root . '/Old Folder');
+        $sut = $this->makeProcessor(MediaKind::Series, null, 'Old Folder', item: ['path' => $root . '/Old Folder']);
+        $context = new ServarrContext($this->context()->getMeta(), $root . '/Old Folder', 'http://host', 'api-key');
+
+        $moved = $sut->moveTitleDirectory($context, ['id' => 5, 'tvdbId' => 1, ...$this->resolvedItem], 'OLD Folder');
+
+        self::assertTrue($moved->isSuccess(), $moved->getMessage());
+        self::assertNotSame([], $this->put);
+    }
+
+    /** A library folder of this test's own, removed after the test. */
+    private function scratchLibrary(): string
+    {
+        return str_replace('\\', '/', $this->createTemporaryDirectory('folder-rename'));
     }
 
     public function testAMoveToANameWithAFolderInItIsRefused(): void

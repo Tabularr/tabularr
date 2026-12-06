@@ -42,6 +42,13 @@ final class RemoteRenameWaitTest extends TestCase
         self::assertGreaterThanOrEqual(1_000 + SettingsRegistry::REMOTE_RENAME_WAIT_SECONDS, $this->clock->now());
     }
 
+    public function testALookNowAnswersAtOnceAndNeverWaits(): void
+    {
+        self::assertTrue($this->waitSeeingTheRenameAfter(0)->seenNow(self::OLD, self::NEW));
+        self::assertFalse($this->waitSeeingTheRenameAfter(3.4)->seenNow(self::OLD, self::NEW));
+        self::assertLessThan(1_001.5, $this->clock->now(), 'a look now probes each path once and does not sleep');
+    }
+
     /** A client whose cache answers with the old names until the given number of seconds pass. */
     private function waitSeeingTheRenameAfter(float $seconds): RemoteRenameWait
     {
