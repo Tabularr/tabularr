@@ -113,6 +113,8 @@ The server runs as you, so it reads every folder you can read. The first time it
 
 !["Tabularr" would like to access files in your Documents folder, with Don't Allow and Allow](shot:mac-folder-prompt "The request for the Documents folder. Choose Allow."){.narrow}
 
+macOS also asks once whether Tabularr may find devices on local networks, the first time Tabularr looks for apps on your network. Choose Allow, because Tabularr reaches Sonarr, Radarr, Plex, and the other apps you connect through your network, and without it Tabularr cannot reach any app on another computer. System Settings → Privacy & Security → Local Network lists the answer as Tabularr, and turning it on there later has the same effect.
+
 ## Use it day to day
 
 The menu bar icon, at the top right of the screen, opens a window, shows whether the server is running, and stops or starts it. Closing every window leaves Tabularr in the Dock and the server running. Quit, from the Tabularr menu or with Command-Q, closes Tabularr and leaves the server running too, so the library stays reachable from other computers.
