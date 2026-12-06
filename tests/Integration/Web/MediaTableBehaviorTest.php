@@ -366,7 +366,7 @@ final class MediaTableBehaviorTest extends TestCase
         self::assertSame([
             $names, ['page' => $page, 'per_page' => 2, 'total_rows' => 3, 'total_files' => 3, 'counted' => true,
                 'returned_rows' => count($names), 'returned_files' => count($names), 'total_matches' => null, 'filter_narrows' => false, 'lists_removed_files' => false, 'total_pages' => 2, 'mode' => 'virtual',
-                'shows_titles' => false, 'untitled_files' => 0, 'albums_only' => false],
+                'shows_titles' => false, 'untitled_files' => 0, 'albums_only' => false, 'all_library_matches' => null],
         ], [$this->filenames($payload['rows']), $payload['meta']]);
     }
 
@@ -689,6 +689,42 @@ final class MediaTableBehaviorTest extends TestCase
         $cleared = $this->service(MediaTableController::class)->index($this->request($query));
         self::assertSame(200, $cleared->getStatusCode());
         self::assertStringNotContainsString('data-filter-refusal', $cleared->getBody());
+    }
+
+    /**
+     * An empty table the Libraries menu narrows carries the count of its filters over all
+     * libraries, which its overlay names, in every view of files and of titles, and a table with
+     * rows, one of all libraries, and one with no filter carry none.
+     *
+     * @param array<string, string> $query
+     */
+    #[DataProvider('viewsWithPosters')]
+    public function testAnEmptyTableOfOneLibraryCountsItsFiltersOverAllLibraries(array $query): void
+    {
+        $count = function (array $more) use ($query): ?string {
+            /** @var array<string, mixed> $more */
+            // A fetch of the table, which keeps every library chosen, as a page load keeps them only while Multiple Library Selection is on.
+            $body = $this->service(MediaTableController::class)->index($this->request([...$query, ...$more], ['HX-Request' => 'true']))->getBody();
+            self::assertStringContainsString('class="virtual-table-shell', $body);
+
+            return preg_match('/data-all-library-matches="(\d+)"/', $body, $match) === 1 ? $match[1] : null;
+        };
+        $onlyInTwo = $this->presetQuery([['source' => 'file', 'field' => 'filename', 'operator' => 'contains', 'values' => ['Other']]]);
+        $nowhere = $this->presetQuery([['source' => 'file', 'field' => 'filename', 'operator' => 'contains', 'values' => ['Nowhere']]]);
+
+        self::assertSame('1', $count($onlyInTwo), 'The filter matches one file, in the other library.');
+        self::assertSame('1', $count(['temp_filters' => '[{"source":"file","field":"filename","operator":"contains","values":["Other"]}]']), 'A filter counts as a preset does.');
+        self::assertSame('0', $count($nowhere), 'All libraries match nothing too.');
+        self::assertNull($count($this->presetQuery([['source' => 'file', 'field' => 'filename', 'operator' => 'contains', 'values' => ['Zulu']]])), 'A table with rows asks nothing.');
+        self::assertNull($count([...$onlyInTwo, 'library_ids' => '__all__']), 'A table of all libraries asks nothing.');
+        self::assertNull($count([...$onlyInTwo, 'library_ids' => $this->libraryId . ',' . $this->otherLibraryId]), 'Both libraries chosen are all of them.');
+        self::assertNull($count(['q' => 'Other']), 'A search alone is no filter.');
+    }
+
+    /** @return array<string, array{array<string, string>}> */
+    public static function viewsWithPosters(): array
+    {
+        return ['flat' => [['view' => 'flat']], 'folder' => [['view' => 'folder']], 'posters' => [['view' => 'posters']]];
     }
 
     /** @return array<string, array{array<string, string>}> */

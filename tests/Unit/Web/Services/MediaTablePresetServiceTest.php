@@ -53,7 +53,7 @@ final class MediaTablePresetServiceTest extends TestCase
             $presetTemplateRepository,
             new PresetFileReader(new PresetShapes(), null),
             \Tests\Support\References\ReferenceDirectories::holding([]),
-            new FilterValueChoicesReader(new ShippedExtensionGroups(), self::createConfiguredStub(LibraryRepository::class, ['listLibraries' => Result::successWithArray([['id' => 3, 'name' => 'Movies']])]), $resultHandler),
+            new FilterValueChoicesReader(new ShippedExtensionGroups(), self::createConfiguredStub(LibraryRepository::class, ['listLibraries' => Result::successWithArray([['id' => 3, 'name' => 'Movies']]), 'listLibrariesWithPaths' => Result::successWithArray([['id' => 3, 'name' => 'Movies', 'paths' => [['id' => 7, 'path' => '/media/Movies']]]])]), $resultHandler),
             self::createStub(\App\Web\Services\PresetSources::class),
             $resultHandler,
             $logger,

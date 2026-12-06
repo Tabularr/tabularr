@@ -225,6 +225,66 @@ describe('empty-table overlay filter chips', () => {
         });
     });
 
+    describe('files in other libraries', () => {
+        /**
+         * Draws the empty table the server sends for the Anime library, with the count of the
+         * same filters over all libraries it writes on the table, or none.
+         * @param {string|null} allLibraryMatches
+         */
+        function renderEmptyTable(allLibraryMatches) {
+            const combo = document.createElement('div');
+            combo.id = 'library-preset-combo';
+            combo.setAttribute('data-combo', JSON.stringify({options: [
+                {value: '__all__', label: 'All Libraries'}, {value: '1', label: 'Anime'}, {value: '2', label: 'Documentaries'},
+            ]}));
+            const wrapper = document.createElement('div');
+            wrapper.id = 'media-table-wrapper';
+            const shell = document.createElement('div');
+            shell.className = 'virtual-table-shell';
+            shell.dataset.totalRows = '0';
+            if (allLibraryMatches !== null) {
+                shell.dataset.allLibraryMatches = allLibraryMatches;
+            }
+            wrapper.append(shell);
+            document.body.append(combo, wrapper);
+            document.getElementById('filter-library-ids').value = '1';
+            document.getElementById('filter-preset-id').value = 'lq';
+            appState.filterPresets = [{id: 'lq', name: 'High Bitrate in LQ', rules: []}];
+        }
+
+        const overlayTitle = () => document.querySelector('#media-table-overlay .empty-state__title')?.textContent;
+
+        it('names the library and the count of files the filters match in other libraries, with a button that shows all libraries', () => {
+            renderEmptyTable('212');
+
+            showEmptyOverlay();
+
+            expect(overlayTitle()).toBe('No files in Anime match these filters, but 212 files in other libraries do.');
+            const button = document.querySelector('#media-table-overlay button.media-table-overlay-link[data-action="path-nav-clear-library"]');
+            expect(button?.textContent).toBe('Show All Libraries');
+        });
+
+        it('says one file in another library, and names every library chosen', () => {
+            renderEmptyTable('1');
+            document.getElementById('filter-library-ids').value = '1,2';
+
+            showEmptyOverlay();
+
+            expect(overlayTitle()).toBe('No files in Anime and Documentaries match these filters, but 1 file in another library does.');
+        });
+
+        it('stays as it is when all libraries match nothing too, or when the table carries no count', () => {
+            renderEmptyTable('0');
+            showEmptyOverlay();
+            expect(overlayTitle()).toBe('No files match your filters.');
+            expect(document.querySelector('#media-table-overlay [data-action="path-nav-clear-library"].media-table-overlay-link')).toBeNull();
+
+            document.querySelector('#media-table-wrapper .virtual-table-shell').removeAttribute('data-all-library-matches');
+            showEmptyOverlay();
+            expect(overlayTitle()).toBe('No files match your filters.');
+        });
+    });
+
     describe('clearAllFiltersAndSubmit()', () => {
         it('clears the temporary filter too, so "Clear all filters" is not a lie', () => {
             // The overlay lists the temporary filter among the chips right above this link.

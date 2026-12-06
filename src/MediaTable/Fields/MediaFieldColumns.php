@@ -38,6 +38,7 @@ final class MediaFieldColumns
             'folder_name' => 'file_path',
             'folder_path' => 'file_path',
             'root_dir'    => 'file_path',
+            'library_folder' => 'file_path',
         ],
         'media_title_details' => [
             'genres'    => 'genres_json',

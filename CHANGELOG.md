@@ -23,6 +23,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — A Library Folder column and condition name the folder of a library that holds each file.**
+  The column picker offers Library Folder beside Library, and its cells show the folder of the
+  file's library, as the Libraries page lists its folders, that holds the file. The filter builder
+  lists every library's folders under the library's name, so you pick a folder rather than type a
+  path. A condition keeps working after its folder moves, a condition on a folder no library has
+  anymore matches no file and shows Removed Folder, and an exported or shared preset carries each
+  folder by its path, as it carries a library by its name. An API search names the folder by its
+  path too.
 - **Backup — The support exports download from the Logs page.** Once *Create Export* or *Create Log
   Export* has run, the *Support* section of *Settings*, *Logs* has a button for each file it wrote:
   *Download Library* and *Download Task Logs and Events* for the database export, and *Download Logs*
@@ -195,6 +203,13 @@ All notable changes to this project are documented here. The format follows
   credits, so the README keeps up with the About page.
 
 ### Changed
+
+- **UI — An empty Media table of fewer than all libraries says how many files its filters match in
+  the other libraries.** When the Libraries menu names fewer than all libraries and a filter preset
+  or a filter leaves the table empty, Tabularr counts the same filters in all your libraries, and
+  the empty table says so, as in "No files in Anime Shows match these filters, but 212 files in
+  other libraries do.", with a Show All Libraries button. When no library has a match, it says "No
+  files match your filters." as before. A table with rows costs nothing more.
 
 - **Performance — A scan reads MediaInfo faster while it reads the media servers.** A scan wrote each
   file's MediaInfo in a transaction of its own, and each one waited while a media server step
@@ -1073,6 +1088,14 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **UI — The warning icon beside the Filters menu shows only when the preset can match no file in
+  the libraries chosen.** It warned whenever a preset's Library condition named other libraries,
+  even ones that overlap the chosen libraries, read only the first File Path condition, took File
+  Path contains as a folder, so contains "Anime" warned against a library at /media/Anime, and never
+  read Folder Path. It now reads every Library, Library Folder, File Path, and Folder Path condition
+  of each OR group, takes only "is" and "starts with", and its tooltip names the condition and the
+  libraries.
 
 - **Connections — Finish Media Server Reads no longer stops on a Jellyfin or Emby library whose
   items share one sort name.** A walk asks for a larger page while the items at the end of a page

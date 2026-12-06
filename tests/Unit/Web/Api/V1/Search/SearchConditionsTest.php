@@ -156,6 +156,46 @@ final class SearchConditionsTest extends TestCase
         self::assertSame(['/anyOf/0/allOf/0/values/0'], array_map(static fn(FieldError $error): string => $error->field, $errors), 'A row id names no library.');
     }
 
+    /**
+     * A Library Folder condition names a folder by its path in the caller's view, and the preset
+     * keeps the folder's id, so a moved folder keeps its conditions.
+     */
+    public function testALibraryFolderTravelsByItsPathInTheCallersView(): void
+    {
+        $folders = LibraryKeys::of(
+            [['id' => 3, 'config_key' => 'movies', 'name' => 'Movies']],
+            [['id' => 3, 'paths' => [['id' => 44, 'path' => '/server/Movies'], ['id' => 45, 'path' => '/server/Movies 4K']]]],
+        );
+        $toCaller = static fn(string $path): string => str_replace('/server', '/caller', $path);
+        $toServer = static fn(string $path): string => str_replace('/caller', '/server', $path);
+
+        $anyOf = SearchConditions::present([[
+            ['source' => 'file', 'field' => 'library_folder', 'operator' => 'eq', 'values' => ['45', '/server/movies/', '99']],
+        ]], $toCaller, $folders);
+        self::assertSame(
+            ['field' => 'file.library_folder', 'operator' => 'eq', 'values' => ['/caller/Movies 4K', '/caller/Movies', '99'], 'track' => null, 'compareTo' => null, 'percent' => null],
+            $anyOf[0]['allOf'][0],
+            'A stored id or path reads as the folder\'s path, and a folder no library has anymore reads as it was stored.',
+        );
+
+        $errors = [];
+        $groups = $this->conditions(StubConnectionRegistry::allScanProviders())->read([['allOf' => [
+            ['field' => 'file.library_folder', 'operator' => 'eq', 'values' => ['/caller/Movies 4K', '/caller/MOVIES/']],
+        ]]], '/anyOf', $toServer, false, $errors, $folders);
+        self::assertSame([], $errors);
+        self::assertSame(['45', '44'], $groups[0][0]['values'], 'A path is stored as the id of its folder, without regard to case or a slash at its end.');
+
+        $this->conditions(StubConnectionRegistry::allScanProviders())->read([['allOf' => [
+            ['field' => 'file.library_folder', 'operator' => 'eq', 'values' => ['/caller/Movies/Alien']],
+            ['field' => 'file.library_folder', 'operator' => 'eq', 'values' => ['/caller/Movies', 'movies']],
+        ]]], '/anyOf', $toServer, false, $errors, $folders);
+        self::assertSame(
+            ['/anyOf/0/allOf/0/values/0', '/anyOf/0/allOf/1/values/1'],
+            array_map(static fn(FieldError $error): string => $error->field, $errors),
+            'A folder inside a library folder, and a library key, name no library folder.',
+        );
+    }
+
     /** A day reads and is sent as its date, so a preset run through the API is the media page's. */
     public function testADayStaysADay(): void
     {

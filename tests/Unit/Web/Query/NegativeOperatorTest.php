@@ -58,6 +58,8 @@ use Tests\Support\StubConnectionRegistry;
  * | 3 | a title with no satellite row |
  * | 4 | no item, so no title |
  * | 5 | every row filled with `Other` or 3, with `Alpha` beside it in each list |
+ *
+ * Files 1 and 5 lie in the library folders 2 and 3, and the others in none.
  */
 final class NegativeOperatorTest extends TestCase
 {
@@ -685,6 +687,11 @@ final class NegativeOperatorTest extends TestCase
             }
         }
 
+        // Files 1 and 5 lie in the folders 2 and 3 of their libraries, and the others in no library folder.
+        foreach ([2 => '/m/T1', 3 => '/m/T5'] as $id => $folder) {
+            self::fill('libraries', null, ['id' => $id, 'name' => "Library {$id}", 'deleted_at' => null]);
+            self::fill('library_paths', null, ['id' => $id, 'library_id' => $id, 'path' => $folder, 'deleted_at' => null]);
+        }
         foreach ([1 => 'Alpha', 2 => null, 5 => 'Other'] as $file => $word) {
             self::seedFile($file, $word);
         }

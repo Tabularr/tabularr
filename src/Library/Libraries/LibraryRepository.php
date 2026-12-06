@@ -91,6 +91,30 @@ class LibraryRepository
     }
 
     /**
+     * The path of every live folder of a live library, by its `library_paths` id, which the Library
+     * Folder column shows in place of the id a style compares. It is read only when a style is on
+     * that column, so it is not kept, and a failed read is an empty map, which leaves the ids as they are.
+     *
+     * @return array<int, string>
+     */
+    public function loadFolderPathMap(): array
+    {
+        $fetchResult = $this->sqliteStatementRunner->fetchAll(
+            'SELECT lp.id, lp.path FROM library_paths lp INNER JOIN libraries l ON l.id = lp.library_id
+              WHERE lp.deleted_at IS NULL AND l.deleted_at IS NULL',
+            [],
+            'loadFolderPathMap',
+            LogCategory::forClass(self::class),
+        );
+        $map = [];
+        foreach ($fetchResult->isSuccess() ? $fetchResult->getValue() : [] as $row) {
+            $map[RowCast::int($row['id'])] = RowCast::string($row['path']);
+        }
+
+        return $map;
+    }
+
+    /**
      * The id of every library row the media table hides: every work folder, removed ones
      * included, and every removed library. A removed library or work folder leaves the table
      * as soon as it is marked removed, and its files stay hidden until the purge takes them.

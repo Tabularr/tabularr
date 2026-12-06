@@ -13,8 +13,8 @@ use App\Web\Presenters\ViewEscape;
  * the JS media UI populates client-side from the
  * `window.mediaUiBootstrap.filterPresets` payload. The hidden `<input>` carries
  * the active preset ID so it is submitted with the media-filters form. It also
- * shows a library-scope warning when the selected library conflicts with a
- * library-scoped filter preset, and the Also Show mode menu attached to it.
+ * shows a warning icon when the filter preset can match no file in the libraries
+ * the Libraries menu names, and the Also Show mode menu attached to it.
  *
  * Variables expected from the including scope, the Media Table page:
  *
@@ -130,11 +130,11 @@ $additionalFilesComboConfig = [
 <input type="hidden" id="preset-id" name="filter_preset_id"
        value="<?= ViewEscape::escape($selectedValue); ?>">
 <?php // Library-scope warning, hidden by default. The media UI reveals it when the selected
-// library conflicts with a library-scoped filter preset. See dom.js#filterPresetLibraryWarning.?>
+// library leaves the filter preset no file to match. See updateLibraryScopeWarning() in app/presets.?>
 <div id="filter-preset-library-warning" class="filter-preset-library-warning" role="status" hidden
-     <?php /* app/presets.js rewrites this on every library or path change, to say which
-              scope the preset is pinned to. One spelling, or the two drift apart. */ ?>
-     data-tooltip="This filter preset has a Library condition that names other libraries than the ones shown."
-     aria-label="This filter preset has a Library condition that names other libraries than the ones shown.">
+     <?php /* app/presets.js rewrites this on every preset or library change, to name the
+              condition and the libraries. */ ?>
+     data-tooltip="This filter preset matches no file in the libraries shown."
+     aria-label="This filter preset matches no file in the libraries shown.">
     <i class="<?= Icon::StatusWarning->classes(); ?>" aria-hidden="true"></i>
 </div>

@@ -10,6 +10,7 @@ use App\Core\Database\SharedStrings;
 use App\Core\Utils\Cast;
 use App\Core\Utils\VisibleText;
 use App\Library\Extensions\FileTypeName;
+use App\Library\Files\LibraryOfPathSql;
 use App\Library\TitleNames\TitleNameKind;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
 use App\MediaManager\Repositories\MediaManagerFileCustomFormatSql;
@@ -536,6 +537,10 @@ class MediaColumnReferenceCatalog
             // filter, a sort, and a title's or a folder's shared value all compare that name.
             return FileTypeName::sql($columnSql);
         }
+        if ($group === 'file' && $field === 'library_folder') {
+            // The library folder that holds the file, by its id, as the file's library is found.
+            return LibraryOfPathSql::libraryFolderIdOf($columnSql);
+        }
         if ($group === 'file' && in_array($field, ['folder_path', 'folder_name', 'root_dir'], true)) {
             // The folder fields read parts of the file path, which is the column they name, and
             // the file name beside it. See FilePathParts.
@@ -671,7 +676,7 @@ class MediaColumnReferenceCatalog
      * @var array<string, string[]>
      */
     private const array BASE_GROUP_COLUMNS = [
-        'file'           => ['file_path', 'filename', 'file_extension', 'file_type', 'file_size', 'file_mtime', 'created_at', 'library_id', 'folder_name', 'folder_path', 'root_dir'],
+        'file'           => ['file_path', 'filename', 'file_extension', 'file_type', 'file_size', 'file_mtime', 'created_at', 'library_id', 'library_folder', 'folder_name', 'folder_path', 'root_dir'],
         'title'          => ['title', 'original_title', 'title_path', 'kind', 'artist', 'sub_type', 'release_date', 'release_year', 'added_at', 'original_language', 'status', 'next_episode', 'next_episode_fit', 'duration', 'tvdb_id', 'tmdb_id', 'imdb_id', 'tvmaze_id', 'musicbrainz_artist_id', 'musicbrainz_release_group_id', 'musicbrainz_release_id', 'certification', 'genres', 'studio', 'countries', 'collection', 'tagline', 'summary', 'first_source', 'metadata_choices', 'metadata_sources', 'rating_imdb', 'rating_tmdb', 'rating_rt_critic', 'rating_rt_audience', 'rating_metacritic', 'title_tags', 'tag_count', 'actors', 'directors', 'writers', 'producers', 'episode_order'],
         'mediamanager_title'  => ['remote_id', 'title', 'slug', 'title_sort', 'original_title', 'alternate_titles', 'translated_titles', 'tags', 'status', 'year', 'release_date', 'home_release_date', 'duration', 'certification', 'genres', 'studio', 'collection', 'original_language', 'metadata_language', 'episode_order', 'episode_order_name', 'summary', 'monitored', 'quality_profile', 'rating_imdb', 'rating_tmdb', 'rating_metacritic', 'rating_rt_critic', 'rating_community', 'remote_added_at', 'sub_type', 'artist_title', 'artist_remote_id', 'musicbrainz_release_group_id', 'musicbrainz_artist_id'],
         'volume'         => ['number', 'name', 'summary'],
@@ -1485,6 +1490,11 @@ class MediaColumnReferenceCatalog
             return "CAST(strftime('%s', {$fetchedAt}) AS INTEGER) AS {$rowKey}";
         }
 
+        if ($group === 'file' && $field === 'library_folder') {
+            // The cell shows the path of the library folder whose id a filter compares.
+            return 'COALESCE(' . LibraryOfPathSql::libraryFolderPathOf(self::qualifiedColumn($alias, 'file', 'file_path')) . ", '-') AS {$rowKey}";
+        }
+
         if ($group === 'file' && in_array($field, ['folder_path', 'root_dir', 'folder_name'], true)) {
             // The folder that holds the file, the first folder of its path, and the holding
             // folder's name, as a filter on the field reads them. See FilePathParts.
@@ -1889,6 +1899,10 @@ class MediaColumnReferenceCatalog
             return 'Folder Name';
         }
 
+        if ($column === 'library_folder') {
+            return 'Library Folder';
+        }
+
         if ($column === 'folder_path') {
             return 'Folder Path';
         }
@@ -1956,6 +1970,8 @@ class MediaColumnReferenceCatalog
     public const array DISPLAY_TYPE_EXCEPTIONS = [
         // MediaRowEnricher replaces the stored library id with the library name.
         'file.library_id'                  => 'text',
+        // The cell shows the folder's path, and a filter compares the folder's id.
+        'file.library_folder'              => 'text',
         // MediaRowEnricher replaces the stored tag id list with the tag names.
         'mediamanager_title.tags'          => 'text',
         // MediaRowEnricher replaces the stored custom format id list with the format names.
@@ -2087,6 +2103,7 @@ class MediaColumnReferenceCatalog
             'has_replay_gain' => '3',
             'folder_name' => '7',
             'folder_path' => '9',
+            'library_folder' => '9',
             'root_dir' => '7',
             'audio_count' => '1',
             'bit_depth' => '2',
@@ -2508,6 +2525,7 @@ class MediaColumnReferenceCatalog
             // Path-derived pseudo columns: sort by the underlying file_path
             'file.folder_name' => 'file.file_path',
             'file.folder_path' => 'file.file_path',
+            'file.library_folder' => 'file.file_path',
             'file.root_dir' => 'file.file_path',
             default => $group . '.' . $column,
         };

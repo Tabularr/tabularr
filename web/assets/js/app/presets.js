@@ -1,4 +1,5 @@
 import {normalizeServerPath} from "app/client-paths";
+import {presetScopeConflict, scopeConflictText} from "app/library-scope";
 import {columnBuilderHasUnsavedEdit, discardShownColumnDraft, openColumnBuilder} from "app/column-builder";
 import {syncBuilderPresetList} from "app/builder-modes";
 import {getCombobox} from "app/combobox";
@@ -579,13 +580,6 @@ function renderFilterPresetSelect() {
     }
 }
 
-const LIBRARY_SCOPE_WARNING_TEXT = "This filter preset has a Library condition that names other libraries than the ones shown.";
-const PATH_SCOPE_WARNING_TEXT = "This filter preset has a File Path condition for a folder outside the libraries shown.";
-
-// The operators that pin the file-path filter to one root. They are the only ones that make
-// a preset unmatchable against a library rooted elsewhere.
-const PATH_SCOPE_OPERATORS = new Set(["eq", "starts_with", "contains"]);
-
 /**
  * Says whether either path is nested under the other or equal to it, meaning the two can
  * describe overlapping locations on disk.
@@ -603,49 +597,11 @@ function pathsShareRoot(a, b) {
 }
 
 /**
- * Detects a file-path filter rule whose value can never match anything under the selected
- * library's root paths.
- *
- * A preset scoped to /Series/DOCUMENTARY against a library holding only /Series/DRAMA-4K is
- * such a rule.
- *
- * @param {Array<*>} rules
- * @param {string[]} selectedLibraryIds
- * @returns {boolean}
+ * Shows the warning icon between the filter preset menu and the Libraries menu when the chosen
+ * filter preset can match no file in the libraries chosen, and names why in its tooltip. The
+ * rules are app/library-scope's.
+ * @returns {void}
  */
-function hasPathScopeMismatch(rules, selectedLibraryIds) {
-    const pathRule = rules.find((/** @type {*} */ rule) => rule && typeof rule === "object"
-        && rule.source === "file" && rule.field === "file_path"
-        && PATH_SCOPE_OPERATORS.has(String(rule.operator || ""))
-        && (rule.enabled === undefined || rule.enabled));
-    if (!pathRule) {
-        return false;
-    }
-
-    const presetPaths = Array.isArray(pathRule.values)
-        ? pathRule.values.map((/** @type {*} */ v) => String(v)).filter((/** @type {string} */ v) => v !== "")
-        : [];
-    if (presetPaths.length === 0) {
-        return false;
-    }
-
-    const libraries = appState.filterLookupData?.libraries || [];
-    const selectedSet = new Set(selectedLibraryIds);
-    /** @type {string[]} */
-    const libraryRootPaths = [];
-    libraries.forEach((/** @type {*} */ lib) => {
-        if (selectedSet.has(String(lib?.id ?? ""))) {
-            (Array.isArray(lib?.root_paths) ? lib.root_paths : []).forEach((/** @type {*} */ p) => libraryRootPaths.push(String(p)));
-        }
-    });
-    if (libraryRootPaths.length === 0) {
-        return false;
-    }
-
-    return !presetPaths.some(/** @param {string} pv */ (pv) => libraryRootPaths.some((lp) => pathsShareRoot(pv, lp)));
-}
-
-/** @returns {void} */
 function updateLibraryScopeWarning() {
     const libraryInput = /** @type {HTMLInputElement | null} */ (document.getElementById("filter-library-ids"));
     const warning = document.getElementById("filter-preset-library-warning");
@@ -654,50 +610,25 @@ function updateLibraryScopeWarning() {
     }
 
     const rawLibraryValue = String(libraryInput?.value || "");
-    const hasLibraryScope = rawLibraryValue !== "" && rawLibraryValue !== "__all__";
-    if (!hasLibraryScope) {
-        warning.hidden = true;
-        return;
-    }
+    const selectedLibraryIds = rawLibraryValue === "__all__"
+        ? []
+        : rawLibraryValue.split(",").map((s) => s.trim()).filter((s) => s !== "");
 
     const activePresetId = String(appState.currentFilterPresetId || "");
     const activePreset = activePresetId !== SHOW_ALL_FILTER_PRESET_ID
         ? appState.filterPresets.find((/** @type {*} */ preset) => String(preset?.id || "") === activePresetId)
         : undefined;
     const rules = Array.isArray(/** @type {*} */ (activePreset)?.rules) ? /** @type {*} */ (activePreset).rules : [];
-    const libraryRule = rules.find((/** @type {*} */ rule) => rule && typeof rule === "object"
-        && rule.source === "file" && rule.field === "library_id"
-        && (rule.enabled === undefined || rule.enabled));
-
-    const presetLibraryIds = Array.isArray(libraryRule?.values)
-        ? libraryRule.values.map((/** @type {*} */ v) => String(v)).filter((/** @type {string} */ v) => v !== "")
-        : [];
-    const selectedLibraryIds = rawLibraryValue.split(",").map((s) => s.trim()).filter((s) => s !== "");
-
-    let libraryMismatch = false;
-    if (presetLibraryIds.length > 0) {
-        const presetSet = new Set(presetLibraryIds);
-        const selectedSet = new Set(selectedLibraryIds);
-        const sameLibraries = presetSet.size === selectedSet.size
-            && Array.from(presetSet).every((id) => selectedSet.has(id));
-        libraryMismatch = !sameLibraries;
-    }
-
-    if (libraryMismatch) {
-        warning.dataset.tooltip = LIBRARY_SCOPE_WARNING_TEXT;
-        warning.setAttribute("aria-label", LIBRARY_SCOPE_WARNING_TEXT);
-        warning.hidden = false;
+    const conflict = presetScopeConflict(rules, selectedLibraryIds, /** @type {*} */ (appState.filterLookupData)?.libraries || []);
+    if (!conflict) {
+        warning.hidden = true;
         return;
     }
 
-    if (hasPathScopeMismatch(rules, selectedLibraryIds)) {
-        warning.dataset.tooltip = PATH_SCOPE_WARNING_TEXT;
-        warning.setAttribute("aria-label", PATH_SCOPE_WARNING_TEXT);
-        warning.hidden = false;
-        return;
-    }
-
-    warning.hidden = true;
+    const text = scopeConflictText(conflict);
+    warning.dataset.tooltip = text;
+    warning.setAttribute("aria-label", text);
+    warning.hidden = false;
 }
 
 /** @returns {void} */

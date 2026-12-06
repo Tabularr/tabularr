@@ -17,8 +17,9 @@ use App\Core\RowReference;
 use App\Core\Utils\RowCast;
 
 /**
- * Reads what a file can name: the libraries, the connections, and the rename presets here. A
- * removed one and a work folder are not among them.
+ * Reads what a file can name: the libraries, their folders, the connections, and the rename presets
+ * here. A removed one and a work folder are not among them. A library folder is named by its path,
+ * which matches without regard to case, as a file's path matches its library's folder.
  *
  * An import reads it after the groups that add to it.
  */
@@ -41,6 +42,15 @@ class ReferenceDirectory
         if ($libraries->isFailure()) {
             return $libraries;
         }
+        $folders = $this->rows(
+            "SELECT lp.id, '' AS config_key, lp.path AS name, '' AS type FROM library_paths lp
+               INNER JOIN libraries l ON l.id = lp.library_id
+              WHERE lp.deleted_at IS NULL AND l.deleted_at IS NULL AND l.kind = :kind ORDER BY lp.id",
+            [':kind' => [LibraryKind::Library->value, SQLITE3_TEXT]],
+        );
+        if ($folders->isFailure()) {
+            return $folders;
+        }
         $connections = $this->rows('SELECT id, config_key, name, type FROM connections WHERE deleted_at IS NULL ORDER BY id', []);
         if ($connections->isFailure()) {
             return $connections;
@@ -52,6 +62,7 @@ class ReferenceDirectory
 
         return Result::successWithObject(ReferenceIndex::of([
             RowReference::Library->value      => $libraries->getValue(),
+            RowReference::LibraryFolder->value => $folders->getValue(),
             RowReference::Connection->value   => $connections->getValue(),
             RowReference::RenamePreset->value => $renamePresets->getValue(),
         ]), 'References indexed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

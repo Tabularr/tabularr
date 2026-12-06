@@ -377,13 +377,13 @@ final class FilterPresetSelectTest extends TestCase
 
         $this->assertSame('200', $result['config']['value']);
     }
-
+    /** The warning says the preset matches no file in the libraries shown, which may be several. */
     /** The warning shows when the preset's libraries differ from the ones shown, which may be several. */
     public function testLibraryScopeWarningSpeaksOfEveryLibraryShown(): void
     {
         $result = $this->renderPartial();
 
-        $this->assertStringContainsString('names other libraries than the ones shown', $result['html']);
+        $this->assertStringContainsString('This filter preset matches no file in the libraries shown.', $result['html']);
     }
 
     /** A preset's description is the second line of its option, and a preset without one gets no second line. */

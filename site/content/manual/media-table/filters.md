@@ -24,6 +24,8 @@ covers:
   - web/assets/js/app/filter-chips.js
   - web/assets/js/app/filters.js
   - web/assets/js/app/filter-options.js
+  - web/assets/js/app/library-scope.js
+  - web/assets/js/app/table-layout.js
   - docs/FILTERS.md
   - docs/MEDIA_CONTROL_REGISTRY.md
   - web/assets/templates/filter/aac-sbr-audio.json
@@ -56,6 +58,18 @@ help:
 
 The table opens on the preset you used last. {setting:ui.default_filter_preset} on {page:Settings.MediaTable} can name a fixed one instead.
 
+### A preset and the libraries you chose
+
+A preset finds files only in the libraries chosen in the *Libraries* menu, so a preset about a folder of another library leaves the table empty. When that happens, the empty table counts the same filters in all your libraries and says so, as in "No files in Anime match these filters, but 212 files in other libraries do." *Show All Libraries* under that sentence chooses every library in the *Libraries* menu. When no library has a match, the table says "No files match your filters." as before.
+
+A warning icon between the *Filters* menu and the *Libraries* menu shows when the preset can't match any file in the libraries you chose, and its tooltip names the rule. Tabularr can tell that from these rules alone:
+
+- *Library* `=` libraries that are none of the ones you chose
+- *Library Folder* `=` folders of other libraries
+- *File Path* or *Folder Path* `=` or *starts with* places outside the folders of the libraries you chose
+
+A rule with *contains* or any other operator never shows the icon, because Tabularr can't know from the rule whether a folder of your library holds that text. The empty table's count tells you instead.
+
 ## Build a preset
 
 *Edit Filter Presets* at the foot of the *Filters* menu opens the *Filter Preset Builder*. Each row of the builder is one rule.
@@ -67,7 +81,7 @@ The table opens on the preset you used last. {setting:ui.default_filter_preset} 
 | *Column* | What the rule checks, from the same list as the [column sources](columns.md#sources-and-fields). Each rule checks one column |
 | *Track* | Which track the rule looks at. Only video, audio, and subtitle columns have it |
 | *Operator* | How the value is compared, such as `=`, *contains*, or *is empty* |
-| *Value* | What the value is compared with. Type it, or pick from the values in your library. A *Status* or a *Match Method* is listed by the name its column shows, and *Season / Disc + Episode / Track* takes a code such as S01E05. A *Library* is picked by its name, even one that is a number, and the preset can be saved once the text matches one of your libraries |
+| *Value* | What the value is compared with. Type it, or pick from the values in your library. A *Status* or a *Match Method* is listed by the name its column shows, and *Season / Disc + Episode / Track* takes a code such as S01E05. A *Library* is picked by its name, even one that is a number, and the preset can be saved once the text matches one of your libraries. A *Library Folder* is picked from the folders of your libraries, listed under each library's name |
 | *AND/OR* | How the rule combines with the next one |
 
 ### Files with no value
@@ -247,7 +261,7 @@ A temporary filter applies rules for now, without a preset. Clicking one of thes
 - a tag in the path bar's *Title tags* list
 - a person in the search box
 
-A temporary filter shows as a chip in the path bar, and its rules narrow the table along with the preset. A library or a tag shows by its name, or as *Removed Library* or *Removed Tag* once it is gone. The chip's edit button opens the *Filter Preset Builder* with its rules, and *Save* turns them into a preset. The chip's close button removes it.
+A temporary filter shows as a chip in the path bar, and its rules narrow the table along with the preset. A library, a library folder, or a tag shows by its name or its path, or as *Removed Library*, *Removed Folder*, or *Removed Tag* once it is gone. The chip's edit button opens the *Filter Preset Builder* with its rules, and *Save* turns them into a preset. The chip's close button removes it.
 
 ## A filter that cannot be applied
 
@@ -255,7 +269,7 @@ A temporary filter from an edited link may not be a valid list of rules, and a p
 
 ## Search
 
-The search box in the top bar lists what it finds as you type, and narrows the table when you press Enter. A search looks in every library and leaves the current folder, unless *Search Only Current Library and Folder* is on, which keeps it in the library and the folder the Media page shows.
+The search box in the top bar lists what it finds as you type, and narrows the table when you press Enter. A search looks in every library and leaves the current folder, unless *Search Only Current Library and Folder* is on, which keeps it in the library and the folder the {page:MediaTable} shows.
 
 The list can find movies, series, albums, artists, people, episodes, tracks, and files, in that order. The button at the right end of the box chooses what the list includes. From the start it includes movies, series, albums, artists, and people, and you check *Episodes*, *Tracks*, or *Files* there to add them. A file is found by any part of its name, such as `2160p`, `S01E05`, a release group, or a number, and opens in the table with its media panel. One or two letters only find names that start with them.
 

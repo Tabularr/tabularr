@@ -216,8 +216,9 @@ class FieldPopulationRepository
     private function derivedVerdicts(string $group, array $verdicts): array
     {
         return match ($group) {
-            // folder_name / folder_path / root_dir are all sliced from file_path.
-            'file' => $this->fanOutVerdict(['folder_name', 'folder_path', 'root_dir'], $verdicts['file_path'] ?? false),
+            // folder_name / folder_path / root_dir are all sliced from file_path, and the library
+            // folder is the library's folder that holds it.
+            'file' => $this->fanOutVerdict(['folder_name', 'folder_path', 'root_dir', 'library_folder'], $verdicts['file_path'] ?? false),
             // actors, directors, writers and producers come from
             // media_title_people.role_kind.
             'title' => array_merge($this->peopleVerdicts(), $this->titleTagVerdicts()),

@@ -125,8 +125,8 @@ final class FilterPresetController
     }
 
     /**
-     * The function that shapes a preset for this caller, or null when the libraries a preset
-     * may name could not be read.
+     * The function that shapes a preset for this caller, or null when the libraries or the library
+     * folders a preset may name could not be read.
      *
      * @return (\Closure(UiPreset): array<string, mixed>)|null
      */
@@ -136,9 +136,15 @@ final class FilterPresetController
         if ($libraries->isFailure()) {
             return null;
         }
+        $withFolders = $this->libraries->listLibrariesWithPaths()->log($this->resultHandler, __METHOD__);
+        if ($withFolders->isFailure()) {
+            return null;
+        }
         /** @var array<int, array<string, mixed>> $rows */
         $rows = $libraries->getValue();
-        $libraryKeys = LibraryKeys::of($rows);
+        /** @var array<int, array<string, mixed>> $librariesWithPaths */
+        $librariesWithPaths = $withFolders->getValue();
+        $libraryKeys = LibraryKeys::of($rows, $librariesWithPaths);
         $path = $this->paths->toCaller($caller->token);
         $defaultId = PresetSelectionSettings::chosenPresetId($this->config->settingString('ui.default_filter_preset'));
 

@@ -34,6 +34,9 @@ covers:
   - web/assets/js/app/table-options.js
   - web/assets/js/app/table-footer-count.js
   - web/assets/js/app/episode-ordinal.js
+  - web/assets/js/app/library-scope.js
+  - src/Library/Files/LibraryOfPathSql.php
+  - src/MediaTable/Presets/LibraryRuleReferences.php
 ---
 
 # Filters
@@ -195,10 +198,10 @@ act on.
 
 | Where | What happens |
 |---|---|
-| The media page | The rows of the other groups, under a notice that names the missing services |
+| The Media Table | The rows of the other groups, under a notice that names the missing services |
 | Select all, Trash, a copy, and Export Table View as CSV | The same files, because all of them read the resolver's rules |
 | A style's Only When | The style marks nothing through that group |
-| A style on a column of the service | `StyleEvaluator` leaves the style out of the index, and the media page names the service under its own notice when the table shows that column, through `MediaFilterRuleResolver::missingFrom()`, because the column still shows its stored values |
+| A style on a column of the service | `StyleEvaluator` leaves the style out of the index, and the Media Table names the service under its own notice when the table shows that column, through `MediaFilterRuleResolver::missingFrom()`, because the column still shows its stored values |
 | An Auto Tagging rule | No title matches through that group. A title that does not match is unknown, so a tag the rule added stays. A rule for titles no file of which matches tags none |
 | A v1 search that runs a preset | The same files, and the reply warns of each service. A search body that names such a key is refused, as [API.md](API.md#searching) says |
 
@@ -215,7 +218,7 @@ only the files whose winning media manager row, the lowest in-use connection as
 of the group's conditions and a file with no manager row keeps what its other rules give it.
 `StyleEvaluator` puts the same rule in an Only When group of its own for every style on such a
 column, so a style and a filter read the same values. The resolver returns the managers under
-`unusable_managers`, and the media page names them in the filter notice and in the style notice,
+`unusable_managers`, and the Media Table names them in the filter notice and in the style notice,
 as "Not connected: Sonarr. The styles on the media manager columns mark none of its files."
 
 ### A rule that cannot be read
@@ -443,6 +446,33 @@ as a name, so a name of digits alone finds the library it names. `LibraryRuleRef
 one rule for a stored value: digits alone are an ID, and any other text, such as `1.5`, is a name. A
 rule with `by` as `name` holds names alone.
 
+### The Library Folder field
+
+A rule on `file.library_folder` stores the `library_paths` ID of each folder a person picked, so a
+folder that moves keeps its rules, because the move rewrites the folder's path in its row. The
+builder lists the folders of every library under the library's name, as `library_folders` in the
+lookup data, and reads typed text as a folder's path. A file's Library Folder is the deepest live
+folder whose path holds the file, compared without regard to case, which
+`LibraryOfPathSql::libraryFolderIdOf()` works out from the file path, so it is the folder of the
+library `libraryIdOf()` gives the file, and `media_files` holds no column for it. The ID is text, so
+it compares with the stored values, and a removed folder's ID matches no file and shows as Removed
+Folder, as a removed library does. The column shows the folder's path through
+`libraryFolderPathOf()`, follows `ui.path_display` as the other path columns do, and sorts by the
+file path, which keeps each folder's files together. A style on the column compares the folder's
+path, because `StyleEvaluator` reads each ID it names as the folder's path.
+
+A file, a settings file, and a share to the presets website carry each folder by its path, with
+`by` as `name`, as they carry a library by its name. `LibraryRuleReferences` reads the kind of each
+field through `referenceOf()`, `RowReference::LibraryFolder`, and `ReferenceDirectory` matches a
+path to a folder of a library here without regard to case. A path no library here has refuses the
+preset, as a library name does.
+
+The API names a folder by its path in the caller's view, as its kind `library_folder` says, and
+stores the folder's ID, as `library_key` names a library by its key and stores the library's ID.
+`ConditionCatalog` gives the field that kind by its `lookup_type`, because every other `id_map`
+field names a library, and `LibraryKeys` holds each library's folders beside its key, from
+`listLibrariesWithPaths()`, so a preset read through the API shows each folder's path.
+
 ### Path fields
 
 `file.file_path`, `file.folder_path`, and `file.root_dir` show a client path when `ui.path_display`
@@ -609,6 +639,35 @@ about 40 to 120 ms walked, depending on the sort, and about 30 ms sought, and a 
 Video or SRT Subtitle sorted by size took about 110 to 190 ms walked and 24 to 38 ms sought, and
 every "or" filter measured, of File Types, Modified, and Date Added, read its page in 21 to 52 ms
 sought, whatever the sort.
+
+## The libraries chosen
+
+The Libraries menu narrows every filter to the libraries it names, so a filter that matches files
+elsewhere leaves the table empty. Two things say so.
+
+- An empty table counts its filters over all libraries. `MediaTableService` asks
+  `MediaTableRepository::countInAllLibraries()` only when the page shows no file, the Libraries menu
+  names fewer than all libraries, and a filter preset or a temporary filter is on, outside a work
+  folder and a run's results. The count widens the library scope alone, keeps the path, the search,
+  and the work folders, and counts as a Flat view of all libraries does, through `countRows()` and
+  the kept filter sets, so the next such count and that Flat view read the kept one. A page with
+  rows asks nothing. The table carries the count as `data-all-library-matches`, and the overlay
+  says "No files in Anime match these filters, but 212 files in other libraries do." with a Show
+  All Libraries button, or keeps its own sentence when the count is 0. A Posters view whose
+  matching files have no title shows no card for them, and asks nothing, because those files are
+  matches in the libraries chosen.
+- The icon between the filter preset menu and the Libraries menu shows when the preset can match no
+  file in the libraries chosen, which `app/library-scope` decides from the rules alone. Each OR group
+  needs a condition that matches nothing there: a Library condition with "is" that names none of the
+  libraries, a Library Folder condition with "is" whose folders belong to other libraries, or a File
+  Path or Folder Path condition with "is" or "starts with" whose every value lies outside the
+  folders of those libraries. Paths compare without regard to case and with either slash. "Contains"
+  and every other operator never decide it, because a folder of a chosen library may hold the text,
+  and the empty table's count answers those. The tooltip names the condition and the libraries.
+
+On a library of about 138,000 live files in FrankenPHP worker mode, measured 2026-12-06, the first
+count of a filter on Folder Path and Overall Bit Rate took about 120 ms of an empty table's answer,
+and a later empty table read the kept count in 1 to 2 ms.
 
 ## Field comparisons
 

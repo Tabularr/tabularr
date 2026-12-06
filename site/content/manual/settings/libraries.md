@@ -148,7 +148,7 @@ An NFO file is a small text file beside a video, such as `Alien (1979).nfo`, or 
 
 What the files say becomes a source in [Metadata Priority](metadata.md#metadata-priority), second by default, after Sonarr, Radarr, and Lidarr. Uncheck the box and Tabularr removes their values from every title under the path, in the background. Where the folder's name and the file have different TMDB or TVDB IDs, the title keeps the folder's, unless the provider has nothing under it. A title's people, including its producers and crew, only come from its NFO file when no other source lists any, and the same goes for an episode's. The file's original title is one more name a search can find the title by. An episode the file only numbers, such as `Episode 5`, gets the real name from any other source that has one. The order a `tvshow.nfo` from tinyMediaManager marks as active becomes the series' episode order when neither Sonarr nor a media server sets one.
 
-Some files don't give any values. The media table's *NFO* column and filter show which, and a title's *Sources* tab says why.
+Some files don't give any values. The *NFO* column and filter of the {page:MediaTable} show which, and a title's *Sources* tab says why.
 
 | The column says | Why |
 |---|---|
