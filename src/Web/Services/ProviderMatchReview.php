@@ -771,7 +771,7 @@ class ProviderMatchReview
             return Result::noOp('The record of the candidate holds nothing to compare.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithObject(new ConfirmedMatchDifferences($service, self::label($service), $rows, record: TitleYear::name($candidate->title, $candidate->year), posterPath: $this->hasPosters($service) ? $candidate->posterPath : ''), 'Differences read.', LogLevel::Debug)
+        return Result::successWithObject(new ConfirmedMatchDifferences($service, self::label($service), $rows, record: TitleYear::name($candidate->title, $candidate->year), posterPath: $this->hasPosters($service) ? $candidate->posterPath : '', sources: $details->getValue()->sources), 'Differences read.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -1107,6 +1107,11 @@ class ProviderMatchReview
         if ($records->isFailure()) {
             return $records;
         }
+        // The heading of what Tabularr knows names the source that gave the most of each title's details.
+        $sources = $this->evidence->metadataSources(array_keys($kinds));
+        if ($sources->isFailure()) {
+            return $sources;
+        }
 
         // The comparison's columns: TheTVDB, then TMDB, the order in which the area names them.
         $compared = array_keys($services);
@@ -1148,6 +1153,7 @@ class ProviderMatchReview
                 titlePath: $row['titlePath'],
                 records: $matched || $compared ? array_map(static fn(string $type): ?ProviderRecordFacts => $records->getValue()[$titleId][$type] ?? null, $compared) : [],
                 goneIds: $goneIds[$titleId] ?? [],
+                sources: $sources->getValue()[$titleId] ?? [],
             );
         }
 
@@ -1217,9 +1223,13 @@ class ProviderMatchReview
         }
 
         $gone = $this->goneMatches->goneIds([$titleId => ['kind' => $kind, 'ids' => $ids->getValue()]]);
+        $sources = $this->evidence->metadataSources([$titleId]);
+        if ($sources->isFailure()) {
+            return $sources;
+        }
 
         return Result::successWithObject(
-            new ReviewMatchDetails($service, self::label($service), $kind, $evidence->getValue()[$titleId] ?? new MatchEvidence(), $ids->getValue(), $this->idLabels(), $this->idColumn($service), $gone[$titleId] ?? []),
+            new ReviewMatchDetails($service, self::label($service), $kind, $evidence->getValue()[$titleId] ?? new MatchEvidence(), $ids->getValue(), $this->idLabels(), $this->idColumn($service), $gone[$titleId] ?? [], $sources->getValue()[$titleId] ?? []),
             'Metadata Matches details read.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));

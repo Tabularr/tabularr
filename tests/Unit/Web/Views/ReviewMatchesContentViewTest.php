@@ -22,6 +22,7 @@ use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeServerShows;
 use App\Web\Presenters\ReviewMatchesQuery;
+use App\Web\Presenters\ReviewMatchDetails;
 use App\Web\Presenters\ReviewMatchRow;
 use App\Web\Presenters\YourMatchRow;
 use PHPUnit\Framework\TestCase;
@@ -611,6 +612,34 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertMatchesRegularExpression('~<tr><th scope="row">Title</th>\s*<td class="pm-details-side">\s*Heat\s*</td>\s*<td class="pm-details-gap" aria-hidden="true"></td>~', $html);
         self::assertStringContainsString('<td class="pm-details-side is-same pm-details-cut">', $html);
         self::assertStringContainsString('<span title="1h 40m, the median of its episodes" data-title-value>1h 40m, the median of its episodes</span>', $html);
+    }
+
+    /**
+     * OWNER-IN-TABULARR-NAMES-SOURCE: the column of what Tabularr knows names the source that gave
+     * the most of the title's details, "In Tabularr (from Sonarr)", with every source's count in
+     * its tooltip, and the heading of a row read from the files names the files in its tooltip. A title
+     * whose sources were never counted keeps "In Tabularr". The candidates' Details and the
+     * confirmed match's differences head the column the same way.
+     */
+    public function testTheColumnOfWhatTabularrKnowsNamesWhereItCameFrom(): void
+    {
+        $record = new ProviderRecordFacts('251622', 'Towa no Quon', 2011, 2700.0, 'ja', [], [1 => 6]);
+        $row = new ReviewMatchRow(7, 'thetvdb', 'TVDB', 'Towa no Quon', 'Towa no Quon (2011)', MediaKind::Series, 2011, '', new MatchEvidence(runtimeSeconds: 2940.0), [], [], 'matched', true, [], records: ['thetvdb' => $record], sources: ['sonarr' => 14, 'themoviedb' => 6, 'plex' => 2]);
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $html = $renderer->render('partials/review-matches-comparison.php', ['row' => $row, 'comparison' => $row->comparison()]);
+
+        self::assertStringContainsString('<th scope="col" data-tooltip="Sonarr gave 14 of this title&#039;s details, TMDB 6, and Plex 2. The seasons, the runtime, and the languages come from your files.">In Tabularr (from Sonarr)</th>', $html);
+        self::assertStringContainsString('<tr><th scope="row" data-tooltip="Tabularr reads this from your files.">Runtime</th>', $html);
+        self::assertStringContainsString('<tr><th scope="row">Title</th>', $html, 'A merged value names no source of its own, because the merge counts sources and not the source of each field.');
+
+        $unknown = new ReviewMatchRow(7, 'thetvdb', 'TVDB', 'Towa no Quon', 'Towa no Quon (2011)', MediaKind::Series, 2011, '', new MatchEvidence(), [], [], 'matched', true, [], records: ['thetvdb' => $record]);
+        self::assertStringContainsString('<th scope="col">In Tabularr</th>', $renderer->render('partials/review-matches-comparison.php', ['row' => $unknown, 'comparison' => $unknown->comparison()]));
+
+        $candidates = $renderer->render('partials/provider-match-candidates.php', [
+            'titleId' => 7, 'service' => 'themoviedb', 'titleKind' => 'movie', 'posters' => false, 'candidates' => self::row('review')->candidates, 'from' => 'review', 'empty' => '',
+            'details' => new ReviewMatchDetails('themoviedb', 'TMDB', MediaKind::Movie, new MatchEvidence(), [], [], 'tmdb_id', sources: ['radarr' => 9]),
+        ]);
+        self::assertStringContainsString('>In Tabularr (from Radarr)</th>', $candidates);
     }
 
     /**

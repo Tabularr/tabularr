@@ -47,6 +47,7 @@ final readonly class ReviewMatchDetails
      * @param array<string, string> $idLabels The provider whose id each column holds, such as `tvdb_id` => TheTVDB.
      * @param string $idColumn The column of this provider's own id, such as `tmdb_id`.
      * @param array<string, string> $goneIds The title's IDs whose own provider answered it no longer holds them, keyed by column, which each link of such an ID marks.
+     * @param array<string, int> $sources How many of the title's details each source gave in its last merge, the most first, which the heading of Tabularr's column names.
      */
     public function __construct(
         public string $service,
@@ -57,7 +58,14 @@ final readonly class ReviewMatchDetails
         public array $idLabels,
         public string $idColumn,
         public array $goneIds = [],
+        public array $sources = [],
     ) {}
+
+    /** The heading of the column of what Tabularr knows of the title, which names where it came from. */
+    public function inTabularr(): InTabularrHeading
+    {
+        return InTabularrHeading::of($this->sources);
+    }
 
     /**
      * Each signal's row, null when the candidate was stored without what it was scored on.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Utils\ListWords;
+use App\Web\Presenters\InTabularrHeading;
 use App\Web\Presenters\ProviderMark;
 use App\Web\Presenters\ReviewMatchDetails;
 use App\Web\Presenters\ReviewMatchRow;
@@ -46,7 +47,7 @@ $unrecorded = array_map(static fn(string $service): string => ConnectionTypes::f
     <thead>
         <tr>
             <th scope="col">Data</th>
-            <th scope="col">In Tabularr</th>
+            <?= $row->details()->inTabularr()->html() ?>
             <?php foreach ($services as $recordService): ?>
                 <th class="pm-details-gap" aria-hidden="true"></th>
                 <th scope="col"><?= ProviderMark::html($recordService) ?></th>
@@ -56,7 +57,7 @@ $unrecorded = array_map(static fn(string $service): string => ConnectionTypes::f
     <tbody>
         <?php foreach ($comparison as $line): ?>
             <?php $cut = !ReviewMatchDetails::wraps($line['what']); ?>
-            <tr><th scope="row"><?= ViewEscape::escape($line['what']) ?></th>
+            <tr><?= InTabularrHeading::rowHeading($line['what']) ?>
                 <?php foreach ($line['cells'] as $index => $cell): ?>
                     <?php if ($index > 0): ?><td class="pm-details-gap" aria-hidden="true"></td><?php endif; ?>
                     <td class="pm-details-side<?= $cell['state'] === '' ? '' : ' is-' . ViewEscape::escape($cell['state']) ?><?= $cut ? ' pm-details-cut' : '' ?>">
