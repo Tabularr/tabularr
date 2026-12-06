@@ -12,6 +12,7 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\RemotePathRefresh;
 use App\Connections\Registry\RemotePathSnapshot;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\MonotonicClock;
 
 /**
@@ -120,7 +121,7 @@ abstract class EncoderQueueProbe implements FileUseProbe
     {
         if ($refresh === RemotePathRefresh::OutageStarted) {
             $this->logger->warning(
-                $connection->name . ' is unreachable. File-in-use answers fall back to the remaining probes until it responds again.',
+                LogText::name($connection->name) . ' is unreachable. File-in-use answers fall back to the remaining probes until it responds again.',
             );
         }
     }

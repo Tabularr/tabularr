@@ -6,6 +6,7 @@ namespace App\Connections\Servarr\Services;
 
 use App\Connections\Servarr\Models\ServarrQualityChoice;
 use App\Connections\Servarr\Models\ServarrReleaseTarget;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Library\Release\ReleaseFacts;
@@ -39,7 +40,7 @@ final class ServarrReleasePayload
         if (in_array('quality_name', $changed, true)) {
             $choice = $target->choices[ServarrQualityChoice::keyForName($facts->qualityName ?? '')] ?? null;
             if ($choice === null) {
-                return Result::invalidArgumentFailure('The selected quality is unavailable in ' . $target->context->getConnectionName() . '.');
+                return Result::invalidArgumentFailure('The selected quality is unavailable in ' . LogText::name($target->context->getConnectionName()) . '.');
             }
             $quality['quality'] = $choice->quality;
         }

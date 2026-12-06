@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Core\Logging\ConsoleOutput;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -72,14 +73,14 @@ class NotificationSenderLauncher
         // directory, so a detached child never runs another tree's code.
         $scriptPath = dirname(__DIR__, 2) . '/bin/' . self::SCRIPT_NAME . '.php';
         if (!is_file($scriptPath)) {
-            return Result::fileNotFoundFailure('The notification sender script is missing: ' . $scriptPath)
+            return Result::fileNotFoundFailure('The notification sender script is missing: ' . LogText::path($scriptPath))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $command = implode(' ', [PhpCliCommand::shellPrefix(), ...array_map(escapeshellarg(...), [$scriptPath, ...self::arguments()])]);
 
         $runtimeDir = AppDataRoot::runtimeDir();
         if (!is_dir($runtimeDir) && !@mkdir($runtimeDir, 0o775, true) && !is_dir($runtimeDir)) {
-            return Result::fileSystemFailure('Cannot create the runtime folder: ' . $runtimeDir)
+            return Result::fileSystemFailure('Cannot create the runtime folder: ' . LogText::path($runtimeDir))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $logFile = $runtimeDir . DIRECTORY_SEPARATOR . self::LOG_FILE;

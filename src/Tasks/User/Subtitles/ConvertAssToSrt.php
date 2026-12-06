@@ -10,6 +10,7 @@ use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
@@ -202,7 +203,7 @@ class ConvertAssToSrt extends AbstractBatchProcessor
         }
 
         $isMkv = strtolower($taskRunFile->getExtension()) === 'mkv';
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath() . ' isMkv=' . ($isMkv ? '1' : '0'), LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()) . ' isMkv=' . ($isMkv ? '1' : '0'), LogCategory::forClass(self::class));
 
         if ($isMkv) {
             /** @var array{tracks: array<int, array{type: string, id: int, properties: array<string, bool|int|string>}>} $data */

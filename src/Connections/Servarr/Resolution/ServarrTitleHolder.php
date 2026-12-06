@@ -10,6 +10,7 @@ use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Connections\Servarr\Updates\ServarrOwedPathSender;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -144,7 +145,7 @@ class ServarrTitleHolder
             return Result::dependencyFailure(sprintf(
                 '%s did not say which folder holds %s %d.',
                 ConnectionTypeCatalog::label($context->getType()),
-                $context->getEntityLabel(),
+                LogText::name($context->getEntityLabel()),
                 Cast::toInt($item['id'] ?? 0),
             ))->withCategory(LogCategory::forClass(self::class));
         }

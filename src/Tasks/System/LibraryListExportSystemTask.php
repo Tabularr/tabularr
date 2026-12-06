@@ -71,7 +71,7 @@ final readonly class LibraryListExportSystemTask implements ExecutableTask
             static fn(int $percent, string $message) => $reporter->emit('running', $percent, $message, null, 'info'),
         )->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
-            $reporter->emit('failed', 100, 'Export Library List failed: ' . ReaderMessage::of($result), null, 'error');
+            $reporter->emit('failed', 100, FailedRunLine::of('The library list export', 'it wrote no new list', 'Export Library List', $result), null, 'error');
             return Result::runtimeFailure(ReaderMessage::of($result))->withCause($result)->withCategory(LogCategory::forClass(self::class));
         }
 

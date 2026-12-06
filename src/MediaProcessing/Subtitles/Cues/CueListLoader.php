@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Cues;
 
 use App\Core\Files\TrashDirectoryNames;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -49,13 +50,13 @@ final readonly class CueListLoader
     {
         $extension = TrashDirectoryNames::extensionOf($path);
         if (!self::canRead($extension)) {
-            return Result::invalidFileExtensionFailure('Cannot read cues from ' . basename($path) . '.')->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidFileExtensionFailure('Cannot read cues from ' . LogText::name(basename($path)) . '.')->withCategory(LogCategory::forClass(self::class));
         }
 
         // Linux and macOS open a folder and read it as empty, where Windows refuses the open.
         $contents = SubtitleBytes::read($path);
         if ($contents === false || ($contents === '' && is_dir(WindowsLongPath::forPhp($path)))) {
-            return Result::fileSystemFailure('Cannot read ' . $path . '.')->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Cannot read ' . LogText::path($path) . '.')->withCategory(LogCategory::forClass(self::class));
         }
 
         return $this->fromText($contents, $extension, basename($path));
@@ -87,6 +88,6 @@ final readonly class CueListLoader
 
         $cues = $this->adapter->fromSubtitleFile($file);
 
-        return Result::successWithObject($cues, 'Read ' . $cues->count() . ' cues from ' . $name . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject($cues, 'Read ' . $cues->count() . ' cues from ' . LogText::name($name) . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

@@ -7,6 +7,7 @@ namespace App\Tasks\Cli;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -69,7 +70,7 @@ class BatchTaskFinalizer
         $this->logger->debug(sprintf(
             'Finalized job %d (%s): %s.',
             $taskJobId,
-            $taskName,
+            LogText::name($taskName),
             $summary->terminalMessage(),
         ), LogCategory::forClass(self::class));
 

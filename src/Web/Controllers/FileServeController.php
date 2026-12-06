@@ -7,6 +7,7 @@ namespace App\Web\Controllers;
 use App\Core\Files\TrashDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
@@ -55,7 +56,7 @@ final class FileServeController
         if ($request->isMethod('HEAD')) {
             return new Response('', $served->getStatusCode(), $served->getHeaders());
         }
-        $this->logger->info('Download of ' . $located['path'] . ' started.', LogCategory::forClass(self::class));
+        $this->logger->info('Download of ' . LogText::path($located['path']) . ' started.', LogCategory::forClass(self::class));
 
         return $served;
     }
@@ -248,7 +249,7 @@ final class FileServeController
         $contentType = MimeTypes::forExtension($ext);
         $isText = str_starts_with($contentType, 'text/') || $contentType === 'application/json';
         $previewLimit = $isText && $ext !== 'ass' ? 524288 : 0;
-        $this->logger->debug('serveTrashCompanion() path=' . $path . ' type=' . $contentType, LogCategory::forClass(self::class));
+        $this->logger->debug('serveTrashCompanion() path=' . LogText::path($path) . ' type=' . $contentType, LogCategory::forClass(self::class));
 
         // The locator answers the copy's real path, so a link swapped in since is refused.
         $response = Response::serveFile($path, $contentType, $previewLimit, $request->getHeader('range'), resolved: true);

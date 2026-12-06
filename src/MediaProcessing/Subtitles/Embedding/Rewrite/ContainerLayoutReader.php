@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Embedding\Rewrite;
 
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
@@ -42,13 +43,13 @@ class ContainerLayoutReader
             ->log($this->resultHandler, __METHOD__);
         $output = $this->commandRunner->output();
         if ($run->isFailure()) {
-            return Result::commandFailure('Could not read the tracks of ' . $path . ': ' . ($format === ContainerFormat::Matroska ? MkvMergeIdentifyProblem::fromOutput($output, $run->getMessage()) : $run->getMessage()))
+            return Result::commandFailure('Could not read the tracks of ' . LogText::path($path) . ': ' . ($format === ContainerFormat::Matroska ? MkvMergeIdentifyProblem::fromOutput($output, $run->getMessage()) : $run->getMessage()))
                 ->withCategory(LogCategory::forClass(self::class))->withCause($run);
         }
 
         $json = Json::decodeValue($output, $jsonError, true, 512, JSON_BIGINT_AS_STRING);
         if (!is_array($json)) {
-            return Result::invalidJsonFailure('The track listing of ' . $path . ' is not JSON: ' . $jsonError)
+            return Result::invalidJsonFailure('The track listing of ' . LogText::path($path) . ' is not JSON: ' . $jsonError)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -57,7 +58,7 @@ class ContainerLayoutReader
         }
         $titles = $this->mp4TrackTitles->read($path)->log($this->resultHandler, __METHOD__);
         if ($titles->isFailure()) {
-            return Result::invalidMetadataFailure('Could not read the tracks of ' . $path . ': ' . $titles->getMessage())
+            return Result::invalidMetadataFailure('Could not read the tracks of ' . LogText::path($path) . ': ' . $titles->getMessage())
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

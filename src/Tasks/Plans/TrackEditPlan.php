@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Plans;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -192,17 +193,17 @@ final readonly class TrackEditPlan implements PlanInterface
         $allowed = ['source_stream_order', 'uid', 'stream_kind', 'language_edit', 'title_edit', 'flags'];
         foreach (array_keys($raw) as $key) {
             if (!is_string($key) || !in_array($key, $allowed, true)) {
-                return Result::invalidArgumentFailure("[TrackEditPlan] Unknown track key at $path.", LogLevel::Notice);
+                return Result::invalidArgumentFailure("[TrackEditPlan] Unknown track key at " . LogText::path($path) . ".", LogLevel::Notice);
             }
         }
         $sourceStreamOrder = Cast::toInt($raw['source_stream_order'] ?? -1);
         $kind = StreamKind::tryFrom(Cast::toString($raw['stream_kind'] ?? ''));
         if ($sourceStreamOrder < 0 || $kind === null) {
-            return Result::invalidArgumentFailure("[TrackEditPlan] Invalid stream identity at $path.", LogLevel::Notice);
+            return Result::invalidArgumentFailure("[TrackEditPlan] Invalid stream identity at " . LogText::path($path) . ".", LogLevel::Notice);
         }
         $languageEdit = $raw['language_edit'] ?? null;
         if ($languageEdit !== null && (!is_string($languageEdit) || preg_match('/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/', $languageEdit) !== 1)) {
-            return Result::invalidArgumentFailure("[TrackEditPlan] Invalid language edit at $path.", LogLevel::Notice);
+            return Result::invalidArgumentFailure("[TrackEditPlan] Invalid language edit at " . LogText::path($path) . ".", LogLevel::Notice);
         }
         $title = self::parseTitleEdit($raw['title_edit'] ?? null, $path);
         if ($title->isFailure()) {
@@ -226,31 +227,31 @@ final readonly class TrackEditPlan implements PlanInterface
     private static function parseTitleEdit(mixed $raw, string $path): Result
     {
         if (!is_array($raw)) {
-            return Result::invalidArgumentFailure("[TrackEditPlan] title_edit must be an object at $path.", LogLevel::Notice);
+            return Result::invalidArgumentFailure("[TrackEditPlan] title_edit must be an object at " . LogText::path($path) . ".", LogLevel::Notice);
         }
         /** @var array<string, mixed> $raw */
         $allowed = ['operation', 'value', 'pattern', 'replacement', 'flags'];
         foreach (array_keys($raw) as $key) {
             if (!is_string($key) || !in_array($key, $allowed, true)) {
-                return Result::invalidArgumentFailure("[TrackEditPlan] Unknown title_edit key at $path.", LogLevel::Notice);
+                return Result::invalidArgumentFailure("[TrackEditPlan] Unknown title_edit key at " . LogText::path($path) . ".", LogLevel::Notice);
             }
         }
         $operation = Cast::toString($raw['operation'] ?? 'leave');
         if (!in_array($operation, ['leave', 'set', 'append_if_missing', 'prepend_if_missing', 'regex_replace'], true)) {
-            return Result::invalidArgumentFailure("[TrackEditPlan] Invalid title operation at $path.", LogLevel::Notice);
+            return Result::invalidArgumentFailure("[TrackEditPlan] Invalid title operation at " . LogText::path($path) . ".", LogLevel::Notice);
         }
         $value = isset($raw['value']) ? Cast::toString($raw['value']) : null;
         $pattern = isset($raw['pattern']) ? Cast::toString($raw['pattern']) : null;
         $replacement = isset($raw['replacement']) ? Cast::toString($raw['replacement']) : null;
         $flags = Cast::toString($raw['flags'] ?? '');
         if (in_array($operation, ['set', 'append_if_missing', 'prepend_if_missing'], true) && $value === null) {
-            return Result::invalidArgumentFailure("[TrackEditPlan] title_edit.value is required at $path.", LogLevel::Notice);
+            return Result::invalidArgumentFailure("[TrackEditPlan] title_edit.value is required at " . LogText::path($path) . ".", LogLevel::Notice);
         }
         if ($operation === 'regex_replace' && ($pattern === null || $replacement === null || !in_array($flags, ['', 'i', 'u', 'iu'], true))) {
-            return Result::invalidArgumentFailure("[TrackEditPlan] Invalid regex title_edit at $path.", LogLevel::Notice);
+            return Result::invalidArgumentFailure("[TrackEditPlan] Invalid regex title_edit at " . LogText::path($path) . ".", LogLevel::Notice);
         }
         if ($pattern !== null && @preg_match('~' . str_replace('~', '\\~', $pattern) . '~' . $flags, '') === false) {
-            return Result::invalidArgumentFailure("[TrackEditPlan] Invalid title regex at $path.", LogLevel::Notice);
+            return Result::invalidArgumentFailure("[TrackEditPlan] Invalid title regex at " . LogText::path($path) . ".", LogLevel::Notice);
         }
         return Result::successWithObject(new TrackTitleEdit(
             operation: $operation,
@@ -265,20 +266,20 @@ final readonly class TrackEditPlan implements PlanInterface
     private static function parseFlags(mixed $raw, string $path): Result
     {
         if (!is_array($raw)) {
-            return Result::invalidArgumentFailure("[TrackEditPlan] flags must be an object at $path.", LogLevel::Notice);
+            return Result::invalidArgumentFailure("[TrackEditPlan] flags must be an object at " . LogText::path($path) . ".", LogLevel::Notice);
         }
         $allowed = ['default', 'forced', 'enabled', 'hearing_impaired', 'visual_impaired', 'commentary', 'original'];
         $out = [];
         foreach ($allowed as $field) {
             $edit = TrackFlagEdit::tryFrom(Cast::toString($raw[$field] ?? 'leave'));
             if ($edit === null) {
-                return Result::invalidArgumentFailure("[TrackEditPlan] Invalid flag edit at $path.$field.", LogLevel::Notice);
+                return Result::invalidArgumentFailure("[TrackEditPlan] Invalid flag edit at " . LogText::path($path) . "." . $field . ".", LogLevel::Notice);
             }
             $out[$field] = $edit;
         }
         foreach (array_keys($raw) as $key) {
             if (!is_string($key) || !in_array($key, $allowed, true)) {
-                return Result::invalidArgumentFailure("[TrackEditPlan] Unknown flag at $path.", LogLevel::Notice);
+                return Result::invalidArgumentFailure("[TrackEditPlan] Unknown flag at " . LogText::path($path) . ".", LogLevel::Notice);
             }
         }
         return Result::successWithArray($out);

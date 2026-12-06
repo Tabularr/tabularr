@@ -280,7 +280,7 @@
     "ProviderCredit": "provider-credit",
     "OrDivider": "shared-builder-divider",
     "InlineStatus": "inline-status", "inlineStatusHtml": "inline-status",
-    "EmptyState": "empty-state", "emptyLineHtml": "empty-state", "loadingStateHtml": "empty-state", "busyTitleHtml": "empty-state", "emptyLineClass": "empty-state",
+    "EmptyState": "empty-state", "emptyLineHtml": "empty-state", "loadingStateHtml": "empty-state", "busyTitleHtml": "empty-state", "emptyLineClass": "empty-state", "emptyStateTextHtml": "empty-state",
     "HiddenLine": "hidden-line",
     "Spinner": "spinner", "spinnerHtml": "spinner",
     "Progress": "progress", "progressHtml": "progress",

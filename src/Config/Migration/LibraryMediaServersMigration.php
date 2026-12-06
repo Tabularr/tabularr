@@ -17,6 +17,7 @@ use App\Core\Database\PathScopeCondition;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -266,7 +267,7 @@ final class LibraryMediaServersMigration
         }
         foreach ($unserved as $path) {
             $this->logger->warning(
-                'Library path ' . $path . ' has no media server after ' . $occasion . ', because no server lists a file under it.'
+                'Library path ' . LogText::path($path) . ' has no media server after ' . $occasion . ', because no server lists a file under it.'
                 . ' Open the path in ' . SettingsPath::Libraries->value . ' to see which servers have its folder.',
                 LogCategory::forClass(self::CATEGORY),
             );

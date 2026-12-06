@@ -120,10 +120,13 @@ function site_app_names(string $repository): array
     }
     ksort($icons);
 
+    // A view names an icon by its case and a script by its key in app/icons, so the reader
+    // finds the glyph by either.
     $glyphs = [];
     foreach (Icon::cases() as $icon) {
         if ($icon->style() === 'fa-solid') {
             $glyphs[$icon->name] = $icon->glyph();
+            $glyphs[$icon->value] = $icon->glyph();
         }
     }
     $controls = UiControls::fromRepository($repository, $storedLabels, $glyphs, array_map(static fn(array $page): string => $page['label'], array_values($pages)));

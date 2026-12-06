@@ -6,6 +6,7 @@ namespace App\Library\Cleanup;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRemovalRepository;
@@ -69,7 +70,7 @@ class LibraryPathDeletionCleaner
             $fileIds = $softDeleteResult->getValue();
 
             if ($fileIds === []) {
-                $this->logger->debug('No live files under path "' . $path . '" — nothing to clean up.', LogCategory::forClass(self::class));
+                $this->logger->debug('No live files under path "' . LogText::path($path) . '" — nothing to clean up.', LogCategory::forClass(self::class));
 
                 return Result::successWithArray([
                     'soft_deleted' => 0,
@@ -93,7 +94,7 @@ class LibraryPathDeletionCleaner
             $this->logger->info(sprintf(
                 'Removed %d files from the library under "%s". Media identity is kept.',
                 $softDeleted,
-                $path,
+                LogText::path($path),
             ), LogCategory::forClass(self::class));
 
             return Result::successWithArray([
@@ -105,7 +106,7 @@ class LibraryPathDeletionCleaner
         });
 
         return $result ?? Result::databaseFailure(
-            'Transaction returned null. Path: "' . $path . '"',
+            'Transaction returned null. Path: "' . LogText::path($path) . '"',
         )->withCategory(LogCategory::forClass(self::class));
     }
 }

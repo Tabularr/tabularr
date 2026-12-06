@@ -104,7 +104,7 @@ final class MediaServerSyncSystemTask implements ExecutableTask
             ));
         } catch (Throwable $e) {
             $this->logger->error('Sync threw: ' . $e->getMessage(), LogCategory::forClass(self::class));
-            $reporter->emit('failed', 0, $label . ' sync failed: ' . $e->getMessage(), null, 'error');
+            $reporter->emit('failed', 0, FailedRunLine::of('The ' . $label . ' sync', 'it stopped before it finished', 'the sync', Result::runtimeFailure($e->getMessage())), null, 'error');
             return Result::runtimeFailure($e->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
 

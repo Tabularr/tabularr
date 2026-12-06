@@ -404,6 +404,10 @@ final class ViewEchoScanner
         'EmptyState::busyTitle' => \App\Web\Presenters\EmptyState::class,
         'EmptyState::open' => \App\Web\Presenters\EmptyState::class,
         'EmptyState::close' => \App\Web\Presenters\EmptyState::class,
+        // The heading and the line under it escape both, and the group's start and end are fixed tags.
+        'EmptyState::text' => \App\Web\Presenters\EmptyState::class,
+        'EmptyState::textOpen' => \App\Web\Presenters\EmptyState::class,
+        'EmptyState::textClose' => \App\Web\Presenters\EmptyState::class,
         // A hidden line escapes every attribute name and value it takes, and the rest of its
         // start and end is fixed markup.
         'HiddenLine::open' => \App\Web\Presenters\HiddenLine::class,

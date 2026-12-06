@@ -13,6 +13,7 @@ use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -124,7 +125,7 @@ final readonly class SubtitleManagerTriggerWebhook
                 'Tabularr sent its own check message to %1$s and %2$s, so it did not set the webhook of %3$s or send it the token. Check the address at the start of the URL, which is Tabularr Address on %4$s.',
                 $address,
                 AppReachCheck::reachLabel($proof->getValue()->reach->value),
-                $connection->name,
+                LogText::name($connection->name),
                 SettingsPath::General->value,
             ), LogLevel::Notice);
         }
@@ -134,7 +135,7 @@ final readonly class SubtitleManagerTriggerWebhook
             return Result::dependencyFailure(ReaderMessage::of($installed), LogLevel::Notice)->withCause($installed);
         }
         $this->eventRecorder->record(EventType::SettingsChanged, sprintf('The webhook of %s now calls the trigger "%s".', $connection->name, $trigger->name));
-        $this->logger->info(sprintf('Wrote the webhook of %s, calling %s.', $connection->name, UrlRedactor::redact($url)), LogCategory::forClass(self::class));
+        $this->logger->info(sprintf('Wrote the webhook of %s, calling %s.', LogText::name($connection->name), UrlRedactor::redact($url)), LogCategory::forClass(self::class));
 
         return Result::successWithArray([
             'written' => true,

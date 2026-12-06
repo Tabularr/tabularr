@@ -9,6 +9,7 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\PathNormalizer;
@@ -572,7 +573,7 @@ class MediaServerLibraryFills
                     $this->logger->verbose(sprintf(
                         '%s lists no library over the folders of the library "%s", so its first read of that library stays open, and the next scan asks it again. This was scan %d of %d.',
                         $server,
-                        $library,
+                        LogText::name($library),
                         $scans,
                         SettingsRegistry::MEDIASERVER_EMPTY_FILL_RETRIES + 1,
                     ), LogCategory::forClass(self::class));
@@ -582,7 +583,7 @@ class MediaServerLibraryFills
                 $this->logger->warning(sprintf(
                     '%1$s listed no library over the folders of the library "%2$s" in %3$d scans in a row, so Tabularr stopped asking it about that library, and the details from %1$s stay empty there. Check on the Connections page that the path mapping of %1$s turns its folders into the folders of "%2$s", or add a library over those folders on the server, and then run Scan & Update on "%2$s".',
                     $server,
-                    $library,
+                    LogText::name($library),
                     $scans,
                 ), LogCategory::forClass(self::class));
             }

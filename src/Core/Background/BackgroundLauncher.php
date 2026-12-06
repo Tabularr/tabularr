@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Core\Logging\ConsoleOutput;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -87,7 +88,7 @@ class BackgroundLauncher
     {
         $scriptPath = dirname(__DIR__, 3) . '/bin/' . self::SCRIPT_NAME;
         if (!is_file($scriptPath)) {
-            return Result::fileNotFoundFailure('Background runner script not found: ' . $scriptPath)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileNotFoundFailure('Background runner script not found: ' . LogText::path($scriptPath))->withCategory(LogCategory::forClass(self::class));
         }
 
         // PHP_BINARY is the host binary under FrankenPHP, and `-f` is not a form its
@@ -112,7 +113,7 @@ class BackgroundLauncher
     {
         $runtimeDir = AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . self::RUNTIME_DIR;
         if (!is_dir($runtimeDir) && !@mkdir($runtimeDir, 0775, true) && !is_dir($runtimeDir)) {
-            return Result::fileSystemFailure('Failed to create runtime folder: ' . $runtimeDir)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Failed to create runtime folder: ' . LogText::path($runtimeDir))->withCategory(LogCategory::forClass(self::class));
         }
 
         $logFile = self::windowsLogFile(
@@ -129,7 +130,7 @@ class BackgroundLauncher
             },
         );
 
-        $this->logger->debug('Spawning background runner (windows detached, log=' . $logFile . ').', LogCategory::forClass(self::class));
+        $this->logger->debug('Spawning background runner (windows detached, log=' . LogText::path($logFile) . ').', LogCategory::forClass(self::class));
 
         // DetachedProcess rather than exec() over 'cmd /C start "" /B ...', which does not
         // detach. That form returns only when the grandchild exits, and this process never
@@ -168,7 +169,7 @@ class BackgroundLauncher
     {
         $runtimeDir = AppDataRoot::runtimeDir() . '/' . self::RUNTIME_DIR;
         if (!is_dir($runtimeDir) && !@mkdir($runtimeDir, 0775, true) && !is_dir($runtimeDir)) {
-            return Result::fileSystemFailure('Failed to create runtime folder: ' . $runtimeDir)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Failed to create runtime folder: ' . LogText::path($runtimeDir))->withCategory(LogCategory::forClass(self::class));
         }
         $logFile = $runtimeDir . '/background-runner.log';
 
@@ -177,7 +178,7 @@ class BackgroundLauncher
         // which is dash on Debian, exits the shell before the runner starts.
         $fullCommand = ProcessUtils::detachedShellCommand($command, $logFile);
 
-        $this->logger->debug('Spawning background runner: script=' . $scriptPath . ' php=' . $phpBinary . ' log=' . $logFile, LogCategory::forClass(self::class));
+        $this->logger->debug('Spawning background runner: script=' . LogText::path($scriptPath) . ' php=' . $phpBinary . ' log=' . LogText::path($logFile), LogCategory::forClass(self::class));
         $spawn = DetachedProcess::spawnPosix($fullCommand, ['TASK_SCRIPT_NAME' => 'background-runner'] + $env);
         if ($spawn->isFailure()) {
             return $spawn;

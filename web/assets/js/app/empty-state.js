@@ -23,8 +23,25 @@ export function emptyStateHtml(title, {hint = "", icon = "", large = false, plai
         + (error ? " empty-state--error" : "");
     return `<div class="${classes}">`
         + (icon === "" ? "" : iconHtml(icon, "empty-state__icon"))
-        + `<p class="empty-state__title">${escapeHtml(title)}</p>`
-        + (hint === "" ? "" : `<p class="empty-state__hint">${escapeHtml(hint)}</p>`)
+        + emptyStateTextHtml(title, hint)
+        + "</div>";
+}
+
+/**
+ * The heading and the line under it, as one group. The box spaces its groups apart by one gap,
+ * and the line keeps only its own small space under the heading it explains.
+ *
+ * @param {string} title The line that says what is missing.
+ * @param {string} [hint] The line under it that says what to do.
+ * @param {{busy?: boolean, markup?: boolean}} [options] The heading of a busy panel, with the
+ *     large spinner beside it, and whether the heading and the line are markup the caller built
+ *     and escaped.
+ * @returns {string}
+ */
+export function emptyStateTextHtml(title, hint = "", {busy = false, markup = false} = {}) {
+    const heading = busy ? busyTitleHtml(title) : `<p class="empty-state__title">${markup ? title : escapeHtml(title)}</p>`;
+    return '<div class="empty-state__text">' + heading
+        + (hint === "" ? "" : `<p class="empty-state__hint">${markup ? hint : escapeHtml(hint)}</p>`)
         + "</div>";
 }
 

@@ -12,6 +12,7 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Core\AppVersion;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -175,7 +176,7 @@ class WatchPutBackService
             }
             $read = $this->readOneAgain($connection->allows(ConnectionChange::WatchHistory) ? $start->ledger : null, $connection, $before, [$titlePath], $of)->log($this->resultHandler, __METHOD__);
             if ($read->isFailure()) {
-                return Result::dependencyFailure($connection->name . ' was not read again. ' . ReaderMessage::of($read), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($read);
+                return Result::dependencyFailure(LogText::name($connection->name) . ' was not read again. ' . ReaderMessage::of($read), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($read);
             }
         }
 
@@ -270,7 +271,7 @@ class WatchPutBackService
         if ($seen === null || $seen->isFailure()) {
             $ledger->finish();
 
-            return Result::dependencyFailure($connection->name . ' did not list the series.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            return Result::dependencyFailure(LogText::name($connection->name) . ' did not list the series.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
         $shown = self::paths(array_merge(...array_values($seen->getValue())), (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__));
         if (!$ledger->saved($connection->id, $save->name, $shown)) {
@@ -392,7 +393,7 @@ class WatchPutBackService
             if ($changed === 0) {
                 break;
             }
-            $this->logger->info($connection->name . ' dropped marks that were put back, so they were put back again.', LogCategory::forClass(self::class));
+            $this->logger->info(LogText::name($connection->name) . ' dropped marks that were put back, so they were put back again.', LogCategory::forClass(self::class));
         }
 
         return ['report' => $report, 'problems' => $problems, 'again' => $again];
@@ -431,7 +432,7 @@ class WatchPutBackService
             );
 
             return $restored->isFailure()
-                ? Result::runtimeFailure($connection->name . ' did not take the marks. ' . ReaderMessage::of($restored), LogLevel::Warning)->withCause($restored)->withCategory(LogCategory::forClass(self::class))
+                ? Result::runtimeFailure(LogText::name($connection->name) . ' did not take the marks. ' . ReaderMessage::of($restored), LogLevel::Warning)->withCause($restored)->withCategory(LogCategory::forClass(self::class))
                 : $restored;
         };
     }
@@ -461,7 +462,7 @@ class WatchPutBackService
             if ($stop() || $this->clock->now() - $began >= SettingsRegistry::WATCH_PUT_BACK_WAIT_SECONDS) {
                 return Result::runtimeFailure(
                     match (true) {
-                        $another                                 => sprintf(self::ANOTHER_SERVER, $connection->name),
+                        $another                                 => sprintf(self::ANOTHER_SERVER, LogText::name($connection->name)),
                         $failed !== null && $failed->isFailure() => $connection->name . ' could not be asked. ' . ReaderMessage::of($failed),
                         default                                  => $connection->name . ' lists no account.',
                     },
@@ -547,7 +548,7 @@ class WatchPutBackService
         $mapper = (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
         while (true) {
             if ($stop()) {
-                return Result::runtimeFailure('The run was stopped before ' . $connection->name . ' listed the files.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+                return Result::runtimeFailure('The run was stopped before ' . LogText::name($connection->name) . ' listed the files.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
             }
             $read = self::seen($history, $connection, $baseUrl, $accounts, $seriesIds)->log($this->resultHandler, __METHOD__);
             $items = $read->isSuccess() ? array_merge(...array_values($read->getValue())) : [];
@@ -562,11 +563,11 @@ class WatchPutBackService
                 return Result::success('The server lists the files.', LogLevel::Debug);
             }
             if ($elapsed >= SettingsRegistry::WATCH_PUT_BACK_WAIT_SECONDS) {
-                return Result::runtimeFailure(sprintf('%s did not list the files in time.', $connection->name), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+                return Result::runtimeFailure(sprintf('%s did not list the files in time.', LogText::name($connection->name)), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }
             if (!$asked && $missing !== [] && $elapsed >= SettingsRegistry::WATCH_PUT_BACK_ASK_AFTER_SECONDS) {
                 $asked = true;
-                $this->logger->info('Asking ' . $connection->name . ' to scan the renamed series again.', LogCategory::forClass(self::class));
+                $this->logger->info('Asking ' . LogText::name($connection->name) . ' to scan the renamed series again.', LogCategory::forClass(self::class));
                 $this->notifier->rescanTitlesFor($connection->id, $titlePaths, true);
             }
             $say(sprintf('Waiting for %s to list the files.', $connection->name));
@@ -605,7 +606,7 @@ class WatchPutBackService
         $history = $this->histories->forType($connection->type);
         $baseUrl = $this->connections->buildConnectionBaseUrl($connection);
         if ($history === null) {
-            return Result::invalidArgumentFailure($connection->name . ' cannot be asked for watch history.')->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(LogText::name($connection->name) . ' cannot be asked for watch history.')->withCategory(LogCategory::forClass(self::class));
         }
         $accounts = ($listed ?? new RunWatchAccounts())->of($history, $connection, $baseUrl);
         if ($accounts->isFailure()) {
@@ -628,7 +629,7 @@ class WatchPutBackService
                     continue;
                 }
 
-                return Result::runtimeFailure(sprintf('It shows no episode of %s yet.', $name), LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+                return Result::runtimeFailure(sprintf('It shows no episode of %s yet.', LogText::name($name)), LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
             }
             $shown = [...$shown, ...$paths];
         }

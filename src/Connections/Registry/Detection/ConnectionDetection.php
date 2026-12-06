@@ -9,6 +9,7 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionHttp;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
@@ -131,7 +132,7 @@ final readonly class ConnectionDetection
 
         $found = [...$found, ...$this->followUp($answered, $taken, $servers)];
 
-        $this->logger->debug(sprintf('Found %d of %d services asked for on %s.', count($found), $hostProbes, implode(', ', $names)), LogCategory::forClass(self::class));
+        $this->logger->debug(sprintf('Found %d of %d services asked for on %s.', count($found), $hostProbes, implode(', ', array_map(LogText::name(...), $names))), LogCategory::forClass(self::class));
 
         return Result::successWithArray($found, '', LogLevel::Debug);
     }

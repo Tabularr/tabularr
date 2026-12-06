@@ -9,6 +9,7 @@ use App\Core\Files\DirectoryWriteAccess;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandRedactor;
 use App\Core\Process\ExternalTool;
@@ -138,7 +139,7 @@ final class FileStreamController
         $lockPath = $hlsDir . DIRECTORY_SEPARATOR . '.hls.lock';
 
         if (!is_dir($hlsDir) && !@mkdir($hlsDir, 0775, true) && !is_dir($hlsDir)) {
-            $this->logger->warning('hlsAsset mkdir_failed hls_dir=' . $hlsDir, LogCategory::forClass(self::class));
+            $this->logger->warning('hlsAsset mkdir_failed hls_dir=' . LogText::path($hlsDir), LogCategory::forClass(self::class));
             return ApiResponder::error('Unable to create HLS cache folder', 500, 'server_error');
         }
         if ($this->processSupervisor->isSessionCanceled($hlsDir)) {
@@ -151,7 +152,7 @@ final class FileStreamController
         $this->logger->debug('hlsAsset() hit'
             . ' subject=' . $subject->key . ' track=' . $audioTrackIndex . ' sid=' . $sessionId
             . ' sub=' . ($subtitleTrackIndex ?? 'none')
-            . ' burn=' . $subtitleBurnProfile
+            . ' burn=' . LogText::path($subtitleBurnProfile)
             . ' asset=' . $asset
             . ' playlist_exists=' . (is_file($playlistPath) ? 'y' : 'n')
             . ' lock_exists=' . (is_file($lockPath) ? 'y' : 'n'), LogChannel::HLS);
@@ -170,7 +171,7 @@ final class FileStreamController
             );
             $this->logger->debug('hlsAsset() triggered ffmpeg start subject=' . $subject->key
                 . ' track=' . $audioTrackIndex . ' sub=' . ($subtitleTrackIndex ?? 'none')
-                . ' burn=' . $subtitleBurnProfile
+                . ' burn=' . LogText::path($subtitleBurnProfile)
                 . ' skeleton=' . ($skeletonWritten ? 'y' : 'n'), LogChannel::HLS);
         }
 
@@ -271,7 +272,7 @@ final class FileStreamController
                             . ' complete=' . ($isComplete ? 'y' : 'n')
                             . $sidecarDebugInfo, LogChannel::HLS);
                     } else {
-                        $this->logger->debug('sidecar merge skipped: playlist write failed at ' . $playlistPath, LogChannel::HLS);
+                        $this->logger->debug('sidecar merge skipped: playlist write failed at ' . LogText::path($playlistPath), LogChannel::HLS);
                     }
                 }
             }
@@ -519,7 +520,7 @@ final class FileStreamController
         $firstSeg = $hlsDir . DIRECTORY_SEPARATOR . 'seg_00000.ts';
 
         if (!is_dir($hlsDir) && !@mkdir($hlsDir, 0775, true) && !is_dir($hlsDir)) {
-            $this->logger->warning('hlsProbe mkdir_failed hls_dir=' . $hlsDir, LogCategory::forClass(self::class));
+            $this->logger->warning('hlsProbe mkdir_failed hls_dir=' . LogText::path($hlsDir), LogCategory::forClass(self::class));
             return ApiResponder::error('Unable to create HLS cache folder', 500, 'server_error');
         }
         if ($this->processSupervisor->isSessionCanceled($hlsDir)) {
@@ -531,7 +532,7 @@ final class FileStreamController
         $this->logger->debug('hlsProbe() hit'
             . ' subject=' . $subject->key . ' track=' . $audioTrackIndex . ' sid=' . $sessionId
             . ' sub=' . ($subtitleTrackIndex ?? 'none')
-            . ' burn=' . $subtitleBurnProfile
+            . ' burn=' . LogText::path($subtitleBurnProfile)
             . ' playlist_exists=' . (is_file($playlistPath) ? 'y' : 'n')
             . ' lock_exists=' . (is_file($lockPath) ? 'y' : 'n')
             . ' seg0_exists=' . (is_file($firstSeg) ? 'y' : 'n'), LogChannel::HLS);

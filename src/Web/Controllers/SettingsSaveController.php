@@ -21,6 +21,7 @@ use App\Core\Files\UnreachableRootGuard;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\Logger;
+use App\Core\Logging\LogText;
 use App\Core\Logging\LogThreshold;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
@@ -466,7 +467,7 @@ final class SettingsSaveController
             // rather than holding it for the mount's timeout.
             $exists = $this->rootGuard->directoryExists($path);
             if ($exists === null) {
-                $this->logger->notice(sprintf('Refused to save %s="%s": its drive is not answering.', $key, $path), LogCategory::forClass(self::class));
+                $this->logger->notice(sprintf('Refused to save %s="%s": its drive is not answering.', $key, LogText::path($path)), LogCategory::forClass(self::class));
 
                 return sprintf(
                     'The drive that holds %s is not answering, so the folder could not be checked. '
@@ -483,7 +484,7 @@ final class SettingsSaveController
             $place = AppFolder::tryFrom($key);
             $library = $place === null || $place->configured($this->config) === $path ? null : $this->appFolderPlaces->refusal($place, $path);
             if ($library !== null) {
-                $this->logger->notice('Refused to save ' . $key . ': ' . $library, LogCategory::forClass(self::class));
+                $this->logger->notice('Refused to save ' . $key . ': ' . LogText::name($library), LogCategory::forClass(self::class));
 
                 return $library;
             }
@@ -495,7 +496,7 @@ final class SettingsSaveController
                 'Refused to save %s="%s": the folder does not exist, and a configured '
                 . 'folder that is missing stops every task at boot.',
                 $key,
-                $path,
+                LogText::path($path),
             ), LogCategory::forClass(self::class));
 
             return sprintf(

@@ -7,6 +7,7 @@ namespace App\Tasks\TrackRemoval;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
@@ -88,7 +89,7 @@ abstract class AbstractTrackRemovalTask extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(static::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(static::class));
         $read = $this->mediaInfo->getMediaInfoWithInMemoryFallback($taskRunFile)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return Result::dependencyFailure('Could not read the MediaInfo')->withCause($read);

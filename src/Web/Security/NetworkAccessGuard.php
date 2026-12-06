@@ -7,6 +7,7 @@ namespace App\Web\Security;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Net\IpRange;
 use App\Core\Utils\SettingsPath;
 use App\Web\Http\Request;
@@ -110,7 +111,7 @@ final readonly class NetworkAccessGuard
         $this->logger->debug(sprintf(
             'Refused %s %s from %s: %s',
             $request->getMethod(),
-            $request->getPath(),
+            LogText::path($request->getPath()),
             $client->forLog(),
             $decision->code,
         ), LogCategory::forClass(self::class));

@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -65,7 +66,7 @@ final class WatchHistoryRestorer
         $history = $this->histories->forType($connection->type);
         $baseUrl = $this->connections->buildConnectionBaseUrl($connection);
         if ($history === null || $connection->type !== $save->service || $baseUrl === '' || !$connection->hasUsableApiKey()) {
-            return Result::invalidArgumentFailure($connection->name . ' cannot take this watch history.')->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(LogText::name($connection->name) . ' cannot take this watch history.')->withCategory(LogCategory::forClass(self::class));
         }
         $listed ??= new RunWatchAccounts();
         $accounts = $listed->of($history, $connection, $baseUrl)->log($this->resultHandler, __METHOD__);
@@ -81,7 +82,7 @@ final class WatchHistoryRestorer
             return $serverId;
         }
         if ($request->exact && ($save->serverId === '' || $serverId->getValue() !== $save->serverId)) {
-            return Result::invalidArgumentFailure($connection->name . ' is another server than the one this history was saved from, so nothing on it can be cleared. A restore that only adds still works.')->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(LogText::name($connection->name) . ' is another server than the one this history was saved from, so nothing on it can be cleared. A restore that only adds still works.')->withCategory(LogCategory::forClass(self::class));
         }
         $sameDatabase = $this->databases->holds($save->database)->log($this->resultHandler, __METHOD__);
         if ($sameDatabase->isFailure()) {

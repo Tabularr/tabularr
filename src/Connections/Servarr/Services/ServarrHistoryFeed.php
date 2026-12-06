@@ -9,6 +9,7 @@ use App\Connections\Registry\Connection;
 use App\Connections\Servarr\Clients\ServarrHistoryClient;
 use App\Connections\Servarr\Models\ServarrHistoryRecord;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -43,7 +44,7 @@ final class ServarrHistoryFeed implements ConnectionChangeFeed
     {
         $context = $this->contextFactory->fromConnection($connection);
         if ($context === null) {
-            return Result::invalidArgumentFailure($connection->name . ' has no address to read its history from.', LogLevel::Warning)
+            return Result::invalidArgumentFailure(LogText::name($connection->name) . ' has no address to read its history from.', LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         // The history since the last read is asked for whole, because a media manager takes only

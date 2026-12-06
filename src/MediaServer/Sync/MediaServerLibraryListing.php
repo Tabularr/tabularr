@@ -6,6 +6,7 @@ namespace App\MediaServer\Sync;
 
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -43,7 +44,7 @@ final class MediaServerLibraryListing
             '%s listed %s with no ID: %s. Tabularr cannot read a library that has no ID, so it counts this list of libraries as unfinished, and it reads that server again at the next scan.',
             ConnectionTypeCatalog::displayName($run->connection->name, $run->connection->type),
             CountFormatter::withNoun(count($unidentified), 'library', 'libraries'),
-            implode(', ', $names),
+            implode(', ', array_map(LogText::name(...), $names)),
         ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
 }

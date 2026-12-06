@@ -9,6 +9,7 @@ use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
@@ -73,7 +74,7 @@ final class V301RestoredIndexes implements MigrationStep
                     $message = $db->lastErrorMsg();
                     $db->exec('ROLLBACK');
 
-                    return Result::databaseFailure('Could not make ' . $name . ': ' . $message)->withCategory($category);
+                    return Result::databaseFailure('Could not make ' . LogText::name($name) . ': ' . $message)->withCategory($category);
                 }
             }
         }

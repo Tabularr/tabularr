@@ -7,6 +7,7 @@ namespace App\Tasks\User\Find;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\BitrateFormatter;
@@ -245,7 +246,7 @@ abstract class AbstractEpisodeMetricFinder extends AbstractBatchProcessor
         if ($failure instanceof Result && $failure->isFailure()) {
             return Result::dependencyFailure('Could not read the MediaInfo')->withCause($failure);
         }
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(static::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(static::class));
         $batch = $this->getCurrentBatchContext();
         $averageBitrate = Cast::toInt($batch->getBatchDataValue('averageBitrate'), 0);
         $averageFilesize = Cast::toInt($batch->getBatchDataValue('averageFilesize'), 0);

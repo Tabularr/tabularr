@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Logging;
 
 use App\Core\Logging\Logger;
+use App\Core\Logging\LogText;
 use App\Core\ScriptTaskApi;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\ProcessState;
@@ -120,7 +121,7 @@ final class BatchLogPresenter
      */
     public function infoFilePath(string $filePath): void
     {
-        $this->logger->info('File: ' . $filePath);
+        $this->logger->info('File: ' . LogText::path($filePath));
     }
 
     /**

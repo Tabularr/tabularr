@@ -7,6 +7,7 @@ namespace App\Streaming;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -73,7 +74,7 @@ final class MatroskaKeyframeFrames
             $result->isFailure() => $result->getMessage(),
             $list === null       => 'a video frame cannot be told apart',
             default              => count($list) . ' keyframes',
-        } . ' in ' . $realFilePath, LogChannel::HLS);
+        } . ' in ' . LogText::path($realFilePath), LogChannel::HLS);
 
         return $result;
     }

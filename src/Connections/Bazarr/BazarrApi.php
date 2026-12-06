@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionHttp;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
@@ -55,7 +56,7 @@ final readonly class BazarrApi
         }
         $decoded = Json::decodeValue($response['body'], $error);
         if (!is_array($decoded)) {
-            return Result::dependencyFailure(sprintf('%s answered %s with something that is not JSON.', $connection->name, UrlRedactor::redact($url)), LogLevel::Warning)
+            return Result::dependencyFailure(sprintf('%s answered %s with something that is not JSON.', LogText::name($connection->name), UrlRedactor::redact($url)), LogLevel::Warning)
                 ->withCategory(self::category());
         }
 

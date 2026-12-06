@@ -6,6 +6,7 @@ namespace App\Notifications\Script;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -78,14 +79,14 @@ final class ScriptProcess
         }
         $paths = ['in' => $prefix . '.in', 'out' => $prefix . '.out', 'err' => $prefix . '.err'];
         if (@file_put_contents($paths['in'], $input) === false) {
-            return Result::fileSystemFailure('The event could not be written for ' . $label . ' to read.', LogLevel::Warning)
+            return Result::fileSystemFailure('The event could not be written for ' . LogText::name($label) . ' to read.', LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
         try {
             return Result::successWithObject(
                 $this->supervise($command, $label, $workingDirectory, $paths, $environment->getValue(), $timeLimitSeconds),
-                'Ran ' . $label . '.',
+                'Ran ' . LogText::name($label) . '.',
                 LogLevel::Debug,
             )->withCategory(LogCategory::forClass(self::class));
         } finally {

@@ -10,6 +10,7 @@ use App\Core\Files\FileStamp;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -164,7 +165,7 @@ class SubtitleManagerRequestRunner
         }
         $gone = $this->lifecycle->softDeleteFile($request->mediaFileId, DbClock::now(), DeleteReason::MISSING)->log($this->resultHandler, __METHOD__);
         if ($gone->isFailure()) {
-            $this->logger->warning('Tabularr could not record that ' . $connection->name . ' deleted ' . $path . ', so the next scan records it.', LogCategory::forClass(self::class));
+            $this->logger->warning('Tabularr could not record that ' . LogText::name($connection->name) . ' deleted ' . LogText::path($path) . ', so the next scan records it.', LogCategory::forClass(self::class));
         }
 
         return [SubtitleManagerRequestState::Done, $connection->name . ' deleted the subtitle, keeps it from being downloaded again, and searches for another one, which New Subtitles lists when ' . $connection->name . ' downloads it.', null, null, false, false];

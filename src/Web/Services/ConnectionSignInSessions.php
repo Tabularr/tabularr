@@ -10,6 +10,7 @@ use App\Connections\Registry\SignIn\HeldSignIns;
 use App\Connections\Registry\SignIn\SignInKeyAtSave;
 use App\Connections\Registry\SignIn\SignInRequest;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -267,7 +268,7 @@ final class ConnectionSignInSessions
             $label = ConnectionTypeCatalog::label($request->type);
             $steps = ConnectionTypeCatalog::apiKeyLocations()[$request->type]['steps'] ?? 'API Keys';
             Result::dependencyFailure(
-                'The key that Tabularr created for a save that was refused is still in ' . $label . "'s list of API keys. Delete the newest key named Tabularr under " . $steps . ' in ' . $label . '.',
+                'The key that Tabularr created for a save that was refused is still in ' . LogText::name($label) . "'s list of API keys. Delete the newest key named Tabularr under " . $steps . ' in ' . LogText::name($label) . '.',
                 LogLevel::Warning,
             )->withCause($deleted)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
         }

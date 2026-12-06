@@ -9,6 +9,7 @@ use App\Config\Registry\LibraryRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -101,7 +102,7 @@ final class BatchTaskCliExecutor
         $processorInterface = $built->getValue();
         if (!($processorInterface instanceof \App\Tasks\Batch\Contracts\ProcessorInterface)) {
             return Result::logicFailure(
-                'Task class does not implement ProcessorInterface: ' . $definition->getClassName(),
+                'Task class does not implement ProcessorInterface: ' . LogText::name($definition->getClassName()),
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -243,7 +244,7 @@ final class BatchTaskCliExecutor
         }
 
         $this->logger->error('Task failed with exception: ' . $e->getMessage()
-            . ' in ' . $e->getFile() . ':' . $e->getLine(), LogChannel::CLI);
+            . ' in ' . LogText::path($e->getFile()) . ':' . $e->getLine(), LogChannel::CLI);
         if ($taskJobId !== null && $ownsTaskJob) {
             $this->taskJobLifecycle->endLiveLog($taskJobId);
         }

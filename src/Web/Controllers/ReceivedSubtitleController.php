@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Files\ChunkStatus;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
@@ -111,7 +112,7 @@ final readonly class ReceivedSubtitleController
             return Response::json(['ok' => false, 'error' => 'Choose a video or a folder.'], 400);
         }
         if ($videoIds === [] && !$this->libraryPathGuard->isInsideLibrary($folderPath)) {
-            $this->logger->notice('Received subtitle analysis folder is outside the library: ' . $folderPath, LogCategory::forClass(self::class));
+            $this->logger->notice('Received subtitle analysis folder is outside the library: ' . LogText::path($folderPath), LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'Choose a folder inside a library.'], 400);
         }
         $inventory = $videoIds !== []

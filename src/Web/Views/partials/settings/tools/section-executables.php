@@ -37,7 +37,7 @@ use App\Web\Presenters\ViewEscape;
                 <div class="settings-row-value">
                     <div class="dir-status-wrap">
                         <div class="control-affix"<?= $toolHint->wrapperAttributesHtml ?>>
-                            <input type="text" class="control control--mono settings-input-path" name="<?= ViewEscape::escape($key) ?>"
+                            <input type="text" dir="auto" class="control control--mono settings-input-path" name="<?= ViewEscape::escape($key) ?>"
                                    value="<?= ViewEscape::escape($val($key) ?? '') ?>"<?= $toolHint->inputAttributesHtml ?>
                                    hx-post="/settings/validate-tool" hx-trigger="input changed delay:500ms"
                                    hx-params="<?= ViewEscape::escape($key) ?>" hx-target="next .dir-status" hx-swap="innerHTML">

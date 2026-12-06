@@ -10,6 +10,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -721,7 +722,7 @@ class MediaLocationMoveRepository
             }
             $encoded = $after === [] ? '' : Json::encodeStored($after, self::JSON_FLAGS);
             if ($encoded === null) {
-                return Result::invalidJsonFailure(sprintf('Could not encode the moved path mappings of %s.', $name))
+                return Result::invalidJsonFailure(sprintf('Could not encode the moved path mappings of %s.', LogText::name($name)))
                     ->withCategory(LogCategory::forClass(self::class));
             }
             $moved[RowCast::int($row['id'] ?? 0)] = $encoded;

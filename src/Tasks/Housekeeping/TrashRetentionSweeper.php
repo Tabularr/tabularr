@@ -16,6 +16,7 @@ use App\Core\Files\PathAnswer;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -230,7 +231,7 @@ class TrashRetentionSweeper
                 continue;
             }
             if (!$this->staysInRoot($path, $trashDir)) {
-                $this->logger->warning('Refused trash copy outside its root: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->warning('Refused trash copy outside its root: ' . LogText::path($path), LogCategory::forClass(self::class));
                 continue;
             }
             if (!is_file(WindowsLongPath::forPhp($path))) {
@@ -255,13 +256,13 @@ class TrashRetentionSweeper
                 // The title (and season) folder this file was alone in is now empty, and
                 // nothing else would ever collect it.
                 $this->directoryTools->pruneEmptyParents($path, $trashDir);
-                $this->logger->debug('Expired trashed media file: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->debug('Expired trashed media file: ' . LogText::path($path), LogCategory::forClass(self::class));
                 continue;
             }
 
             // This row stays in the ledger deliberately. The file is still there, so the
             // pointer is still true and the next pass retries it.
-            $this->logger->warning('Could not delete trashed file: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not delete trashed file: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
 
         foreach ([TrashRemovalReason::EXPIRED => $expiredIds, TrashRemovalReason::MISSING => $missingIds] as $reason => $ids) {
@@ -351,7 +352,7 @@ class TrashRetentionSweeper
                 continue;
             }
             if (!$this->staysInRoot($path, $trashDir)) {
-                $this->logger->warning('Refused backup outside its trash root: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->warning('Refused backup outside its trash root: ' . LogText::path($path), LogCategory::forClass(self::class));
                 continue;
             }
             if (!is_file(WindowsLongPath::forPhp($path))) {
@@ -370,11 +371,11 @@ class TrashRetentionSweeper
                 $deleted++;
                 $gone[] = $copy->id;
                 $this->directoryTools->pruneEmptyParents($path, $trashDir);
-                $this->logger->debug('Expired backup copy: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->debug('Expired backup copy: ' . LogText::path($path), LogCategory::forClass(self::class));
                 continue;
             }
 
-            $this->logger->warning('Could not delete backup copy: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not delete backup copy: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
 
         if ($gone !== []) {
@@ -412,8 +413,8 @@ class TrashRetentionSweeper
                 $recorded === null
                     ? 'A trash copy missing under %s keeps its record, because no record says which drive it was trashed on: %s'
                     : 'A trash copy missing under %s keeps its record, because that folder is now on another drive than the one it was trashed on: %s',
-                $trashDir,
-                $path,
+                LogText::path($trashDir),
+                LogText::path($path),
             ), LogCategory::forClass(self::class));
         }
 

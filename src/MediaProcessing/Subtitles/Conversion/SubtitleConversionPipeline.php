@@ -8,6 +8,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Formatting\SubtitleFormattingPolicy;
@@ -36,7 +37,7 @@ class SubtitleConversionPipeline
         ?SubtitleConversionPolicy $subtitleConverter = null,
         ?SubtitleFormattingPolicy $subtitleFormatter = null,
     ): Result {
-        $this->logger->debug("Starting subtitle conversion pipeline for file: " . $subtitleFile->getRealPath());
+        $this->logger->debug("Starting subtitle conversion pipeline for file: " . LogText::path($subtitleFile->getRealPath()));
         $this->subtitleParser = $subtitleParser ?? $this->subtitleParser;
         $this->subtitleConverter = $subtitleConverter ?? $this->subtitleConverter;
         $this->subtitleFormatter = $subtitleFormatter ?? $this->subtitleFormatter;
@@ -57,7 +58,7 @@ class SubtitleConversionPipeline
         }
 
         if ($subtitleFile->getLines() === []) {
-            return Result::parsingFailure('Parsing failed for: ' . $subtitleFile->getRealPath());
+            return Result::parsingFailure('Parsing failed for: ' . LogText::path($subtitleFile->getRealPath()));
         }
 
         $convertResult = $this->subtitleConverter->convertTextLines($subtitleFile)->log($this->resultHandler, __METHOD__);
@@ -67,7 +68,7 @@ class SubtitleConversionPipeline
 
         // @phpstan-ignore identical.alwaysFalse
         if ($subtitleFile->getLines() === []) {
-            return Result::parsingFailure('Conversion failed for: ' . $subtitleFile->getRealPath());
+            return Result::parsingFailure('Conversion failed for: ' . LogText::path($subtitleFile->getRealPath()));
         }
 
         // An array of text lines.
@@ -77,7 +78,7 @@ class SubtitleConversionPipeline
         }
 
         if ($subtitleFile->getContents() === '') {
-            return Result::parsingFailure('Formatting failed for: ' . $subtitleFile->getRealPath());
+            return Result::parsingFailure('Formatting failed for: ' . LogText::path($subtitleFile->getRealPath()));
         }
 
         $fileNameResult = $this->subtitleFormatter->getOutputFileName($subtitleFile->getRealPath());
@@ -90,7 +91,7 @@ class SubtitleConversionPipeline
             ->writeFile($outputFile, $subtitleFile->getContents(), new TransferOptions(overwrite: true, label: 'convert-subtitle'))
             ->log($this->resultHandler, __METHOD__);
         if ($written->isFailure()) {
-            return Result::fileSystemFailure('Failed to write to ' . $outputFile . ': ' . $written->getMessage());
+            return Result::fileSystemFailure('Failed to write to ' . LogText::path($outputFile) . ': ' . $written->getMessage());
         }
 
         return Result::success();

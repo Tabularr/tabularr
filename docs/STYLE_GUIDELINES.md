@@ -2904,6 +2904,11 @@ badge.
   Subtitles. A dot it leads with keeps its color.
 - `chip--sm` is the 24px pill (`--ctl-height-xs`) with 8px sides, for a strip that packs many
   chips into a few lines, as Edit Tracks' selector does.
+- A row of chips shows each item's name and nothing under it, so every chip is one line and the
+  rows of chips stand evenly apart, however much the item carries. A list that becomes a row of
+  chips when its frame is narrow, as the library list of Settings → Libraries does below 1180
+  pixels, hides each item's caption there, selected or not and All Libraries included, and only
+  the list form shows the caption, such as the paths, the files, and the size of a library.
 - Each filter row keeps its own markup in its partial, because the guards read its
   `data-action` and `hx-*` attributes in view source.
 

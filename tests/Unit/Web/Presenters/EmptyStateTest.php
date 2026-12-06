@@ -21,15 +21,34 @@ final class EmptyStateTest extends TestCase
     {
         self::assertSame(
             '<div class="empty-state">' . Icon::FileHistory->html('empty-state__icon')
-            . '<p class="empty-state__title">No history</p><p class="empty-state__hint">Run a task.</p></div>',
+            . '<div class="empty-state__text"><p class="empty-state__title">No history</p><p class="empty-state__hint">Run a task.</p></div></div>',
             EmptyState::html('No history', 'Run a task.', Icon::FileHistory),
         );
+    }
+
+    /**
+     * The heading and the line under it are one group, so the gap between the groups of the box
+     * never comes between them.
+     */
+    public function testTheHeadingAndTheLineUnderItAreOneGroup(): void
+    {
+        self::assertSame(
+            '<div class="empty-state__text"><p class="empty-state__title">&lt;b&gt;</p><p class="empty-state__hint">Run &quot;it&quot;.</p></div>',
+            EmptyState::text('<b>', 'Run "it".'),
+        );
+        self::assertSame('<div class="empty-state__text"><p class="empty-state__title">Alone</p></div>', EmptyState::text('Alone'));
+        self::assertSame(
+            '<div class="empty-state__text">' . EmptyState::busyTitle('Finding files') . '<p class="empty-state__hint">Wait.</p></div>',
+            EmptyState::text('Finding files', 'Wait.', busy: true),
+        );
+        self::assertSame('<div class="empty-state__text">', EmptyState::textOpen());
+        self::assertSame('</div>', EmptyState::textClose());
     }
 
     public function testTheLargePlainErrorBoxCarriesEachModifierAndAHook(): void
     {
         self::assertSame(
-            '<div class="empty-state empty-state--lg empty-state--plain empty-state--error hook"><p class="empty-state__title">Failed</p></div>',
+            '<div class="empty-state empty-state--lg empty-state--plain empty-state--error hook"><div class="empty-state__text"><p class="empty-state__title">Failed</p></div></div>',
             EmptyState::html('Failed', large: true, plain: true, error: true, extra: 'hook'),
         );
     }

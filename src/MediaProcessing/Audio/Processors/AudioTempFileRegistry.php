@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Audio\Processors;
 use App\Config\Cli\RunOptions;
 use App\Core\Files\ProducedFile;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Audio\Models\AudioTrack;
@@ -81,7 +82,7 @@ class AudioTempFileRegistry
     private function deleteTempFile(string $path): void
     {
         if (file_exists(WindowsLongPath::forPhp($path))) {
-            $this->logger->verbose('Deleting the temporary file: ' . $path);
+            $this->logger->verbose('Deleting the temporary file: ' . LogText::path($path));
             ProducedFile::delete($path)->log($this->resultHandler, __METHOD__);
         }
     }

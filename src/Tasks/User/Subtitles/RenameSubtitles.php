@@ -9,6 +9,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
@@ -176,7 +177,7 @@ class RenameSubtitles extends AbstractBatchProcessor implements RunCompletionPro
         if ($this->runOptions->isDryRun()) {
             return Result::successWithObject(
                 (new ProcessOutcomeBuilder())->markWouldChange()->report($this->report(basename($newPath), $replacing, true))->build(),
-                'Dry run: would rename to ' . basename($newPath),
+                'Dry run: would rename to ' . LogText::name(basename($newPath)),
                 LogLevel::Verbose,
             )->withCategory(LogCategory::forClass(self::CATEGORY));
         }
@@ -220,7 +221,7 @@ class RenameSubtitles extends AbstractBatchProcessor implements RunCompletionPro
                 return Result::fileSystemFailure('Could not rename the subtitle')->withCause($renamed)
                     ->withCategory(LogCategory::forClass(self::CATEGORY));
             }
-            $this->logger->info('Renamed ' . $realPath . ' to ' . basename($newPath), LogCategory::forClass(self::CATEGORY));
+            $this->logger->info('Renamed ' . LogText::path($realPath) . ' to ' . LogText::name(basename($newPath)), LogCategory::forClass(self::CATEGORY));
             $this->rememberRename($realPath, $newPath);
 
             // A file the library records moves its row. One it does not record is registered
@@ -330,7 +331,7 @@ class RenameSubtitles extends AbstractBatchProcessor implements RunCompletionPro
                 return Result::databaseFailure('Could not record the replaced subtitle in the trash')->withCause($deleted);
             }
         }
-        $this->logger->info('Moved ' . $path . ' to the trash to take its name.', LogCategory::forClass(self::CATEGORY));
+        $this->logger->info('Moved ' . LogText::path($path) . ' to the trash to take its name.', LogCategory::forClass(self::CATEGORY));
 
         return Result::success('Replaced file moved to the trash.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
     }

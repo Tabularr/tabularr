@@ -43,9 +43,39 @@ final readonly class EmptyState
     ): string {
         return self::open(large: $large, plain: $plain, error: $error, attributes: $attributes, extra: $extra)
             . ($icon === null ? '' : $icon->html('empty-state__icon'))
-            . '<p class="empty-state__title">' . ViewEscape::escape($title) . '</p>'
-            . ($hint === '' ? '' : '<p class="empty-state__hint">' . ViewEscape::escape($hint) . '</p>')
+            . self::text($title, $hint)
             . '</div>';
+    }
+
+    /**
+     * The heading and the line under it, as one group. The box spaces its groups apart by one
+     * gap, and the line keeps only its own small space under the heading it explains.
+     *
+     * @param string $title The line that says what is missing.
+     * @param string $hint  The line under it that says what to do.
+     * @param bool   $busy  The heading of a busy panel, with the large spinner beside it.
+     */
+    public static function text(string $title, string $hint = '', bool $busy = false): string
+    {
+        return self::textOpen()
+            . ($busy ? self::busyTitle($title) : '<p class="empty-state__title">' . ViewEscape::escape($title) . '</p>')
+            . ($hint === '' ? '' : '<p class="empty-state__hint">' . ViewEscape::escape($hint) . '</p>')
+            . self::textClose();
+    }
+
+    /**
+     * The start of the heading's group, for a view whose heading or line holds markup, up to
+     * `textClose()`.
+     */
+    public static function textOpen(): string
+    {
+        return '<div class="empty-state__text">';
+    }
+
+    /** The end of the group `textOpen()` started. */
+    public static function textClose(): string
+    {
+        return '</div>';
     }
 
     /**

@@ -6,6 +6,7 @@ namespace App\Tasks\Batch\Processors;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
@@ -79,7 +80,7 @@ class StoppedMoveLibraryRows
             return null;
         }
         if ((int) $stat['size'] !== $file->fileSize || (int) $stat['mtime'] !== $file->fileMtime) {
-            $this->logger->verbose('The library keeps ' . $oldPath . ' for the next library scan, because the file at ' . $newPath . ' differs from it in size or time.', $category);
+            $this->logger->verbose('The library keeps ' . LogText::path($oldPath) . ' for the next library scan, because the file at ' . LogText::path($newPath) . ' differs from it in size or time.', $category);
 
             return null;
         }
@@ -99,7 +100,7 @@ class StoppedMoveLibraryRows
         $this->mediaManagerSatellites->carryOverFile($oldId, $newId, $now)->log($this->resultHandler, __METHOD__);
         $carried = $this->releases->carryOverAndMerge($oldId, $newId, basename($oldPath), basename($newPath), $now)->log($this->resultHandler, __METHOD__);
         $this->regenerableCleaner->purgeReplaced($oldId, $carried->isSuccess())->log($this->resultHandler, __METHOD__);
-        $this->logger->verbose('The library row of ' . $oldPath . ' follows the file to ' . $newPath . ' (old=' . $oldId . ' new=' . $newId . ').', $category);
+        $this->logger->verbose('The library row of ' . LogText::path($oldPath) . ' follows the file to ' . LogText::path($newPath) . ' (old=' . $oldId . ' new=' . $newId . ').', $category);
 
         return MediaMutationFact::relocated($oldId, $newId, $oldPath, $newPath);
     }
@@ -119,7 +120,7 @@ class StoppedMoveLibraryRows
             return false;
         }
         if ($stale->fileSize === $size && $stale->fileMtime === $mtime) {
-            $this->logger->verbose('The library keeps both rows of ' . $newPath . ' for the next library scan, because the file there has the size and time of the row already at that path.', $category);
+            $this->logger->verbose('The library keeps both rows of ' . LogText::path($newPath) . ' for the next library scan, because the file there has the size and time of the row already at that path.', $category);
 
             return false;
         }
@@ -128,7 +129,7 @@ class StoppedMoveLibraryRows
             return false;
         }
         $this->regenerableCleaner->purgeByScope([], [$newPath])->log($this->resultHandler, __METHOD__);
-        $this->logger->verbose('The library row ' . $staleId . ' at ' . $newPath . ' is set aside as missing, because the file it lists is gone and the moved file is there now.', $category);
+        $this->logger->verbose('The library row ' . $staleId . ' at ' . LogText::path($newPath) . ' is set aside as missing, because the file it lists is gone and the moved file is there now.', $category);
 
         return true;
     }

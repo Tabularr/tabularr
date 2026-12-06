@@ -7,6 +7,7 @@ namespace App\MediaServer\EarlierServers;
 use App\Connections\Registry\ConnectionRepository;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -100,7 +101,7 @@ class EarlierServers
         }
         $server = array_find($earlier->getValue(), static fn(EarlierServer $one): bool => $one->serverId === $serverId);
         if ($server === null) {
-            return Result::invalidArgumentFailure(sprintf('%s keeps nothing about another server of that ID.', $connectionName), LogLevel::Notice)
+            return Result::invalidArgumentFailure(sprintf('%s keeps nothing about another server of that ID.', LogText::name($connectionName)), LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $connectionId = $this->connections->getIdByConfigKey($connectionKey)->log($this->resultHandler, __METHOD__);
@@ -124,9 +125,9 @@ class EarlierServers
             return Result::fileSystemFailure(sprintf('The records were forgotten, but these files could not be deleted: %s.', implode(', ', $kept)))
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        $this->logger->info(sprintf('Forgot what %s kept about the earlier server %s.', $connectionName, $serverId), LogCategory::forClass(self::class));
+        $this->logger->info(sprintf('Forgot what %s kept about the earlier server %s.', LogText::name($connectionName), $serverId), LogCategory::forClass(self::class));
 
-        return Result::successWithObject($server, sprintf('Forgot what %s kept about the earlier server.', $connectionName));
+        return Result::successWithObject($server, sprintf('Forgot what %s kept about the earlier server.', LogText::name($connectionName)));
     }
 
     /**

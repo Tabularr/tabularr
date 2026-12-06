@@ -22,7 +22,7 @@ test("the schedule dialog asks the task type, then the task, then the form", asy
     await expect(dialog).toHaveScreenshot("schedule-dialog-types.png");
 
     await page.locator('#schedule-kind-picker .kind-card[data-kind="convert"]').click();
-    await expect(page.locator("#schedule-modal-subtitle")).toHaveText("Convert · 2 tasks");
+    await expect(page.locator("#schedule-modal-subtitle")).toHaveText("Convert 2 tasks");
     await pointerAway();
     await expect(dialog).toHaveScreenshot("schedule-dialog-tasks.png");
 
@@ -47,7 +47,7 @@ test("new preset asks the task type, then the task", async ({page}, testInfo) =>
 
     await page.locator('[data-action="task-presets.new"]').click();
     await page.locator('#task-preset-new-picker .kind-card[data-kind="fix"]').click();
-    await expect(page.locator("#task-preset-new-subtitle")).toHaveText("Fix · 5 tasks");
+    await expect(page.locator("#task-preset-new-subtitle")).toHaveText("Fix 5 tasks");
     await page.mouse.move(0, 0);
     await expect(dialog).toHaveScreenshot("new-preset-dialog-tasks.png");
 });

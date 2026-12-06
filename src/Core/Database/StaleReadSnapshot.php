@@ -6,6 +6,7 @@ namespace App\Core\Database;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 
 /**
  * Recognizes a connection stuck on a stale WAL read snapshot, which is the one failure that
@@ -124,7 +125,7 @@ final class StaleReadSnapshot
             $logger->warning(sprintf(
                 'Could not open a probe connection to %s to test whether the database is '
                 . 'free: %s',
-                basename($dbPath),
+                LogText::name(basename($dbPath)),
                 $throwable->getMessage(),
             ), LogCategory::forClass(self::class));
 

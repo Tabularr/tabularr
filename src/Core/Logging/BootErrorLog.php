@@ -105,7 +105,7 @@ final class BootErrorLog
         }
 
         if (@file_put_contents($path, '', LOCK_EX) === false) {
-            return Result::fileSystemFailure('Could not clear the boot error log at ' . $path . '.');
+            return Result::fileSystemFailure('Could not clear the boot error log at ' . LogText::path($path) . '.');
         }
 
         return Result::success('Boot error log cleared.', LogLevel::Info);

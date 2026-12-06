@@ -29,9 +29,9 @@ function buildRow() {
     const row = document.createElement("div");
     row.className = "path-mapping-row";
     row.innerHTML =
-        '<input type="text" class="control" name="server_path[]" aria-label="Server path">'
+        '<input type="text" dir="auto" class="control" name="server_path[]" aria-label="Server path">'
         + `<span class="path-mapping-arrow" aria-hidden="true">${iconHtml("path-mapping")}</span>`
-        + '<input type="text" class="control" name="client_prefix[]" aria-label="Client root">'
+        + '<input type="text" dir="auto" class="control" name="client_prefix[]" aria-label="Client root">'
         + '<button type="button" class="btn btn--ghost path-mapping-remove" aria-label="Remove mapping">'
         + iconHtml("remove-item") + "</button>";
     return row;

@@ -16,6 +16,7 @@ use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -137,7 +138,7 @@ class MediaFileRemovalRepository
             $this->logger->warning(sprintf(
                 '%s held one path, %s. File ID %d stays and %s %s removed.',
                 CountFormatter::withNoun($updated + 1, 'live row', 'live rows'),
-                $path,
+                LogText::path($path),
                 $keepId,
                 CountFormatter::noun(count($purgedIds), 'file ID', 'file IDs'),
                 implode(', ', $purgedIds),

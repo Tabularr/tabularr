@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Files\FileTransfer;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -131,7 +132,7 @@ class CopyFiles extends AbstractBatchProcessor implements RunCompletionProcessor
 
         $entry = $this->taskPlanRegistry->entryForPath($realPath);
         if (!$entry instanceof FileOpEntry) {
-            $this->logger->warning('No plan entry for ' . $realPath . '; skipping.', LogCategory::forClass(self::class));
+            $this->logger->warning('No plan entry for ' . LogText::path($realPath) . '; skipping.', LogCategory::forClass(self::class));
             return ItemResult::skippedReason(TaskSkip::of(self::NO_PLAN_ENTRY))->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -156,7 +157,7 @@ class CopyFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         $destinationDir = dirname($newPath);
 
         if (!is_file(WindowsLongPath::forPhp($realPath))) {
-            $this->logger->warning('Source not found on disk: ' . $realPath, LogCategory::forClass(self::class));
+            $this->logger->warning('Source not found on disk: ' . LogText::path($realPath), LogCategory::forClass(self::class));
             return ItemResult::skippedReason(TaskSkip::of(self::SOURCE_MISSING))->withCategory(LogCategory::forClass(self::class));
         }
         if (PathNormalizer::equalsOnDisk($realPath, $newPath)) {
@@ -164,7 +165,7 @@ class CopyFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         }
         if (file_exists(WindowsLongPath::forPhp($newPath))) {
             $this->logger->info('The destination already contains this file name, so the file is skipped.', LogCategory::forClass(self::class));
-            $this->logger->debug('Destination: ' . $newPath, LogCategory::forClass(self::class));
+            $this->logger->debug('Destination: ' . LogText::path($newPath), LogCategory::forClass(self::class));
             return ItemResult::skippedReason(TaskSkip::of(self::NAME_TAKEN))->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -178,7 +179,7 @@ class CopyFiles extends AbstractBatchProcessor implements RunCompletionProcessor
 
         $folder = $this->fileTransfer->createDirectory($destinationDir)->log($this->resultHandler, __METHOD__);
         if ($folder->isFailure()) {
-            return Result::fileSystemFailure("Could not create the destination folder\n" . $destinationDir)
+            return Result::fileSystemFailure("Could not create the destination folder\n" . LogText::path($destinationDir))
                 ->withCause($folder)->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -194,7 +195,7 @@ class CopyFiles extends AbstractBatchProcessor implements RunCompletionProcessor
 
         $this->taskPlanRegistry->recordDestination($realPath, $newPath);
 
-        $this->logger->info('Copied ' . $realPath . ' to ' . $newPath, LogCategory::forClass(self::class));
+        $this->logger->info('Copied ' . LogText::path($realPath) . ' to ' . LogText::path($newPath), LogCategory::forClass(self::class));
         $copied = $this->followingSidecars->copy($sidecars);
         $report = FollowingSidecars::reported(DestinationReport::of('Copied', $newPath, $this->libraryPathGuard->configuredLibraryRoots(), requestedPath: $requestedPath), 'Sidecars', $copied);
 

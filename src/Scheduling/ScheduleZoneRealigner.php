@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Config\Loading\ConfigSettingsHydrator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
@@ -83,7 +84,7 @@ class ScheduleZoneRealigner
             if ($advanced->isFailure()) {
                 // One row that would not move is no reason to leave the rest in the old zone.
                 $this->logger->warning(
-                    'Could not move "' . $schedule->scheduleName . '" to the new time zone: ' . $advanced->getMessage(),
+                    'Could not move "' . LogText::name($schedule->scheduleName) . '" to the new time zone: ' . $advanced->getMessage(),
                     LogCategory::forClass(self::class),
                 );
                 $left[] = $schedule->scheduleName;
@@ -95,7 +96,7 @@ class ScheduleZoneRealigner
             'Moved %d schedule(s) from %s to %s: %s.',
             count($moved),
             $previousZone,
-            $this->zoneName(),
+            LogText::name($this->zoneName()),
             implode(', ', $moved),
         ), LogCategory::forClass(self::class));
 

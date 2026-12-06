@@ -7,6 +7,7 @@ namespace App\Library\Services;
 use App\Config\Model\MediaKindGrain;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -247,7 +248,7 @@ class FilmExtraItemMover
             $this->logger->verbose(sprintf(
                 'Moved %s of %s onto its extras.',
                 CountFormatter::withNoun($moved, 'file', 'files'),
-                $rows[0]['title_path'],
+                LogText::path($rows[0]['title_path']),
             ), LogCategory::forClass(self::class));
         }
 

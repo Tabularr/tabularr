@@ -10,6 +10,7 @@ use App\Config\Registry\ProviderAvailability;
 use App\Connections\Servarr\Clients\ServarrNamingConfigClient;
 use App\Connections\Servarr\Models\ServarrNamingConfig;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -65,7 +66,7 @@ class FilenameLayoutPuller implements MediaManagerFilenameLayoutSource
         $connection = $connections[0];
         $context = $this->contextFactory->fromConnection($connection);
         if ($context === null) {
-            return Result::commandFailure($connection->name . ' has no address to read its naming from.');
+            return Result::commandFailure(LogText::name($connection->name) . ' has no address to read its naming from.');
         }
 
         $fetched = $this->namingConfigClient->fetch($context);
@@ -82,7 +83,7 @@ class FilenameLayoutPuller implements MediaManagerFilenameLayoutSource
                 'connectionName' => $naming->connectionName,
                 'warning'        => $naming->episodeFormatDisagreement() ?? '',
             ],
-            'Fetched ' . $type . ' layout from ' . $naming->connectionName . '.',
+            'Fetched ' . $type . ' layout from ' . LogText::name($naming->connectionName) . '.',
             LogLevel::Verbose,
         )->withCategory(LogCategory::forClass(self::class));
     }

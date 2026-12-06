@@ -17,6 +17,7 @@ use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -102,7 +103,7 @@ class MediaInfoRepository
      */
     public function findLiveMediaFileByPath(string $path): ?array
     {
-        $this->logger->debug('Looking up live media_file by path: ' . $path, LogCategory::forClass(self::class));
+        $this->logger->debug('Looking up live media_file by path: ' . LogText::path($path), LogCategory::forClass(self::class));
 
         $fetchResult = $this->runner->fetchOne(
             'SELECT mf.id, mf.file_path, mf.file_size, mf.file_mtime, mtd.original_language
@@ -918,7 +919,7 @@ class MediaInfoRepository
         $operationLabel = $isExistingRecord ? 'replace existing' : 'insert new';
         $this->logger->verbose(sprintf(
             '%s MediaInfo record for media_file_id=%d tracks: video=%d audio=%s text=%s',
-            ucfirst($operationLabel),
+            LogText::name(ucfirst($operationLabel)),
             $mediaFileId,
             count($mediainfoRecord->videoTracks),
             CountFormatter::format(count($mediainfoRecord->audioTracks)),

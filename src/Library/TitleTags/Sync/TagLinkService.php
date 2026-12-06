@@ -10,6 +10,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -109,8 +110,8 @@ final class TagLinkService
         if ($entry === null && $direction !== 'bidirectional') {
             return Result::invalidArgumentFailure(sprintf(
                 '%s has no tag named %s. Choose Both Ways to create it there.',
-                $connection->name,
-                $remoteName,
+                LogText::name($connection->name),
+                LogText::name($remoteName),
             ))->withCategory(LogCategory::forClass(self::CATEGORY));
         }
         // A Servarr tag still to be made is keyed by its name until the first push stores its
@@ -234,7 +235,7 @@ final class TagLinkService
 
         return Result::successWithArray(
             ['added' => $pulled->getValue()['added'], 'removed' => $pulled->getValue()['removed']],
-            sprintf('Link kept as %s.', $appName),
+            sprintf('Link kept as %s.', LogText::name($appName)),
         )->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 

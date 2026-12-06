@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Extraction;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\TransferOptions;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
@@ -59,7 +60,7 @@ class ExtractionPublisher
             $path = $fitted->getValue();
             $key = PathNormalizer::onDiskKey($path);
             if (isset($reserved[$key])) {
-                return Result::fileSystemFailure('Multiple extracted tracks resolve to: ' . $path);
+                return Result::fileSystemFailure('Multiple extracted tracks resolve to: ' . LogText::path($path));
             }
             $reserved[$key] = true;
             $planned[] = ['temp' => $output['temp'], 'path' => $path];

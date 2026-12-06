@@ -11,6 +11,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -181,7 +182,7 @@ class TaskPresetBuiltInSync
             if ($released->isFailure()) {
                 return $released;
             }
-            $this->logger->info(sprintf('No task declares the built-in preset "%s" (%s) now, so it stays as a user preset.', $row['name'], $key), LogCategory::forClass(self::class));
+            $this->logger->info(sprintf('No task declares the built-in preset "%s" (%s) now, so it stays as a user preset.', LogText::name($row['name']), $key), LogCategory::forClass(self::class));
             $written++;
         }
 
@@ -196,7 +197,7 @@ class TaskPresetBuiltInSync
                 return $free;
             }
             if (!$free->getValue()) {
-                $this->logger->warning(sprintf('The built-in preset "%s" (%s) was left out, because another built-in preset has its name.', $preset->name, $key), LogCategory::forClass(self::class));
+                $this->logger->warning(sprintf('The built-in preset "%s" (%s) was left out, because another built-in preset has its name.', LogText::name($preset->name), $key), LogCategory::forClass(self::class));
                 continue;
             }
             $bindings = [
@@ -305,7 +306,7 @@ class TaskPresetBuiltInSync
             LogCategory::forClass(self::class),
         );
         if ($deleted->isSuccess()) {
-            $this->logger->info(sprintf('The built-in preset "%s" (%s) left the code, so every schedule and trigger that ran it runs "%s" now.', $row['name'], $key, RowCast::string($found['preset_name'] ?? null)), LogCategory::forClass(self::class));
+            $this->logger->info(sprintf('The built-in preset "%s" (%s) left the code, so every schedule and trigger that ran it runs "%s" now.', LogText::name($row['name']), $key, RowCast::string($found['preset_name'] ?? null)), LogCategory::forClass(self::class));
         }
 
         return $deleted;

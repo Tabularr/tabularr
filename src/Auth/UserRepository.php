@@ -10,6 +10,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -177,7 +178,7 @@ class UserRepository
             return $result;
         }
 
-        return Result::successWithInt($id, 'Account renamed to "' . $username . '".', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($id, 'Account renamed to "' . LogText::name($username) . '".', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -271,7 +272,7 @@ class UserRepository
 
         $row = $result->getValue();
         if ($row === null) {
-            return Result::databaseFailure('Account vanished immediately after upsert: ' . $username)->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure('Account vanished immediately after upsert: ' . LogText::name($username))->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt(Cast::toInt($row['id'] ?? 0), 'Credential stored.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

@@ -17,6 +17,7 @@ use App\Core\Files\TransferOptions;
 use App\Core\Logging\ConsoleLabel;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
@@ -119,7 +120,7 @@ class FileInstaller
 
         $fitted = $this->longNamePolicy->fit($requestedPath, SidecarFiles::sidecarSuffixes($originalPath))->log($this->resultHandler, __METHOD__);
         if ($fitted->isFailure()) {
-            return Result::fileSystemFailure('The new version of ' . basename($originalPath) . ' was not installed. ' . $fitted->getMessage())
+            return Result::fileSystemFailure('The new version of ' . LogText::name(basename($originalPath)) . ' was not installed. ' . $fitted->getMessage())
                 ->withFailureReason(LongNameFailure::Refused)
                 ->withCategory(LogCategory::forClass(self::class));
         }
@@ -130,8 +131,8 @@ class FileInstaller
             && !PathNormalizer::equalsOnDisk($fittedPath, $originalPath)) {
             return Result::fileSystemFailure(sprintf(
                 'The new version of %s was not installed. Its shortened name %s belongs to another file.',
-                basename($originalPath),
-                basename($fittedPath),
+                LogText::name(basename($originalPath)),
+                LogText::name(basename($fittedPath)),
             ))->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -142,7 +143,7 @@ class FileInstaller
     private function logShortened(PlannedName $planned): void
     {
         if ($planned->isShortened()) {
-            $this->logger->info('Name shortened to fit ' . LongNamePolicy::SETTINGS_REFERENCE . ': ' . basename($planned->path), LogCategory::forClass(self::class));
+            $this->logger->info('Name shortened to fit ' . LongNamePolicy::SETTINGS_REFERENCE . ': ' . LogText::name(basename($planned->path)), LogCategory::forClass(self::class));
         }
     }
 
@@ -206,7 +207,7 @@ class FileInstaller
         }
         $planned = $plannedResult->getValue();
         if (!is_file(WindowsLongPath::forPhp($tempFile)) && is_file(WindowsLongPath::forPhp($planned->path))) {
-            return Result::successWithString($planned->path, 'Already in place: ' . $planned->path, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithString($planned->path, 'Already in place: ' . LogText::path($planned->path), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $unusable = $this->refuseUnusableOutput($tempFile, true);
         if ($unusable !== null) {
@@ -215,7 +216,7 @@ class FileInstaller
         $originalPath = $taskRunFile->getEffectivePath();
         $change = is_file(WindowsLongPath::forPhp($originalPath)) ? ($taskRunFile->originalAsRead()?->changeIn(FileStamp::of($originalPath)) ?? '') : '';
         if ($change !== '') {
-            return Result::fileSystemFailure(sprintf('%s changed since the task read it: %s. The joined file was not placed and waits at %s.', basename($originalPath), $change, $tempFile))
+            return Result::fileSystemFailure(sprintf('%s changed since the task read it: %s. The joined file was not placed and waits at %s.', LogText::name(basename($originalPath)), $change, LogText::path($tempFile)))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $container = $this->checkContainerMatchesExtension($tempFile, $planned->path)->log($this->resultHandler, __METHOD__);
@@ -230,7 +231,7 @@ class FileInstaller
             return Result::fileSystemFailure($placed->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
         $this->outputTempPathProvider->release($tempFile);
-        $this->logger->info('New file: ' . $planned->path, LogCategory::forClass(self::class));
+        $this->logger->info('New file: ' . LogText::path($planned->path), LogCategory::forClass(self::class));
 
         return Result::successWithString($planned->path, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
@@ -299,7 +300,7 @@ class FileInstaller
         }
         $originalPath = $taskRunFile->getEffectivePath();
         if (!is_file(WindowsLongPath::forPhp($joinedPath))) {
-            return Result::fileSystemFailure('The joined file is not at ' . $joinedPath . ', so part 1 stays where it is.')->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('The joined file is not at ' . LogText::path($joinedPath) . ', so part 1 stays where it is.')->withCategory(LogCategory::forClass(self::class));
         }
         $linked = false;
         if (is_file(WindowsLongPath::forPhp($originalPath))) {
@@ -310,7 +311,7 @@ class FileInstaller
                 return $moved;
             }
         } elseif (FileStamp::ofWithoutEdges($trashFile)?->size !== $partOne->size) {
-            return Result::fileSystemFailure(basename($originalPath) . ' is neither in the folder nor at ' . $trashFile . '.')->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure(LogText::name(basename($originalPath)) . ' is neither in the folder nor at ' . LogText::path($trashFile) . '.')->withCategory(LogCategory::forClass(self::class));
         }
         if ($linked) {
             $taskRunFile->recordBrokenHardLink((int) @filesize(WindowsLongPath::forPhp($joinedPath)));
@@ -332,14 +333,14 @@ class FileInstaller
     {
         $change = $partOne->changeIn(FileStamp::of($originalPath));
         if ($change !== '') {
-            return Result::fileSystemFailure(sprintf('%s changed since the parts were joined: %s.', basename($originalPath), $change))->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure(sprintf('%s changed since the parts were joined: %s.', LogText::name(basename($originalPath)), $change))->withCategory(LogCategory::forClass(self::class));
         }
         if ($copied) {
             $moved = $this->fileTransfer->finishMove($originalPath, $trashFile, $partOne, $this->transferOptions($taskRunFile, 'trash'))->log($this->resultHandler, __METHOD__);
         } else {
             $folder = $this->fileTransfer->createDirectory(dirname($trashFile))->log($this->resultHandler, __METHOD__);
             if ($folder->isFailure()) {
-                return Result::fileSystemFailure('The trash folder ' . dirname($trashFile) . ' could not be made.')->withCause($folder);
+                return Result::fileSystemFailure('The trash folder ' . LogText::path(dirname($trashFile)) . ' could not be made.')->withCause($folder);
             }
             $linked = HardLinkCount::of($originalPath) > 1 || is_link(WindowsLongPath::forPhp($originalPath));
             $moved = $this->fileTransfer->move($originalPath, $trashFile, $this->transferOptions($taskRunFile, 'trash')->preservingMtime())->log($this->resultHandler, __METHOD__);
@@ -348,7 +349,7 @@ class FileInstaller
             }
         }
         if ($moved->isFailure()) {
-            return Result::fileSystemFailure(basename($originalPath) . ' could not go to the trash: ' . $moved->getMessage())->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure(LogText::name(basename($originalPath)) . ' could not go to the trash: ' . $moved->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::success();
@@ -465,7 +466,7 @@ class FileInstaller
 
             // The file header already names a file that kept its path.
             if ($newVersionPath !== $originalPath) {
-                $this->logger->info('New file: ' . $newVersionPath, LogCategory::forClass(self::class));
+                $this->logger->info('New file: ' . LogText::path($newVersionPath), LogCategory::forClass(self::class));
             }
             $restoreCommand = $this->restoreCommand($trashFile, $originalPath, $newVersionPath);
             $this->logger->verbose(': POSIX shell: ' . CommandRedactor::redact($restoreCommand), ConsoleLabel::TO_RESTORE);
@@ -490,7 +491,7 @@ class FileInstaller
     {
         $size = @filesize(WindowsLongPath::forPhp($tempFile));
         if (!is_file(WindowsLongPath::forPhp($tempFile)) || $size === false) {
-            return Result::fileSystemFailure('Output file was not created: ' . $tempFile)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Output file was not created: ' . LogText::path($tempFile))->withCategory(LogCategory::forClass(self::class));
         }
         if ($size > 0) {
             return null;
@@ -499,7 +500,7 @@ class FileInstaller
             $this->outputTempPathProvider->release($tempFile);
         }
 
-        return Result::fileSystemFailure('The output is empty, so nothing was installed: ' . $tempFile)->withCategory(LogCategory::forClass(self::class));
+        return Result::fileSystemFailure('The output is empty, so nothing was installed: ' . LogText::path($tempFile))->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -515,7 +516,7 @@ class FileInstaller
     {
         $why = sprintf('%s changed since the task read it: %s.', basename($originalPath), $change);
         if ($keepOutput) {
-            return Result::fileSystemFailure($why . ' The new file was not installed and waits at ' . $tempFile . '.')
+            return Result::fileSystemFailure($why . ' The new file was not installed and waits at ' . LogText::path($tempFile) . '.')
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if (!is_file(WindowsLongPath::forPhp($originalPath))) {
@@ -551,7 +552,7 @@ class FileInstaller
         $this->outputTempPathProvider->release($tempFile);
 
         return Result::fileSystemFailure(
-            $why . ' The original stays at ' . $originalPath . ', and the new file was kept beside it as ' . $keptPath . '.',
+            $why . ' The original stays at ' . LogText::path($originalPath) . ', and the new file was kept beside it as ' . LogText::path($keptPath) . '.',
         )->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -599,13 +600,13 @@ class FileInstaller
         $heldResult = $taskRunFile->holdOutput(new HeldOutput($heldPath, $newVersionPath))->log($this->resultHandler, __METHOD__);
         if ($heldResult->isFailure()) {
             if (is_file(WindowsLongPath::forPhp($heldPath)) && !@unlink(WindowsLongPath::forPhp($heldPath))) {
-                $this->logger->warning('Could not remove an output that was not held: ' . $heldPath, LogCategory::forClass(self::class));
+                $this->logger->warning('Could not remove an output that was not held: ' . LogText::path($heldPath), LogCategory::forClass(self::class));
             }
             $this->outputTempPathProvider->release($heldPath);
             return $heldResult;
         }
 
-        $this->logger->info('New file waiting in Staged Files: ' . $newVersionPath, LogCategory::forClass(self::class));
+        $this->logger->info('New file waiting in Staged Files: ' . LogText::path($newVersionPath), LogCategory::forClass(self::class));
 
         return Result::successWithObject(FileReplacement::make($originalPath, $heldPath, null));
     }
@@ -630,7 +631,7 @@ class FileInstaller
 
         $originalPath = $taskRunFile->getEffectivePath();
         if (!file_exists(WindowsLongPath::forPhp($originalPath))) {
-            return Result::fileSystemFailure('File does not exist: ' . $originalPath)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('File does not exist: ' . LogText::path($originalPath))->withCategory(LogCategory::forClass(self::class));
         }
 
         $plannedResult = $this->planNewVersionPath($taskRunFile);
@@ -647,7 +648,7 @@ class FileInstaller
             // sidecars for the next run to move rather than at a name no video has.
             $owed = $this->sidecarFiles->writeDown($originalPath, $newVersionPath)->log($this->resultHandler, __METHOD__);
             if ($owed->isFailure()) {
-                return Result::fileSystemFailure('Failed to rename ' . $originalPath . ' -> ' . $newVersionPath . ': ' . $owed->getMessage())
+                return Result::fileSystemFailure('Failed to rename ' . LogText::path($originalPath) . ' -> ' . LogText::path($newVersionPath) . ': ' . $owed->getMessage())
                     ->withCategory(LogCategory::forClass(self::class));
             }
             try {
@@ -661,12 +662,12 @@ class FileInstaller
 
                     return Result::fileSystemFailure(sprintf(
                         'Failed to rename %s -> %s: %s',
-                        $originalPath,
-                        $newVersionPath,
+                        LogText::path($originalPath),
+                        LogText::path($newVersionPath),
                         $renamed->getMessage(),
                     ))->withCategory(LogCategory::forClass(self::class));
                 }
-                $this->logger->info('New file: ' . $newVersionPath, LogCategory::forClass(self::class));
+                $this->logger->info('New file: ' . LogText::path($newVersionPath), LogCategory::forClass(self::class));
                 $sidecarMoves = $this->renameSidecars($originalPath, $newVersionPath);
                 $this->sidecarFiles->followed($owed->getValue());
             } finally {
@@ -711,7 +712,7 @@ class FileInstaller
                 ->log($this->resultHandler, __METHOD__);
         if ($installed->isFailure()) {
             if (is_file(WindowsLongPath::forPhp($tempFile)) && !@unlink(WindowsLongPath::forPhp($tempFile))) {
-                $this->logger->warning('Could not remove a copy that was not installed: ' . $tempFile, LogCategory::forClass(self::class));
+                $this->logger->warning('Could not remove a copy that was not installed: ' . LogText::path($tempFile), LogCategory::forClass(self::class));
             }
             $this->outputTempPathProvider->release($tempFile);
             return Result::fileSystemFailure('Could not copy the hard-linked file: ' . $installed->getMessage())
@@ -721,7 +722,7 @@ class FileInstaller
 
         $taskRunFile->recordBrokenHardLink((int) @filesize(WindowsLongPath::forPhp($path)));
         $taskRunFile->noteOwnChange();
-        $this->logger->info('Copied the hard-linked file, so its other names keep the original: ' . basename($path), LogCategory::forClass(self::class));
+        $this->logger->info('Copied the hard-linked file, so its other names keep the original: ' . LogText::name(basename($path)), LogCategory::forClass(self::class));
 
         return Result::success();
     }
@@ -760,7 +761,7 @@ class FileInstaller
 
         $path = $taskRunFile->getEffectivePath();
         if (!file_exists(WindowsLongPath::forPhp($path))) {
-            return Result::fileSystemFailure('File does not exist: ' . $path)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('File does not exist: ' . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
         }
 
         return $this->record($taskRunFile, FileReplacement::make($path, $path, $backupPath));
@@ -786,7 +787,7 @@ class FileInstaller
 
         $change = $taskRunFile->originalAsRead()?->changeIn(FileStamp::of($path)) ?? '';
         if ($change !== '') {
-            return Result::fileSystemFailure(sprintf('%s changed since the task read it: %s. The new file was not installed and waits at %s.', basename($path), $change, $tempFile))
+            return Result::fileSystemFailure(sprintf('%s changed since the task read it: %s. The new file was not installed and waits at %s.', LogText::name(basename($path)), $change, LogText::path($tempFile)))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -832,7 +833,7 @@ class FileInstaller
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if (!is_file(WindowsLongPath::forPhp($tempFile))) {
-            return Result::fileNotFoundFailure('Output file was not created: ' . $tempFile)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileNotFoundFailure('Output file was not created: ' . LogText::path($tempFile))->withCategory(LogCategory::forClass(self::class));
         }
         $unusable = $this->refuseUnusableOutput($tempFile, false);
         if ($unusable !== null) {
@@ -915,13 +916,13 @@ class FileInstaller
         $reason = $signature === null ? PhpErrorMessage::last('the system gave no reason') : '';
         fclose($handle);
         if ($signature === null) {
-            return Result::fileSystemFailure("The output could not be read\n" . $tempFile . ': ' . $reason)
+            return Result::fileSystemFailure("The output could not be read\n" . LogText::path($tempFile) . ': ' . $reason)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
         if ($signature === self::EBML_SIGNATURE) {
             return Result::fileSystemFailure(
-                'The output is Matroska but would be installed as .' . $extension . ': ' . $installPath,
+                'The output is Matroska but would be installed as .' . $extension . ': ' . LogText::path($installPath),
             )->withCategory(LogCategory::forClass(self::class));
         }
 

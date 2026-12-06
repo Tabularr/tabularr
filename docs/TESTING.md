@@ -179,7 +179,7 @@ reading every changed image.
 
 | Part | What it does |
 |---|---|
-| Workers | 12 by default, `VISUAL_WORKERS` sets 1 to 16. Each worker gets its own `php -S` server and data root, `tabularr-visual-fixture/tree-<port>/slot-<n>` under the system temp directory, which `tests/Visual/prepare.mjs` hands to the seeder and the server through the environment. Global setup removes the folders of trees that have not run for a day. |
+| Workers | 12 by default, `VISUAL_WORKERS` sets 1 to 16. Each worker gets its own `php -S` server and data root, `tabularr-visual-fixture/tree-<port>/slot-<n>` under the system temp directory, which `playwright.config.mjs` hands to the server through the environment. Each server seeds its own data root before it starts, so a run started with `npx playwright test` still photographs the fixture, and `tests/Visual/prepare.mjs` only builds the help pages and stops what an earlier run left on the ports. Global setup removes the folders of trees that have not run for a day. |
 | Priority | `tools/playwright-run.php` starts Playwright below normal CPU priority, which also holds Chrome, about eight processes per worker. An idle machine runs the suite at full speed, and the desktop stays responsive on a busy one. `npx playwright test` skips it. |
 | Port | `tests/Visual/fixture-port.mjs` derives slot 0's port from the checkout path, FNV-1a over the lowercased path, `8900 + hash % 5000`. Later slots take the next unbound ports. `VISUAL_PORT` overrides it. |
 | Reaper | `tests/Visual/release-fixture-processes.php` runs before a run and after it. It frees the fixture database's lease holder and a server whose command line names this checkout's document root. |

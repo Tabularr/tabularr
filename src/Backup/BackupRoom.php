@@ -7,6 +7,7 @@ namespace App\Backup;
 use App\Core\Database\SqliteConnection;
 use App\Core\Files\MountTable;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
@@ -42,7 +43,7 @@ final readonly class BackupRoom
         }
 
         return Result::fileSystemFailure(
-            'The backup was not made, because ' . $shortfall . '. The copy is made in ' . $workingFolder
+            'The backup was not made, because ' . $shortfall . '. The copy is made in ' . LogText::path($workingFolder)
             . ' before it moves to the backup folder. Free up space on that disk and back up again.',
             LogLevel::Warning,
         )->withCategory(LogCategory::forClass(self::class));

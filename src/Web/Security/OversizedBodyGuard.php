@@ -7,6 +7,7 @@ namespace App\Web\Security;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
 use App\Web\Api\V1\Http\ErrorCode;
@@ -65,7 +66,7 @@ final readonly class OversizedBodyGuard
         $this->logger->notice(sprintf(
             'Refused %s %s: %s.',
             $request->getMethod(),
-            $request->getPath(),
+            LogText::path($request->getPath()),
             match ($refusal) {
                 RequestBodyRefusal::TooLarge => 'the request body is larger than ' . self::limitOf($refusal),
                 RequestBodyRefusal::TooLargeSignedOut => 'the request body is larger than ' . self::limitOf($refusal) . ' and nobody is signed in',

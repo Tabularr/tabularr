@@ -10,6 +10,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\AddressRedactor;
@@ -196,7 +197,7 @@ final class SupportExportSanitizer
         $standIns ??= new AddressStandIns();
         $storedSecrets ??= new StoredSecrets();
         if (!is_file($copyPath)) {
-            return Result::fileSystemFailure('No file to sanitize at ' . $copyPath . '.')->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('No file to sanitize at ' . LogText::path($copyPath) . '.')->withCategory(LogCategory::forClass(self::class));
         }
 
         $redacted = 0;

@@ -13,6 +13,7 @@ use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Files\LiveFileSnapshotRepository;
 use App\Library\Paths\MediaTypeClassifier;
@@ -286,7 +287,7 @@ class BatchFileDiscoverer
     {
         $prefilter = $this->filterSqlCompiler->compile($this->runOptions->getFilters(), $allocator);
         if ($prefilter !== null && $prefilter->perFile !== []) {
-            $this->logger->verbose('Checked file by file rather than in the library database: ' . implode(', ', $prefilter->perFile), LogCategory::forClass(self::class));
+            $this->logger->verbose('Checked file by file rather than in the library database: ' . implode(', ', array_map(LogText::path(...), $prefilter->perFile)), LogCategory::forClass(self::class));
         }
 
         return $prefilter;

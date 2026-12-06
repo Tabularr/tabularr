@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Embedding;
 
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
@@ -60,7 +61,7 @@ class SubtitleEmbedderUsingFfmpeg
 
         foreach ($tracks as $track) {
             if (!file_exists(WindowsLongPath::forPhp($track->getSubtitleFile()->getRealPath()))) {
-                return Result::fileNotFoundFailure('Subtitle file does not exist: ' . $track->getSubtitleFile()->getRealPath());
+                return Result::fileNotFoundFailure('Subtitle file does not exist: ' . LogText::path($track->getSubtitleFile()->getRealPath()));
             }
         }
 

@@ -14,6 +14,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
@@ -104,7 +105,7 @@ class ScriptTaskRepository
         if ($answer->declaration !== null) {
             $definitionJson = Json::encodeValue($answer->declaration->toArray(), ScriptTaskProbeAnswer::JSON_FLAGS);
             if ($definitionJson === null) {
-                return Result::invalidArgumentFailure('The declaration of ' . $answer->fileName . ' cannot be stored as JSON.', LogLevel::Error)
+                return Result::invalidArgumentFailure('The declaration of ' . LogText::name($answer->fileName) . ' cannot be stored as JSON.', LogLevel::Error)
                     ->withCategory(LogCategory::forClass(self::class));
             }
         }
@@ -133,7 +134,7 @@ class ScriptTaskRepository
             return true;
         }, 'ScriptTaskRepository recordProbe');
         if ($recorded !== true || !$state instanceof ScriptTaskState) {
-            return Result::databaseFailure('Could not record the check of ' . $answer->fileName . ': ' . $error)
+            return Result::databaseFailure('Could not record the check of ' . LogText::name($answer->fileName) . ': ' . $error)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -142,7 +143,7 @@ class ScriptTaskRepository
         /** @var Result<ScriptTaskStateMove> $result */
         $result = Result::successWithObject(
             new ScriptTaskStateMove($answer->fileName, $before instanceof ScriptTaskState ? $before : null, $state),
-            'Recorded the check of ' . $answer->fileName . ' as ' . $state->value . '.',
+            'Recorded the check of ' . LogText::name($answer->fileName) . ' as ' . $state->value . '.',
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class));
         return $result;

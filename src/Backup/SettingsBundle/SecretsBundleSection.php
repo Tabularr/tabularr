@@ -13,6 +13,7 @@ use App\Backup\ConnectionServingSave;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
@@ -379,7 +380,7 @@ class SecretsBundleSection
             $id = $this->triggers->findIdByName($name)->log($this->resultHandler, __METHOD__);
             $local = $this->tokens->findByToken($token)->log($this->resultHandler, __METHOD__);
             if ($id->isFailure() || $local->isFailure()) {
-                return Result::databaseFailure('The token of trigger "' . $name . '" could not be applied.')->withFailureReason(MessageAudience::Reader)->withCategory(LogCategory::forClass(self::class));
+                return Result::databaseFailure('The token of trigger "' . LogText::name($name) . '" could not be applied.')->withFailureReason(MessageAudience::Reader)->withCategory(LogCategory::forClass(self::class));
             }
             $tokenModel = $local->getValue();
             if ($id->getValue() < 1) {

@@ -6,6 +6,7 @@ namespace App\Streaming;
 
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandRedactor;
 use App\Core\Process\WindowsLongPath;
@@ -157,7 +158,7 @@ final class HlsSessionManager
             $this->logger->debug('prepareHlsSession() launching ffmpeg'
                 . ' subject=' . $subject->key . ' track=' . $audioTrackIndex . ' sid=' . $sessionId
                 . ' sub=' . ($subtitleTrackIndex ?? 'none')
-                . ' burn=' . $subtitleBurnProfile
+                . ' burn=' . LogText::path($subtitleBurnProfile)
                 . ' video=' . $videoMode->value
                 . ' skeleton=' . ($skeletonWritten ? 'y' : 'n')
                 . ' layout_segments=' . ($layout?->count() ?? 'none')

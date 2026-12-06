@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Parsing;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\StringUtils;
 use App\MediaProcessing\Subtitles\CueTime;
@@ -41,13 +42,13 @@ class SrtParsingRule implements SubtitleParsingRule
     #[\Override]
     public function parseFile(SubtitleFile $subtitleFile): Result
     {
-        $this->logger->debug('parseFile: ' . $subtitleFile->getBaseName() . ' (' . strlen($subtitleFile->getContents()) . ' byte(s))', LogCategory::forClass(self::class));
+        $this->logger->debug('parseFile: ' . LogText::name($subtitleFile->getBaseName()) . ' (' . strlen($subtitleFile->getContents()) . ' byte(s))', LogCategory::forClass(self::class));
 
         // Every arrow counts, and every tilde with a digit after it, which is where a timing line
         // joined by a tilde can be, so the count stays above the cues the pattern finds.
         $joins = substr_count($subtitleFile->getContents(), '-->') + preg_match_all('/~\h*+\d/', $subtitleFile->getContents());
         if ($joins > SettingsRegistry::SUBTITLE_MAX_CUES) {
-            return Result::parsingFailure('Too many cues in ' . $subtitleFile->getBaseName() . '.');
+            return Result::parsingFailure('Too many cues in ' . LogText::name($subtitleFile->getBaseName()) . '.');
         }
 
         // An index begins where a run of digits does. Tried at each digit of the run, a run of a
@@ -65,7 +66,7 @@ class SrtParsingRule implements SubtitleParsingRule
         if ($matched === false) {
             return Result::parsingFailure(sprintf(
                 'Could not scan %s for cues: %s.',
-                $subtitleFile->getBaseName(),
+                LogText::name($subtitleFile->getBaseName()),
                 preg_last_error_msg(),
             ));
         }

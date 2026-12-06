@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Embedding;
 use App\Core\Files\FolderListing;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -58,7 +59,7 @@ final class SidecarSubtitleScanner
             restore_error_handler();
         }
         if ($entries === false) {
-            return Result::fileSystemFailure("The folder could not be listed\n" . $dir . ': ' . PhpErrorMessage::of($reason, 'the system gave no reason'))
+            return Result::fileSystemFailure("The folder could not be listed\n" . LogText::path($dir) . ': ' . PhpErrorMessage::of($reason, 'the system gave no reason'))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $names = array_values(array_filter(

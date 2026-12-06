@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Conversion;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Models\ResultSubtype;
 use App\Core\Utils\ResultHandler;
@@ -37,8 +38,8 @@ class SubtitleConverter
             return Result::fileSizeFailure('File is too small or empty.');
         }
 
-        $this->logger->debug('convertSubtitle: ' . strtoupper($convertFrom) . ' -> ' . strtoupper($convertTo) . ' for ' . $subtitleFile->getBaseName(), LogCategory::forClass(self::class));
-        $this->logger->verbose('Converting ' . strtoupper($convertFrom) . ' to ' . strtoupper($convertTo) . '... ' . $subtitleFile->getBaseName());
+        $this->logger->debug('convertSubtitle: ' . strtoupper($convertFrom) . ' -> ' . strtoupper($convertTo) . ' for ' . LogText::name($subtitleFile->getBaseName()), LogCategory::forClass(self::class));
+        $this->logger->verbose('Converting ' . strtoupper($convertFrom) . ' to ' . strtoupper($convertTo) . '... ' . LogText::name($subtitleFile->getBaseName()));
 
         if ($convertFrom === 'ass' && $convertTo === 'srt') {
             $converter = $this->subtitleConverterFactory->createAssToSrtConverter();

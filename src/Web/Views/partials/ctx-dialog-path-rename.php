@@ -70,7 +70,7 @@ $label = $kind === 'folder' ? 'Rename Folder' : 'Rename';
                 <?php endif; ?>
                 <input type="hidden" name="_csrf" value="<?= ViewEscape::escape($csrfToken) ?>">
                 <label class="ctx-dialog-label" for="ctx-path-rename-input">New Name</label>
-                <input type="text"
+                <input type="text" dir="auto"
                        id="ctx-path-rename-input"
                        name="new_name"
                        class="control ctx-dialog-input"

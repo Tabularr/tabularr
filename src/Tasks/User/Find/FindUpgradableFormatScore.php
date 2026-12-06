@@ -9,6 +9,7 @@ use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -231,7 +232,7 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
         $batch = $this->getCurrentBatchContext();
         $realPath = $taskRunFile->getRealPath();
 
@@ -300,13 +301,13 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor
         );
 
         if (!empty($zeroNames)) {
-            $this->logger->verbose('Zero Scores: ' . implode(', ', $zeroNames));
+            $this->logger->verbose('Zero Scores: ' . implode(', ', array_map(LogText::name(...), $zeroNames)));
         }
 
         foreach ($nonZeroItems as $item) {
             $this->logger->debug(sprintf(
                 '  - %s => %s',
-                $item['name'],
+                LogText::name($item['name']),
                 $this->displayUtils->color('light blue')
                 . $item['score']
                 . $this->displayUtils->colorReset(),

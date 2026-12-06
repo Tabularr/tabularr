@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Parsing;
 
 use App\Config\SettingsRegistry;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\StringUtils;
 use App\MediaProcessing\Subtitles\SubtitleFile;
@@ -34,7 +35,7 @@ class AssParsingRule implements SubtitleParsingRule
     public function parseFile(SubtitleFile $subtitleFile): Result
     {
         if (substr_count($subtitleFile->getContents(), "\n") > self::MAX_ROWS) {
-            return Result::parsingFailure('Too many rows in ' . $subtitleFile->getBaseName() . '.');
+            return Result::parsingFailure('Too many rows in ' . LogText::name($subtitleFile->getBaseName()) . '.');
         }
         $fileLines = explode("\n", $subtitleFile->getContents());
         $inEvents = false;
@@ -138,7 +139,7 @@ class AssParsingRule implements SubtitleParsingRule
                 $dialogueData['Text'] = $text; // Preserve quotes and commas
 
                 if (++$index > SettingsRegistry::SUBTITLE_MAX_CUES) {
-                    return Result::parsingFailure('Too many cues in ' . $subtitleFile->getBaseName() . '.');
+                    return Result::parsingFailure('Too many cues in ' . LogText::name($subtitleFile->getBaseName()) . '.');
                 }
                 $line->setIndex($index);
                 $line->setOriginalIndex($index);

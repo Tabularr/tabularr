@@ -10,6 +10,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\Logger;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
@@ -56,7 +57,7 @@ final class SettingsDirectoryController
 
         // A share is asked from a child, so a silent one answers at once.
         $exists = $this->rootGuard->directoryExists($path);
-        $this->logger->debug(sprintf('path="%s" is_dir=%s', $path, $exists === null ? 'no answer' : ($exists ? 'true' : 'false')), LogCategory::forClass(self::class));
+        $this->logger->debug(sprintf('path="%s" is_dir=%s', LogText::path($path), $exists === null ? 'no answer' : ($exists ? 'true' : 'false')), LogCategory::forClass(self::class));
         if ($exists === null) {
             return Response::html($this->directoryStatusHtml('silent', $path, $csrfToken));
         }
@@ -91,7 +92,7 @@ final class SettingsDirectoryController
         $triggerName = trim((string) $request->getHeader('HX-Trigger-Name', ''));
         if (in_array($triggerName, SettingsRegistry::DIRECTORY_SETTING_KEYS, true)) {
             $candidate = trim(Cast::toString($bodyParams[$triggerName] ?? ''));
-            $this->logger->debug('-> using HTMX trigger "' . $triggerName . '" value="' . $candidate . '"', LogCategory::forClass(self::class));
+            $this->logger->debug('-> using HTMX trigger "' . LogText::name($triggerName) . '" value="' . $candidate . '"', LogCategory::forClass(self::class));
             return $candidate;
         }
 
@@ -167,11 +168,11 @@ final class SettingsDirectoryController
         if ($created->isFailure()) {
             // The page shows the reason to whoever asked for the folder.
             $created->withLogLevel(LogLevel::Notice)->log($this->resultHandler, __METHOD__);
-            $this->logger->notice('createDirectory failed path="' . $path . '": ' . $created->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->notice('createDirectory failed path="' . LogText::path($path) . '": ' . $created->getMessage(), LogCategory::forClass(self::class));
             return Response::html($this->directoryStatusHtml('error', $path, $csrfToken, ReaderMessage::of($created)));
         }
 
-        $this->logger->info('Created folder "' . $path . '".', LogCategory::forClass(self::class));
+        $this->logger->info('Created folder "' . LogText::path($path) . '".', LogCategory::forClass(self::class));
         return Response::html($this->directoryStatusHtml('ok', $path, $csrfToken));
     }
 

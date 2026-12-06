@@ -6,6 +6,7 @@ namespace App\Library\Scanner;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Identity\LooseSideFileTitles;
 use App\Library\Paths\TitlePathResolver;
@@ -107,7 +108,7 @@ class ScanTitlePathCache
         }
 
         $titlePath = $this->titlePathResolver->getTitlePath($filePath);
-        $this->logger->debug('Resolved title_path=' . $titlePath, LogCategory::forClass(self::class));
+        $this->logger->debug('Resolved title_path=' . LogText::path($titlePath), LogCategory::forClass(self::class));
 
         // The containment test is the on-disk one, because the two sides can be spelled
         // differently and still name the same folder. See TitlePathResolver::getTitlePath(),

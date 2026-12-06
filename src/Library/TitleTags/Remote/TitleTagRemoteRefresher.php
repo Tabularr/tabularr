@@ -11,6 +11,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -114,13 +115,13 @@ final class TitleTagRemoteRefresher
         $name = RowCast::string($row['name'] ?? null);
         $gateway = $this->gateways->forProvider($type);
         if ($gateway === null) {
-            return Result::invalidArgumentFailure(sprintf('%s has no tags Tabularr syncs.', $name), LogLevel::Error)
+            return Result::invalidArgumentFailure(sprintf('%s has no tags Tabularr syncs.', LogText::name($name)), LogLevel::Error)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
         $target = $this->connections->forMapping($connectionId);
         if ($target === null) {
-            return Result::commandFailure(sprintf('%s is off or has no address or key.', $name))
+            return Result::commandFailure(sprintf('%s is off or has no address or key.', LogText::name($name)))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -143,7 +144,7 @@ final class TitleTagRemoteRefresher
 
         return Result::successWithArray(
             ['tags' => count($value->catalog), 'rows' => $applied->getValue()],
-            sprintf('Read %s tag(s) from %s.', CountFormatter::format(count($value->catalog)), $target->name),
+            sprintf('Read %s tag(s) from %s.', CountFormatter::format(count($value->catalog)), LogText::name($target->name)),
             LogLevel::Debug,
         );
     }
@@ -228,7 +229,7 @@ final class TitleTagRemoteRefresher
 
         $service = MediaServerService::tryFrom($target->type);
         if ($service === null) {
-            return Result::invalidArgumentFailure(sprintf('%s has no tag catalog here.', $target->name), LogLevel::Error)
+            return Result::invalidArgumentFailure(sprintf('%s has no tag catalog here.', LogText::name($target->name)), LogLevel::Error)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $namesByTagId = [];
@@ -267,7 +268,7 @@ final class TitleTagRemoteRefresher
 
         return Result::successWithInt(
             $roles->getValue() + $rules->getValue(),
-            sprintf('Stored the tag roles and %s auto tagging rule(s) of %s.', CountFormatter::format(count($snapshot->rules)), $target->name),
+            sprintf('Stored the tag roles and %s auto tagging rule(s) of %s.', CountFormatter::format(count($snapshot->rules)), LogText::name($target->name)),
             LogLevel::Debug,
         );
     }

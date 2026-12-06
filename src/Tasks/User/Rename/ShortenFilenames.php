@@ -13,6 +13,7 @@ use App\Core\Files\TitleCutRules;
 use App\Core\Files\WholeWordFit;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -250,7 +251,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
         $listedPath = $taskRunFile->getRealPath();
         $realPath = $this->relocatedSource($listedPath) ?? $listedPath;
 
@@ -297,8 +298,8 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         $newFile = substr($realPath, 0, strlen($realPath) - strlen(basename($realPath))) . $fit->fittedName;
         $diskNewFile = substr($diskPath, 0, strlen($diskPath) - strlen(basename($diskPath))) . $fit->fittedName;
 
-        $this->logger->info('Old Name: ' . $realPath);
-        $this->logger->info('New Name: ' . $newFile);
+        $this->logger->info('Old Name: ' . LogText::path($realPath));
+        $this->logger->info('New Name: ' . LogText::path($newFile));
 
         $same = $this->sameShorterNameOutcome($diskPath, $realPath, $newFile, $targetLength, $rules);
         if ($same !== null) {

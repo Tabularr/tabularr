@@ -11,6 +11,7 @@ use App\Core\Database\SqliteIntegrityCheck;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -163,8 +164,8 @@ class StoppedBackups
             $settled++;
             $this->logger->info(
                 $status === BackupStatus::Created
-                    ? 'A backup whose run was stopped after its copy was whole is listed as created: ' . $path
-                    : 'A backup whose run was stopped before it finished is listed as stopped: ' . ($path === '' ? 'row id=' . $id : $path),
+                    ? 'A backup whose run was stopped after its copy was whole is listed as created: ' . LogText::path($path)
+                    : 'A backup whose run was stopped before it finished is listed as stopped: ' . ($path === '' ? 'row id=' . $id : LogText::path($path)),
                 LogCategory::forClass(self::class),
             );
         }

@@ -6,6 +6,7 @@ namespace App\Library\Identity;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Library\Cleanup\LibraryDataPurger;
@@ -75,8 +76,8 @@ class MovedTitleFold
         $this->logger->info(sprintf(
             'Title %d moved from "%s" to "%s" and took the %d file(s) of title %d, which was removed.',
             $pair->titleId,
-            $pair->titlePath,
-            $pair->newTitlePath,
+            LogText::path($pair->titlePath),
+            LogText::path($pair->newTitlePath),
             $pair->newFiles,
             $pair->newTitleId,
         ), LogCategory::forClass(self::class));
@@ -224,7 +225,7 @@ class MovedTitleFold
             return $moved;
         }
         if ($moved->getValue() !== 1) {
-            return Result::databaseFailure('Title ' . $pair->titleId . ' did not move to "' . $pair->newTitlePath . '".')->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure('Title ' . $pair->titleId . ' did not move to "' . LogText::path($pair->newTitlePath) . '".')->withCategory(LogCategory::forClass(self::class));
         }
 
         return $this->pairs->forgetPairsOf($pair->titleId);

@@ -9,6 +9,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNameMode;
 use App\Core\Files\RemoteRenameWait;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -407,7 +408,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         if (!$this->remoteRenameWait->untilSeen($rename->oldPath, $rename->newPath)) {
             return Result::fileNotFoundFailure(
                 "The media manager reported the rename complete, but the file is missing\n"
-                . $title->connectionName() . "\n" . $rename->newPath,
+                . LogText::name($title->connectionName()) . "\n" . LogText::path($rename->newPath),
             );
         }
 

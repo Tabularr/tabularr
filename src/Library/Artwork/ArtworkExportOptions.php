@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Artwork;
 
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Library\Models\ArtworkKind;
@@ -38,7 +39,7 @@ final readonly class ArtworkExportOptions
             || preg_match('/\.(jpe?g|png|tbn|webp|gif|bmp|avif|tiff?|ico|heic)$/i', $literal) === 1
             || preg_match('/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i', $literal) === 1
         ) {
-            return Result::invalidArgumentFailure($label . ' must be a file base name without an image extension or invalid filename characters', LogLevel::Error);
+            return Result::invalidArgumentFailure(LogText::name($label) . ' must be a file base name without an image extension or invalid filename characters', LogLevel::Error);
         }
         return Result::success();
     }

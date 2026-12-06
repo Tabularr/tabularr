@@ -168,14 +168,14 @@ class TaskWorkerService
             $this->logger->info(sprintf(
                 'Job #%d, %s, finished with errors. %s.',
                 $jobId,
-                $label,
+                LogText::name($label),
                 rtrim($job->getValue()->errorMessage ?? $result->getMessage(), '.'),
             ), LogCategory::forClass(self::class));
         } else {
             $this->logger->info(sprintf(
                 'Job #%d, %s, finished with status %s. %s.',
                 $jobId,
-                $label,
+                LogText::name($label),
                 $status,
                 rtrim($result->getMessage(), '.'),
             ), LogCategory::forClass(self::class));

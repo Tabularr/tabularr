@@ -10,6 +10,7 @@ use App\Core\Files\FolderListing;
 use App\Core\Files\LongNameMode;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
@@ -530,7 +531,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
 
         $entry = $this->taskPlanRegistry->entryForPath($realPath);
         if (!$entry instanceof RenameEntry) {
-            $this->logger->warning('No plan entry for ' . $realPath . '; skipping.', $logCategory);
+            $this->logger->warning('No plan entry for ' . LogText::path($realPath) . '; skipping.', $logCategory);
             return ItemResult::skippedReason(TaskSkip::of(self::NO_PLAN_ENTRY))->withCategory($logCategory);
         }
 
@@ -545,11 +546,11 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
         }
 
         if ($plan->undoOf > 0 && (!PathNormalizer::equalsOnDisk($realPath, $entry->path) || !is_file(WindowsLongPath::forPhp($realPath)))) {
-            $this->logger->warning('Undo found no file at ' . $entry->path, $logCategory);
+            $this->logger->warning('Undo found no file at ' . LogText::path($entry->path), $logCategory);
             return ItemResult::skippedReason(TaskSkip::of(self::UNDO_MOVED_REASON))->withCategory($logCategory);
         }
         if (!is_file(WindowsLongPath::forPhp($realPath))) {
-            $this->logger->warning('Source not found on disk: ' . $realPath, $logCategory);
+            $this->logger->warning('Source not found on disk: ' . LogText::path($realPath), $logCategory);
             return ItemResult::skippedReason(TaskSkip::of(self::SOURCE_MISSING))->withCategory($logCategory);
         }
 
@@ -565,11 +566,11 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
         }
         $newName = $resolved['name'] ?? '';
         if ($newName === '' || str_contains($newName, '/') || str_contains($newName, '\\') || $newName === '.' || $newName === '..') {
-            $this->logger->warning('Invalid computed name for ' . $realPath . ': ' . $newName, $logCategory);
+            $this->logger->warning('Invalid computed name for ' . LogText::path($realPath) . ': ' . LogText::name($newName), $logCategory);
             return ItemResult::skippedReason(TaskSkip::of(self::INVALID_NAME))->withCategory($logCategory);
         }
         if (RenameTargetName::leavesNoName($newName, basename($realPath))) {
-            $this->logger->warning('Computed name has no stem for ' . $realPath . ': ' . $newName, $logCategory);
+            $this->logger->warning('Computed name has no stem for ' . LogText::path($realPath) . ': ' . LogText::name($newName), $logCategory);
             return ItemResult::skippedReason(TaskSkip::of(self::NO_NAME))->withCategory($logCategory);
         }
 
@@ -619,7 +620,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
             && !$this->fileTransfer->sameFileUnderAnotherCase($realPath, $newPath)) {
             if (!$plan->numberConflicts) {
                 $this->logger->info('The target name is already in use, so the file is skipped.', $logCategory);
-                $this->logger->debug('Target: ' . $newPath, $logCategory);
+                $this->logger->debug('Target: ' . LogText::path($newPath), $logCategory);
                 if (isset($this->inCircle[PathNormalizer::onDiskKey($realPath)])) {
                     return ItemResult::skippedReason(TaskSkip::of(self::IN_A_CIRCLE))->withCategory($logCategory);
                 }
@@ -647,7 +648,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
         $taken = $this->takenSidecar($sidecars);
         if ($taken !== null) {
             $this->logger->info('The sidecar target name is already in use, so the file is skipped.', $logCategory);
-            $this->logger->debug('Sidecar target: ' . $taken->newPath, $logCategory);
+            $this->logger->debug('Sidecar target: ' . LogText::path($taken->newPath), $logCategory);
             return ItemResult::skippedReason(TaskSkip::of(self::SIDECAR_TAKEN, name: basename($taken->newPath)))->withCategory($logCategory);
         }
 
@@ -661,7 +662,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
                         [],
                     ))
                     ->build(),
-                'Dry run: would rename to ' . $newName,
+                'Dry run: would rename to ' . LogText::name($newName),
                 LogLevel::Verbose,
             )->withCategory($logCategory);
         }
@@ -741,7 +742,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
                 )->withCause($renamed)->withCategory($logCategory);
             }
 
-            $this->logger->info('Renamed ' . $realPath . ' to ' . $newName, $logCategory);
+            $this->logger->info('Renamed ' . LogText::path($realPath) . ' to ' . LogText::name($newName), $logCategory);
             $renumberRun?->moved($realPath, $newPath, $fileId);
             $this->folderListing?->moved($realPath, $newPath);
 
@@ -759,7 +760,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
                 $this->fileTransfer->removeCreatedFolders([dirname($realPath)]);
             }
             foreach ($landed as $move) {
-                $this->logger->info('Renamed sidecar ' . $move->oldPath . ' to ' . basename($move->newPath), $logCategory);
+                $this->logger->info('Renamed sidecar ' . LogText::path($move->oldPath) . ' to ' . LogText::name(basename($move->newPath)), $logCategory);
                 RenameMoveList::recordSidecar($resultRecorder, $move->oldPath, $move->newPath, $newPath);
                 $this->folderListing?->moved($move->oldPath, $move->newPath);
                 array_map($builder->withOutput(...), OutputFile::movedSidecars([$move]));
@@ -839,7 +840,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
             foreach ($named as $sidecar) {
                 $isFolder = SidecarFiles::isOwnFolder($realPath, $sidecar['path']);
                 if (!$isFolder && !is_file(WindowsLongPath::forPhp($sidecar['path']))) {
-                    $this->logger->warning('Undo found no sidecar at ' . $sidecar['path'], $logCategory);
+                    $this->logger->warning('Undo found no sidecar at ' . LogText::path($sidecar['path']), $logCategory);
                     continue;
                 }
                 $newPath = ($entry->newFolder !== '' ? $entry->newFolder : dirname($realPath)) . ($sidecar['subfolder'] !== '' ? '/' . $sidecar['subfolder'] : '') . '/' . $sidecar['new_name'];

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Scheduling;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultSubtype;
@@ -122,7 +123,7 @@ final class TitleTagSyncSchedules implements TagSyncScheduleStore
 
             return $inserted->isFailure()
                 ? $inserted
-                : Result::success('Tag sync schedule added for ' . $connectionName . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
+                : Result::success('Tag sync schedule added for ' . LogText::name($connectionName) . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
         }
 
         /** @var Schedule $schedule */
@@ -146,7 +147,7 @@ final class TitleTagSyncSchedules implements TagSyncScheduleStore
             }
         }
 
-        return Result::success('Tag sync schedule kept for ' . $connectionName . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
+        return Result::success('Tag sync schedule kept for ' . LogText::name($connectionName) . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 
     /** @return Result<null> */

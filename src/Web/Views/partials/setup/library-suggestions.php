@@ -74,7 +74,7 @@ $mappingBox = static function (SuggestedPath $path, string $key, bool $checked) 
         . '<span class="setup-map__from">' . ViewEscape::escape($folder) . '</span>'
         . Icon::Forward->html('setup-map__arrow')
         . '<span class="control-join" data-directory-control>'
-        . '<input type="text" class="control control--mono" name="' . ViewEscape::escape($name) . '"'
+        . '<input type="text" dir="auto" class="control control--mono" name="' . ViewEscape::escape($name) . '"'
         . ' aria-label="' . ViewEscape::escape('Folder on this computer for ' . $folder) . '" placeholder="Folder on this computer"'
         . ' hx-post="/setup/libraries/folder" hx-trigger="input changed delay:500ms" hx-params="' . ViewEscape::escape($name) . ',new"'
         . ' hx-vals="' . ViewEscape::jsonAttribute(['new' => '1']) . '" hx-target="next .setup-path__check" hx-swap="innerHTML"'

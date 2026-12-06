@@ -178,8 +178,10 @@ foreach ($subtitles['rows'] as $pageRow) {
 <?php elseif ($subtitles['rows'] === [] && $subtitles['counts']['all'] === 0): ?>
     <?= EmptyState::open() ?>
         <?= Icon::NewSubtitles->html('empty-state__icon') ?>
-        <p class="empty-state__title">No new subtitle has arrived yet.</p>
-        <p class="empty-state__hint">New Subtitles lists each subtitle that arrives from now on, so that the page does not start with every subtitle your libraries already hold. To check the subtitles that a library already holds, use <?= OptionName::html('List Existing Subtitles') ?> in <?= OptionName::html('New Subtitles Settings') ?>.</p>
+        <?= EmptyState::textOpen() ?>
+            <p class="empty-state__title">No new subtitle has arrived yet.</p>
+            <p class="empty-state__hint">New Subtitles lists each subtitle that arrives from now on, so that the page does not start with every subtitle your libraries already hold. To check the subtitles that a library already holds, use <?= OptionName::html('List Existing Subtitles') ?> in <?= OptionName::html('New Subtitles Settings') ?>.</p>
+        <?= EmptyState::textClose() ?>
         <p class="ns-empty-action"><?= $settingsLink ?></p>
     <?= EmptyState::close() ?>
 <?php elseif ($subtitles['rows'] === []): ?>

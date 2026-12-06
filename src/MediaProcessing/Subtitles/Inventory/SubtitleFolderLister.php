@@ -8,6 +8,7 @@ use App\Core\Files\FolderListing;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 
 /**
@@ -35,7 +36,7 @@ final readonly class SubtitleFolderLister
         $exists = $this->guard->directoryExists($folder);
         if ($exists !== true) {
             $this->logger->verbose(
-                ($exists === null ? 'Skipped listing ' . $folder . ', its storage is marked unreachable.' : 'No folder at ' . $folder . '.'),
+                ($exists === null ? 'Skipped listing ' . LogText::path($folder) . ', its storage is marked unreachable.' : 'No folder at ' . LogText::path($folder) . '.'),
                 LogChannel::SUBTITLE_INVENTORY,
             );
 
@@ -44,7 +45,7 @@ final readonly class SubtitleFolderLister
 
         $entries = @FolderListing::scan(WindowsLongPath::forPhp($folder));
         if ($entries === false) {
-            $this->logger->verbose('Could not list ' . $folder . '.', LogChannel::SUBTITLE_INVENTORY);
+            $this->logger->verbose('Could not list ' . LogText::path($folder) . '.', LogChannel::SUBTITLE_INVENTORY);
 
             return null;
         }

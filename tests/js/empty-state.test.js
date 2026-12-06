@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {busyTitleHtml, emptyLineClass, emptyLineHtml, emptyStateHtml, loadingStateHtml} from "app/empty-state";
+import {busyTitleHtml, emptyLineClass, emptyLineHtml, emptyStateHtml, emptyStateTextHtml, loadingStateHtml} from "app/empty-state";
 import {iconHtml} from "app/icons";
 import {spinnerHtml} from "app/spinner";
 
@@ -7,12 +7,22 @@ describe("empty state", () => {
     it("draws the default box with its icon, title and hint, escaping both lines", () => {
         expect(emptyStateHtml("No <tags>", {hint: "Add \"one\".", icon: "error-alert"}))
             .toBe(`<div class="empty-state">${iconHtml("error-alert", "empty-state__icon")}`
-                + '<p class="empty-state__title">No &lt;tags&gt;</p><p class="empty-state__hint">Add &quot;one&quot;.</p></div>');
+                + '<div class="empty-state__text"><p class="empty-state__title">No &lt;tags&gt;</p><p class="empty-state__hint">Add &quot;one&quot;.</p></div></div>');
+    });
+
+    it("keeps the heading and the line under it in one group, as text or as markup the caller built", () => {
+        expect(emptyStateTextHtml("<b>", "Run \"it\"."))
+            .toBe('<div class="empty-state__text"><p class="empty-state__title">&lt;b&gt;</p><p class="empty-state__hint">Run &quot;it&quot;.</p></div>');
+        expect(emptyStateTextHtml("Alone")).toBe('<div class="empty-state__text"><p class="empty-state__title">Alone</p></div>');
+        expect(emptyStateTextHtml("Path", "<q>x</q><br>gone", {markup: true}))
+            .toBe('<div class="empty-state__text"><p class="empty-state__title">Path</p><p class="empty-state__hint"><q>x</q><br>gone</p></div>');
+        expect(emptyStateTextHtml("Scanning…", "Wait.", {busy: true}))
+            .toBe(`<div class="empty-state__text">${busyTitleHtml("Scanning…")}<p class="empty-state__hint">Wait.</p></div>`);
     });
 
     it("carries the large, plain and error modifiers", () => {
         expect(emptyStateHtml("Failed", {large: true, plain: true, error: true}))
-            .toBe('<div class="empty-state empty-state--lg empty-state--plain empty-state--error"><p class="empty-state__title">Failed</p></div>');
+            .toBe('<div class="empty-state empty-state--lg empty-state--plain empty-state--error"><div class="empty-state__text"><p class="empty-state__title">Failed</p></div></div>');
     });
 
     it("draws a line at the small size, as text or as markup the caller built", () => {

@@ -7,6 +7,7 @@ namespace App\Realtime\Mercure\Presence;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 
@@ -151,7 +152,7 @@ final class CachedMercurePresence
         $label = $context !== '' ? ' (' . $context . ')' : '';
         $this->logger->debug(sprintf(
             'Metrics%s: hits=%d misses=%d queries=%d failures=%d published=%d suppressed=%d.',
-            $label,
+            LogText::name($label),
             $snapshot['cache_hits'],
             $snapshot['cache_misses'],
             $snapshot['queries'],

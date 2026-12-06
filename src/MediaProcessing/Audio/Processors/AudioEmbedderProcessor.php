@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Audio\Processors;
 use App\Config\Config;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRedactor;
@@ -70,7 +71,7 @@ class AudioEmbedderProcessor
             if (!file_exists(WindowsLongPath::forPhp($audioFilePath))) {
                 $this->discard($tempFile);
                 $this->audioHelper->deleteTempFiles($taskRunFile, $tracks);
-                return Result::fileNotFoundFailure('Audio file does not exist: ' . $audioFilePath);
+                return Result::fileNotFoundFailure('Audio file does not exist: ' . LogText::path($audioFilePath));
             }
 
             $command = $command->withAll($this->buildEmbeddingTrackOptions($track))->with($audioFilePath);
@@ -100,7 +101,7 @@ class AudioEmbedderProcessor
     private function discard(string $tempFile): void
     {
         if (is_file(WindowsLongPath::forPhp($tempFile)) && !@unlink(WindowsLongPath::forPhp($tempFile))) {
-            $this->logger->warning('Could not remove a temporary file: ' . $tempFile);
+            $this->logger->warning('Could not remove a temporary file: ' . LogText::path($tempFile));
         }
         $this->outputTempPaths->release($tempFile);
     }

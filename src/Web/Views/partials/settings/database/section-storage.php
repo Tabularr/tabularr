@@ -27,7 +27,7 @@ use App\Web\Presenters\ViewEscape;
                 </div>
                 <div class="settings-row-value">
                     <div class="control-affix control-affix--readonly settings-readonly" data-tooltip="Read only">
-                        <input type="text" class="control control--mono settings-input-path" value="<?= ViewEscape::escape($dbDir) ?>"
+                        <input type="text" dir="auto" class="control control--mono settings-input-path" value="<?= ViewEscape::escape($dbDir) ?>"
                                readonly aria-label="Database folder" data-visual-nondeterministic="value">
                         <span class="control-affix__lock" aria-label="Read only"><i class="<?= Icon::Locked->classes() ?>" aria-hidden="true"></i></span>
                     </div>

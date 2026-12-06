@@ -7,6 +7,7 @@ namespace App\Tasks\Batch\Processors;
 use App\Config\Cli\RunOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\Logger;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Utils\ArrayUtils;
 use App\Core\Utils\ByteFormatter;
@@ -66,16 +67,16 @@ class BatchRunReporter
 
         $this->logger->info('');
         if ($this->runOptions->getIncludePaths()) {
-            $this->logger->info('Include Paths: ' . implode(", ", $this->runOptions->getIncludePaths()));
+            $this->logger->info('Include Paths: ' . implode(", ", array_map(LogText::path(...), $this->runOptions->getIncludePaths())));
         }
         if ($this->runOptions->getExcludePaths()) {
-            $this->logger->info('Exclude Paths: ' . implode(", ", $this->runOptions->getExcludePaths()));
+            $this->logger->info('Exclude Paths: ' . implode(", ", array_map(LogText::path(...), $this->runOptions->getExcludePaths())));
         }
         if ($this->runOptions->getIncludeFilenames()) {
-            $this->logger->info('Include Filenames: ' . implode(", ", $this->runOptions->getIncludeFilenames()));
+            $this->logger->info('Include Filenames: ' . implode(", ", array_map(LogText::name(...), $this->runOptions->getIncludeFilenames())));
         }
         if ($this->runOptions->getExcludeFilenames()) {
-            $this->logger->info('Exclude Filenames: ' . implode(", ", $this->runOptions->getExcludeFilenames()));
+            $this->logger->info('Exclude Filenames: ' . implode(", ", array_map(LogText::name(...), $this->runOptions->getExcludeFilenames())));
         }
         if ($this->runOptions->getIncludeExtensions()) {
             $this->logger->info('Include Extensions: ' . implode(", ", $this->runOptions->getIncludeExtensions()));

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Trimming;
 
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\MediaProcessing\Subtitles\SubtitleChangeReason;
@@ -48,7 +49,7 @@ abstract class SubtitleLineTrimmer implements SubtitleTrimmingPolicy
         $alteredCount = 0;
 
         $this->logger->verbose(
-            "Starting " . $this->formatName() . " trimming | duration limit: "
+            "Starting " . LogText::name($this->formatName()) . " trimming | duration limit: "
             . number_format($trimSeconds, 3) . " s | "
             . $originalCount . " lines to process",
         );

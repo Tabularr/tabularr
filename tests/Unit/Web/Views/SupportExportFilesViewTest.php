@@ -26,5 +26,20 @@ final class SupportExportFilesViewTest extends TestCase
         ]);
 
         self::assertMatchesRegularExpression('~<div id="support-logs-files"[^>]*\shx-target="this"[^>]*\shx-swap="outerHTML"~', $html);
+        self::assertStringNotContainsString(' hidden', $html);
+    }
+
+    /**
+     * The list stands between the groups of its row, which a gap spaces apart, so an empty list is
+     * hidden and adds no second gap under the status callout.
+     */
+    public function testAnEmptyListIsHiddenAndStillFetchesItselfAgain(): void
+    {
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/logs/support-export-files.php', [
+            'supportKind' => 'database',
+            'supportFiles' => [],
+        ]);
+
+        self::assertMatchesRegularExpression('~<div id="support-database-files" class="settings-item-row" hidden\s+hx-get="/partials/settings/support-exports/database" hx-trigger="refresh"~', $html);
     }
 }

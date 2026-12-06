@@ -91,6 +91,9 @@ final class SettingsBackupControllerTest extends TestCase
     /** The support folder the controller's support export files are read from. */
     private string $supportFolder = '';
 
+    /** Whether the newest run of a support export task failed, which hides that kind's files. */
+    private bool $supportRunFailed = false;
+
     /** The account the current-password check asks about, or null for none. */
     private ?User $account = null;
 
@@ -170,7 +173,8 @@ final class SettingsBackupControllerTest extends TestCase
             new AuthPolicyFactory($config),
             $this->heldLibraries = self::createStub(HeldLibrariesAnswers::class),
             new \App\Web\Security\DownloadTicket(\Tests\Support\UnusedTempPath::with('download-ticket-', '.key')),
-            new \App\Backup\SupportExport\SupportExportFiles($this->supportFolder = $this->createTemporaryDirectory('support-download')),
+            $supportFiles = new \App\Backup\SupportExport\SupportExportFiles($this->supportFolder = $this->createTemporaryDirectory('support-download')),
+            new \App\Web\Services\SupportExportListing($supportFiles, $this->supportRuns(), new TaskRegistry(), $this->resultHandler),
         );
     }
 
@@ -619,6 +623,43 @@ final class SettingsBackupControllerTest extends TestCase
         $request = (new Request('GET', '/partials/settings/support-exports/logs'))->withRouteParams(['kind' => 'logs']);
 
         self::assertSame(200, $this->controller->supportExportFilesPartial($request)->getStatusCode());
+    }
+
+    /**
+     * After a failed export the list offers no file of its kind, because the file left in the
+     * folder is an earlier export's and a Download button beside the failed run would read as its.
+     */
+    public function testTheSupportFilesPartialListsNoFileAfterAFailedExport(): void
+    {
+        file_put_contents($this->supportFolder . '/support-logs_0.1.0_20261205_101700.log.gz', 'logs');
+        $this->supportRunFailed = true;
+        $this->viewRenderer->expects($this->once())->method('render')
+            ->with('partials/settings/logs/support-export-files.php', ['supportKind' => 'logs', 'supportFiles' => []])
+            ->willReturn('<div></div>');
+
+        $request = (new Request('GET', '/partials/settings/support-exports/logs'))->withRouteParams(['kind' => 'logs']);
+
+        self::assertSame(200, $this->controller->supportExportFilesPartial($request)->getStatusCode());
+    }
+
+    /** A file that is gone says so, and names the button that writes a new one. */
+    public function testADownloadOfAGoneSupportFileSaysToRunTheExportAgain(): void
+    {
+        $logs = $this->controller->supportExportDownloadTicket($this->supportRouted('POST', 'support-logs_0.1.0_20261205_101700.log.gz'));
+        $library = $this->controller->supportExportDownloadTicket($this->supportRouted('POST', 'support-export_0.1.0_20261205_101500.db.gz'));
+
+        self::assertSame(404, $logs->getStatusCode());
+        self::assertStringContainsString('That support file is gone from the support folder. Choose Create Log Export in the Support section of the Logs page in Settings to write a new one.', $logs->getBody());
+        self::assertStringContainsString('That support file is gone from the support folder. Choose Create Export in the Support section of the Logs page in Settings to write a new one.', $library->getBody());
+    }
+
+    /** The jobs the support listing asks whether the newest run of an export failed. */
+    private function supportRuns(): \App\Tasks\Jobs\TaskJobRepository
+    {
+        $jobs = self::createStub(\App\Tasks\Jobs\TaskJobRepository::class);
+        $jobs->method('lastEndedRunFailed')->willReturnCallback(fn(): Result => Result::successWithBool($this->supportRunFailed));
+
+        return $jobs;
     }
 
     /**

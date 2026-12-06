@@ -11,6 +11,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -326,8 +327,8 @@ final class TitleTagPolicyService
         return Result::invalidArgumentFailure(sprintf(
             '%s belongs to a title the safety policy "%s" protects, so it cannot be replaced. '
             . 'Choose Keep Both Files to upload it under a new name.',
-            $named->targetName(),
-            $named->protection->policyName,
+            LogText::name($named->targetName()),
+            LogText::name($named->protection->policyName),
         ));
     }
 

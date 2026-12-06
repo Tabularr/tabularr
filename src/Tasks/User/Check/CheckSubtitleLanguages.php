@@ -10,6 +10,7 @@ use App\Core\Files\TransferOptions;
 use App\Core\Logging\ConsoleLabel;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
@@ -260,7 +261,7 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
         $source = $this->subtitleSource();
         $this->subtitlesRead = 0;
         $this->subtitlesLeftOut = 0;
@@ -421,7 +422,7 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
     {
         $key = str_replace('\\', '/', $path);
         if (isset($this->checkedSubtitles[$key])) {
-            $this->logger->debug('Already checked in this run: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->debug('Already checked in this run: ' . LogText::path($path), LogCategory::forClass(self::class));
             $seen = $this->checkedSubtitles[$key];
             $this->subtitlesRead += $seen['read'] ? 1 : 0;
             $this->subtitlesLeftOut += $seen['leftOut'] ? 1 : 0;
@@ -441,18 +442,18 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
         if (!in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), $this->subtitleFormats(), true)) {
             $this->leaveOut($key);
 
-            return Result::successWithArray([], 'Skipped ' . $name . '. Its format is not checked.', LogLevel::Verbose);
+            return Result::successWithArray([], 'Skipped ' . LogText::name($name) . '. Its format is not checked.', LogLevel::Verbose);
         }
         $tag = $this->nameParser->parse($name, $videoStem)->language;
         if (!$this->isLanguageSelected($tag)) {
             $this->leaveOut($key);
 
-            return Result::successWithArray([], 'Skipped ' . $name . '. Its language is not checked.', LogLevel::Verbose);
+            return Result::successWithArray([], 'Skipped ' . LogText::name($name) . '. Its language is not checked.', LogLevel::Verbose);
         }
 
         $cues = $this->cueListLoader->fromPath($path)->log($this->resultHandler, __METHOD__);
         if ($cues->isFailure()) {
-            $failure = Result::parsingFailure("Could not read the subtitle file\n" . $name)->withCause($cues);
+            $failure = Result::parsingFailure("Could not read the subtitle file\n" . LogText::name($name))->withCause($cues);
             $this->checkedSubtitles[$key]['failure'] = $failure;
             $this->readFailures[] = $failure;
 
@@ -631,14 +632,14 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
             ->copy($sourcePath, $trashFile, TransferOptions::labeled('trash-foreign-subtitle'))
             ->log($this->resultHandler, __METHOD__);
         if ($copy->isFailure()) {
-            $this->logger->warning('Failed to create backup copy: ' . $trashFile . ' - ' . $copy->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning('Failed to create backup copy: ' . LogText::path($trashFile) . ' - ' . $copy->getMessage(), LogCategory::forClass(self::class));
 
             return;
         }
 
         // TrashRetentionSweeper expires only what a ledger names, so the copy is recorded.
         $taskRunFile->addTrashFile('original_subtitle', $this->trashPathProvider->toTrashRelative($trashFile), $track->getId(), trackInfo: new TrashCopyTrack($track->getLanguage(), $track->getExtension(), $track->isForced(), $track->isHearingImpaired(), $track->getTitle()));
-        $this->logger->info('"' . $trashFile . '"', ConsoleLabel::ORIGINAL_COPY);
+        $this->logger->info('"' . LogText::path($trashFile) . '"', ConsoleLabel::ORIGINAL_COPY);
     }
 
     /** Writes the first cues of a flagged subtitle to the run log, each behind its start time. */

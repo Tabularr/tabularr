@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
@@ -67,7 +68,7 @@ final readonly class ConnectionHttp
     public static function invalidUrl(string $label): Result
     {
         return Result::invalidArgumentFailure(
-            sprintf('Invalid %s URL.', $label),
+            sprintf('Invalid %s URL.', LogText::name($label)),
             LogLevel::Warning,
         )->withCategory(LogChannel::CONNECTION_TESTER);
     }
@@ -134,7 +135,7 @@ final readonly class ConnectionHttp
     {
         if ($response['status'] >= 300 && $response['status'] < 400 && $response['error'] === null) {
             return Result::invalidArgumentFailure(
-                sprintf('%s answered HTTP %d, a redirect, so this address does not reach its API. Check the address, the port, and the URL base.', $label, $response['status']),
+                sprintf('%s answered HTTP %d, a redirect, so this address does not reach its API. Check the address, the port, and the URL base.', LogText::name($label), $response['status']),
                 LogLevel::Warning,
             )->withCategory(LogChannel::CONNECTION_TESTER);
         }
@@ -145,14 +146,14 @@ final readonly class ConnectionHttp
 
         if (self::isAuthRefusal($response['status'])) {
             return Result::invalidArgumentFailure(
-                sprintf($sentCredential ? $rejected : $missing, $label, $response['status']),
+                sprintf($sentCredential ? $rejected : $missing, LogText::name($label), $response['status']),
                 LogLevel::Warning,
             )->withCategory(LogChannel::CONNECTION_TESTER);
         }
 
         if ($response['status'] === 429) {
             return Result::invalidArgumentFailure(
-                sprintf('%s is throttling requests and answered HTTP 429 Too Many Requests. Test again in a few minutes.', $label),
+                sprintf('%s is throttling requests and answered HTTP 429 Too Many Requests. Test again in a few minutes.', LogText::name($label)),
                 LogLevel::Warning,
             )->withCategory(LogChannel::CONNECTION_TESTER);
         }
@@ -165,7 +166,7 @@ final readonly class ConnectionHttp
         }
 
         return Result::invalidArgumentFailure(
-            self::timedOut($response, $label) ?? sprintf('%s unreachable: %s', $label, $response['error'] ?? 'Unknown error'),
+            self::timedOut($response, $label) ?? sprintf('%s unreachable: %s', LogText::name($label), $response['error'] ?? 'Unknown error'),
             LogLevel::Warning,
         )->withCategory(LogChannel::CONNECTION_TESTER);
     }
@@ -250,13 +251,13 @@ final readonly class ConnectionHttp
             ]);
         } catch (Throwable $exception) {
             return Result::dependencyFailure(
-                sprintf('%s could not be reached: %s', $label, UrlRedactor::redactHttpMessage($exception->getMessage(), $url, $headers)),
+                sprintf('%s could not be reached: %s', LogText::name($label), UrlRedactor::redactHttpMessage($exception->getMessage(), $url, $headers)),
                 LogLevel::Warning,
             );
         }
 
         if ($response['status'] < 100) {
-            return Result::dependencyFailure(sprintf('%s could not be reached: %s', $label, $response['error'] ?? 'no answer'), LogLevel::Warning);
+            return Result::dependencyFailure(sprintf('%s could not be reached: %s', LogText::name($label), $response['error'] ?? 'no answer'), LogLevel::Warning);
         }
 
         return Result::successWithArray($response, '', LogLevel::Debug);

@@ -12,6 +12,7 @@ use App\Core\Files\TitleFolderCut;
 use App\Core\Files\WholeWordFit;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Process\WindowsLongPath;
@@ -281,8 +282,8 @@ class TitleFolderShortening
         if ($standing['titles'] > 0 || $standing['live_files'] > 0 || $standing['library_paths'] > 0) {
             $this->logger->warning(sprintf(
                 'The library already holds a title at "%s", so the title at "%s" keeps its stored paths. Scan & Update the library, or merge the two titles, to bring its files and history together.',
-                $newTitlePath,
-                $oldTitlePath,
+                LogText::path($newTitlePath),
+                LogText::path($oldTitlePath),
             ), $category);
             return;
         }
@@ -290,7 +291,7 @@ class TitleFolderShortening
         $location = $move->getValue();
         $rewritten = $this->writeTransaction->run(fn(): Result => $this->storedPaths->rewrite($location));
         if (!$rewritten instanceof Result) {
-            $this->logger->error(sprintf('The stored paths under "%s" were not moved to "%s", because the write did not commit.', $oldTitlePath, $newTitlePath), $category);
+            $this->logger->error(sprintf('The stored paths under "%s" were not moved to "%s", because the write did not commit.', LogText::path($oldTitlePath), LogText::path($newTitlePath)), $category);
             return;
         }
         $rewritten->log($this->resultHandler, __METHOD__);

@@ -13,6 +13,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -122,7 +123,7 @@ final class SubtitleInventoryRepository
         $videos = array_map(InventoryVideoRow::fromRow(...), $result->getValue());
         usort($videos, static fn(InventoryVideoRow $left, InventoryVideoRow $right): int => strnatcasecmp($left->filePath, $right->filePath));
 
-        return Result::successWithArray($videos, count($videos) . ' videos read under ' . $folder . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
+        return Result::successWithArray($videos, count($videos) . ' videos read under ' . LogText::path($folder) . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 
     /**

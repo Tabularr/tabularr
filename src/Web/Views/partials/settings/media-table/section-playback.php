@@ -49,7 +49,7 @@ $transcodeDirDefault = Cast::toString($transcodeDirDefault ?? '');
                 <div class="dir-status-wrap">
                     <div class="control-join settings-directory-control" data-directory-control>
                         <div class="control-affix"<?= $transcodeHint->wrapperAttributesHtml ?>>
-                            <input type="text" class="control control--mono settings-input-path" name="transcode_dir"
+                            <input type="text" dir="auto" class="control control--mono settings-input-path" name="transcode_dir"
                                    value="<?= ViewEscape::escape($val('transcode_dir') ?? '') ?>"<?= $transcodeHint->inputAttributesHtml ?>
                                    hx-post="/settings/validate-directory" hx-trigger="input changed delay:500ms"
                                    hx-params="transcode_dir" hx-target="#transcode-dir-status">

@@ -51,8 +51,10 @@ $columnCount = $isRules ? 6 : 5;
     <?php if ($rows->rows === [] && $isRules && $search === ''): ?>
         <?= EmptyState::open(attributes: ['id' => 'ttag-rules-empty']) ?>
             <?= Icon::AutomaticRule->html('empty-state__icon') ?>
-            <p class="empty-state__title">No Auto Tagging rule yet</p>
-            <p class="empty-state__hint">A rule tags every title that matches it, by file name or anything the <?= OptionName::html('Media Table') ?> filters on, and can send its tags to Sonarr, Radarr, and Lidarr.</p>
+            <?= EmptyState::textOpen() ?>
+                <p class="empty-state__title">No Auto Tagging rule yet</p>
+                <p class="empty-state__hint">A rule tags every title that matches it, by file name or anything the <?= OptionName::html('Media Table') ?> filters on, and can send its tags to Sonarr, Radarr, and Lidarr.</p>
+            <?= EmptyState::textClose() ?>
             <div class="empty-state__actions">
                 <button type="button" class="btn btn--ghost btn--sm" hx-get="/partials/tags/rules/starters" hx-target="#ctx-dialog-anchor" hx-swap="innerHTML"><?= Icon::AutomaticRule->html() ?> Starter Rules</button>
                 <button type="button" class="btn btn--primary btn--sm" data-ttag-new-rule><?= Icon::AddItem->html() ?> New Rule</button>

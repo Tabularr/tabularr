@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Sync;
 
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -236,7 +237,7 @@ final readonly class TagSyncPlanner
             $tag = $snapshot->names->tagById($choice->tagId);
             if ($tag === null || ($tag['archived'] && $tag['archive_kind'] !== 'remote_deleted')) {
                 return Result::invalidArgumentFailure(
-                    sprintf('The tag chosen for "%s" is gone or archived. Open the preview again.', $name),
+                    sprintf('The tag chosen for "%s" is gone or archived. Open the preview again.', LogText::name($name)),
                     LogLevel::Notice,
                 );
             }

@@ -11,6 +11,7 @@ use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
@@ -85,7 +86,7 @@ class PartJoiner
             }
             $container = $read->getValue()['container'] ?? null;
             if (!is_array($container) || !Cast::toBool($container['supported'] ?? false) || PartTrack::listFrom($read->getValue()) === []) {
-                return Result::commandFailure('Could not read part ' . $part . " with mkvmerge\n" . $path)
+                return Result::commandFailure('Could not read part ' . $part . " with mkvmerge\n" . LogText::path($path))
                     ->withCategory(LogCategory::forClass(self::class));
             }
             $labeled = $this->sourceTracks->labeled($path, $read->getValue())->log($this->resultHandler, __METHOD__);
@@ -133,7 +134,7 @@ class PartJoiner
         foreach ($paths as $path) {
             $record = $this->recordOf($path);
             if ($record === null || self::lengthOf($record) <= 0.0) {
-                return Result::invalidMetadataFailure(self::UNREADABLE_LENGTH . "\n" . $path);
+                return Result::invalidMetadataFailure(self::UNREADABLE_LENGTH . "\n" . LogText::path($path));
             }
             $records[] = $record;
         }
@@ -246,7 +247,7 @@ class PartJoiner
     private function delete(string $path): void
     {
         if (is_file(WindowsLongPath::forPhp($path)) && !@unlink(WindowsLongPath::forPhp($path))) {
-            $this->logger->warning('Could not remove a temporary file: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not remove a temporary file: ' . LogText::path($path), LogCategory::forClass(self::class));
         }
     }
 
@@ -378,10 +379,10 @@ class PartJoiner
         $xml = FileRead::contents($file, SettingsRegistry::TOOL_OUTPUT_MAX_BYTES);
         $this->delete($file);
         if ($size->isSuccess() && $size->getValue() > SettingsRegistry::TOOL_OUTPUT_MAX_BYTES) {
-            return Result::invalidMetadataFailure("The chapters are too large to read\n" . $path)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidMetadataFailure("The chapters are too large to read\n" . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
         }
         if ($extracted->isFailureOrNoOp() || $xml->isFailure()) {
-            return Result::commandFailure("Could not read the chapters\n" . $path)->withCause($extracted->isFailureOrNoOp() ? $extracted : $xml);
+            return Result::commandFailure("Could not read the chapters\n" . LogText::path($path))->withCause($extracted->isFailureOrNoOp() ? $extracted : $xml);
         }
 
         return Result::successWithString($xml->getValue(), '', LogLevel::Debug);

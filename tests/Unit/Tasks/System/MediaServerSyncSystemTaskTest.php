@@ -143,7 +143,7 @@ final class MediaServerSyncSystemTaskTest extends TestCase
         self::assertTrue($result->isRuntimeFailure());
         self::assertStringContainsString('API 500', $result->getMessage());
         self::assertSame(
-            ['status' => 'failed', 'percent' => 0, 'message' => MediaServerService::from($type)->label() . ' sync failed: API 500'],
+            ['status' => 'failed', 'percent' => 0, 'message' => 'The ' . MediaServerService::from($type)->label() . " sync failed, so it stopped before it finished. The run's Run Info says why."],
             $this->emitted[count($this->emitted) - 1],
         );
     }

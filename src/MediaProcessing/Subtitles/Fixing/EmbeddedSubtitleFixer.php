@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Fixing;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -65,7 +66,7 @@ final class EmbeddedSubtitleFixer
                 ->withCategory(LogCategory::forClass(self::CATEGORY));
         }
 
-        return Result::successWithString($fix['afterText'], 'Fixed ' . $name . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
+        return Result::successWithString($fix['afterText'], 'Fixed ' . LogText::name($name) . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 
     /** Whether any cue starts before an earlier one ends. */

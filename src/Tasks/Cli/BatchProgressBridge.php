@@ -7,6 +7,7 @@ namespace App\Tasks\Cli;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
@@ -520,7 +521,7 @@ final class BatchProgressBridge implements BatchProgressListener
         ): void {
             $sigName = $signo === SIGINT ? 'SIGINT (Ctrl+C)' : 'SIGTERM';
             $logger->info('The task is being canceled after a stop signal.', LogChannel::CLI);
-            $logger->debug(sprintf('Stop signal: %s. Task run: %d.', $sigName, $taskJobId), LogChannel::CLI);
+            $logger->debug(sprintf('Stop signal: %s. Task run: %d.', LogText::name($sigName), $taskJobId), LogChannel::CLI);
 
             // Flush and discard the output buffer so the ob callback does not fire on a
             // partially written chunk after the process state is torn down.

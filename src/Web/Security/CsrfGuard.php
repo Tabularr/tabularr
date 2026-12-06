@@ -6,6 +6,7 @@ namespace App\Web\Security;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\SettingsPath;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
@@ -180,7 +181,7 @@ final class CsrfGuard
     private function refuse(Request $request, string $reason, string $code, string $message): Response
     {
         $this->logger->warning(
-            'Refused ' . $request->getMethod() . ' ' . $request->getPath() . ', because ' . $reason . '.',
+            'Refused ' . $request->getMethod() . ' ' . LogText::path($request->getPath()) . ', because ' . $reason . '.',
             LogCategory::forClass(self::class),
         );
 

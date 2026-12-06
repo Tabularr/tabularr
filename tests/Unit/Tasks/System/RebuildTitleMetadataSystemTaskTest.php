@@ -6,7 +6,6 @@ namespace Tests\Unit\Tasks\System;
 
 use App\Config\Model\MetadataSource;
 use App\Core\Logging\LoggerInterface;
-use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MediaTitleOwedMerges;
@@ -182,7 +181,7 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
             $events[] = [$status, $percent, $message];
         });
         self::assertTrue($this->execute($merge, $debts, $reporter)->isFailure());
-        self::assertSame(['failed', 0, 'Canonical metadata merge failed: ' . ReaderMessage::DATABASE_BUSY], end($events));
+        self::assertSame(['failed', 0, "Rebuilding the title metadata failed, so the titles keep the metadata they had. The run's Run Info says why."], end($events));
     }
 
     /** @return Result<mixed> */

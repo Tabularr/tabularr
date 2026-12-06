@@ -6,6 +6,7 @@ namespace App\Web\Services;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -98,7 +99,7 @@ final class LibraryScanService
         }
         $this->logger->debug(sprintf(
             'launchForFolders gates=%s paths=%s',
-            $gates->presetName(),
+            LogText::name($gates->presetName()),
             CountFormatter::format(count($paths)),
         ), LogCategory::forClass(self::class));
 

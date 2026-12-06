@@ -6,6 +6,7 @@ namespace App\Core\Database;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 
@@ -162,7 +163,7 @@ final readonly class DatabaseStartupCheck
             return;
         }
         if (!$this->nothingElseHolds($path)) {
-            $this->logger->info(basename($path) . ' is damaged, but another process of Tabularr still has it open, so it is set aside at a start when nothing else holds it.', LogCategory::forClass(self::class));
+            $this->logger->info(LogText::name(basename($path)) . ' is damaged, but another process of Tabularr still has it open, so it is set aside at a start when nothing else holds it.', LogCategory::forClass(self::class));
 
             return;
         }
@@ -172,7 +173,7 @@ final readonly class DatabaseStartupCheck
         }
         if ($found->getValue() === []) {
             $this->damageMarker->clear();
-            $this->logger->info(basename($path) . ' passed its integrity check at this start, so the damage report about it is cleared.', LogCategory::forClass(self::class));
+            $this->logger->info(LogText::name(basename($path)) . ' passed its integrity check at this start, so the damage report about it is cleared.', LogCategory::forClass(self::class));
 
             return;
         }
@@ -183,7 +184,7 @@ final readonly class DatabaseStartupCheck
         $this->damageMarker->clear();
         $this->logger->warning(sprintf(
             '%s failed its integrity check: %s. Tabularr keeps only data it can rebuild there, so it set the file aside at %s and starts a new one.',
-            basename($path),
+            LogText::name(basename($path)),
             implode('; ', $found->getValue()),
             $setAside->getValue(),
         ), LogCategory::forClass(self::class));
@@ -202,7 +203,7 @@ final readonly class DatabaseStartupCheck
         try {
             $db = new SqliteConnection($path, SQLITE3_OPEN_READWRITE);
         } catch (\Exception $e) {
-            $this->logger->info(basename($path) . ' could not be opened to see whether another process holds it: ' . $e->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->info(LogText::name(basename($path)) . ' could not be opened to see whether another process holds it: ' . $e->getMessage(), LogCategory::forClass(self::class));
 
             return false;
         }

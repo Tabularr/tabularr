@@ -7,6 +7,7 @@ namespace App\Scheduling;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
@@ -236,7 +237,7 @@ class ScheduleSeeder
             }
             $this->logger->verbose(sprintf(
                 '"%s" had no due time it could be read from, so its next run is %s UTC, %s.',
-                $schedule->scheduleName,
+                LogText::name($schedule->scheduleName),
                 $nextDue,
                 lcfirst($cadence->describe()),
             ), LogCategory::forClass(self::class));

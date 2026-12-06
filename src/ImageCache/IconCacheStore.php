@@ -9,6 +9,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Cache\CachePaths;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 
 /**
  * On-disk cache for the icons and searches {@see \App\Web\Controllers\IconProxyController}
@@ -378,7 +379,7 @@ final class IconCacheStore
             return true;
         }
 
-        $this->logger->debug('Cannot create icon cache dir: ' . $dir, LogCategory::forClass(self::class));
+        $this->logger->debug('Cannot create icon cache dir: ' . LogText::path($dir), LogCategory::forClass(self::class));
 
         return false;
     }

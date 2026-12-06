@@ -452,10 +452,6 @@
     width: calc(2 * var(--space-5) + 1.25 * var(--text-sm) + 2px);
 }
 
-.ns-empty-action {
-    margin-top: var(--space-4);
-}
-
 /* The episode, the language, the flags, and the source share one wrapper. At a wide window it
    takes no box, so its cells are the row's columns, and below 960 pixels it is the second line. */
 .ns-facts {

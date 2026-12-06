@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
@@ -95,7 +96,7 @@ class DetailedMediaInfoCheck
             && ($this->runOptions->isStartedByPersonOrSchedule() || $this->runOptions->isDryRun());
         if ($leavesOut) {
             $sentence = $this->sentenceFor($fast['unreadable']);
-            $this->logger->info($sentence . ' File: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->info($sentence . ' File: ' . LogText::path($path), LogCategory::forClass(self::class));
 
             return ProcessOutcome::deferred(FileUseCause::DetailedMediaInfo, reason: $sentence)->withReport(FileReport::summary($sentence));
         }
@@ -113,7 +114,7 @@ class DetailedMediaInfoCheck
             if ($again->isSuccess() && (!is_array($still) || !FastReadFacts::canHideAny($need, $still['audio'], $still['video']))) {
                 return null;
             }
-            $this->logger->info(self::STILL_BEING_READ . ' File: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->info(self::STILL_BEING_READ . ' File: ' . LogText::path($path), LogCategory::forClass(self::class));
 
             return ProcessOutcome::deferred(FileUseCause::DetailedMediaInfo, reason: self::STILL_BEING_READ)->withReport(FileReport::summary(self::STILL_BEING_READ));
         }

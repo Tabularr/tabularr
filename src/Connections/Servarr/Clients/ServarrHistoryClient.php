@@ -7,6 +7,7 @@ namespace App\Connections\Servarr\Clients;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Http\TransferFailure;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\JsonArrayStream;
@@ -154,7 +155,7 @@ class ServarrHistoryClient extends AbstractServarrClient
     private function unread(ServarrContext $context, string $url): Result
     {
         return Result::commandFailure(
-            'Could not read the history of ' . $context->getConnectionName() . ' (' . UrlRedactor::redact($url) . ').',
+            'Could not read the history of ' . LogText::name($context->getConnectionName()) . ' (' . UrlRedactor::redact($url) . ').',
         )->withCategory(LogCategory::forClass(self::class));
     }
 }

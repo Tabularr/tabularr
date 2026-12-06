@@ -18,6 +18,7 @@ use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Files\SameFileOnDisk;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessIdentity;
@@ -2570,7 +2571,7 @@ class TaskQueueRepository
             $this->logger->error(sprintf(
                 'Database is read-only. Check file permissions. '
                 . 'DB path: %s, operation: %s, SQLite error: (%d) %s',
-                $dbPath,
+                LogText::path($dbPath),
                 $operation,
                 $errorCode,
                 $rawMessage,
@@ -2579,7 +2580,7 @@ class TaskQueueRepository
             $this->logger->error(sprintf(
                 'Database error during "%s" on %s: (%d) %s',
                 $operation,
-                $dbPath,
+                LogText::path($dbPath),
                 $errorCode,
                 $rawMessage,
             ), LogCategory::forClass(self::class));

@@ -6,6 +6,7 @@ namespace App\Library\Scanner;
 
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -146,10 +147,10 @@ final class FileChangeClassifier
                 $this->logger->warning(sprintf(
                     'Skipping %s detection due to edge-hash mismatch old="%s" new="%s"',
                     $reason,
-                    $matchedLive['file_path'],
-                    $scanned->filePath,
+                    LogText::path($matchedLive['file_path']),
+                    LogText::path($scanned->filePath),
                 ), LogChannel::LIBRARY_SCAN);
-                $this->logger->verbose('Treating file as new after rename/move safety checks: ' . $scanned->filePath, LogChannel::LIBRARY_SCAN);
+                $this->logger->verbose('Treating file as new after rename/move safety checks: ' . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
                 return FileClassification::newFile($scanned);
             }
 
@@ -215,7 +216,7 @@ final class FileChangeClassifier
         }
         $this->logger->info(sprintf(
             '%s was replaced by a file of the same size and modification time, so it is read as a new version.',
-            $scanned->filePath,
+            LogText::path($scanned->filePath),
         ), LogChannel::LIBRARY_SCAN);
 
         return FileClassification::changed($hashed, [
@@ -394,7 +395,7 @@ final class FileChangeClassifier
         if ($mediaFileId === null || !$this->episodeSpanCheck->sitsOnItsFirstEpisodeAlone($scanned->filePath, $mediaFileId)) {
             return null;
         }
-        $this->logger->verbose('Moving onto every episode its name gives: ' . $scanned->filePath, LogChannel::LIBRARY_SCAN);
+        $this->logger->verbose('Moving onto every episode its name gives: ' . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
 
         return FileClassification::relinked($scanned, ['media_file_id' => $mediaFileId, 'file_path' => $scanned->filePath]);
     }
@@ -555,7 +556,7 @@ final class FileChangeClassifier
                     $this->logger->debug(sprintf(
                         'Signature source found past %s live copy/copies: "%s"',
                         CountFormatter::format(count($stillPresent)),
-                        $candidate['file_path'],
+                        LogText::path($candidate['file_path']),
                     ), LogChannel::LIBRARY_SCAN);
                 }
 
@@ -575,7 +576,7 @@ final class FileChangeClassifier
                 'Ambiguous signature match skipped: source still exists (%s candidate(s), first="%s") new="%s"',
                 CountFormatter::format(count($stillPresent)),
                 $stillPresent[0],
-                $filePath,
+                LogText::path($filePath),
             ), LogChannel::LIBRARY_SCAN);
         }
 

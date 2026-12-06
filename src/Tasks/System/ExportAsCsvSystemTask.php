@@ -6,6 +6,7 @@ namespace App\Tasks\System;
 
 use App\Config\AppDataRoot;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -74,12 +75,12 @@ final readonly class ExportAsCsvSystemTask implements ExecutableTask
         }
         $dir = AppDataRoot::exportsDir();
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
-            return Result::fileSystemFailure('The exports folder ' . $dir . ' could not be created.')->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('The exports folder ' . LogText::path($dir) . ' could not be created.')->withCategory(LogCategory::forClass(self::class));
         }
         $path = ViewCsvFile::path($context->getJobId());
         $stream = @fopen($path, 'wb');
         if ($stream === false) {
-            return Result::fileSystemFailure('The file ' . $path . ' could not be opened for writing.')->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('The file ' . LogText::path($path) . ' could not be opened for writing.')->withCategory(LogCategory::forClass(self::class));
         }
 
         $reporter->emit('running', 1, 'Reading the view');

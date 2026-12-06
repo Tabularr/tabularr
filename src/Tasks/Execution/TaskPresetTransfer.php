@@ -8,6 +8,7 @@ use App\Core\Database\Migration\Steps\V238TaskOptionKeys;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -180,8 +181,8 @@ final class TaskPresetTransfer
         }
         $this->logger->info(sprintf(
             'Imported the %s preset "%s" with %d option(s) left out.',
-            $preset->taskLabel,
-            $preset->finalName,
+            LogText::name($preset->taskLabel),
+            LogText::name($preset->finalName),
             count($preset->problems),
         ), LogCategory::forClass(self::class));
 

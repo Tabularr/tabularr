@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\StringUtils;
@@ -49,7 +50,7 @@ class SubtitleHelper
 
         return @file_put_contents(WindowsLongPath::forPhp($srtFile), self::PLACEHOLDER_SRT) === strlen(self::PLACEHOLDER_SRT)
             ? Result::success()
-            : Result::fileSystemFailure("The subtitle could not be written\n" . $srtFile . ': ' . PhpErrorMessage::last('the system gave no reason'))
+            : Result::fileSystemFailure("The subtitle could not be written\n" . LogText::path($srtFile) . ': ' . PhpErrorMessage::last('the system gave no reason'))
                 ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -76,7 +77,7 @@ class SubtitleHelper
         }
         $contents = $read->getValue();
         if ($contents === '') {
-            return Result::fileSystemFailure('Could not read file: ' . $assFile);
+            return Result::fileSystemFailure('Could not read file: ' . LogText::path($assFile));
         }
 
         $contents = $this->stringUtils->removeBom($contents);
@@ -136,7 +137,7 @@ class SubtitleHelper
                     }
                     $result[$currentSection][$styleName] = $styleArray;
                 } else {
-                    $this->logger->error($assFile);
+                    $this->logger->error(LogText::path($assFile));
                     return Result::parsingFailure('Error: Can\'t figure out Style: ' . $line);
                 }
             }
@@ -176,7 +177,7 @@ class SubtitleHelper
                     $events['Dialogue'] = $dialogues;
                     $result[$currentSection] = $events;
                 } else {
-                    $this->logger->error($assFile);
+                    $this->logger->error(LogText::path($assFile));
                     return Result::parsingFailure('Error: Can\'t figure out Style: ' . $line);
                 }
             }
@@ -223,14 +224,14 @@ class SubtitleHelper
             return;
         }
         if (!$this->runOptions->isRemoveTempTracks()) {
-            $this->logger->verbose('Warning: cleanup is disabled for temporary file: ' . $path);
+            $this->logger->verbose('Warning: cleanup is disabled for temporary file: ' . LogText::path($path));
 
             return;
         }
-        $this->logger->verbose('Warning: deleting temporary file: ' . $path);
+        $this->logger->verbose('Warning: deleting temporary file: ' . LogText::path($path));
         error_clear_last();
         if (!@unlink(WindowsLongPath::forPhp($path)) && file_exists(WindowsLongPath::forPhp($path))) {
-            $this->logger->warning('A temporary file could not be deleted: ' . $path . ': ' . PhpErrorMessage::last('the system gave no reason'), LogCategory::forClass(self::class));
+            $this->logger->warning('A temporary file could not be deleted: ' . LogText::path($path) . ': ' . PhpErrorMessage::last('the system gave no reason'), LogCategory::forClass(self::class));
         }
     }
 

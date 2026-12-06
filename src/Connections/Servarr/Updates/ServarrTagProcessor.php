@@ -10,6 +10,7 @@ use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
@@ -44,7 +45,7 @@ class ServarrTagProcessor
             $this->logger->warning(sprintf(
                 'Tag "%s" was not added to %s %s %d: it has no letter or digit a tag can keep.',
                 $tag,
-                $context->getConnectionName(),
+                LogText::name($context->getConnectionName()),
                 $entityType,
                 $itemId,
             ), LogCategory::forClass(self::class));
@@ -139,7 +140,7 @@ class ServarrTagProcessor
             $this->logger->warning(sprintf(
                 'Tag "%s" was not removed from %s %s %d: it has no letter or digit a tag can keep.',
                 $tag,
-                $context->getConnectionName(),
+                LogText::name($context->getConnectionName()),
                 $entityType,
                 $itemId,
             ), LogCategory::forClass(self::class));
@@ -281,11 +282,11 @@ class ServarrTagProcessor
         // Read side delegated to the provider.
         $existingId = $this->servarrTagClient->findTagIdByLabel($context, $label);
         if ($existingId !== null) {
-            $this->logger->debug(sprintf('ensureTagExists: "%s" already exists with id=%d.', $label, $existingId), LogCategory::forClass(self::class));
+            $this->logger->debug(sprintf('ensureTagExists: "%s" already exists with id=%d.', LogText::name($label), $existingId), LogCategory::forClass(self::class));
             return $existingId;
         }
 
-        $this->logger->debug(sprintf('ensureTagExists: "%s" not found — creating via POST /tag.', $label), LogCategory::forClass(self::class));
+        $this->logger->debug(sprintf('ensureTagExists: "%s" not found — creating via POST /tag.', LogText::name($label)), LogCategory::forClass(self::class));
 
         // Write side stays here.
         $url = $context->getApiPrefix() . '/tag';
@@ -296,7 +297,7 @@ class ServarrTagProcessor
         );
 
         if (!$create['ok']) {
-            $this->logger->error('Failed to create tag "' . $label . '": HTTP ' . $create['status']);
+            $this->logger->error('Failed to create tag "' . LogText::name($label) . '": HTTP ' . $create['status']);
             return null;
         }
 
@@ -307,7 +308,7 @@ class ServarrTagProcessor
         }
 
         $newId = is_array($newTag) && isset($newTag['id']) ? Cast::toInt($newTag['id']) : null;
-        $this->logger->debug(sprintf('Created new tag "%s" with id=%s.', $label, $newId ?? 'null'), LogCategory::forClass(self::class));
+        $this->logger->debug(sprintf('Created new tag "%s" with id=%s.', LogText::name($label), $newId ?? 'null'), LogCategory::forClass(self::class));
 
         $this->servarrTagClient->invalidate($context);
 

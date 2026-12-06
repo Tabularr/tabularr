@@ -10,6 +10,7 @@ use App\Core\Files\LongNamePolicy;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ListWords;
@@ -202,7 +203,7 @@ class SplitInstallUndo
         if ($recorded !== null) {
             $this->fileTransfer->setModifiedTime($file->tempPath, $recorded->mtime);
         }
-        $this->logger->info('Put back from the trash: ' . $file->tempPath, LogCategory::forClass(self::class));
+        $this->logger->info('Put back from the trash: ' . LogText::path($file->tempPath), LogCategory::forClass(self::class));
 
         return [];
     }

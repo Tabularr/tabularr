@@ -6,6 +6,7 @@ namespace App\Tasks\SubtitleApply;
 
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -581,7 +582,7 @@ readonly class SubtitleApplyRouter
             'trigger_source' => 'manual',
         ])->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($launch->isFailureOrNoOp()) {
-            $this->logger->notice('Apply could not launch ' . $definition->getLabel() . ': ' . $launch->getMessage(), LogChannel::SUBTITLE_APPLY);
+            $this->logger->notice('Apply could not launch ' . LogText::name($definition->getLabel()) . ': ' . $launch->getMessage(), LogChannel::SUBTITLE_APPLY);
             return $route->failed(ReaderMessage::of($launch));
         }
 

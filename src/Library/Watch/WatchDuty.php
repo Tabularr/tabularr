@@ -19,6 +19,7 @@ use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TrashDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
@@ -506,7 +507,7 @@ class WatchDuty implements BackgroundDuty
             $this->lastReExecAt = $this->monotonicClock->now();
         } elseif ($this->targetDeviceChanged
             || $this->scopeSignature($freshTargets, $freshLinks) !== $this->scopeSignature($this->targets, $this->linkRoots)) {
-            $this->logger->verbose('The watched folders changed, so ' . $this->backendName . ' restarts with the new set.', LogCategory::forClass(self::class));
+            $this->logger->verbose('The watched folders changed, so ' . LogText::name($this->backendName) . ' restarts with the new set.', LogCategory::forClass(self::class));
             $this->child->stop();
             $this->child = null;
             $this->targets = $freshTargets;
@@ -524,7 +525,7 @@ class WatchDuty implements BackgroundDuty
             if ($ranFor < self::QUICK_EXIT_SECONDS) {
                 return $this->noteChildFailure(sprintf('%s exited %d s after it started', $this->backendName, $ranFor));
             }
-            $this->logger->warning(sprintf('%s exited after running for %d s. Restarting it.', $this->backendName, $ranFor), LogCategory::forClass(self::class));
+            $this->logger->warning(sprintf('%s exited after running for %d s. Restarting it.', LogText::name($this->backendName), $ranFor), LogCategory::forClass(self::class));
             if (!$this->startChild($this->targets, $this->linkRoots)) {
                 return $this->noteChildFailure($this->backendName . ' could not be started');
             }
@@ -543,7 +544,7 @@ class WatchDuty implements BackgroundDuty
         // exits at once still starts cleanly every time.
         if ($this->consecutiveChildFailures > 0 && ($this->monotonicClock->now() - $this->childStartedAt) >= self::QUICK_EXIT_SECONDS) {
             $this->consecutiveChildFailures = 0;
-            $this->logger->info($this->backendName . ' has stayed up after its earlier failed starts. Watching normally again.', LogCategory::forClass(self::class));
+            $this->logger->info(LogText::name($this->backendName) . ' has stayed up after its earlier failed starts. Watching normally again.', LogCategory::forClass(self::class));
         }
         $quietSeconds = $this->currentDebounceSeconds();
         $debouncer->setDebounceSeconds($quietSeconds);
@@ -584,7 +585,7 @@ class WatchDuty implements BackgroundDuty
                 // the authority on what the library contains.
                 $this->logger->debug('No events since the last spawn — skipping the periodic re-exec.', LogCategory::forClass(self::class));
             } else {
-                $this->logger->debug('Periodic re-exec of ' . $this->backendName . ' (picks up newly-created subtrees).', LogCategory::forClass(self::class));
+                $this->logger->debug('Periodic re-exec of ' . LogText::name($this->backendName) . ' (picks up newly-created subtrees).', LogCategory::forClass(self::class));
                 $child->stop();
                 $this->child = null;
                 if (!$this->startChild($this->targets, $this->linkRoots)) {
@@ -854,7 +855,7 @@ class WatchDuty implements BackgroundDuty
                     $this->logger->notice(sprintf(
                         'Not watching %s, because it has not answered for %d s.%s The watcher keeps watching'
                         . ' any other library folders and adds this one when it answers.',
-                        $path,
+                        LogText::path($path),
                         (int) $silent[$path],
                         PathAnswerWait::promptSuffix($path),
                     ), LogCategory::forClass(self::class));
@@ -863,7 +864,7 @@ class WatchDuty implements BackgroundDuty
             }
             $answersAgain = isset($this->silentPaths[$path]);
             if ($answersAgain) {
-                $this->logger->notice($path . ' answers again, so the watcher checks it and adds it back.', LogCategory::forClass(self::class));
+                $this->logger->notice(LogText::path($path) . ' answers again, so the watcher checks it and adds it back.', LogCategory::forClass(self::class));
             }
             $stat = is_dir($path) ? @stat($path) : false;
             $refusesEntry = $stat !== false && !$this->filePermissions->canEnter($path);
@@ -880,7 +881,7 @@ class WatchDuty implements BackgroundDuty
                 }
                 if ($linked) {
                     $this->logger->notice(
-                        'Not watching the linked folder ' . $path . ', because Tabularr cannot read it.'
+                        'Not watching the linked folder ' . LogText::path($path) . ', because Tabularr cannot read it.'
                         . ' The watcher adds it back when it can read it.',
                         LogCategory::forClass(self::class),
                     );
@@ -896,13 +897,13 @@ class WatchDuty implements BackgroundDuty
                     $devices[$path] = $stat['dev'];
                 }
                 if (isset($this->missingPaths[$path])) {
-                    $this->logger->info($path . ' exists again, so the watcher adds it back and scans it.', LogCategory::forClass(self::class));
+                    $this->logger->info(LogText::path($path) . ' exists again, so the watcher adds it back and scans it.', LogCategory::forClass(self::class));
                     $this->cameBack[$path] = true;
                 } elseif (isset($this->unreadablePaths[$path])) {
-                    $this->logger->info('Tabularr can read ' . $path . ' again, so the watcher adds it back and scans it.', LogCategory::forClass(self::class));
+                    $this->logger->info('Tabularr can read ' . LogText::path($path) . ' again, so the watcher adds it back and scans it.', LogCategory::forClass(self::class));
                     $this->cameBack[$path] = true;
                 } elseif (!$linked && isset($this->targetDevices[$path]) && $this->targetDevices[$path] !== $stat['dev']) {
-                    $this->logger->info($path . ' is on a different filesystem than before, as after a mount or an unmount, so the watcher scans it.', LogCategory::forClass(self::class));
+                    $this->logger->info(LogText::path($path) . ' is on a different filesystem than before, as after a mount or an unmount, so the watcher scans it.', LogCategory::forClass(self::class));
                     $this->targetDeviceChanged = true;
                     $this->cameBack[$path] = true;
                 } elseif ($answersAgain) {
@@ -910,7 +911,7 @@ class WatchDuty implements BackgroundDuty
                 } elseif ($linked && isset($this->linkRootIdentities[$path]) && $this->linkRootIdentities[$path] !== $identities[$path]) {
                     // The backend's open watch stays on the folder it opened, which the link no
                     // longer leads to.
-                    $this->logger->info('The linked folder ' . $path . ' leads to another folder than before, so the watcher restarts with it.', LogCategory::forClass(self::class));
+                    $this->logger->info('The linked folder ' . LogText::path($path) . ' leads to another folder than before, so the watcher restarts with it.', LogCategory::forClass(self::class));
                     $this->targetDeviceChanged = true;
                 }
                 continue;
@@ -921,7 +922,7 @@ class WatchDuty implements BackgroundDuty
             }
             if ($linked) {
                 $this->logger->notice(
-                    'Not watching the linked folder ' . $path . ', because the link or its target is gone.'
+                    'Not watching the linked folder ' . LogText::path($path) . ', because the link or its target is gone.'
                     . ' The watcher adds it back when it opens again.',
                     LogCategory::forClass(self::class),
                 );
@@ -930,7 +931,7 @@ class WatchDuty implements BackgroundDuty
             // A warning, because it becomes an Events row. It is the only one this folder
             // produces until it comes back.
             $this->logger->warning(
-                'Not watching ' . $path . ', because the folder does not exist. The watcher keeps'
+                'Not watching ' . LogText::path($path) . ', because the folder does not exist. The watcher keeps'
                 . ' watching any other library folders and adds this one when it exists again.'
                 . ' Check that the drive or share is mounted.',
                 LogCategory::forClass(self::class),
@@ -953,7 +954,7 @@ class WatchDuty implements BackgroundDuty
             $path = (string) $path;
             if ($this->passedPresence($path)) {
                 $debouncer->touch($path, $now);
-                $this->logger->verbose('Scheduling a watch scan of ' . $path . ', which came back.', LogCategory::forClass(self::class));
+                $this->logger->verbose('Scheduling a watch scan of ' . LogText::path($path) . ', which came back.', LogCategory::forClass(self::class));
             }
         }
         $this->cameBack = [];
@@ -1008,7 +1009,7 @@ class WatchDuty implements BackgroundDuty
     {
         if (PathReachability::isPrivacyRefusal($path)) {
             $this->logger->warning(
-                'Not watching ' . $path . ', because ' . PathReachability::privacyAdvice($path)
+                'Not watching ' . LogText::path($path) . ', because ' . PathReachability::privacyAdvice($path)
                 . ' The watcher keeps watching any other library folders and adds this one when it can read it.',
                 LogCategory::forClass(self::class),
             );
@@ -1020,7 +1021,7 @@ class WatchDuty implements BackgroundDuty
         $joinAdvice = $this->folderAccessAdvice->joinCommands($this->folderAccessAdvice->groupsToJoin([$path]));
 
         $this->logger->warning(
-            'Not watching ' . $path . ', because Tabularr cannot read it.'
+            'Not watching ' . LogText::path($path) . ', because Tabularr cannot read it.'
             . ($owner === '' ? '' : ' It belongs to ' . $owner . '.')
             . ' ' . ($joinAdvice !== '' ? $joinAdvice : 'Check its ownership and permissions.')
             . ' The watcher keeps watching any other library folders and adds this one when it can read it.',
@@ -1114,7 +1115,7 @@ class WatchDuty implements BackgroundDuty
                 $folder = $this->isLinkRoot($eventPath) ? WatchEventMapper::mapToScanFolder($eventPath, $targets) : null;
                 if ($folder !== null) {
                     $debouncer->touch($folder, $now);
-                    $this->logger->verbose('Event queue overflow, scheduling a scan of ' . $folder . '.', LogCategory::forClass(self::class));
+                    $this->logger->verbose('Event queue overflow, scheduling a scan of ' . LogText::path($folder) . '.', LogCategory::forClass(self::class));
                 }
                 continue;
             }
@@ -1163,15 +1164,15 @@ class WatchDuty implements BackgroundDuty
             if ($exclusions->hasIgnoreRules()
                 && $this->eventIsIgnored($exclusions, $tokens, $eventPath)
                 && !$nfoPaths->reads(PathNormalizer::normalize($eventPath))) {
-                $this->logger->debug('Event on an excluded path, ignoring: ' . $eventPath, LogCategory::forClass(self::class));
+                $this->logger->debug('Event on an excluded path, ignoring: ' . LogText::path($eventPath), LogCategory::forClass(self::class));
                 continue;
             }
             $folder = WatchEventMapper::mapToScanFolder($eventPath, $targets);
             if ($folder === null) {
-                $this->logger->debug('Event outside any watched path, ignoring: ' . $eventPath, LogCategory::forClass(self::class));
+                $this->logger->debug('Event outside any watched path, ignoring: ' . LogText::path($eventPath), LogCategory::forClass(self::class));
                 continue;
             }
-            $this->logger->debug('Event → title folder ' . $folder, LogCategory::forClass(self::class));
+            $this->logger->debug('Event → title folder ' . LogText::path($folder), LogCategory::forClass(self::class));
             $debouncer->touch($folder, $now);
             $this->settleCheck()->noteEvent($folder, $eventPath);
         }
@@ -1355,7 +1356,7 @@ class WatchDuty implements BackgroundDuty
             // would wait as long again in the runner, so the look waits for the next pass.
             if ($answer !== PathAnswer::Answered || $silences->answeredLate($askFor[$folder])) {
                 $settleCheck->postpone($folder, $now);
-                $this->logger->debug($folder . ($answer === PathAnswer::Silent
+                $this->logger->debug(LogText::path($folder) . ($answer === PathAnswer::Silent
                     ? ' does not answer, so the look at its files waits until it does.'
                     : ' was not checked, so the look at its files waits until it answers.'), LogCategory::forClass(self::class));
                 continue;
@@ -1369,14 +1370,14 @@ class WatchDuty implements BackgroundDuty
             if ($outcome === WatchSettleOutcome::Changing) {
                 $this->logger->debug(sprintf(
                     'A file under %s changed since the last look, so the watcher looks again in %d s.',
-                    $folder,
+                    LogText::path($folder),
                     $settleCheck->gapSeconds(),
                 ), LogCategory::forClass(self::class));
             } elseif ($outcome === WatchSettleOutcome::Settled) {
-                $this->logger->debug('The files under ' . $folder . ' stopped changing, so the watcher scans it again.', LogCategory::forClass(self::class));
+                $this->logger->debug('The files under ' . LogText::path($folder) . ' stopped changing, so the watcher scans it again.', LogCategory::forClass(self::class));
                 $settled[] = $folder;
             } elseif ($outcome === WatchSettleOutcome::UnchangedThroughTail) {
-                $this->logger->debug('The files under ' . $folder . ' stayed unchanged after their rescan, so the watcher stops looking at them.', LogCategory::forClass(self::class));
+                $this->logger->debug('The files under ' . LogText::path($folder) . ' stayed unchanged after their rescan, so the watcher stops looking at them.', LogCategory::forClass(self::class));
             }
         }
 
@@ -1417,9 +1418,9 @@ class WatchDuty implements BackgroundDuty
             if ($this->monotonicClock->now() - $startedAt > SettingsRegistry::PATH_ANSWER_PATIENCE_SECONDS) {
                 $this->logger->debug(sprintf(
                     'Reading %s took longer than %d s, so the watcher reads no more files under %s until its next look.',
-                    $path,
+                    LogText::path($path),
                     (int) SettingsRegistry::PATH_ANSWER_PATIENCE_SECONDS,
-                    $folder,
+                    LogText::path($folder),
                 ), LogCategory::forClass(self::class));
 
                 return ['values' => $values, 'complete' => false];
@@ -1515,7 +1516,7 @@ class WatchDuty implements BackgroundDuty
             if ($active->isSuccess() && $active->getValue()) {
                 $debouncer->touch($folder, $now);
                 $this->logger->debug(
-                    'A running task is writing under ' . $folder
+                    'A running task is writing under ' . LogText::path($folder)
                     . ' — deferring its scan until the task finishes.',
                     LogCategory::forClass(self::class),
                 );
@@ -1574,7 +1575,7 @@ class WatchDuty implements BackgroundDuty
             $answer = $silences->answerOf($askFor[$folder]);
             if ($answer !== PathAnswer::Answered) {
                 $debouncer->touch($folder, $now);
-                $this->logger->debug($folder . ($answer === PathAnswer::Silent
+                $this->logger->debug(LogText::path($folder) . ($answer === PathAnswer::Silent
                     ? ' does not answer, so its scan waits until it does.'
                     : ' was not checked, so its scan waits until it answers.'), LogCategory::forClass(self::class));
                 continue;
@@ -1636,7 +1637,7 @@ class WatchDuty implements BackgroundDuty
                 // The library settings changed while the folder sat out its debounce
                 // window, so nothing here is watched.
                 $this->logger->debug(
-                    $folder . ' is gone and no watched path covers it any more — nothing to scan.',
+                    LogText::path($folder) . ' is gone and no watched path covers it any more — nothing to scan.',
                     LogCategory::forClass(self::class),
                 );
                 continue;
@@ -1647,7 +1648,7 @@ class WatchDuty implements BackgroundDuty
                 // underneath a live watcher, and the silence that follows, with no scans and
                 // no errors, is the watcher looking healthy while doing nothing.
                 $this->logger->warning(
-                    $folder . ' is gone, but so is the watched path it lives under (' . $root
+                    LogText::path($folder) . ' is gone, but so is the watched path it lives under (' . $root
                     . '). Treating this as unreachable storage rather than a deletion, and scanning nothing. '
                     . 'Check that the drive or share is still mounted.',
                     LogCategory::forClass(self::class),
@@ -1656,7 +1657,7 @@ class WatchDuty implements BackgroundDuty
             }
 
             $this->logger->verbose(
-                $folder . ' no longer exists — scanning it anyway so the files indexed'
+                LogText::path($folder) . ' no longer exists — scanning it anyway so the files indexed'
                 . ' under it are reconciled as deleted.',
                 LogCategory::forClass(self::class),
             );
@@ -1740,13 +1741,13 @@ class WatchDuty implements BackgroundDuty
             // getStatus() rather than isFailure(), because the isFailureOrNoOp() narrowing
             // to never trips PHPStan's ImpossibleCheckType analysis of isFailure().
             if ($launch->getStatus() === ResultStatus::Failure) {
-                $this->logger->warning('Scan launch failed for ' . $pathLabel . ': ' . $launch->getMessage(), LogCategory::forClass(self::class));
+                $this->logger->warning('Scan launch failed for ' . LogText::name($pathLabel) . ': ' . $launch->getMessage(), LogCategory::forClass(self::class));
                 return false;
             }
-            $this->logger->debug('Scan already active for ' . $pathLabel . ' — skipped.', LogCategory::forClass(self::class));
+            $this->logger->debug('Scan already active for ' . LogText::name($pathLabel) . ' — skipped.', LogCategory::forClass(self::class));
             return true;
         }
-        $this->logger->verbose('Enqueued watch-triggered scan of ' . $pathLabel . '.', LogCategory::forClass(self::class));
+        $this->logger->verbose('Enqueued watch-triggered scan of ' . LogText::name($pathLabel) . '.', LogCategory::forClass(self::class));
 
         return true;
     }
@@ -1887,18 +1888,18 @@ class WatchDuty implements BackgroundDuty
                 $this->logger->warning(sprintf(
                     'Not watching %s, because %s The watcher keeps watching the paths that fit. Raise'
                     . ' fs.inotify.max_user_watches as ' . SettingsPath::Status->value . ' shows, or turn monitoring off for a path.',
-                    $measure->path,
+                    LogText::path($measure->path),
                     isset($this->evictedPaths[$measure->path])
                         ? 'the kernel refused a watch while the watcher started it, so another program of this account holds watches too.'
                         : sprintf(
                             'its %s folders would pass the inotify watch limit of %s, of which the other watched paths use %s.',
-                            $measure->directoriesLabel(),
+                            LogText::name($measure->directoriesLabel()),
                             CountFormatter::format($limit),
                             CountFormatter::format($fill['used']),
                         ),
                 ), LogCategory::forClass(self::class));
             } elseif ($measure->state === WatchPathState::Watched && isset($this->unfitPaths[$measure->path])) {
-                $this->logger->info($measure->path . ' fits under the inotify watch limit again, so the watcher watches it.', LogCategory::forClass(self::class));
+                $this->logger->info(LogText::path($measure->path) . ' fits under the inotify watch limit again, so the watcher watches it.', LogCategory::forClass(self::class));
             }
         }
         $this->unfitPaths = $unfit;
@@ -1998,7 +1999,7 @@ class WatchDuty implements BackgroundDuty
         $this->logger->debug(sprintf(
             'Watching %s, %s folders (limit %d): %s',
             $pathCount,
-            $this->directoryCountLabel,
+            LogText::name($this->directoryCountLabel),
             $limit,
             $pathList,
         ), LogCategory::forClass(self::class));

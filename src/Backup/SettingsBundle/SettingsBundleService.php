@@ -29,6 +29,7 @@ use App\Core\Database\Migration\Steps\V303RenameFilesTaskName;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
@@ -2014,7 +2015,7 @@ class SettingsBundleService
             $saved = $this->appSettingsRepository->upsertRaw($key, Json::encodeValue($list) ?? '[]')
                 ->log($this->resultHandler, __METHOD__);
             if ($saved->isFailure()) {
-                return Result::databaseFailure('Could not save ' . $name . ': ' . ReaderMessage::of($saved))->withFailureReason(MessageAudience::Reader)->withCause($saved)->withCategory(LogCategory::forClass(self::class));
+                return Result::databaseFailure('Could not save ' . LogText::name($name) . ': ' . ReaderMessage::of($saved))->withFailureReason(MessageAudience::Reader)->withCause($saved)->withCategory(LogCategory::forClass(self::class));
             }
             $count += count($list);
         }
@@ -2754,7 +2755,7 @@ class SettingsBundleService
                 );
             $saved->log($this->resultHandler, __METHOD__);
             if ($saved->isFailure()) {
-                return Result::databaseFailure('Could not save schedule ' . $name . ': ' . ReaderMessage::of($saved))->withFailureReason(MessageAudience::Reader)->withCause($saved)->withCategory(LogCategory::forClass(self::class));
+                return Result::databaseFailure('Could not save schedule ' . LogText::name($name) . ': ' . ReaderMessage::of($saved))->withFailureReason(MessageAudience::Reader)->withCause($saved)->withCategory(LogCategory::forClass(self::class));
             }
             if (!$isSealed) {
                 self::noteSchedule($switchedOff, $here === null ? Cast::toInt($saved->getValue()) : $here->id, $name, $enabled, $here?->enabled);
@@ -3050,7 +3051,7 @@ class SettingsBundleService
         }
         $off = $this->scheduleRepository->setEnabled($here->id, false)->log($this->resultHandler, __METHOD__);
         if ($off->isFailure()) {
-            return Result::databaseFailure('Could not save schedule ' . $here->scheduleName . ': ' . ReaderMessage::of($off))->withFailureReason(MessageAudience::Reader)->withCause($off)->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure('Could not save schedule ' . LogText::name($here->scheduleName) . ': ' . ReaderMessage::of($off))->withFailureReason(MessageAudience::Reader)->withCause($off)->withCategory(LogCategory::forClass(self::class));
         }
         self::noteSchedule($switchedOff, $here->id, $here->scheduleName, false, true);
 
@@ -3155,7 +3156,7 @@ class SettingsBundleService
 
             $existingId = $this->triggerRepository->findIdByName($name)->log($this->resultHandler, __METHOD__);
             if ($existingId->isFailure()) {
-                return Result::databaseFailure('Could not look up trigger ' . $name . ': ' . ReaderMessage::of($existingId))->withFailureReason(MessageAudience::Reader)->withCause($existingId)->withCategory(LogCategory::forClass(self::class));
+                return Result::databaseFailure('Could not look up trigger ' . LogText::name($name) . ': ' . ReaderMessage::of($existingId))->withFailureReason(MessageAudience::Reader)->withCause($existingId)->withCategory(LogCategory::forClass(self::class));
             }
             $uid = $existingId->getValue() > 0 || $fileUid === '' || !$this->triggerRepository->getByUid($fileUid)->isFileNotFoundFailure() ? '' : $fileUid;
             $saved = $this->saveImportedTrigger($existingId->getValue(), $uid, $name, $source, $taskKey, $presets['ids'], $connectionKey, $isSealed, $switchedOff);
@@ -3164,7 +3165,7 @@ class SettingsBundleService
                 continue;
             }
             if ($saved->isFailure()) {
-                return Result::databaseFailure('Could not save trigger ' . $name . ': ' . ReaderMessage::of($saved))->withFailureReason(MessageAudience::Reader)->withCause($saved)->withCategory(LogCategory::forClass(self::class));
+                return Result::databaseFailure('Could not save trigger ' . LogText::name($name) . ': ' . ReaderMessage::of($saved))->withFailureReason(MessageAudience::Reader)->withCause($saved)->withCategory(LogCategory::forClass(self::class));
             }
             $imported++;
             // A trigger of a task that a trigger can no longer start is imported, because a person

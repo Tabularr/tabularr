@@ -14,6 +14,7 @@ use App\Core\Events\EventEntry;
 use App\Core\Events\EventRepository;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -85,7 +86,7 @@ final class SettingsEventsController
     {
         if (!$this->config->fileSettingBool('development_mode')) {
             // An expected condition rather than a fault, so a notice, as every developer surface.
-            $this->logger->notice('Developer surface requested while development_mode is off path=' . $request->getPath(), LogCategory::forClass(self::class));
+            $this->logger->notice('Developer surface requested while development_mode is off path=' . LogText::path($request->getPath()), LogCategory::forClass(self::class));
 
             return Response::json(['ok' => false, 'error' => 'Route not found'], 404);
         }

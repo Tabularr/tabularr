@@ -11,6 +11,7 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ScanRequests;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Progress\NullWorkProgress;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\CountFormatter;
@@ -151,7 +152,7 @@ final class UnlistedFileRescans
         if ($wait !== null) {
             $this->logger->verbose(sprintf(
                 'Asked %s to rescan each of %s titles rather than its whole library, because %s.',
-                $connection->name,
+                LogText::name($connection->name),
                 CountFormatter::format(count($titlePaths)),
                 $wait,
             ), LogCategory::forClass(self::class));
@@ -166,7 +167,7 @@ final class UnlistedFileRescans
         $this->owedReads->markRescanned($titlePaths)->log($this->resultHandler, __METHOD__);
         $this->logger->verbose(sprintf(
             'Asked %s to rescan its whole library, because %s of the %s titles it holds have a changed file it did not list. The next scans read them again.',
-            $connection->name,
+            LogText::name($connection->name),
             CountFormatter::format(count($titlePaths)),
             CountFormatter::format($heldTitles),
         ), LogCategory::forClass(self::class));

@@ -7,6 +7,7 @@ namespace App\Tasks\User\Check;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
@@ -99,7 +100,7 @@ class CheckVideoTruncation extends AbstractBatchProcessor
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
-        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
         $secondsFromEnd = max(0.1, Cast::toFloat(
             $this->taskRunOptions->get('probe_seconds_from_end', self::DEFAULT_PROBE_SECONDS_FROM_END),
             self::DEFAULT_PROBE_SECONDS_FROM_END,

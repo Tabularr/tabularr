@@ -11,6 +11,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -251,7 +252,7 @@ class UnreadableScanPathRepository
             )->withCategory(LogCategory::forClass(self::class));
         }
 
-        $this->logger->debug('Cleared unreadable scan path: ' . $path, LogCategory::forClass(self::class));
+        $this->logger->debug('Cleared unreadable scan path: ' . LogText::path($path), LogCategory::forClass(self::class));
 
         return Result::success('Unreadable scan path cleared.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));

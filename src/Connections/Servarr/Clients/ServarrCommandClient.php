@@ -8,6 +8,7 @@ use App\Connections\Servarr\Models\ServarrCommand;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrScheduledRefreshes;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -55,7 +56,7 @@ class ServarrCommandClient extends AbstractServarrClient
             LogLevel::Notice,
         );
         if ($body === null) {
-            return Result::commandFailure('Could not read command ' . $commandId . ' from ' . $context->getConnectionName() . '.');
+            return Result::commandFailure('Could not read command ' . $commandId . ' from ' . LogText::name($context->getConnectionName()) . '.');
         }
 
         return $this->toCommand($body, 'GET /command/' . $commandId);
@@ -73,7 +74,7 @@ class ServarrCommandClient extends AbstractServarrClient
     {
         $rows = $this->getJsonList($context, $context->getApiPrefix() . '/command', 'Could not read the command queue', LogLevel::Notice);
         if ($rows === null) {
-            return Result::commandFailure('Could not read the command queue of ' . $context->getConnectionName() . '.', LogLevel::Notice);
+            return Result::commandFailure('Could not read the command queue of ' . LogText::name($context->getConnectionName()) . '.', LogLevel::Notice);
         }
 
         $idField = $context->getIdField();
@@ -95,10 +96,10 @@ class ServarrCommandClient extends AbstractServarrClient
 
         return Result::successWithArray($commands, sprintf(
             '%s has %s unfinished %s command(s) for %s %d.',
-            $context->getConnectionName(),
+            LogText::name($context->getConnectionName()),
             CountFormatter::format(count($commands)),
-            $name,
-            $context->getEntityLabel(),
+            LogText::name($name),
+            LogText::name($context->getEntityLabel()),
             $itemId,
         ), LogLevel::Debug);
     }
@@ -114,7 +115,7 @@ class ServarrCommandClient extends AbstractServarrClient
     {
         $rows = $this->getJsonList($context, $context->getApiPrefix() . '/command', 'Could not read the command queue', LogLevel::Notice);
         if ($rows === null) {
-            return Result::commandFailure('Could not read the command queue of ' . $context->getConnectionName() . '.', LogLevel::Notice);
+            return Result::commandFailure('Could not read the command queue of ' . LogText::name($context->getConnectionName()) . '.', LogLevel::Notice);
         }
 
         $moves = [];
@@ -134,7 +135,7 @@ class ServarrCommandClient extends AbstractServarrClient
 
         return Result::successWithArray($moves, sprintf(
             '%s has %s unfinished move command(s).',
-            $context->getConnectionName(),
+            LogText::name($context->getConnectionName()),
             CountFormatter::format(count($moves)),
         ), LogLevel::Debug);
     }
@@ -149,7 +150,7 @@ class ServarrCommandClient extends AbstractServarrClient
     {
         $rows = $this->getJsonList($context, $context->getApiPrefix() . '/command', 'Could not read the command queue', LogLevel::Notice);
         if ($rows === null) {
-            return Result::commandFailure('Could not read the command queue of ' . $context->getConnectionName() . '.', LogLevel::Notice);
+            return Result::commandFailure('Could not read the command queue of ' . LogText::name($context->getConnectionName()) . '.', LogLevel::Notice);
         }
 
         $newest = null;
@@ -165,7 +166,7 @@ class ServarrCommandClient extends AbstractServarrClient
         }
 
         return $newest === null
-            ? Result::commandFailure(sprintf('%s lists no move of %s ID %d.', $context->getConnectionName(), $context->getEntityLabel(), $itemId), LogLevel::Notice)
+            ? Result::commandFailure(sprintf('%s lists no move of %s ID %d.', LogText::name($context->getConnectionName()), LogText::name($context->getEntityLabel()), $itemId), LogLevel::Notice)
             : Result::successWithObject($newest, 'Found the move.', LogLevel::Debug);
     }
 
@@ -182,7 +183,7 @@ class ServarrCommandClient extends AbstractServarrClient
     {
         $rows = $this->getJsonList($context, $context->getApiPrefix() . '/command', 'Could not read the command queue', LogLevel::Notice);
         if ($rows === null) {
-            return Result::commandFailure('Could not read the command queue of ' . $context->getConnectionName() . '.', LogLevel::Notice);
+            return Result::commandFailure('Could not read the command queue of ' . LogText::name($context->getConnectionName()) . '.', LogLevel::Notice);
         }
 
         $name = $context->getMeta()->refreshCommand;
@@ -209,9 +210,9 @@ class ServarrCommandClient extends AbstractServarrClient
 
         return Result::successWithObject(new ServarrScheduledRefreshes($newest, $passes), sprintf(
             '%s lists %s scheduled %s pass(es), the newest command being %d.',
-            $context->getConnectionName(),
+            LogText::name($context->getConnectionName()),
             CountFormatter::format(count($passes)),
-            $name,
+            LogText::name($name),
             $newest,
         ), LogLevel::Debug);
     }

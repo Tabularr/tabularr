@@ -7,6 +7,7 @@ namespace App\Web\Repositories;
 use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -56,7 +57,7 @@ final readonly class PresetTemplateRepository
         $files = glob($dir . '/*.json');
         if ($files === false) {
             return Result::runtimeFailure(
-                sprintf('glob() failed for folder "%s".', $dir),
+                sprintf('glob() failed for folder "%s".', LogText::path($dir)),
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -121,13 +122,13 @@ final readonly class PresetTemplateRepository
 
         $raw = @file_get_contents($filePath);
         if ($raw === false) {
-            $this->logger->debug('Skipping unreadable template file: ' . $filePath, LogCategory::forClass(self::class));
+            $this->logger->debug('Skipping unreadable template file: ' . LogText::path($filePath), LogCategory::forClass(self::class));
             return null;
         }
 
         $decoded = Json::decodeValue($raw, $jsonError);
         if (!is_array($decoded)) {
-            $this->logger->debug('Skipping file with invalid JSON: ' . $filePath, LogCategory::forClass(self::class));
+            $this->logger->debug('Skipping file with invalid JSON: ' . LogText::path($filePath), LogCategory::forClass(self::class));
             return null;
         }
 
@@ -141,7 +142,7 @@ final readonly class PresetTemplateRepository
         if (!is_string($rawCategory) || trim($rawCategory) === ''
             || !is_string($rawDescription) || trim($rawDescription) === ''
             || !is_array($rawKeywords) || !array_is_list($rawKeywords)) {
-            $this->logger->debug('Skipping template with invalid category, description or keywords: ' . $filePath, LogCategory::forClass(self::class));
+            $this->logger->debug('Skipping template with invalid category, description or keywords: ' . LogText::path($filePath), LogCategory::forClass(self::class));
             return null;
         }
         $category = trim($rawCategory);
@@ -149,7 +150,7 @@ final readonly class PresetTemplateRepository
         $keywords = [];
         foreach ($rawKeywords as $keyword) {
             if (!is_string($keyword) || trim($keyword) === '') {
-                $this->logger->debug('Skipping template with invalid keyword: ' . $filePath, LogCategory::forClass(self::class));
+                $this->logger->debug('Skipping template with invalid keyword: ' . LogText::path($filePath), LogCategory::forClass(self::class));
                 return null;
             }
             $keywords[] = trim($keyword);
@@ -161,7 +162,7 @@ final readonly class PresetTemplateRepository
         if ($presetType === '' || $name === '') {
             $this->logger->debug(sprintf(
                 'Skipping file "%s". Missing preset_type or name.',
-                $filePath,
+                LogText::path($filePath),
             ), LogCategory::forClass(self::class));
             return null;
         }

@@ -10,6 +10,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -237,7 +238,7 @@ class ApiTokenRepository
         if ($stored !== '' && $token->pathMappings === [] && !isset($this->warnedMalformedMappings[$token->id])) {
             $this->warnedMalformedMappings[$token->id] = true;
             $this->logger->warning(
-                'Token "' . $token->label . '" (id ' . $token->id . ') has a stored '
+                'Token "' . LogText::name($token->label) . '" (id ' . $token->id . ') has a stored '
                 . 'path_mappings_json value that decoded to no usable rules; its paths are being passed through '
                 . 'untranslated. Recreate the token to set them again.',
                 LogCategory::forClass(self::class),

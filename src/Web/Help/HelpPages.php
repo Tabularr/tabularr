@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Help;
 
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -64,7 +65,7 @@ final class HelpPages
         clearstatcache(true, $file);
         $time = is_file($file) ? filemtime($file) : false;
         if ($time === false) {
-            return Result::fileNotFoundFailure('No help pages are built at ' . $this->dir);
+            return Result::fileNotFoundFailure('No help pages are built at ' . LogText::path($this->dir));
         }
         if ($this->index !== null && $time === $this->indexTime) {
             return Result::successWithObject($this->index);
@@ -74,7 +75,7 @@ final class HelpPages
         $data = $json === false ? null : Json::decodeValue($json, $error);
         $index = is_array($data) && ($data['format'] ?? null) === self::FORMAT ? HelpIndex::fromArray($data) : null;
         if ($index === null) {
-            return Result::invalidJsonFailure('The help index at ' . $file . ' is not a format ' . self::FORMAT . ' index: ' . ($error ?? 'it has another shape'));
+            return Result::invalidJsonFailure('The help index at ' . LogText::path($file) . ' is not a format ' . self::FORMAT . ' index: ' . ($error ?? 'it has another shape'));
         }
 
         $this->index = $index;
@@ -100,13 +101,13 @@ final class HelpPages
 
         $entry = $index->getValue()->find($path);
         if ($entry === null) {
-            return Result::fileNotFoundFailure('No help page has the path ' . $path, LogLevel::Notice);
+            return Result::fileNotFoundFailure('No help page has the path ' . LogText::path($path), LogLevel::Notice);
         }
 
         $file = $this->dir . '/pages/' . $entry->path . '.html';
         $html = is_file($file) ? file_get_contents($file) : false;
         if ($html === false) {
-            return Result::fileNotFoundFailure('The help page ' . $entry->path . ' has no fragment at ' . $file);
+            return Result::fileNotFoundFailure('The help page ' . LogText::path($entry->path) . ' has no fragment at ' . LogText::path($file));
         }
 
         return Result::successWithObject(new HelpPage($entry, $html));
@@ -132,7 +133,7 @@ final class HelpPages
         $json  = is_file($file) ? file_get_contents($file) : false;
         $texts = $json === false ? null : Json::decodeValue($json, $error);
         if (!is_array($texts)) {
-            return Result::invalidJsonFailure('The text of the help pages cannot be read from ' . $file . ': ' . ($error ?? 'it is missing or no list'));
+            return Result::invalidJsonFailure('The text of the help pages cannot be read from ' . LogText::path($file) . ': ' . ($error ?? 'it is missing or no list'));
         }
 
         $byPath = [];

@@ -12,6 +12,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -196,13 +197,13 @@ final class TitleAppTagEditService
             $name = RowCast::string($row->getValue()['name'] ?? null);
             $gateway = $this->gateways->forProvider($type);
             if ($gateway === null) {
-                return Result::invalidArgumentFailure(sprintf('%s has no tags Tabularr edits.', $name));
+                return Result::invalidArgumentFailure(sprintf('%s has no tags Tabularr edits.', LogText::name($name)));
             }
             $mediaManager = ConnectionRole::forType($type) === ConnectionRole::MediaManager;
             if ($mediaManager) {
                 foreach ([...$change->add, ...$change->remove] as $key) {
                     if (!ctype_digit($key)) {
-                        return Result::invalidArgumentFailure(sprintf('%s names its tags by number.', $name));
+                        return Result::invalidArgumentFailure(sprintf('%s names its tags by number.', LogText::name($name)));
                     }
                 }
             }
@@ -211,7 +212,7 @@ final class TitleAppTagEditService
                 return $items;
             }
             if ($items->getValue() === []) {
-                return Result::invalidArgumentFailure(sprintf('%s does not hold this title.', $name));
+                return Result::invalidArgumentFailure(sprintf('%s does not hold this title.', LogText::name($name)));
             }
             $targets[] = [
                 'change' => $change,
@@ -297,7 +298,7 @@ final class TitleAppTagEditService
         $where = $outcome->heldElsewhere[$mediaTitleId] ?? null;
         if ($where !== null) {
             $reason = $where . ' A copy sends no tags, so edit them from the title in that folder.';
-            $this->logger->info(sprintf('Tag %s was not sent to %s from title %d. %s', $tag->label, $target['name'], $mediaTitleId, $reason), LogCategory::forClass(self::class));
+            $this->logger->info(sprintf('Tag %s was not sent to %s from title %d. %s', LogText::name($tag->label), LogText::name($target['name']), $mediaTitleId, $reason), LogCategory::forClass(self::class));
 
             return $request->failed($reason);
         }

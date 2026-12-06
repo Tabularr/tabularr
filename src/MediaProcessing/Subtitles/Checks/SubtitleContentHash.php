@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Checks;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -41,7 +42,7 @@ final class SubtitleContentHash
             $last = error_get_last();
 
             return Result::fileSystemFailure(
-                'Could not read the subtitle file to hash it: ' . $path . ($last === null ? '' : ': ' . $last['message']),
+                'Could not read the subtitle file to hash it: ' . LogText::path($path) . ($last === null ? '' : ': ' . $last['message']),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

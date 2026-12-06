@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Audio\Processors;
 
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRedactor;
@@ -90,7 +91,7 @@ class AudioExtractorProcessor
         foreach ($tracks as $track) {
             $audioFilePath = $track->getAudioFile()->getRealPath();
             if (!file_exists(WindowsLongPath::forPhp($audioFilePath))) {
-                return Result::commandFailure('Failed to extract audio track: ' . $audioFilePath);
+                return Result::commandFailure('Failed to extract audio track: ' . LogText::path($audioFilePath));
             }
 
             // The extracted file has to be audio.
@@ -147,7 +148,7 @@ class AudioExtractorProcessor
         foreach ($tracks as $track) {
             $audioFilePath = $track->getAudioFile()->getRealPath();
             if (!file_exists(WindowsLongPath::forPhp($audioFilePath))) {
-                return Result::commandFailure('Failed to extract audio track: ' . $audioFilePath);
+                return Result::commandFailure('Failed to extract audio track: ' . LogText::path($audioFilePath));
             }
 
             // The extracted file has to be audio.

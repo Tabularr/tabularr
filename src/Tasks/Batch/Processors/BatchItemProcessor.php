@@ -12,6 +12,7 @@ use App\Core\Files\TransferFailure;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\Logger;
+use App\Core\Logging\LogText;
 use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -262,7 +263,7 @@ class BatchItemProcessor
      */
     public function processBatchPaths(array $paths, string $mode, string $label, array $meta = []): void
     {
-        $this->logger->verbose('Processing batch: ' . $label);
+        $this->logger->verbose('Processing batch: ' . LogText::name($label));
 
         $taskRunFiles = [];
         $skippedItems = [];
@@ -707,7 +708,7 @@ class BatchItemProcessor
             if ($silentShare !== '') {
                 return $this->failOnSilentShare($taskRunFile->getRealPath(), $silentShare);
             }
-            $this->logger->warning('File not found: ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+            $this->logger->warning('File not found: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
             return ProcessOutcome::skipped()->withReport(FileReport::summary(FileReport::REASON_NOT_FOUND));
         }
 

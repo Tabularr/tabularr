@@ -105,20 +105,30 @@ $clearedEmpty = $showsClearedFiles && empty($files) && !$searching;
         <div class="task-monitor-placeholder" id="task-monitor-empty-state">
             <?= EmptyState::open(large: true, plain: true) ?>
                 <?php if ($clearedEmpty): ?>
-                    <span class="empty-state__title" id="task-monitor-noops-cleared">Skipped and unchanged files cleared</span>
-                    <span class="empty-state__hint"><?= ViewEscape::escape($clearedNote) ?></span>
+                    <?= EmptyState::textOpen() ?>
+                        <span class="empty-state__title" id="task-monitor-noops-cleared">Skipped and unchanged files cleared</span>
+                        <span class="empty-state__hint"><?= ViewEscape::escape($clearedNote) ?></span>
+                    <?= EmptyState::textClose() ?>
                 <?php elseif ($searching || $tab !== TaskMonitorTab::All): ?>
-                    <span class="empty-state__title"><?= $searching ? 'No files match this search' : 'No files in this tab' ?></span>
-                    <span class="empty-state__hint">This run has <?= ViewEscape::escape(CountFormatter::withNoun($runTotal, 'file', 'files')) ?> in <?= OptionName::html('All') ?>.</span>
+                    <?= EmptyState::textOpen() ?>
+                        <span class="empty-state__title"><?= $searching ? 'No files match this search' : 'No files in this tab' ?></span>
+                        <span class="empty-state__hint">This run has <?= ViewEscape::escape(CountFormatter::withNoun($runTotal, 'file', 'files')) ?> in <?= OptionName::html('All') ?>.</span>
+                    <?= EmptyState::textClose() ?>
                 <?php elseif ($status === 'queued' || $status === 'starting'): ?>
-                    <span class="empty-state__title"><?= $status === 'queued' ? 'Task queued' : 'Task starting' ?></span>
-                    <span class="empty-state__hint">File discovery begins when the worker starts this task.</span>
+                    <?= EmptyState::textOpen() ?>
+                        <span class="empty-state__title"><?= $status === 'queued' ? 'Task queued' : 'Task starting' ?></span>
+                        <span class="empty-state__hint">File discovery begins when the worker starts this task.</span>
+                    <?= EmptyState::textClose() ?>
                 <?php elseif ($isActive && $runTotal === 0): ?>
-                    <?= EmptyState::busyTitle('Finding files') ?>
-                    <span class="empty-state__hint">The file list appears here as the task finds its files.</span>
+                    <?= EmptyState::textOpen() ?>
+                        <?= EmptyState::busyTitle('Finding files') ?>
+                        <span class="empty-state__hint">The file list appears here as the task finds its files.</span>
+                    <?= EmptyState::textClose() ?>
                 <?php elseif ($status === 'failed' || $status === 'canceled'): ?>
-                    <span class="empty-state__title"><?= $status === 'failed' ? 'Task failed' : 'Task canceled' ?></span>
-                    <span class="empty-state__hint">This task recorded no file results.</span>
+                    <?= EmptyState::textOpen() ?>
+                        <span class="empty-state__title"><?= $status === 'failed' ? 'Task failed' : 'Task canceled' ?></span>
+                        <span class="empty-state__hint">This task recorded no file results.</span>
+                    <?= EmptyState::textClose() ?>
                 <?php else: ?>
                     <?php
                     // An empty or missing pool renders no <img> rather than a static
@@ -135,14 +145,20 @@ $clearedEmpty = $showsClearedFiles && empty($files) && !$searching;
                              alt="" width="500" height="300"></span>
                     <?php endif; ?>
                     <?php if ($resultProfile === 'system'): ?>
-                        <span class="empty-state__title">Task complete</span>
-                        <span class="empty-state__hint">No item details are available for this task.</span>
+                        <?= EmptyState::textOpen() ?>
+                            <span class="empty-state__title">Task complete</span>
+                            <span class="empty-state__hint">No item details are available for this task.</span>
+                        <?= EmptyState::textClose() ?>
                     <?php elseif ($scopeFileCount > 0): ?>
-                        <span class="empty-state__title">No files matched this task</span>
-                        <span class="empty-state__hint"><?= ViewEscape::escape(CountFormatter::withNoun($scopeFileCount, 'file was', 'files were')) ?> found in the selected location, but none matched this task's input rules.</span>
+                        <?= EmptyState::textOpen() ?>
+                            <span class="empty-state__title">No files matched this task</span>
+                            <span class="empty-state__hint"><?= ViewEscape::escape(CountFormatter::withNoun($scopeFileCount, 'file was', 'files were')) ?> found in the selected location, but none matched this task's input rules.</span>
+                        <?= EmptyState::textClose() ?>
                     <?php else: ?>
-                        <span class="empty-state__title">No files found</span>
-                        <span class="empty-state__hint">No files were found in the selected location.</span>
+                        <?= EmptyState::textOpen() ?>
+                            <span class="empty-state__title">No files found</span>
+                            <span class="empty-state__hint">No files were found in the selected location.</span>
+                        <?= EmptyState::textClose() ?>
                     <?php endif; ?>
                 <?php endif; ?>
             <?= EmptyState::close() ?>

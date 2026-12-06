@@ -8,6 +8,7 @@ use App\Core\Files\DiskOps;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -152,7 +153,7 @@ final class MediaTreeService
 
                 $this->logger->debug(sprintf(
                     'Pre-expanded title path=%s depth=%d rows=%s',
-                    $jumpPath,
+                    LogText::path($jumpPath),
                     $preExpandDepth,
                     CountFormatter::format(count($treeRows)),
                 ), LogCategory::forClass(self::class));
@@ -186,7 +187,7 @@ final class MediaTreeService
 
                 $this->logger->debug(sprintf(
                     'Immediate children for path=%s rows=%s',
-                    $jumpPath,
+                    LogText::path($jumpPath),
                     CountFormatter::format(count($treeRows)),
                 ), LogCategory::forClass(self::class));
             }

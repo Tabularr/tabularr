@@ -334,6 +334,26 @@
     margin-top: var(--space-4);
 }
 
+/* Extra lines whose groups, such as a paragraph, a status callout, and a row of buttons, stand
+   apart by one gap, the space the extra lines keep under the description. */
+.settings-row-extra--groups {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+/* The gap alone spaces the groups, so a group drops the margin it carries elsewhere, such as
+   the space a row of buttons keeps under a line of text. */
+.settings-row-extra--groups > * {
+    margin: 0;
+}
+
+/* A group with nothing in it yet, such as the Download buttons before the first export, takes
+   no room, and the group's own display outranks the bare attribute. */
+.settings-row-extra--groups > [hidden] {
+    display: none;
+}
+
 /* Text in the value cell lines up at its right edge, as the controls above and below it do, so
    a value that wraps, such as a license, a size, or a status, keeps every line against that
    edge instead of starting each line at the left of its own box. */
@@ -552,10 +572,12 @@
     min-width: 0;
 }
 
+/* A long name with no space in it breaks inside the pill rather than running off the page. */
 .settings-master-item-name {
     display: flex;
     gap: var(--space-3);
     align-items: center;
+    overflow-wrap: anywhere;
     font-size: var(--text-sm);
     font-weight: 600;
 }
@@ -568,9 +590,10 @@
 }
 
 /* The muted caption fades on the selected wash, so the selected item's caption takes the body
-   text, a step below its name, which reads at 4.5 to 1 or better on the wash in both themes. */
+   text, a step below its name, which reads at 4.5 to 1 or better on the wash in both themes. The
+   rule sets only the color, so the form of the list decides whether the caption shows, and a
+   chip never shows it. */
 .settings-master-item:is(.is-active, [aria-selected="true"]) .settings-master-item-caption {
-    display: block;
     color: var(--text);
 }
 
@@ -594,6 +617,11 @@
 
 .settings-master--strip .settings-master-item {
     width: auto;
+}
+
+/* A row of chips shows each item's name and nothing under it, whatever the caption carries. */
+.settings-master--strip .settings-master-item-caption {
+    display: none;
 }
 
 /* The detail: a head with the entry's tile, its name and a caption, the actions on the
@@ -946,7 +974,9 @@
         width: auto;
     }
 
-    .settings-master-item-caption {
+    /* A row of chips shows each item's name and nothing under it, selected or not, however much
+       the caption of the list carries, so every chip is one line. */
+    .settings-master-item .settings-master-item-caption {
         display: none;
     }
 }

@@ -11,6 +11,7 @@ use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -310,7 +311,7 @@ class StagedOutputInstaller
                 $originalStayed = $originalStayed || ($archive->kind ?? OutputKind::Trash) === OutputKind::Trash;
                 continue;
             }
-            $this->logger->info('Archived original: ' . $archive->finalPath, LogCategory::forClass(self::class));
+            $this->logger->info('Archived original: ' . LogText::path($archive->finalPath), LogCategory::forClass(self::class));
             // A joined file's or a cut subtitle's row is found by the path it left, and an archived
             // original's by the item.
             $builder->withOutput(in_array($archive->kind, [OutputKind::TrashJoined, OutputKind::TrashConsumed], true)
@@ -418,7 +419,7 @@ class StagedOutputInstaller
                 $this->removeCopies($copies);
 
                 return Result::fileSystemFailure(
-                    'The output was not installed, and the original stays where it is. The trash cannot take ' . basename($file->tempPath) . '.',
+                    'The output was not installed, and the original stays where it is. The trash cannot take ' . LogText::name(basename($file->tempPath)) . '.',
                 )->withCause($done);
             }
         }
@@ -464,7 +465,7 @@ class StagedOutputInstaller
         $installed = $this->fileInstaller->installHeldVersion($original, $file->tempPath, $forcedExtension)
             ->log($this->resultHandler, __METHOD__);
         if ($installed->isFailure()) {
-            return Result::fileSystemFailure(basename($file->finalPath) . ': ' . ReaderMessage::of($installed))->withCause($installed);
+            return Result::fileSystemFailure(LogText::name(basename($file->finalPath)) . ': ' . ReaderMessage::of($installed))->withCause($installed);
         }
 
         return Result::success();
@@ -629,23 +630,23 @@ class StagedOutputInstaller
     private function placePart(StagedFile $file): Result
     {
         if (!is_file(WindowsLongPath::forPhp($file->tempPath)) && is_file(WindowsLongPath::forPhp($file->finalPath))) {
-            return Result::success('Already in place: ' . $file->finalPath, LogLevel::Debug);
+            return Result::success('Already in place: ' . LogText::path($file->finalPath), LogLevel::Debug);
         }
 
         // A part's subtitle in a Subs folder goes to the part's own folder there, which the
         // install makes, because no file holds it before the split.
         $folder = $this->fileTransfer->createDirectory(dirname($file->finalPath))->log($this->resultHandler, __METHOD__);
         if ($folder->isFailure()) {
-            return Result::fileSystemFailure(basename($file->finalPath) . ': ' . ReaderMessage::of($folder))->withCause($folder);
+            return Result::fileSystemFailure(LogText::name(basename($file->finalPath)) . ': ' . ReaderMessage::of($folder))->withCause($folder);
         }
         $moved = $this->fileTransfer->move($file->tempPath, $file->finalPath, TransferOptions::labeled('staged-install'))
             ->log($this->resultHandler, __METHOD__);
         if ($moved->isFailure()) {
-            return Result::fileSystemFailure(basename($file->finalPath) . ': ' . ReaderMessage::of($moved))->withCause($moved);
+            return Result::fileSystemFailure(LogText::name(basename($file->finalPath)) . ': ' . ReaderMessage::of($moved))->withCause($moved);
         }
 
         $this->outputTemps->release($file->tempPath);
-        $this->logger->info(' - Output: ' . $file->finalPath, LogCategory::forClass(self::class));
+        $this->logger->info(' - Output: ' . LogText::path($file->finalPath), LogCategory::forClass(self::class));
 
         return Result::success();
     }
@@ -673,13 +674,13 @@ class StagedOutputInstaller
             return $finished;
         }
         if (!is_file(WindowsLongPath::forPhp($file->tempPath)) && is_file(WindowsLongPath::forPhp($file->finalPath))) {
-            return Result::success('Already archived: ' . $file->finalPath, LogLevel::Debug);
+            return Result::success('Already archived: ' . LogText::path($file->finalPath), LogLevel::Debug);
         }
 
         $archiveDir = dirname($file->finalPath);
         $folder = $this->fileTransfer->createDirectory($archiveDir)->log($this->resultHandler, __METHOD__);
         if ($folder->isFailure()) {
-            return Result::fileSystemFailure('Folder "' . $archiveDir . '" was not created.')->withCause($folder);
+            return Result::fileSystemFailure('Folder "' . LogText::path($archiveDir) . '" was not created.')->withCause($folder);
         }
 
         // The time goes with the file, because a file that goes to the trash with a split's
@@ -688,7 +689,7 @@ class StagedOutputInstaller
         $moved = $this->fileTransfer->move($file->tempPath, $file->finalPath, TransferOptions::labeled('archive-original')->preservingMtime())
             ->log($this->resultHandler, __METHOD__);
         if ($moved->isFailure()) {
-            return Result::fileSystemFailure($file->tempPath . ': ' . ReaderMessage::of($moved))->withCause($moved);
+            return Result::fileSystemFailure(LogText::path($file->tempPath) . ': ' . ReaderMessage::of($moved))->withCause($moved);
         }
 
         return Result::success();

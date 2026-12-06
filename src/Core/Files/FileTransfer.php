@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -250,24 +251,24 @@ class FileTransfer
         }
         $phpSource = WindowsLongPath::forPhp($source);
         if (FileStamp::ofWithoutEdges($destination)?->size !== $copied->size) {
-            return Result::fileSystemFailure(sprintf('%s: the copy at %s is not complete.', $options->label, $destination))
+            return Result::fileSystemFailure(sprintf('%s: the copy at %s is not complete.', LogText::name($options->label), $destination))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $now = FileStamp::of($source);
         if ($now !== null) {
             $change = $copied->changeIn($now);
             if ($change !== '') {
-                return Result::fileSystemFailure(sprintf('%s: %s changed after it was copied to %s: %s.', $options->label, $source, $destination, $change))
+                return Result::fileSystemFailure(sprintf('%s: %s changed after it was copied to %s: %s.', LogText::name($options->label), $source, $destination, $change))
                     ->withCategory(LogCategory::forClass(self::class));
             }
             $unsynced = $this->syncPlaced($destination);
             if ($unsynced !== null) {
-                return Result::fileSystemFailure(sprintf('%s: the copy at %s could not be synced to disk (%s), so %s stays.', $options->label, $destination, $unsynced, $source))
+                return Result::fileSystemFailure(sprintf('%s: the copy at %s could not be synced to disk (%s), so %s stays.', LogText::name($options->label), $destination, $unsynced, $source))
                     ->withCategory(LogCategory::forClass(self::class));
             }
             error_clear_last();
             if (!@unlink($phpSource) && FileStamp::ofWithoutEdges($source) !== null) {
-                return Result::fileSystemFailure(sprintf('%s: copied %s to %s but could not remove the source (%s).', $options->label, $source, $destination, $this->lastErrorMessage()))
+                return Result::fileSystemFailure(sprintf('%s: copied %s to %s but could not remove the source (%s).', LogText::name($options->label), $source, $destination, $this->lastErrorMessage()))
                     ->withCategory(LogCategory::forClass(self::class));
             }
         }
@@ -321,16 +322,16 @@ class FileTransfer
         }
         $compared = FileStamp::of($source);
         if ($compared === null || !$this->isStoppedMove($source, $destination)) {
-            return Result::fileSystemFailure(sprintf('%s: %s does not hold the bytes of %s, so both stay.', $options->label, $destination, $source))
+            return Result::fileSystemFailure(sprintf('%s: %s does not hold the bytes of %s, so both stay.', LogText::name($options->label), $destination, $source))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $unsynced = $this->syncPlaced($destination);
         if ($unsynced !== null) {
-            return Result::fileSystemFailure(sprintf('%s: the copy at %s could not be synced to disk (%s), so %s stays.', $options->label, $destination, $unsynced, $source))
+            return Result::fileSystemFailure(sprintf('%s: the copy at %s could not be synced to disk (%s), so %s stays.', LogText::name($options->label), $destination, $unsynced, $source))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if (!$compared->matches(FileStamp::of($source))) {
-            return Result::fileSystemFailure(sprintf('%s: %s changed while it was compared, so both stay.', $options->label, $source))
+            return Result::fileSystemFailure(sprintf('%s: %s changed while it was compared, so both stay.', LogText::name($options->label), $source))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         // No file number rules out one file under two names on every share, so the source gives
@@ -344,7 +345,7 @@ class FileTransfer
         if (!@rename(WindowsLongPath::forPhp($source), WindowsLongPath::forPhp($aside))) {
             $this->forgetStaging($aside);
 
-            return Result::fileSystemFailure(sprintf('%s: could not remove %s, whose copy is at %s (%s).', $options->label, $source, $destination, $this->lastErrorMessage()))
+            return Result::fileSystemFailure(sprintf('%s: could not remove %s, whose copy is at %s (%s).', LogText::name($options->label), $source, $destination, $this->lastErrorMessage()))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if (!$this->opensWithSize($destination, $compared->size)) {
@@ -355,7 +356,7 @@ class FileTransfer
 
             return Result::fileSystemFailure(sprintf(
                 '%s: %s and %s are one file under two names, so nothing was removed.%s',
-                $options->label,
+                LogText::name($options->label),
                 $source,
                 $destination,
                 $back ? '' : ' The file is at ' . $aside . ' now, because it could not take its name back.',
@@ -369,7 +370,7 @@ class FileTransfer
                 $this->forgetStaging($aside);
             }
 
-            return Result::fileSystemFailure(sprintf('%s: could not remove %s, whose copy is at %s (%s).', $options->label, $back ? $source : $aside, $destination, $why))
+            return Result::fileSystemFailure(sprintf('%s: could not remove %s, whose copy is at %s (%s).', LogText::name($options->label), $back ? $source : $aside, $destination, $why))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $this->forgetStaging($aside);
@@ -378,7 +379,7 @@ class FileTransfer
         $stagingDirectory = TempDirectoryNames::outputTempDirectoryFor(dirname($destination));
         $this->removeAbandonedStaging($source, $stagingDirectory);
         $this->pruneStagingDirectory($stagingDirectory);
-        $this->logger->notice(sprintf('%s: finished the move of %s to %s, which an earlier run stopped after its copy.', $options->label, $source, $destination), LogCategory::forClass(self::class));
+        $this->logger->notice(sprintf('%s: finished the move of %s to %s, which an earlier run stopped after its copy.', LogText::name($options->label), $source, $destination), LogCategory::forClass(self::class));
 
         return Result::success('Stopped move finished.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
@@ -415,7 +416,7 @@ class FileTransfer
         if (count($asides) > 1) {
             return Result::fileSystemFailure(sprintf(
                 '%s: %s is gone, and its folder holds more than one copy that a stopped move set aside: %s. All of them stay, so compare them and give the one to keep the name %s.',
-                $options->label,
+                LogText::name($options->label),
                 $source,
                 implode(', ', $asides),
                 basename($source),
@@ -427,10 +428,10 @@ class FileTransfer
         }
         $putBack = $this->giveNameBack($asides[0], $source);
         if ($putBack !== null) {
-            return Result::fileSystemFailure(sprintf('%s: %s, which a stopped move set aside, could not take the name %s back (%s).', $options->label, $asides[0], basename($source), $putBack))
+            return Result::fileSystemFailure(sprintf('%s: %s, which a stopped move set aside, could not take the name %s back (%s).', LogText::name($options->label), $asides[0], basename($source), $putBack))
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        $this->logger->notice(sprintf('%s: %s has its name back, which an earlier run set aside as %s and stopped before it removed it.', $options->label, $source, basename($asides[0])), LogCategory::forClass(self::class));
+        $this->logger->notice(sprintf('%s: %s has its name back, which an earlier run set aside as %s and stopped before it removed it.', LogText::name($options->label), $source, basename($asides[0])), LogCategory::forClass(self::class));
 
         return Result::successWithBool(true, 'The source has its name back.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
@@ -455,7 +456,7 @@ class FileTransfer
         if (!is_file($phpAside) || is_link($phpAside)) {
             return $this->isReallyGone($aside)
                 ? Result::successWithBool(false, 'The set-aside source is gone.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
-                : Result::fileSystemFailure(sprintf('%s: the folder of %s does not answer, so it stays.', $options->label, $aside))->withCategory(LogCategory::forClass(self::class));
+                : Result::fileSystemFailure(sprintf('%s: the folder of %s does not answer, so it stays.', LogText::name($options->label), $aside))->withCategory(LogCategory::forClass(self::class));
         }
         $refusal = $this->refuseUnwritable($options, $aside);
         if ($refusal !== null) {
@@ -470,11 +471,11 @@ class FileTransfer
         if ($whole && $this->syncPlaced($copy) === null && $stamp->matches(FileStamp::of($aside))) {
             error_clear_last();
             if (!$this->removeSource($aside) && !$this->isReallyGone($aside)) {
-                return Result::fileSystemFailure(sprintf('%s: could not remove %s, whose copy is at %s (%s).', $options->label, $aside, $copy, $this->lastErrorMessage()))
+                return Result::fileSystemFailure(sprintf('%s: could not remove %s, whose copy is at %s (%s).', LogText::name($options->label), $aside, $copy, $this->lastErrorMessage()))
                     ->withCategory(LogCategory::forClass(self::class));
             }
             $this->forgetStaging($aside);
-            $this->logger->notice(sprintf('%s: removed %s, which a stopped move left beside its whole copy at %s.', $options->label, $aside, $copy), LogCategory::forClass(self::class));
+            $this->logger->notice(sprintf('%s: removed %s, which a stopped move left beside its whole copy at %s.', LogText::name($options->label), $aside, $copy), LogCategory::forClass(self::class));
 
             return Result::successWithBool(true, 'The set-aside source was removed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
@@ -484,13 +485,13 @@ class FileTransfer
         if ($putBack !== null) {
             return Result::fileSystemFailure(sprintf(
                 '%s: %s is a file that a stopped move set aside, and no whole copy of it is at %s. It could not take its old name back (%s), so it stays under this name.',
-                $options->label,
+                LogText::name($options->label),
                 $aside,
                 $copy === '' ? 'the place it was moved to' : $copy,
                 $putBack,
             ))->withCategory(LogCategory::forClass(self::class));
         }
-        $this->logger->notice(sprintf('%s: %s has its name back, because a stopped move set it aside as %s and left no whole copy of it at %s.', $options->label, dirname($aside) . '/' . $name, basename($aside), $copy), LogCategory::forClass(self::class));
+        $this->logger->notice(sprintf('%s: %s has its name back, because a stopped move set it aside as %s and left no whole copy of it at %s.', LogText::name($options->label), LogText::path(dirname($aside) . '/' . $name), basename($aside), $copy), LogCategory::forClass(self::class));
 
         return Result::successWithBool(false, 'The set-aside source has its name back.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
@@ -633,15 +634,15 @@ class FileTransfer
             return $refusal;
         }
         if (!FilesystemLink::isLink($link)) {
-            return Result::fileNotFoundFailure($options->label . ': source is not a symbolic link: ' . $link)
+            return Result::fileNotFoundFailure(LogText::name($options->label) . ': source is not a symbolic link: ' . $link)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if (!is_dir(WindowsLongPath::forPhp(dirname($destination)))) {
-            return Result::fileSystemFailure($options->label . ': destination folder does not exist: ' . dirname($destination))
+            return Result::fileSystemFailure(LogText::name($options->label) . ': destination folder does not exist: ' . dirname($destination))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if (file_exists(WindowsLongPath::forPhp($destination)) || FilesystemLink::isLink($destination)) {
-            return Result::fileSystemFailure($options->label . ': destination already exists: ' . $destination)
+            return Result::fileSystemFailure(LogText::name($options->label) . ': destination already exists: ' . $destination)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -649,7 +650,7 @@ class FileTransfer
         if ($sameDevice !== true) {
             return Result::fileSystemFailure(sprintf(
                 '%s: %s and %s are not on one filesystem, and a link moves only by a rename.',
-                $options->label,
+                LogText::name($options->label),
                 $link,
                 dirname($destination),
             ))->withCategory(LogCategory::forClass(self::class));
@@ -659,7 +660,7 @@ class FileTransfer
         if (!@rename(WindowsLongPath::forPhp($link), WindowsLongPath::forPhp($destination))) {
             return Result::fileSystemFailure(sprintf(
                 '%s: rename failed: %s to %s (%s).',
-                $options->label,
+                LogText::name($options->label),
                 $link,
                 $destination,
                 $this->lastErrorMessage(),
@@ -670,7 +671,7 @@ class FileTransfer
         if (!FilesystemLink::isLink($destination) || FilesystemLink::isLink($link)) {
             return Result::fileSystemFailure(sprintf(
                 '%s: rename reported success but the filesystem disagrees: %s to %s.',
-                $options->label,
+                LogText::name($options->label),
                 $link,
                 $destination,
             ))->withCategory(LogCategory::forClass(self::class));
@@ -715,29 +716,29 @@ class FileTransfer
             return $refusal;
         }
         if (FilesystemLink::isLink($folder) || !is_dir(WindowsLongPath::forPhp($folder))) {
-            return Result::fileNotFoundFailure($options->label . ': source is not a folder: ' . $folder)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileNotFoundFailure(LogText::name($options->label) . ': source is not a folder: ' . LogText::path($folder))->withCategory(LogCategory::forClass(self::class));
         }
         if (!is_dir(WindowsLongPath::forPhp(dirname($destination)))) {
-            return Result::fileSystemFailure($options->label . ': destination folder does not exist: ' . dirname($destination))
+            return Result::fileSystemFailure(LogText::name($options->label) . ': destination folder does not exist: ' . dirname($destination))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if ((file_exists(WindowsLongPath::forPhp($destination)) || FilesystemLink::isLink($destination)) && !$this->sameFileUnderAnotherCase($folder, $destination)) {
-            return Result::fileSystemFailure($options->label . ': destination already exists: ' . $destination)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure(LogText::name($options->label) . ': destination already exists: ' . $destination)->withCategory(LogCategory::forClass(self::class));
         }
         if ($this->deviceIdentity->sameDevice($folder, dirname($destination)) === false) {
-            return Result::fileSystemFailure(sprintf('%s: %s and %s are on different filesystems, and a folder is only renamed.', $options->label, $folder, dirname($destination)))
+            return Result::fileSystemFailure(sprintf('%s: %s and %s are on different filesystems, and a folder is only renamed.', LogText::name($options->label), LogText::path($folder), dirname($destination)))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
         error_clear_last();
         if (!@rename(WindowsLongPath::forPhp($folder), WindowsLongPath::forPhp($destination))) {
-            return Result::fileSystemFailure(sprintf('%s: rename failed: %s to %s (%s).', $options->label, $folder, $destination, $this->lastErrorMessage()))
+            return Result::fileSystemFailure(sprintf('%s: rename failed: %s to %s (%s).', LogText::name($options->label), LogText::path($folder), $destination, $this->lastErrorMessage()))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         clearstatcache(true, WindowsLongPath::forPhp($folder));
         clearstatcache(true, WindowsLongPath::forPhp($destination));
         if (!is_dir(WindowsLongPath::forPhp($destination))) {
-            return Result::fileSystemFailure(sprintf('%s: rename reported success but the filesystem disagrees: %s to %s.', $options->label, $folder, $destination))
+            return Result::fileSystemFailure(sprintf('%s: rename reported success but the filesystem disagrees: %s to %s.', LogText::name($options->label), LogText::path($folder), $destination))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -875,12 +876,12 @@ class FileTransfer
         $directory = dirname($destination);
         if (!is_dir(WindowsLongPath::forPhp($directory))) {
             return Result::fileSystemFailure(
-                $options->label . ': destination folder does not exist: ' . $directory,
+                LogText::name($options->label) . ': destination folder does not exist: ' . $directory,
             )->withCategory(LogCategory::forClass(self::class));
         }
         if (!$options->overwrite && file_exists(WindowsLongPath::forPhp($destination))) {
             return Result::fileSystemFailure(
-                $options->label . ': destination already exists: ' . $destination,
+                LogText::name($options->label) . ': destination already exists: ' . $destination,
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -892,7 +893,7 @@ class FileTransfer
         if ($staging->isFailure()) {
             return Result::fileSystemFailure(sprintf(
                 '%s: could not create the staging folder %s. %s',
-                $options->label,
+                LogText::name($options->label),
                 $stagingDirectory,
                 $staging->getMessage(),
             ))->withCause($staging)->withCategory(LogCategory::forClass(self::class));
@@ -915,7 +916,7 @@ class FileTransfer
             $this->discardStaging($stagingPath);
             $this->pruneStagingDirectory($stagingDirectory);
 
-            return Result::fileSystemFailure($options->label . ': ' . $failure . '.')->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure(LogText::name($options->label) . ': ' . $failure . '.')->withCategory(LogCategory::forClass(self::class));
         }
 
         $this->forgetStaging($stagingPath);
@@ -952,11 +953,11 @@ class FileTransfer
         $target = WindowsLongPath::forPhp($path);
         clearstatcache(true, $target);
         if (is_link($target) || (file_exists($target) && (!is_file($target) || @filesize($target) !== 0))) {
-            return Result::fileSystemFailure($options->label . ': the file is not empty: ' . $path)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure(LogText::name($options->label) . ': the file is not empty: ' . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
         }
         error_clear_last();
         if (file_exists($target) && !@unlink($target) && !$this->isReallyGone($path)) {
-            return Result::fileSystemFailure(sprintf('%s: could not delete %s (%s).', $options->label, $path, $this->lastErrorMessage()))
+            return Result::fileSystemFailure(sprintf('%s: could not delete %s (%s).', LogText::name($options->label), LogText::path($path), $this->lastErrorMessage()))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -1106,7 +1107,7 @@ class FileTransfer
     /** @return Result<never> */
     private static function notWritten(string $path, string $reason): Result
     {
-        return Result::fileSystemFailure(sprintf("The file could not be written\n%s: %s", $path, $reason))
+        return Result::fileSystemFailure(sprintf("The file could not be written\n%s: %s", LogText::path($path), $reason))
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -1265,8 +1266,8 @@ class FileTransfer
                 }
                 return Result::fileSystemFailure(sprintf(
                     '%s: destination already exists: %s The original is untouched.',
-                    $install->label,
-                    $newVersionPath,
+                    LogText::name($install->label),
+                    LogText::path($newVersionPath),
                 ))->withCategory(LogCategory::forClass(self::class));
             }
         }
@@ -1309,9 +1310,9 @@ class FileTransfer
                 'Failed to install the new version AND could not restore the original from '
                 . 'trash: original=%s trash=%s temp=%s newVersion=%s.',
                 $original,
-                $trashFile,
-                $tempFile,
-                $newVersionPath,
+                LogText::path($trashFile),
+                LogText::path($tempFile),
+                LogText::path($newVersionPath),
             ), LogCategory::forClass(self::class));
         }
         $this->dropOutputCopy($output, $tempFile);
@@ -1324,7 +1325,7 @@ class FileTransfer
         // that the install failed does not go looking in the trash, which is the one place
         // the file is.
         return Result::fileSystemFailure($installed->getMessage() . ($restored->isFailure()
-            ? sprintf(' The original could NOT be restored and is in the trash at %s.', $trashFile)
+            ? sprintf(' The original could NOT be restored and is in the trash at %s.', LogText::path($trashFile))
             : ' The original was restored.'))->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -1347,7 +1348,7 @@ class FileTransfer
         $phpNew = WindowsLongPath::forPhp($newVersionPath);
         clearstatcache(true, $phpNew);
         if (file_exists($phpNew) || is_link($phpNew)) {
-            return Result::fileSystemFailure(sprintf('%s: destination already exists: %s The original is untouched.', $install->label, $newVersionPath))
+            return Result::fileSystemFailure(sprintf('%s: destination already exists: %s The original is untouched.', LogText::name($install->label), LogText::path($newVersionPath)))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -1500,7 +1501,7 @@ class FileTransfer
             $refusal = $verdict->isRefused() ? $verdict->message : AppFileBoundary::diskRefusal($path, $this->config);
             if ($refusal !== null) {
                 return Result::invalidArgumentFailure(
-                    $options->label . ': ' . $refusal,
+                    LogText::name($options->label) . ': ' . $refusal,
                     LogLevel::Error,
                 )->withCategory(LogCategory::forClass(self::class));
             }
@@ -1520,7 +1521,7 @@ class FileTransfer
         foreach ($paths as $path) {
             $refused = NfoWriteGate::refusal($this->config, $path);
             if ($refused !== null) {
-                return Result::invalidArgumentFailure($options->label . ': ' . $refused->getMessage(), LogLevel::Warning)
+                return Result::invalidArgumentFailure(LogText::name($options->label) . ': ' . $refused->getMessage(), LogLevel::Warning)
                     ->withCategory(LogCategory::forClass(self::class));
             }
         }
@@ -1632,7 +1633,7 @@ class FileTransfer
             . 'or run attrib -r "%s" in a Command Prompt, and then run the task again.',
             $source,
             str_replace('/', '\\', $source),
-        ) . "\n" . sprintf('%s: refused to move %s to another drive, because it has the read-only attribute.', $options->label, $source))
+        ) . "\n" . sprintf('%s: refused to move %s to another drive, because it has the read-only attribute.', LogText::name($options->label), $source))
             ->withFailureReason(TransferFailure::ReadOnlyAttribute)
             ->withCategory(LogCategory::forClass(self::class));
     }
@@ -1656,8 +1657,8 @@ class FileTransfer
             if (!FittedFileName::fits($name, $unit)) {
                 return Result::fileSystemFailure(sprintf(
                     '%s: the name %s is %s, past the %d a file name can hold, so nothing was written to %s.',
-                    $options->label,
-                    $name,
+                    LogText::name($options->label),
+                    LogText::name($name),
                     FittedFileName::measure(FittedFileName::length($name, $unit), $unit),
                     FittedFileName::MAX_LENGTH,
                     dirname($destination),
@@ -1683,13 +1684,13 @@ class FileTransfer
     {
         if (!is_file(WindowsLongPath::forPhp($source))) {
             return Result::fileNotFoundFailure(
-                $options->label . ': source does not exist or is not a regular file: ' . $source,
+                LogText::name($options->label) . ': source does not exist or is not a regular file: ' . $source,
             )->withCategory(LogCategory::forClass(self::class));
         }
 
         if ($source === $destination) {
             return Result::invalidArgumentFailure(
-                $options->label . ': source and destination are the same path: ' . $source,
+                LogText::name($options->label) . ': source and destination are the same path: ' . $source,
                 LogLevel::Error,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -1697,7 +1698,7 @@ class FileTransfer
         $destinationDirectory = dirname($destination);
         if (!is_dir(WindowsLongPath::forPhp($destinationDirectory))) {
             return Result::fileSystemFailure(
-                $options->label . ': destination folder does not exist: ' . $destinationDirectory,
+                LogText::name($options->label) . ': destination folder does not exist: ' . $destinationDirectory,
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -1717,7 +1718,7 @@ class FileTransfer
         }
 
         return Result::fileSystemFailure(
-            $options->label . ': destination already exists: ' . $destination,
+            LogText::name($options->label) . ': destination already exists: ' . $destination,
         )->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -1769,7 +1770,7 @@ class FileTransfer
             return Result::fileSystemFailure(sprintf(
                 '%s: the share reported a case-only rename of %s as done without performing '
                 . 'it, and it could not be renamed to a temporary name either (%s).',
-                $options->label,
+                LogText::name($options->label),
                 $source,
                 $this->lastErrorMessage(),
             ))->withCategory(LogCategory::forClass(self::class));
@@ -1790,7 +1791,7 @@ class FileTransfer
             return Result::fileSystemFailure(sprintf(
                 '%s: the share will not rename %s to %s, which differs only in case; the '
                 . 'file is unchanged at its original name.',
-                $options->label,
+                LogText::name($options->label),
                 basename($source),
                 basename($destination),
             ))->withCategory(LogCategory::forClass(self::class));
@@ -1950,7 +1951,7 @@ class FileTransfer
         if ($notPlaced !== null) {
             return Result::fileSystemFailure(sprintf(
                 '%s: rename failed on one filesystem: %s to %s (%s).',
-                $options->label,
+                LogText::name($options->label),
                 $source,
                 $destination,
                 $notPlaced,
@@ -1967,7 +1968,7 @@ class FileTransfer
         if (!is_file(WindowsLongPath::forPhp($destination)) || (!$caseOnly && is_file(WindowsLongPath::forPhp($source)))) {
             return Result::fileSystemFailure(sprintf(
                 '%s: rename reported success but the filesystem disagrees: %s to %s.',
-                $options->label,
+                LogText::name($options->label),
                 $source,
                 $destination,
             ))->withCategory(LogCategory::forClass(self::class));
@@ -2038,7 +2039,7 @@ class FileTransfer
             '%s: %s to %s changed inode (%d to %d), so rename() was a silent copy. The two '
             . 'paths are not on one filesystem after all. The bytes are unverified and the '
             . 'device detection needs a look.',
-            $options->label,
+            LogText::name($options->label),
             $source,
             $destination,
             $inodeBefore,
@@ -2119,7 +2120,7 @@ class FileTransfer
         if (!in_array(self::HASH_ALGORITHM, hash_algos(), true)) {
             return Result::runtimeFailure(sprintf(
                 '%s: this PHP build has no %s digest, so a copy cannot be verified; refusing to move %s.',
-                $options->label,
+                LogText::name($options->label),
                 self::HASH_ALGORITHM,
                 $source,
             ))->withCategory(LogCategory::forClass(self::class));
@@ -2130,7 +2131,7 @@ class FileTransfer
         if ($staging->isFailure()) {
             return Result::fileSystemFailure(sprintf(
                 '%s: could not create the staging folder %s. %s',
-                $options->label,
+                LogText::name($options->label),
                 $stagingDirectory,
                 $staging->getMessage(),
             ))->withCause($staging)->withCategory(LogCategory::forClass(self::class));
@@ -2187,7 +2188,7 @@ class FileTransfer
             if ($attempts < SettingsRegistry::TRANSFER_RETRY_ATTEMPTS) {
                 $this->logger->warning(sprintf(
                     '%s: copy attempt %d of %d failed for %s to %s (%s); retrying.',
-                    $options->label,
+                    LogText::name($options->label),
                     $attempts,
                     SettingsRegistry::TRANSFER_RETRY_ATTEMPTS,
                     $source,
@@ -2256,7 +2257,7 @@ class FileTransfer
             $this->discardStaging($path);
             if ($existed && $this->isReallyGone($path)) {
                 $removed++;
-                $this->logger->info('Removed the partial copy that an earlier run left of ' . $source . ': ' . $path, LogCategory::forClass(self::class));
+                $this->logger->info('Removed the partial copy that an earlier run left of ' . $source . ': ' . LogText::path($path), LogCategory::forClass(self::class));
             }
         }
 
@@ -2333,7 +2334,7 @@ class FileTransfer
         if ($out === false) {
             fclose($in);
             return Result::fileSystemFailure(
-                'could not open ' . $stagingPath . ' for writing (' . $this->lastErrorMessage() . ')',
+                'could not open ' . LogText::path($stagingPath) . ' for writing (' . $this->lastErrorMessage() . ')',
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -2414,7 +2415,7 @@ class FileTransfer
         }
         if (!$synced) {
             return Result::fileSystemFailure(
-                'could not flush ' . $stagingPath . ' to disk (' . $this->lastErrorMessage() . ')',
+                'could not flush ' . LogText::path($stagingPath) . ' to disk (' . $this->lastErrorMessage() . ')',
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -2617,7 +2618,7 @@ class FileTransfer
         $handle = @fopen(WindowsLongPath::forPhp($stagingPath), 'rb');
         if ($handle === false) {
             return Result::fileSystemFailure(
-                'could not reopen ' . $stagingPath . ' to verify it (' . $this->lastErrorMessage() . ')',
+                'could not reopen ' . LogText::path($stagingPath) . ' to verify it (' . $this->lastErrorMessage() . ')',
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -2700,7 +2701,7 @@ class FileTransfer
             return Result::fileSystemFailure(sprintf(
                 '%s: the verified copy of %s could not be moved into place at %s (%s); '
                 . 'the original is untouched.',
-                $options->label,
+                LogText::name($options->label),
                 $source,
                 $destination,
                 $notPlaced,
@@ -2767,7 +2768,7 @@ class FileTransfer
         if ($this->isReallyGone($source)) {
             $this->logger->notice(sprintf(
                 '%s: %s was gone when the move came to remove it, so the copy at %s is the file now.',
-                $options->label,
+                LogText::name($options->label),
                 $source,
                 $destination,
             ), LogCategory::forClass(self::class));
@@ -2778,7 +2779,7 @@ class FileTransfer
         return Result::fileSystemFailure(sprintf(
             '%s: copied %s to %s, but the source could not be removed and its folder does not answer. '
             . 'The copy is kept, so check both places before removing either.',
-            $options->label,
+            LogText::name($options->label),
             $source,
             $destination,
         ))->withCategory(LogCategory::forClass(self::class));
@@ -2805,7 +2806,7 @@ class FileTransfer
         $this->logger->warning(sprintf(
             '%s: %s was replaced by a verified copy of %s, but the source could not be removed (%s). '
             . 'The destination is correct; the source is a leftover duplicate.',
-            $options->label,
+            LogText::name($options->label),
             $destination,
             $source,
             $refusal,
@@ -2826,7 +2827,7 @@ class FileTransfer
         if ($destinationExisted) {
             return Result::fileSystemFailure(sprintf(
                 '%s: copied %s over %s, but %s. Both are kept.',
-                $options->label,
+                LogText::name($options->label),
                 $source,
                 $destination,
                 $why,
@@ -2837,7 +2838,7 @@ class FileTransfer
 
         return Result::fileSystemFailure(sprintf(
             '%s: copied %s to %s, but %s; the move was undone.',
-            $options->label,
+            LogText::name($options->label),
             $source,
             $destination,
             $why,
@@ -2883,7 +2884,7 @@ class FileTransfer
         if (!@unlink($phpStaging) && !$this->isReallyGone($stagingPath)) {
             $this->logger->warning(sprintf(
                 'The staging name %s stayed after the copy took the name %s (%s). It is a second name of that file, and Clean Up Tabularr Data removes it.',
-                $stagingPath,
+                LogText::path($stagingPath),
                 $destination,
                 $this->lastErrorMessage(),
             ), LogCategory::forClass(self::class));
@@ -3008,7 +3009,7 @@ class FileTransfer
 
         $this->logger->debug(sprintf(
             '%s: %d%% of %s copied (%d of %d bytes).',
-            $options->label,
+            LogText::name($options->label),
             $quarter * 25,
             $source,
             $bytesDone,

@@ -227,6 +227,7 @@ final class WebDefinitions
             TopbarCounts::class                               => autowire(),
             StartupBannerBuilder::class                       => autowire(),
             LibraryScanService::class                         => autowire(),
+            \App\Web\Services\SupportExportListing::class     => autowire(),
             WebSettingsReader::class                          => autowire()
                 ->constructorParameter('config', get(Config::class)),
             MediaTableController::class                     => autowire(),

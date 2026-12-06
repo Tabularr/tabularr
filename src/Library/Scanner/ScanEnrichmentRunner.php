@@ -11,6 +11,7 @@ use App\Connections\Registry\ConnectionRole;
 use App\Core\Files\PathAnswerWait;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\LogLevel;
 use App\Core\Progress\ProgressCount;
@@ -1538,7 +1539,7 @@ class ScanEnrichmentRunner
         }
         $this->logger->verbose(sprintf(
             'Wave 2 %s %s sync for %s (%s held back).',
-            $phase->shortLabel(),
+            LogText::name($phase->shortLabel()),
             $plan->servarrForce ? 'force' : 'quick',
             CountFormatter::withNoun(count($waveTwoScope), 'title folder', 'title folders'),
             CountFormatter::withNoun(count($plan->deferredMusicTitlePaths), 'album', 'albums'),
@@ -1607,7 +1608,7 @@ class ScanEnrichmentRunner
         if ($recovered > 0) {
             $this->logger->verbose(sprintf(
                 '%s owed reads covered %s title(s) a previous scan left unanswered.',
-                $phase->shortLabel(),
+                LogText::name($phase->shortLabel()),
                 CountFormatter::format($recovered),
             ), LogChannel::PARALLEL_ENRICHMENT);
         }
@@ -1938,7 +1939,7 @@ class ScanEnrichmentRunner
             $this->progress->expectProviderFetches($phase, $count['titles'], $count['due'], $count['dueSeries']);
             $this->logger->verbose(sprintf(
                 '%s owes %s of the %s title(s) of its pass, %s of them series.',
-                $phase->shortLabel(),
+                LogText::name($phase->shortLabel()),
                 CountFormatter::format($count['due']),
                 CountFormatter::format($count['titles']),
                 CountFormatter::format($count['dueSeries']),
@@ -2307,7 +2308,7 @@ class ScanEnrichmentRunner
             // is why those exist.
             $this->logger->warning(sprintf(
                 '%s lane did not complete (exit %d). The scan continues and the next one recovers it. %s',
-                $outcome['lane']->label(),
+                LogText::name($outcome['lane']->label()),
                 $outcome['exitCode'],
                 $outcome['message'],
             ), LogChannel::PARALLEL_ENRICHMENT);
@@ -2524,7 +2525,7 @@ class ScanEnrichmentRunner
         $pendingTitlePaths = $this->pendingTitlePathsFor($phase);
         if ($scopePaths === [] && $pendingTitlePaths === [] && $feedTitles === []) {
             $this->finishChangeFeed($phase);
-            $this->logger->verbose($phase->label() . ': nothing changed in this scan, so there is no work to do.', LogChannel::LIBRARY_SCAN);
+            $this->logger->verbose(LogText::name($phase->label()) . ': nothing changed in this scan, so there is no work to do.', LogChannel::LIBRARY_SCAN);
             $this->progress->note('nothing changed, skipping');
             // The phase was reached and had nothing to do. It says so explicitly rather than
             // leaving it to be inferred, because the checklist must not check a box for work that
@@ -3083,13 +3084,13 @@ class ScanEnrichmentRunner
                 $titlePaths[$resolvedPath] = true;
                 $this->logger->debug(sprintf(
                     'Servarr force sync: resolved dir="%s" → title_path="%s"',
-                    $rawDir,
-                    $resolvedPath,
+                    LogText::path($rawDir),
+                    LogText::path($resolvedPath),
                 ), LogChannel::LIBRARY_SCAN);
             } else {
                 $this->logger->debug(sprintf(
                     'Servarr force sync: could not resolve title_path for dir="%s", falling back to raw path',
-                    $rawDir,
+                    LogText::path($rawDir),
                 ), LogChannel::LIBRARY_SCAN);
                 $titlePaths[$rawDir] = true;
             }
@@ -3098,7 +3099,7 @@ class ScanEnrichmentRunner
 
         $this->logger->verbose(sprintf(
             '%s force sync: running for %s (from %s), strategy=%s.',
-            $phase->shortLabel(),
+            LogText::name($phase->shortLabel()),
             CountFormatter::withNoun(count($titlePathList), 'title folder', 'title folders'),
             CountFormatter::withNoun(count($rawDirs), 'scanned folder', 'scanned folders'),
             $preferBulkServarrLookup ? 'bulk-first' : 'targeted-first',
@@ -3156,11 +3157,11 @@ class ScanEnrichmentRunner
             return true;
         }
         if ($changedTitlePaths === []) {
-            $this->logger->verbose($phase->shortLabel() . ' quick sync: nothing changed in this scan.', LogChannel::LIBRARY_SCAN);
+            $this->logger->verbose(LogText::name($phase->shortLabel()) . ' quick sync: nothing changed in this scan.', LogChannel::LIBRARY_SCAN);
         } else {
             $this->logger->verbose(sprintf(
                 '%s quick sync for %s.',
-                $phase->shortLabel(),
+                LogText::name($phase->shortLabel()),
                 CountFormatter::withNoun(count($changedTitlePaths), 'changed title folder', 'changed title folders'),
             ), LogChannel::LIBRARY_SCAN);
             $syncStats = $sync->syncChangedTitlesForScan($type, $this->fence->select($changedTitlePaths), $this->progress, $this->deferredMerge);
@@ -3179,7 +3180,7 @@ class ScanEnrichmentRunner
         if ($recovered > 0) {
             $this->logger->verbose(sprintf(
                 '%s owed reads covered %s title(s) a previous scan left unanswered.',
-                $phase->shortLabel(),
+                LogText::name($phase->shortLabel()),
                 CountFormatter::format($recovered),
             ), LogChannel::LIBRARY_SCAN);
         }
@@ -3393,7 +3394,7 @@ class ScanEnrichmentRunner
             ), $carriesOwedReads ? $this->owedReadBatch : MediaServerOwedReadBatch::empty(), $carriesOwedReads ? $this->scanFill : MediaServerScanFill::everyLibraryFilled());
         } catch (\Throwable $throwable) {
             // Best-effort, because the scan must not fail on a media server outage.
-            $this->logger->warning($phase->shortLabel() . ' phase failed (continuing scan): ' . $throwable->getMessage(), LogChannel::LIBRARY_SCAN);
+            $this->logger->warning(LogText::name($phase->shortLabel()) . ' phase failed (continuing scan): ' . $throwable->getMessage(), LogChannel::LIBRARY_SCAN);
             $this->noteMediaServerReads($service, null);
             if ($feedTitles !== []) {
                 $this->scanChangeFeedStep?->noteRead($service, null);
@@ -3408,7 +3409,7 @@ class ScanEnrichmentRunner
         foreach ($statsByConnection as $connectionId => $stats) {
             $this->logger->verbose(sprintf(
                 '%s %s pass (%s): titles=%d members=%s files=%d fresh=%d swept=%d',
-                $phase->shortLabel(),
+                LogText::name($phase->shortLabel()),
                 $sweep ? 'force' : 'scoped',
                 $connectionId,
                 $stats->getTitles(),

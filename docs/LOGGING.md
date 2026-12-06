@@ -73,6 +73,11 @@ such as a file name, a title, and a tool's output, so a newline in it starts a l
 without the mark. A carriage return, an escape sequence other than a color, every other control
 character, a Unicode line separator, a character that changes text direction, and a byte that is not
 UTF-8 are written as their escapes, so a log is always UTF-8 text. `EventRecorder` and `BootError` use the same class.
+A name a line joins goes through `LogText::name()`, which puts it between a first-strong isolate
+and the mark that closes it, and a path through `LogText::path()`, which does so for each folder
+name between its separators. Those two marks are kept while
+every other direction character in the name is escaped, so a name written right to left reads in
+its own direction without turning the words around it, in a log file and on the Events page.
 A run's sentence takes the direction characters alone through `LogText::directionSafe()` where it
 is stored, shown, and sent in a Mercure message, because a name that holds a right-to-left
 override would otherwise turn around the rest of the sentence on the Task Dashboard row, in Run

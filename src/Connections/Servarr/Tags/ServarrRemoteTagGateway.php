@@ -13,6 +13,7 @@ use App\Connections\Servarr\ServarrModule;
 use App\Connections\Servarr\Services\ServarrConnectionContextFactory;
 use App\Core\AppVersion;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -113,7 +114,7 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
                 return Result::commandFailure(sprintf(
                     'Tag %d no longer exists on %s. Point the mapping at a tag that does.',
                     $id,
-                    $target->name,
+                    LogText::name($target->name),
                 ))->withCategory(LogCategory::forClass(self::class));
             }
 
@@ -154,7 +155,7 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
 
         return Result::successWithObject(
             new RemoteTagIdentity((string) $created->getValue(), $storedLabel),
-            'Created tag "' . $storedLabel . '" in ' . $target->name . '.',
+            'Created tag "' . LogText::name($storedLabel) . '" in ' . LogText::name($target->name) . '.',
             LogLevel::Info,
         );
     }
@@ -421,8 +422,8 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
 
                 return Result::commandFailure(sprintf(
                     '%s answered its tag list without the %s that carry the tag “%s”, so %s left what it knew of its tags as it was.',
-                    $target->name,
-                    str_ends_with($label, 's') ? $label : $label . 's',
+                    LogText::name($target->name),
+                    str_ends_with($label, 's') ? LogText::name($label) : LogText::name($label) . 's',
                     Cast::toString($row['label'] ?? ''),
                     AppVersion::NAME,
                 ))->withCategory(LogCategory::forClass(self::class));
@@ -444,7 +445,7 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
                 '%s remote tag(s) and %s read from %s.',
                 CountFormatter::format(count($catalog)),
                 $rules === null ? 'no auto tagging rules' : CountFormatter::format(count($rules)) . ' auto tagging rule(s)',
-                $target->name,
+                LogText::name($target->name),
             ),
             LogLevel::Debug,
         );
@@ -648,8 +649,8 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
         if ($reverted !== []) {
             return Result::successWithObject($outcome, sprintf(
                 '%s took the change to tag %s back on %s item(s).',
-                $target->name,
-                $tag->label,
+                LogText::name($target->name),
+                LogText::name($tag->label),
                 CountFormatter::format(count($reverted)),
             ), LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
         }
@@ -672,7 +673,7 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
     private function unreachable(RemoteTagConnection $target): Result
     {
         return Result::commandFailure(
-            'No Servarr context for ' . $target->name . '.',
+            'No Servarr context for ' . LogText::name($target->name) . '.',
         )->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -734,7 +735,7 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
     /** @return Result<never> */
     private function tagListUnread(RemoteTagConnection $target): Result
     {
-        return Result::commandFailure(sprintf('%s did not answer its tag list.', $target->name))
+        return Result::commandFailure(sprintf('%s did not answer its tag list.', LogText::name($target->name)))
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

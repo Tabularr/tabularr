@@ -6,6 +6,7 @@ namespace App\Connections\Servarr\Services;
 
 use App\Connections\Registry\Connection;
 use App\Connections\Servarr\Updates\ServarrCommandProcessor;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -33,7 +34,7 @@ final readonly class ServarrLibraryRescan implements MediaManagerLibraryRescan
     {
         $context = $this->contextFactory->fromConnection($connection);
         if ($context === null) {
-            return Result::noOp($connection->name . ' has no address to send to.', LogLevel::Debug);
+            return Result::noOp(LogText::name($connection->name) . ' has no address to send to.', LogLevel::Debug);
         }
 
         $sent = $this->commandProcessor->rescanEverything($context);
@@ -48,7 +49,7 @@ final readonly class ServarrLibraryRescan implements MediaManagerLibraryRescan
     {
         $context = $this->contextFactory->fromConnection($connection);
         if ($context === null) {
-            return Result::noOp($connection->name . ' has no address to ask.', LogLevel::Debug);
+            return Result::noOp(LogText::name($connection->name) . ' has no address to ask.', LogLevel::Debug);
         }
 
         $moves = $this->commandProcessor->unfinishedMoves($context);

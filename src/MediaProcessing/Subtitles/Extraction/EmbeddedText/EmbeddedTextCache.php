@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\ResultHandler;
 
 /**
@@ -32,7 +33,7 @@ final class EmbeddedTextCache
     {
         $key = EmbeddedTextKey::forFile($mediaFileId, $videoPath);
         if ($key === null) {
-            $this->logger->warning('Embedded text lookup cannot stat media_file_id=' . $mediaFileId . ' path=' . $videoPath, LogCategory::forClass(self::class));
+            $this->logger->warning('Embedded text lookup cannot stat media_file_id=' . $mediaFileId . ' path=' . LogText::path($videoPath), LogCategory::forClass(self::class));
 
             return EmbeddedTextLookup::failed(null, 'The video cannot be read.');
         }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Parsing;
 
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\MediaProcessing\Subtitles\LegacyEncoding;
@@ -25,9 +26,9 @@ class SubtitleFileReader
      */
     public function readFile(SubtitleFile $subtitleFile): Result
     {
-        $this->logger->debug('Starting processing for: ' . $subtitleFile->getRealPath());
+        $this->logger->debug('Starting processing for: ' . LogText::path($subtitleFile->getRealPath()));
         if (!file_exists(WindowsLongPath::forPhp($subtitleFile->getRealPath()))) {
-            return Result::fileNotFoundFailure('Input file not found: ' . $subtitleFile->getRealPath());
+            return Result::fileNotFoundFailure('Input file not found: ' . LogText::path($subtitleFile->getRealPath()));
         }
 
         $read = SubtitleBytes::load($subtitleFile->getRealPath());
@@ -37,7 +38,7 @@ class SubtitleFileReader
 
         $normalization = $this->textNormalizer->normalizeWithReasons($read->getValue(), $subtitleFile->getBaseName());
         if (!$normalization->encodingIsSure) {
-            return Result::parsingFailure(LegacyEncoding::UNSURE . "\n" . $subtitleFile->getRealPath());
+            return Result::parsingFailure(LegacyEncoding::UNSURE . "\n" . LogText::path($subtitleFile->getRealPath()));
         }
 
         // Each step is recorded by name rather than as one "the bytes differ" flag, so the

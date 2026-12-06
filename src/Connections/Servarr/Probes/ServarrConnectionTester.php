@@ -11,6 +11,7 @@ use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Servarr\Models\ServarrTypeMeta;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogChannel;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -123,7 +124,7 @@ final readonly class ServarrConnectionTester implements ConnectionTester
         return Result::invalidArgumentFailure(
             sprintf(
                 '%1$s no longer serves API %2$s, the version Tabularr uses. It serves %3$s, so keep %1$s on a release that still serves %2$s until Tabularr supports %3$s.',
-                $label,
+                LogText::name($label),
                 $apiVersion,
                 $current,
             ),

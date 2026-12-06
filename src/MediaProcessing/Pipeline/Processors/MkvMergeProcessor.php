@@ -8,6 +8,7 @@ use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\ProducedFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
@@ -122,7 +123,7 @@ class MkvMergeProcessor implements RemuxProcessorInterface
             return Result::fileSystemFailure($pathResult->getMessage());
         }
         $this->tempFile = $pathResult->getValue();
-        $this->logger->debug('remux: ' . $taskRunFile->getBaseName() . ' (dryRun=' . ($this->isDryRun ? 'yes' : 'no') . ')', LogCategory::forClass(self::class));
+        $this->logger->debug('remux: ' . LogText::name($taskRunFile->getBaseName()) . ' (dryRun=' . ($this->isDryRun ? 'yes' : 'no') . ')', LogCategory::forClass(self::class));
         if ($this->isDryRun) {
             return Result::dryRunNoOp('Dry run: would remux the file.');
         }
@@ -189,7 +190,7 @@ class MkvMergeProcessor implements RemuxProcessorInterface
         if (!isset($this->tempFile) || $this->tempFile === '') {
             return Result::logicFailure(
                 'finalize() was called before remux() claimed an output path for '
-                . $taskRunFile->getRealPath() . '.',
+                . LogText::path($taskRunFile->getRealPath()) . '.',
             )->withCategory(LogCategory::forClass(self::class));
         }
         $tempFile = $this->tempFile;

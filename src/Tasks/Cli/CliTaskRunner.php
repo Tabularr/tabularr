@@ -16,6 +16,7 @@ use App\Core\Logging\BootError;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -115,7 +116,7 @@ final class CliTaskRunner
                 $refusal->log($this->resultHandler, __METHOD__);
             }
 
-            $this->logger->debug('run: task=' . ($taskName ?? 'null') . ' help=' . ($showHelp ? '1' : '0') . ' list=' . ($showList ? '1' : '0')
+            $this->logger->debug('run: task=' . (LogText::name($taskName ?? 'null')) . ' help=' . ($showHelp ? '1' : '0') . ' list=' . ($showList ? '1' : '0')
                 . ' options=' . implode(',', array_keys($this->taskOptionArgParser->parse($rawOptions))), LogCategory::forClass(self::class));
 
             // `--run` with nothing after it. A value-taking option with no value parses away
@@ -268,7 +269,7 @@ final class CliTaskRunner
             // and under systemd with StandardError=null to nothing at all.
             try {
                 $this->logger->error('Unhandled exception: ' . $e->getMessage()
-                    . ' in ' . $e->getFile() . ':' . $e->getLine(), LogCategory::forClass(self::class));
+                    . ' in ' . LogText::path($e->getFile()) . ':' . $e->getLine(), LogCategory::forClass(self::class));
             } catch (\Throwable) {
                 BootError::capture($e, 'run');
             }
@@ -397,7 +398,7 @@ final class CliTaskRunner
         $runAll = $this->runOptions->isRunAll();
         $usageError = $this->systemTaskCliExecutor->usageError($taskKey, $targetPaths, $taskOptions, $runAll);
         if ($usageError !== null) {
-            $this->logger->notice($definition->getLabel() . ' did not start, because its arguments were refused: ' . $usageError, LogCategory::forClass(self::class));
+            $this->logger->notice(LogText::name($definition->getLabel()) . ' did not start, because its arguments were refused: ' . $usageError, LogCategory::forClass(self::class));
             $this->logger->echo([$definition->getLabel() . ' cannot run as given: ' . $usageError, 'Nothing ran.', '']);
             $this->printHelp();
 

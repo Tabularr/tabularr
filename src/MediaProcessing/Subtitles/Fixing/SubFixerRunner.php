@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Fixing;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -43,7 +44,7 @@ final class SubFixerRunner
     public function fixFile(string $realPath, SubFixerOptions $options): Result
     {
         if (!is_file(WindowsLongPath::forPhp($realPath))) {
-            return Result::fileNotFoundFailure('Not a file: ' . $realPath)->withCategory(LogCategory::forClass(self::class))
+            return Result::fileNotFoundFailure('Not a file: ' . LogText::path($realPath))->withCategory(LogCategory::forClass(self::class))
                 ->log($this->resultHandler, __METHOD__);
         }
 
@@ -95,7 +96,7 @@ final class SubFixerRunner
                 $console,
                 $srtFile->provenance(),
             ),
-            'Fixed ' . $realPath,
+            'Fixed ' . LogText::path($realPath),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
     }

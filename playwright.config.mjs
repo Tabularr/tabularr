@@ -115,7 +115,7 @@ export default defineConfig({
         stderr: "pipe",
         env: {
             ...process.env,
-            // Must match the TABULARR_DATA_DIR that tests/Visual/prepare-fixture.php seeds under. The
+            // Must match the TABULARR_DATA_DIR that fixture-server.mjs seeds before it starts PHP. The
             // app data root is TABULARR_DATA_DIR or <app>/data and nothing else (docs/DATA_DIRECTORY.md),
             // so without this the server reads a template config.json out of <checkout>/data,
             // finds no libraries, and syncs that emptiness over the seeded fixture rows.

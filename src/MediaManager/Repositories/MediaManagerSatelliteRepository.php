@@ -24,6 +24,7 @@ use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Database\UpsertChangeGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -652,7 +653,7 @@ class MediaManagerSatelliteRepository
         }
 
         $rowsAffected = $this->db->changes();
-        $this->logger->debug('Updated media_titles.title_path id=' . $id . ' → ' . $newTitlePath, LogCategory::forClass(self::class));
+        $this->logger->debug('Updated media_titles.title_path id=' . $id . ' → ' . LogText::path($newTitlePath), LogCategory::forClass(self::class));
 
         return Result::successWithInt($rowsAffected);
     }
@@ -1141,7 +1142,7 @@ class MediaManagerSatelliteRepository
             if ($this->sqliteStatementRunner->executeWrite($stmt, 'upsertMediaTags', LogCategory::forClass(self::class)) === false) {
                 return Result::databaseFailure(sprintf(
                     'The tag %s of connection %d could not be written: %s',
-                    $name,
+                    LogText::name($name),
                     $connectionId,
                     $this->db->lastErrorMsg(),
                 ))->withCategory(LogCategory::forClass(self::class));
@@ -1370,7 +1371,7 @@ class MediaManagerSatelliteRepository
             if ($this->sqliteStatementRunner->executeWrite($stmt, 'replaceAutoTagRules', LogCategory::forClass(self::class)) === false) {
                 return Result::databaseFailure(sprintf(
                     'The auto tagging rule %s of connection %d could not be written: %s',
-                    $rule->name,
+                    LogText::name($rule->name),
                     $connectionId,
                     $this->db->lastErrorMsg(),
                 ))->withCategory(LogCategory::forClass(self::class));

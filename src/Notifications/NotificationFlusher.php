@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Events\OutboxFlush;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\ProcessSwitch;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -384,7 +385,7 @@ final class NotificationFlusher implements OutboxFlush
             $this->logger->warning(sprintf(
                 'Dropped %s for %s because %s are waiting.',
                 CountFormatter::withNoun($drop['dropped'], 'notification', 'notifications'),
-                $drop['name'],
+                LogText::name($drop['name']),
                 CountFormatter::format(SettingsRegistry::NOTIFICATIONS_PENDING_PER_TARGET_LIMIT),
             ), LogCategory::forClass(self::class));
         }

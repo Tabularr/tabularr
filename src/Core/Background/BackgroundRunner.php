@@ -16,6 +16,7 @@ use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\LeaseRole;
 use App\Core\Process\ProcessLeaseRepository;
@@ -515,7 +516,7 @@ class BackgroundRunner
         } catch (Throwable $throwable) {
             Result::runtimeFailure(sprintf(
                 'Duty "%s" threw %s: %s',
-                $duty->name(),
+                LogText::name($duty->name()),
                 $throwable::class,
                 $throwable->getMessage(),
             ))->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
@@ -570,7 +571,7 @@ class BackgroundRunner
             } catch (Throwable $throwable) {
                 Result::runtimeFailure(sprintf(
                     'Duty "%s" threw while shutting down: %s',
-                    $duty->name(),
+                    LogText::name($duty->name()),
                     $throwable->getMessage(),
                 ))->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
             }

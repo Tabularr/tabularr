@@ -7,6 +7,7 @@ namespace App\Core\Database;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Cast;
 
@@ -70,7 +71,7 @@ final readonly class DatabaseFileInspector
         try {
             $db = new SqliteConnection(self::immutableUri($path), SQLITE3_OPEN_READONLY | self::SQLITE_OPEN_URI);
         } catch (\Exception $e) {
-            $this->logger->debug('Read-only open of ' . $path . ' failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->debug('Read-only open of ' . LogText::path($path) . ' failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
 
             return null;
         }
@@ -122,7 +123,7 @@ final readonly class DatabaseFileInspector
                 ? new SqliteConnection(self::immutableUri($path), SQLITE3_OPEN_READONLY | self::SQLITE_OPEN_URI)
                 : new SqliteConnection($path, SQLITE3_OPEN_READONLY);
         } catch (\Exception $e) {
-            $this->logger->debug('Read-only open of ' . $path . ' failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->debug('Read-only open of ' . LogText::path($path) . ' failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
 
             return new DatabaseFileInspection($path, DatabaseFileState::Unopenable, self::withoutPrefix($e->getMessage()));
         }

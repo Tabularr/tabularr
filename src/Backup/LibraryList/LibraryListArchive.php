@@ -7,6 +7,7 @@ namespace App\Backup\LibraryList;
 use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\Json;
 
 /**
@@ -109,7 +110,7 @@ class LibraryListArchive
         }
         $manifest = Json::decodeValue($text, $error);
         if (!is_array($manifest)) {
-            $this->logger->notice('Skipped the library list in ' . $path . ': its manifest does not read. ' . $error, LogCategory::forClass(self::class));
+            $this->logger->notice('Skipped the library list in ' . LogText::path($path) . ': its manifest does not read. ' . $error, LogCategory::forClass(self::class));
             return null;
         }
 
@@ -121,13 +122,13 @@ class LibraryListArchive
         foreach ([...$export->fileNames, LibraryListExport::MANIFEST] as $fileName) {
             $file = $export->path . '/' . $fileName;
             if (is_file($file) && !@unlink($file)) {
-                $this->logger->notice('Could not delete ' . $file . ' while pruning library lists.', LogCategory::forClass(self::class));
+                $this->logger->notice('Could not delete ' . LogText::path($file) . ' while pruning library lists.', LogCategory::forClass(self::class));
                 return false;
             }
         }
         // Another export's pruning may have deleted the same folder a moment earlier.
         if (!@rmdir($export->path) && is_dir($export->path)) {
-            $this->logger->notice('Left ' . $export->path . ' in place, because it holds files the export did not write.', LogCategory::forClass(self::class));
+            $this->logger->notice('Left ' . LogText::path($export->path) . ' in place, because it holds files the export did not write.', LogCategory::forClass(self::class));
             return false;
         }
 

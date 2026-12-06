@@ -7,6 +7,7 @@ namespace App\Web\Setup;
 use App\Config\Deployment\PortChangeNotice;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -108,7 +109,7 @@ class SetupWebhookJobRunner
         }
         $after = $this->finish($kind, $runId, $job->connectionId, $state, $line);
 
-        return Result::successWithObject($after?->job($job->connectionId) ?? $job->ended($state, $line, time()), sprintf('%s: %s', $job->name, $state), LogLevel::Info);
+        return Result::successWithObject($after?->job($job->connectionId) ?? $job->ended($state, $line, time()), sprintf('%s: %s', LogText::name($job->name), $state), LogLevel::Info);
     }
 
     /** Records how a step ended, keeps the port change record for a move, and tells the open pages. */

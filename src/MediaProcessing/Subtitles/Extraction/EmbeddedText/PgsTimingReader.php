@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 use App\Core\Files\FileRead;
 use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
@@ -38,7 +39,7 @@ final class PgsTimingReader
     {
         $handle = @fopen($path, 'rb');
         if (!is_resource($handle)) {
-            return Result::fileNotFoundFailure('Cannot open the PGS stream: ' . $path)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileNotFoundFailure('Cannot open the PGS stream: ' . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
         }
 
         try {
@@ -58,7 +59,7 @@ final class PgsTimingReader
     public function readOpen($handle, string $path): Result
     {
         if (@fseek($handle, 0) !== 0) {
-            return Result::fileSystemFailure('Cannot read the PGS stream: ' . $path)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Cannot read the PGS stream: ' . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
         }
 
         $cues = [];
@@ -73,7 +74,7 @@ final class PgsTimingReader
                 break;
             }
             if (strlen($header) < self::HEADER_BYTES || !str_starts_with($header, self::MAGIC)) {
-                return Result::parsingFailure('Not a PGS stream at byte ' . (ftell($handle) - strlen($header)) . ': ' . $path)
+                return Result::parsingFailure('Not a PGS stream at byte ' . (ftell($handle) - strlen($header)) . ': ' . LogText::path($path))
                     ->withCategory(LogCategory::forClass(self::class));
             }
 
@@ -91,7 +92,7 @@ final class PgsTimingReader
                 return self::unreadable($path);
             }
             if (strlen($payload) < self::COMPOSITION_BYTES) {
-                return Result::parsingFailure('A PGS composition segment is cut short: ' . $path)->withCategory(LogCategory::forClass(self::class));
+                return Result::parsingFailure('A PGS composition segment is cut short: ' . LogText::path($path))->withCategory(LogCategory::forClass(self::class));
             }
 
             $at = intdiv($fields['pts'], self::TICKS_PER_MILLISECOND);
@@ -129,7 +130,7 @@ final class PgsTimingReader
      */
     private static function unreadable(string $path): Result
     {
-        return Result::fileSystemFailure("Cannot read the PGS stream\n" . $path . ': ' . PhpErrorMessage::last('the system gave no reason'))
+        return Result::fileSystemFailure("Cannot read the PGS stream\n" . LogText::path($path) . ': ' . PhpErrorMessage::last('the system gave no reason'))
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

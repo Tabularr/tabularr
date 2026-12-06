@@ -7,6 +7,7 @@ namespace App\Web\Services;
 use App\Config\AppSettingsRepository;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -186,8 +187,8 @@ final readonly class StarterRuleCopyUpgrade implements TitleTagStarterCopies
         }
         $this->logger->info(sprintf(
             'The Auto Tagging rule "%s" in the imported file was an unchanged copy of an earlier form of the starter rule "%s", so it arrives with the starter\'s present conditions, file extensions, and description.',
-            $name,
-            $starter['name'],
+            LogText::name($name),
+            LogText::name($starter['name']),
         ), LogCategory::forClass(self::class));
         $description = $starter['description'];
 
@@ -282,8 +283,8 @@ final readonly class StarterRuleCopyUpgrade implements TitleTagStarterCopies
         }
         $this->logger->info(sprintf(
             'The Auto Tagging rule "%s" was an unchanged copy of the starter rule "%s", so it now has the starter\'s present conditions, file extensions, and description.',
-            $rule->name,
-            $starter['name'],
+            LogText::name($rule->name),
+            LogText::name($starter['name']),
         ), LogCategory::forClass(self::class));
 
         return true;

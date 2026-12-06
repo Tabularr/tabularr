@@ -7,6 +7,7 @@ namespace App\Web\Controllers;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
@@ -255,7 +256,7 @@ final class FileSubtitleController
             return $subject;
         }
         if (!self::isSubtitleFile($subject->path)) {
-            $this->logger->notice('stagedSubtitleVtt refused an output that is no subtitle file: ' . $subject->path, LogCategory::forClass(self::class));
+            $this->logger->notice('stagedSubtitleVtt refused an output that is no subtitle file: ' . LogText::path($subject->path), LogCategory::forClass(self::class));
 
             return ApiResponder::error('This staged output is not a subtitle file.', 404, 'not_found');
         }
@@ -273,7 +274,7 @@ final class FileSubtitleController
     {
         $raw = OpenedFile::contentsOf(WindowsLongPath::forPhp($filePath), true, SettingsRegistry::SUBTITLE_PREVIEW_MAX_FILE_BYTES + 1);
         if ($raw === false) {
-            $this->logger->notice('subtitleVtt cannot read ' . $filePath . ' as the file it checked', LogCategory::forClass(self::class));
+            $this->logger->notice('subtitleVtt cannot read ' . LogText::path($filePath) . ' as the file it checked', LogCategory::forClass(self::class));
 
             return ApiResponder::error('The subtitle file changed or cannot be read, so it was not sent.', 404, 'not_found');
         }

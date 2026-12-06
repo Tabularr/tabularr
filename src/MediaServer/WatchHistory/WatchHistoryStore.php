@@ -9,6 +9,7 @@ use App\Core\Files\FolderListing;
 use App\Core\Files\PrivateDataFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
@@ -222,7 +223,7 @@ final class WatchHistoryStore
         }
         $manifest = Json::decodeValue($text, $error);
         if (!is_array($manifest)) {
-            $this->logger->notice('Skipped the watch history in ' . $path . ': its manifest does not read. ' . $error, LogCategory::forClass(self::class));
+            $this->logger->notice('Skipped the watch history in ' . LogText::path($path) . ': its manifest does not read. ' . $error, LogCategory::forClass(self::class));
 
             return null;
         }
@@ -277,7 +278,7 @@ final class WatchHistoryStore
             }
         }
 
-        return Result::success('Deleted the watch history ' . $save->name . '.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return Result::success('Deleted the watch history ' . LogText::name($save->name) . '.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** A connection's key and a server's id are any text, so their hashes name the file. */

@@ -6,6 +6,7 @@ namespace App\Tasks\SubtitleChecks;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
@@ -127,6 +128,6 @@ class BazarrSubtitleArrivals
             return;
         }
         $this->scans->queue($folders)->log($this->resultHandler, __METHOD__);
-        $this->logger->verbose('Bazarr reported a subtitle whose video no scan has registered, so a scan of ' . $titlePath . ' is queued.', LogCategory::forClass(self::class));
+        $this->logger->verbose('Bazarr reported a subtitle whose video no scan has registered, so a scan of ' . LogText::path($titlePath) . ' is queued.', LogCategory::forClass(self::class));
     }
 }

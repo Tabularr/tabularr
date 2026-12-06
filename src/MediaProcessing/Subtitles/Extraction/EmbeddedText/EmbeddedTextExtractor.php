@@ -9,6 +9,7 @@ use App\Core\Files\FolderListing;
 use App\Core\Files\TrashDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
@@ -81,7 +82,7 @@ class EmbeddedTextExtractor
 
         /** @var list<array{track: EmbeddedTextTrack, tool: string, codec: string, index: int}> $plan */
         $plan = $planned->getValue();
-        $this->logger->debug('Extracting ' . count($plan) . ' subtitle track(s) from ' . $videoPath, LogCategory::forClass(self::class));
+        $this->logger->debug('Extracting ' . count($plan) . ' subtitle track(s) from ' . LogText::path($videoPath), LogCategory::forClass(self::class));
 
         $ran = $isMatroska ? $this->runMatroska($videoPath, $outputDirectory, $plan) : $this->runFfmpeg($videoPath, $outputDirectory, $plan);
         if ($ran->isFailure()) {
@@ -116,7 +117,7 @@ class EmbeddedTextExtractor
         $this->runner->run($command, logDebug: false, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS)->log($this->resultHandler, __METHOD__);
         $data = Json::decodeValue($this->runner->output(), $jsonError, true, 512, JSON_BIGINT_AS_STRING);
         if (!is_array($data) || !is_array($data['tracks'] ?? null)) {
-            return Result::commandFailure('mkvmerge could not identify ' . $videoPath . ': ' . MkvMergeIdentifyProblem::fromOutput($this->runner->output(), 'its output has no track list.'));
+            return Result::commandFailure('mkvmerge could not identify ' . LogText::path($videoPath) . ': ' . MkvMergeIdentifyProblem::fromOutput($this->runner->output(), 'its output has no track list.'));
         }
 
         $plan = [];
@@ -152,7 +153,7 @@ class EmbeddedTextExtractor
     {
         $streams = $this->ffprobe->streamData($videoPath)->log($this->resultHandler, __METHOD__);
         if ($streams->isFailure()) {
-            return Result::commandFailure('ffprobe could not read ' . $videoPath);
+            return Result::commandFailure('ffprobe could not read ' . LogText::path($videoPath));
         }
 
         $plan = [];

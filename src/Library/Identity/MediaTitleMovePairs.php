@@ -6,6 +6,7 @@ namespace App\Library\Identity;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Library\Files\MediaFileRepository;
 
@@ -240,9 +241,9 @@ class MediaTitleMovePairs
                 $this->logger->info(sprintf(
                     'Every file of title %d at "%s" matches a file of title %d at "%s", while the storage holding the first lists nothing. Metadata Matches offers them as one title once the first title holds no file.',
                     $titleId,
-                    $facts->getValue()[$titleId]['path'],
+                    LogText::path($facts->getValue()[$titleId]['path']),
                     $newTitleId,
-                    $facts->getValue()[$newTitleId]['path'],
+                    LogText::path($facts->getValue()[$newTitleId]['path']),
                 ), LogCategory::forClass(self::class));
             }
         }

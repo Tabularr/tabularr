@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Lifecycle;
 
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
@@ -80,7 +81,7 @@ final class PowerIntentFile
         if (@file_put_contents($temporaryPath, $contents, LOCK_EX) === false) {
             return Result::fileSystemFailure(sprintf(
                 'Could not write the power intent file "%s".',
-                $temporaryPath,
+                LogText::path($temporaryPath),
             ));
         }
 
@@ -89,7 +90,7 @@ final class PowerIntentFile
 
             return Result::fileSystemFailure(sprintf(
                 'Could not move the power intent file into place at "%s".',
-                $this->intentPath,
+                LogText::path($this->intentPath),
             ));
         }
 

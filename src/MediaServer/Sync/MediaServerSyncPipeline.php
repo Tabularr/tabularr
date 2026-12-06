@@ -13,6 +13,7 @@ use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Progress\NullWorkProgress;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\CountFormatter;
@@ -126,7 +127,7 @@ final class MediaServerSyncPipeline
             $out[$connection->id] = $this->syncConnection($adapter, $connection, $options, null, $sweep, $respectWatermark, $progress, $musicSections);
         }
         if ($out === []) {
-            $this->logger->debug('No enabled ' . $service->label() . ' connections configured.', LogCategory::forClass(self::class));
+            $this->logger->debug('No enabled ' . LogText::name($service->label()) . ' connections configured.', LogCategory::forClass(self::class));
         }
 
         return $out;
@@ -311,7 +312,7 @@ final class MediaServerSyncPipeline
             $this->logger->debug(sprintf(
                 '%s%s scoped dispatch: %s',
                 $connection->id,
-                $musicSections->logLabel(),
+                LogText::name($musicSections->logLabel()),
                 $dispatch->describe(),
             ), LogCategory::forClass(self::class));
 
@@ -391,7 +392,7 @@ final class MediaServerSyncPipeline
             $this->logger->debug(sprintf(
                 '%s%s dispatch for the libraries the scan holds whole: %s',
                 $connection->id,
-                $musicSections->logLabel(),
+                LogText::name($musicSections->logLabel()),
                 $dispatch->describe(),
             ), LogCategory::forClass(self::class));
         }
@@ -622,7 +623,7 @@ final class MediaServerSyncPipeline
         if ($notFound !== []) {
             $this->logger->verbose(sprintf(
                 '%s: %s in the scanned folders %s no kind or folder that a search could use, so this scan reads %s from no library, and the next run that covers %s reads %s.',
-                $connection->name,
+                LogText::name($connection->name),
                 CountFormatter::withNoun(count($notFound), 'title', 'titles'),
                 count($notFound) === 1 ? 'has' : 'have',
                 count($notFound) === 1 ? 'it' : 'them',
@@ -837,7 +838,7 @@ final class MediaServerSyncPipeline
         $notLocated = 0;
         foreach (array_chunk($titles, SettingsRegistry::MEDIASERVER_MAX_LOCATED_TITLES, true) as $index => $batch) {
             if ($index > 0 && $mayGoOn !== null && !$mayGoOn()) {
-                $this->logger->verbose(sprintf('%s: the pass stopped between two batches of name searches, because its caller said to stop.', $connection->name), LogCategory::forClass(self::class));
+                $this->logger->verbose(sprintf('%s: the pass stopped between two batches of name searches, because its caller said to stop.', LogText::name($connection->name)), LogCategory::forClass(self::class));
                 $stats->stopEarly();
                 break;
             }
@@ -924,7 +925,7 @@ final class MediaServerSyncPipeline
             $this->logger->debug(sprintf(
                 '%s library "%s": walking its %s costs less than searching for %s by name, so the library is walked.',
                 $connection->id,
-                $library->label,
+                LogText::name($library->label),
                 isset($stored[$id]) ? CountFormatter::withNoun($files, 'stored file', 'stored files') : CountFormatter::withNoun($files, 'indexed file', 'indexed files'),
                 CountFormatter::withNoun($inside, 'title', 'titles'),
             ), LogCategory::forClass(self::class));
@@ -1185,7 +1186,7 @@ final class MediaServerSyncPipeline
             $reportedLibraryIds[] = $library->id;
 
             if ($library->kind === null) {
-                $this->logger->debug('Skipping unsupported library type "' . $library->type . '" (' . $library->label . ').', LogCategory::forClass(self::class));
+                $this->logger->debug('Skipping unsupported library type "' . $library->type . '" (' . LogText::name($library->label) . ').', LogCategory::forClass(self::class));
                 $stats->incrementSectionsSkipped();
                 continue;
             }
@@ -1194,7 +1195,7 @@ final class MediaServerSyncPipeline
             // library's watermark and incremental baseline are left as they were. Stamping
             // either here would let a deferred library look covered to every later scan.
             if (!$musicSections->allows($library->kind)) {
-                $this->logger->debug(sprintf('library "%s": held for the music-library split — skipped, watermark untouched.', $library->label), LogCategory::forClass(self::class));
+                $this->logger->debug(sprintf('library "%s": held for the music-library split — skipped, watermark untouched.', LogText::name($library->label)), LogCategory::forClass(self::class));
                 $stats->incrementSectionsSkipped();
                 if ($this->overlapsAppLibrary($library, $run->pathMapper, $connectionId)) {
                     $overlapping++;
@@ -1209,7 +1210,7 @@ final class MediaServerSyncPipeline
 
             // Decorate the app's own library only.
             if (!$this->overlapsAppLibrary($library, $run->pathMapper, $connectionId)) {
-                $this->logger->debug(sprintf('library "%s": no app-library overlap — skipped.', $library->label), LogCategory::forClass(self::class));
+                $this->logger->debug(sprintf('library "%s": no app-library overlap — skipped.', LogText::name($library->label)), LogCategory::forClass(self::class));
                 // Kept so a connection that skipped every library can say why once, in the
                 // vocabulary of the comparison. See MediaServerOverlapDiagnostic.
                 $overlapMisses[$library->label] = $library->locations;
@@ -1221,7 +1222,7 @@ final class MediaServerSyncPipeline
                 // Counted and logged rather than a bare `continue`. A pass that skipped every
                 // library here would otherwise summarize as `libraries_walked=0
                 // libraries_fresh=0 libraries_skipped=0` and read like a broken run.
-                $this->logger->debug(sprintf('library "%s": outside the scanned scope — skipped.', $library->label), LogCategory::forClass(self::class));
+                $this->logger->debug(sprintf('library "%s": outside the scanned scope — skipped.', LogText::name($library->label)), LogCategory::forClass(self::class));
                 $stats->incrementSectionsOutOfScope();
                 continue;
             }
@@ -1246,15 +1247,15 @@ final class MediaServerSyncPipeline
                 // library path or a scan that registered files the server indexed long ago.
                 // Those titles are decorated only during a walk.
                 if (!$this->appScopeGrewSince($library, $run, $stored->lastWalkedAt)) {
-                    $this->logger->debug(sprintf('library "%s": watermark unchanged — walk skipped.', $library->label), LogCategory::forClass(self::class));
+                    $this->logger->debug(sprintf('library "%s": watermark unchanged — walk skipped.', LogText::name($library->label)), LogCategory::forClass(self::class));
                     $stats->incrementSectionsFresh();
                     continue;
                 }
-                $this->logger->debug(sprintf('library "%s": watermark unchanged but Tabularr tracked new files since the last walk — walking.', $library->label), LogCategory::forClass(self::class));
+                $this->logger->debug(sprintf('library "%s": watermark unchanged but Tabularr tracked new files since the last walk — walking.', LogText::name($library->label)), LogCategory::forClass(self::class));
             }
 
             if ($walkedOne && $mayGoOn !== null && !$mayGoOn()) {
-                $this->logger->verbose(sprintf('%s: the pass stopped before library "%s", because its caller said to stop.', $connection->name, $library->label), LogCategory::forClass(self::class));
+                $this->logger->verbose(sprintf('%s: the pass stopped before library "%s", because its caller said to stop.', LogText::name($connection->name), LogText::name($library->label)), LogCategory::forClass(self::class));
                 $stats->stopEarly();
                 break;
             }
@@ -1272,10 +1273,10 @@ final class MediaServerSyncPipeline
             if ($unplaced > 0) {
                 $this->logger->info(sprintf(
                     '%s library "%s": %s episode(s) or track(s) name a number no file of theirs holds, so they carry no %s data.',
-                    $connection->name,
-                    $library->label,
+                    LogText::name($connection->name),
+                    LogText::name($library->label),
                     CountFormatter::format($unplaced),
-                    $service->label(),
+                    LogText::name($service->label()),
                 ), LogCategory::forClass(self::class));
             }
             // A check of each show that read every show it had to stores the library's stamps
@@ -1381,7 +1382,7 @@ final class MediaServerSyncPipeline
 
         $this->logger->verbose(sprintf(
             'Finished syncing %s: read %d libraries, found %d fresh libraries, skipped %d libraries and left %s libraries outside the scope. Read %d titles, %s volumes, %s entries and %d files. Found %d unmatched files and %d paths outside the library. Removed %d stale records, linked %d people and enriched %d titles, %d entries and %d files, with %d page fetch failures.',
-            $connection->name,
+            LogText::name($connection->name),
             count($walkedLibraryIds),
             $stats->getSectionsFresh(),
             $stats->getSectionsSkipped(),
@@ -1441,8 +1442,8 @@ final class MediaServerSyncPipeline
         $stats->changedRows()->titles($titleIds);
         $this->logger->info(sprintf(
             '%s library "%s": the full walk the count check started saw every item the server counts, so it removed %s of items the server no longer lists.',
-            $connection->name,
-            $library->label,
+            LogText::name($connection->name),
+            LogText::name($library->label),
             CountFormatter::withNoun($removed, 'row', 'rows'),
         ), LogCategory::forClass(self::class));
 
@@ -1548,7 +1549,7 @@ final class MediaServerSyncPipeline
             if ($index > 0 && $mayGoOn !== null && !$mayGoOn()) {
                 $this->logger->verbose(sprintf(
                     '%s: the read by ID stopped after %s of %s titles, because its caller said to stop.',
-                    $connection->name,
+                    LogText::name($connection->name),
                     CountFormatter::format(count(self::fetchedTitleIds($fetched))),
                     CountFormatter::format(count($resolved)),
                 ), LogCategory::forClass(self::class));
@@ -1579,7 +1580,7 @@ final class MediaServerSyncPipeline
             $stats->changedRows()->titles($stats->getGoneTitleIds());
             $this->logger->verbose(sprintf(
                 '%s no longer holds the item of %s it was asked for by ID, so Tabularr removed %s.',
-                $connection->name,
+                LogText::name($connection->name),
                 CountFormatter::withNoun(count($stats->getGoneTitleIds()), 'title', 'titles'),
                 CountFormatter::withNoun($swept, 'row', 'rows'),
             ), LogCategory::forClass(self::class));
@@ -1592,8 +1593,8 @@ final class MediaServerSyncPipeline
             $this->logger->warning(sprintf(
                 'Tabularr could not finish %s of the requests for the titles it read from %s by themselves in this run, so it removed nothing it could not check, and it did not mark those titles as read, so a later read of them asks %s again.',
                 CountFormatter::format($stats->getPagesFailed()),
-                $name,
-                $name,
+                LogText::name($name),
+                LogText::name($name),
             ), LogCategory::forClass(self::class));
         } elseif (!$sweep) {
             $this->logger->debug($connection->id . ' targeted plain pass — stale sweep skipped by design.', LogCategory::forClass(self::class));
@@ -1620,7 +1621,7 @@ final class MediaServerSyncPipeline
 
         $this->logger->verbose(sprintf(
             'Finished targeted sync for %s across %s folders: fetched %d titles and %s items. Read %d titles, %s volumes, %s entries and %d files. Found %d unmatched files and %d paths outside the library. Removed %d stale records and linked %d people, with %d page fetch failures.',
-            $connection->name,
+            LogText::name($connection->name),
             CountFormatter::format(count($scopePaths)),
             count($fetchedTitleIds),
             CountFormatter::format(count($fetched)),
@@ -1757,7 +1758,7 @@ final class MediaServerSyncPipeline
         $connectionId ??= $this->resolveConnectionId($connection);
         if ($connectionId < 1) {
             $stats->incrementPagesFailed();
-            $this->logger->error('No connections-table ID for ' . $service->label() . ' connection ' . $connection->id . ' (run a connection sync first).', LogCategory::forClass(self::class));
+            $this->logger->error('No connections-table ID for ' . LogText::name($service->label()) . ' connection ' . $connection->id . ' (run a connection sync first).', LogCategory::forClass(self::class));
             return null;
         }
 
@@ -1765,7 +1766,7 @@ final class MediaServerSyncPipeline
         $token = trim($connection->apiKey);
         if ($baseUrl === '' || $token === '') {
             $stats->incrementPagesFailed();
-            $this->logger->error('Missing base URL or API key for ' . $service->label() . ' connection ' . $connection->id . '.', LogCategory::forClass(self::class));
+            $this->logger->error('Missing base URL or API key for ' . LogText::name($service->label()) . ' connection ' . $connection->id . '.', LogCategory::forClass(self::class));
             return null;
         }
 

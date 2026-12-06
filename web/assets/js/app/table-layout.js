@@ -3,7 +3,7 @@ import {escapeHtml, SHOW_ALL_FILTER_PRESET_ID} from "app/core";
 import {formatCount} from "app/count-formatter";
 import {buildFilterChipHtml, taskResultsChips, tempFilterChips} from "app/filter-chips";
 import {clearAllFiltersAndSubmit, submitFilters} from "app/filters";
-import {busyTitleHtml} from "app/empty-state";
+import {busyTitleHtml, emptyStateTextHtml} from "app/empty-state";
 import {iconHtml} from "app/icons";
 import {randomIllustration} from "app/illustrations";
 import {appState} from "app/state";
@@ -308,8 +308,7 @@ function setMediaTableLoading(isLoading, message = "", delayMs = LOADING_OVERLAY
                 // A path scan was queued, so the overlay shows a scanning indicator rather
                 // than the generic loading one, which says that content is being discovered
                 // and appears once the scan completes.
-                inner.innerHTML = busyTitleHtml("Scanning…")
-                    + '<span class="empty-state__hint">Files will appear when the scan completes.</span>';
+                inner.innerHTML = emptyStateTextHtml("Scanning…", "Files will appear when the scan completes.", {busy: true});
             } else {
                 inner.innerHTML = busyTitleHtml(message || "Loading…");
             }
@@ -687,15 +686,13 @@ function showEmptyOverlay() {
     if (pendingScan && typeof pendingScan === "string") {
         // A path scan was queued, so the overlay shows a scanning indicator rather than
         // saying no scan has started, because discovery is in progress.
-        html += busyTitleHtml("Scanning…");
-        html += "<span class='empty-state__hint'>Files will appear when the scan completes.</span>";
+        html += emptyStateTextHtml("Scanning…", "Files will appear when the scan completes.", {busy: true});
     } else if (pendingScanError && typeof pendingScanError.path === "string") {
         // The queued scan was rejected, because the typed path is not on disk or for another
         // reason, so the overlay says why rather than leaving the scanning message stuck.
         const errorBasename = pendingScanError.path.replace(/\\/g, "/").replace(/\/+$/, "").split("/").pop() || pendingScanError.path;
         html += iconHtml("error-alert", "empty-state__icon");
-        html += "<span class='empty-state__title'>Path not found.</span>";
-        html += "<span class='empty-state__hint'>&quot;" + errorBasename + "&quot;<br>does not exist on disk.</span>";
+        html += emptyStateTextHtml("Path not found.", "&quot;" + escapeHtml(errorBasename) + "&quot;<br>does not exist on disk.", {markup: true});
     } else if (activeFilters.length > 0) {
         const resultsChip = taskResultsChips()[0];
         const additionalFilters = activeFilters.filter((filter) => filter.clearAction !== resultsChip?.clearAction);
@@ -718,10 +715,7 @@ function showEmptyOverlay() {
         }
         const elsewhere = resultsChip ? null : filesInOtherLibraries();
         html += overlayImg("media_files_not_found");
-        html += `<span class="empty-state__title">${escapeHtml(elsewhere?.title ?? message)}</span>`;
-        if (elsewhere) {
-            html += `<span class="empty-state__hint">${escapeHtml(elsewhere.hint)}</span>`;
-        }
+        html += emptyStateTextHtml(elsewhere?.title ?? message, elsewhere?.hint ?? "");
         html += '<div class="media-table-overlay-filters">';
         html += activeFilters.map((f) => buildFilterChipHtml(f)).join("");
         html += "</div>";
@@ -743,15 +737,13 @@ function showEmptyOverlay() {
         // shows.
         lifted = true;
         html += overlayImg("media_no_libraries");
-        html += "<span class='empty-state__title'>No libraries yet.</span>";
-        html += "<span class='empty-state__hint'>Setup connects your apps, finds your libraries, and runs the first scan.</span>";
+        html += emptyStateTextHtml("No libraries yet.", "Setup connects your apps, finds your libraries, and runs the first scan.");
         html += `<a href="${escapeHtml(window.mediaUiBootstrap?.setupWelcomeUrl ?? "#")}" class="btn btn--primary media-table-overlay-start">${iconHtml("setup")} Get Started</a>`;
     } else if (isScanActiveFromButton()) {
         // This takes the shape of the path-scan branch above: a spinner and a statement that
         // rows will appear, rather than a link that starts a scan already running.
         overlayShowedScanning = true;
-        html += busyTitleHtml("Scanning…");
-        html += "<span class='empty-state__hint'>Files will appear as the scan discovers them.</span>";
+        html += emptyStateTextHtml("Scanning…", "Files will appear as the scan discovers them.", {busy: true});
     } else if (lastCompletedScanFromButton()) {
         // A scan has finished and the table is still empty. Saying that no scan has started
         // is false here, and it is the most misleading thing the page can say, because it
@@ -760,10 +752,9 @@ function showEmptyOverlay() {
         // sentence naming the unowned files lives on that job.
         const lastScan = /** @type {{jobId: number, skipped: number}} */ (lastCompletedScanFromButton());
         html += overlayImg("media_files_not_found");
-        html += "<span class='empty-state__title'>Scan finished, but no files were indexed.</span>";
-        html += "<span class='empty-state__hint'>" + (lastScan.skipped > 0
+        html += emptyStateTextHtml("Scan finished, but no files were indexed.", lastScan.skipped > 0
             ? "No configured library path owns the files that were found.<br>Check your library paths against where the files are."
-            : "The scan found nothing to index under your library paths.") + "</span>";
+            : "The scan found nothing to index under your library paths.", {markup: true});
         // It opens the run, which carries the closing sentence that names the cause, over a
         // dashboard that no remembered choice narrows.
         html += (lastScan.skipped > 0
@@ -771,8 +762,7 @@ function showEmptyOverlay() {
             : `<a href="${escapeHtml(window.mediaUiBootstrap?.dashboardUrl ? `${window.mediaUiBootstrap.dashboardUrl}?job=${lastScan.jobId}` : "#")}" class="media-table-overlay-link">See what the scan did</a>`);
     } else {
         html += overlayImg("media_files_not_scanned");
-        html += "<span class='empty-state__title'>Scan not started.</span>";
-        html += "<span class='empty-state__hint'>Start a library scan to discover media files.</span>";
+        html += emptyStateTextHtml("Scan not started.", "Start a library scan to discover media files.");
         html += '<a href="#" class="media-table-overlay-link media-table-overlay-scan-link">Start a library scan</a>';
     }
 

@@ -6,6 +6,7 @@ namespace App\Web\Http;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\Json;
 
 /** Encodes JSON response headers, with each byte that is not UTF-8 as U+FFFD. */
@@ -25,7 +26,7 @@ final class JsonResponseHeader
     {
         $encoded = Json::encodeValue($payload, self::FLAGS);
         if ($encoded === null) {
-            $logger->error('Could not encode response header ' . $name . ': ' . json_last_error_msg() . '.', LogCategory::forClass(self::class));
+            $logger->error('Could not encode response header ' . LogText::name($name) . ': ' . json_last_error_msg() . '.', LogCategory::forClass(self::class));
             return $response;
         }
 

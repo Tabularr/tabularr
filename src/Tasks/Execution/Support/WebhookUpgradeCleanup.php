@@ -10,6 +10,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
@@ -232,7 +233,7 @@ class WebhookUpgradeCleanup
         // The replaced version keeps its MediaInfo for a compare, because the next scan of
         // its folder deletes the MediaInfo of every retired version there.
         $this->mediaInfoHistory->keepReplaced($file->id)->log($this->resultHandler, __METHOD__);
-        $this->logger->info('Moved ' . $file->filePath . ' to trash because ' . $reason, LogCategory::forClass(self::class));
+        $this->logger->info('Moved ' . LogText::path($file->filePath) . ' to trash because ' . $reason, LogCategory::forClass(self::class));
         return Result::successWithBool(true);
     }
 }
