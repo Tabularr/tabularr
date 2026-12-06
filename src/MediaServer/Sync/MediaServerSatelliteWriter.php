@@ -879,7 +879,7 @@ final class MediaServerSatelliteWriter
             }
             if ($limit > $pageSize * self::TIED_PAGE_GROWTH || self::outgrowsItsBytes($page, $limit, $pageSize)) {
                 $this->logger->warning(sprintf(
-                    'More than %s items in a row share one sort key at offset %d, more than one page may hold, so the walk cannot check that it read each of them once, and it stops there and counts as partial.',
+                    'More than %s items in a row share one sort key at offset %d, which is more than one page may hold, so the walk cannot check that it read each of them once, and it stops there and counts as partial.',
                     CountFormatter::format($runLength - 1),
                     $start + $runStart,
                 ), LogCategory::forClass(self::class));
