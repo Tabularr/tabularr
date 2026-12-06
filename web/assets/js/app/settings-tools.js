@@ -105,6 +105,17 @@ function armWatchdog() {
  * A 404 ends the install. The job is gone, so no status will ever come back for it, and
  * waiting for one is the hang this watchdog exists to prevent.
  */
+/**
+ * Reads a running install's job again, because an update sent while live updates were down
+ * reached nobody. main.js calls it each time they open.
+ */
+export function rereadToolInstall() {
+    if (activeInstall && activeInstall.jobId !== "") {
+        stopWatchdog();
+        void reconcileWithServer();
+    }
+}
+
 async function reconcileWithServer() {
     watchdogId = 0;
     if (!activeInstall || activeInstall.jobId === "") {

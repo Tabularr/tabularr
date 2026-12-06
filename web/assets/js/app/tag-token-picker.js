@@ -22,6 +22,7 @@
  * says once where its tags came from.
  */
 
+import {isolate} from "app/core";
 import {iconClasses} from "app/icons";
 import {serviceIcon} from "app/service-icons";
 import {logoElement} from "app/logo";
@@ -180,7 +181,7 @@ export function createTagTokenPicker(config) {
         const remove = document.createElement("button");
         remove.type = "button";
         remove.className = "token-field-remove";
-        remove.setAttribute("aria-label", `Remove ${name}`);
+        remove.setAttribute("aria-label", `Remove ${isolate(name)}`);
         remove.textContent = "×";
         // A pointer press keeps focus where it was, as the field's own × does.
         remove.addEventListener("mousedown", (event) => event.preventDefault());

@@ -102,7 +102,7 @@ describe("Metadata Matches comparison picker", () => {
         const [hours] = page();
         markSeasons(hours, {base: "tmdb", target: "best"});
         expect(marked(hours)).toEqual([]);
-        expect(badges(hours)).toEqual([["Both choices are TMDB Aired for this series", false]]);
+        expect(badges(hours)).toEqual([["Both choices are \u{2068}TMDB Aired\u{2069} for this series", false]]);
 
         hours.querySelector("tr[data-season-row='tvdb']")?.remove();
         markSeasons(hours, DEFAULT_PAIR);

@@ -156,7 +156,7 @@ describe("Your Apps in the desktop app", () => {
         vi.mocked(confirmAsk).mockImplementation(async (options) => {
             await expect(options.task.submit("r", {inputValue: "Notepad"})).resolves.toEqual({
                 ok: false,
-                error: "An app named Notepad is already on this computer. Use its Change Program instead.",
+                error: "An app named \u2068Notepad\u2069 is already on this computer. Use its Change Program instead.",
             });
             await expect(options.task.submit("r", {inputValue: "  "})).resolves.toEqual({ok: false, error: "An app needs a name."});
             await expect(options.task.submit("r", {inputValue: " MPV "})).resolves.toEqual({ok: true});
@@ -220,7 +220,7 @@ describe("Your Apps in the desktop app", () => {
 
         await vi.waitFor(() => expect(confirmAsk).toHaveBeenCalled());
         expect(vi.mocked(confirmAsk).mock.calls[0][0].message).toBe(
-            "1 rule opens files with VLC. On this computer those files open with the browser choice instead, until an app named VLC is added again.",
+            "1 rule opens files with \u2068VLC\u2069. On this computer those files open with the browser choice instead, until an app named \u2068VLC\u2069 is added again.",
         );
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(calls.map(([command]) => command)).not.toContain("remove_user_app");

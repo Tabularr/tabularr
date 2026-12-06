@@ -51,6 +51,7 @@ vi.mock('app/mercure-stream', () => ({
         mercure.handlers.set(name, handler);
         return () => mercure.handlers.delete(name);
     }),
+    onMercureOpen: vi.fn(() => () => undefined),
 }));
 
 import {installActionDelegation} from 'app/actions';

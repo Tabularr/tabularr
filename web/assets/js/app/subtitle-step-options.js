@@ -13,7 +13,7 @@ import {getCombobox, initComboboxAuto} from "app/combobox";
 import {countText} from "app/count-formatter";
 import {registerActions} from "app/actions";
 import {csrfToken} from "app/csrf";
-import {extractErrorMessage} from "app/core";
+import {extractErrorMessage, isolate} from "app/core";
 import {pushLayer} from "app/escape-layers";
 import {requestJson} from "app/json-request";
 import {clearResults} from "app/subtitle-diff";
@@ -322,7 +322,7 @@ async function savePreset(element) {
         toast.error(extractErrorMessage(json, "Failed to create preset."), {anchor: input});
         return;
     }
-    toast.success(`Preset “${name}” created.`);
+    toast.success(`Preset “${isolate(name)}” created.`);
     showSaveName(group, false);
     usePreset(String(json.data?.preset_id ?? ""), options);
     clearResults();

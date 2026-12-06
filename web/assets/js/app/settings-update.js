@@ -109,6 +109,17 @@ function armWatchdog() {
  * A 404 ends the run. The job is gone, so no status will ever come back for it, and waiting
  * for one is the hang this watchdog exists to prevent.
  */
+/**
+ * Reads a running update's job again, because an update sent while live updates were down
+ * reached nobody. main.js calls it each time they open.
+ */
+export function rereadUpdateRun() {
+    if (activeRun && activeRun.jobId !== "") {
+        stopWatchdog();
+        void reconcileWithServer();
+    }
+}
+
 async function reconcileWithServer() {
     watchdogId = 0;
     if (!activeRun || activeRun.jobId === "") {

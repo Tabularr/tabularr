@@ -118,7 +118,7 @@ $dateFormatter = $dateFormatter ?? null;
                     <ul class="report-notes report-notes--scrollable"
                         aria-labelledby="import-report-missing-label">
                         <?php foreach ($outcome->missingPaths as $path): ?>
-                            <li><code><?= ViewEscape::escape($path) ?></code></li>
+                            <li><code><?= ViewEscape::shownPath($path) ?></code></li>
                         <?php endforeach; ?>
                     </ul>
                 </div>
@@ -198,11 +198,11 @@ $dateFormatter = $dateFormatter ?? null;
                             <li>
                                 <?= ViewEscape::escape($changed['name']) ?>:
                                 <?php if ($changed['oldPath'] !== ''): ?>
-                                    <code><?= ViewEscape::escape($changed['oldPath']) ?></code> is now
+                                    <code><?= ViewEscape::shownPath($changed['oldPath']) ?></code> is now
                                 <?php else: ?>
                                     from a file older than trigger numbers, now at
                                 <?php endif; ?>
-                                <code data-hook-path="<?= ViewEscape::escape($changed['newPath']) ?>"><?= ViewEscape::escape($changed['newPath']) ?></code>
+                                <code data-hook-path="<?= ViewEscape::escape($changed['newPath']) ?>"><?= ViewEscape::shownPath($changed['newPath']) ?></code>
                             </li>
                         <?php endforeach; ?>
                     </ul>

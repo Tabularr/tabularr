@@ -84,7 +84,7 @@ describe('Remove', () => {
 
         expect(ask).toHaveBeenCalledTimes(1);
         expect(ask.mock.calls[0][0]).toMatchObject({title: 'Remove Script Task', variant: 'danger'});
-        expect(ask.mock.calls[0][0].message).toBe('This removes the record of Gone.php, and its past runs show its key in place of its name.'
+        expect(ask.mock.calls[0][0].message).toBe('This removes the record of \u2068Gone.php\u2069, and its past runs show its key in place of its name.'
             + ' If the file comes back, it is New and waits to be switched on again.');
         ask.mockRestore();
     });

@@ -141,12 +141,13 @@ final class WebKernelUnavailableDatabaseTest extends TestCase
         $json = $kernel->handle(new Request('GET', '/ui/tasks', [], ['Host' => '192.168.1.10:7676', 'Accept' => 'application/json']));
         self::assertSame(503, $page->getStatusCode(), $page->getBody());
         self::assertStringContainsString('Restore Backup', $page->getBody());
-        self::assertStringNotContainsString($folder, str_replace(['\\\\', '\\'], '/', $page->getBody()));
+        // A path on the page is isolated name by name, so the page's text, not its markup, holds it whole.
+        self::assertStringNotContainsString($folder, str_replace(['\\\\', '\\'], '/', strip_tags($page->getBody())));
         self::assertStringNotContainsString($folder, str_replace(['\\\\', '\\'], '/', $json->getBody()));
 
         $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
         $local = $kernel->handle(new Request('GET', '/'));
-        self::assertStringContainsString($folder . '/db/tabularr.db', str_replace(['\\\\', '\\'], '/', $local->getBody()));
+        self::assertStringContainsString($folder . '/db/tabularr.db', str_replace(['\\\\', '\\'], '/', strip_tags($local->getBody())));
     }
 
     /**

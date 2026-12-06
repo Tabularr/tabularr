@@ -1,5 +1,5 @@
 /** Saves templates through the preset endpoints without applying them to the table. */
-import {extractErrorMessage} from "app/core";
+import {extractErrorMessage, isolate} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {appState} from "app/state";
 import {dom} from "app/dom";
@@ -66,7 +66,7 @@ export async function importTemplates(type, templateIds) {
                 ...copiedDescriptionFields(template),
             });
             if (!result.ok || !Array.isArray(result.data?.presets) || !result.data?.saved_preset_id) {
-                failure = `Could not import ${template.name}: ${extractErrorMessage(result, "The preset could not be saved.")}`;
+                failure = `Could not import ${isolate(template.name)}: ${extractErrorMessage(result, "The preset could not be saved.")}`;
                 break;
             }
             const data = /** @type {Record<string, unknown>} */ (result.data || {});

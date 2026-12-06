@@ -164,6 +164,14 @@ function wireGlobalEvents() {
         });
     });
 
+    // A scan that moved while live updates were down sent its pushes to nobody, so the sidebar's
+    // scan activity is read once more.
+    document.body.addEventListener("live-updates-opened", () => {
+        if (document.getElementById("sidebar-scan-activity")) {
+            triggerSidebarScanRefresh(false, "live-updates-opened");
+        }
+    });
+
     window.addEventListener("task-progress-event", (event) => {
         const ev = /** @type {CustomEvent} */ (event);
         let payload = ev.detail;

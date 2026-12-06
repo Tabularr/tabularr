@@ -13,7 +13,7 @@ import {
 } from "app/builder-modes";
 import {loadBuilderExport, resetBuilderImportFile} from "app/builder-io";
 import {focusedOpener, pushLayer} from "app/escape-layers";
-import {escapeHtml, extractErrorMessage, flashBuilderRow, isBuiltInColumnPreset, UNSAVED_COLUMN_PRESET_ID} from "app/core";
+import {escapeHtml, extractErrorMessage, flashBuilderRow, isBuiltInColumnPreset, isolate, UNSAVED_COLUMN_PRESET_ID} from "app/core";
 import {showsTitles} from "app/control-registry";
 import {isWholeColumn} from "app/builder-columns";
 import {createBuilderRows} from "app/builder-rows";
@@ -1783,7 +1783,7 @@ async function deleteSelectedColumnPreset() {
     const name = preset ? String(preset.name || "") : presetId;
     if (!await confirmDialog({
         title: "Delete Preset",
-        message: `Delete column preset "${name}"?`,
+        message: `Delete column preset "${isolate(name)}"?`,
         variant: "danger",
         okLabel: "Delete",
         detail: "A tab or tag workspace that uses it goes back to your default columns. This cannot be undone.",

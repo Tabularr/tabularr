@@ -97,7 +97,7 @@ $pageDefaultsJson = ViewEscape::jsonAttribute($baseline['defaults']);
           data-settings-form-post="changed" method="post">
         <input type="hidden" name="_csrf" value="<?= $csrfEsc ?>">
 
-        <header class="settings-action-bar">
+        <header class="settings-action-bar" data-page-head>
             <div class="settings-header-text">
                 <h1 class="settings-action-bar-title">Tasks</h1>
                 <p class="settings-header-sub">What a task run does by default, and how the task engine is sized.</p>

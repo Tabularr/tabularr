@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
+use App\Web\Presenters\ViewEscape;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 
@@ -110,9 +111,9 @@ final class MoveDialogViewTest extends TestCase
         self::assertStringContainsString('<dl class="ctx-dialog-move-paths">', $html);
         self::assertStringContainsString('<dt>From</dt>', $html);
         self::assertStringContainsString('<dt>To</dt>', $html);
-        self::assertStringContainsString('data-path-operation-source>' . $seasonPath . '</code>', $html);
+        self::assertStringContainsString('data-path-operation-source>' . ViewEscape::shownPath($seasonPath) . '</code>', $html);
         self::assertStringContainsString(
-            'data-path-operation-result>' . $seasonPath . '</code>',
+            'data-path-operation-result>' . ViewEscape::shownPath($seasonPath) . '</code>',
             $html,
         );
         self::assertStringNotContainsString('Selected folder', $html);
@@ -205,8 +206,8 @@ final class MoveDialogViewTest extends TestCase
         self::assertStringContainsString('data-operation-mode="files"', $html);
         self::assertStringContainsString('data-operation-mode="folders"', $html);
         self::assertStringContainsString('data-operation-mode="titles"', $html);
-        self::assertStringContainsString('data-path-operation-source>' . $sourcePath . '</code>', $html);
-        self::assertStringContainsString('data-path-operation-result>/media/Archive</code>', $html);
+        self::assertStringContainsString('data-path-operation-source>' . ViewEscape::shownPath($sourcePath) . '</code>', $html);
+        self::assertStringContainsString('data-path-operation-result>' . ViewEscape::shownPath('/media/Archive') . '</code>', $html);
         self::assertStringNotContainsString('class="ctx-dialog-note"', $html);
         self::assertStringContainsString('name="ask_connections_to_rescan"', $html);
     }

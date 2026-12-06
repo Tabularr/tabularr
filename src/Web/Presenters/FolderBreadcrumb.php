@@ -51,7 +51,7 @@ final class FolderBreadcrumb
             $parts[] = '<span class="path-crumb path-crumb--clickable" data-path="'
                 . ViewEscape::path($prefix)
                 . '" role="button" tabindex="0">'
-                . ViewEscape::escape($clientMount[0]) . '</span>';
+                . ViewEscape::name($clientMount[0]) . '</span>';
             $rootEmitted = true;
         } else {
             [$prefix, $rootLabel, $rest] = self::rootOf($folderPath);
@@ -122,10 +122,10 @@ final class FolderBreadcrumb
             $normalizedLib = PathNormalizer::normalize(Cast::toString($libPath));
             if ($normalizedLib !== '' && ($normalized === $normalizedLib || str_starts_with($normalized, $normalizedLib . '/'))) {
                 return '<span class="path-crumb path-crumb--clickable" data-path="' . ViewEscape::path($path)
-                    . '" role="button" tabindex="0">' . ViewEscape::escape($label) . '</span>';
+                    . '" role="button" tabindex="0">' . ViewEscape::name($label) . '</span>';
             }
         }
 
-        return '<span class="path-crumb">' . ViewEscape::escape($label) . '</span>';
+        return '<span class="path-crumb">' . ViewEscape::name($label) . '</span>';
     }
 }

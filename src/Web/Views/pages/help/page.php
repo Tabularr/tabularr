@@ -40,7 +40,7 @@ require __DIR__ . '/../../partials/settings/_shell.php';
 <?php require __DIR__ . '/../../partials/help/finder.php'; ?>
 <div class="settings-page help-page">
 
-    <header class="help-page-head">
+    <header class="help-page-head" data-page-head>
         <nav class="help-crumbs" aria-label="Breadcrumb">
             <a href="<?= ViewEscape::escape(AppLink::url(AppDestination::Help)) ?>"><?= ViewEscape::escape(AppDestination::Help->label()) ?></a>
             <span><?= ViewEscape::escape($entry->sectionTitle) ?></span>
@@ -62,10 +62,10 @@ require __DIR__ . '/../../partials/settings/_shell.php';
         <?php if ($previous !== null || $next !== null): ?>
             <nav class="help-pager" aria-label="Pages before and after this one">
                 <?php if ($previous !== null): ?>
-                    <a class="help-pager-link" href="<?= ViewEscape::escape($previous->url()) ?>"><small>Previous</small><?= ViewEscape::escape($previous->title) ?></a>
+                    <a class="help-pager-link" href="<?= ViewEscape::escape($previous->url()) ?>"><small>Previous</small><?= ViewEscape::name($previous->title) ?></a>
                 <?php endif; ?>
                 <?php if ($next !== null): ?>
-                    <a class="help-pager-link help-pager-link--next" href="<?= ViewEscape::escape($next->url()) ?>"><small>Next</small><?= ViewEscape::escape($next->title) ?></a>
+                    <a class="help-pager-link help-pager-link--next" href="<?= ViewEscape::escape($next->url()) ?>"><small>Next</small><?= ViewEscape::name($next->title) ?></a>
                 <?php endif; ?>
             </nav>
         <?php endif; ?>

@@ -6,7 +6,7 @@
 import {parsePayload} from "app/json-payload";
 import {requestJson} from "app/json-request";
 import {displayPath} from "app/client-paths";
-import {escapeHtml, extractErrorMessage} from "app/core";
+import {escapeHtml, extractErrorMessage, pathHtml} from "app/core";
 import {csrfToken, csrfHeaders} from "app/csrf";
 import {iconClasses, iconHtml} from "app/icons";
 import {setInlineStatus} from "app/inline-status";
@@ -669,7 +669,7 @@ import {setValueTitle} from "app/value-title";
         setProgress(popup.querySelector(".progress"), pct);
         const pathEl = popup.querySelector(".tcp-path-value");
         if (pathEl) {
-            pathEl.textContent = displayPath(String(card.path || "—"));
+            pathEl.innerHTML = pathHtml(displayPath(String(card.path || "—")));
         }
         const logEl = popup.querySelector(".tcp-log-value");
         if (logEl) {
@@ -719,7 +719,7 @@ import {setValueTitle} from "app/value-title";
             + '<div class="tcp-fields">'
             + '<div class="tcp-field">'
             + '<div class="tcp-field-label">Path</div>'
-            + '<div class="tcp-field-value tcp-path-value">' + escapeHtml(displayPath(String(card.path || "—"))) + "</div>"
+            + '<div class="tcp-field-value tcp-path-value">' + pathHtml(displayPath(String(card.path || "—"))) + "</div>"
             + "</div>"
             + '<div class="tcp-field">'
             + '<div class="tcp-field-label">Log</div>'
@@ -889,6 +889,13 @@ import {setValueTitle} from "app/value-title";
             }
         }, 15000);
     };
+    // A run that started or ended while live updates were down sent its update to nobody, so the
+    // chips are read once more.
+    document.body.addEventListener("live-updates-opened", function () {
+        if (document.getElementById("task-chips-area")) {
+            seedChips();
+        }
+    });
     // seedChips is wrapped, so the poll starts and stops on the card count.
     const originalSeedChips = seedChips;
     seedChips = function () {

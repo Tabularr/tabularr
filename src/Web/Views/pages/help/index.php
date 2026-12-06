@@ -23,7 +23,7 @@ use App\Web\Presenters\ViewEscape;
 ?>
 <div class="settings-page settings-page--wide help-page help-page--index">
 
-    <header class="help-page-head">
+    <header class="help-page-head" data-page-head>
         <h1>Help</h1>
         <p class="help-page-lede">The guides and the manual for this version of Tabularr, with no network needed.</p>
     </header>

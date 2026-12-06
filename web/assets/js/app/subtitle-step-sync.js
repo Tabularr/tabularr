@@ -52,6 +52,8 @@ const SETTLE_MS = 400;
 /** A cue time, as `CueTime::PATTERN`. */
 export const TIME = String.raw`(?:\d{1,4}:)?\d{1,2}:\d{1,2}[,.]\d{1,3}`;
 const TIMING_LINE = new RegExp(String.raw`^([^\d\n]*?)(${TIME})([ \t]*-->[ \t]*)(${TIME})`, "gm");
+/** Two times joined by a tilde on a line of their own, which `CueTime::TIMES` reads as a timing line. */
+const TILDE_TIMING_LINE = new RegExp(String.raw`^()(${TIME})([ \t]*~[ \t]*)(${TIME})(?=[ \t]*\r?$)`, "gm");
 const ASS_EVENT = /^(\s*(?:dialogue|comment)\s*:[^,\n]*,)(\s*\d+:\d{1,2}:\d{1,2}[.:]\d{1,3}\s*),(\s*\d+:\d{1,2}:\d{1,2}[.:]\d{1,3}\s*)([^\n]*)/gim;
 const ASS_TIMED_TAG = /\\(?:(k[fot]?)(\s*)(\d+(?:\.\d+)?)|(t|move|fade?)\(([^()\\}]*))/gi;
 
@@ -144,11 +146,12 @@ export function retimeText(text, kind, change) {
             return `${lead}${assTime(times[0])},${assTime(times[1])}${times[1] > 0 ? scaleOverrides(rest, change.factor) : rest}`;
         });
     }
-    return text.replace(TIMING_LINE, (_, lead, start, arrow, end) => {
+    const retimeLine = (_, lead, start, arrow, end) => {
         const times = cueTimes(readTime(start), readTime(end), change, false) ?? [0, 0];
         const separator = String(start).includes(",") ? "," : ".";
         return `${lead}${cueTime(times[0]).replace(",", separator)}${arrow}${cueTime(times[1]).replace(",", separator)}`;
-    });
+    };
+    return text.replace(TIMING_LINE, retimeLine).replace(TILDE_TIMING_LINE, retimeLine);
 }
 
 /**

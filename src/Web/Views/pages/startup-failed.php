@@ -41,6 +41,6 @@ $name = ViewEscape::escape(AppVersion::NAME);
     </div>
 
     <?php if ($logPath !== ''): ?>
-        <p class="gate-foot">The details are in <code><?= ViewEscape::escape($showHostPath($logPath)) ?></code>.</p>
+        <p class="gate-foot">The details are in <code><?= ViewEscape::shownPath($showHostPath($logPath)) ?></code>.</p>
     <?php endif; ?>
 </div>

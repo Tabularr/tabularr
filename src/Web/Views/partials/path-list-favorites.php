@@ -111,7 +111,7 @@ $favJson = ViewEscape::jsonAttribute(array_column($favorites, 'path'));
                         <i class="fa-solid <?= ViewEscape::escape($favIcon) ?> jump-list-icon" aria-hidden="true"></i>
                         <span class="jump-list-text">
                             <span class="jump-list-label"><?= ViewEscape::escape($display) ?></span>
-                            <?php if (!$navigate): ?><span class="jump-list-sub"><?= ViewEscape::escape($showPath($favPath)) ?></span><?php endif; ?>
+                            <?php if (!$navigate): ?><span class="jump-list-sub"><?= ViewEscape::shownPath($showPath($favPath)) ?></span><?php endif; ?>
                         </span>
                     </<?= $navigate ? 'a' : 'button' ?>>
                     <div class="jump-list-actions">

@@ -19,7 +19,7 @@ require __DIR__ . '/../../partials/settings/keyboard/_sections.php';
 ?>
 <div class="settings-page">
 
-    <header class="settings-action-bar">
+    <header class="settings-action-bar" data-page-head>
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">Keyboard</h1>
             <p class="settings-header-sub">The keys that run each command. A change saves at once.</p>

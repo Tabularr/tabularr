@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views;
 
 use App\Backup\SettingsBundle\ImportOutcome;
 use App\Core\Utils\SettingsPath;
+use App\Web\Presenters\ViewEscape;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -32,7 +33,7 @@ final class ImportReportModalViewTest extends TestCase
         $html = $this->render($this->outcome(missingPaths: $paths));
 
         foreach ($paths as $path) {
-            self::assertStringContainsString('<code>' . $path . '</code>', $html);
+            self::assertStringContainsString('<code>' . ViewEscape::shownPath($path) . '</code>', $html);
         }
         self::assertStringContainsString('21 imported paths do not exist on this machine', $html);
         self::assertStringContainsString('Settings' . SettingsPath::FIRST_ARROW . '<a class="reference-link" href="/settings/libraries" aria-label="' . SettingsPath::Libraries->value . '">Libraries</a>', $html);
@@ -126,8 +127,8 @@ final class ImportReportModalViewTest extends TestCase
         ]));
 
         self::assertStringContainsString('Trigger URLs to Change', $html);
-        self::assertStringContainsString('<code>/hooks/triggers/9/bazarr-clean-subtitle-files</code>', $html);
-        self::assertStringContainsString('<code data-hook-path="/hooks/triggers/0123456789abcdef0123456789abcdef/bazarr-clean-subtitle-files">/hooks/triggers/0123456789abcdef0123456789abcdef/bazarr-clean-subtitle-files</code>', $html);
+        self::assertStringContainsString('<code>/<bdi>hooks</bdi>/<bdi>triggers</bdi>/<bdi>9</bdi>/<bdi>bazarr-clean-subtitle-files</bdi></code>', $html);
+        self::assertStringContainsString('<code data-hook-path="/hooks/triggers/0123456789abcdef0123456789abcdef/bazarr-clean-subtitle-files">' . ViewEscape::shownPath('/hooks/triggers/0123456789abcdef0123456789abcdef/bazarr-clean-subtitle-files') . '</code>', $html);
         self::assertStringContainsString('from a file older than trigger numbers, now at', $html);
         self::assertStringContainsString('data-hook-path="/hooks/triggers/fedcba9876543210fedcba9876543210/script-cleanup"', $html);
     }

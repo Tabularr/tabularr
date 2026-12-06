@@ -63,7 +63,7 @@ require __DIR__ . '/../../partials/settings/_shell.php';
 /** @var callable(string, string=): string $sectionHead */
 ?>
 <div class="settings-page settings-page--wide">
-    <header class="settings-action-bar">
+    <header class="settings-action-bar" data-page-head>
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">Connections</h1>
             <p class="settings-header-sub"><?= ViewEscape::escape($subtitle) ?></p>

@@ -163,7 +163,7 @@ describe('duplicating in the preset bar', () => {
         expect(requestJson).toHaveBeenCalledWith('/ui/tasks/presets/duplicate', {
             json: {preset_id: '8', _csrf: 'test-csrf'},
         });
-        expect(toast.success).toHaveBeenCalledWith('Preset duplicated as “Nightly (Copy)”.');
+        expect(toast.success).toHaveBeenCalledWith('Preset duplicated as “\u2068Nightly (Copy)\u2069”.');
         expect(quality().value).toBe('24');
         expect(window.htmx.ajax.mock.calls.at(-1)[1]).toContain('selected_preset_id=12');
     });

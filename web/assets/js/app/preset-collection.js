@@ -9,7 +9,7 @@
 import {registerActions} from "app/actions";
 import {calloutHtml} from "app/callout";
 import {postForm} from "app/column-builder";
-import {escapeHtml, extractErrorMessage} from "app/core";
+import {escapeHtml, extractErrorMessage, isolate} from "app/core";
 import {countText} from "app/count-formatter";
 import {focusedOpener, pushLayer} from "app/escape-layers";
 import {setInlineStatus} from "app/inline-status";
@@ -84,13 +84,13 @@ function memberSays(member) {
     }
     switch (saved.state) {
         case "same":
-            return `Already saved as “${saved.preset_name}”.`;
+            return `Already saved as “${isolate(saved.preset_name)}”.`;
         case "older":
             return memberAction(member) === "update"
-                ? `Updates your “${saved.preset_name}” from version ${saved.number} to version ${member.source?.number ?? ""}.`
-                : `Newer than your “${saved.preset_name}”, so it is saved beside it.`;
+                ? `Updates your “${isolate(saved.preset_name)}” from version ${saved.number} to version ${member.source?.number ?? ""}.`
+                : `Newer than your “${isolate(saved.preset_name)}”, so it is saved beside it.`;
         case "older-changed":
-            return `Newer than your “${saved.preset_name}”, which you changed, so it is saved beside it.`;
+            return `Newer than your “${isolate(saved.preset_name)}”, which you changed, so it is saved beside it.`;
         default:
             return "New. Saved as one of your presets.";
     }
@@ -174,7 +174,7 @@ export async function saveMembers(members, progress) {
             if (result.ok && Array.isArray(result.data?.presets)) {
                 syncPresetList(kind, result.data.presets);
             } else {
-                failure = extractErrorMessage(result, `“${name}” could not be saved.`);
+                failure = extractErrorMessage(result, `“${isolate(name)}” could not be saved.`);
             }
         } catch {
             failure = "The save was interrupted. Check your presets before you try again.";

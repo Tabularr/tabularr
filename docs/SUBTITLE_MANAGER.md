@@ -258,6 +258,9 @@ cleaner, because `SrtLine` carries far more state per cue than `SubtitleLine`.
 - The arrow needs no spaces around it. The rest of the timing line, such as coordinates, is
   read apart from the times, and a rewrite keeps SubRip's `X1:… X2:… Y1:… Y2:…` there. Fix
   Subtitle Files drops it, because its splits and merges make new cues.
+- A tilde stands for the arrow on a timing line of its own, as in `00:00:51,500 ~ 00:00:53,200`,
+  which some files write, so that cue keeps its own timing. Two times joined by a tilde inside a
+  line of text stay text.
 - A cue ends at the next timing line, with or without its cue number. A time inside a line
   of text ends nothing unless an arrow follows it.
 - A last cue with no line feed, a cue with no text, and a UTF-16 or UTF-32 file with a byte

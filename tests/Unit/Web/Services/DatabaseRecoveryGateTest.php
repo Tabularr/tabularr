@@ -301,7 +301,8 @@ final class DatabaseRecoveryGateTest extends TestCase
         $page = $this->gate('forms')->response(new Request('GET', '/'), $this->damaged(), 'nonce', $shown);
         $json = $this->gate('forms')->response(new Request('GET', '/ui/tasks', [], ['Accept' => 'application/json']), $this->damaged(), 'nonce', $shown);
 
-        $body = str_replace(['\\\\', '\\'], '/', $page->getBody());
+        // The page isolates each folder name of a path, which this check of the paths it shows reads past.
+        $body = str_replace(['\\\\', '\\', '<bdi>', '</bdi>'], ['/', '/', '', ''], $page->getBody());
         self::assertStringContainsString(str_replace('\\', '/', $this->databasePath), $body);
         self::assertStringContainsString(str_replace('\\', '/', $this->codes->codePath()), $body);
         self::assertStringContainsString('database disk image is malformed', $body);

@@ -218,7 +218,7 @@ $untimed = static fn(string $value): bool => $value === SetupSchedules::OFF || (
                         </span>
                     </label>
                     <details class="setup-adds"<?= $index === 0 ? ' open' : '' ?>>
-                        <summary>What Setup Adds in <?= ViewEscape::escape($app['name']) ?></summary>
+                        <summary>What Setup Adds in <?= ViewEscape::name($app['name']) ?></summary>
                         <?php include __DIR__ . '/automation-adds.php'; ?>
                     </details>
                 <?php endforeach; ?>

@@ -439,6 +439,8 @@ function watchSaves() {
             refreshTable();
         }
     });
+    // A save that ended while live updates were down sent its end to nobody.
+    document.body.addEventListener("live-updates-opened", () => refreshTable());
 }
 
 /**

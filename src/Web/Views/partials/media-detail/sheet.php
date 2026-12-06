@@ -487,7 +487,7 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
                                         </a>
                                     <?php elseif (($source['preview']['id'] ?? 0) > 0): ?>
                                         <button type="button" class="btn btn--sm" data-action="preview.open" data-file-id="<?= (int) $source['preview']['id'] ?>" data-ext="nfo" data-label="<?= ViewEscape::escape($source['preview']['name']) ?>">
-                                            <?= Icon::NfoFiles->html() ?> Open <?= ViewEscape::escape($source['preview']['name']) ?>
+                                            <?= Icon::NfoFiles->html() ?> Open <?= ViewEscape::name($source['preview']['name']) ?>
                                         </button>
                                     <?php endif; ?>
                                 </span>

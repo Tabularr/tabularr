@@ -114,7 +114,7 @@ describe("task preset row actions", () => {
         const deleted = page.deletePreset(4, "Nightly");
         const options = confirmAsk.mock.calls[0][0];
         expect(options.okLabel).toBe("Delete");
-        expect(options.message).toContain("“Nightly”");
+        expect(options.message).toContain("“\u2068Nightly\u2069”");
 
         requestJson.mockResolvedValue({ok: false, message: refusal});
         await expect(options.task.submit("r", {})).resolves.toEqual({ok: false, error: refusal});
@@ -272,7 +272,7 @@ describe("import preset dialog", () => {
 
         expect(requestJson).toHaveBeenCalledWith("/settings/task-presets/import", {json: {preset_json: '{"format":"task-preset"}'}});
         expect(el("task-preset-import-modal").hidden).toBe(true);
-        expect(toast.success).toHaveBeenCalledWith("Imported the preset as “Standard Fix (2)”.");
+        expect(toast.success).toHaveBeenCalledWith("Imported the preset as “\u2068Standard Fix (2)\u2069”.");
         expect(triggered).toEqual([["task-presets-list", "task-presets-refresh"]]);
     });
 

@@ -611,7 +611,7 @@ $__pageLayout = match (true) {
                 <?php if (!empty($__authState['enabled'])): ?>
                     <?php if ($__authUsername !== ''): ?>
                         <div class="menu-note system-menu-header">
-                            <span>Signed in as <b><?= ViewEscape::escape($__authUsername); ?></b></span>
+                            <span>Signed in as <b><?= ViewEscape::name($__authUsername); ?></b></span>
                         </div>
                         <div class="menu-sep" role="none"></div>
                     <?php endif; ?>

@@ -327,6 +327,21 @@ describe('provider.matches.changed → the counts of Metadata Matches follow a d
 
         expect(seen).toBe(1);
     });
+
+    it('carries the titles the decision took off their views, so another tab takes their cards away', () => {
+        initMercureHook();
+        const details = [];
+        const record = (event) => { details.push(event.detail); };
+        document.body.addEventListener('provider-matches-changed', record);
+        try {
+            lastPort().deliver('provider.matches.changed', '{"version":1,"event_type":"provider.matches.changed","title_ids":[7,12]}');
+            lastPort().deliver('provider.matches.changed', '{"version":1,"event_type":"provider.matches.changed"}');
+        } finally {
+            document.body.removeEventListener('provider-matches-changed', record);
+        }
+
+        expect(details).toEqual([{titleIds: [7, 12]}, {titleIds: []}]);
+    });
 });
 
 describe('an Accept run that ends → Staged files refresh', () => {

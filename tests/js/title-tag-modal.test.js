@@ -290,7 +290,7 @@ describe("the editor by source", () => {
         first.click();
 
         expect(document.activeElement).toBe(document.querySelector('[data-ttag-source="manual"] .token-field-remove'));
-        expect(document.activeElement?.getAttribute("aria-label")).toBe("Remove Spare");
+        expect(document.activeElement?.getAttribute("aria-label")).toBe("Remove \u2068Spare\u2069");
     });
 
     it("shows each tag of the add menu as its chip", async () => {
@@ -415,7 +415,7 @@ describe("the editor's app sections", () => {
 
         expect(posted()).toEqual({tags: [], apps: JSON.stringify([{connection_id: 4, add: ["8"], remove: [], create: []}])});
         const notice = document.querySelector("#title-tag-editor-picker + [role='status']");
-        expect(notice?.textContent).toBe("Save adds Anime to Sonarr Main, because its link there runs both ways.");
+        expect(notice?.textContent).toBe("Save adds \u2068Anime\u2069 to \u2068Sonarr Main\u2069, because its link there runs both ways.");
 
         removeAppToken("Anime");
 

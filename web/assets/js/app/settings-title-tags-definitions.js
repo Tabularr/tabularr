@@ -8,6 +8,7 @@
  * dialog's conditions belong to `title-tag-rule-conditions.js`.
  */
 
+import {isolate} from "app/core";
 import {registerActions} from "app/actions";
 import {getCombobox} from "app/combobox";
 import {confirmDialog} from "app/confirm";
@@ -206,7 +207,8 @@ function showArchivedOutputs(tags) {
  * @returns {string}
  */
 function listOf(names) {
-    return names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+    const shown = names.map(isolate);
+    return shown.length === 2 ? `${shown[0]} and ${shown[1]}` : `${shown.slice(0, -1).join(", ")}, and ${shown[shown.length - 1]}`;
 }
 
 /**

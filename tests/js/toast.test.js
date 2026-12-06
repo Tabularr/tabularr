@@ -979,3 +979,84 @@ describe("a toast that finds its own host", () => {
         expect(toast.success("Preset saved.").parentElement).toBe(footer());
     });
 });
+
+describe("a page's head", () => {
+    /**
+     * jsdom measures nothing, so the topbar, the page head, and a trigger get the rects a
+     * page would give them. A toast in the corner stack or above a trigger must leave the
+     * head's buttons free, such as the Task Dashboard's Run Task beside a failed run's toast.
+     */
+    function box(element, {top, bottom, left = 0, right = 1000}) {
+        element.getBoundingClientRect = () => ({top, bottom, left, right, width: right - left, height: bottom - top, x: left, y: top});
+        return element;
+    }
+
+    function page({headBottom}) {
+        const topbar = box(document.createElement("header"), {top: 0, bottom: 56});
+        topbar.className = "topbar";
+        const head = box(document.createElement("div"), {top: 56, bottom: headBottom});
+        head.setAttribute("data-page-head", "");
+        head.innerHTML = '<button type="button" id="run-task">Run Task</button>';
+        document.body.append(topbar, head);
+        return head;
+    }
+
+    afterEach(async () => {
+        delete HTMLElement.prototype.offsetWidth;
+        delete HTMLElement.prototype.offsetHeight;
+        // A toast pinned to a trigger stops following it once the page lets the trigger go, which
+        // it is told of on the next microtask, so that happens here rather than after the window
+        // of the test is gone.
+        document.body.innerHTML = "";
+        await Promise.resolve();
+    });
+
+    it("keeps the corner stack below the head", () => {
+        page({headBottom: 140});
+
+        toast.error("Script Tasks failed.", {placement: "stack"});
+
+        expect(stack().style.top).toBe(`${140 + 8}px`);
+    });
+
+    it("leaves the stack where its stylesheet puts it once the head has scrolled under the topbar", () => {
+        page({headBottom: 40});
+
+        toast.error("Script Tasks failed.", {placement: "stack"});
+
+        expect(stack().style.top).toBe("");
+    });
+
+    it("moves the stack with the head when the page scrolls", () => {
+        const head = page({headBottom: 140});
+        toast.error("Script Tasks failed.", {placement: "stack"});
+
+        box(head, {top: 6, bottom: 90});
+        document.dispatchEvent(new Event("scroll"));
+
+        expect(stack().style.top).toBe(`${90 + 8}px`);
+    });
+
+    it("flips below a trigger under the head rather than rising across the head's buttons", () => {
+        Object.defineProperty(HTMLElement.prototype, "offsetWidth", {configurable: true, get() { return this.classList?.contains("toast") ? 200 : 0; }});
+        Object.defineProperty(HTMLElement.prototype, "offsetHeight", {configurable: true, get() { return this.classList?.contains("toast") ? 40 : 0; }});
+        page({headBottom: 140});
+        const anchor = box(document.createElement("button"), {top: 160, bottom: 190, left: 400, right: 500});
+        document.body.appendChild(anchor);
+
+        const element = toast.error("The run did not start.", {anchor});
+
+        expect(element.style.top).toBe(`${190 + 8}px`);
+    });
+
+    it("still sits beside a trigger inside the head itself", () => {
+        Object.defineProperty(HTMLElement.prototype, "offsetWidth", {configurable: true, get() { return this.classList?.contains("toast") ? 200 : 0; }});
+        Object.defineProperty(HTMLElement.prototype, "offsetHeight", {configurable: true, get() { return this.classList?.contains("toast") ? 40 : 0; }});
+        const head = page({headBottom: 140});
+        const anchor = box(head.querySelector("#run-task"), {top: 70, bottom: 100, left: 400, right: 500});
+
+        const element = toast.error("The run did not start.", {anchor});
+
+        expect(element.style.top).toBe(`${100 + 8}px`);
+    });
+});

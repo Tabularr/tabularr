@@ -52,6 +52,111 @@ export function escapeHtml(value) {
 }
 
 /**
+ * A name that a text carries, such as the name of a library, title, folder, file, tag, or
+ * connection, between a first strong isolate and a pop directional isolate. A name in a
+ * right-to-left script, or one that holds a direction override, then keeps its own direction and
+ * leaves the words around it in theirs. It is for a text that is set as text, such as a toast, a
+ * confirmation, or a `textContent`, and HTML takes `nameHtml()`, which copies without the marks.
+ *
+ * @param {*} value
+ * @returns {string}
+ */
+export function isolate(value) {
+    const text = String(value);
+    const {stray, open} = isolateBalance(text);
+
+    return "\u{2068}" + "\u{2068}".repeat(stray) + text + "\u{2069}".repeat(open) + "\u{2069}";
+}
+
+/**
+ * How many isolates a text opens with U+2066, U+2067, or U+2068 and leaves open, and how many
+ * U+2069 in it close none. A text with either would take the close of the isolate around it, or
+ * close it early, so an override in it would turn the rest of the line around.
+ *
+ * @param {string} text
+ * @returns {{stray: number, open: number}}
+ */
+function isolateBalance(text) {
+    let open = 0;
+    let stray = 0;
+    for (const character of text) {
+        if (character === "\u{2066}" || character === "\u{2067}" || character === "\u{2068}") {
+            open++;
+        } else if (character === "\u{2069}") {
+            if (open > 0) {
+                open--;
+            } else {
+                stray++;
+            }
+        }
+    }
+    return {stray, open};
+}
+
+/**
+ * Escaped text inside an isolating `<bdi>` element that closes each isolate the text leaves open
+ * and meets each stray U+2069, in generated content that base.css draws from `data-bidi-close`
+ * and `data-bidi-open` and a person never copies, as `ViewEscape::isolated()` does in PHP.
+ *
+ * @param {*} value
+ * @returns {string}
+ */
+function isolatedHtml(value) {
+    const text = String(value ?? "");
+    const {stray, open} = isolateBalance(text);
+    const marks = (stray > 0 ? ` data-bidi-open="${"\u{2068}".repeat(stray)}"` : "")
+        + (open > 0 ? ` data-bidi-close="${"\u{2069}".repeat(open)}"` : "");
+
+    return `<bdi${marks}>${escapeHtml(text)}</bdi>`;
+}
+
+/**
+ * A name that a sentence carries, escaped as HTML inside an isolating `<bdi>` element, as
+ * `App\Web\Presenters\ViewEscape::name()` writes it in PHP. The page copies the name as it is.
+ *
+ * @param {*} value
+ * @returns {string}
+ */
+export function nameHtml(value) {
+    return isolatedHtml(value);
+}
+
+/**
+ * A file or folder path shown as the disk has it, escaped as HTML with each name between two
+ * separators inside an isolating `<bdi>` element, as `App\Web\Presenters\ViewEscape::shownPath()`
+ * writes it in PHP. A direction override in one folder's name then turns only that name around,
+ * and the page copies the path exactly as it is on disk.
+ *
+ * @param {*} path
+ * @returns {string}
+ */
+export function pathHtml(path) {
+    return pathParts(path).map((part) => (part === "/" || part === "\\" ? part : isolatedHtml(part))).join("");
+}
+
+/**
+ * A file or folder path in a text that is set as text, such as a tooltip or a toast, with each
+ * name between two separators inside its own pair of isolating marks, as `pathHtml()` isolates
+ * each name in HTML.
+ *
+ * @param {*} path
+ * @returns {string}
+ */
+export function isolatePath(path) {
+    return pathParts(path).map((part) => (part === "/" || part === "\\" ? part : isolate(part))).join("");
+}
+
+/**
+ * The names and separators of a path, in order.
+ *
+ * @param {*} path
+ * @returns {string[]}
+ */
+function pathParts(path) {
+    return String(path ?? "").split(/([/\\])/).filter((part) => part !== "");
+}
+
+/**
  * The name of a control, an option, a page, a task, or a dialog inside a text, set in semibold,
  * because it is a name and not emphasis, as `App\Web\Presenters\OptionName::html()` writes it in
  * PHP. Every script writes the mark through this helper, and `UiNamesAreMarkedTest` holds the

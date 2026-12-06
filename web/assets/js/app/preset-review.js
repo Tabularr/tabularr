@@ -7,7 +7,7 @@
  */
 import {calloutHtml} from "app/callout";
 import {confirmDialog} from "app/confirm";
-import {escapeHtml, extractErrorMessage, optionNameHtml} from "app/core";
+import {escapeHtml, extractErrorMessage, isolate, optionNameHtml} from "app/core";
 import {postForm} from "app/column-builder";
 import {iconHtml} from "app/icons";
 import {versionAge} from "app/preset-source";
@@ -369,7 +369,7 @@ function nameHtml(type, review) {
     const name = uniquePresetDraftName(wanted, appState[type + "Presets"] ?? []);
     const help = name === wanted
         ? `Saved as one of your ${PRESETS[type]}. It never changes by itself.`
-        : `You have a ${ONE[type]} named “${wanted}”, so this one is saved as “${name}”. It never changes by itself.`;
+        : `You have a ${ONE[type]} named “${wanted}”, so this one is saved as “${isolate(name)}”. It never changes by itself.`;
     const id = type + "-builder-review-name";
 
     return `<div class="preset-review-name"><label for="${id}">Name</label>`

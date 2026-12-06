@@ -15,7 +15,7 @@
 
 import {registerActions} from "app/actions";
 import {confirmAsk} from "app/confirm";
-import {escapeHtml} from "app/core";
+import {escapeHtml, isolate} from "app/core";
 import {rulesNamingApp} from "app/default-apps";
 import {addUserApp, isDesktopShell, listUserAppPrograms, onUserAppsChanged, pickUserAppProgram, removeUserApp} from "app/desktop-shell";
 import {emptyLineHtml} from "app/empty-state";
@@ -163,7 +163,7 @@ async function addApp() {
                     return {ok: false, error: "An app needs a name."};
                 }
                 if (existing.includes(name)) {
-                    return {ok: false, error: `An app named ${name} is already on this computer. Use its Change Program instead.`};
+                    return {ok: false, error: `An app named ${isolate(name)} is already on this computer. Use its Change Program instead.`};
                 }
                 try {
                     await addUserApp(name, program);
@@ -210,7 +210,7 @@ async function removeApp(name) {
     if (rules > 0) {
         const result = await confirmAsk({
             title: "Remove App",
-            message: `${rules === 1 ? "1 rule opens" : `${rules} rules open`} files with ${name}. On this computer those files open with the browser choice instead, until an app named ${name} is added again.`,
+            message: `${rules === 1 ? "1 rule opens" : `${rules} rules open`} files with ${isolate(name)}. On this computer those files open with the browser choice instead, until an app named ${isolate(name)} is added again.`,
             okLabel: "Remove",
             okVariant: "danger",
             variant: "danger",
@@ -221,7 +221,7 @@ async function removeApp(name) {
     }
     try {
         await removeUserApp(name);
-        say(`Removed ${name}.`, "success");
+        say(`Removed ${isolate(name)}.`, "success");
         refresh();
     } catch (error) {
         say(messageOf(error), "error");

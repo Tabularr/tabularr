@@ -24,6 +24,7 @@ use App\Tools\Provisioning\HostPackageManager;
 use App\Web\Controllers\ScriptTaskController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Presenters\ViewEscape;
 use App\Web\Security\CsrfGuard;
 use App\Web\Security\CsrfService;
 use PHPUnit\Framework\TestCase;
@@ -123,7 +124,7 @@ final class ScriptTaskControllerTest extends TestCase
 
         self::assertStringContainsString("A script task runs as Tabularr's own account and can read, change, or delete anything Tabularr can. Add&nbsp;only files you trust to the tasks folder.", $html);
         $folder = htmlspecialchars(PathNormalizer::forDisplay((new HandFilledFolder($this->directory))->path()));
-        self::assertStringContainsString('<code class="script-tasks-key">' . $folder . '</code>', $html);
+        self::assertStringContainsString('<code class="script-tasks-key">' . ViewEscape::shownPath($folder) . '</code>', $html);
         self::assertStringContainsString('data-copy-text="' . $folder . '"', $html);
         self::assertStringNotContainsString('This path is inside the container.', $html);
         self::assertStringContainsString('Waits for you to switch it on.', $html);
@@ -144,7 +145,7 @@ final class ScriptTaskControllerTest extends TestCase
         $html = $this->controllerOn(HostPackageManager::forHost(HostPlatform::Linux, '', true, AppInstall::Podman))->index($this->get())->getBody();
 
         self::assertStringContainsString('This path is inside the container.', $html);
-        self::assertStringContainsString('mounted at <code class="script-tasks-key">' . htmlspecialchars(dirname(PathNormalizer::forDisplay((new HandFilledFolder($this->directory))->path()))) . '</code>', $html);
+        self::assertStringContainsString('mounted at <code class="script-tasks-key">' . ViewEscape::shownPath(dirname(PathNormalizer::forDisplay((new HandFilledFolder($this->directory))->path()))) . '</code>', $html);
     }
 
     public function testAnEmptyListSaysWhenAFileAppears(): void

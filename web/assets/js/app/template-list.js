@@ -2,7 +2,7 @@
  * The list of a Templates view, which every preset builder shows: its search, its categories,
  * and its rows. What a template previews and becomes belongs to the builder.
  */
-import {escapeHtml} from "app/core";
+import {escapeHtml, isolate} from "app/core";
 
 const CATEGORIES_STORAGE_KEY = "media_ui_template_categories";
 
@@ -73,7 +73,7 @@ export function templateRowsHtml(templates, options) {
         const checked = options.checkedIds.includes(template.id) ? " checked" : "";
         const checkHtml = options.multiple
             ? `<label class="checkbox-hit-area"><input type="checkbox" data-template-id="${id}" ${options.selectActionHtml}`
-                + ` aria-label="Import ${name}"${escapeHtml(checked)}${options.busy ? " disabled" : ""}><span class="checkbox-hit-area__ring"></span></label>`
+                + ` aria-label="Import ${isolate(name)}"${escapeHtml(checked)}${options.busy ? " disabled" : ""}><span class="checkbox-hit-area__ring"></span></label>`
             : "";
         const modeClass = (options.multiple ? " shared-builder-templates-choice--multiple" : "") + (selected ? " is-selected" : "");
         const selectedClass = (selected ? " shared-builder-templates-item--selected" : "") + (options.stacked ? " shared-builder-templates-item--stacked" : "");

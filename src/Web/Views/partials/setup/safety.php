@@ -11,7 +11,6 @@ use App\Web\Presenters\InstallInstructionPresenter;
 use App\Web\Presenters\Logo;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
-use App\Web\Setup\SetupChecklist;
 use App\Web\Setup\SetupStep;
 
 /**
@@ -40,7 +39,6 @@ use App\Web\Setup\SetupStep;
  *     scanRequestServers: list<array{id: string, name: string}>
  * } $safety
  */
-$serverNames = SetupChecklist::listPhrase(array_column($safety['scanRequestServers'], 'name'));
 $choiceGroups = [
     'library_read_only' => $safety['access'],
     'tasks_outside_libraries' => $safety['outside'],
@@ -75,8 +73,8 @@ foreach ($choiceGroups as $choiceName => $cards) {
             <div class="setup-options setup-options--two" role="radiogroup" aria-labelledby="setup-library-access">
                 <?= $choiceCardsHtml['library_read_only'] ?>
             </div>
-            <?php if ($serverNames !== ''): ?>
-                <p class="setup-section__desc setup-why" data-setup-when="library_read_only=0" hidden><?= Icon::StatusInfo->html() ?><span><?= OptionName::html('Read and Write') ?> also sets <?= OptionName::html('Scan Requests') ?> on <?= ViewEscape::escape($serverNames) ?> to Tabularr's Changes, so each one is asked to rescan a folder after Tabularr changes, moves, or deletes a file in it.</span></p>
+            <?php if ($safety['scanRequestServers'] !== []): ?>
+                <p class="setup-section__desc setup-why" data-setup-when="library_read_only=0" hidden><?= Icon::StatusInfo->html() ?><span><?= OptionName::html('Read and Write') ?> also sets <?= OptionName::html('Scan Requests') ?> on <?= ViewEscape::nameList(array_column($safety['scanRequestServers'], 'name')) ?> to Tabularr's Changes, so each one is asked to rescan a folder after Tabularr changes, moves, or deletes a file in it.</span></p>
             <?php endif; ?>
         </section>
         <section class="setup-section">

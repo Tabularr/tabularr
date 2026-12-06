@@ -756,7 +756,7 @@ final class TitleTagPageControllerTest extends TestCase
     {
         $pane = $this->pane(['view' => 'app:2', 'state' => 'all']);
 
-        self::assertStringContainsString('New tags are not imported from Sonarr B.', $pane);
+        self::assertStringContainsString('New tags are not imported from <bdi>Sonarr B</bdi>.', $pane);
         self::assertStringContainsString('3&nbsp;tags in Sonarr B, none linked here.', $pane);
         self::assertStringContainsString('hx-post="/ui/tags/sync/2/mode"', $pane);
         self::assertStringContainsString('Not imported, sync is off', $pane);

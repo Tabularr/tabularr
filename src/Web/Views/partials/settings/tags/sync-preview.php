@@ -150,9 +150,9 @@ $pillClass = static fn(string $tone): string => match ($tone) {
                 <?php if ($origin === 'mode'): ?>
                     <p class="ttag-dialog-lead">
                         <?php if ($automatic): ?>
-                            <span class="option-name">Automatic</span> imports the tags of <?= ViewEscape::escape($connection->name) ?> that its filters and skips do not leave out, now and as new ones appear. Each title here that carries one gets its tag.
+                            <span class="option-name">Automatic</span> imports the tags of <?= ViewEscape::name($connection->name) ?> that its filters and skips do not leave out, now and as new ones appear. Each title here that carries one gets its tag.
                         <?php else: ?>
-                            <span class="option-name">Review</span> lists each new tag of <?= ViewEscape::escape($connection->name) ?> under To review, and imports nothing until you choose.
+                            <span class="option-name">Review</span> lists each new tag of <?= ViewEscape::name($connection->name) ?> under To review, and imports nothing until you choose.
                         <?php endif; ?>
                     </p>
                 <?php endif; ?>

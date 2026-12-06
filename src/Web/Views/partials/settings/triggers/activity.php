@@ -39,7 +39,7 @@ $dateFormatter = $dateFormatter ?? null;
     <?= Callout::close() ?>
 <?php endif; ?>
 <?php if ($trigger !== null): ?>
-    <p class="modal-description" data-trigger-activity-name="<?= ViewEscape::escape($trigger->name) ?>">The newest requests <?= ViewEscape::escape($trigger->name) ?> received.</p>
+    <p class="modal-description" data-trigger-activity-name="<?= ViewEscape::escape($trigger->name) ?>">The newest requests <?= ViewEscape::name($trigger->name) ?> received.</p>
     <?php if ($receipts === []): ?>
         <p class="data-table-caption">No requests yet. Each request this trigger receives is listed here.</p>
     <?php else: ?>

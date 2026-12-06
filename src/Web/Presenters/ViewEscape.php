@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Core\Logging\BootError;
 use App\Core\Utils\Json;
+use App\Core\Utils\ListWords;
 
 /** Escapes text and JSON values for HTML text and quoted attributes. */
 final class ViewEscape
@@ -14,6 +15,76 @@ final class ViewEscape
     public static function escape(string|int|float|bool|null $value): string
     {
         return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    /**
+     * A name that a sentence carries, such as the name of a library, title, folder, file, tag, or
+     * connection, as text for the page inside an isolating `<bdi>` element. A name in a
+     * right-to-left script, or one that holds a direction override, then keeps its own direction
+     * and leaves the words around it in theirs, and the page still copies the name as it is.
+     * NamesInSentencesAreIsolatedTest keeps a sentence in a view from naming one without it, and
+     * `nameHtml()` in app/core is its twin in a script.
+     */
+    public static function name(string|int|float|null $value): string
+    {
+        return self::isolated(self::escape($value));
+    }
+
+    /**
+     * Names that a sentence lists, such as "A, B, and C", with each name written by {@see name()},
+     * so a direction override in one name turns no other name and no word of the list around.
+     *
+     * @param list<string> $names
+     */
+    public static function nameList(array $names, string $conjunction = 'and'): string
+    {
+        return ListWords::joined(array_map(self::name(...), $names), $conjunction);
+    }
+
+    /**
+     * A file or folder path shown as the disk has it, as text for the page with each name
+     * between two separators inside an isolating `<bdi>` element. A direction override in one
+     * folder's name then turns only that name around, the separators and the other names still
+     * read from left to right, and the page copies the path exactly as it is on disk.
+     * NamesInSentencesAreIsolatedTest keeps a view from showing a path without it, and `pathHtml()`
+     * in app/core is its twin in a script.
+     */
+    public static function shownPath(string $path): string
+    {
+        $html = '';
+        foreach (preg_split('#([/\\\\])#', $path, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
+            $html .= $part === '/' || $part === '\\' ? $part : self::isolated(self::escape($part));
+        }
+
+        return $html;
+    }
+
+    /**
+     * Escaped text inside an isolating `<bdi>` element that holds every direction mark of the text.
+     *
+     * A text that opens an isolate, with U+2066, U+2067, or U+2068, and never closes it takes the
+     * element's own close, so an override before it, such as U+202E, runs on past the element and
+     * turns the rest of the line around. The element then closes each such isolate itself, with a
+     * U+2069 in `data-bidi-close` that base.css draws after the text, and opens an isolate in
+     * `data-bidi-open` for each U+2069 in the text that closes none, which base.css draws before
+     * it. A browser draws generated content and leaves it out of what a person copies, so the
+     * page still copies the text exactly as it is.
+     */
+    private static function isolated(string $html): string
+    {
+        $open = 0;
+        $stray = 0;
+        foreach (mb_str_split($html) as $character) {
+            if ($character === "\u{2066}" || $character === "\u{2067}" || $character === "\u{2068}") {
+                $open++;
+            } elseif ($character === "\u{2069}") {
+                $open > 0 ? $open-- : $stray++;
+            }
+        }
+        $marks = ($stray > 0 ? ' data-bidi-open="' . str_repeat("\u{2068}", $stray) . '"' : '')
+            . ($open > 0 ? ' data-bidi-close="' . str_repeat("\u{2069}", $open) . '"' : '');
+
+        return '<bdi' . $marks . '>' . $html . '</bdi>';
     }
 
     /**

@@ -60,7 +60,7 @@ require __DIR__ . '/../../partials/settings/_shell.php';
           data-settings-form-post="changed" method="post">
         <input type="hidden" name="_csrf" value="<?= $csrfEsc ?>">
 
-        <header class="settings-action-bar">
+        <header class="settings-action-bar" data-page-head>
             <div class="settings-header-text">
                 <h1 class="settings-action-bar-title">Metadata</h1>
                 <p class="settings-header-sub">Where a title's details come from. The connections that supply them are on the <?= AppLink::html(SettingsDestination::Connections) ?> page.</p>

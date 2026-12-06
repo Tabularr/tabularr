@@ -125,11 +125,11 @@ require __DIR__ . '/_path-display.php';
                     <dl class="ctx-dialog-move-paths">
                         <div>
                             <dt>From</dt>
-                            <dd><code data-path-operation-source><?= ViewEscape::escape($showPath($operationSourceDisplay)) ?></code></dd>
+                            <dd><code data-path-operation-source><?= ViewEscape::shownPath($showPath($operationSourceDisplay)) ?></code></dd>
                         </div>
                         <div>
                             <dt>To</dt>
-                            <dd><code data-path-operation-result><?= ViewEscape::escape($showPath($operationResultPath)) ?></code></dd>
+                            <dd><code data-path-operation-result><?= ViewEscape::shownPath($showPath($operationResultPath)) ?></code></dd>
                         </div>
                     </dl>
                     <?= InlineStatus::html('', small: true, attributes: ['data-path-operation-fit-note' => true, 'role' => 'status']) ?>

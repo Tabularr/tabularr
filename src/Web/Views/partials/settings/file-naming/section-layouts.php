@@ -30,7 +30,7 @@ $radarrSource = Cast::toString($val('library.radarr_layout_source') ?? 'automati
         <div class="settings-row settings-row--block">
             <div class="settings-row-key">
                 <strong>Sonarr Episode Layout</strong>
-                <span class="settings-row-desc">The version tag goes where this layout holds <?= OptionName::html('Custom Formats') ?>, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Sonarr's Standard Episode Format setting from <?= ViewEscape::escape($sonarrConnectionName !== '' ? $sonarrConnectionName : 'the first usable Sonarr connection') ?> when a Sonarr connection is saved and each time Prune History and Logs runs.</span>
+                <span class="settings-row-desc">The version tag goes where this layout holds <?= OptionName::html('Custom Formats') ?>, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Sonarr's Standard Episode Format setting from <?= $sonarrConnectionName !== '' ? ViewEscape::name($sonarrConnectionName) : 'the first usable Sonarr connection' ?> when a Sonarr connection is saved and each time Prune History and Logs runs.</span>
                 <details class="settings-row-extra settings-token-ref">
                     <summary>Sonarr Token Reference</summary>
                     <div class="settings-token-ref-grid">
@@ -60,7 +60,7 @@ $radarrSource = Cast::toString($val('library.radarr_layout_source') ?? 'automati
         <div class="settings-row settings-row--block">
             <div class="settings-row-key">
                 <strong>Radarr Movie Layout</strong>
-                <span class="settings-row-desc">The version tag goes where this layout holds <?= OptionName::html('Custom Formats') ?>, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Radarr's Standard Movie Format setting from <?= ViewEscape::escape($radarrConnectionName !== '' ? $radarrConnectionName : 'the first usable Radarr connection') ?> when a Radarr connection is saved and each time Prune History and Logs runs.</span>
+                <span class="settings-row-desc">The version tag goes where this layout holds <?= OptionName::html('Custom Formats') ?>, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Radarr's Standard Movie Format setting from <?= $radarrConnectionName !== '' ? ViewEscape::name($radarrConnectionName) : 'the first usable Radarr connection' ?> when a Radarr connection is saved and each time Prune History and Logs runs.</span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <input type="hidden" name="library.radarr_layout_source" value="<?= ViewEscape::escape($radarrSource) ?>">

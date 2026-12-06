@@ -15,6 +15,7 @@
  * first, by the listeners at the end of this module. A file whose element holds the focus or an
  * open menu stays drawn while it is near the drawn range.
  */
+import {isolate} from "app/core";
 import {badgeHtml} from "app/badge";
 import {
     FIELD_CHANGED,
@@ -207,13 +208,13 @@ export function paintTrack(track, row, state = {}) {
     if (title instanceof HTMLInputElement) {
         setValue(title, track.title);
         toggleModified(title, view.titleModified);
-        setTooltip(title, view.titleModified ? `Was: ${track.originalTitle === "" ? "no title" : track.originalTitle}` : "");
+        setTooltip(title, view.titleModified ? `Was: ${track.originalTitle === "" ? "no title" : isolate(track.originalTitle)}` : "");
     }
     const revert = row.querySelector(".et-title-revert");
     if (revert instanceof HTMLButtonElement) {
         revert.hidden = !view.titleModified;
         revert.closest(".control-affix")?.classList.toggle("has-action", view.titleModified);
-        const revertLabel = track.originalTitle === "" ? "Revert to no title" : `Revert to “${track.originalTitle}”`;
+        const revertLabel = track.originalTitle === "" ? "Revert to no title" : `Revert to “${isolate(track.originalTitle)}”`;
         revert.setAttribute("aria-label", revertLabel);
         revert.dataset.tooltip = revertLabel;
     }

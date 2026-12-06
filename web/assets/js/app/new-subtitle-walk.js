@@ -261,6 +261,8 @@ export function followElsewhere(event) {
 
 document.addEventListener(WALK_EVENT, (event) => followWalk(/** @type {CustomEvent} */ (event)));
 document.addEventListener("new-subtitles-changed", (event) => followElsewhere(/** @type {CustomEvent} */ (event)));
+// A change made while live updates were down reached nobody, so the strip is drawn again.
+document.addEventListener("live-updates-opened", (event) => followElsewhere(/** @type {CustomEvent} */ (event)));
 document.addEventListener("htmx:beforeRequest", followOwnMark);
 document.addEventListener("htmx:afterRequest", followOwnMark);
 document.addEventListener("htmx:afterSettle", (event) => {

@@ -12,7 +12,7 @@ use App\Web\Presenters\ViewEscape;
 ?>
 <?php require __DIR__ . '/../../partials/help/finder.php'; ?>
 <div class="settings-page settings-page--wide help-page">
-    <header class="help-page-head">
+    <header class="help-page-head" data-page-head>
         <h1>Help</h1>
     </header>
     <div class="settings-page-main" id="help-text" tabindex="-1">

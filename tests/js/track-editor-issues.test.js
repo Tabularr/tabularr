@@ -5,6 +5,7 @@ vi.mock('app/mercure-stream', () => ({
     addMercureTopicsFromUrl: vi.fn(),
     removeMercureTopics: vi.fn(),
     onMercureEvent: vi.fn(() => vi.fn()),
+    onMercureOpen: vi.fn(() => vi.fn()),
 }));
 
 import {announceIssueTotals, invalidateIssueRefresh, issueGroups, normalizedIssues, paintIssues, replaceIssueCollection, scheduleIssueRefresh} from 'app/track-editor-issues';

@@ -2501,6 +2501,11 @@ names nothing. It takes the first of these that applies.
 - `data-toast-host` marks a surface that has an action bar but is not a modal, such as the
   task dashboard's bulk bar and the Tracks Preset Builder. A settings row takes none, because
   the trigger anchor already lands its toast on the control.
+- `data-page-head` marks a page's head, the element that holds its `<h1>` and its buttons, or the
+  Media Table's toolbar. While the head is on screen the stack starts below it, and a toast that
+  would rise above its trigger into it flips below the trigger, so no toast covers a button such
+  as the Task Dashboard's Run Task. A toast answering a button in the head itself still sits just
+  below that button. `PageHeadsKeepToastsClearTest` keeps every page heading inside a marked head.
 
 A toast stays as long as its message takes to read, and never leaves while the reader is on
 it. `readingTimeMs()` sets the time, and every place in the table above keeps it the same way.

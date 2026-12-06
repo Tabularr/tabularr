@@ -7,6 +7,7 @@
  * holds. A preset that has never been saved is an option of the picker while it is applied.
  * Every change to what is applied takes one Undo step before it.
  */
+import {isolate} from "app/core";
 import {badgeHtml} from "app/badge";
 import {getCombobox, upsertComboboxOption} from "app/combobox";
 import {
@@ -252,7 +253,7 @@ function syncActivePresetList() {
         remove.type = "button";
         remove.className = "token-field-remove";
         remove.dataset.removePresetId = id;
-        remove.setAttribute("aria-label", `Remove ${name}`);
+        remove.setAttribute("aria-label", `Remove ${isolate(name)}`);
         remove.textContent = "×";
         item.append(handle, label, remove);
         if (isModifiedPreset(id)) {

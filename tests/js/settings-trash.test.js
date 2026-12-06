@@ -547,7 +547,7 @@ describe("settings-trash restore feedback", () => {
         await vi.waitFor(() => expect(confirmDialog).toHaveBeenCalledTimes(2));
         expect(confirmDialog).toHaveBeenLastCalledWith(expect.objectContaining({
             title: "Trash Folder Not Reachable",
-            message: "3 files stay in trash because the trash folder /mnt/films/.trash is not reachable. Reconnect the drive or share and delete again.",
+            message: "3 files stay in trash because the trash folder /\u2068mnt\u2069/\u2068films\u2069/\u2068.trash\u2069 is not reachable. Reconnect the drive or share and delete again.",
             okLabel: "Forget Files",
             cancelLabel: "Keep Files",
         }));
@@ -578,9 +578,9 @@ describe("settings-trash restore feedback", () => {
     it("names one, two or no offline trash folders in a sentence", async () => {
         const {offlineFoldersText} = await import("app/settings-trash");
 
-        expect(offlineFoldersText(["/a/.trash"])).toBe("the trash folder /a/.trash is not reachable");
+        expect(offlineFoldersText(["/a/.trash"])).toBe("the trash folder /\u2068a\u2069/\u2068.trash\u2069 is not reachable");
         expect(offlineFoldersText(["/a/.trash", "/b/.trash", "/c/.trash"]))
-            .toBe("the trash folders /a/.trash, /b/.trash, and /c/.trash are not reachable");
+            .toBe("the trash folders /\u2068a\u2069/\u2068.trash\u2069, /\u2068b\u2069/\u2068.trash\u2069, and /\u2068c\u2069/\u2068.trash\u2069 are not reachable");
         expect(offlineFoldersText(undefined)).toBe("its trash folder is not reachable");
     });
 
@@ -592,7 +592,7 @@ describe("settings-trash restore feedback", () => {
         expect(forgetMessage({offline: 0, unrecorded: 1}))
             .toBe("1 file was not found, and no record says which drive it was on. Reconnect the drive or share and delete again.");
         expect(forgetMessage({offline: 2, offline_folders: ["/a/.trash"], unrecorded: 3}))
-            .toBe("2 files stay in trash because the trash folder /a/.trash is not reachable."
+            .toBe("2 files stay in trash because the trash folder /\u2068a\u2069/\u2068.trash\u2069 is not reachable."
                 + " 3 files were not found, and no record says which drive they were on. Reconnect the drive or share and delete again.");
     });
 

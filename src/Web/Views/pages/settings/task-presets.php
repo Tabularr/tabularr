@@ -23,7 +23,7 @@ use App\Web\Config\Icon;
 $taskKinds = is_array($taskKinds ?? null) ? $taskKinds : [];
 ?>
 <div class="settings-page settings-page--wide">
-    <header class="settings-action-bar">
+    <header class="settings-action-bar" data-page-head>
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">Task Presets</h1>
             <p class="settings-header-sub">Saved options for a task, chosen when it runs, on a schedule, or from a trigger.</p>

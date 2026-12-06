@@ -12,7 +12,7 @@ import {
 import {loadConditionCatalog, prepareBuilderCatalog} from "app/builder-catalogs";
 import {loadBuilderExport, resetBuilderImportFile} from "app/builder-io";
 import {focusedOpener, pushLayer} from "app/escape-layers";
-import {extractErrorMessage, flashBuilderRow, getDefaultPresetId, SHOW_ALL_FILTER_PRESET_ID} from "app/core";
+import {extractErrorMessage, flashBuilderRow, getDefaultPresetId, isolate, SHOW_ALL_FILTER_PRESET_ID} from "app/core";
 import {getCombobox} from "app/combobox";
 import {
     createEmptyRule,
@@ -861,7 +861,7 @@ async function deleteSelectedFilterPreset() {
     const shownPresetId = String(appState.currentFilterPresetId || "");
     if (!await confirmDialog({
         title: "Delete Preset",
-        message: `Delete filter preset "${name}"?`,
+        message: `Delete filter preset "${isolate(name)}"?`,
         variant: "danger",
         okLabel: "Delete",
         detail: "A tab that uses it goes back to your default filter, or to every file when you have none, and an API search that names it is refused. This cannot be undone.",

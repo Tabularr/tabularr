@@ -250,7 +250,7 @@ $removalLabels = [
                         <?php if ($isCopy): ?>
                             <span class="trash-file-dir"<?= ValueTitle::attribute($showPath($entry->filePath)) ?> dir="ltr"><?= MiddleCut::html('Copy of ' . basename($entry->filePath)) ?></span>
                         <?php elseif ($directoryLabel !== ''): ?>
-                            <span class="trash-file-dir"<?= ValueTitle::attribute($directoryLabel) ?> dir="ltr"><?= ViewEscape::escape($directoryLabel) ?></span>
+                            <span class="trash-file-dir"<?= ValueTitle::attribute($directoryLabel) ?> dir="ltr"><?= ViewEscape::shownPath($directoryLabel) ?></span>
                         <?php endif; ?>
                     </td>
                     <td class="data-table__fit" data-trash-column="extension" data-label="Ext" hidden><?= ViewEscape::escape(TrashDirectoryNames::extensionOf($entry->filename)) ?></td>

@@ -333,7 +333,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 <span class="td-detail-label">Path</span>
                                 <div class="td-path-stack">
                                     <?php foreach ($pathPreview as $p): ?>
-                                        <span class="td-path-line"<?= ValueTitle::attribute($showPath($p)) ?>><?= ViewEscape::escape($showPath($p)) ?></span>
+                                        <span class="td-path-line"<?= ValueTitle::attribute($showPath($p)) ?>><?= ViewEscape::shownPath($showPath($p)) ?></span>
                                     <?php endforeach; ?>
                                     <?php
                                     // Collapsed state of the disclosure, rendered by the same
@@ -718,7 +718,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 <?php endif; ?>
                                 <div class="td-path-stack">
                                     <?php foreach ($pathPreview as $p): ?>
-                                        <span class="td-path-line"<?= ValueTitle::attribute($showPath($p)) ?>><?= ViewEscape::escape($showPath($p)) ?></span>
+                                        <span class="td-path-line"<?= ValueTitle::attribute($showPath($p)) ?>><?= ViewEscape::shownPath($showPath($p)) ?></span>
                                     <?php endforeach; ?>
                                     <?php
                                     $pathsJobId = $job->id;

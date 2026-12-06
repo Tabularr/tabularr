@@ -405,6 +405,25 @@ function showBackupProgress(list, payload) {
     }
 }
 
+/**
+ * Reads the running action's job and Backup History again, because an update sent while live
+ * updates were down reached nobody. main.js calls it each time they open.
+ *
+ * @returns {Promise<void>}
+ */
+export async function rereadDatabaseActions() {
+    document.getElementById("backup-list-table")?.dispatchEvent(new Event("refresh"));
+    const jobId = activeAction?.jobId || "";
+    if (jobId === "") {
+        return;
+    }
+    const response = await requestJson("/ui/tasks/" + encodeURIComponent(jobId), {cache: "no-store"});
+    const job = response.ok ? response.data?.data?.job : null;
+    if (job && activeAction?.jobId === jobId) {
+        applyTaskProgressPayload({task_job_id: jobId, status: String(job.status || ""), message: String(job.errorMessage || "")});
+    }
+}
+
 /** @param {any} payload */
 function applyTaskProgressPayload(payload) {
     if (!activeAction) {

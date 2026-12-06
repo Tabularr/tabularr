@@ -212,9 +212,9 @@ describe('the row menu', () => {
         await deleteTrigger(8, 'Subtitles', 'bazarr');
 
         expect(vi.mocked(confirmAsk).mock.calls[0][0].message)
-            .toBe("This deletes the trigger “Imports” and its activity, and removes from Sonarr the webhook that Tabularr added for it. Its app's requests are refused from then on.");
+            .toBe("This deletes the trigger “\u2068Imports\u2069” and its activity, and removes from Sonarr the webhook that Tabularr added for it. Its app's requests are refused from then on.");
         expect(vi.mocked(confirmAsk).mock.calls[1][0].message)
-            .toBe("This deletes the trigger “Subtitles” and its activity. Its app's requests are refused from then on.");
+            .toBe("This deletes the trigger “\u2068Subtitles\u2069” and its activity. Its app's requests are refused from then on.");
     });
 
     it('keeps the list when the delete is refused', async () => {

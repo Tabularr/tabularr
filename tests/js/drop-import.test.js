@@ -407,7 +407,7 @@ describe('a drop', () => {
 
         await drop(['C:\\Downloads\\Show']);
 
-        expect(toast.success).toHaveBeenCalledWith(`${verb} ${text} into F:\\Media\\Movies\\Sci-Fi.`, {placement: 'stack'});
+        expect(toast.success).toHaveBeenCalledWith(`${verb} ${text} into \u2068F:\u2069\\\u2068Media\u2069\\\u2068Movies\u2069\\\u2068Sci-Fi\u2069.`, {placement: 'stack'});
     });
 
     /**
@@ -415,8 +415,8 @@ describe('a drop', () => {
      * toast saying "Copying" would read as an import that then never happened.
      */
     it.each([
-        ['copy', 'ok', 1, 1, '1 file is still being written, so copying 1 file into D:/Media/Films waits until it has finished.'],
-        ['move', 'alt', 3, 2, '2 files are still being written, so moving 3 files into D:/Media/Films waits until they have finished.'],
+        ['copy', 'ok', 1, 1, '1 file is still being written, so copying 1 file into \u2068D:\u2069/\u2068Media\u2069/\u2068Films\u2069 waits until it has finished.'],
+        ['move', 'alt', 3, 2, '2 files are still being written, so moving 3 files into \u2068D:\u2069/\u2068Media\u2069/\u2068Films\u2069 waits until they have finished.'],
     ])('says a %s with %s choice waits for files still being written', async (mode, choice, count, waiting, text) => {
         postJson.mockImplementation((url) => jsonResponse(url.endsWith('/preview')
             ? {ok: true, data: {files: count, bytes: 900, mode, destination: 'D:/Media/Films'}}

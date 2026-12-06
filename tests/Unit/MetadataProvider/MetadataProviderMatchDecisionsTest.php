@@ -134,6 +134,25 @@ final class MetadataProviderMatchDecisionsTest extends LibraryMutationDatabaseTe
         self::assertSame([], $this->choices()->confirmedIds(self::SERVICE, [1])->getValue());
     }
 
+    /**
+     * A second Confirm of the match a title already has, from a second tab or a second click,
+     * changes nothing, so the caller sends no fetch and no media server refresh for it. A Confirm
+     * of another record of the provider still changes the match.
+     */
+    public function testConfirmingTheMatchATitleAlreadyHasChangesNothing(): void
+    {
+        self::assertTrue($this->decisions()->confirm(1, self::SERVICE, '949')->isSuccess());
+        $this->exec("INSERT INTO runtime.metadataprovider_match_attempts (connection_id, media_title_id, inputs_hash, state, provider_id, score, attempted_at) VALUES (3, 1, 'h2', 'matched', '949', 0.9, '" . self::NOW . "')");
+
+        $again = $this->decisions()->confirm(1, self::SERVICE, ' 949 ');
+
+        self::assertTrue($again->isNoOp(), $again->getMessage());
+        self::assertCount(1, $this->rows('SELECT * FROM runtime.metadataprovider_match_attempts'), 'A Confirm that changes nothing leaves what a later pass wrote.');
+        self::assertTrue($this->decisions()->confirm(1, self::SERVICE, '5000')->isSuccess());
+        self::assertTrue($this->decisions()->confirm(1, self::SERVICE, '5000')->isNoOp());
+        self::assertSame([1 => '5000'], $this->choices()->confirmedIds(self::SERVICE, [1])->getValue());
+    }
+
     public function testConfirmingReplacesNotOnProvider(): void
     {
         self::assertTrue($this->decisions()->markNotOnProvider(1, self::SERVICE)->isSuccess());

@@ -196,11 +196,11 @@ import {initConnectionsPage} from "app/settings-connections";
 import {initMetadataPriority} from "app/settings-metadata-priority";
 import {initLibrariesPage} from "app/settings-libraries";
 import {initVersionTagSettings} from "app/settings-version-tag";
-import {handleDatabaseTaskProgressEvent, initDatabasePage, initSupportExports} from "app/settings-database";
+import {handleDatabaseTaskProgressEvent, initDatabasePage, initSupportExports, rereadDatabaseActions} from "app/settings-database";
 import {initPathTranslation} from "app/settings-path-translation";
-import {handleToolInstallProgressEvent, initToolsCard, initWorkingDirectory} from "app/settings-tools";
+import {handleToolInstallProgressEvent, initToolsCard, initWorkingDirectory, rereadToolInstall} from "app/settings-tools";
 import {initTaskOptionValues} from "app/settings-task-option-values";
-import {handleUpdateProgressEvent, initUpdateCard} from "app/settings-update";
+import {handleUpdateProgressEvent, initUpdateCard, rereadUpdateRun} from "app/settings-update";
 import {initApiTokensPage} from "app/settings-api-tokens";
 import {initSecurityPage} from "app/settings-security";
 import {initSchedulesPage} from "app/settings-schedules";
@@ -538,6 +538,14 @@ window.addEventListener("task-progress-event", handleToolInstallProgressEvent);
 // The update card lives on the Status settings page, whose activeNav is "status".
 registerPageInit("status", initUpdateCard);
 window.addEventListener("task-progress-event", handleUpdateProgressEvent);
+
+// The three cards above follow a job through its task events, and an event sent while live updates
+// were down reached nobody, so each reads its job again when they open.
+document.addEventListener("live-updates-opened", () => {
+    void rereadDatabaseActions();
+    rereadToolInstall();
+    rereadUpdateRun();
+});
 
 // The temporary filter's delegated [data-temp-filter] link handler. path-nav.js renders the
 // chip itself with the other filter chips.

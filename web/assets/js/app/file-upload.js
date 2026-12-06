@@ -17,7 +17,7 @@
  */
 
 import {requestJson} from "app/json-request";
-import {extractErrorMessage} from "app/core";
+import {extractErrorMessage, isolate} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {registerActions} from "app/actions";
 import {format} from "app/byte-formatter";
@@ -464,7 +464,7 @@ function fileRow(file, index) {
     remove.className = "btn btn--icon btn--sm btn--quiet upload-file-remove";
     remove.dataset.action = "upload.remove";
     remove.dataset.uploadIndex = String(index);
-    remove.setAttribute("aria-label", `Remove ${file.name}`);
+    remove.setAttribute("aria-label", `Remove ${isolate(file.name)}`);
     remove.innerHTML = iconHtml("remove-item");
     item.append(name, size, remove, note);
 

@@ -37,7 +37,7 @@ require __DIR__ . '/../../partials/settings/_shell.php';
 ?>
 
 <div class="settings-page settings-page--wide settings-developer-page">
-    <header class="settings-action-bar">
+    <header class="settings-action-bar" data-page-head>
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">Developer</h1>
             <p class="settings-header-sub">Every registered setting and Tabularr's internal state, read-only.</p>

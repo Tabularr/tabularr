@@ -2514,10 +2514,13 @@ fn service_down() -> (&'static str, bool) {
 }
 
 /// The first sentence of [`held_port_report`] when every holder is a Tabularr runtime's FrankenPHP,
-/// with `%s` standing for Tabularr and `%d` for the port, which ends with a colon and the holders. It is the text `PortConflictReport.php` writes for another
-/// copy of Tabularr on Windows and macOS, and a test holds the two the same.
+/// with `%s` standing for Tabularr and `%d` for the port, which ends with a colon and the holders.
+/// It says a copy of Tabularr's server program rather than another copy of Tabularr, which
+/// `PortConflictReport.php` writes on Windows and macOS, because the account can run the package's
+/// own file under another name with a site of its own, so the program is Tabularr's and the page it
+/// serves may not be.
 #[cfg(any(target_os = "linux", test))]
-const HELD_BY_A_COPY: &str = "Another copy of %s is using port %d, so this one cannot start";
+const HELD_BY_A_COPY: &str = "A copy of %s's server program is using port %d, so this one cannot start";
 
 /// The first way out [`held_port_report`] lists when every holder is a FrankenPHP, the same text
 /// as `PortConflictReport.php`'s.
@@ -2535,8 +2538,8 @@ const STOP_THAT_COPY: &str = "- Stop that copy.";
 /// path and the command each on a line of its own, indented by four spaces. The package's data
 /// root belongs to its own account, so the setting is changed as root.
 ///
-/// A holder that is a Tabularr runtime's FrankenPHP, such as the package's started by hand, is
-/// another copy of Tabularr, so when every holder is one the report says so, as the Mac's does.
+/// A holder that is a Tabularr runtime's FrankenPHP, such as the package's started by hand, is a
+/// copy of Tabularr's server program, so when every holder is one the report says so.
 /// Any other holder is another program, also one named frankenphp, because the account can run
 /// any program under that name from a folder of its own.
 #[cfg(any(target_os = "linux", test))]
@@ -3748,18 +3751,19 @@ fn agreed_to_stop").nth(1).expect("the macOS question");
         listener::PortHolder { named: named.into(), tabularr: false }
     }
 
-    /// A Tabularr runtime's FrankenPHP of the window's own account on the port is another copy of
-    /// Tabularr, so the splash says so in the words the Server's own port check writes for one on
-    /// Windows and macOS, taken from the same text in `PortConflictReport.php`, and says each way
-    /// out once, in one list. A port that the copy shares with another program, and a program
-    /// named frankenphp that is not a Tabularr runtime, keep the first line for any program.
+    /// A Tabularr runtime's FrankenPHP of the window's own account on the port is a copy of
+    /// Tabularr's server program, which may serve a site of its own, so the splash calls it that
+    /// rather than another copy of Tabularr. Its ways out are the ones the Server's own port check
+    /// writes on Windows and macOS, taken from the same text in `PortConflictReport.php`, each once,
+    /// in one list. A port that the copy shares with another program, and a program named
+    /// frankenphp that is not a Tabularr runtime, keep the first line for any program.
     #[test]
-    fn the_linux_splash_calls_only_a_tabularr_runtime_another_copy() {
+    fn the_linux_splash_calls_only_a_tabularr_runtime_a_copy_of_the_server_program() {
         let config = std::path::Path::new("/var/lib/tabularr/config.json");
         let runtime = |named: &str| listener::PortHolder { named: named.into(), tabularr: true };
         let copy = held_port_report(7676, &[runtime("frankenphp (pid 3788)")], config);
         assert!(
-            copy.starts_with("Another copy of Tabularr is using port 7676, so this one cannot start:\n    frankenphp (pid 3788)\n\nTo start this one, do one of these:\n- Open that copy instead of this one.\n- Stop that copy.\n- Give Tabularr another port."),
+            copy.starts_with("A copy of Tabularr's server program is using port 7676, so this one cannot start:\n    frankenphp (pid 3788)\n\nTo start this one, do one of these:\n- Open that copy instead of this one.\n- Stop that copy.\n- Give Tabularr another port."),
             "{copy}"
         );
         assert!(!copy.contains("Close"), "{copy}");
@@ -3778,7 +3782,7 @@ To start Tabularr, do one of these:
         );
 
         let php = include_str!("../../src/Core/Diagnostics/PortConflictReport.php");
-        for words in [HELD_BY_A_COPY, OPEN_THAT_COPY, STOP_THAT_COPY] {
+        for words in [OPEN_THAT_COPY, STOP_THAT_COPY] {
             assert!(php.contains(&format!("'{words}'")), "PortConflictReport.php no longer says {words}");
         }
     }

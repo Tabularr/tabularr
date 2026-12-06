@@ -11,6 +11,7 @@
  * object of token values per track type, and otherwise a sample track of the type.
  */
 
+import {isolate} from "app/core";
 import {registerActions} from "app/actions";
 import {createTitleTemplateInput} from "app/title-template-input";
 import {exampleTokenContext, renderTemplate} from "app/title-template";
@@ -62,7 +63,7 @@ export function exampleText(template, kind) {
     if (title === "") {
         return template.trim() === "" ? "" : "This template gives the example track no name.";
     }
-    return `${fromFile ? "From this file" : "Example"}: ${title}`;
+    return `${fromFile ? "From this file" : "Example"}: ${isolate(title)}`;
 }
 
 /** @param {HTMLElement} panel */

@@ -11,6 +11,20 @@ final class CueTime
     public const string PATTERN = '(?:\d{1,4}:)?\d{1,2}:\d{1,2}[,.]\d{1,3}';
 
     /**
+     * A timing line's start time in group 1 and its end time in group 2. An arrow joins the two
+     * anywhere. A tilde, which some files write in place of the arrow, as in
+     * `00:00:51,500 ~ 00:00:53,200`, joins them only on a line of its own, where the start time
+     * opens the line and only spaces follow the end time. A time read out in dialogue, or a second
+     * cue's times written into the middle of a line of text, therefore stays text.
+     */
+    public const string TIMES = '(?|(' . self::PATTERN . ')\h*+-->\h*+((?>' . self::PATTERN . '))'
+        . '|' . self::LINE_START . '(' . self::PATTERN . ')\h*+~\h*+((?>' . self::PATTERN . '))' . self::LINE_END . ')';
+
+    /** {@see TIMES} with the start time in the group named Start and the end time in the group named End. */
+    public const string NAMED_TIMES = '(?|(?P<Start>' . self::PATTERN . ')\h*+-->\h*+(?P<End>(?>' . self::PATTERN . '))'
+        . '|' . self::LINE_START . '(?P<Start>' . self::PATTERN . ')\h*+~\h*+(?P<End>(?>' . self::PATTERN . '))' . self::LINE_END . ')';
+
+    /**
      * The rest of a timing line, such as coordinates. It has a length, so a line that never ends
      * is not read to the end of the file again for each arrow in it.
      */
@@ -26,5 +40,12 @@ final class CueTime
      */
     public const string TEXT = '(?=' . self::END . ')|.*?(?<!\s)(?=' . self::END . '))\s*+';
 
-    private const string END = '\s++(?=(?:\d++\s++)?' . self::PATTERN . '\h*+-->)|\s*+\Z';
+    /** The start of a line: the start of the text, or a place right after a line break. */
+    private const string LINE_START = '(?<![^\r\n])';
+
+    /** The end of a line, after the spaces that may close it. */
+    private const string LINE_END = '(?=\h*+(?:\r|\n|\z))';
+
+    private const string END = '\s++(?=(?:\d++\s++)?(?:' . self::PATTERN . '\h*+-->'
+        . '|' . self::LINE_START . self::PATTERN . '\h*+~\h*+' . self::PATTERN . self::LINE_END . '))|\s*+\Z';
 }
