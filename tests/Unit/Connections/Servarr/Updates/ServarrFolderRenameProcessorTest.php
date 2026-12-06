@@ -23,6 +23,7 @@ use App\MediaManager\Models\MediaManagerFolderRenameState;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Covers renameTitleDirectory()'s branch logic (non-title skip, lookup failure,
@@ -33,6 +34,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class ServarrFolderRenameProcessorTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     /** @var array{url?: string, body?: array<array-key, mixed>} */
     private array $put = [];
 
@@ -41,9 +44,6 @@ final class ServarrFolderRenameProcessorTest extends TestCase
 
     /** @var list<string> The ids looked up for a folder's own id. */
     private array $foldersAsked = [];
-
-    /** The scratch library folder a test made, which tearDown removes. */
-    private string $scratch = '';
 
     /** @return iterable<string, array{string, string}> */
     public static function externalIdFields(): iterable
@@ -593,28 +593,10 @@ final class ServarrFolderRenameProcessorTest extends TestCase
         self::assertNotSame([], $this->put);
     }
 
-    /** A library folder of this test's own under the system temp directory, removed after the test. */
+    /** A library folder of this test's own, removed after the test. */
     private function scratchLibrary(): string
     {
-        $root = sys_get_temp_dir() . '/folder-rename-' . bin2hex(random_bytes(6));
-        mkdir($root);
-        $this->scratch = $root;
-
-        return str_replace('\\', '/', $root);
-    }
-
-    protected function tearDown(): void
-    {
-        if ($this->scratch !== '') {
-            $items = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->scratch, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
-            foreach ($items as $item) {
-                if ($item instanceof \SplFileInfo) {
-                    $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
-                }
-            }
-            rmdir($this->scratch);
-        }
-        parent::tearDown();
+        return str_replace('\\', '/', $this->createTemporaryDirectory('folder-rename'));
     }
 
     public function testAMoveToANameWithAFolderInItIsRefused(): void
