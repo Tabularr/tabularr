@@ -15,7 +15,7 @@
 import {guardField, installFillGuard} from "app/fill-guard";
 import {requestJson} from "app/json-request";
 import {setCalloutText} from "app/callout";
-import {extractErrorMessage} from "app/core";
+import {extractErrorMessage, pathHtml} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {joinedList} from "app/list-words";
 import {closeModal, openModal, setModalMessageEl as setModalMessage, settleModalFormRequest, showFolderState, wireModalBackdropClose} from "app/settings-editor-core";
@@ -1803,7 +1803,7 @@ function reportPathList(paths) {
     paths.forEach(function (path) {
         const item = document.createElement("li");
         const code = document.createElement("code");
-        code.textContent = path;
+        code.innerHTML = pathHtml(path);
         item.appendChild(code);
         list.appendChild(item);
     });
@@ -2080,7 +2080,7 @@ function libraryPathChoice(entry) {
     body.className = "choice-card__body";
     const title = document.createElement("span");
     title.className = "choice-card__title";
-    title.textContent = forDisplay(path);
+    title.innerHTML = pathHtml(forDisplay(path));
     body.appendChild(title);
 
     const meta = document.createElement("span");
@@ -2485,6 +2485,8 @@ function watchClearTask() {
             void reloadConnectionList();
         }
     });
+    // A clear that ended while live updates were down sent its end to nobody.
+    document.body.addEventListener("live-updates-opened", () => void reloadConnectionList());
 }
 
 /**

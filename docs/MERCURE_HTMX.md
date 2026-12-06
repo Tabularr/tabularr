@@ -322,11 +322,30 @@ A missing row is a bug in the write path, a disposition that does not update
 - The 150 s margin covers timer throttling, because a browser runs a hidden page's timers at
   most once a minute. A dropped port that speaks again gets `rehello` and registers again,
   because a frozen page is thawed rather than reloaded.
+- A page in WebView2, the desktop window's engine on Windows and the one engine with
+  `window.chrome.webview`, opens a dedicated Worker from the start. WebView2 connects every page
+  after the first to the instance that ended with the page before it, which answers nothing, so
+  every page load in that window waited 3.2 s before it held a connection of its own, and it is
+  live in about 0.17 s now.
 - A SharedWorker that does not answer `hello` within 3 s is replaced by a dedicated Worker
-  for that tab. WebView2 can connect a page to a dead instance after a full navigation. So is
-  one that answers and is not connected 3 s after the page itself has reached the server, as
-  in a browser that gives a SharedWorker no network. A browser with a dedicated Worker but no SharedWorker runs one connection per tab and warns
-  in the console.
+  for that tab. So is
+  one that answers and is not connected 3 s after the page itself has reached the server, and
+  a page that cannot reach the server asks again every 3 s while it is not live, because a
+  worker with no network never reconnects by itself. A browser with a dedicated Worker but no
+  SharedWorker runs one connection per tab and warns in the console.
+- A socket still connecting 250 ms after the worker opened it makes the worker fetch the head
+  of its own script, and a fetch that fails sends every tab `nonet`. A tab whose own fetch of
+  the same file succeeds then holds a dedicated Worker at once. The browser pane of Claude's
+  desktop app gives a SharedWorker on a plain-HTTP LAN address no network: a fetch inside it
+  fails in a millisecond while its socket neither opens nor fails, and every page load there
+  waited 6.3 s for the checks above before this. It is live in about 0.6 s now.
+- The worker reports a tab live once a socket is open that carries every topic the tab asked
+  for, so a tab that joins an open socket without its topics turns live only when the socket
+  reopened with them opens. A tab whose topics the old socket carried stays live across that
+  reopening, because the new socket resumes from the last frame, and every tab turns live
+  again when there was no frame yet to resume from. Each page sets the performance mark
+  `tabularr-live-updates-open` each time it turns live, which is how a page load's wait is
+  timed in any browser.
 - A Web Lock election cannot replace the worker. Web Locks exists only in a secure context,
   `https://` or `localhost`, so on a plain-HTTP LAN address every tab would hold its own
   socket.
@@ -339,7 +358,12 @@ A missing row is a bug in the write path, a disposition that does not update
   ends with. Check Files on Disk drops its kept answers on it.
 - `isMercureLive()` and `onMercureOpen()` gate a fallback. A consumer checks the first on
   every tick and rereads its own state on the second, because the hub replays nothing sent
-  while the tab was away. A configured hub that is unreachable still reads as configured, so
+  while the tab was away. Each turn to live raises `live-updates-opened` on the body, the
+  first one included, and every region an event of `app/mercure` refreshes names
+  `live-updates-opened from:body` in its `hx-trigger`, so it reads its state again too. A module
+  that listens for such an event reads its state again on `live-updates-opened` or through
+  `onMercureOpen()`, and `tests/js/live-updates-reread-guard.test.js` holds both, with the few
+  modules that keep no state, such as a toast, listed with their reason. A configured hub that is unreachable still reads as configured, so
   configuration answers neither question.
 - The worker reports the socket closed on every error of the socket it holds, also while the
   browser reconnects that socket on its own, as it does after a restart of the hub. The open

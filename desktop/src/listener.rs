@@ -183,8 +183,8 @@ pub fn own_listeners(port: u16) -> Vec<PortHolder> {
 pub struct PortHolder {
     /// The program's name and process id, such as `python3 (pid 2829)`.
     pub named: String,
-    /// True when the program is a Tabularr runtime's FrankenPHP, so the start screen calls it
-    /// another copy of Tabularr rather than another program.
+    /// True when the program is a Tabularr runtime's FrankenPHP, so the start screen calls it a
+    /// copy of Tabularr's server program rather than another program.
     pub tabularr: bool,
 }
 

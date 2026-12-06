@@ -1,6 +1,6 @@
 import {requestJson} from "app/json-request";
 import {registerActions} from "app/actions";
-import {addMercureTopicsFromUrl, onMercureEvent, removeMercureTopics} from "app/mercure-stream";
+import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
 import {decideVideoPlayback} from "app/playback-consent";
 import {mountVideoPlayer} from "app/player-mount";
 import {audioBar, drawAudioMenu, startingAudio, subtitleLanguage} from "app/subtitle-audio";
@@ -138,6 +138,9 @@ function waitForExtraction(column, state) {
             refreshColumn(column);
         }
     }));
+    // An extraction that ended before the video's topic reached the hub, or while live updates
+    // were down, sent its end to nobody, so the column is asked for again each time they open.
+    state.offs.push(onMercureOpen(() => refreshColumn(column)));
 }
 
 /**

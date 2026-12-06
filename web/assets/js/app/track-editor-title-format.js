@@ -16,6 +16,7 @@
  * collectPlan() keep working unchanged, and a computed title still leaves as a set operation
  * carrying its value.
  */
+import {isolate} from "app/core";
 import {watchDialogRemoval} from "app/dialog-removal";
 import {requestJson} from "app/json-request";
 import {batchEditorMutation, isBatching} from "app/track-editor-batch";
@@ -380,7 +381,7 @@ function syncPopoverDelete() {
     const saved = savedFormatForCurrentTemplate();
     button.hidden = !saved;
     if (saved) {
-        const label = `Delete the saved format “${saved.name}”`;
+        const label = `Delete the saved format “${isolate(saved.name)}”`;
         button.dataset.tooltip = label;
         button.setAttribute("aria-label", label);
     }

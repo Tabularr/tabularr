@@ -8,7 +8,7 @@
  * as a drag does, so the moved labels, the plan and Undo follow it with nothing of their own.
  */
 import {countText, formatCount} from "app/count-formatter";
-import {escapeHtml} from "app/core";
+import {escapeHtml, isolate} from "app/core";
 import {iconClasses} from "app/icons";
 import {orderTracks} from "app/track-editor-model";
 import {trackLabel} from "app/track-editor-ordering";
@@ -244,7 +244,7 @@ function onMoveClick(target, host) {
             host.run(() => {
                 pairs.forEach((pair) => placeInSlots(pair, [1, 0]));
                 finishMove(pairs.flat());
-            }, name !== "" ? `Swapped ${name} in ${countText(pairs.length, "file", "files")}` : `Swapped two tracks in ${countText(pairs.length, "file", "files")}`);
+            }, name !== "" ? `Swapped ${isolate(name)} in ${countText(pairs.length, "file", "files")}` : `Swapped two tracks in ${countText(pairs.length, "file", "files")}`);
         }
         return;
     }

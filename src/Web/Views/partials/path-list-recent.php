@@ -61,7 +61,7 @@ require __DIR__ . '/_jump-list-search.php';
                    data-jump-list-link data-path-list-choose
                   <?= ValueTitle::attribute($showPath($path)) ?>>
                     <i class="<?= Icon::Time->classes() ?> jump-list-icon" aria-hidden="true"></i>
-                    <span class="jump-list-path"><?= ViewEscape::escape($showPath($path)) ?></span>
+                    <span class="jump-list-path"><?= ViewEscape::shownPath($showPath($path)) ?></span>
                 </<?= $navigate ? 'a' : 'button' ?>>
                 <?php /* A favorite's filled star stays visible, so the list shows which paths
                          are saved without a hover. */ ?>

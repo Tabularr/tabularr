@@ -12,7 +12,7 @@ import {drawnFileElement, onFileDrawn, repaintDrawn, revealTrack} from "app/trac
 import {countText, formatCount} from "app/count-formatter";
 import {iconClasses} from "app/icons";
 import {postForm} from "app/csrf";
-import {addMercureTopicsFromUrl, onMercureEvent, removeMercureTopics} from "app/mercure-stream";
+import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
 
 const sessions = new WeakMap();
 
@@ -452,13 +452,24 @@ function updateAnalysis(root, payload, state) {
     });
     if (!pending.length) { state.off = null; return; }
     const name = window.mediaUiBootstrap?.mercure?.events?.EMBEDDED_TEXT_EXTRACTED || "embedded.text.extracted";
-    state.off = onMercureEvent(name, (frame) => {
+    const offEvents = onMercureEvent(name, (frame) => {
         let event = frame.data;
         if (typeof event === "string") { try { event = JSON.parse(event); } catch { return; } }
         if (!root.isConnected || !pending.some((track) => track.fileId === Number(event?.media_file_id) && track.cache_key === event?.cache_key)) { return; }
         state.signature = null;
         scheduleIssueRefresh(root, state.plan, state.settled);
     });
+    // An analysis that ended before its file's topic reached the hub, or while live updates were
+    // down, sent its end to nobody, so the issues are read again each time they open.
+    const offOpen = onMercureOpen(() => {
+        if (!root.isConnected) { return; }
+        state.signature = null;
+        scheduleIssueRefresh(root, state.plan, state.settled);
+    });
+    state.off = () => {
+        offEvents();
+        offOpen();
+    };
 }
 
 /** Moves a builder finding between its warnings and its ignored list, which only the builder keeps in markup. */

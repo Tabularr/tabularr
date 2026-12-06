@@ -45,7 +45,7 @@ $dateFormatter = $dateFormatter ?? null;
     <?= ModalChrome::close(attributes: ['data-action' => 'watch-history.close']) ?>
 </div>
 <div class="modal-body" data-watch-restore="<?= ViewEscape::escape($save->name) ?>"<?= $refusal === '' ? ' data-watch-allowed' : '' ?><?= ($connected ?? false) ? ' data-watch-connected' : '' ?> data-on-mount="watch-history.restore-opened">
-    <p class="modal-description">Puts back what <?= ViewEscape::escape($save->connectionName) ?> held on <?= ViewEscape::escape($dateFormatter !== null ? $dateFormatter->absolute($save->savedAt) : '') ?>. A file renamed, moved, or replaced since is found by the episode it holds.</p>
+    <p class="modal-description">Puts back what <?= ViewEscape::name($save->connectionName) ?> held on <?= ViewEscape::escape($dateFormatter !== null ? $dateFormatter->absolute($save->savedAt) : '') ?>. A file renamed, moved, or replaced since is found by the episode it holds.</p>
     <?php if ($refusal !== ''): ?>
         <div class="field"><?= Callout::html(ViewEscape::escape($refusal), CalloutTone::Warning, Icon::StatusWarning, small: true) ?></div>
     <?php endif; ?>

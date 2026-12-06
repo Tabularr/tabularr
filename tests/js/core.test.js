@@ -6,7 +6,7 @@
 
 import { afterEach, describe, it, expect } from 'vitest';
 import {
-    escapeHtml,
+    escapeHtml, isolate, isolatePath, nameHtml, pathHtml,
     optionNameHtml,
     extractErrorMessage,
     getDefaultPresetId,
@@ -75,6 +75,48 @@ describe('settingsLinkHtml()', () => {
 });
 
 // escapeHtml
+
+describe('isolate(), nameHtml() and pathHtml()', () => {
+    it('wraps a name in a text between a first strong isolate and its pop', () => {
+        expect(isolate('\u{202E}Films')).toBe('\u{2068}\u{202E}Films\u{2069}');
+    });
+
+    it('escapes a name inside an isolating element, as ViewEscape::name() does', () => {
+        expect(nameHtml('\u{202E}Films <b>')).toBe('<bdi>\u{202E}Films &lt;b&gt;</bdi>');
+    });
+
+    it('isolates each name of a path and keeps its separators, as ViewEscape::shownPath() does', () => {
+        expect(pathHtml('/media/\u{202E}Kids & Co/\u{2067}a.mkv'))
+            .toBe('/<bdi>media</bdi>/<bdi>\u{202E}Kids &amp; Co</bdi>/<bdi data-bidi-close="\u{2069}">\u{2067}a.mkv</bdi>');
+        expect(pathHtml('V:\\TV\\\\x')).toBe('<bdi>V:</bdi>\\<bdi>TV</bdi>\\\\<bdi>x</bdi>');
+        expect(pathHtml('')).toBe('');
+    });
+
+    it('closes an isolate a name leaves open, and meets a stray pop, outside the text a reader copies', () => {
+        expect(nameHtml('Mixed \u{202E}over and \u{2067}iso Folder'))
+            .toBe('<bdi data-bidi-close="\u{2069}">Mixed \u{202E}over and \u{2067}iso Folder</bdi>');
+        expect(nameHtml('\u{2066}a\u{2068}b')).toBe('<bdi data-bidi-close="\u{2069}\u{2069}">\u{2066}a\u{2068}b</bdi>');
+        expect(nameHtml('a\u{2069}b')).toBe('<bdi data-bidi-open="\u{2068}">a\u{2069}b</bdi>');
+        expect(nameHtml('\u{2067}a\u{2069}b')).toBe('<bdi>\u{2067}a\u{2069}b</bdi>');
+        expect(pathHtml('/x/\u{202E}a\u{2067}b/c')).toBe('/<bdi>x</bdi>/<bdi data-bidi-close="\u{2069}">\u{202E}a\u{2067}b</bdi>/<bdi>c</bdi>');
+    });
+
+    it('closes an isolate a name in a text leaves open with marks of its own', () => {
+        expect(isolate('a\u{2067}b')).toBe('\u{2068}a\u{2067}b\u{2069}\u{2069}');
+        expect(isolate('a\u{2069}b')).toBe('\u{2068}\u{2068}a\u{2069}b\u{2069}');
+    });
+
+    it('isolates each name of a path in a text with its own marks', () => {
+        expect(isolatePath('/a/\u{202E}b')).toBe('/\u{2068}a\u{2069}/\u{2068}\u{202E}b\u{2069}');
+    });
+
+    it('shows a path as it is once its markup is taken', () => {
+        const path = '\\\\nas\\share/\u{202E}a\u{2067}b/<c>.srt';
+        const holder = document.createElement('div');
+        holder.innerHTML = pathHtml(path);
+        expect(holder.textContent).toBe(path);
+    });
+});
 
 describe('escapeHtml()', () => {
     it('escapes & as &amp;', () => {

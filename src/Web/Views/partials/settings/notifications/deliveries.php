@@ -40,7 +40,7 @@ $when = static fn(?string $value): string => $dateFormatter !== null ? $dateForm
     <?= Callout::close() ?>
 <?php endif; ?>
 <?php if ($target !== null): ?>
-    <p class="modal-description" data-notification-deliveries-name="<?= ViewEscape::escape($target->name) ?>">The newest events sent to <?= ViewEscape::escape($target->name) ?>.</p>
+    <p class="modal-description" data-notification-deliveries-name="<?= ViewEscape::escape($target->name) ?>">The newest events sent to <?= ViewEscape::name($target->name) ?>.</p>
     <?php if ($deliveries === []): ?>
         <p class="data-table-caption">Nothing sent yet. Each event this target receives is listed here.</p>
     <?php else: ?>

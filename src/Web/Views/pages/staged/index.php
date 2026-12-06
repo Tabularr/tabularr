@@ -15,7 +15,7 @@ declare(strict_types=1);
 ?>
 <div class="sf-page" id="staged-files" data-staged-page
      hx-get="/partials/staged"
-     hx-trigger="staged-outputs-changed from:body delay:300ms, staged-refilter"
+     hx-trigger="staged-outputs-changed from:body delay:300ms, staged-refilter, live-updates-opened from:body"
      hx-include="#staged-files [data-staged-param], #staged-files input[name='page_size']"
      hx-target="this"
      hx-swap="innerHTML"

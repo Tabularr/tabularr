@@ -30,8 +30,13 @@ final class SubtitleRetimer
     /** The first line of the failure for a result that keeps too few cues. */
     public const string TOO_MANY_REMOVED = 'The sync would remove too many cues';
 
-    /** A mark before the first time, such as a direction mark, stays with it. */
-    private const string TIMING_LINE = '/^(\D*?)(' . CueTime::PATTERN . ')([ \t]*-->[ \t]*)(' . CueTime::PATTERN . ')(.*)$/';
+    /**
+     * A timing line, joined by the arrow or by a tilde as {@see CueTime::TIMES} reads them, so a
+     * tilde joins two times only on a line of their own. A mark before the first time, such as a
+     * direction mark, stays with it.
+     */
+    private const string TIMING_LINE = '/^(?|(\D*?)(' . CueTime::PATTERN . ')([ \t]*-->[ \t]*)(' . CueTime::PATTERN . ')(.*)'
+        . '|()(' . CueTime::PATTERN . ')([ \t]*~[ \t]*)(' . CueTime::PATTERN . ')([ \t]*))$/';
 
     /** A timestamp inside a WebVTT cue's text, which shows the words after it from that time on. */
     private const string VTT_TIMESTAMP = '/<((?:\d+:)?\d{2}:\d{2}\.\d{3})>/';

@@ -13,6 +13,7 @@
  * without importing this module's state.
  */
 
+import {isolate} from "app/core";
 import {countText} from "app/count-formatter";
 import {registerActions} from "app/actions";
 import {openMenu} from "app/menu-controller";
@@ -665,7 +666,7 @@ function renderReceived() {
         tracks?.append(row);
         const chip = document.createElement("span");
         chip.className = "sm-lc sm-lc--received sm-received-chip";
-        chip.dataset.tooltip = `Received: ${String(data.name || "")}`;
+        chip.dataset.tooltip = `Received: ${isolate(String(data.name || ""))}`;
         chip.textContent = receivedLanguage(data);
         block.querySelector(".sm-chips")?.append(chip);
         matchedCounts.set(videoId, (matchedCounts.get(videoId) || 0) + 1);

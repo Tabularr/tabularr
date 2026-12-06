@@ -19,7 +19,7 @@ class SrtFile
      * cue number, or at the end of the file, where the whitespace is optional. A blank line
      * after the timing line is therefore a cue with no text.
      */
-    public const string CUE_PATTERN = '/(' . CueTime::PATTERN . ')\h*+-->\h*+((?>' . CueTime::PATTERN . '))' . CueTime::REST_OF_LINE
+    public const string CUE_PATTERN = '/' . CueTime::TIMES . CueTime::REST_OF_LINE
         . '(?:\r\n?|\n)(' . CueTime::TEXT . '/su';
 
     public string $realPath = '';

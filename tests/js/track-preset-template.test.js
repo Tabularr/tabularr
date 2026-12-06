@@ -39,9 +39,9 @@ afterEach(() => {
 
 describe("the example line", () => {
     it("renders the template on a sample track of the type", () => {
-        expect(exampleText("{language_name} {channels}", "audio")).toBe("Example: English 5.1");
-        expect(exampleText("{language_name} {codec}", "text")).toBe("Example: English SRT");
-        expect(exampleText("{codec}", "video")).toBe("Example: HEVC");
+        expect(exampleText("{language_name} {channels}", "audio")).toBe("Example: \u2068English 5.1\u2069");
+        expect(exampleText("{language_name} {codec}", "text")).toBe("Example: \u2068English SRT\u2069");
+        expect(exampleText("{codec}", "video")).toBe("Example: \u2068HEVC\u2069");
     });
 
     it("says when the template gives the track no name, and says nothing for an empty template", () => {
@@ -52,7 +52,7 @@ describe("the example line", () => {
     it("uses the result panel's track when it names one", () => {
         document.body.innerHTML = `<div id="tpb-result-body" data-tpb-example='{"audio":{"language_name":"Tagalog","channels":"2.0"}}'></div>`;
         expect(exampleContext("audio").fromFile).toBe(true);
-        expect(exampleText("{language_name} {channels}", "audio")).toBe("From this file: Tagalog 2.0");
+        expect(exampleText("{language_name} {channels}", "audio")).toBe("From this file: \u2068Tagalog 2.0\u2069");
         expect(exampleContext("text").fromFile).toBe(false);
 
         document.getElementById("tpb-result-body").dataset.tpbExample = "{not json";
@@ -69,7 +69,7 @@ describe("the template input", () => {
         expect(panel.querySelectorAll(".template-input-editor")).toHaveLength(1);
         expect([...panel.querySelectorAll(".template-input-chip")].map((chip) => chip.getAttribute("data-token"))).toEqual(["language_name", "channels"]);
         expect(panel.dataset.onMounted).toBe("1");
-        expect(example.textContent).toBe("Example: English 5.1");
+        expect(example.textContent).toBe("Example: \u2068English 5.1\u2069");
     });
 
     it("keeps the hidden field in step, firing input on each edit and change when focus leaves", () => {
@@ -85,7 +85,7 @@ describe("the template input", () => {
         editor.dispatchEvent(new Event("input", {bubbles: true}));
         expect(hidden.value).toBe("{codec} dub");
         expect(inputs).toHaveBeenCalledTimes(1);
-        expect(example.textContent).toBe("Example: AC-3 dub");
+        expect(example.textContent).toBe("Example: \u2068AC-3 dub\u2069");
 
         editor.dispatchEvent(new FocusEvent("focusout", {bubbles: true}));
         editor.dispatchEvent(new FocusEvent("focusout", {bubbles: true}));

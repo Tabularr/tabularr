@@ -19,6 +19,7 @@
  * and its `data-import-ready` decides whether Import may save.
  */
 
+import {isolate} from "app/core";
 import {registerActions} from "app/actions";
 import {closeModal, openModal, setModalMessageEl, wireModalBackdropClose} from "app/settings-editor-core";
 import {createComboBox, getCombobox} from "app/combobox";
@@ -158,7 +159,7 @@ export async function duplicatePreset(id, taskKey) {
 export async function deletePreset(id, name) {
     const result = await confirmAsk({
         title: "Delete Preset",
-        message: `This deletes the preset “${name}”. Tasks that already ran with it keep their results.`,
+        message: `This deletes the preset “${isolate(name)}”. Tasks that already ran with it keep their results.`,
         variant: "danger",
         okLabel: "Delete",
         task: {
@@ -304,7 +305,7 @@ export async function importPreset() {
         return;
     }
     closeImportModal();
-    toast.success(`Imported the preset as “${String(response.data?.data?.preset_name || "")}”.`);
+    toast.success(`Imported the preset as “${isolate(String(response.data?.data?.preset_name || ""))}”.`);
     refreshPresetList();
 }
 

@@ -109,7 +109,7 @@ describe("an app section", () => {
         createAppTagSection(sonarr(), sectionRoot(), () => {});
 
         const linked = document.querySelector("[data-app-tag-picker] .token-field-token");
-        expect(linked?.getAttribute("data-tooltip")).toBe("Sonarr Main names it dont-dl-x265.");
+        expect(linked?.getAttribute("data-tooltip")).toBe("Sonarr Main names it \u2068dont-dl-x265\u2069.");
     });
 
     it("stages a removal with its warnings, and Undo keeps the tag", () => {
@@ -121,7 +121,7 @@ describe("an app section", () => {
         expect(section.change().remove).toEqual(["3"]);
         expect(onChange).toHaveBeenCalled();
         const warnings = document.querySelector("[data-app-tag-warnings]");
-        expect(warnings?.querySelector(".title-tag-editor-change-head")?.textContent).toContain("Save removes Dont DL X265 from Sonarr Main.");
+        expect(warnings?.querySelector(".title-tag-editor-change-head")?.textContent).toContain("Save removes \u2068Dont DL X265\u2069 from \u2068Sonarr Main\u2069.");
         expect(Array.from(warnings?.querySelectorAll(".inline-status--warning") || [], (line) => line.textContent)).toEqual([
             "Rule NOT X265 adds this tag back while it matches this series.",
             "Sonarr Main uses this tag for release profile No x265.",
@@ -144,7 +144,7 @@ describe("an app section", () => {
         expect(document.querySelector("[data-app-tag-warnings]")?.textContent).toContain("Rule Strip removes this tag from series it does not match.");
         const staged = Array.from(document.querySelectorAll("[data-app-tag-picker] .token-field-token")).pop();
         expect(staged?.classList.contains("title-tag-editor-staged")).toBe(true);
-        expect(staged?.getAttribute("data-tooltip")).toContain("Save adds this tag to Sonarr Main.");
+        expect(staged?.getAttribute("data-tooltip")).toContain("Save adds this tag to \u2068Sonarr Main\u2069.");
     });
 
     it("finds a linked tag by the app's name for it", async () => {
@@ -152,14 +152,14 @@ describe("an app section", () => {
 
         const rows = await menuFor("kid");
 
-        expect(rows.map((row) => row.textContent)).toEqual(["Kids", "Create “kid” in Sonarr Main"]);
+        expect(rows.map((row) => row.textContent)).toEqual(["Kids", "Create “\u2068kid\u2069” in \u2068Sonarr Main\u2069"]);
     });
 
     it("offers to create a name the app does not hold, under the name the app stores", async () => {
         const section = createAppTagSection(sonarr(), sectionRoot(), () => {});
 
         const rows = await menuFor("Phase Five");
-        expect(rows.map((row) => row.textContent)).toEqual(["Create “phase-five” in Sonarr Main"]);
+        expect(rows.map((row) => row.textContent)).toEqual(["Create “\u2068phase-five\u2069” in \u2068Sonarr Main\u2069"]);
         expect(rows[0].classList.contains("is-highlighted")).toBe(true);
         pick(rows[0]);
 

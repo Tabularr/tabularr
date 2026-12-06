@@ -11,6 +11,8 @@
  * docs/PATHS.md "Change Media Location" is the design.
  */
 
+import {isolate} from "app/core";
+import {followJob} from "app/restore-job";
 import {confirmAsk} from "app/confirm";
 import {countText} from "app/count-formatter";
 import {isOwnHtmxRequest} from "app/htmx-origin";
@@ -152,7 +154,7 @@ export function openMediaLocationDialog(oldPrefix, newPrefix, scope = null) {
         parts.libraryField.value = scope?.libraryId || "0";
     }
     if (parts.title) {
-        parts.title.textContent = scope ? `Change Location: ${scope.name}` : ALL_LIBRARIES_TITLE;
+        parts.title.textContent = scope ? `Change Location: ${isolate(scope.name)}` : ALL_LIBRARIES_TITLE;
     }
     parts.oldField.value = oldPrefix ?? (parts.oldField.dataset.suggested || "");
     parts.newField.value = newPrefix ?? "";
@@ -212,20 +214,34 @@ function watchMoves() {
         if (payload === null) {
             return;
         }
-        const jobId = String(payload.task_job_id ?? "").trim();
-        const status = String(payload.status ?? "");
-        if (!pendingMoves.has(jobId) || !TERMINAL_STATUSES.includes(status)) {
-            return;
-        }
-
-        pendingMoves.delete(jobId);
-        if (status === "completed") {
-            window.location.reload();
-            return;
-        }
-        const message = String(payload.message ?? "").trim();
-        toast.error(message !== "" ? message : "Change Media Location did not finish. Its run on the Task Dashboard page has the log.");
+        settleMove(String(payload.task_job_id ?? "").trim(), String(payload.status ?? ""), String(payload.message ?? ""));
     });
+    // A move that ended while live updates were down sent its end to nobody, so each one still
+    // waited on is read once.
+    document.body.addEventListener("live-updates-opened", () => {
+        [...pendingMoves].forEach((jobId) => followJob(jobId, ({status, message}) => settleMove(jobId, status, message)));
+    });
+}
+
+/**
+ * Reloads the page when a queued move completed, and reports one that did not.
+ *
+ * @param {string} jobId
+ * @param {string} status
+ * @param {string} message
+ */
+function settleMove(jobId, status, message) {
+    if (!pendingMoves.has(jobId) || !TERMINAL_STATUSES.includes(status)) {
+        return;
+    }
+
+    pendingMoves.delete(jobId);
+    if (status === "completed") {
+        window.location.reload();
+        return;
+    }
+    const said = message.trim();
+    toast.error(said !== "" ? said : "Change Media Location did not finish. Its run on the Task Dashboard page has the log.");
 }
 
 /**

@@ -44,7 +44,7 @@ $pathsUnlisted = count($paths) - count($pathsListed);
 <span class="td-path-extra">
     <?php if ($pathsExpanded): ?>
         <?php foreach ($pathsListed as $pathsExtra): ?>
-            <span class="td-path-line"<?= ValueTitle::attribute($showPath($pathsExtra)) ?>><?= ViewEscape::escape($showPath($pathsExtra)) ?></span>
+            <span class="td-path-line"<?= ValueTitle::attribute($showPath($pathsExtra)) ?>><?= ViewEscape::shownPath($showPath($pathsExtra)) ?></span>
         <?php endforeach; ?>
         <?php if ($pathsUnlisted > 0): ?>
             <span class="td-path-line"><?= ViewEscape::escape(TaskPathsDisclosure::unlistedNote($pathsUnlisted)) ?></span>

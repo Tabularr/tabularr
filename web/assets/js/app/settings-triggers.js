@@ -11,6 +11,7 @@
  * warning about refused calls links to.
  */
 
+import {isolate} from "app/core";
 import {registerActions} from "app/actions";
 import {closeModal, openModal, wireModalBackdropClose} from "app/settings-editor-core";
 import {createComboBox, getCombobox} from "app/combobox";
@@ -155,7 +156,7 @@ export async function deleteTrigger(id, name, source = "") {
     const removes = app === "" ? "" : `, and removes from ${app} the webhook that Tabularr added for it`;
     const result = await confirmAsk({
         title: "Delete Trigger",
-        message: `This deletes the trigger “${name}” and its activity${removes}. Its app's requests are refused from then on.`,
+        message: `This deletes the trigger “${isolate(name)}” and its activity${removes}. Its app's requests are refused from then on.`,
         variant: "danger",
         okLabel: "Delete",
         task: {

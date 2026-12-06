@@ -47,7 +47,7 @@ if ($dashboardNamesRuns) {
 $dashboardUrlEsc = ViewEscape::escape($dashboardUrl);
 ?>
 <section id="task-dashboard-panel" class="task-dashboard">
-    <div class="td-page-head">
+    <div class="td-page-head" data-page-head>
         <div class="td-page-head-title">
             <h1><?= ViewEscape::escape(AppDestination::Tasks->label()) ?></h1>
             <span class="td-page-head-sub">Monitor running tasks and review history</span>

@@ -26,7 +26,7 @@ require __DIR__ . '/../../partials/settings/system-schedules/_sections.php';
 /** @var callable(string, string=): string $sectionHead */
 ?>
 <div class="settings-page settings-page--wide">
-    <header class="settings-action-bar">
+    <header class="settings-action-bar" data-page-head>
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">System Schedules</h1>
             <p class="settings-header-sub">Built-in tasks Tabularr runs on its own. Your own are on the <?= AppLink::html(SettingsDestination::Schedules) ?> page, and the limits every schedule follows are in the <?= AppLink::html(SettingsDestination::Tasks, section: 'scheduler', label: 'Scheduler') ?> section of the <?= AppLink::html(SettingsDestination::Tasks) ?> page.</p>

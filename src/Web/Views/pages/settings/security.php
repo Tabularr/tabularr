@@ -247,7 +247,7 @@ require __DIR__ . '/../../partials/settings/_shell.php';
           hx-swap="innerHTML" method="post">
         <input type="hidden" name="_csrf" value="<?= $csrfEsc ?>">
 
-        <header class="settings-action-bar">
+        <header class="settings-action-bar" data-page-head>
             <div class="settings-header-text">
                 <h1 class="settings-action-bar-title">Security</h1>
                 <p class="settings-header-sub">Who can reach Tabularr, and what an external app authenticates with.</p>

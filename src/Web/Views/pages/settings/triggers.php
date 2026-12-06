@@ -171,7 +171,7 @@ $presetComboConfig = [
 ];
 ?>
 <div class="settings-page settings-page--wide" data-hooks-base="<?= ViewEscape::escape($hooksBasePath) ?>" data-app-address="<?= ViewEscape::escape($appAddress) ?>">
-    <header class="settings-action-bar">
+    <header class="settings-action-bar" data-page-head>
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">Triggers</h1>
             <p class="settings-header-sub">A trigger starts a task when another app calls its URL.</p>

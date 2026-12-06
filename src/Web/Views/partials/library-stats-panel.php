@@ -451,7 +451,7 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                         <div id="library-stats-watcher"
                              class="library-stats-activity<?= $statsRunActive ? '' : ' library-stats-activity--idle'; ?>"
                              hx-get="<?= $libraryPanelUrl; ?>"
-                             hx-trigger="libraryStatsReady, every <?= SettingsRegistry::LIBRARY_STATS_STALE_POLL_SECONDS; ?>s"
+                             hx-trigger="libraryStatsReady, every <?= SettingsRegistry::LIBRARY_STATS_STALE_POLL_SECONDS; ?>s, live-updates-opened from:body"
                              hx-target="#library-stats-panel-loader"
                              hx-swap="innerHTML"
                              <?= $statsRunActive ? 'aria-label="Analyzing library statistics"' : 'aria-hidden="true"'; ?>>

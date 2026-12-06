@@ -44,7 +44,7 @@ $count = static fn(array $counts, string $key): int => Cast::toInt($counts[$key]
 ?>
 
 <div class="settings-page settings-page--wide">
-    <header class="settings-action-bar">
+    <header class="settings-action-bar" data-page-head>
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">Matcher Calibration</h1>
             <p class="settings-header-sub">The metadata provider matcher, run with the IDs hidden from it and graded by them. Thresholds: accept <?= ViewEscape::escape(SettingsRegistry::METADATA_PROVIDER_MATCH_ACCEPT_SCORE) ?>, margin <?= ViewEscape::escape(SettingsRegistry::METADATA_PROVIDER_MATCH_MARGIN) ?>, title floor <?= ViewEscape::escape(SettingsRegistry::METADATA_PROVIDER_MATCH_TITLE_FLOOR) ?>.</p>

@@ -69,7 +69,7 @@ require __DIR__ . '/_path-display.php';
                 <dl class="ctx-dialog-move-paths">
                     <div>
                         <dt>To</dt>
-                        <dd><code><?= ViewEscape::escape($showPath($folderPath)) ?></code></dd>
+                        <dd><code><?= ViewEscape::shownPath($showPath($folderPath)) ?></code></dd>
                     </div>
                 </dl>
 

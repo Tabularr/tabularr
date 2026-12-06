@@ -316,7 +316,7 @@ final class LayoutTopbarFirstPaintTest extends TestCase
             'hx-trigger="staged-outputs-changed from:body delay:150ms, provider-matches-changed from:body delay:150ms, scan-state-changed from:body delay:500ms, new-subtitles-changed from:body delay:150ms, topbar-pages-changed from:body delay:150ms"',
             $this->element($html, 'topbar-alerts'),
         );
-        self::assertStringContainsString('hx-trigger="active-task-count-changed from:body delay:150ms"', $this->element($html, 'topbar-task-count'));
+        self::assertStringContainsString('hx-trigger="active-task-count-changed from:body delay:150ms, live-updates-opened from:body"', $this->element($html, 'topbar-task-count'));
     }
 
     /** The alerts' refresh patches the menu's rows too, which sit outside it so an open menu stays open. */

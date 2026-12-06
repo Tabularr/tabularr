@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Query;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\CacheSchema;
@@ -331,6 +332,34 @@ final class SharedQuerySetsTest extends TestCase
         self::assertSame([0], self::rollupsFound($secondLog), 'The second worker read a rollup the request had removed.');
     }
 
+    /**
+     * A request with two filter sets looks for each one just before it reads it, because storing
+     * the set of the first rule can remove the set of the second, when nobody read the second for
+     * the grace and newer sets fill the cap, and the second rule would then match no file.
+     */
+    public function testAFilterSetThatStoringAnotherRemovedIsBuiltRatherThanReadFromItsRemovedRows(): void
+    {
+        [$first] = $this->worker($this->db);
+        self::assertSame([102], $this->ids($first, self::shortAndLongerFiles()));
+        self::assertSame(2, $this->stored(SharedQuerySets::FILTER));
+
+        $this->now += SharedQuerySets::GRACE_SECONDS + 1;
+        for ($i = 1; $i <= SettingsRegistry::FILTER_SET_KEPT_SETS; $i++) {
+            self::assertTrue($this->db->exec(
+                "INSERT INTO runtime.cache_query_sets (kind, set_key, journal_token, watched_json, meta_json, built_at, read_at) VALUES ('" . SharedQuerySets::FILTER . "', 'other " . $i . "',"
+                    . " (SELECT COALESCE((SELECT token FROM main.media_change_marks WHERE id = 1), '')), '{}', '{\"column\":\"id\",\"keys\":0}', " . (int) $this->now . ', ' . (int) $this->now . ')',
+            ));
+        }
+        // The first rule's set is gone, so the next request builds it, and storing it removes the
+        // second rule's set, which nobody read for the grace.
+        $firstRule = RowCast::int($this->db->querySingle("SELECT MIN(id) FROM runtime.cache_query_sets WHERE kind = '" . SharedQuerySets::FILTER . "'"));
+        self::assertTrue($this->db->exec('DELETE FROM runtime.cache_query_set_keys WHERE set_id = ' . $firstRule));
+        self::assertTrue($this->db->exec('DELETE FROM runtime.cache_query_sets WHERE id = ' . $firstRule));
+
+        [$second] = $this->worker($this->other);
+        self::assertSame([102], $this->ids($second, self::shortAndLongerFiles()), 'The second rule read a set the request had removed.');
+    }
+
     /** A restore gives the change journal a new token, and a set stored under the old one is not read. */
     public function testASetStoredBeforeARestoreIsBuiltAgain(): void
     {
@@ -448,6 +477,15 @@ final class SharedQuerySetsTest extends TestCase
     private static function shortFiles(): MediaQueryState
     {
         return self::flat([['source' => 'general', 'field' => 'duration', 'operator' => 'lt', 'values' => ['30'], 'enabled' => true]]);
+    }
+
+    /** The files shorter than 30 seconds and longer than 15, which needs two filter sets. */
+    private static function shortAndLongerFiles(): MediaQueryState
+    {
+        return self::flat([
+            ['source' => 'general', 'field' => 'duration', 'operator' => 'lt', 'values' => ['30'], 'enabled' => true],
+            ['source' => 'general', 'field' => 'duration', 'operator' => 'gt', 'values' => ['15'], 'enabled' => true],
+        ]);
     }
 
     private static function duplicates(): MediaQueryState

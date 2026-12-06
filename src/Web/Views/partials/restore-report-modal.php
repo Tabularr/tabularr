@@ -71,7 +71,7 @@ $when = static function (string $utc) use ($dateFormatter): string {
 
         <div class="modal-body modal-body--scrollable">
             <p class="modal-description">
-                Restored from <code><?= ViewEscape::escape($outcome->backupName) ?></code>, taken
+                Restored from <code><?= ViewEscape::name($outcome->backupName) ?></code>, taken
                 <?= $when($outcome->backupTakenAt) ?>.
             </p>
             <?php // The numbers first: they are the answer to "did it work?", and everything
@@ -101,7 +101,7 @@ $when = static function (string $utc) use ($dateFormatter): string {
             <div class="field">
                 <label>Database File</label>
                 <div class="restore-report-facts">
-                    <div><code><?= ViewEscape::escape($databasePath) ?></code></div>
+                    <div><code><?= ViewEscape::shownPath($databasePath) ?></code></div>
                     <div><?= ViewEscape::escape($databaseSize) ?> &middot; schema v<?= $schemaVersion ?></div>
                 </div>
             </div>
@@ -115,7 +115,7 @@ $when = static function (string $utc) use ($dateFormatter): string {
                     <label>Rollback Point</label>
                     <span class="field-help">
                         The database as it was before this restore was saved first, as
-                        <code><?= ViewEscape::escape($outcome->safetyBackupName) ?></code>. Restore that
+                        <code><?= ViewEscape::name($outcome->safetyBackupName) ?></code>. Restore that
                         backup to undo this. Turn it off with <?= OptionName::html('Backup Before Restore') ?> under
                         <?= OptionName::html('Backup Settings') ?>.
                     </span>
@@ -154,7 +154,7 @@ $when = static function (string $utc) use ($dateFormatter): string {
                         replace the ones in this machine's <code>config.json</code>, which keeps its
                         own folders, tool paths, server, and security settings. The backup's whole
                         file differs, and a copy is saved as
-                        <code><?= ViewEscape::escape($outcome->configRecoveredPath) ?></code>. It holds
+                        <code><?= ViewEscape::shownPath($outcome->configRecoveredPath) ?></code>. It holds
                         every API key, so delete it once you no longer need it.
                     </span>
                 </div>

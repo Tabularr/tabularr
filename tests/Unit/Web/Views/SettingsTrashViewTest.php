@@ -188,7 +188,7 @@ final class SettingsTrashViewTest extends TestCase
     {
         $html = $this->renderTable([$this->entry('ep.mkv', filePath: '/library/Show/ep.mkv')]);
 
-        self::assertStringContainsString('title="/library/Show" data-title-value dir="ltr">/library/Show</span>', $html);
+        self::assertStringContainsString('title="/library/Show" data-title-value dir="ltr">/<bdi>library</bdi>/<bdi>Show</bdi></span>', $html);
         self::assertMatchesRegularExpression('~title="/library/Show/ep\.mkv" data-title-value><span class="data-table__cut"><span class="data-table__cut-tail">ep\.mkv</span>~', $html);
     }
 

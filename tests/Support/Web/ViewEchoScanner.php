@@ -220,6 +220,11 @@ final class ViewEchoScanner
     private const array ESCAPING_STATIC_CALLS = [
         'ViewEscape::escape' => \App\Web\Presenters\ViewEscape::class,
         'ViewEscape::path' => \App\Web\Presenters\ViewEscape::class,
+        // A name, a list of names, and a shown path escape each value inside fixed isolating
+        // `<bdi>` tags, and a list joins them with fixed words.
+        'ViewEscape::name' => \App\Web\Presenters\ViewEscape::class,
+        'ViewEscape::nameList' => \App\Web\Presenters\ViewEscape::class,
+        'ViewEscape::shownPath' => \App\Web\Presenters\ViewEscape::class,
         'ViewEscape::jsonAttribute' => \App\Web\Presenters\ViewEscape::class,
         // A choice's effect and a permission's sentence are fixed words around the names they
         // mark through OptionName::html(), and their one argument is an enum case.

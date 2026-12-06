@@ -46,7 +46,7 @@ $presetComboData = [
 ];
 ?>
 <div class="settings-page settings-page--wide">
-    <header class="settings-action-bar">
+    <header class="settings-action-bar" data-page-head>
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">Schedules</h1>
             <p class="settings-header-sub">Your own tasks on a timer. Built-in tasks are on the <?= AppLink::html(SettingsDestination::SystemSchedules) ?> page.</p>

@@ -118,7 +118,7 @@ require __DIR__ . '/_path-display.php';
                 </span>
             </span>
             <span class="suggestion-text">
-                <span class="suggestion-title">Scan: <?= ViewEscape::escape($showPath(Cast::toString($item['path'] ?? ''))); ?></span>
+                <span class="suggestion-title">Scan: <?= ViewEscape::shownPath($showPath(Cast::toString($item['path'] ?? ''))); ?></span>
                 <span class="suggestion-meta"><?= ViewEscape::escape(Cast::toString($item['meta'] ?? '')); ?></span>
             </span>
         </button>

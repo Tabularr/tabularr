@@ -164,7 +164,7 @@ $fieldId = static fn(MediaManagerTitleField $field): string => 'title-edit-field
                                             <span class="control-affix__lock" role="img" aria-label="Read only" data-tooltip="Read only"><?= Icon::Locked->html() ?></span>
                                         </div>
                                         <?php if ($field->detail !== null): ?>
-                                            <p class="field-help">Folder here: <?= ViewEscape::escape($showPath($field->detail)) ?></p>
+                                            <p class="field-help">Folder here: <?= ViewEscape::shownPath($showPath($field->detail)) ?></p>
                                         <?php endif; ?>
                                     <?php else: ?>
                                         <div class="title-edit-tags" aria-labelledby="<?= ViewEscape::escape($id) ?>-label" data-title-edit-tags-list>

@@ -33,7 +33,7 @@ final class TopbarTaskCountViewTest extends TestCase
         $html = $this->render(3);
 
         self::assertStringContainsString('class="btn-count-badge topbar-task-count"', $html);
-        self::assertStringContainsString('hx-trigger="active-task-count-changed from:body delay:150ms"', $html);
+        self::assertStringContainsString('hx-trigger="active-task-count-changed from:body delay:150ms, live-updates-opened from:body"', $html);
         self::assertStringNotContainsString('hx-trigger="load,', $html);
         self::assertStringContainsString('aria-label="3 active tasks"', $html);
         self::assertStringContainsString('>3</span>', $html);

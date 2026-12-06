@@ -6,7 +6,7 @@
 import {requestJson} from "app/json-request";
 import {setCalloutText} from "app/callout";
 import {confirmDialog} from "app/confirm";
-import {extractErrorMessage} from "app/core";
+import {extractErrorMessage, isolate} from "app/core";
 import {countText, formatCount} from "app/count-formatter";
 import {EMPTIED_REASON, NO_NAME_REASON, computeSubtitleName, restoreSubtitleTags, numberedConflictName, conflictKey, findSidecarConflicts, diffSegments, leavesNoName, numberIndexes, replaceError, rulesFromForm, sidecarTarget, splitExtension} from "app/rename-rules";
 import {applyEdits, emptyEditList, parseEditListJson, serializeEditList} from "app/rename-edits";
@@ -1771,7 +1771,7 @@ async function deletePreset(root) {
     const name = String(findPreset(root, state.loadedId)?.name ?? "");
     if (!await confirmDialog({
         title: "Delete Rename Preset",
-        message: `This deletes the rename preset “${name}”. The rules in this dialog stay, and no file is renamed.`,
+        message: `This deletes the rename preset “${isolate(name)}”. The rules in this dialog stay, and no file is renamed.`,
         variant: "danger",
         okLabel: "Delete Preset",
     })) {

@@ -85,7 +85,7 @@ foreach ($subtitles['rows'] as $pageRow) {
     $groups[$pageRow->listing->groupKey()][] = $pageRow;
 }
 ?>
-<header class="ns-head">
+<header class="ns-head" data-page-head>
     <div>
         <h1 class="ns-title">New Subtitles</h1>
         <p class="ns-sub">Each subtitle listed here is one nobody has checked for sync with its video yet. Review it, and mark it as checked when it is in sync, or ignore it when you do not want to check it. A checked subtitle waits again when its video or its file changes from outside Tabularr.</p>

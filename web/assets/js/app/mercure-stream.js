@@ -30,10 +30,17 @@
  * shipped looking fixed.
  *
  * A SharedWorker that never answers `hello` is replaced by a dedicated Worker for this tab.
- * WebView2 in the desktop shell connects a page to a dead instance after the window's first
- * full navigation, and that instance takes messages, answers none and raises no error. One that
+ * WebView2, the desktop window's engine on Windows, connects every page after the first to an
+ * instance that ended with the page before it, which takes messages, answers none and raises no
+ * error, so a page there opens a dedicated Worker from the start. One that
  * answers and opens no connection, while this page reaches the server, is replaced the same way.
- * The browser pane of Claude's desktop app gives a SharedWorker no network.
+ * The browser pane of Claude's desktop app gives a SharedWorker no network on a plain-HTTP LAN
+ * address, which the worker finds with a fetch and reports as `nonet`, and the tab replaces it
+ * at once.
+ *
+ * The worker reports a tab live once a socket is open that carries every topic the tab asked
+ * for, and each turn to live runs the `onMercureOpen()` listeners, the first one included, so a
+ * page reads again whatever was published before its own topics reached anyone.
  */
 
 import {createLogger} from "app/debug";
@@ -201,6 +208,12 @@ function announceOpen() {
     });
 }
 
+/**
+ * The name of the performance mark set each time live updates open, so the wait from a page's
+ * navigation to its first open can be read from `performance.getEntriesByName()` in any browser.
+ */
+const OPEN_MARK = "tabularr-live-updates-open";
+
 /** @param {boolean} next */
 function setLive(next) {
     if (live === next) {
@@ -208,6 +221,11 @@ function setLive(next) {
     }
     live = next;
     if (live) {
+        try {
+            window.performance?.mark?.(OPEN_MARK);
+        } catch {
+            // A browser without User Timing still delivers the updates.
+        }
         announceOpen();
     }
 }
@@ -250,6 +268,10 @@ function onWorkerMessage(event) {
     }
     if (msg.t === "state") {
         setLive(msg.live === true);
+        return;
+    }
+    if (msg.t === "nonet") {
+        void replaceSharedWorkerWithoutNetwork();
         return;
     }
     if (msg.t === "rehello") {
@@ -331,9 +353,15 @@ function connectWorker() {
         return false;
     }
     try {
-        if (typeof SharedWorker === "function") {
+        if (typeof SharedWorker === "function" && !sharedWorkerDiesWithItsPage()) {
             const shared = new SharedWorker(url, {name: WORKER_NAME});
             attachWorker(shared, shared.port, url);
+            return true;
+        }
+        if (typeof Worker === "function" && typeof SharedWorker === "function") {
+            const dedicated = new Worker(url);
+            attachWorker(dedicated, dedicated, url);
+            console.warn("[mercure] WebView2 hands each page a SharedWorker that ended with the page before it. This window holds a connection of its own.");
             return true;
         }
         if (typeof Worker === "function") {
@@ -353,6 +381,19 @@ function connectWorker() {
         port = null;
         return false;
     }
+}
+
+/**
+ * Whether this page runs in WebView2, the engine of the desktop window on Windows. Measured on
+ * 2026-12-05 in that window, a SharedWorker a page connects to never answers the page that comes
+ * after it: one under a new name answered in 26 ms on the first page and nothing after each of
+ * two reloads, so every page load waited HELLO_REPLY_MS before it held a connection of its own.
+ * WebView2 is the one engine with `window.chrome.webview`.
+ *
+ * @returns {boolean}
+ */
+function sharedWorkerDiesWithItsPage() {
+    return Boolean(/** @type {*} */ (window).chrome?.webview);
 }
 
 /** @returns {string} the worker script URL layout.php publishes, or an empty string */
@@ -391,22 +432,59 @@ function armHelloReplyCheck() {
 }
 
 /**
- * Replaces a SharedWorker that has no connection although this page reaches the server. A server
- * that cannot be reached is the worker's own reconnect's to wait for.
+ * Whether this page reaches the server now, asked with a HEAD of the worker's own script, which
+ * is small and needs no sign-in.
+ *
+ * @returns {Promise<boolean>}
+ */
+async function pageReachesServer() {
+    const url = workerUrl();
+    if (url === "") {
+        return false;
+    }
+    try {
+        const response = await fetch(new URL(url, window.location.origin).toString(), {method: "HEAD", cache: "no-store"});
+        return response.ok;
+    } catch {
+        return false;
+    }
+}
+
+/** Whether this tab still waits on a SharedWorker that is not live. */
+function waitsOnSharedWorker() {
+    return !live && typeof SharedWorker === "function" && worker instanceof SharedWorker;
+}
+
+/**
+ * Asks again after HELLO_REPLY_MS whether the page reaches the server, while the tab still waits.
+ *
+ * A worker without a network never reconnects by itself, so a page that gave up after one check
+ * the server could not answer, because it was restarting, stayed without live updates until it
+ * was loaded again, and Settings → Script Tasks then kept a row at Checking.
+ */
+function checkReachAgainLater() {
+    if (helloReplyTimerId !== null) {
+        window.clearTimeout(helloReplyTimerId);
+    }
+    helloReplyTimerId = window.setTimeout(() => {
+        helloReplyTimerId = null;
+        if (waitsOnSharedWorker()) {
+            void replaceUnconnectedSharedWorker();
+        }
+    }, HELLO_REPLY_MS);
+}
+
+/**
+ * Replaces a SharedWorker that has no connection although this page reaches the server, and
+ * asks again later while the server cannot be reached.
  *
  * @returns {Promise<void>}
  */
 async function replaceUnconnectedSharedWorker() {
-    const {url} = renewal();
-    if (url === "") {
-        return;
-    }
-    try {
-        const response = await fetch(url, {credentials: "same-origin", cache: "no-store", redirect: "manual"});
-        if (!response.ok) {
-            return;
+    if (!(await pageReachesServer())) {
+        if (waitsOnSharedWorker()) {
+            checkReachAgainLater();
         }
-    } catch {
         return;
     }
     helloReplyTimerId = window.setTimeout(() => {
@@ -416,6 +494,36 @@ async function replaceUnconnectedSharedWorker() {
             replaceSharedWorker("did not connect");
         }
     }, HELLO_REPLY_MS);
+}
+
+/**
+ * Replaces a SharedWorker that reports it cannot fetch anything, when this page can. The browser
+ * pane of Claude's desktop app gives a SharedWorker no network on a plain-HTTP LAN address, and
+ * the worker says so a quarter of a second after its socket starts, so the page is live at once
+ * rather than after the checks of HELLO_REPLY_MS. While the page cannot reach the server either,
+ * it asks again later.
+ *
+ * @returns {Promise<void>}
+ */
+async function replaceSharedWorkerWithoutNetwork() {
+    if (!waitsOnSharedWorker()) {
+        return;
+    }
+    if (!(await pageReachesServer())) {
+        if (waitsOnSharedWorker()) {
+            checkReachAgainLater();
+        }
+        return;
+    }
+    if (!waitsOnSharedWorker()) {
+        return;
+    }
+    if (helloReplyTimerId !== null) {
+        window.clearTimeout(helloReplyTimerId);
+        helloReplyTimerId = null;
+    }
+    send({t: "bye", tab: tabId});
+    replaceSharedWorker("has no network");
 }
 
 /**

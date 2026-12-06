@@ -16,7 +16,7 @@ use App\Web\Presenters\ViewEscape;
  */
 
 ?>
-<header class="pm-area-head">
+<header class="pm-area-head" data-page-head>
     <h1 class="pm-title"><?= ViewEscape::escape($query->heading()) ?></h1>
     <p class="pm-purpose"><?= $query->areaPurposeHtml() ?></p>
     <?php require __DIR__ . '/review-matches-suggestion.php'; ?>

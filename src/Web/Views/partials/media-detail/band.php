@@ -99,7 +99,7 @@ use App\Web\Presenters\ViewEscape;
                         <span class="chip-tooltip-title">Alternate Titles</span>
                         <span class="media-detail__aka-list">
                             <?php foreach ($alternateTitles as $alternateTitle): ?>
-                                <span class="media-detail__aka-name"><?= ViewEscape::escape($alternateTitle) ?></span>
+                                <span class="media-detail__aka-name"><?= ViewEscape::name($alternateTitle) ?></span>
                             <?php endforeach; ?>
                         </span>
                     </span>

@@ -449,6 +449,85 @@ describe('mercure-worker', () => {
             expect(second.sentOfKind('state')).toEqual(expected);
             expect(FakeEventSource.instances).toHaveLength(1);
         });
+
+        it('tells a tab whose topics the open socket lacks that it is live only once a socket carrying them opens', async () => {
+            await loadWorker();
+            const first = connect();
+            hello(first, ['/tasks']);
+            lastSocket().open();
+            lastSocket().deliver('message', '{}', 'urn:uuid:1');
+
+            // Settings → Script Tasks joins a browser whose open socket carries no script task
+            // topic. A check that ends before the socket is reopened with it reaches nobody, and
+            // the row stayed at Checking: the tab was told it was live at its hello, so its
+            // reread ran before the frame was published and nothing ran after it.
+            const second = connect();
+            hello(second, ['/script-tasks']);
+            expect(second.sentOfKind('state')).toEqual([{t: 'state', live: false}]);
+
+            vi.advanceTimersByTime(150);
+            lastSocket().open();
+
+            expect(second.sentOfKind('state')).toEqual([{t: 'state', live: false}, {t: 'state', live: true}]);
+            // The first tab's topics were carried throughout, and the new socket resumed from the
+            // last frame, so it missed nothing and has nothing to read again.
+            expect(first.sentOfKind('state')).toEqual([{t: 'state', live: false}, {t: 'state', live: true}]);
+        });
+
+        it('tells every tab of a reopening for new topics when no frame has come to resume from', async () => {
+            await loadWorker();
+            const first = connect();
+            hello(first, ['/tasks']);
+            lastSocket().open();
+
+            const second = connect();
+            hello(second, ['/mem']);
+            vi.advanceTimersByTime(150);
+            lastSocket().open();
+
+            expect(first.sentOfKind('state')).toEqual([{t: 'state', live: false}, {t: 'state', live: true}, {t: 'state', live: false}, {t: 'state', live: true}]);
+        });
+    });
+
+    describe('a socket that neither opens nor fails', () => {
+        it('tells every tab when a fetch fails too, so a tab that reaches the server opens its own', async () => {
+            const fetchMock = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+            vi.stubGlobal('fetch', fetchMock);
+            await loadWorker();
+            const port = connect();
+            hello(port, ['/tasks']);
+
+            await vi.advanceTimersByTimeAsync(250);
+
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expect(fetchMock.mock.calls[0][1]).toEqual({method: 'HEAD', cache: 'no-store'});
+            expect(port.sentOfKind('nonet')).toEqual([{t: 'nonet'}]);
+        });
+
+        it('fetches nothing when the socket opens in time', async () => {
+            const fetchMock = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+            vi.stubGlobal('fetch', fetchMock);
+            await loadWorker();
+            const port = connect();
+            hello(port, ['/tasks']);
+            lastSocket().open();
+
+            await vi.advanceTimersByTimeAsync(1000);
+
+            expect(fetchMock).not.toHaveBeenCalled();
+            expect(port.sentOfKind('nonet')).toEqual([]);
+        });
+
+        it('says nothing when the fetch succeeds, because the worker has a network and its socket waits on the hub', async () => {
+            vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ok: true, status: 200})));
+            await loadWorker();
+            const port = connect();
+            hello(port, ['/tasks']);
+
+            await vi.advanceTimersByTimeAsync(1000);
+
+            expect(port.sentOfKind('nonet')).toEqual([]);
+        });
     });
 
     describe('reconnect with backoff', () => {
@@ -595,6 +674,7 @@ describe('mercure-worker', () => {
             await loadWorker();
             const port = connect();
             helloWithRenewal(port, ['/tasks']);
+            lastSocket().open();
 
             await elapseWhileAlive(1200 * 1000, [port]);
             expect(fetchMock).toHaveBeenCalledTimes(1);

@@ -71,7 +71,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
     return ' aria-sort="none"';
 };
 ?>
-<header class="sf-head">
+<header class="sf-head" data-page-head>
     <div>
         <h1 class="sf-title">Staged Files</h1>
         <p class="sf-sub"><?= OptionName::html('Accept') ?> installs an output over its original. <?= OptionName::html('Reject') ?> keeps the original and moves the output to the trash, but a red <?= OptionName::html('Reject') ?> deletes the output, because no trash folder is set or the trash folder cannot be used.</p>

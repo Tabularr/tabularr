@@ -107,6 +107,26 @@ final class SubtitleRetimerTest extends TestCase
         self::assertSame(2, $retimed->cues);
     }
 
+    public function testATimingLineJoinedByATildeMovesAndKeepsItsTilde(): void
+    {
+        $text = "1\n00:00:01,000 --> 00:00:02,000\nA\n\n2\n00:00:05,000 ~ 00:00:07,000 \nB\n";
+
+        $retimed = $this->retime($text, 'srt', 500);
+
+        self::assertSame("1\n00:00:01,500 --> 00:00:02,500\nA\n\n2\n00:00:05,500 ~ 00:00:07,500 \nB\n", $retimed->text);
+        self::assertSame(2, $retimed->cues);
+    }
+
+    public function testTwoTimesJoinedByATildeInsideTheTextStayAsTheyAre(): void
+    {
+        $text = "1\n00:00:01,000 --> 00:00:02,000\nGo? 00:00:01.500 ~ 00:00:02.000 Now.\nFrom 00:00:01,500 ~ 00:00:02,000\n";
+
+        $retimed = $this->retime($text, 'srt', 500);
+
+        self::assertSame("1\n00:00:01,500 --> 00:00:02,500\nGo? 00:00:01.500 ~ 00:00:02.000 Now.\nFrom 00:00:01,500 ~ 00:00:02,000\n", $retimed->text);
+        self::assertSame(1, $retimed->cues);
+    }
+
     public function testATimestampInsideAWebVttCueMovesWithIt(): void
     {
         $text = "WEBVTT\n\nNOTE <00:01.000>\n\n00:01.000 --> 00:04.000\nOne <00:02.000><c>two</c> <00:00:00.500>three\n\n00:05.000 --> 00:06.000\nFour\n";

@@ -43,15 +43,17 @@ class SrtParsingRule implements SubtitleParsingRule
     {
         $this->logger->debug('parseFile: ' . $subtitleFile->getBaseName() . ' (' . strlen($subtitleFile->getContents()) . ' byte(s))', LogCategory::forClass(self::class));
 
-        if (substr_count($subtitleFile->getContents(), '-->') > SettingsRegistry::SUBTITLE_MAX_CUES) {
+        // Every arrow counts, and every tilde with a digit after it, which is where a timing line
+        // joined by a tilde can be, so the count stays above the cues the pattern finds.
+        $joins = substr_count($subtitleFile->getContents(), '-->') + preg_match_all('/~\h*+\d/', $subtitleFile->getContents());
+        if ($joins > SettingsRegistry::SUBTITLE_MAX_CUES) {
             return Result::parsingFailure('Too many cues in ' . $subtitleFile->getBaseName() . '.');
         }
 
-        $time = CueTime::PATTERN;
         // An index begins where a run of digits does. Tried at each digit of the run, a run of a
         // million holds the scan for minutes, and no PCRE limit counts it.
         $regex = '(?:(?<!\d)(?P<Index>\d++)\h*+(?:\r\n?|\n))?'
-            . '(?P<Start>' . $time . ')\h*+-->\h*+(?P<End>(?>' . $time . '))'
+            . CueTime::NAMED_TIMES
             . '(?P<Style>' . CueTime::REST_OF_LINE . ')(?:\r\n?|\n)(?P<Text>' . CueTime::TEXT;
         $matched = preg_match_all('/' . $regex . '/s', $subtitleFile->getContents(), $parsedLines, PREG_SET_ORDER);
 

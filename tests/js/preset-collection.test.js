@@ -89,9 +89,9 @@ describe("a collection's review", () => {
         openCollectionReview(REVIEW, "link");
 
         expect([...document.querySelectorAll(".modal-backdrop h4")].map((heading) => heading.textContent)).toEqual(["Styles (2)", "Filters (2)", "Column presets (1)"]);
-        expect(said()).toContain("Updates your “Cinema HDR” from version 2 to version 3.");
-        expect(said()).toContain("Already saved as “Colorblind”.");
-        expect(said()).toContain("Newer than your “Upgrade Hunting”, which you changed, so it is saved beside it.");
+        expect(said()).toContain("Updates your “\u2068Cinema HDR\u2069” from version 2 to version 3.");
+        expect(said()).toContain("Already saved as “\u2068Colorblind\u2069”.");
+        expect(said()).toContain("Newer than your “\u2068Upgrade Hunting\u2069”, which you changed, so it is saved beside it.");
         expect(said()).toContain("Not saved: Rule 1 is on a field this version lacks.");
         expect(document.getElementById("preset-collection-save").textContent).toBe("Save All");
         expect(asked).toEqual([]);
@@ -144,7 +144,7 @@ describe("a collection's review", () => {
         openCollectionReview(REVIEW, "link");
         await saveCollectionReview();
 
-        expect(said()).toContain("Already saved as “Cinema HDR”.");
+        expect(said()).toContain("Already saved as “\u2068Cinema HDR\u2069”.");
         expect(said()).not.toContain("Updates your “Cinema HDR”");
     });
 

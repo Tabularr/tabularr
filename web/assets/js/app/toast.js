@@ -61,6 +61,13 @@ const HOLD_GRACE_MS = 1500;
 
 const STACK_ID = "toast-stack";
 
+/**
+ * A page's head, which holds its title and its buttons, such as the Task Dashboard's Run Task.
+ * No toast covers it while it is on screen: the corner stack starts below it, and a toast that
+ * would rise above its trigger into it flips below the trigger instead.
+ */
+const PAGE_HEAD_SELECTOR = "[data-page-head]";
+
 /** A surface that owns its own status strip. A modal is one without saying so. */
 const HOST_SELECTOR = ".modal-content, [data-toast-host]";
 
@@ -120,8 +127,39 @@ function ensureStack() {
         stack.id = STACK_ID;
         stack.className = "toast-stack";
         document.body.appendChild(stack);
+        followPageHeads(stack);
     }
+    placeStack(stack);
     return stack;
+}
+
+/**
+ * Puts the corner stack below the page's head while the head is on screen, and back where its
+ * stylesheet puts it, just below the topbar, once the head has scrolled away.
+ *
+ * @param {HTMLElement} stack
+ */
+function placeStack(stack) {
+    const top = clearTop();
+    stack.style.top = top > topbarBottom() + MARGIN ? top + "px" : "";
+}
+
+/**
+ * Places the stack again whenever the page scrolls or the window resizes while it holds a
+ * toast, so a head that scrolls away gives its room back and one that scrolls into view pushes
+ * the toasts down. Scrolling is caught on the document in the capture phase, because the page
+ * scrolls inside its content rather than the window.
+ *
+ * @param {HTMLElement} stack
+ */
+function followPageHeads(stack) {
+    const replace = () => {
+        if (stack.isConnected && stack.childElementCount > 0) {
+            placeStack(stack);
+        }
+    };
+    document.addEventListener("scroll", replace, {capture: true, passive: true});
+    window.addEventListener("resize", replace);
 }
 
 /**
@@ -409,18 +447,43 @@ function dismissToastsWithin(surface) {
 const MARGIN = 8;
 
 /**
- * The highest row an anchored toast may occupy.
- *
- * The topbar is fixed and drawn under --z-overlay, so a toast that rose above a button near
- * the top of a page, such as the dashboard's Run Task, sat across the topbar's own buttons.
- * Above the topbar is not room, so the toast flips below its trigger instead. A page with no
- * topbar, such as the sign-in page, keeps the viewport margin.
+ * The bottom of the topbar, or 0 on a page without one, such as the sign-in page.
  *
  * @returns {number}
  */
-function clearTop() {
+function topbarBottom() {
     const topbar = document.querySelector(".topbar");
-    const bottom = topbar ? topbar.getBoundingClientRect().bottom : 0;
+
+    return topbar ? topbar.getBoundingClientRect().bottom : 0;
+}
+
+/**
+ * The highest row a toast may occupy, which is below the topbar and below every page head on
+ * screen.
+ *
+ * The topbar is fixed and drawn under --z-overlay, so a toast that rose above a button near
+ * the top of a page, such as the dashboard's Run Task, sat across the topbar's own buttons, and
+ * a toast in the corner stack sat across the page head's buttons until it was dismissed. Above
+ * either is not room, so the stack starts below them and a toast flips below its trigger
+ * instead. A head that holds the trigger itself is left out, so a toast answering Run Task
+ * still sits just below Run Task. A head that has scrolled under the topbar is out of sight
+ * and takes no room. A page with no topbar keeps the viewport margin.
+ *
+ * @param {HTMLElement | null} [anchor] The trigger a toast is pinned to, if any.
+ * @returns {number}
+ */
+function clearTop(anchor = null) {
+    const topbar = topbarBottom();
+    let bottom = topbar;
+    document.querySelectorAll(PAGE_HEAD_SELECTOR).forEach((head) => {
+        if (!(head instanceof HTMLElement) || head.hidden || (anchor && head.contains(anchor))) {
+            return;
+        }
+        const rect = head.getBoundingClientRect();
+        if (rect.bottom > topbar && rect.top < window.innerHeight) {
+            bottom = Math.max(bottom, rect.bottom);
+        }
+    });
 
     return Math.max(MARGIN, bottom + MARGIN);
 }
@@ -452,8 +515,8 @@ function positionNearAnchor(el, anchor) {
     const height = el.offsetHeight;
 
     let top = rect.top - height - GAP;
-    if (top < clearTop()) {
-        top = rect.bottom + GAP; // no room above the trigger, or only the topbar's: flip below
+    if (top < clearTop(anchor)) {
+        top = rect.bottom + GAP; // no room above the trigger, or only the topbar's or the head's: flip below
     }
     const maxTop = window.innerHeight - height - MARGIN;
     if (top > maxTop) {

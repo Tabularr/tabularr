@@ -208,7 +208,7 @@ describe.each(["column", "filter", "style"])("Import in the %s builder", (type) 
         await IMPORTS[type]();
 
         expect(nameField(type).value).toBe("Pasted (1)");
-        expect(reviewSaid(type)).toContain("named “Pasted”, so this one is saved as “Pasted (1)”");
+        expect(reviewSaid(type)).toContain("named “Pasted”, so this one is saved as “\u2068Pasted (1)\u2069”");
     });
 
     it("drops the answer of an import whose view was left", async () => {

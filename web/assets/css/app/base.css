@@ -537,3 +537,16 @@ a.reference-link:hover {
         background: none;
     }
 }
+
+/* A name or a path segment that opens an isolate and never closes it, or closes one it never
+   opened, would take the close of its isolating <bdi>, so a direction override before it would turn
+   the rest of the line around. ViewEscape::name() and nameHtml() in app/core write the marks that
+   balance it into these attributes, and they are drawn as generated content, which a browser
+   leaves out of what a person copies, so the name still copies exactly as it is. */
+bdi[data-bidi-open]::before {
+    content: attr(data-bidi-open);
+}
+
+bdi[data-bidi-close]::after {
+    content: attr(data-bidi-close);
+}

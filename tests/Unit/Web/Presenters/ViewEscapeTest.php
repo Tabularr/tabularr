@@ -62,6 +62,52 @@ final class ViewEscapeTest extends TestCase
         yield 'invalid UTF-8' => ["before\xFFafter", "before\u{FFFD}after"];
     }
 
+    public function testANameIsEscapedInsideAnIsolatingElement(): void
+    {
+        self::assertSame("<bdi>\u{202E}Films &lt;b&gt;</bdi>", ViewEscape::name("\u{202E}Films <b>"));
+    }
+
+    /**
+     * A value that opens an isolate and never closes it would take the element's own close, so
+     * an override before it would run on past the element and turn the rest of the line around.
+     * The element closes it with a pop of its own in generated content, which the page draws and
+     * nobody copies, and a stray pop in the value meets an isolate the element opens for it.
+     */
+    public function testAnIsolateTheNameLeavesOpenIsClosedOutsideItsText(): void
+    {
+        self::assertSame(
+            "<bdi data-bidi-close=\"\u{2069}\">Mixed \u{202E}over and \u{2067}iso Folder</bdi>",
+            ViewEscape::name("Mixed \u{202E}over and \u{2067}iso Folder"),
+        );
+        self::assertSame(
+            "<bdi data-bidi-close=\"\u{2069}\u{2069}\">\u{2066}a\u{2068}b</bdi>",
+            ViewEscape::name("\u{2066}a\u{2068}b"),
+        );
+        self::assertSame("<bdi data-bidi-open=\"\u{2068}\">a\u{2069}b</bdi>", ViewEscape::name("a\u{2069}b"));
+        self::assertSame("<bdi>\u{2067}a\u{2069}b</bdi>", ViewEscape::name("\u{2067}a\u{2069}b"));
+        self::assertSame(
+            "/<bdi>x</bdi>/<bdi data-bidi-close=\"\u{2069}\">\u{202E}a\u{2067}b</bdi>/<bdi>c</bdi>",
+            ViewEscape::shownPath("/x/\u{202E}a\u{2067}b/c"),
+        );
+    }
+
+    public function testAPathIsolatesEachNameAndKeepsItsSeparators(): void
+    {
+        self::assertSame(
+            "/<bdi>media</bdi>/<bdi>\u{202E}Kids &amp; Co</bdi>/<bdi data-bidi-close=\"\u{2069}\">\u{2067}a.mkv</bdi>",
+            ViewEscape::shownPath("/media/\u{202E}Kids & Co/\u{2067}a.mkv"),
+        );
+        self::assertSame('<bdi>V:</bdi>\\<bdi>TV</bdi>\\\\<bdi>x</bdi>', ViewEscape::shownPath('V:\\TV\\\\x'));
+        self::assertSame('', ViewEscape::shownPath(''));
+    }
+
+    public function testAPathIsShownAsItIsOnceItsMarkupIsTaken(): void
+    {
+        $path = "\\\\nas\\share/\u{202E}a\u{2067}b/<c>.srt";
+
+        self::assertSame($path, html_entity_decode(strip_tags(ViewEscape::shownPath($path)), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    }
+
     public function testJsonAttributeEscapesQuotesAndMarkup(): void
     {
         self::assertSame(

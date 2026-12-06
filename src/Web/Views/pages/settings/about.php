@@ -38,7 +38,7 @@ $creditRow = static fn(ProjectCredit $credit): string => '<div class="settings-r
 ?>
 <div class="settings-page">
 
-    <header class="settings-action-bar">
+    <header class="settings-action-bar" data-page-head>
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">About</h1>
             <p class="settings-header-sub">The open source projects <?= ViewEscape::escape(AppVersion::NAME) ?> is built on, with their licenses.</p>

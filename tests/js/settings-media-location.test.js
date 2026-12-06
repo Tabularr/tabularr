@@ -229,7 +229,7 @@ describe('Change Location dialog', () => {
         requestJson.mockResolvedValue({ok: true, data: {ok: true, job_id: 43}, message: ''});
         mod.openMediaLocationDialog('/srv/library/media/Movies', undefined, {libraryId: '7', name: 'Movies'});
 
-        expect(el('media-location-modal-title').textContent).toBe('Change Location: Movies');
+        expect(el('media-location-modal-title').textContent).toBe('Change Location: \u2068Movies\u2069');
         expect(el('media-location-library').value).toBe('7');
         expect(el('media-location-old').value).toBe('/srv/library/media/Movies');
         previewArrives('<div hidden data-media-location-ready data-old-prefix="/srv/library/media/Movies" data-new-prefix="Z:/Movies" data-library-id="7"></div>');

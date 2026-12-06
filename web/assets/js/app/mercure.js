@@ -8,7 +8,7 @@ import {isScanTaskKey} from "app/media-table-scan";
 import {taskKey} from "app/dom";
 import {fetchTable} from "app/presets";
 import {refreshTaskDashboardRegions, updateTaskWorkerPulse} from "app/task-activity-refresh";
-import {onMercureEvent, startMercureStream} from "app/mercure-stream";
+import {onMercureEvent, onMercureOpen, startMercureStream} from "app/mercure-stream";
 
 const log = createLogger("mercure", "Mercure connection and event delivery");
 
@@ -492,6 +492,15 @@ function initMercureHook() {
             window.dispatchEvent(new CustomEvent("notification-delivered-event", {detail: data}));
         }
     });
+
+    // Each time this tab turns live, the first time included, every region and module that a
+    // live update refreshes reads its state again, because the hub replays nothing published
+    // before this tab's topics reached it or while the connection was down. A region names
+    // `live-updates-opened from:body` in its hx-trigger, and tests/js/live-updates-reread-guard
+    // holds that each one does.
+    pageListenerOffs.push(onMercureOpen(() => {
+        document.body.dispatchEvent(new CustomEvent("live-updates-opened", {bubbles: true}));
+    }));
 
     startMercureStream(appState.mercureUrl);
 }

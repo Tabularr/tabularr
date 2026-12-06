@@ -304,7 +304,7 @@ describe.each(KINDS)("the %s builder's merge", (kind) => {
         await vi.waitFor(() => expect(success).toHaveBeenCalled());
 
         const menu = kind === "style" ? "Styles" : "Columns";
-        expect(success.mock.calls[0][0]).toBe(`3 presets merged into All of It. One and Two <b> are now hidden from the ${menu} menu.`);
+        expect(success.mock.calls[0][0]).toBe(`3 presets merged into \u2068All of It\u2069. One and Two <b> are now hidden from the ${menu} menu.`);
     });
 
     it("says nothing is hidden with Hide the Originals off", async () => {
@@ -318,7 +318,7 @@ describe.each(KINDS)("the %s builder's merge", (kind) => {
         el(kind, "save").click();
         await vi.waitFor(() => expect(success).toHaveBeenCalled());
 
-        expect(success.mock.calls[0][0]).toBe("2 presets merged into Both.");
+        expect(success.mock.calls[0][0]).toBe("2 presets merged into \u2068Both\u2069.");
     });
 
     it("hides nothing with Hide the Originals off", async () => {
@@ -388,7 +388,7 @@ describe("the style merge", () => {
 
         toggle("style", "3");
         expect(el("style", "note").textContent).toContain("The order matters for One and Three.");
-        expect(el("style", "rows").textContent).toContain("after One on 1 column");
+        expect(el("style", "rows").textContent).toContain("after \u2068One\u2069 on 1 column");
     });
 
     it("warns when All Styles would try a part after a preset that is not merged", () => {

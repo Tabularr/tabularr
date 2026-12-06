@@ -11,7 +11,7 @@
  */
 
 import {requestJson} from "app/json-request";
-import {extractErrorMessage} from "app/core";
+import {extractErrorMessage, isolate} from "app/core";
 import {joinedList} from "app/list-words";
 import {closeModal, openModal, setModalMessageEl, wireModalBackdropClose} from "app/settings-editor-core";
 import {bindColorPopover, colorCssValue, renderColorPopoverBody} from "app/color-picker";
@@ -235,7 +235,7 @@ function moveNotice(moves, sections) {
     return moves.map((move) => {
         const names = sections.filter((section) => section.change().add.includes(section.bothWaysOption(move.id)?.remote_key ?? ""))
             .map((section) => section.name());
-        return names.length === 0 ? "" : `Save adds ${move.label} to ${joinedList(names)}, because its link there runs both ways.`;
+        return names.length === 0 ? "" : `Save adds ${isolate(move.label)} to ${joinedList(names.map(isolate))}, because its link there runs both ways.`;
     }).filter((line) => line !== "").join("\n");
 }
 

@@ -33,7 +33,7 @@ $issues = array_values(array_filter(
         static fn(mixed $i): bool => $i instanceof HealthIssue,
 ));
 $oobAttr = !empty($oob) ? ' hx-swap-oob="true"' : '';
-$refreshAttr = ' hx-get="/partials/topbar-health" hx-trigger="health-may-have-changed from:body delay:500ms"'
+$refreshAttr = ' hx-get="/partials/topbar-health" hx-trigger="health-may-have-changed from:body delay:500ms, live-updates-opened from:body"'
         . ' hx-target="this" hx-swap="outerHTML" hx-sync="this:replace"';
 // A reminder, such as no password set, is no problem, so the badge counts the problems and
 // names the reminders beside them. With only reminders, it counts them in a calm tone.

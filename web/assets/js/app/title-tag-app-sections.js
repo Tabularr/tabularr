@@ -14,6 +14,7 @@
  * typed. The app's key is what the payload carries.
  */
 
+import {isolate} from "app/core";
 import {setInlineStatus} from "app/inline-status";
 import {decorateTagChip} from "app/tag-chip";
 import {createTokenField} from "app/token-field";
@@ -175,7 +176,7 @@ export function createAppTagSection(config, root, onChange) {
             return items;
         }
         const others = items.some((item) => item.value.toLowerCase().includes(needle) || item.label.toLowerCase().includes(needle));
-        items.push({value: (others ? CREATE_MARK : "") + typed, label: `Create “${name}” in ${appName}`});
+        items.push({value: (others ? CREATE_MARK : "") + typed, label: `Create “${isolate(name)}” in ${isolate(appName)}`});
         return items;
     };
 
@@ -205,12 +206,12 @@ export function createAppTagSection(config, root, onChange) {
         decorateTagChip(chip, option || {}, label);
         const notes = [];
         if (option && option.remote_name !== option.label) {
-            notes.push(`${appName} names it ${option.remote_name}.`);
+            notes.push(`${appName} names it ${isolate(option.remote_name)}.`);
         }
         if (!option) {
-            notes.push(`Save creates this ${noun} in ${appName}.`);
+            notes.push(`Save creates this ${noun} in ${isolate(appName)}.`);
         } else if (!option.current) {
-            notes.push(`Save adds this ${noun} to ${appName}.`);
+            notes.push(`Save adds this ${noun} to ${isolate(appName)}.`);
         }
         if (!option || !option.current) {
             chip.classList.add("title-tag-editor-staged");
@@ -228,7 +229,7 @@ export function createAppTagSection(config, root, onChange) {
     const box = document.createElement("div");
     box.className = "token-field--stacked";
     pickerHost.replaceChildren(box);
-    const placeholder = `Search ${appName} ${noun}s…`;
+    const placeholder = `Search ${isolate(appName)} ${noun}s…`;
     const field = createTokenField(box, {
         values,
         library: (query) => Promise.resolve({items: menuItems(query)}),
@@ -269,12 +270,12 @@ export function createAppTagSection(config, root, onChange) {
         const blocks = [];
         staged.remove.forEach((key) => {
             const option = /** @type {AppTagOption} */ (byKey.get(key));
-            blocks.push(changeBlock(`Save removes ${option.label} from ${appName}.`, option.remove_warnings, option));
+            blocks.push(changeBlock(`Save removes ${isolate(option.label)} from ${isolate(appName)}.`, option.remove_warnings, option));
         });
         staged.add.forEach((key) => {
             const option = /** @type {AppTagOption} */ (byKey.get(key));
             if (option.add_warnings.length > 0) {
-                blocks.push(changeBlock(`Save adds ${option.label} to ${appName}.`, option.add_warnings, null));
+                blocks.push(changeBlock(`Save adds ${isolate(option.label)} to ${isolate(appName)}.`, option.add_warnings, null));
             }
         });
         changesHost.replaceChildren(...blocks);

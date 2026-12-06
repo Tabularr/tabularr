@@ -57,7 +57,7 @@ require __DIR__ . '/_header-sub.php';
 ?>
 <div id="ttag-apps" class="ttag-apps"<?= $outOfBand ? ' hx-swap-oob="true"' : '' ?>
      hx-get="/partials/tags/apps"
-     hx-trigger="titleTagsChanged from:body delay:500ms, title-tags-refresh from:body"
+     hx-trigger="titleTagsChanged from:body delay:500ms, title-tags-refresh from:body, live-updates-opened from:body"
      hx-swap="outerHTML">
     <?php if ($summary->connections === []): ?>
         <?php // It states what is true until a connection is added, so it is no tip a person dismisses.?>

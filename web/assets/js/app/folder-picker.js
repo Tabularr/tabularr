@@ -22,6 +22,7 @@
  * the libraries whose paths are all checked.
  */
 
+import {isolate} from "app/core";
 import {countNoun, countText} from "app/count-formatter";
 import {emptyLineHtml} from "app/empty-state";
 import {setValueTitle} from "app/value-title";
@@ -215,7 +216,7 @@ export function librarySelectionText(paths, libraries) {
     } else if (whole.length <= 3) {
         // Each name keeps its text direction to itself, so a right-to-left name does not turn
         // the words after it around.
-        const names = new Intl.ListFormat("en", {style: "long", type: "conjunction"}).format(whole.map((library) => `\u2068${library.name}\u2069`));
+        const names = new Intl.ListFormat("en", {style: "long", type: "conjunction"}).format(whole.map((library) => isolate(library.name)));
         libraryText = `The ${names} ${countNoun(whole.length, "library", "libraries")}`;
     } else {
         libraryText = countText(whole.length, "library", "libraries");
@@ -399,8 +400,8 @@ export function createFolderPicker(config) {
                 selectButton.setAttribute(
                     "aria-label",
                     state === "checked"
-                        ? `Remove the ${name} library from selection`
-                        : `Add the ${name} library to selection`,
+                        ? `Remove the ${isolate(name)} library from selection`
+                        : `Add the ${isolate(name)} library to selection`,
                 );
                 selectButton.setAttribute("aria-pressed", state === "checked" ? "true" : state === "partial" ? "mixed" : "false");
             }

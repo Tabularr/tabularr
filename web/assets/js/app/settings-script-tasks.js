@@ -14,6 +14,7 @@
  * or at the state it had until the page was loaded again.
  */
 
+import {isolate} from "app/core";
 import {registerActions} from "app/actions";
 import {confirmAsk} from "app/confirm";
 import {onMercureOpen} from "app/mercure-stream";
@@ -72,7 +73,7 @@ export async function toggleScriptTask(input) {
     if (on && fields.confirm) {
         const answer = await confirmAsk({
             title: "Switch on Script Task",
-            message: `The code in ${fields.fileName} then runs as Tabularr's own account whenever ${fields.label} runs, and can read, change, or delete anything Tabularr can.`,
+            message: `The code in ${isolate(fields.fileName)} then runs as Tabularr's own account whenever ${fields.label} runs, and can read, change, or delete anything Tabularr can.`,
             variant: "warning",
             okLabel: "Switch On",
             cancelLabel: "Cancel",
@@ -105,7 +106,7 @@ export async function removeScriptTask(element) {
     }
     const answer = await confirmAsk({
         title: "Remove Script Task",
-        message: `This removes the record of ${fields.fileName}, and its past runs show its key in place of its name.`
+        message: `This removes the record of ${isolate(fields.fileName)}, and its past runs show its key in place of its name.`
             + " If the file comes back, it is New and waits to be switched on again.",
         variant: "danger",
         okLabel: "Remove",

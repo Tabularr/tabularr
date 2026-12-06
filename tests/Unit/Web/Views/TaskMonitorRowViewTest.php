@@ -8,6 +8,7 @@ use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\User\Fix\RepairDurationMismatch;
 use App\Tasks\User\Manage\MoveFiles;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
+use App\Web\Presenters\ViewEscape;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Web\CheckedViewRenderer;
@@ -203,7 +204,7 @@ final class TaskMonitorRowViewTest extends TestCase
             self::assertStringContainsString(
                 '<span class="tmr-path-text" tabindex="0" data-row-menu="task-path" data-row-name="' . $name . '"'
                 . ' data-row-paths="[{&quot;path&quot;:&quot;/media/Show &amp; Tell/' . $name . '&quot;,&quot;folder&quot;:false}]">'
-                . '/media/Show &amp; Tell/' . $name . '</span>',
+                . ViewEscape::shownPath('/media/Show & Tell/' . $name) . '</span>',
                 $html,
             );
         }
@@ -802,7 +803,7 @@ final class TaskMonitorRowViewTest extends TestCase
         self::assertStringContainsString('hx-get="/partials/tasks/1/written/71"', $html);
         self::assertStringContainsString('hx-get="/partials/tasks/1/written/72"', $html);
         self::assertSame(2, substr_count($html, '/written/'), 'An entry without an id or a name is left out.');
-        self::assertStringContainsString('Written <span class="tmr-files-state">tvshow.nfo</span>', $html);
+        self::assertStringContainsString('Written <span class="tmr-files-state"><bdi>tvshow.nfo</bdi></span>', $html);
         self::assertStringContainsString('aria-label="View the written file: .plexmatch"', $html);
         self::assertStringNotContainsString('/tv/A/tvshow.nfo', $html, 'The row never names the path the view opens.');
         self::assertStringContainsString('tmr-files-btn', $html);

@@ -4,7 +4,7 @@ import {csrfToken} from "app/csrf";
 import {countText, formatCount} from "app/count-formatter";
 import {registerActions} from "app/actions";
 import {initSettingsDirectoryPickers} from "app/settings-directory-picker";
-import {escapeHtml, extractErrorMessage} from "app/core";
+import {escapeHtml, extractErrorMessage, isolate} from "app/core";
 import {getCombobox, getComboboxFromElement, initComboboxAuto} from "app/combobox";
 import {confirmDialog} from "app/confirm";
 import {openMenu} from "app/menu-controller";
@@ -605,7 +605,7 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
             toast.error(extractErrorMessage(json, "Failed to duplicate the preset."));
             return;
         }
-        toast.success(`Preset duplicated as “${String(json.data?.preset_name || "")}”.`);
+        toast.success(`Preset duplicated as “${isolate(String(json.data?.preset_name || ""))}”.`);
         await loadPresets(json.data?.preset_id ?? null);
     }
 
@@ -687,7 +687,7 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
         const preset = presets().find((/** @type {Record<string, unknown>} */ p) => String(p.id) === String(presetId));
         if (!await confirmDialog({
             title: "Delete Preset",
-            message: `This deletes the preset “${String(preset?.preset_name || preset?.name || "")}”. Tasks that already ran with it keep their results.`,
+            message: `This deletes the preset “${isolate(String(preset?.preset_name || preset?.name || ""))}”. Tasks that already ran with it keep their results.`,
             variant: "danger",
             okLabel: "Delete",
             detail: "This cannot be undone.",

@@ -16,10 +16,10 @@ use App\Web\Setup\SetupTriggers;
 $base = $app['address'] !== '' ? $app['address'] : 'http://…';
 $waits = $app['triggerUid'] === '';
 ?>
-<dl class="setup-adds__list"<?= $waits ? ' hx-get="/setup/automation/adds?app=' . ViewEscape::escape(rawurlencode($app['id'])) . '" hx-trigger="setup-webhooks-updated from:body" hx-swap="outerHTML"' : '' ?>>
+<dl class="setup-adds__list"<?= $waits ? ' hx-get="/setup/automation/adds?app=' . ViewEscape::escape(rawurlencode($app['id'])) . '" hx-trigger="setup-webhooks-updated from:body, live-updates-opened from:body" hx-swap="outerHTML"' : '' ?>>
     <?php if ($app['subtitles']): ?>
     <dt>Setting</dt>
-    <dd>The webhook in the settings of <?= ViewEscape::escape($app['name']) ?>, turned on</dd>
+    <dd>The webhook in the settings of <?= ViewEscape::name($app['name']) ?>, turned on</dd>
     <?php else: ?>
     <dt>Connection</dt>
     <dd>Webhook, named <?= ViewEscape::escape(SetupTriggers::WEBHOOK_NAME) ?></dd>
@@ -28,7 +28,7 @@ $waits = $app['triggerUid'] === '';
     <dd><code data-setup-url-base="<?= ViewEscape::escape($app['id']) ?>"><?= ViewEscape::escape($base) ?></code><code>/hooks/triggers/<?= $waits ? '<var>ID</var>' : ViewEscape::escape($app['triggerUid']) ?>/<?= ViewEscape::escape(SetupTriggers::urlNameFor($app['triggerName'])) ?></code><?= $waits ? ', where ID is the new trigger\'s own ID' : '' ?></dd>
     <dt>Token</dt>
     <?php if ($app['subtitles']): ?>
-    <dd>A new API token as the password, with the username token, which <?= ViewEscape::escape($app['name']) ?> sends in the request's Authorization header, never in the URL</dd>
+    <dd>A new API token as the password, with the username token, which <?= ViewEscape::name($app['name']) ?> sends in the request's Authorization header, never in the URL</dd>
     <dt>Task</dt>
     <dd><?= OptionName::html($app['task']) ?> on each subtitle it downloads</dd>
     <?php else: ?>

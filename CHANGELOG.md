@@ -1004,6 +1004,50 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Live updates start at once where the browser's shared connection cannot reach Tabularr.**
+  In the Claude desktop app's browser pane and in the Tabularr desktop window on Windows, the shared
+  worker that carries live updates for every tab never connected, so each page waited 3 to 6 seconds
+  before it opened a connection of its own and missed what Tabularr sent in that time. A page now
+  opens its own connection at once when the shared worker is missing or silent, and every page that
+  shows a state reads it again when its live connection opens or comes back. A page that was open
+  while Tabularr restarted, such as Script Tasks with a row at Checking, now connects again and shows
+  the row's result, where it stayed at Checking until a reload.
+
+- **UI — A right-to-left name or path no longer turns its sentence around.** Every library, title,
+  folder, file, tag, and connection name a sentence carries, and every path a page shows as the disk
+  has it, such as the path under a Task Dashboard row, the folders in Run Task, and the From and To
+  of Move, now stands apart from the words around it. A name in Hebrew or Arabic, or one that holds
+  a direction mark such as U+202E or U+2067, reads as it is, and the rest of the sentence and the
+  path read left to right around it. A path still copies exactly as it is on disk.
+
+- **UI — A toast no longer covers the head of a page.** The toast a failed run raises, such as after
+  Run Again on the Task Dashboard, rose over the page's Run Task button, and a toast in the corner
+  could sit over the Save button of a settings page. A toast now stays below the head of every page.
+
+- **UI — A filter whose rules share stored results matches the files it should.** The Media Table
+  keeps the files that a rule matched to answer the next request sooner, and storing the files of
+  one rule of a request could remove the stored files of another rule of the same request before it
+  was read, so that rule matched no file. Each rule's stored files are now looked up just before
+  they are read.
+
+- **Processing — An SRT cue whose timing line joins its times with a tilde keeps its own timing.** A
+  timing line such as `00:00:51,500 ~ 00:00:53,200` was read as text of the cue before it, so the
+  cleaner and Fix Subtitle Files joined the two cues. A tilde in place of the arrow on a timing line
+  of its own is now read as the arrow, and two times joined by a tilde inside a line of text stay
+  text. Of 3,349 subtitle files read before and after, only the two files that hold such lines are
+  read differently.
+
+- **Desktop — The Linux start screen calls a renamed link to Tabularr's own server program what it
+  is.** When the port was held by the package's FrankenPHP started under another name, the start
+  screen called it another copy of Tabularr, but the account can run that file with a site of its
+  own. It now says that a copy of Tabularr's server program is using the port.
+
+- **Docs — SECURITY.md says what the Mac signature check proves.** The desktop window on a Mac checks
+  that the program on Tabularr's port is the release's signed FrankenPHP, which proves the program is
+  Tabularr's and not that the site it serves is. A program of the signed-in account can run that
+  file with a site of its own and get the window's commands, which is an accepted limit, because
+  that account can already do what the commands do.
+
 - **UI — The Folder View filtered to a File Extension that is not two or more extensions lists
   every other file.** A rule such as File Extension is not srt, jpg was counted from the index of
   file extensions as if it named those extensions, so the Folder View said that no files matched

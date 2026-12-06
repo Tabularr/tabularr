@@ -592,13 +592,13 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
             <?php elseif ($filePath !== ''): ?>
                 <div class="tmr-path-line">
                     <?php if ($newFilePath !== '' && $newFilePath !== $filePath): ?><span class="tmr-path-label">Before</span><?php endif; ?>
-                    <span class="tmr-path-text" tabindex="0"<?= $pathMenu($filePath) ?>><?= ViewEscape::escape($filePath) ?></span>
+                    <span class="tmr-path-text" tabindex="0"<?= $pathMenu($filePath) ?>><?= ViewEscape::shownPath($filePath) ?></span>
                 </div>
             <?php endif; ?>
             <?php if ($newFilePath !== '' && $newFilePath !== $filePath): ?>
                 <div class="tmr-path-line">
                     <span class="tmr-path-label">After</span>
-                    <span class="tmr-path-text" tabindex="0"<?= $pathMenu($newFilePath) ?>><?= ViewEscape::escape($newFilePath) ?></span>
+                    <span class="tmr-path-text" tabindex="0"<?= $pathMenu($newFilePath) ?>><?= ViewEscape::shownPath($newFilePath) ?></span>
                 </div>
             <?php endif; ?>
         </div>
@@ -715,7 +715,7 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                                 data-tooltip="<?= ViewEscape::escape($writtenTitle) ?>" aria-label="<?= ViewEscape::escape($writtenTitle) ?>"
                                 hx-get="<?= ViewEscape::escape($written['url']) ?>" hx-target="#task-monitor-stack-anchor" hx-swap="innerHTML">
                             <?= Icon::WrittenFile->html('tmr-files-icon') ?>
-                            <span class="menu-item-label tmr-files-role">Written <span class="tmr-files-state"><?= ViewEscape::escape($written['name']) ?></span></span>
+                            <span class="menu-item-label tmr-files-role">Written <span class="tmr-files-state"><?= ViewEscape::name($written['name']) ?></span></span>
                             <span class="tmr-files-preview"><i class="<?= Icon::previewControl(false)->classes() ?>" aria-hidden="true"></i></span>
                         </button>
                     <?php endforeach; ?>

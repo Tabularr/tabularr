@@ -1028,7 +1028,7 @@ final class MediaDetailPanelConnectionsTest extends TestCase
         }
         self::assertStringContainsString('<dd><div class="media-detail__name-lines"><span class="media-detail__name-line">Репортаж Бытие</span><span class="media-detail__name-line">[REC]³ Diriliş</span></div></dd>', $html);
         self::assertStringContainsString('<span class="media-detail__name-line">Japanese: REC レック3 ジェネシス</span></div></dd>', $html);
-        self::assertSame(1, preg_match('/class="chip-tooltip-host media-detail__aka".*?<span class="media-detail__aka-name">Репортаж Бытие<\/span>\s*<span class="media-detail__aka-name">\[REC\]³ Diriliş<\/span>/su', $this->band($html)));
+        self::assertSame(1, preg_match('/class="chip-tooltip-host media-detail__aka".*?<span class="media-detail__aka-name"><bdi>Репортаж Бытие<\/bdi><\/span>\s*<span class="media-detail__aka-name"><bdi>\[REC\]³ Diriliş<\/bdi><\/span>/su', $this->band($html)));
 
         $originalPos = strpos($html, '<dt>Original Title</dt>');
         $alternatePos = strpos($html, '<dt>Alternate Titles</dt>');

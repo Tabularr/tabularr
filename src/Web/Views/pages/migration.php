@@ -100,7 +100,7 @@ require __DIR__ . '/../partials/_path-display.php';
                     <code><?= ViewEscape::escape(RuntimeDatabase::DB_FILE_NAME) ?></code> out of the database folder, and start
                     Tabularr again. The page that opens lists the backups.</li>
                 <?php if ($logPath !== ''): ?>
-                    <li>The warning in <code><?= ViewEscape::escape($showHostPath($logPath)) ?></code> names
+                    <li>The warning in <code><?= ViewEscape::shownPath($showHostPath($logPath)) ?></code> names
                         the database file.</li>
                 <?php endif; ?>
             </ol>
@@ -140,7 +140,7 @@ require __DIR__ . '/../partials/_path-display.php';
                 <li>Or start a new database from that same page. It says what is kept and what starts
                     over.</li>
                 <?php if ($logPath !== ''): ?>
-                    <li>The warning in <code><?= ViewEscape::escape($showHostPath($logPath)) ?></code> names
+                    <li>The warning in <code><?= ViewEscape::shownPath($showHostPath($logPath)) ?></code> names
                         the database file.</li>
                 <?php endif; ?>
             </ol>
@@ -181,7 +181,7 @@ require __DIR__ . '/../partials/_path-display.php';
                     left it, so it starts as it did.</li>
                 <?php if ($logPath !== ''): ?>
                     <li>The full detail is in
-                        <code><?= ViewEscape::escape($showHostPath($logPath)) ?></code>.</li>
+                        <code><?= ViewEscape::shownPath($showHostPath($logPath)) ?></code>.</li>
                 <?php endif; ?>
             </ol>
         </div>
@@ -243,7 +243,7 @@ require __DIR__ . '/../partials/_path-display.php';
                 <?php endif; ?>
                 <?php if ($logPath !== ''): ?>
                     <li>The full detail is in
-                        <code><?= ViewEscape::escape($showHostPath($logPath)) ?></code>.</li>
+                        <code><?= ViewEscape::shownPath($showHostPath($logPath)) ?></code>.</li>
                 <?php endif; ?>
             </ol>
         </div>

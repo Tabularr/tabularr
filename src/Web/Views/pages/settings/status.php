@@ -104,7 +104,7 @@ require __DIR__ . '/../../partials/settings/status/_sections.php';
 /** @var callable(string, string=): string $sectionHead */
 ?>
 <div class="settings-page settings-page--wide">
-    <header class="settings-action-bar">
+    <header class="settings-action-bar" data-page-head>
         <div class="settings-header-text">
             <h1 class="settings-action-bar-title">Status</h1>
             <p class="settings-header-sub" data-visual-nondeterministic="text"><?= ViewEscape::escape($subtitle) ?></p>
