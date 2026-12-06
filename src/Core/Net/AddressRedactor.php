@@ -69,6 +69,7 @@ final class AddressRedactor
      * @var list<string>
      */
     private const array SERVICE_DOMAINS = [
+        'tabularr.com',
         'example.com',
         'example.net',
         'example.org',

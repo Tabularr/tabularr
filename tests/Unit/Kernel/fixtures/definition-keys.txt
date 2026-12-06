@@ -529,6 +529,7 @@ App\Web\Security\RelayedVisitorsHealthCheck
 App\Web\Security\RemoteAccessNeedsPasswordHealthCheck
 App\Web\Security\ReturnUrlSanitizer
 App\Web\Security\SessionAuthenticator
+App\Web\Security\SignInWithoutAccount
 App\Web\Security\UntrustedProxyHealthCheck
 App\Web\Security\UntrustedProxySighting
 App\Web\Services\CatalogTemplateFieldValueSource
@@ -547,6 +548,7 @@ App\Web\Services\MediaTableContextResolver
 App\Web\Services\MediaTablePresetService
 App\Web\Services\MediaTableService
 App\Web\Services\MixedEditSelectionResolver
+App\Web\Services\NoAccountPage
 App\Web\Services\PathActionPlanBuilder
 App\Web\Services\ServerFilesystemRoots
 App\Web\Services\SettingsSearchIndex

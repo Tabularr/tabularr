@@ -92,9 +92,7 @@ class AuthGuard
                 LogCategory::forClass(self::class),
             );
 
-            return AuthDecision::misconfigured(
-                'Sign-in is on and no account exists, so nobody can sign in. The log on the server says how to get back in.',
-            );
+            return AuthDecision::misconfigured(SignInWithoutAccount::instructions());
         }
 
         // 6. The Basic method accepts the header and then promotes it to a session, so
