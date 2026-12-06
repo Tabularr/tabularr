@@ -2526,9 +2526,11 @@ names nothing. It takes the first of these that applies.
   the window's top left. An anchor that only scrolls out of view, or that is hidden with
   `visibility`, keeps its rect, so its toast stays where it was placed until it leaves.
 - `{anchor: element, side: "below-start"}` puts the toast under the element, from its left
-  edge, flipped above when there is no room. It is for a name at the start of a card, such as an
-  order's name on an episode order card, where a toast above it that ends at its right edge
-  would cover the card's note and the side bar.
+  edge, flipped above when there is no room. It is for a name at the start of a card, where a
+  toast above the name that ends at its right edge would cover what stands to its left. An
+  order's name on an episode order card anchors its toast to the last of the season table and
+  the notes under it, so the toast covers neither the hint above the table, the notes under it,
+  nor the side bar.
 - `{placement: "stack"}` is for an event that answers no click, such as a Mercure event, and
   for a message a surface opening at the same moment repeats, such as Run Task's "Task queued",
   which the task monitor names too.

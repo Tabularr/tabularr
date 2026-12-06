@@ -15,8 +15,8 @@
  * the shared stack in the corner. `{anchor: element}` pins it to that element instead, for a
  * message whose subject is a field rather than the button that submitted it, and with
  * `side: "below-start"` it sits under that element and runs from its left edge, for a name at the
- * start of a card, where the usual place above it and ending at its right edge covers what stands
- * to its left. `{placement: "stack"}` forces the corner, for an event that answers no click at
+ * start of a card, or the block under it, where the usual place above it and ending at its right
+ * edge covers what stands to its left. `{placement: "stack"}` forces the corner, for an event that answers no click at
  * all.
  * `{action: {label, onClick}}` adds one button, such as Undo, which runs `onClick` and
  * dismisses the toast. A toast that reports a Library Access refusal gets the button to its
