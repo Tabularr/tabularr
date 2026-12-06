@@ -32,6 +32,10 @@ const HAND_ON_WAIT: Duration = Duration::from_secs(10);
 /// How long the first process waits for a later launch to finish writing its arguments.
 const READ_WAIT: Duration = Duration::from_secs(5);
 
+/// The most bytes a later launch may send: macOS's ARG_MAX, the most a program's arguments and
+/// environment together may hold, so a real launch always fits.
+const LAUNCH_LIMIT: usize = 1024 * 1024;
+
 /// How this launch stands with the account's other Tabularr window processes.
 pub enum Claim {
     /// This is the account's first window process. It keeps the value and serves it once the
@@ -136,10 +140,26 @@ fn hand_on(socket: &Path, cwd: &str, args: &[String], wait: Duration) -> std::io
 }
 
 /// Read one later launch's arguments, or None when it sent nothing readable in time.
+///
+/// The wait is for the whole launch, so a sender that keeps writing a byte at a time cannot hold
+/// this thread, which answers every later launch, and a launch longer than [`LAUNCH_LIMIT`] is
+/// refused rather than read into memory whole.
 fn read_launch(stream: &mut UnixStream) -> Option<Vec<String>> {
-    stream.set_read_timeout(Some(READ_WAIT)).ok()?;
-    let mut text = String::new();
-    stream.read_to_string(&mut text).ok()?;
+    let deadline = Instant::now() + READ_WAIT;
+    let mut bytes = Vec::new();
+    let mut chunk = [0u8; 16 * 1024];
+    loop {
+        let left = deadline.checked_duration_since(Instant::now()).filter(|left| !left.is_zero())?;
+        stream.set_read_timeout(Some(left)).ok()?;
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(read) if bytes.len() + read <= LAUNCH_LIMIT => bytes.extend_from_slice(&chunk[..read]),
+            Ok(_) => return None,
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(_) => return None,
+        }
+    }
+    let text = String::from_utf8(bytes).ok()?;
     let (_cwd, args) = text.split_once("\0\0")?;
 
     Some(args.split('\0').map(String::from).collect())
@@ -202,6 +222,59 @@ mod tests {
         assert!(matches!(later, Claim::HandedOn));
         assert_eq!(received.recv_timeout(Duration::from_secs(5)).unwrap(), args(&["Tabularr", "--focus"]));
         let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// A sender that keeps writing a byte at a time never holds the first process past the wait,
+    /// because the wait is for the whole launch, not for each read.
+    #[test]
+    fn a_launch_that_never_ends_is_dropped_in_time() {
+        let (mut ours, mut theirs) = UnixStream::pair().expect("a socket pair");
+        let writer = std::thread::spawn(move || {
+            let started = Instant::now();
+            while started.elapsed() < READ_WAIT * 3 {
+                if theirs.write_all(b"a").is_err() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        });
+
+        let started = Instant::now();
+        let launch = read_launch(&mut ours);
+        let took = started.elapsed();
+        drop(ours);
+        let _ = writer.join();
+
+        assert_eq!(launch, None);
+        assert!(took < READ_WAIT + Duration::from_secs(1), "the read took {took:?}");
+    }
+
+    /// A launch longer than any argument list macOS hands a program is refused, rather than read
+    /// into memory whole.
+    #[test]
+    fn an_overlong_launch_is_refused() {
+        let (mut ours, mut theirs) = UnixStream::pair().expect("a socket pair");
+        let writer = std::thread::spawn(move || {
+            let mut sent = b"/\0\0Tabularr\0".to_vec();
+            sent.resize(LAUNCH_LIMIT + 4096, b'a');
+            let _ = theirs.write_all(&sent);
+        });
+
+        assert_eq!(read_launch(&mut ours), None);
+        drop(ours);
+        let _ = writer.join();
+    }
+
+    /// A launch that is not UTF-8, or that holds no separator after the working folder, is refused.
+    #[test]
+    fn a_launch_that_is_not_text_or_has_no_arguments_part_is_refused() {
+        for sent in [&b"/\0\0Tabularr\0--focu\xFF"[..], &b"/ Tabularr --focus"[..], &b""[..]] {
+            let (mut ours, mut theirs) = UnixStream::pair().expect("a socket pair");
+            theirs.write_all(sent).expect("the launch is written");
+            drop(theirs);
+
+            assert_eq!(read_launch(&mut ours), None, "{sent:?}");
+        }
     }
 
     #[test]
