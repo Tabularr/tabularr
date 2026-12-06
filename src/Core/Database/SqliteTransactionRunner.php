@@ -279,16 +279,19 @@ final class SqliteTransactionRunner
      * runs. A held lock is logged at debug level, because the caller expects it and answers
      * without the write, and any other failure is logged as an error. Inside an enclosing
      * transaction the callback runs in a savepoint, because the transaction holds its locks already.
+     * A `WITHOUT ROWID` table names its key column in `$key`, which the no-row UPDATE that takes
+     * the lock sets to itself, as {@see runImmediateOnKey()} does.
      *
      * @return mixed
      */
-    public function runImmediateOnUnlessBusy(string $schema, string $table, callable $operation, string $context, int $waitMs): mixed
+    public function runImmediateOnUnlessBusy(string $schema, string $table, callable $operation, string $context, int $waitMs, ?string $key = null): mixed
     {
         $category = LogCategory::forClass(self::class);
         if (!StaleReadSnapshot::connectionIsInAutocommit($this->db, $this->logger)) {
             return $this->runCallbackInSavepoint($operation, $context);
         }
-        if (!$this->beginWithin($waitMs, 'UPDATE ' . SqlIdentifier::quote($schema) . '.' . SqlIdentifier::quote($table) . ' SET rowid = rowid WHERE 0')) {
+        $column = $key === null ? 'rowid' : SqlIdentifier::quote($key)->quoted;
+        if (!$this->beginWithin($waitMs, 'UPDATE ' . SqlIdentifier::quote($schema) . '.' . SqlIdentifier::quote($table) . ' SET ' . $column . ' = ' . $column . ' WHERE 0')) {
             $this->logUnlessBusy($context . ' could not begin', $schema, $waitMs);
 
             return false;

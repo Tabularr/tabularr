@@ -537,7 +537,9 @@ class Bootstrap
             if ($line !== null) {
                 $this->resolve($container, LoggerInterface::class)->warning($line, LogCategory::forClass(self::class));
             }
-            $repository->record($path, WriteProbeKind::App, $probe)
+            // A start leaves the record out while another process holds runtime.db, so it
+            // never waits out the whole busy timeout for each folder before its first page.
+            $repository->record($path, WriteProbeKind::App, $probe, unlessBusy: true)
                 ->log($resultHandler, __METHOD__);
         }
     }

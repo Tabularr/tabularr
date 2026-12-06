@@ -2852,6 +2852,25 @@ final class SettingsRegistry
     public const int RUNTIME_CACHE_WRITE_WAIT_MS = 250;
 
     /**
+     * How long a worker's flush between two requests, and a task's flush in the middle of its run,
+     * wait for runtime.db's write lock before they keep the events in the buffer for the next
+     * flush, in milliseconds, see {@see \App\Core\Events\EventFlusher::flushBetweenRequests()}.
+     * Such a flush runs on the thread that answers the next page or carries on the task, and a
+     * request that logged a warning while another process held runtime.db waited the whole busy
+     * timeout for it and then dropped its events. The last flush of a process waits the whole busy
+     * timeout, because nothing flushes after it.
+     */
+    public const int EVENTS_FLUSH_WAIT_MS = 250;
+
+    /**
+     * How long a flush between requests, or a task's flush in the middle of its run, leaves the
+     * events in the buffer after another process held runtime.db past
+     * {@see EVENTS_FLUSH_WAIT_MS}, in seconds, so a long hold costs the pages and the task that
+     * short wait once in this time rather than on every request.
+     */
+    public const float EVENTS_BUSY_RETRY_SECONDS = 5.0;
+
+    /**
      * How many Flat view orders Tabularr keeps across a scan's writes, see
      * {@see \App\Web\Query\KeptFlatOrders}. An order keeps a row for each file the view shows in
      * runtime.db, about 25 bytes with its index, so six orders of a library of a million files
