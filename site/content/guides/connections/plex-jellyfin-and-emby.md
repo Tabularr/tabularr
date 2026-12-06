@@ -83,7 +83,7 @@ Each media server offers a sign-in in the dialog, and each takes a pasted key to
 
 ### Sign In with Plex
 
-*Sign In with Plex*, under *Display Name* and above *API Key*, opens Plex's own sign-in page in a window of its own. Sign in there with your Plex account. The window then closes, and the dialog lists the servers your account owns or has been shared, each with the addresses Plex knows. The first address of your own server is filled in for you. Choose another from the list when Tabularr should reach the server another way, such as a local address over plain http. A server someone shared with you lists its local addresses as secure ones only, because a local address on their network may be a different computer on yours.
+*Sign In with Plex*, under *Display Name* and above *API Key*, opens Plex's own sign-in page in a window of its own. In the Tabularr desktop app the page opens in your web browser instead, and the dialog says so. Sign in there with your Plex account. The window then closes, or in the desktop app you come back to Tabularr's window, and the dialog lists the servers your account owns or has been shared, each with the addresses Plex knows. The first address of your own server is filled in for you. Choose another from the list when Tabularr should reach the server another way, such as a local address over plain http. A server someone shared with you lists its local addresses as secure ones only, because a local address on their network may be a different computer on yours.
 
 <!-- fold What is a secure address? -->
 

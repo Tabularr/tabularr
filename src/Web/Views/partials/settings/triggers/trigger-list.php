@@ -11,6 +11,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\RowMenu;
+use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
 use App\Web\Presenters\ToggleSwitch;
@@ -121,7 +122,7 @@ $presetLine = static function (string ...$names): string {
                                 <span class="data-table__line" role="note" tabindex="0" data-tooltip="<?= ViewEscape::escape(trim($row['tokenProblem'] . ' ' . $row['optionProblem'])) ?>"><span class="triggers-problem"><?= StateDot::html(StateDotTone::Warning) ?> <?= ViewEscape::escape(trim($row['tokenProblem'] . ' ' . $row['optionProblem'])) ?></span></span>
                             <?php endif; ?>
                         </td>
-                        <td class="data-table__fit data-table__muted"><?= ViewEscape::escape($row['sourceLabel']) ?></td>
+                        <td class="data-table__fit data-table__muted"><span class="triggers-source"><?= ServiceMark::html($trigger->source, 'sm') ?><span class="triggers-source-name"><?= ViewEscape::escape($row['sourceLabel']) ?></span></span></td>
                         <td class="data-table__fill triggers-task settings-col-wide">
                             <span class="data-table__line"<?= ValueTitle::attribute($row['taskLabel']) ?>><?= ViewEscape::escape($row['taskLabel']) ?></span>
                             <span class="data-table__line data-table__muted" data-tooltip="<?= ViewEscape::escape($presets . ($row['removesTracks'] ? '. ' . TrackPresetLabels::REMOVES_TRACKS_TIP : '')) ?>"><?= ViewEscape::escape($presets) ?><?php if ($row['removesTracks']): ?> <?= Badge::html(TrackPresetLabels::REMOVES_TRACKS, BadgeTone::Warning, small: true) ?><?php endif; ?></span>

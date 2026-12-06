@@ -34,6 +34,11 @@ final class FakeMediaManagerWebhookReader implements MediaManagerWebhookReader
         return ['On Music Ready'];
     }
 
+    public function renameEventName(string $type): string
+    {
+        return '';
+    }
+
     public function missingFileEventName(string $type): string
     {
         return '';

@@ -2773,6 +2773,7 @@
         "action-cancel": "fa-xmark",
         "action-succeeded": "fa-check",
         "add-item": "fa-plus",
+        "add-webhook-to-app": "fa-wand-magic-sparkles",
         "added-item": "fa-plus",
         "additional-files": "fa-expand",
         "advanced-actions": "fa-screwdriver-wrench",
@@ -3460,6 +3461,7 @@
         "Read Every File",
         "Read Library",
         "Read Missing MediaInfo",
+        "Read {} Now",
         "Reanalyze All",
         "Recalculate Now",
         "Recent paths",
@@ -3893,6 +3895,8 @@
         "Subtitle managers",
         "Subtitle Managers",
         "Encoder",
-        "Encoders"
+        "Encoders",
+        "Read Tags Now",
+        "Read Labels Now"
     ]
 }

@@ -64,7 +64,8 @@ import {SETUP_FIELDS_DRAWN_EVENT, SETUP_STREAM_OPEN_EVENT} from "app/setup-event
 import {onMercureOpen} from "app/mercure-stream";
 import {queuedReadMessage, showQueuedRead} from "app/queued-read";
 import {toast} from "app/toast";
-import {settingsPath} from "app/core";
+import {isolate, settingsPath} from "app/core";
+import {spinnerHtml} from "app/spinner";
 
 /** Where what a save queued waits for the next page. */
 const QUEUED_KEY = "setup.queued";
@@ -84,16 +85,47 @@ const DECLINED_TEXT = "Network Access stays as it was, because the question abou
 /** What a declined question about deleting the details a connection keeps leaves the step with. */
 const DETAILS_DECLINED_TEXT = "Details to Keep stays as it was, because the question about deleting the details was answered No.";
 
-/** What the First Scan step says in place of its figures when the count is not answered. */
 /** The header a save answers with when it started a background job for each app's webhook. */
 const WEBHOOK_JOBS_HEADER = "X-Tabularr-Webhook-Jobs";
 
-/** What the step says when its save started a webhook job for each app, and so stays. */
-const WEBHOOK_JOBS_TEXT = "Saved. Tabularr is setting up the webhook in each checked app now, and each app's result shows on this step when it ends. Leaving this step does not stop it.";
+/** The block that says what each app's webhook job did, which its attributes say for the commit. */
+const WEBHOOK_RESULTS = "[data-setup-webhook-results]";
 
-/** Whether the last save started a background job for an app's webhook, so the step stays to show the results. */
+/** The event that draws the webhook results block again. */
+const WEBHOOK_UPDATED_EVENT = "setup-webhooks-updated";
+
+/** What the commit says when an app's webhook job failed and the block gave no line for it. */
+/** Joins the apps Save and Continue waits for into a list a person reads, such as "Radarr and Sonarr". */
+const APP_LIST = new Intl.ListFormat("en", {style: "long", type: "conjunction"});
+
+/**
+ * The names of the apps Save and Continue waits for, from the JSON list the webhook block
+ * carries. The button isolates each one, because a connection's name is the person's own text.
+ *
+ * @param {string} json
+ * @returns {string[]}
+ */
+function waitedApps(json) {
+    try {
+        const names = JSON.parse(json);
+        return Array.isArray(names) ? names.map((name) => String(name)) : [];
+    } catch {
+        return [];
+    }
+}
+
+const WEBHOOK_FAILED_TEXT = "An app did not save its webhook, and this step says which and why. Check that app, then press the button again, or press Skip.";
+
+/** Whether a request that draws the webhook results block again runs now. */
+let webhookDrawRuns = false;
+
+/** Whether an update arrived while the webhook results block was being drawn, so it is drawn once more. */
+let webhookDrawMissed = false;
+
+/** Whether the last save started a background job for an app's webhook, so the commit waits for the results. */
 let startedWebhookJobs = false;
 
+/** What the First Scan step says in place of its figures when the count is not answered. */
 const COUNT_FAILED_TEXT = "Tabularr could not count the new libraries and their files. Open this step again to count them again.";
 
 /**
@@ -315,6 +347,19 @@ function formChanged(form, values) {
         return false;
     }
     return ordered(snapshot(form)) !== ordered(baselines.get(form) ?? "");
+}
+
+/**
+ * Whether the form holds the results of each app's webhook job and the last run of those jobs
+ * failed. The step then stayed with its button ready, and the form counts as saved, so Save posts
+ * it again, which runs the failed app's job again, rather than moving on with its webhook missing.
+ *
+ * @param {HTMLFormElement} form
+ * @returns {boolean}
+ */
+function retriesWebhookJobs(form) {
+    const block = form.querySelector(WEBHOOK_RESULTS);
+    return block instanceof HTMLElement && block.dataset.setupWebhookState === "failed";
 }
 
 /**
@@ -742,7 +787,7 @@ async function saveStep(withDefaults = false, forLeave = false) {
     const values = stepValues();
     const changed = setupForms().filter((form) => forLeave
         ? personChanged(form, values)
-        : formChanged(form, values) || (withDefaults && form.hasAttribute("data-setup-commit-always") && !stored.has(form)));
+        : formChanged(form, values) || retriesWebhookJobs(form) || (withDefaults && form.hasAttribute("data-setup-commit-always") && !stored.has(form)));
     const queue = [
         ...changed.filter((form) => !form.hasAttribute("data-setup-pending")),
         ...changed.filter((form) => form.hasAttribute("data-setup-pending")),
@@ -1029,7 +1074,7 @@ async function commitStep(element) {
     }
     element.disabled = true;
     const always = setupForms().some((form) => form.hasAttribute("data-setup-commit-always"));
-    if (always || setupHasUnsavedChanges()) {
+    if (always || setupHasUnsavedChanges() || setupForms().some(retriesWebhookJobs)) {
         const refusal = await saveStep(always);
         if (refusal !== "") {
             sayRefusal(refusal);
@@ -1038,7 +1083,7 @@ async function commitStep(element) {
         }
     }
     await markSaved();
-    if (stayForWebhookJobs()) {
+    if (!(await webhookJobsSucceeded(element))) {
         element.disabled = false;
         return;
     }
@@ -1046,22 +1091,100 @@ async function commitStep(element) {
 }
 
 /**
- * Keeps the step open after a save that started a background job for each app's webhook, so the
- * person sees each app's result as its job ends, and draws the results block at once. The next
- * press of the button saves nothing new and moves on.
+ * Waits, after a save that started a background job for each app's webhook, until every job
+ * ended, so one press saves the step and moves on. While the jobs run the button stays off and
+ * busy and names the apps it waits for, and the results block shows each app's line as its job
+ * ends. A failed job keeps the step, with a toast that names the app and why, so the button can
+ * be pressed again. Skip still leaves the step, and the jobs go on.
  *
- * @returns {boolean} Whether the step stays.
+ * Each job ends by itself within its own limit, and a job that ended without saying so reads as
+ * failed once that limit passes, so the block is read once more at the limit it names, in case
+ * no live update says it ended.
+ *
+ * @param {HTMLButtonElement} button The button that saved the step.
+ * @returns {Promise<boolean>} Whether the step may move on: no job was started, or every one succeeded.
  */
-function stayForWebhookJobs() {
+async function webhookJobsSucceeded(button) {
     if (!startedWebhookJobs) {
-        return false;
+        return true;
     }
     startedWebhookJobs = false;
     // The save took every change, so the foot and the rail stop saying that some are unsaved.
     showUnsaved(setupHasUnsavedChanges());
-    document.body.dispatchEvent(new CustomEvent("setup-webhooks-updated", {bubbles: true}));
-    toast.info(WEBHOOK_JOBS_TEXT);
+    const label = Array.from(button.childNodes, (node) => node.cloneNode(true));
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    const outcome = await new Promise((resolve) => {
+        let limit = 0;
+        let waits = "";
+        const read = () => {
+            const block = document.querySelector(WEBHOOK_RESULTS);
+            const state = block instanceof HTMLElement ? block.dataset.setupWebhookState ?? "none" : "none";
+            if (state !== "running" || !(block instanceof HTMLElement)) {
+                document.body.removeEventListener("htmx:afterSettle", read);
+                window.clearTimeout(limit);
+                resolve(state === "failed" ? block?.getAttribute("data-setup-webhook-failed") || WEBHOOK_FAILED_TEXT : "");
+                return;
+            }
+            const names = block.dataset.setupWebhookWaits ?? "";
+            if (names !== waits) {
+                waits = names;
+                button.innerHTML = spinnerHtml();
+                button.append(` Waiting for ${APP_LIST.format(waitedApps(names).map((name) => isolate(name)))}`);
+            }
+            window.clearTimeout(limit);
+            limit = window.setTimeout(() => {
+                document.body.dispatchEvent(new CustomEvent(WEBHOOK_UPDATED_EVENT, {bubbles: true}));
+            }, Math.max(1, Number(block.dataset.setupWebhookSeconds ?? "0")) * 1000);
+        };
+        document.body.addEventListener("htmx:afterSettle", read);
+        // The block is drawn again now, so it shows the save's run and says where it stands.
+        document.body.dispatchEvent(new CustomEvent(WEBHOOK_UPDATED_EVENT, {bubbles: true}));
+    });
+    button.replaceChildren(...label);
+    button.removeAttribute("aria-busy");
+    if (outcome !== "") {
+        toast.error(outcome);
+        return false;
+    }
     return true;
+}
+
+/**
+ * Notes an update of the webhook results that arrives while the block is being drawn. htmx draws
+ * the block by replacing it, and an update that arrives during the request waits on the block
+ * the request replaces, so htmx drops it. Jobs that end at the same moment send their updates
+ * together, so without this the last job to end would show as running until the job limit.
+ * It listens in the capture phase, so it runs before htmx starts the request for the same update.
+ *
+ * @param {Event} event
+ */
+function noteWebhookUpdate(event) {
+    if (event.type === WEBHOOK_UPDATED_EVENT) {
+        webhookDrawMissed ||= webhookDrawRuns;
+        return;
+    }
+    if (event.target instanceof Element && event.target.matches(WEBHOOK_RESULTS)) {
+        webhookDrawRuns = true;
+    }
+}
+
+/**
+ * Draws the webhook results block once more when an update arrived while it was being drawn.
+ * A request that was answered ends with the settle of the block it drew, and a request that
+ * failed with its own end, because the block it was sent from is still on the page then.
+ *
+ * @param {Event} event
+ */
+function endWebhookDraw(event) {
+    if (!(event.target instanceof Element) || !event.target.matches(WEBHOOK_RESULTS)) {
+        return;
+    }
+    webhookDrawRuns = false;
+    if (webhookDrawMissed) {
+        webhookDrawMissed = false;
+        document.body.dispatchEvent(new CustomEvent(WEBHOOK_UPDATED_EVENT, {bubbles: true}));
+    }
 }
 
 /**
@@ -1097,7 +1220,7 @@ async function saveAndMoveOn(element) {
     const refusal = await saveStep();
     if (refusal === "") {
         await markSaved();
-        if (stayForWebhookJobs()) {
+        if (!(await webhookJobsSucceeded(element))) {
             element.disabled = false;
             return;
         }
@@ -1192,6 +1315,16 @@ export function initSetupPage() {
     });
     document.removeEventListener("click", onDocumentClick);
     document.addEventListener("click", onDocumentClick);
+    webhookDrawRuns = false;
+    webhookDrawMissed = false;
+    for (const name of [WEBHOOK_UPDATED_EVENT, "htmx:beforeRequest"]) {
+        document.removeEventListener(name, noteWebhookUpdate, true);
+        document.addEventListener(name, noteWebhookUpdate, true);
+    }
+    for (const name of ["htmx:afterSettle", "htmx:afterRequest"]) {
+        document.removeEventListener(name, endWebhookDraw);
+        document.addEventListener(name, endWebhookDraw);
+    }
     for (const failure of ["htmx:responseError", "htmx:sendError", "htmx:timeout"]) {
         page.addEventListener(failure, sayCountFailed);
     }

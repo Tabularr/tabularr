@@ -152,7 +152,8 @@ function site_app_names(string $repository): array
  * The names the app builds at run time from parts, so the code holds no whole string a page could
  * match. Each connection role's name and its plural, such as Media managers, which names a card of
  * the trigger wizard and a group of Settings → Connections, are built that way, in sentence case and
- * in the title case a heading gives them.
+ * in the title case a heading gives them. The tag sync dialog's Read Tags Now button names each
+ * app's own noun for a tag, so Plex's reads Read Labels Now.
  *
  * @return list<string>
  */
@@ -164,6 +165,9 @@ function site_built_names(): array
             $names[] = $name;
             $names[] = TitleCase::apply($name);
         }
+    }
+    foreach (ConnectionTypes::all() as $descriptor) {
+        $names[] = 'Read ' . ucfirst($descriptor->tagNoun) . 's Now';
     }
 
     return array_values(array_unique($names));

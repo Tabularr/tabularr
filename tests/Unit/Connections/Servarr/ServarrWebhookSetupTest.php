@@ -169,6 +169,24 @@ final class ServarrWebhookSetupTest extends TestCase
         self::assertGreaterThanOrEqual(SetupWebhookJobs::START_SECONDS + $waits + 15, SetupWebhookJobs::STALE_SECONDS);
     }
 
+    /**
+     * A task trigger's webhook checks only the import and upgrade events, because a rename moves a
+     * file the library already holds, so it leaves On Rename off even where an earlier add checked it.
+     */
+    public function testATaskTriggersWebhookLeavesOnRenameOff(): void
+    {
+        $this->answer('GET', '/notification/schema', 200, $this->schema());
+        $this->answer('GET', '/notification', 200, '[{"id":9,"name":"Tabularr: Add Release Group Tags","implementation":"Webhook","onGrab":false,"onDownload":true,"onUpgrade":true,"onRename":true,"onEpisodeFileDelete":true,"onEpisodeFileDeleteForUpgrade":false,"includeHealthWarnings":false,"supportsOnGrab":false,"tags":[],"fields":[]}]');
+        $this->answer('PUT', '/notification/9', 202, '{"id":9}');
+
+        $installed = $this->webhookSetup()->install($this->sonarr(), new MediaManagerWebhook('Tabularr: Add Release Group Tags', 'http://192.168.1.10:7676/hooks/triggers/2/add-release-group-tags', 'token-for-a-test', renames: false));
+
+        self::assertTrue($installed->isSuccess(), $installed->getMessage());
+        $body = $this->bodyOf('PUT', '/notification/9');
+        self::assertSame([true, true, false], [$body['onDownload'], $body['onUpgrade'], $body['onRename']]);
+        self::assertTrue($body['onEpisodeFileDelete'], 'an event the user checked stays theirs');
+    }
+
     /** An event the user checked in the app, such as a file delete event, is theirs to uncheck. */
     public function testInstallKeepsTheEventsTheUserCheckedInTheWebhook(): void
     {

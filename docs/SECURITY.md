@@ -2939,9 +2939,18 @@ Then reach `/settings/security` and set a working username and password.
 Authentication enabled with no account is a fail-closed state rather than an open one. The
 guard refuses every request with `503` and logs the recovery procedure at error, because
 falling open here would turn a typo into a public app. The Security page will not create
-that state, as [Settings](#settings) says. Reaching it means config.json was hand-edited, or
-`bin/restore-backup.php --new-database` built a database with sign-in turned on, and that
-command prints these steps.
+that state, as [Settings](#settings) says. Reaching it means config.json was hand-edited or
+copied onto a new database, or `bin/restore-backup.php --new-database` built a database with
+sign-in turned on, and that command prints these steps.
+
+`App\Web\Security\SignInWithoutAccount` holds the steps once. A page navigation gets them from
+`App\Web\Services\NoAccountPage`, through layout-gate.php, with a link to the guide's "If you
+are locked out" and no path on the server, because anyone who reaches the address reads it. A
+script or an HTMX request gets the same words as JSON. The guard's line goes through the Logger
+to app.log only, so the start also writes the steps through `BootError`, with the path of the
+config.json it read, once per launch under the `sign-in-without-account` launch latch. That is
+the line a person finds in the system journal, a container's log, or the Windows supervisor's
+log.
 
 ### The database recovery page
 

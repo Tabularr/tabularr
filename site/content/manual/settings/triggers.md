@@ -35,7 +35,7 @@ A trigger you saved for a task that a trigger can no longer start, such as {task
 
 ### A trigger whose preset would change the video again at each call
 
-Sonarr and Radarr call a trigger again for the same video when they upgrade or rename it, and Bazarr calls once for each subtitle it saves beside the video. A preset that would take something more from the video, add something more to it, or replace it with a new copy at each of those calls can't be used by a trigger:
+Sonarr and Radarr call a trigger again for the same video when they upgrade it, and Bazarr calls once for each subtitle it saves beside the video. A preset that would take something more from the video, add something more to it, or replace it with a new copy at each of those calls can't be used by a trigger:
 
 | Task | The preset that a trigger can't use | What each later call would do |
 |---|---|---|

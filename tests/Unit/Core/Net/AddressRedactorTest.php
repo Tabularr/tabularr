@@ -33,6 +33,7 @@ final class AddressRedactorTest extends TestCase
             'user info stays before the host'  => ['https://operator:[redacted]@media.owner-family.net/api', 'https://operator:[redacted]@[host]/api'],
             'json escaped url'                 => ['{"url":"http:\\/\\/media.owner-family.net:7878\\/api"}', '{"url":"http:\\/\\/[host]:7878\\/api"}'],
             'service domain stays'             => ['GET https://api.github.com/repos and https://image.tmdb.org/t/p', 'GET https://api.github.com/repos and https://image.tmdb.org/t/p'],
+            "tabularr's own site stays"        => ['See https://tabularr.com/guides/x and https://presets.tabularr.com/p/1', 'See https://tabularr.com/guides/x and https://presets.tabularr.com/p/1'],
             'local suffix stays'               => ['GET http://nas.local:9000/ and http://box.home.arpa/', 'GET http://nas.local:9000/ and http://box.home.arpa/'],
             'single label host stays'          => ['GET http://media-server:32400/', 'GET http://media-server:32400/'],
             'public plex.direct'               => ['https://203-0-113-9.0123456789abcdef0123456789abcdef.plex.direct:32400/library', 'https://203-*-*-9.[id].plex.direct:32400/library'],

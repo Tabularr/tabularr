@@ -146,6 +146,7 @@ final class TriggerControllerTest extends TestCase
             self::createStub(EventRecorder::class),
             $resultHandler,
             $logger,
+            new TaskRegistry(),
         );
     }
 
