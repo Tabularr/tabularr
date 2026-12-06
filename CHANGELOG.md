@@ -213,6 +213,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — A note that explains how something works has an X that hides it.** The notes above the
+  schedule lists of the Desktop install, about the drive of the trash folder, about the copies of
+  the media tools for each system, about the files of a library list, and about access to watch
+  history are tips, so a person who has read one can hide it, and it comes back when its text
+  changes.
+- **UI — Check Again, Refresh, and Try Again show that they ran.** Each of these buttons stays
+  pressed with a turning icon until the answer arrives, and for one second at the least, so a
+  check that answers at once, such as Check Again under the warning that a library path cannot be
+  opened, no longer looks as if the button did nothing.
+- **UI — The Settings side list keeps its place from one Settings page to the next.** A person who
+  scrolled down the list and chose a page finds the list where it was, and a page opened from
+  elsewhere brings its own entry into view.
+
 - **UI — One press of Save and Continue on Setup's Automation step sets up every app's webhook.**
   The button waits while Tabularr adds the webhook in each app that is checked, names the apps it
   still waits for, and moves on once every app answered. When an app failed, the step stays, a
@@ -1231,6 +1244,32 @@ All notable changes to this project are documented here. The format follows
   and the history of changes made before the first release is gone.
 
 ### Fixed
+
+- **Tasks — A run that cannot start because the disk is full says that the database or disk is
+  full.** It said that a rollback found no transaction, because the failed write's error was
+  replaced by the line Tabularr logged about it.
+- **Security — A visitor gets the page that says the disk is full while every block of the disk is
+  used.** That page showed only while the disk had no free inodes, so a disk with free inodes and
+  no free space let a visitor in to pages that could not save anything.
+- **Backups — A backup, working, or app folder on a full disk is told to free some space there.**
+  The message said to check its ownership and permissions, which were right.
+- **Library — A copy whose destination share stopped answering names that share when the
+  destination folder has a right-to-left name.**
+- **Diagnostics — The Events search finds a row by a right-to-left path pasted from a file
+  manager, or by words that run across a name.**
+- **Tasks — Emptying a task preset's description clears it, and emptying its name is refused.**
+  Both kept the stored text before.
+- **Tasks — A failed Update Library Statistics run says what failed in a sentence.**
+- **UI — The empty Media Table's heading speaks of one library**, since the Libraries menu chooses
+  one.
+- **UI — An out-of-date library panel reads itself once per refresh, not twice.**
+- **UI — A name in a right-to-left script keeps its own order in the library list of Settings,
+  the media detail, Setup's Automation step, and the Title Tags sync settings.** A library named
+  "סרטים בעברית 4K" read "4 סרטים בעברית K" in the library list, and the folder path of a file in
+  the media detail could turn around at a folder with such a name.
+- **UI — The toolbar of the Logs, Events, and Trash pages of Settings passes under the bar that
+  holds Save** as its list scrolls away, instead of covering the page's title and Save in a
+  narrow window.
 
 - **Security — The page you get while sign-in is on and no account exists says how to get in.** It
   gives the steps to turn sign-in off in config.json and restart Tabularr, and links to *If you
