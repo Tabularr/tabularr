@@ -6,8 +6,8 @@ namespace Tests\Unit\Web\Services;
 
 use App\Web\Security\SignInWithoutAccount;
 use App\Web\Services\NoAccountPage;
-use Tests\Support\Web\CheckedViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The page every browser gets while sign-in is on and no account exists gives the steps itself.

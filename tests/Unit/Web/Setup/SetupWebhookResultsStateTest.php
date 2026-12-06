@@ -7,8 +7,8 @@ namespace Tests\Unit\Web\Setup;
 use App\Web\Setup\SetupWebhookJob;
 use App\Web\Setup\SetupWebhookJobs;
 use App\Web\Setup\SetupWebhookRun;
-use Tests\Support\Web\CheckedViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Automation step's webhook results say where the run stands, which the step's commit waits
